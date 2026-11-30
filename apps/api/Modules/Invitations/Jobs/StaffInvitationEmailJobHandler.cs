@@ -16,12 +16,16 @@ namespace PublyApp.Api.Modules.Invitations.Jobs;
 /// </summary>
 public sealed class StaffInvitationEmailJobHandler
 	: EmailJobHandlerBase<StaffInvitationEmailPayload> {
+	private readonly IStaffEmailService _StaffEmails;
+
 	public StaffInvitationEmailJobHandler(
 		AppDbContext db,
 		IEmailService emailService,
+		IStaffEmailService staffEmails,
 		IEmailLogWriter logWriter,
 		JobsMetrics metrics
 	) : base(db, emailService, logWriter, metrics) {
+		this._StaffEmails = staffEmails;
 	}
 
 	public override string JobType {
@@ -59,7 +63,7 @@ public sealed class StaffInvitationEmailJobHandler
 			);
 		}
 
-		var envelope = this.EmailService.RenderStaffInvitation(
+		var envelope = this._StaffEmails.RenderStaffInvitation(
 			invitation.Email, invitation.Token
 		);
 

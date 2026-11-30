@@ -216,6 +216,7 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 			var handler = new PasswordResetEmailJobHandler(
 				handlerDb,
 				new EmailService(sender),
+				new AuthEmailService(new EmailService(sender)),
 				new EmailLogWriter(handlerDb),
 				new JobsMetrics(new JobWorkerInstance(), NullLogger<JobsMetrics>.Instance)
 			);
