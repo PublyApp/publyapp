@@ -122,34 +122,10 @@ public sealed class CreateStaffUser {
 
 		if (serviceResult is CreateStaffUserServiceResult.Success successResult) {
 			if (sendNotification && !successResult.IsNewUser) {
-				_ = Task.Run(
-					async () => {
-						try {
-							await emailService.SendJoinedStaffNotificationEmailAsync(successResult.User.Email);
-						} catch (Exception ex) {
-							if (logger.IsEnabled(LogLevel.Error)) {
-								logger.LogError(
-									ex,
-									"Failed to send staff-join notification to {Email}",
-									successResult.User.Email
-								);
-							}
-						}
-					},
-					CancellationToken.None
-				);
+				CreateStaffUser._NotifyJoinedStaffInBackground(emailService, logger, successResult.User.Email);
 			}
 
-			if (logger.IsEnabled(LogLevel.Debug)) {
-				logger.LogDebug(
-					"Staff user create result: {@LogData}",
-					new {
-						UserId = successResult.User.GetRequiredId(),
-						AccountId = successResult.Account.GetRequiredId(),
-						IsNewUser = successResult.IsNewUser
-					}
-				);
-			}
+			CreateStaffUser._LogCreated(logger, successResult);
 
 			return TypedResults.Created(
 				(string?)null,
@@ -171,5 +147,45 @@ public sealed class CreateStaffUser {
 			"Failed to create user",
 			ResponseKeys.FailedToCreateUser
 		);
+	}
+
+	// Best-effort notification: non-request-scoped and errors are logged only.
+	private static void _NotifyJoinedStaffInBackground(
+		IStaffEmailService emailService,
+		ILogger<CreateStaffUser> logger,
+		string email
+	) {
+		_ = Task.Run(
+			async () => {
+				try {
+					await emailService.SendJoinedStaffNotificationEmailAsync(email);
+				} catch (Exception ex) {
+					if (logger.IsEnabled(LogLevel.Error)) {
+						logger.LogError(
+							ex,
+							"Failed to send staff-join notification to {Email}",
+							email
+						);
+					}
+				}
+			},
+			CancellationToken.None
+		);
+	}
+
+	private static void _LogCreated(
+		ILogger<CreateStaffUser> logger,
+		CreateStaffUserServiceResult.Success successResult
+	) {
+		if (logger.IsEnabled(LogLevel.Debug)) {
+			logger.LogDebug(
+				"Staff user create result: {@LogData}",
+				new {
+					UserId = successResult.User.GetRequiredId(),
+					AccountId = successResult.Account.GetRequiredId(),
+					IsNewUser = successResult.IsNewUser
+				}
+			);
+		}
 	}
 }

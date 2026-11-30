@@ -40,44 +40,24 @@ public sealed class CheckEmailVerificationToken {
 		[FromServices] ILogger<CheckEmailVerificationToken> logger,
 		CancellationToken cancellationToken
 	) {
-		var env = AppEnvironment.Instance;
-		string id = query.Id;
-		string token = query.Token;
-
-		// Decrypt the ID to get email
 		string email;
 		try {
-			email = CryptoUtils.DecryptString(id).ToLowerInvariant();
+			// Decrypt the ID to get email
+			email = CryptoUtils.DecryptString(query.Id).ToLowerInvariant();
 		} catch {
-			return TypedProblems.BadRequest(
-				"Invalid or expired email verification token",
-				ResponseKeys.InvalidEmailVerificationToken
-			);
+			return CheckEmailVerificationToken._InvalidTokenProblem();
 		}
 
 		// Query user by email verification token
-		var user = await userService.GetUserByEmailVerificationTokenAsync(token, cancellationToken);
+		var user = await userService.GetUserByEmailVerificationTokenAsync(query.Token, cancellationToken);
 
-		if (user is null) {
-			return TypedProblems.BadRequest(
-				"Invalid or expired email verification token",
-				ResponseKeys.InvalidEmailVerificationToken
-			);
+		// check the token exists and is for the given email
+		if (user is null
+			|| !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase)) {
+			return CheckEmailVerificationToken._InvalidTokenProblem();
 		}
 
-		// check if token is for the given email
-		if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase)) {
-			return TypedProblems.BadRequest(
-				"Invalid or expired email verification token",
-				ResponseKeys.InvalidEmailVerificationToken
-			);
-		}
-
-		var shouldResetPassword = false;
-
-		if (!user.IsVerified) {
-			shouldResetPassword = true;
-		}
+		var shouldResetPassword = !user.IsVerified;
 
 		// Check if token is expired
 		if (user.EmailVerifyTokenExpiresAt.HasValue
@@ -89,38 +69,21 @@ public sealed class CheckEmailVerificationToken {
 			);
 		}
 
-		// Generate password reset token
-		string? passwordResetToken = null;
-		DateTime? passwordResetTokenExpiresAt = null;
+		var passwordResetToken = shouldResetPassword
+			? CheckEmailVerificationToken._IssuePasswordResetToken(user)
+			: null;
 
-		if (shouldResetPassword) {
-			passwordResetToken = CryptoUtils.RandomString(env.PASSWORD_RESET_TOKEN_LENGTH);
-			passwordResetTokenExpiresAt = DateTime.UtcNow.AddDays(
-				env.PASSWORD_RESET_TOKEN_VALIDITY_DURATION
-			);
-		}
-
-		// Update user
 		user.IsVerified = true;
 		user.Status = UserStatus.Active;
 		user.EmailVerifyToken = null;
 		user.EmailVerifyTokenExpiresAt = null;
 
-		if (shouldResetPassword && passwordResetToken is not null) {
-			user.PasswordResetToken = passwordResetToken;
-		}
-		if (shouldResetPassword && passwordResetTokenExpiresAt is not null) {
-			user.PasswordResetTokenExpiresAt = passwordResetTokenExpiresAt;
-		}
-
 		await userService.UpdateUserAsync(user, cancellationToken);
 
 		// Create reset password link
-		string? resetPasswordUrl = null;
-
-		if (shouldResetPassword && passwordResetToken is not null) {
-			resetPasswordUrl = AuthUtils.CreateResetPasswordUrl(passwordResetToken, user.Email);
-		}
+		var resetPasswordUrl = passwordResetToken is null
+			? null
+			: AuthUtils.CreateResetPasswordUrl(passwordResetToken, user.Email);
 
 		// Best-effort notification: non-request-scoped and errors are logged only.
 		_ = Task.Run(
@@ -144,5 +107,23 @@ public sealed class CheckEmailVerificationToken {
 			Status = "success",
 			ResetPasswordUrl = resetPasswordUrl
 		});
+	}
+
+	private static AppBadRequestHttpResult _InvalidTokenProblem() {
+		return TypedProblems.BadRequest(
+			"Invalid or expired email verification token",
+			ResponseKeys.InvalidEmailVerificationToken
+		);
+	}
+
+	// Generates the password reset token and stores it on the user (not yet saved).
+	private static string _IssuePasswordResetToken(User user) {
+		var env = AppEnvironment.Instance;
+		var token = CryptoUtils.RandomString(env.PASSWORD_RESET_TOKEN_LENGTH);
+		user.PasswordResetToken = token;
+		user.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddDays(
+			env.PASSWORD_RESET_TOKEN_VALIDITY_DURATION
+		);
+		return token;
 	}
 }

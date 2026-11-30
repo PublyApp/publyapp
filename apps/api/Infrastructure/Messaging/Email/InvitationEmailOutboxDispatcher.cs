@@ -125,52 +125,12 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 		InvitationEmailOutbox item,
 		CancellationToken stoppingToken
 	) {
-		// round-6 API F3: a row can sit Pending/Processing across a revoke or
-		// accept that happened between when it was written and when it is finally
-		// sent (e.g. the email provider was down and the row backed off). Revoke
-		// and accept already cancel matching rows synchronously, but this recheck
-		// closes the remaining gaps: rows written before this field existed
-		// (Invitation is null — skip the check, unchanged legacy behavior),
-		// expiry (no explicit state transition fires for it), and the narrow
-		// claim-vs-cancel race window. A row whose invitation is no longer
-		// eligible is cancelled here instead of sent.
-		if (item.Invitation is { } invitation
-			&& (invitation.IsRevoked()
-				|| invitation.IsAccepted()
-				|| invitation.IsExpired(DateTime.UtcNow))) {
-			item.Status = InvitationEmailOutboxStatus.Cancelled;
-
-			if (this._Logger.IsEnabled(LogLevel.Information)) {
-				this._Logger.LogInformation(
-					"Skipped invitation email {OutboxId} to {Email}: invitation {InvitationId} "
-					+ "is no longer eligible (status {Status})",
-					item.GetRequiredId(),
-					item.Email,
-					invitation.GetRequiredId(),
-					invitation.Status
-				);
-			}
-
-			await dbContext.SaveChangesAsync(stoppingToken);
+		if (await this._CancelIfInvitationIneligibleAsync(dbContext, item, stoppingToken)) {
 			return;
 		}
 
 		try {
-			if (item.Kind == InvitationEmailKind.TenantInvitation) {
-				if (item.TenantName is null) {
-					throw new InvalidOperationException(
-						$"Tenant invitation outbox row {item.GetRequiredId()} is missing TenantName"
-					);
-				}
-
-				await tenantEmails.SendTenantInvitationEmailAsync(
-					item.Email,
-					item.TenantName,
-					item.Token
-				);
-			} else {
-				await staffEmails.SendInvitationToJoinStaffEmailAsync(item.Email, item.Token);
-			}
+			await InvitationEmailOutboxDispatcher._SendInvitationEmailAsync(staffEmails, tenantEmails, item);
 
 			item.Status = InvitationEmailOutboxStatus.Sent;
 			item.SentAt = DateTime.UtcNow;
@@ -183,37 +143,104 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 				);
 			}
 		} catch (Exception ex) {
-			item.AttemptCount++;
-			item.LastError = ex.Message;
-
-			if (item.AttemptCount >= InvitationEmailOutboxDispatcher.MaxAttempts) {
-				item.Status = InvitationEmailOutboxStatus.Failed;
-				this._Logger.LogError(
-					ex,
-					"Invitation email {OutboxId} to {Email} permanently failed after {Attempts} attempts",
-					item.GetRequiredId(),
-					item.Email,
-					item.AttemptCount
-				);
-			} else {
-				var delaySeconds = Math.Min(Math.Pow(2, item.AttemptCount), InvitationEmailOutboxDispatcher.MaxBackoffSeconds);
-				item.NextAttemptAt = DateTime.UtcNow.AddSeconds(delaySeconds);
-
-				if (this._Logger.IsEnabled(LogLevel.Warning)) {
-					this._Logger.LogWarning(
-						ex,
-						"Failed to deliver invitation email {OutboxId} to {Email} "
-						+ "(attempt {Attempt}/{MaxAttempts}), retrying at {NextAttemptAt}",
-						item.GetRequiredId(),
-						item.Email,
-						item.AttemptCount,
-						InvitationEmailOutboxDispatcher.MaxAttempts,
-						item.NextAttemptAt
-					);
-				}
-			}
+			this._RecordFailedAttempt(item, ex);
 		}
 
 		await dbContext.SaveChangesAsync(stoppingToken);
+	}
+
+	// round-6 API F3: a row can sit Pending/Processing across a revoke or
+	// accept that happened between when it was written and when it is finally
+	// sent (e.g. the email provider was down and the row backed off). Revoke
+	// and accept already cancel matching rows synchronously, but this recheck
+	// closes the remaining gaps: rows written before this field existed
+	// (Invitation is null — skip the check, unchanged legacy behavior),
+	// expiry (no explicit state transition fires for it), and the narrow
+	// claim-vs-cancel race window. A row whose invitation is no longer
+	// eligible is cancelled here instead of sent.
+	// Returns true when the row was cancelled (and saved) instead of being sent.
+	private async Task<bool> _CancelIfInvitationIneligibleAsync(
+		AppDbContext dbContext,
+		InvitationEmailOutbox item,
+		CancellationToken stoppingToken
+	) {
+		if (item.Invitation is not { } invitation
+			|| !(invitation.IsRevoked()
+				|| invitation.IsAccepted()
+				|| invitation.IsExpired(DateTime.UtcNow))) {
+			return false;
+		}
+
+		item.Status = InvitationEmailOutboxStatus.Cancelled;
+
+		if (this._Logger.IsEnabled(LogLevel.Information)) {
+			this._Logger.LogInformation(
+				"Skipped invitation email {OutboxId} to {Email}: invitation {InvitationId} "
+				+ "is no longer eligible (status {Status})",
+				item.GetRequiredId(),
+				item.Email,
+				invitation.GetRequiredId(),
+				invitation.Status
+			);
+		}
+
+		await dbContext.SaveChangesAsync(stoppingToken);
+		return true;
+	}
+
+	private static async Task _SendInvitationEmailAsync(
+		IStaffEmailService staffEmails,
+		ITenantEmailService tenantEmails,
+		InvitationEmailOutbox item
+	) {
+		if (item.Kind != InvitationEmailKind.TenantInvitation) {
+			await staffEmails.SendInvitationToJoinStaffEmailAsync(item.Email, item.Token);
+			return;
+		}
+
+		if (item.TenantName is null) {
+			throw new InvalidOperationException(
+				$"Tenant invitation outbox row {item.GetRequiredId()} is missing TenantName"
+			);
+		}
+
+		await tenantEmails.SendTenantInvitationEmailAsync(
+			item.Email,
+			item.TenantName,
+			item.Token
+		);
+	}
+
+	private void _RecordFailedAttempt(InvitationEmailOutbox item, Exception ex) {
+		item.AttemptCount++;
+		item.LastError = ex.Message;
+
+		if (item.AttemptCount >= InvitationEmailOutboxDispatcher.MaxAttempts) {
+			item.Status = InvitationEmailOutboxStatus.Failed;
+			this._Logger.LogError(
+				ex,
+				"Invitation email {OutboxId} to {Email} permanently failed after {Attempts} attempts",
+				item.GetRequiredId(),
+				item.Email,
+				item.AttemptCount
+			);
+			return;
+		}
+
+		var delaySeconds = Math.Min(Math.Pow(2, item.AttemptCount), InvitationEmailOutboxDispatcher.MaxBackoffSeconds);
+		item.NextAttemptAt = DateTime.UtcNow.AddSeconds(delaySeconds);
+
+		if (this._Logger.IsEnabled(LogLevel.Warning)) {
+			this._Logger.LogWarning(
+				ex,
+				"Failed to deliver invitation email {OutboxId} to {Email} "
+				+ "(attempt {Attempt}/{MaxAttempts}), retrying at {NextAttemptAt}",
+				item.GetRequiredId(),
+				item.Email,
+				item.AttemptCount,
+				InvitationEmailOutboxDispatcher.MaxAttempts,
+				item.NextAttemptAt
+			);
+		}
 	}
 }
