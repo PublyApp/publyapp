@@ -9,7 +9,7 @@ namespace PublyApp.Api.Modules.Publishing.Services;
 /// registry holds for the request's network (#2509), so no network name is hard-coded
 /// here, and forwards the call to it.
 /// </summary>
-[Service(ServiceLifetime.Singleton)]
+[Service(ServiceLifetime.Scoped)]
 public sealed class SocialPublishService : ISocialPublishService {
 	private readonly ISocialAdapterRegistry _Adapters;
 
