@@ -35,7 +35,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 
 		var emailService = new StubEmailService(shouldThrow: false);
 
-		await dispatcher.SendOneAsync(dbContext, emailService, row, CancellationToken.None);
+		await dispatcher.SendOneAsync(dbContext, emailService, emailService, row, CancellationToken.None);
 
 		row.Status.Should().Be(InvitationEmailOutboxStatus.Sent);
 		row.SentAt.Should().NotBeNull();
@@ -55,7 +55,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 		var emailService = new StubEmailService(shouldThrow: true);
 		var beforeAttempt = DateTime.UtcNow;
 
-		await dispatcher.SendOneAsync(dbContext, emailService, row, CancellationToken.None);
+		await dispatcher.SendOneAsync(dbContext, emailService, emailService, row, CancellationToken.None);
 
 		row.Status.Should().Be(InvitationEmailOutboxStatus.Pending);
 		row.AttemptCount.Should().Be(1);
@@ -77,7 +77,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 
 		var emailService = new StubEmailService(shouldThrow: true);
 
-		await dispatcher.SendOneAsync(dbContext, emailService, row, CancellationToken.None);
+		await dispatcher.SendOneAsync(dbContext, emailService, emailService, row, CancellationToken.None);
 
 		row.Status.Should().Be(InvitationEmailOutboxStatus.Failed);
 		row.AttemptCount.Should().Be(InvitationEmailOutboxDispatcher.MaxAttempts);
@@ -98,7 +98,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 
 		var emailService = new StubEmailService(shouldThrow: false);
 
-		await dispatcher.SendOneAsync(dbContext, emailService, row, CancellationToken.None);
+		await dispatcher.SendOneAsync(dbContext, emailService, emailService, row, CancellationToken.None);
 
 		row.Status.Should().Be(InvitationEmailOutboxStatus.Sent);
 		emailService.TenantInvitationsSent.Should().ContainSingle(
@@ -222,7 +222,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 
 		var emailService = new StubEmailService(shouldThrow: false);
 
-		await dispatcher.SendOneAsync(dbContext, emailService, row, CancellationToken.None);
+		await dispatcher.SendOneAsync(dbContext, emailService, emailService, row, CancellationToken.None);
 
 		row.Status.Should().Be(InvitationEmailOutboxStatus.Cancelled);
 		emailService.StaffInvitationsSent.Should().BeEmpty();
@@ -242,7 +242,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 	}
 
 
-	private sealed class StubEmailService : IEmailService {
+	private sealed class StubEmailService : IStaffEmailService, ITenantEmailService {
 		private readonly bool _ShouldThrow;
 
 		public List<(string Email, string Token)> StaffInvitationsSent { get; } = [];
@@ -253,34 +253,14 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 			this._ShouldThrow = shouldThrow;
 		}
 
-		// F3 contract: IEmailService methods now return an EmailSendReceipt and throw a
+		// F3 contract: the send methods return an EmailSendReceipt and throw a
 		// classified exception on failure. This stub records the send and returns a
 		// receipt; a simulated failure throws (the dispatcher catches it for retry).
 		private static Task<EmailSendReceipt> _Receipt() {
 			return Task.FromResult(new EmailSendReceipt(Guid.NewGuid().ToString()));
 		}
 
-		public Task<EmailSendReceipt> SendAsync(
-			EmailRequest request,
-			string? idempotencyKey = null,
-			CancellationToken cancellationToken = default
-		) {
-			throw new NotImplementedException();
-		}
-
-		public EmailRequest RenderEmailVerification(string email, string token, bool isWelcome) {
-			throw new NotImplementedException();
-		}
-
-		public EmailRequest RenderPasswordReset(string email, string token) {
-			throw new NotImplementedException();
-		}
-
 		public EmailRequest RenderStaffInvitation(string email, string token) {
-			throw new NotImplementedException();
-		}
-
-		public EmailRequest RenderTenantInvitation(string email, string tenantName, string token) {
 			throw new NotImplementedException();
 		}
 
@@ -288,15 +268,7 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 			throw new NotImplementedException();
 		}
 
-		public Task<EmailSendReceipt> SendWelComeEmailAsync(string email, string token) {
-			throw new NotImplementedException();
-		}
-
-		public Task<EmailSendReceipt> SendEmailVerificationRequestAsync(string email, string token) {
-			throw new NotImplementedException();
-		}
-
-		public Task<EmailSendReceipt> SendEmailVerifiedNotificationAsync(string email) {
+		public EmailRequest RenderTenantInvitation(string email, string tenantName, string token) {
 			throw new NotImplementedException();
 		}
 
@@ -305,14 +277,6 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 		}
 
 		public Task<EmailSendReceipt> SendJoinedStaffNotificationEmailAsync(string email) {
-			throw new NotImplementedException();
-		}
-
-		public Task<EmailSendReceipt> SendResetPasswordRequestEmailAsync(string email, string token) {
-			throw new NotImplementedException();
-		}
-
-		public Task<EmailSendReceipt> SendPasswordResetNotificationEmailAsync(string email) {
 			throw new NotImplementedException();
 		}
 

@@ -54,7 +54,7 @@ public sealed class CheckEmailVerificationTokenSpec
 				Token = $"unused-{Guid.NewGuid():N}"
 			},
 			services.GetRequiredService<IUserService>(),
-			services.GetRequiredService<IEmailService>(),
+			services.GetRequiredService<IAuthEmailService>(),
 			services.GetRequiredService<ILogger<CheckEmailVerificationToken>>(),
 			CancellationToken.None
 		);

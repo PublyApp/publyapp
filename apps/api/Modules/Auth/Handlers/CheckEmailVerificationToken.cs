@@ -36,7 +36,7 @@ public sealed class CheckEmailVerificationToken {
 	> Handle(
 		[AsParameters] CheckEmailVerificationTokenQuery query,
 		[FromServices] IUserService userService,
-		[FromServices] IEmailService emailService,
+		[FromServices] IAuthEmailService emailService,
 		[FromServices] ILogger<CheckEmailVerificationToken> logger,
 		CancellationToken cancellationToken
 	) {

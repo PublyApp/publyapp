@@ -88,7 +88,7 @@ public sealed class ResetPassword {
 		[FromBody] ResetPasswordBody body,
 		[FromServices] IUserService userService,
 		[FromServices] ISessionService sessionService,
-		[FromServices] IEmailService emailService,
+		[FromServices] IAuthEmailService emailService,
 		[FromServices] ILogger<ResetPassword> logger,
 		CancellationToken cancellationToken
 	) {

@@ -11,12 +11,16 @@ namespace PublyApp.Api.Modules.Auth.Jobs;
 
 public sealed class EmailVerificationEmailJobHandler
 	: EmailJobHandlerBase<VerifyEmailPayload> {
+	private readonly IAuthEmailService _AuthEmails;
+
 	public EmailVerificationEmailJobHandler(
 		AppDbContext db,
 		IEmailService emailService,
+		IAuthEmailService authEmails,
 		IEmailLogWriter logWriter,
 		JobsMetrics metrics
 	) : base(db, emailService, logWriter, metrics) {
+		this._AuthEmails = authEmails;
 	}
 
 	public override string JobType {
@@ -59,7 +63,7 @@ public sealed class EmailVerificationEmailJobHandler
 			);
 		}
 
-		var envelope = this.EmailService.RenderEmailVerification(
+		var envelope = this._AuthEmails.RenderEmailVerification(
 			user.Email, user.EmailVerifyToken, payload.IsWelcomeEmail
 		);
 

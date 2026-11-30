@@ -83,7 +83,7 @@ public sealed class CreateStaffUser {
 	> Handle(
 		[FromBody] CreateStaffUserBody body,
 		[FromServices] ICreateStaffUserService createStaffUserService,
-		[FromServices] IEmailService emailService,
+		[FromServices] IStaffEmailService emailService,
 		[FromServices] ILogger<CreateStaffUser> logger,
 		CancellationToken cancellationToken
 	) {

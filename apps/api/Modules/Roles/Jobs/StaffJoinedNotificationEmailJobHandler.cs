@@ -20,12 +20,16 @@ namespace PublyApp.Api.Modules.Roles.Jobs;
 /// </summary>
 public sealed class StaffJoinedNotificationEmailJobHandler
 	: EmailJobHandlerBase<StaffJoinedNotificationEmailPayload> {
+	private readonly IStaffEmailService _StaffEmails;
+
 	public StaffJoinedNotificationEmailJobHandler(
 		AppDbContext db,
 		IEmailService emailService,
+		IStaffEmailService staffEmails,
 		IEmailLogWriter logWriter,
 		JobsMetrics metrics
 	) : base(db, emailService, logWriter, metrics) {
+		this._StaffEmails = staffEmails;
 	}
 
 	public override string JobType {
@@ -60,7 +64,7 @@ public sealed class StaffJoinedNotificationEmailJobHandler
 			);
 		}
 
-		var envelope = this.EmailService.RenderStaffJoinedNotification(user.Email);
+		var envelope = this._StaffEmails.RenderStaffJoinedNotification(user.Email);
 
 		return new EmailJobPreparation.Ready(envelope, user.Email, null, payload.UserId);
 	}

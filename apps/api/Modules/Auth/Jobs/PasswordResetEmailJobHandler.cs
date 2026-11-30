@@ -17,12 +17,16 @@ namespace PublyApp.Api.Modules.Auth.Jobs;
 /// </summary>
 public sealed class PasswordResetEmailJobHandler
 	: EmailJobHandlerBase<PasswordResetEmailPayload> {
+	private readonly IAuthEmailService _AuthEmails;
+
 	public PasswordResetEmailJobHandler(
 		AppDbContext db,
 		IEmailService emailService,
+		IAuthEmailService authEmails,
 		IEmailLogWriter logWriter,
 		JobsMetrics metrics
 	) : base(db, emailService, logWriter, metrics) {
+		this._AuthEmails = authEmails;
 	}
 
 	public override string JobType {
@@ -59,7 +63,7 @@ public sealed class PasswordResetEmailJobHandler
 			);
 		}
 
-		var envelope = this.EmailService.RenderPasswordReset(
+		var envelope = this._AuthEmails.RenderPasswordReset(
 			user.Email, user.PasswordResetToken
 		);
 

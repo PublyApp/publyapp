@@ -60,7 +60,8 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 	public async Task ProcessBatchAsync(CancellationToken stoppingToken) {
 		using var scope = this._ScopeFactory.CreateScope();
 		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-		var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+		var staffEmails = scope.ServiceProvider.GetRequiredService<IStaffEmailService>();
+		var tenantEmails = scope.ServiceProvider.GetRequiredService<ITenantEmailService>();
 
 		var claimedIds = await InvitationEmailOutboxDispatcher.ClaimBatchAsync(dbContext, stoppingToken);
 		if (claimedIds.Count == 0) {
@@ -74,7 +75,7 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 			.ToListAsync(stoppingToken);
 
 		foreach (var item in batch) {
-			await this.SendOneAsync(dbContext, emailService, item, stoppingToken);
+			await this.SendOneAsync(dbContext, staffEmails, tenantEmails, item, stoppingToken);
 		}
 	}
 
@@ -119,7 +120,8 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 	// (round-5 API F3, LAW 2).
 	public async Task SendOneAsync(
 		AppDbContext dbContext,
-		IEmailService emailService,
+		IStaffEmailService staffEmails,
+		ITenantEmailService tenantEmails,
 		InvitationEmailOutbox item,
 		CancellationToken stoppingToken
 	) {
@@ -161,13 +163,13 @@ public sealed class InvitationEmailOutboxDispatcher : BackgroundService {
 					);
 				}
 
-				await emailService.SendTenantInvitationEmailAsync(
+				await tenantEmails.SendTenantInvitationEmailAsync(
 					item.Email,
 					item.TenantName,
 					item.Token
 				);
 			} else {
-				await emailService.SendInvitationToJoinStaffEmailAsync(item.Email, item.Token);
+				await staffEmails.SendInvitationToJoinStaffEmailAsync(item.Email, item.Token);
 			}
 
 			item.Status = InvitationEmailOutboxStatus.Sent;

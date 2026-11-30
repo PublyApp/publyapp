@@ -147,13 +147,16 @@ public sealed class CreateTenantAsStaffEmailSpec : IAsyncLifetime {
 			ActivatorUtilities.CreateInstance<InvitationEmailOutboxDispatcher>(
 				scope.ServiceProvider
 			);
-		var emailService = scope.ServiceProvider
-			.GetRequiredService<IEmailService>();
+		var staffEmails = scope.ServiceProvider
+			.GetRequiredService<IStaffEmailService>();
+		var tenantEmails = scope.ServiceProvider
+			.GetRequiredService<ITenantEmailService>();
 
 		foreach (var outboxRow in outboxRows) {
 			await dispatcher.SendOneAsync(
 				dbContext,
-				emailService,
+				staffEmails,
+				tenantEmails,
 				outboxRow,
 				CancellationToken.None
 			);
@@ -227,12 +230,15 @@ public sealed class CreateTenantAsStaffEmailSpec : IAsyncLifetime {
 			ActivatorUtilities.CreateInstance<InvitationEmailOutboxDispatcher>(
 				scope.ServiceProvider
 			);
-		var emailService = scope.ServiceProvider
-			.GetRequiredService<IEmailService>();
+		var staffEmails = scope.ServiceProvider
+			.GetRequiredService<IStaffEmailService>();
+		var tenantEmails = scope.ServiceProvider
+			.GetRequiredService<ITenantEmailService>();
 
 		await dispatcher.SendOneAsync(
 			dbContext,
-			emailService,
+			staffEmails,
+			tenantEmails,
 			outboxRow,
 			CancellationToken.None
 		);

@@ -225,8 +225,12 @@ public static class ServiceRegistration {
 		builder.Services.AddScoped<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
 		builder.Services.AddSingleton<IEmailSender, ResendEmailAdapter>();
-		// Business code and the email job handlers both depend on the interface only.
+		// Business code depends on the domain email services; the job handlers also send
+		// through the generic IEmailService. Everyone depends on interfaces only.
 		builder.Services.AddSingleton<IEmailService, EmailService>();
+		builder.Services.AddSingleton<IAuthEmailService, AuthEmailService>();
+		builder.Services.AddSingleton<IStaffEmailService, StaffEmailService>();
+		builder.Services.AddSingleton<ITenantEmailService, TenantEmailService>();
 		builder.Services.AddSingleton<IFileStorage>(
 			_ => new LocalDiskFileStorageAdapter(AppEnvironment.Instance.FILE_STORAGE_ROOT)
 		);

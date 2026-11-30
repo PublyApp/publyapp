@@ -81,11 +81,12 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 			Subject = "subject",
 			HtmlBody = "<p>body</p>"
 		};
-		var emailService = new Mock<IEmailService>();
-		emailService
+		var staffEmails = new Mock<IStaffEmailService>();
+		staffEmails
 			.Setup(service => service.RenderStaffInvitation(
 				It.IsAny<string>(), It.IsAny<string>()))
 			.Returns(envelope);
+		var emailService = new Mock<IEmailService>();
 		emailService
 			.Setup(service => service.SendAsync(
 				It.IsAny<EmailRequest>(),
@@ -95,7 +96,7 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 
 		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
 		var handler = new StaffInvitationEmailJobHandler(
-			db, emailService.Object, new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
+			db, emailService.Object, staffEmails.Object, new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
 		);
 		var outcome = await handler.HandleAsync(
 			EmailJobHandlersSpec._StaffContext(jobId, invitationId),
@@ -557,7 +558,7 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 
 		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
 		var handler = new PasswordResetEmailJobHandler(
-			db, new EmailService(sender), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
+			db, new EmailService(sender), new AuthEmailService(new EmailService(sender)), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
 		);
 		var context = new JobContext {
 			JobId = jobId,
@@ -682,14 +683,14 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 	// --- construction helpers -----------------------------------------------------
 
 	private static StaffInvitationEmailJobHandler _StaffHandler(AppDbContext db, IEmailSender sender) {
-		return new StaffInvitationEmailJobHandler(db, new EmailService(sender), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics());
+		return new StaffInvitationEmailJobHandler(db, new EmailService(sender), new StaffEmailService(new EmailService(sender)), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics());
 	}
 
 	private static StaffJoinedNotificationEmailJobHandler _JoinedStaffHandler(
 		AppDbContext db,
 		IEmailSender sender
 	) {
-		return new StaffJoinedNotificationEmailJobHandler(db, new EmailService(sender), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics());
+		return new StaffJoinedNotificationEmailJobHandler(db, new EmailService(sender), new StaffEmailService(new EmailService(sender)), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics());
 	}
 
 	private static JobsMetrics _Metrics() {

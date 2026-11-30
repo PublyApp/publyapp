@@ -115,7 +115,7 @@ public static class EmailTemplates {
 	}
 
 	// #291: rendered for `email.staff-joined-notification.v1`. Byte-identical to the
-	// shipped `EmailService.SendJoinedStaffNotificationEmailAsync` body so the legacy
+	// shipped `StaffEmailService.SendJoinedStaffNotificationEmailAsync` body so the legacy
 	// in-process send and the job-queue send produce the same on-the-wire message —
 	// no drift between the two paths while both were live, and no drift between the
 	// historical send and the durable job it replaces.
