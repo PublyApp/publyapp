@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { MarketingImageSlot } from '~/components/marketing/marketing-image-slot';
 
+import { AUDIENCE_CELLS } from './landing-keys';
+
 /**
  * §5 — who it is for (attio-15's `gap-px` hairline grid, reused rather than
  * a second one). The lead cell carries the page's second image strategy
@@ -8,12 +10,6 @@ import { MarketingImageSlot } from '~/components/marketing/marketing-image-slot'
  * the pane beside it, so deleting the slot leaves a clean, left-aligned cell
  * with nothing missing — below `lg` the pane does not render at all.
  */
-const AUDIENCE_CELLS = [
-	'role-access',
-	'teams-agencies',
-	'inhouse-operations',
-	'small-studios',
-] as const;
 
 // Documentation only, never rendered — kept as its own reference (not an
 // inline JSX literal) for the same reason `landing-05-tour-tabs.ts` stores

@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
+import { CLAIM_KEYS } from './landing-keys';
+
 /**
  * §3 — three claims (attio-29 stat blocks, no chart, no icon). A 3px rule at
  * `--publy-primary` (attio-29's own fit note: a 2px rule reads low-contrast
@@ -7,7 +9,6 @@ import { useTranslation } from 'react-i18next';
  * into one object; `todesktop-05` metric parity keeps the label/detail pair
  * on the same 15/24 grid as the fact strip below it.
  */
-const CLAIM_KEYS = ['plan', 'teamwork', 'traceability'] as const;
 
 export const LandingClaims = () => {
 	const { t } = useTranslation('landing');

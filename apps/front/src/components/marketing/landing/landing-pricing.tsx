@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { cn } from '~/lib/utils';
 
+import { PRICING_TIERS } from './landing-keys';
+
 /**
  * §7 — pricing: the page's ONE raised tray, and the only place it is raised.
  *
@@ -44,11 +46,6 @@ import { cn } from '~/lib/utils';
  * weight in full foreground — because the note, not the price, is the true
  * statement in that row.
  */
-const PRICING_TIERS = [
-	{ id: 'studio', featured: false },
-	{ id: 'agency', featured: true },
-	{ id: 'network', featured: false },
-] as const;
 
 export const LandingPricing = () => {
 	const { t } = useTranslation('landing');
