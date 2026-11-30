@@ -5,6 +5,7 @@ using FluentValidation;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 
 using PublyApp.Api.Data.DbContext;
@@ -18,7 +19,6 @@ using PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
-using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Infrastructure;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Bluesky;
@@ -328,7 +328,6 @@ public static class ServiceRegistration {
 		builder.Services.AddSocialAdapter<DiscordWebhookSocialAdapter>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
-		builder.Services.AddSingleton<IPublishProvider, RoutingPublishAdapter>();
 
 		// E2E publish-now seam (plan D2 reconciliation 4, round-2 blocker fix): ONLY
 		// when PUBLISHING_FAKE_PROVIDER=true on a Development/Testing host do BOTH
@@ -339,10 +338,12 @@ public static class ServiceRegistration {
 		if (
 			Modules.Publishing.Providers.Fakes.FakePublishingProviderEnabled.IsEnabled()
 		) {
-			// Bluesky and Mastodon/Pixelfed each get their own deterministic fake (#2186).
-			builder.Services.AddSingleton<IPublishProvider>(
-				new Modules.Publishing.Providers.Fakes.FakeRoutingPublishAdapter()
-			);
+			// Bluesky and Mastodon/Pixelfed each get their own deterministic fake (#2186),
+			// registered as the publisher the adapter registry holds for those networks, so
+			// the real SocialPublishService still runs above them (#2528).
+			builder.Services.RemoveAll<ISocialPublisher>();
+			builder.Services.AddSingleton<ISocialPublisher, Modules.Publishing.Providers.Fakes.FakeBlueskyPublishAdapter>();
+			builder.Services.AddSingleton<ISocialPublisher, Modules.Publishing.Providers.Fakes.FakeMastodonPublishAdapter>();
 			builder.Services.AddScoped<ISocialSessionProvider>(
 				_ => new Modules.SocialAccounts.Providers.Fakes.FakeBlueskySessionAdapter()
 			);

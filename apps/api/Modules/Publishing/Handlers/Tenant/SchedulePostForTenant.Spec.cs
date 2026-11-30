@@ -17,6 +17,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Providers;
+using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 
 using Xunit;
@@ -24,7 +25,7 @@ using Xunit;
 namespace PublyApp.Api.Modules.Publishing.Handlers.Tenant;
 
 // Integration spec for the tenant schedule endpoint (D3 Task 1). Real ephemeral
-// Postgres via ApiFixture. Scheduling NEVER publishes: the fake IPublishProvider
+// Postgres via ApiFixture. Scheduling NEVER publishes: the fake ISocialPublishService
 // recorder proves the provider seam stays untouched on this path.
 public sealed class SchedulePostForTenantSpec : IClassFixture<ApiFixture> {
 	private readonly ApiFixture _Fixture;
@@ -34,13 +35,13 @@ public sealed class SchedulePostForTenantSpec : IClassFixture<ApiFixture> {
 	public SchedulePostForTenantSpec(ApiFixture fixture) {
 		this._Fixture = fixture;
 
-		// Every request flows through a host whose IPublishProvider is the recording
+		// Every request flows through a host whose ISocialPublishService is the recording
 		// fake, so any accidental provider contact fails the zero-call assertions.
 		var spiedFactory = fixture.Factory.WithWebHostBuilder(
 			builder => {
 				builder.ConfigureServices(services => {
-					services.RemoveAll<IPublishProvider>();
-					services.AddSingleton<IPublishProvider>(
+					services.RemoveAll<ISocialPublishService>();
+					services.AddSingleton<ISocialPublishService>(
 						RecordingPublishProvider.Instance
 					);
 				});
@@ -561,7 +562,7 @@ public sealed class SchedulePostForTenantSpec : IClassFixture<ApiFixture> {
 /// Test double swapped into DI by the spec constructor: records every publish call
 /// so specs can prove the scheduling path NEVER reaches the provider.
 /// </summary>
-public sealed class RecordingPublishProvider : IPublishProvider {
+public sealed class RecordingPublishProvider : ISocialPublishService {
 	public static readonly RecordingPublishProvider Instance = new();
 
 	public static class CallCount {

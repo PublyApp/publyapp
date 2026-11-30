@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
+using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Mastodon;
 using PublyApp.Api.Modules.SocialAccounts.Services;
@@ -14,12 +15,11 @@ namespace PublyApp.Api.Modules.Publishing.Providers.Fakes;
 /// <see cref="MastodonSocialAdapter.SegmentKey"/> contract production sends to the
 /// instance), so a retried job recomputes the same status instead of minting a second one.
 /// It records what the real provider would have put on the wire (visibility, images,
-/// segment texts) so an e2e or spec can assert on it. Selected by
-/// <see cref="FakeRoutingPublishAdapter"/> under the same
-/// <c>PUBLISHING_FAKE_PROVIDER=true</c> gate as the Bluesky fake (Development/Testing hosts
-/// only); never contacts an instance.
+/// segment texts) so an e2e or spec can assert on it. Registered as the Mastodon and Pixelfed
+/// publisher under the same <c>PUBLISHING_FAKE_PROVIDER=true</c> gate as the Bluesky fake
+/// (Development/Testing hosts only); never contacts an instance.
 /// </summary>
-public sealed class FakeMastodonPublishAdapter : IPublishProvider {
+public sealed class FakeMastodonPublishAdapter : ISocialPublisher {
 	private const string _Host = "https://mastodon.fake.test";
 
 	private static readonly System.Collections.Concurrent.ConcurrentQueue<RecordedPublish> _Recorded = new();
@@ -31,6 +31,18 @@ public sealed class FakeMastodonPublishAdapter : IPublishProvider {
 
 	public static void ClearRecorded() {
 		FakeMastodonPublishAdapter._Recorded.Clear();
+	}
+
+	public IReadOnlySet<SocialProvider> Networks { get; } =
+		new HashSet<SocialProvider> { SocialProvider.Mastodon, SocialProvider.Pixelfed };
+
+	// Mastodon's own reconcile rule (the 50 min window), so the e2e does not silently inherit
+	// a "cannot confirm" answer for a network whose real adapter overrides it.
+	public Task<ReconcileResult> ReconcileAsync(
+		ReconcileRequest request,
+		CancellationToken cancellationToken
+	) {
+		return Task.FromResult(MastodonSocialAdapter.Reconcile(request));
 	}
 
 	public sealed record RecordedImage(string ContentType, string? AltText, int SizeBytes);
@@ -99,33 +111,5 @@ public sealed class FakeMastodonPublishAdapter : IPublishProvider {
 	private static string _StatusId(string segmentKey) {
 		var hash = SHA256.HashData(Encoding.UTF8.GetBytes(segmentKey));
 		return "1" + Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
-	}
-}
-
-/// <summary>
-/// The delivery registered when <c>PUBLISHING_FAKE_PROVIDER=true</c>: a Mastodon or Pixelfed
-/// target goes to <see cref="FakeMastodonPublishAdapter"/>, everything else keeps going
-/// to <see cref="FakeBlueskyPublishAdapter"/> exactly as before (#2186). Same gate, same
-/// fail-closed rule: <see cref="FakePublishingProviderEnabled.IsEnabled"/>.
-/// </summary>
-public sealed class FakeRoutingPublishAdapter : IPublishProvider {
-	private readonly FakeBlueskyPublishAdapter _Bluesky = new();
-	private readonly FakeMastodonPublishAdapter _Mastodon = new();
-
-	public Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken) {
-		return request.Provider is SocialProvider.Mastodon or SocialProvider.Pixelfed
-			? this._Mastodon.PublishAsync(request, cancellationToken)
-			: this._Bluesky.PublishAsync(request, cancellationToken);
-	}
-
-	// Mastodon's own reconcile rule (the 50 min window), so the e2e does not silently inherit
-	// the interface default for a provider whose real delivery overrides it.
-	Task<ReconcileResult> IPublishProvider.ReconcileAsync(
-		ReconcileRequest request,
-		CancellationToken cancellationToken
-	) {
-		return request.Provider is SocialProvider.Mastodon or SocialProvider.Pixelfed
-			? Task.FromResult(MastodonSocialAdapter.Reconcile(request))
-			: ((IPublishProvider)this._Bluesky).ReconcileAsync(request, cancellationToken);
 	}
 }

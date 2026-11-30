@@ -1,3 +1,5 @@
+using PublyApp.Api.Modules.SocialAccounts.Adapters;
+using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Bluesky;
 
 namespace PublyApp.Api.Modules.Publishing.Providers.Fakes;
@@ -12,7 +14,7 @@ namespace PublyApp.Api.Modules.Publishing.Providers.Fakes;
 /// <see cref="FakePublishingProviderEnabled.IsEnabled"/>). Never ships fixture data,
 /// never contacts a PDS.
 /// </summary>
-public sealed class FakeBlueskyPublishAdapter : IPublishProvider {
+public sealed class FakeBlueskyPublishAdapter : ISocialPublisher {
 	// Same collection constant the real provider writes; kept literal here so the
 	// fake has no dependency on the real client's HTTP surface.
 	private const string _Collection = "app.bsky.feed.post";
@@ -26,6 +28,19 @@ public sealed class FakeBlueskyPublishAdapter : IPublishProvider {
 
 	public static void ClearRecorded() {
 		FakeBlueskyPublishAdapter._Recorded.Clear();
+	}
+
+	/// <summary>Bluesky, plus every network that has no fake of its own (Discord).</summary>
+	public IReadOnlySet<SocialProvider> Networks { get; } =
+		new HashSet<SocialProvider> { SocialProvider.Bluesky, SocialProvider.DiscordWebhook };
+
+	public Task<ReconcileResult> ReconcileAsync(
+		ReconcileRequest request,
+		CancellationToken cancellationToken
+	) {
+		return Task.FromResult<ReconcileResult>(
+			new ReconcileResult.NeedsReview("this provider cannot confirm whether the post went out")
+		);
 	}
 
 	public sealed record RecordedImage(string ContentType, string? AltText, int SizeBytes);
