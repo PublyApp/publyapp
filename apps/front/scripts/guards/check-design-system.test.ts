@@ -154,7 +154,8 @@ export const realProbeBudget = () => resolveRunnerProbeBudgetMs();
 // at the consumption site) turns the proofs RED. `env` is the environment
 // the budget is resolved from AND the child's base environment; `runnerPath`
 // is the wrapper script to spawn. Returns the exit result plus the probe's
-// owned root; throws if the handshake never resolves within 20 s.
+// owned root; throws if the handshake never resolves within the resolved budget
+// (a cold three-process start can exceed a fixed 20 s on a loaded CI host).
 export const runRunnerInterruptionProbe = async ({
 	env,
 	runnerPath,
@@ -215,9 +216,9 @@ export const runRunnerInterruptionProbe = async ({
 					);
 					killProcessTree(childPid);
 					reject(new Error(`runner probe did not start:\n${output}`));
-				}, 20_000);
+				}, budgetMs);
 				// An early death (e.g. a broken wrapper) must reject NOW, not leave
-				// this promise hanging on the 20 s timer. Once the handshake has
+				// this promise hanging on the budget timer. Once the handshake has
 				// resolved, this handler is inert: rejecting an already-settled
 				// promise is a no-op.
 				child.once('exit', () => {
@@ -373,6 +374,18 @@ export const awaitExitWithinBudget = ({
 		},
 	);
 
+const waitForRemoval = async (target: string, budgetMs: number) => {
+	const deadline = Date.now() + budgetMs;
+	while (Date.now() < deadline) {
+		try {
+			await access(target);
+		} catch {
+			return;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+};
+
 if (process.env.FRONT2_DESIGN_GUARD_RUNNER_PROBE) {
 	test('runner interruption probe leaves an active owned fixture', async () => {
 		// Validate the budget FIRST, through the shared seam: a bad override
@@ -416,6 +429,13 @@ test('the real node:test runner cleans its owned root when interrupted', async (
 		),
 	});
 	assert.notEqual(result.code, 0);
+	// The node:test runner exits on SIGINT WITHOUT waiting for its test
+	// subprocess, which then performs its own async cleanup of the owned
+	// root (#2512: reproducible with FRONT2_DESIGN_GUARD_CLEANUP_DELAY_MS).
+	// So the runner's exit is not the cleanup's completion: wait for the
+	// root to vanish, bounded by the same budget. A root that is never
+	// removed still fails the assertion below.
+	await waitForRemoval(root, resolveRunnerProbeBudgetMs({ env: process.env }));
 	await assert.rejects(access(root), { code: 'ENOENT' });
 });
 
