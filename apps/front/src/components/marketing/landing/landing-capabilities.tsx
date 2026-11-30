@@ -9,6 +9,8 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { CAPABILITY_FACT_KEYS, type CapabilityFactKey } from './landing-keys';
+
 /**
  * §4 — the six-fact strip (todesktop-31): the densest, cheapest section on
  * the page, doing what a features grid would do at a fifth of the height.
@@ -32,21 +34,19 @@ import { useTranslation } from 'react-i18next';
  * Six items divide by 1, 2, 3 and 6; a ragged last row is forbidden, so 1/2/3
  * are the only counts in play. Six across would be 168px — a 22ch measure.
  */
-type CapabilityFact = {
-	key: string;
-	Icon: TablerIcon;
-};
+const CAPABILITY_ICONS = {
+	calendar: IconCalendar,
+	composer: IconPencil,
+	approvals: IconShieldCheck,
+	profiles: IconUsersGroup,
+	dashboards: IconLayoutDashboard,
+	permissions: IconKey,
+} satisfies Record<CapabilityFactKey, TablerIcon>;
 
-const CAPABILITY_FACTS: readonly CapabilityFact[] = [
-	{ key: 'calendar', Icon: IconCalendar },
-	{ key: 'composer', Icon: IconPencil },
-	{ key: 'approvals', Icon: IconShieldCheck },
-	{ key: 'profiles', Icon: IconUsersGroup },
-	{ key: 'dashboards', Icon: IconLayoutDashboard },
-	{ key: 'permissions', Icon: IconKey },
-];
-
-export const CAPABILITY_FACT_KEYS = CAPABILITY_FACTS.map((fact) => fact.key);
+const CAPABILITY_FACTS = CAPABILITY_FACT_KEYS.map((key) => ({
+	key,
+	Icon: CAPABILITY_ICONS[key],
+}));
 
 export const LandingCapabilities = () => {
 	const { t } = useTranslation('landing');

@@ -2,12 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import en from '../../../i18n/locales/en';
 import fr from '../../../i18n/locales/fr';
-import { AUDIENCE_CELLS } from './landing-audience';
-import { CAPABILITY_FACT_KEYS } from './landing-capabilities';
-import { CLAIM_KEYS } from './landing-claims';
-import { FAQ_ITEMS } from './landing-faq';
-import { PRICING_TIERS } from './landing-pricing';
-import { TRIAL_STEPS } from './landing-trial';
+import {
+	AUDIENCE_CELLS,
+	CAPABILITY_FACT_KEYS,
+	CLAIM_KEYS,
+	FAQ_ITEMS,
+	PRICING_TIERS,
+	TRIAL_STEPS,
+} from './landing-keys';
 
 // The sections build these keys from a template, which the global
 // key-coverage sweep cannot check: a renamed id would show a raw key on `/`.
