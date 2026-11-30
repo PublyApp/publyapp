@@ -21,7 +21,7 @@ namespace PublyApp.Api.Modules.Publishing.Jobs;
 
 // Direct-invocation integration spec for the due-scan dispatch job (D3 Task 6).
 // Real ephemeral Postgres; the enqueue seam is a recording fake IJobEnqueuer and
-// Bluesky is NEVER contacted (no IPublishProvider is even resolved here). Pins
+// Bluesky is NEVER contacted (no ISocialPublishService is even resolved here). Pins
 // exactly-once keyed enqueue, the Scheduled -> InProgress transition, and the
 // untouched rows around it.
 public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {

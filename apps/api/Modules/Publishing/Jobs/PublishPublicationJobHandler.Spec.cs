@@ -128,7 +128,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	private static PublishPublicationJobHandler _NewHandler(
 		AppDbContext db,
-		IPublishProvider publishProvider,
+		ISocialPublishService publishProvider,
 		ISocialSessionProvider sessionProvider,
 		IFileStorage? storage = null,
 		IProviderAvailability? availability = null
@@ -822,7 +822,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 	private static async Task<JobOutcome> _RunAsync(
 		AppDbContext db,
 		Guid publicationId,
-		IPublishProvider provider,
+		ISocialPublishService provider,
 		IFileStorage? storage = null
 	) {
 		var handler = PublishPublicationJobHandlerSpec._NewHandler(
@@ -1428,7 +1428,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		}
 	}
 
-	private sealed class JournalingProvider : IPublishProvider {
+	private sealed class JournalingProvider : ISocialPublishService {
 		private readonly Func<JournalingProvider, PublishRequest, CancellationToken, Task<PublishResult>> _Publish;
 		private readonly ReconcileResult? _Reconcile;
 
@@ -1487,7 +1487,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	private static Task<JobOutcome> _RunAsync(
 		AppDbContext db,
-		IPublishProvider provider,
+		ISocialPublishService provider,
 		SeededPublication seeded,
 		int attempts = 0,
 		int maxAttempts = 5
@@ -2192,7 +2192,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	// Lands the first N not-yet-completed segments through the progress callback
 	// (like the real provider does), then ends with the configured outcome.
-	private sealed class ThreadPublishProvider : IPublishProvider {
+	private sealed class ThreadPublishProvider : ISocialPublishService {
 		private readonly int _LandBeforeFinishing;
 		private readonly PublishResult _Final;
 
@@ -2255,7 +2255,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		}
 	}
 
-	private sealed class FakePublishProvider : IPublishProvider {
+	private sealed class FakePublishProvider : ISocialPublishService {
 		private readonly PublishResult? _Result;
 		private readonly List<string> _Records = [];
 

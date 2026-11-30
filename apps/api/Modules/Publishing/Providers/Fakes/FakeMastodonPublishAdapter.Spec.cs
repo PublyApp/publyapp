@@ -1,5 +1,7 @@
 using FluentAssertions;
 
+using PublyApp.Api.Modules.Publishing.Services;
+using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
@@ -121,8 +123,8 @@ public sealed class FakeMastodonPublishAdapterSpec {
 	[Theory]
 	[InlineData(10, true)]
 	[InlineData(61, false)]
-	public async Task ItShouldReconcileLikeTheRealDeliveryThroughTheRoutingProvider(int minutes, bool safe) {
-		var result = await ((IPublishProvider)new FakeRoutingPublishAdapter()).ReconcileAsync(
+	public async Task ItShouldReconcileLikeTheRealDelivery(int minutes, bool safe) {
+		var result = await new FakeMastodonPublishAdapter().ReconcileAsync(
 			new ReconcileRequest {
 				PublicationId = Guid.NewGuid(),
 				IdempotencyKey = "k",
@@ -154,7 +156,11 @@ public sealed class FakeMastodonPublishAdapterSpec {
 			Media = [FakeMastodonPublishAdapterSpec._Image()],
 		};
 
-		var result = await new FakeRoutingPublishAdapter().PublishAsync(request, CancellationToken.None);
+		var service = new SocialPublishService(
+			new SocialAdapterRegistry([new FakeBlueskyPublishAdapter(), new FakeMastodonPublishAdapter()])
+		);
+
+		var result = await service.PublishAsync(request, CancellationToken.None);
 
 		result.Should().BeOfType<PublishResult.Published>();
 		FakeMastodonPublishAdapter.Recorded.Any(r => r.IdempotencyKey == key).Should().Be(toMastodon);

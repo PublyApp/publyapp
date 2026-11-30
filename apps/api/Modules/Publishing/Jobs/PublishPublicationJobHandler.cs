@@ -27,7 +27,7 @@ namespace PublyApp.Api.Modules.Publishing.Jobs;
 public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly AppDbContext _Db;
 	private readonly IFileStorage _FileStorage;
-	private readonly IPublishProvider _PublishProvider;
+	private readonly ISocialPublishService _SocialPublish;
 	private readonly ISocialSessionProvider _SocialSessionProvider;
 	private readonly IPublicationStatusTransitionService _Transitions;
 	private readonly IPublishAttemptJournal _Journal;
@@ -36,7 +36,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	public PublishPublicationJobHandler(
 		AppDbContext db,
 		IFileStorage fileStorage,
-		IPublishProvider publishProvider,
+		ISocialPublishService socialPublish,
 		ISocialSessionProvider socialSessionProvider,
 		IPublicationStatusTransitionService transitions,
 		IPublishAttemptJournal journal,
@@ -44,7 +44,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	) {
 		this._Db = db;
 		this._FileStorage = fileStorage;
-		this._PublishProvider = publishProvider;
+		this._SocialPublish = socialPublish;
 		this._SocialSessionProvider = socialSessionProvider;
 		this._Transitions = transitions;
 		this._Journal = journal;
@@ -354,7 +354,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		CancellationToken cancellationToken
 	) {
 		var publication = run.Publication;
-		var reconciled = await this._PublishProvider.ReconcileAsync(
+		var reconciled = await this._SocialPublish.ReconcileAsync(
 			new ReconcileRequest {
 				PublicationId = run.PublicationId,
 				IdempotencyKey = unresolved.IdempotencyKey,
@@ -401,7 +401,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	) {
 		var publication = run.Publication;
 		var targetAccount = run.Account;
-		var result = await this._PublishProvider.PublishAsync(
+		var result = await this._SocialPublish.PublishAsync(
 			new PublishRequest {
 				PublicationId = run.PublicationId,
 				IdempotencyKey = publication.IdempotencyKey,
@@ -570,7 +570,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			.OrderBy(entry => entry.First)
 			.ToList();
 		foreach (var entry in suspicious) {
-			var reconciled = await this._PublishProvider.ReconcileAsync(
+			var reconciled = await this._SocialPublish.ReconcileAsync(
 				new ReconcileRequest {
 					PublicationId = publicationId,
 					IdempotencyKey = entry.Key,

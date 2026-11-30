@@ -3,29 +3,6 @@ using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Providers;
 
-/// <summary>
-/// The delivery seam between the publishing domain and a social provider (Epic D
-/// §3). The publish job depends on THIS interface only; a per-network social
-/// adapter implements it. Implementations classify every outcome into a
-/// <see cref="PublishResult"/> kind — they never throw for classified failures.
-/// </summary>
-public interface IPublishProvider {
-	Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken);
-
-	/// <summary>
-	/// READ-ONLY check of an ambiguous earlier write (#2176); never writes. The default
-	/// is "cannot look it up", which parks the publication for the user to review.
-	/// </summary>
-	Task<ReconcileResult> ReconcileAsync(
-		ReconcileRequest request,
-		CancellationToken cancellationToken
-	) {
-		return Task.FromResult<ReconcileResult>(
-			new ReconcileResult.NeedsReview("this provider cannot confirm whether the post went out")
-		);
-	}
-}
-
 public sealed record ReconcileRequest {
 	public required Guid PublicationId { get; init; }
 	public required string IdempotencyKey { get; init; }

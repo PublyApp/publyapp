@@ -1,15 +1,19 @@
+using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
 
-namespace PublyApp.Api.Modules.Publishing.Providers;
+namespace PublyApp.Api.Modules.Publishing.Services;
 
 /// <summary>
-/// The registered <see cref="IPublishProvider"/>: picks the one adapter the registry
-/// holds for the request's network (#2509), so no network name is hard-coded here.
+/// The service the publish job calls (#2528): picks the one <c>ISocialPublisher</c> the
+/// registry holds for the request's network (#2509), so no network name is hard-coded
+/// here, and forwards the call to it.
 /// </summary>
-public sealed class RoutingPublishAdapter : IPublishProvider {
+[Service(ServiceLifetime.Scoped)]
+public sealed class SocialPublishService : ISocialPublishService {
 	private readonly ISocialAdapterRegistry _Adapters;
 
-	public RoutingPublishAdapter(ISocialAdapterRegistry adapters) {
+	public SocialPublishService(ISocialAdapterRegistry adapters) {
 		this._Adapters = adapters;
 	}
 

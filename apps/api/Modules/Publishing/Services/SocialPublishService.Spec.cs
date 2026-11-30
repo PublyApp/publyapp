@@ -1,28 +1,46 @@
 using FluentAssertions;
 
+using Microsoft.Extensions.DependencyInjection;
+
+using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 using Xunit;
 
-namespace PublyApp.Api.Modules.Publishing.Providers;
+namespace PublyApp.Api.Modules.Publishing.Services;
 
 /// <summary>
-/// #2511 review (medium): the registered <see cref="IPublishProvider"/> is now
-/// <see cref="RoutingPublishAdapter"/>. Its whole job is to pick the adapter the registry
+/// #2511 review (medium), #2528: the service the publish job calls is
+/// <see cref="SocialPublishService"/>. Its whole job is to pick the adapter the registry
 /// holds for the request's network, so these cases drive both operations through the public
 /// methods and assert the network the registry was asked for AND the exact adapter called —
 /// a rename that broke DI or argument forwarding fails here.
 /// </summary>
-public sealed class RoutingPublishAdapterSpec {
+public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture<ApiFixture> {
+	[Fact]
+	public async Task ItShouldBeWhatTheHostResolvesForThePublishJobAndRouteFediverseNetworksToMastodon() {
+		await using var scope = fixture.Factory.Services.CreateAsyncScope();
+
+		var service = scope.ServiceProvider.GetRequiredService<ISocialPublishService>();
+		var registry = scope.ServiceProvider.GetRequiredService<ISocialAdapterRegistry>();
+
+		service.Should().BeOfType<SocialPublishService>();
+		registry.Publisher(SocialProvider.Pixelfed).Should()
+			.BeSameAs(registry.Publisher(SocialProvider.Mastodon));
+		scope.ServiceProvider.GetRequiredService<PublishPublicationJobHandler>();
+	}
+
 	[Fact]
 	public async Task ItShouldPublishThroughTheAdapterRegisteredForTheRequestNetwork() {
 		var registry = new RecordingRegistry();
-		var adapter = new RoutingPublishAdapter(registry);
-		var request = RoutingPublishAdapterSpec._PublishRequest(SocialProvider.Mastodon);
+		var service = new SocialPublishService(registry);
+		var request = SocialPublishServiceSpec._PublishRequest(SocialProvider.Mastodon);
 
-		var result = await adapter.PublishAsync(request, CancellationToken.None);
+		var result = await service.PublishAsync(request, CancellationToken.None);
 
 		registry.RequestedNetworks.Should().Equal(SocialProvider.Mastodon);
 		registry.Recording.PublishRequests.Should().ContainSingle().Which.Should().BeSameAs(request);
@@ -33,10 +51,10 @@ public sealed class RoutingPublishAdapterSpec {
 	[Fact]
 	public async Task ItShouldReconcileThroughTheAdapterRegisteredForTheRequestNetwork() {
 		var registry = new RecordingRegistry();
-		var adapter = new RoutingPublishAdapter(registry);
-		var request = RoutingPublishAdapterSpec._ReconcileRequest(SocialProvider.Pixelfed);
+		var service = new SocialPublishService(registry);
+		var request = SocialPublishServiceSpec._ReconcileRequest(SocialProvider.Pixelfed);
 
-		var result = await adapter.ReconcileAsync(request, CancellationToken.None);
+		var result = await service.ReconcileAsync(request, CancellationToken.None);
 
 		registry.RequestedNetworks.Should().Equal(SocialProvider.Pixelfed);
 		registry.Recording.ReconcileRequests.Should().ContainSingle().Which.Should().BeSameAs(request);
@@ -45,10 +63,10 @@ public sealed class RoutingPublishAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldSurfaceTheRegistryRefusalForAnUnservedNetwork() {
-		var adapter = new RoutingPublishAdapter(new RecordingRegistry());
+		var service = new SocialPublishService(new RecordingRegistry());
 
-		var act = () => adapter.PublishAsync(
-			RoutingPublishAdapterSpec._PublishRequest(SocialProvider.DiscordWebhook),
+		var act = () => service.PublishAsync(
+			SocialPublishServiceSpec._PublishRequest(SocialProvider.DiscordWebhook),
 			CancellationToken.None
 		);
 

@@ -85,6 +85,7 @@ public sealed class ServiceAttributeRegistrationSpec
 		(typeof(IPublishTargetService), typeof(PublishTargetService)),
 		(typeof(IRenditionService), typeof(RenditionService)),
 		(typeof(ISessionService), typeof(SessionService)),
+		(typeof(ISocialPublishService), typeof(SocialPublishService)),
 		(typeof(IStaffUserCoreService), typeof(StaffUserCoreService)),
 		(typeof(IStaffUserLifecycleService), typeof(StaffUserLifecycleService)),
 		(typeof(IStaffUserRoleAssignmentService), typeof(StaffUserRoleAssignmentService)),
