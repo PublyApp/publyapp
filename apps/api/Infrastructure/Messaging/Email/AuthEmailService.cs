@@ -1,14 +1,12 @@
 using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.Auth.Utils;
+
 namespace PublyApp.Api.Infrastructure.Messaging.Email;
 
 public interface IAuthEmailService {
 	EmailRequest RenderEmailVerification(string email, string token, bool isWelcome);
 	EmailRequest RenderPasswordReset(string email, string token);
-	Task<EmailSendReceipt> SendWelcomeEmailAsync(string email, string token);
-	Task<EmailSendReceipt> SendEmailVerificationRequestAsync(string email, string token);
 	Task<EmailSendReceipt> SendEmailVerifiedNotificationAsync(string email);
-	Task<EmailSendReceipt> SendResetPasswordRequestEmailAsync(string email, string token);
 	Task<EmailSendReceipt> SendPasswordResetNotificationEmailAsync(string email);
 }
 
@@ -39,16 +37,6 @@ public class AuthEmailService : IAuthEmailService {
 		return EmailTemplates.PasswordReset(email, token);
 	}
 
-	// used when a user is created and needs to verify email
-	public Task<EmailSendReceipt> SendWelcomeEmailAsync(string email, string token) {
-		return this._EmailService.SendAsync(EmailTemplates.EmailVerificationWelcome(email, token));
-	}
-
-	// used when a user requests to verify his/her email
-	public Task<EmailSendReceipt> SendEmailVerificationRequestAsync(string email, string token) {
-		return this._EmailService.SendAsync(EmailTemplates.EmailVerificationRequest(email, token));
-	}
-
 	// used when a user's email is verified following the verification process
 	public Task<EmailSendReceipt> SendEmailVerifiedNotificationAsync(string email) {
 		var env = AppEnvironment.Instance;
@@ -63,13 +51,6 @@ public class AuthEmailService : IAuthEmailService {
 				You can continue to use {env.APP_NAME} by {loginLink}
 				"""
 		});
-	}
-
-	public Task<EmailSendReceipt> SendResetPasswordRequestEmailAsync(
-		string email,
-		string token
-	) {
-		return this._EmailService.SendAsync(EmailTemplates.PasswordReset(email, token));
 	}
 
 	// used when a user's password is reset following the reset process

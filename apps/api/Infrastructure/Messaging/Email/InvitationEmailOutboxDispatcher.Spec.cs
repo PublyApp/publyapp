@@ -272,10 +272,6 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 			throw new NotImplementedException();
 		}
 
-		public Task<EmailSendReceipt> SendStaffWelcomeEmailAsync(string email, string token) {
-			throw new NotImplementedException();
-		}
-
 		public Task<EmailSendReceipt> SendJoinedStaffNotificationEmailAsync(string email) {
 			throw new NotImplementedException();
 		}
