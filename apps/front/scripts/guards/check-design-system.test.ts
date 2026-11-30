@@ -218,7 +218,7 @@ export const runRunnerInterruptionProbe = async ({
 					reject(new Error(`runner probe did not start:\n${output}`));
 				}, budgetMs);
 				// An early death (e.g. a broken wrapper) must reject NOW, not leave
-				// this promise hanging on the 20 s timer. Once the handshake has
+				// this promise hanging on the budget timer. Once the handshake has
 				// resolved, this handler is inert: rejecting an already-settled
 				// promise is a no-op.
 				child.once('exit', () => {
@@ -435,7 +435,7 @@ test('the real node:test runner cleans its owned root when interrupted', async (
 	// So the runner's exit is not the cleanup's completion: wait for the
 	// root to vanish, bounded by the same budget. A root that is never
 	// removed still fails the assertion below.
-	await waitForRemoval(root, resolveRunnerProbeBudgetMs());
+	await waitForRemoval(root, resolveRunnerProbeBudgetMs({ env: process.env }));
 	await assert.rejects(access(root), { code: 'ENOENT' });
 });
 
