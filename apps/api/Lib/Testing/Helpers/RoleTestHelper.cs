@@ -120,4 +120,79 @@ internal static class RoleTestHelper {
 
 		return role.GetRequiredId();
 	}
+
+	/// <summary>Creates a staff role with the given name.</summary>
+	public static async Task<Guid> CreateStaffRoleAsync(
+		ApiFixture fixture,
+		string name
+	) {
+		await using var db = fixture.OpenDb();
+
+		var role = Role.CreateStaffRole(name);
+		await db.Context.Role.AddAsync(role);
+		await db.Context.SaveChangesAsync();
+
+		return role.GetRequiredId();
+	}
+
+	/// <summary>Assigns a role to a staff user's staff account.</summary>
+	public static async Task AssignStaffRoleAsync(
+		ApiFixture fixture,
+		Guid userId,
+		Guid roleId
+	) {
+		await using var db = fixture.OpenDb();
+
+		var account = await db.Context.UserAccount.FirstAsync(candidate =>
+			candidate.UserId == userId && candidate.Scope == AccountScope.Staff
+		);
+		await db.Context.UserAccountRole.AddAsync(new UserAccountRole {
+			UserAccountId = account.GetRequiredId(),
+			RoleId = roleId,
+		});
+		await db.Context.SaveChangesAsync();
+	}
+
+	/// <summary>Creates a staff role and assigns it in one call.</summary>
+	public static async Task AttachStaffRoleAsync(
+		ApiFixture fixture,
+		Guid userId,
+		string roleName
+	) {
+		var roleId = await RoleTestHelper.CreateStaffRoleAsync(fixture, roleName);
+		await RoleTestHelper.AssignStaffRoleAsync(fixture, userId, roleId);
+	}
+
+	/// <summary>
+	/// The tenant's default role, created on first use. The invitation list specs
+	/// need a role row that already exists in the seeded tenant.
+	/// </summary>
+	public static async Task<Role> GetOrCreateDefaultTenantRoleAsync(
+		ApiFixture fixture,
+		Guid tenantId
+	) {
+		await using var db = fixture.OpenDb();
+
+		var defaultRole = await db.Context.Role
+			.Where(candidate =>
+				candidate.TenantId == tenantId
+				&& candidate.Scope == RoleScope.Tenant
+				&& candidate.IsDefault
+			)
+			.FirstOrDefaultAsync();
+		if (defaultRole is not null) {
+			return defaultRole;
+		}
+
+		defaultRole = Role.CreateTenantRole(
+			tenantId,
+			name: "Default role",
+			description: "Default role with no permissions",
+			isDefault: true
+		);
+		await db.Context.Role.AddAsync(defaultRole);
+		await db.Context.SaveChangesAsync();
+
+		return defaultRole;
+	}
 }

@@ -2,8 +2,12 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+
 using PublyApp.Api.Data.Seeding;
+using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Tenants.Entities;
 
 using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 
@@ -374,6 +378,85 @@ internal static class TenantTestHelper {
 		request.Content = JsonContent.Create(body);
 
 		return await http.SendAsync(request, ct);
+	}
+
+	/// <summary>
+	/// Seeds a tenant directly and returns its id. <paramref name="createdAt"/>
+	/// uses the two-phase save the audit interceptor needs: insert stamps now,
+	/// then a Modified save pins the requested value.
+	/// </summary>
+	public static async Task<Guid> SeedTenantAsync(
+		ApiFixture fixture,
+		string name,
+		string? code = null,
+		TenantStatus status = TenantStatus.Active,
+		int maxUsers = 10,
+		string? defaultLocale = null,
+		DateTime? createdAt = null
+	) {
+		await using var db = fixture.OpenDb();
+
+		var tenant = new Tenant {
+			Name = name,
+			Code = code ?? Guid.NewGuid().ToString("N")[..10],
+			DefaultLocale = defaultLocale,
+			Status = status,
+			MaxUsers = maxUsers,
+		};
+		await db.Context.Tenant.AddAsync(tenant);
+		await db.Context.SaveChangesAsync();
+		var tenantId = tenant.GetRequiredId();
+
+		if (createdAt is not null) {
+			var tracked = await db.Context.Tenant
+				.Where(candidate => candidate.Id == tenantId)
+				.FirstAsync();
+			tracked.CreatedAt = createdAt.Value;
+			await db.Context.SaveChangesAsync();
+		}
+
+		return tenantId;
+	}
+
+	/// <summary>Pins a tenant's UpdatedAt, bypassing the audit interceptor.</summary>
+	public static async Task SetUpdatedAtAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		DateTime updatedAt
+	) {
+		await using var db = fixture.OpenDb();
+
+		await db.Context.Database.ExecuteSqlRawAsync(
+			"UPDATE tenants SET updated_at = {0} WHERE id = {1}",
+			updatedAt,
+			tenantId
+		);
+	}
+
+	/// <summary>Swaps two tenant ids so the UUID v7 tiebreaker is exercised.</summary>
+	public static async Task SwapIdsAsync(
+		ApiFixture fixture,
+		Guid idA,
+		Guid idB
+	) {
+		await using var db = fixture.OpenDb();
+		var temp = Guid.NewGuid();
+
+		await db.Context.Database.ExecuteSqlRawAsync(
+			"UPDATE tenants SET id = {0} WHERE id = {1}",
+			temp,
+			idA
+		);
+		await db.Context.Database.ExecuteSqlRawAsync(
+			"UPDATE tenants SET id = {0} WHERE id = {1}",
+			idA,
+			idB
+		);
+		await db.Context.Database.ExecuteSqlRawAsync(
+			"UPDATE tenants SET id = {0} WHERE id = {1}",
+			idB,
+			temp
+		);
 	}
 
 	// Response DTOs for tenant list deserialization
