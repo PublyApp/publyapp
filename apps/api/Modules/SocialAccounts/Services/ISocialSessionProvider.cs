@@ -17,11 +17,7 @@ public interface ISocialSessionProvider {
 		CancellationToken cancellationToken
 	);
 
-	/// <summary>
-	/// Opens the session of the route a caller holds (a publication snapshot), not the
-	/// account's current one. Implementations that only know one route delegate to
-	/// <see cref="OpenSessionAsync"/>; the routing implementation branches on it.
-	/// </summary>
+	/// <summary>Opens the session of the route a caller holds (a publication snapshot).</summary>
 	Task<SocialSessionResult> OpenSessionForRouteAsync(
 		Guid socialAccountId,
 		DeliveryRoute route,

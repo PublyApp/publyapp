@@ -1,10 +1,6 @@
 namespace PublyApp.Api.Modules.SocialAccounts.Entities;
 
-/// <summary>
-/// How we reach a platform account: directly (<see cref="Native"/>) or through an
-/// aggregator (<see cref="Aggregator"/>). Stored numerically; every existing row is
-/// Native, and the route is a property of the account, not of the platform.
-/// </summary>
+/// <summary>Directly (<see cref="Native"/>) or through an aggregator (<see cref="Aggregator"/>).</summary>
 public enum DeliveryRoute {
 	Native = 0,
 	Aggregator = 1,

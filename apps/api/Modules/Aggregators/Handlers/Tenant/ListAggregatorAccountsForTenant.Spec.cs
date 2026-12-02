@@ -116,6 +116,7 @@ public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixtu
 		}
 	}
 
+
 	[Fact]
 	public async Task ItShouldForbidMembersWithoutTheViewPermission() {
 		var (tenantId, _) = await this._LoginAsync(

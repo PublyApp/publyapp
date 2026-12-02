@@ -230,6 +230,8 @@ const EN_LABELS: TestLabelMap = {
 	'provider-discord': 'Discord',
 	'mastodon-authorization-denied': 'Mastodon authorization was cancelled.',
 	'provider-mastodon': 'Mastodon',
+	'provider-facebook': 'Facebook',
+	'provider-instagram': 'Instagram',
 	reconnect: 'Reconnect',
 	disconnect: 'Disconnect',
 	'provider-bluesky': 'Bluesky',
@@ -560,6 +562,37 @@ describe('TenantSettingsIntegrationsPage', () => {
 		await screen.findByRole('menuitem', { name: /disconnect/i });
 
 		expect(screen.queryByRole('menuitem', { name: /reconnect/i })).toBeNull();
+	});
+
+	test('ItShouldLabelAggregatedPlatformsAndNeverOpenTheBlueskyDrawer', async () => {
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f1',
+				provider: 'facebook',
+				displayHandle: 'Acme page',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+			{
+				...activeAccount,
+				id: 'i1',
+				provider: 'instagram',
+				displayHandle: 'acme.insta',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const table = screen.getByTestId('tenant-settings-social-accounts-table');
+		expect(within(table).getByText('Facebook')).toBeTruthy();
+		expect(within(table).getByText('Instagram')).toBeTruthy();
+
+		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
+		await screen.findByRole('menuitem', { name: /disconnect/i });
+		expect(screen.queryByRole('menuitem', { name: /reconnect/i })).toBeNull();
+		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
 	});
 
 	test('ItShouldOfferEveryConnectButtonWhenNoProviderIsDisabled', () => {

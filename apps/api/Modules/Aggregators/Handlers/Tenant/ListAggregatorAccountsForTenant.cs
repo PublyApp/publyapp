@@ -13,9 +13,8 @@ public sealed class ListAggregatorAccountsForTenantResponse {
 }
 
 /// <summary>
-/// The « Importer depuis {aggregator} » listing: the organisation's platform accounts as
-/// the aggregator sees them. A platform missing from
-/// <see cref="EnabledAggregatedPlatforms"/> is returned unsupported, never importable.
+/// The « Importer depuis {aggregator} » listing; a platform outside
+/// <see cref="EnabledAggregatedPlatforms"/> is returned unsupported.
 /// </summary>
 public sealed class ListAggregatorAccountsForTenant {
 	public static async Task<Results<

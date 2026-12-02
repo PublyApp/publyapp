@@ -63,8 +63,7 @@ public static class ProviderCapabilityRegistry {
 	);
 
 	// Facebook pages (#2343): 63,206 characters, 10 images up to 4 MB, text-only
-	// allowed. MaxImages stays 0 until the aggregator media path ships, so the
-	// composer never accepts images no route can send.
+	// allowed. MaxImages stays 0 until the aggregator media path ships.
 	public static readonly ProviderCapability Facebook = new(
 		SocialProvider.Facebook,
 		[new TextLimit(Utf16CountingRule.Instance, 63_206)],
@@ -75,13 +74,15 @@ public static class ProviderCapabilityRegistry {
 	);
 
 	// Instagram professional accounts (#2343): 2,200-character caption, up to 20
-	// carousel images, JPEG/PNG, media required, no threads.
+	// carousel images, JPEG/PNG, caption optional, media required, no threads.
+	// MaxImages stays 0 until the aggregator media path ships (slice 5), like Facebook.
 	public static readonly ProviderCapability Instagram = new(
 		SocialProvider.Instagram,
 		[new TextLimit(Utf16CountingRule.Instance, 2_200)],
-		MaxImages: 20,
+		MaxImages: 0,
 		MaxImageBytes: 8_388_608,
 		AcceptedImageContentTypes: ["image/jpeg", "image/png"],
+		RequiresText: false,
 		RequiresMedia: true,
 		SupportsThreads: false
 	);
@@ -99,11 +100,15 @@ public static class ProviderCapabilityRegistry {
 		};
 
 	/// <summary>
-	/// The most images any provider accepts on one post: the attach-time cap, so
-	/// a post never holds more than some destination could carry.
+	/// The most images any provider that can currently receive one accepts: providers
+	/// at 0 (Facebook/Instagram until the aggregator media path ships) must not widen it.
 	/// </summary>
 	public static int MaxImagesPerPost {
-		get { return ProviderCapabilityRegistry._Defaults.Values.Max(capability => capability.MaxImages); }
+		get {
+			return ProviderCapabilityRegistry._Defaults.Values
+				.Where(capability => capability.MaxImages > 0)
+				.Max(capability => capability.MaxImages);
+		}
 	}
 
 	/// <summary>
@@ -124,10 +129,14 @@ public static class ProviderCapabilityRegistry {
 		get { return ProviderCapabilityRegistry._Defaults.Values.Max(capability => capability.MaxImageBytes); }
 	}
 
-	/// <summary>Every image type some provider accepts (attach-time filter).</summary>
+	/// <summary>
+	/// Every image type a provider that can currently receive one accepts; a provider
+	/// at 0 images contributes none and cannot widen the attach allow-list.
+	/// </summary>
 	public static IReadOnlyList<string> AcceptedImageContentTypes {
 		get {
 			return ProviderCapabilityRegistry._Defaults.Values
+				.Where(capability => capability.MaxImages > 0)
 				.SelectMany(capability => capability.AcceptedImageContentTypes)
 				.Distinct()
 				.ToList();

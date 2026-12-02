@@ -11,9 +11,8 @@ namespace PublyApp.Api.Modules.SocialAccounts.Providers.Mastodon;
 /// <summary>
 /// The registered <see cref="ISocialSessionProvider"/>: routes each open to the
 /// provider that owns the account (#2174), so the publish job stays provider-blind.
-/// An aggregated account gets an identity-only session (the key never enters
-/// <see cref="SocialSession"/>); an unmapped native provider is an explicit refusal,
-/// never a fallthrough to Bluesky.
+/// An aggregated account gets an identity-only session; unmapped native providers are
+/// refused explicitly, never through Bluesky.
 /// </summary>
 public sealed class RoutingSocialSessionAdapter : ISocialSessionProvider {
 	private readonly AppDbContext _Db;

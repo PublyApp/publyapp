@@ -37,12 +37,12 @@ public abstract record ListedAccounts {
 
 	/// <summary>Transport, timeout, 429 or 5xx: the list is unknown.</summary>
 	public sealed record Unreachable(string Cause) : ListedAccounts;
+
+	/// <summary>The aggregator answered, but not with an account list this port understands.</summary>
+	public sealed record Malformed(string Cause) : ListedAccounts;
 }
 
-/// <summary>
-/// The one port to an aggregator. The key check and the metadata come from slice 1;
-/// listing accounts is the import slice. Publishing and webhooks join it in theirs.
-/// </summary>
+/// <summary>The one port to an aggregator; publishing and webhooks join it in their slice.</summary>
 public interface IAggregatorAdapter {
 	AggregatorKind Kind { get; }
 

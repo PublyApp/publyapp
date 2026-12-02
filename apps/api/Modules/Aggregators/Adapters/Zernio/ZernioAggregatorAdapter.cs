@@ -70,7 +70,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			}
 
 			var body = await response.Content.ReadAsStringAsync(cancellationToken);
-			return new ListedAccounts.Success(ZernioAggregatorAdapter._ParseAccounts(body));
+			return ZernioAggregatorAdapter.ParseAccounts(body);
 		} catch (HttpRequestException) {
 			return ZernioAggregatorAdapter._UnreachableAccounts();
 		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
@@ -78,20 +78,27 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 	}
 
-	private static IReadOnlyList<ListedAccount> _ParseAccounts(string body) {
+	/// <summary>Malformed input is a typed failure, never an empty import list.</summary>
+	internal static ListedAccounts ParseAccounts(string body) {
 		try {
 			using var document = JsonDocument.Parse(body);
-			if (!document.RootElement.TryGetProperty("accounts", out var accounts)
+			if (document.RootElement.ValueKind != JsonValueKind.Object
+				|| !document.RootElement.TryGetProperty("accounts", out var accounts)
 				|| accounts.ValueKind != JsonValueKind.Array) {
-				return [];
+				return ZernioAggregatorAdapter._MalformedAccounts();
 			}
 
 			var listed = new List<ListedAccount>();
 			foreach (var account in accounts.EnumerateArray()) {
+				if (account.ValueKind != JsonValueKind.Object) {
+					return ZernioAggregatorAdapter._MalformedAccounts();
+				}
+
 				var id = ZernioAggregatorAdapter._String(account, "_id");
 				var platform = ZernioAggregatorAdapter._String(account, "platform");
 				if (id is null || platform is null) {
-					continue;
+					// A row without its identity is a provider failure, not "no accounts".
+					return ZernioAggregatorAdapter._MalformedAccounts();
 				}
 
 				listed.Add(new ListedAccount(
@@ -105,9 +112,9 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 				));
 			}
 
-			return listed;
+			return new ListedAccounts.Success(listed);
 		} catch (JsonException) {
-			return [];
+			return ZernioAggregatorAdapter._MalformedAccounts();
 		}
 	}
 
@@ -122,6 +129,12 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	private static ListedAccounts.Unreachable _UnreachableAccounts() {
 		return new ListedAccounts.Unreachable(
 			$"{ZernioAggregatorAdapter._Name} could not be reached. Try again shortly."
+		);
+	}
+
+	private static ListedAccounts.Malformed _MalformedAccounts() {
+		return new ListedAccounts.Malformed(
+			$"{ZernioAggregatorAdapter._Name} returned an unexpected answer. Try again shortly."
 		);
 	}
 

@@ -9637,6 +9637,8 @@ const renderDrawerByCallSiteId = {
 					lastSuccessAt: null,
 					projectIds: [],
 					defaultVisibility: 'public',
+					deliveryRoute: 'native',
+					aggregatorKind: null,
 				}}
 				tenantId="tenant-1"
 				onOpenChange={noop}

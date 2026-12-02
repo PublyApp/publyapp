@@ -66,8 +66,9 @@ public sealed class AddRenditionsSpec : IAsyncLifetime {
 		await migrator.MigrateAsync(AddRenditionsSpec._PreviousMigrationId);
 
 		// Only the renditions table differs from the previous schema, so the other
-		// entities can be seeded through the current model, except social_accounts, which
-		// later migrations extended (default_visibility): it is seeded with plain SQL.
+		// entities can be seeded through the current model, except users, social_accounts
+		// and publications, which later migrations extended: they are seeded with plain
+		// SQL (the current model cannot write to the previous schema).
 		var tenant = new Tenant {
 			Name = $"mig-{Guid.NewGuid():N}",
 			Code = Guid.NewGuid().ToString("N")[..10],
@@ -97,23 +98,21 @@ public sealed class AddRenditionsSpec : IAsyncLifetime {
 			VALUES ({accountId}, {tenantGuid}, 0, {externalId}, '@legacy.bsky.social',
 				{appPassword}, 'enc-spec-blob', 10, now(), now(), false)
 			""");
-		var publication = new Publication {
-			TenantId = tenant.GetRequiredId(),
-			PostId = post.GetRequiredId(),
-			SocialAccountId = accountId,
-			ScheduledAtUtc = DateTime.UtcNow.AddHours(1),
-			ScheduledTimeZone = "Etc/UTC",
-			IdempotencyKey = "legacy",
-		};
-		db.Publication.Add(publication);
-		await db.SaveChangesAsync();
+		var publicationId = Guid.NewGuid();
+		var scheduledAtUtc = DateTime.UtcNow.AddHours(1);
+		_ = await db.Database.ExecuteSqlAsync($"""
+			INSERT INTO publications (id, tenant_id, post_id, social_account_id, status,
+				scheduled_at_utc, scheduled_time_zone, idempotency_key, attempts,
+				created_at, updated_at, is_deleted)
+			VALUES ({publicationId}, {tenantGuid}, {post.GetRequiredId()}, {accountId}, 10,
+				{scheduledAtUtc}, 'Etc/UTC', 'legacy', 0, now(), now(), false)
+			""");
 		db.ChangeTracker.Clear();
 
 		var applyRemaining = async () => await migrator.MigrateAsync();
 		await applyRemaining.Should().NotThrowAsync("the migration only adds a table");
 
 		var tenantId = tenant.GetRequiredId();
-		var publicationId = publication.GetRequiredId();
 		(await db.Rendition.CountAsync()).Should().Be(0, "no backfill: no row means no overrides");
 		var reloaded = await db.Post.AsNoTracking().SingleAsync(p => p.Id == post.Id);
 		var effective = await RenditionResolver.ResolveForPublicationAsync(

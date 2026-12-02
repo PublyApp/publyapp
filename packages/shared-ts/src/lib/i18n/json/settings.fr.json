@@ -61,6 +61,8 @@
 	"mastodon-authorization-denied": "L'autorisation Mastodon a été annulée. Rien n'a été connecté.",
 	"connect-mastodon": "Connecter Mastodon",
 	"provider-mastodon": "Mastodon",
+	"provider-facebook": "Facebook",
+	"provider-instagram": "Instagram",
 	"mastodon-connect-title": "Connecter Mastodon",
 	"mastodon-reconnect-title": "Reconnecter Mastodon",
 	"mastodon-instance-label": "Serveur Mastodon",

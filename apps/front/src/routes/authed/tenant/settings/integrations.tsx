@@ -96,6 +96,10 @@ const providerLabelKey = (provider: string): string => {
 			return 'provider-pixelfed';
 		case 'discord_webhook':
 			return 'provider-discord';
+		case 'facebook':
+			return 'provider-facebook';
+		case 'instagram':
+			return 'provider-instagram';
 		default:
 			return 'provider-bluesky';
 	}
@@ -211,7 +215,10 @@ const buildColumns = (
 					})}
 					testId={`social-account-actions-${row.original.id}`}
 				>
-					{disabledProviders.has(row.original.provider) ? null : (
+					{disabledProviders.has(row.original.provider) ||
+					// Aggregated accounts re-sync through their aggregator (slice 3),
+					// never through the native app-password drawers.
+					row.original.deliveryRoute === 'aggregator' ? null : (
 						<DropdownMenuItem onClick={() => onReconnect(row.original)}>
 							<IconRefresh />
 							{t('reconnect')}
@@ -287,6 +294,8 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	lastSuccessAt: null,
 	projectIds: [],
 	defaultVisibility: 'public',
+	deliveryRoute: 'native',
+	aggregatorKind: null,
 };
 
 type IntegrationsDrawersProps = {
@@ -311,7 +320,8 @@ const IntegrationsDrawers = ({
 	const isFediverseReconnect =
 		reconnectAccount !== null && fediverseProvider !== null;
 	const isBlueskyReconnect =
-		reconnectAccount !== null && !isFediverseReconnect && !isDiscordReconnect;
+		reconnectAccount?.provider === 'bluesky' &&
+		reconnectAccount.deliveryRoute === 'native';
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();

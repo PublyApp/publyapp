@@ -79,7 +79,9 @@ public sealed class GetProviderCapabilitiesForTenantSpec : IClassFixture<ApiFixt
 		);
 		Assert.NotNull(payload);
 		payload.Items.Select(item => item.Provider).Should()
-			.BeEquivalentTo("bluesky", "mastodon", "pixelfed", "discord_webhook");
+			.BeEquivalentTo(
+				"bluesky", "mastodon", "pixelfed", "discord_webhook", "facebook", "instagram"
+			);
 		payload.Items.Should().OnlyContain(item => item.Enabled);
 
 		var bluesky = payload.Items.Single(item => item.Provider == "bluesky").Limits;
@@ -95,6 +97,20 @@ public sealed class GetProviderCapabilitiesForTenantSpec : IClassFixture<ApiFixt
 		pixelfed.RequiresMedia.Should().BeTrue();
 		pixelfed.RequiresText.Should().BeFalse();
 		pixelfed.SupportsThreads.Should().BeFalse();
+
+		// Both aggregator platforms defer their media path to slice 5: no image
+		// may be offered before the route can send one.
+		var facebook = payload.Items.Single(item => item.Provider == "facebook").Limits;
+		facebook.MaxImages.Should().Be(0);
+		facebook.RequiresText.Should().BeTrue();
+		facebook.RequiresMedia.Should().BeFalse();
+		facebook.SupportsThreads.Should().BeFalse();
+
+		var instagram = payload.Items.Single(item => item.Provider == "instagram").Limits;
+		instagram.MaxImages.Should().Be(0);
+		instagram.RequiresText.Should().BeFalse();
+		instagram.RequiresMedia.Should().BeTrue();
+		instagram.SupportsThreads.Should().BeFalse();
 	}
 
 	[Fact]

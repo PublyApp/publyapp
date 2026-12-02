@@ -80,7 +80,7 @@ describe('toSocialAccountRows', () => {
 		});
 
 		expect(rows[0]?.lastSuccessAt).toBeInstanceOf(Date);
-		expect((rows[0]?.lastSuccessAt as Date).toISOString()).toBe(
+		expect(rows[0]?.lastSuccessAt?.toISOString()).toBe(
 			'2026-01-02T03:04:05.000Z',
 		);
 	});
@@ -101,6 +101,36 @@ describe('toSocialAccountRows', () => {
 			'private',
 			'public',
 			'public',
+		]);
+	});
+
+	it('ItShouldMapTheDeliveryRouteAndAggregatorKind', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					provider: 'facebook',
+					deliveryRoute: 'aggregator',
+					aggregatorKind: 'zernio',
+				},
+				{ id: 'b1', provider: 'bluesky', deliveryRoute: 'native' },
+				{ id: 'b2', provider: 'bluesky' },
+				{ id: 'b3', provider: 'bluesky', aggregatorKind: '' },
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.deliveryRoute)).toEqual([
+			'aggregator',
+			'native',
+			'native',
+			'native',
+		]);
+		expect(rows.map((row) => row.aggregatorKind)).toEqual([
+			'zernio',
+			null,
+			null,
+			null,
 		]);
 	});
 });

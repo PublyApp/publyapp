@@ -85,6 +85,8 @@ describe('discord connect drawer', () => {
 					lastSuccessAt: null,
 					projectIds: [],
 					defaultVisibility: 'public',
+					deliveryRoute: 'native',
+					aggregatorKind: null,
 				}}
 			/>,
 		);
@@ -152,6 +154,8 @@ describe('discord connect drawer', () => {
 					lastSuccessAt: null,
 					projectIds: [],
 					defaultVisibility: 'public',
+					deliveryRoute: 'native',
+					aggregatorKind: null,
 				}}
 			/>,
 		);

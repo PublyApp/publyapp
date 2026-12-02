@@ -187,6 +187,8 @@ public sealed class AggregatorConnectionService {
 				return new ListAggregatorAccountsResult.Rejected(rejected.Cause);
 			case ListedAccounts.Unreachable unreachable:
 				return new ListAggregatorAccountsResult.Unreachable(unreachable.Cause);
+			case ListedAccounts.Malformed malformed:
+				return new ListAggregatorAccountsResult.Unreachable(malformed.Cause);
 			case ListedAccounts.Success success:
 				return new ListAggregatorAccountsResult.Success(
 					await this._EnrichAsync(kind, success.Accounts, cancellationToken)

@@ -7,10 +7,8 @@ using PublyApp.Api.Modules.SocialAccounts.Services;
 namespace PublyApp.Api.Modules.SocialAccounts.Adapters;
 
 /// <summary>
-/// Answers for a platform whose native integration does not exist yet (Facebook and
-/// Instagram before the aggregator route ships). Keeping them registered means the
-/// adapter table covers every <see cref="SocialProvider"/>; a publication aimed at one
-/// is refused as an account problem instead of crashing the registry lookup.
+/// Answers for a platform with no native integration yet (Facebook/Instagram), as an
+/// account problem instead of an unhandled adapter lookup.
 /// </summary>
 public sealed class UnsupportedPlatformPublisher : ISocialPublisher {
 	private static readonly FrozenSet<SocialProvider> _Networks =
