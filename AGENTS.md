@@ -54,7 +54,7 @@ Palier 1 targets (end of December 2026) and the 2026-11-18 measurements: issue
 
 ## Project Overview
 
-PublyApp is a modern full-stack multi-tenant SaaS application built with .NET 10.0 and React 19. The monorepo architecture uses Turborepo and pnpm workspaces with three user scopes: Staff (platform administrators), Tenant (organization-level users), and Project (project-level users).
+PublyApp is a modern full-stack multi-tenant SaaS application built with .NET 11.0 and React 19. The monorepo architecture uses Turborepo and pnpm workspaces with three user scopes: Staff (platform administrators), Tenant (organization-level users), and Project (project-level users).
 
 ## Development Commands
 
@@ -234,7 +234,7 @@ PublyApp's map (what already follows, verified candidates): [`docs/guides/design
 
 ```
 apps/
-├── api/              # .NET 10.0 Web API backend — also the worker (APP_ROLE=worker) and migrator
+├── api/              # .NET 11.0 Web API backend — also the worker (APP_ROLE=worker) and migrator
 └── front/            # THE frontend: TanStack Start + Base UI + Tailwind v4 (deployed)
 
 packages/

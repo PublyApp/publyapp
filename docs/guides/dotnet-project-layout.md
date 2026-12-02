@@ -128,7 +128,7 @@ keep the link tree explicit and avoid pulling unintended trees.
 
 Build configuration is centralized at the repo root and inherited by every area:
 
-- **`Directory.Build.props`** sets the shared defaults: `net10.0`,
+- **`Directory.Build.props`** sets the shared defaults: `net11.0`,
   `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true`,
   `IDE0130` as an error (`WarningsAsErrors`), `GenerateDocumentationFile=true`,
   and the `.artifacts` output convention (`DotNetArtifactsRoot`, `BaseOutputPath`,
@@ -162,7 +162,7 @@ inheriting all shared settings.
 
 Roslyn analyzers must load into the compiler, so an analyzer `.csproj`
 **overrides `TargetFramework` to `netstandard2.0`** in its own project file
-(the root default is `net10.0`). The rest of the layout — root-imported
+(the root default is `net11.0`). The rest of the layout — root-imported
 `Directory.Build.props`, `.artifacts` output, `PublyApp.*` naming, co-located
 specs + `Tests/` shell — stays identical. Analyzer projects live under
 `packages/lint-cs/`, never under an app.

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -444,7 +443,7 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 		db.SocialAccount.Add(account);
 		await db.SaveChangesAsync();
 		var createdAt = DateTime.UtcNow.AddMinutes(-minutesAgo);
-		await db.Database.ExecuteSqlInterpolatedAsync(
+		await db.Database.ExecuteSqlAsync(
 			$"UPDATE social_accounts SET created_at = {createdAt}, updated_at = {createdAt} WHERE id = {account.GetRequiredId()}"
 		);
 		return account.GetRequiredId();

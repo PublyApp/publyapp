@@ -291,7 +291,7 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 		// If delete arrives after we hold this lock, it serializes behind us and cleans
 		// up the committed links once the lock is released.
 		return await this._DbContext.UserAccount
-			.FromSqlInterpolated($"""
+			.FromSql($"""
 				SELECT ua.*
 				FROM user_accounts AS ua
 				JOIN users AS u

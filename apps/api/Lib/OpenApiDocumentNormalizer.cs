@@ -122,6 +122,7 @@ public sealed class OpenApiDocumentNormalizer : IOpenApiDocumentTransformer {
 		return location switch {
 			ParameterLocation.Path => 0,
 			ParameterLocation.Query => 1,
+			ParameterLocation.QueryString => 1,
 			ParameterLocation.Header => 2,
 			ParameterLocation.Cookie => 3,
 			_ => 4,

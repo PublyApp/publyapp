@@ -174,7 +174,7 @@ describe('isPublyAppHostCmdline', () => {
 	it('accepts the built AppHost artifact path', () => {
 		expect(
 			isPublyAppHostCmdline(
-				'dotnet\u0000/apps/apphost/.artifacts/bin/PublyApp.AppHost/Debug/net10.0/PublyApp.AppHost.dll',
+				'dotnet\u0000/apps/apphost/.artifacts/bin/PublyApp.AppHost/Debug/net11.0/PublyApp.AppHost.dll',
 			),
 		).toBe(true);
 	});

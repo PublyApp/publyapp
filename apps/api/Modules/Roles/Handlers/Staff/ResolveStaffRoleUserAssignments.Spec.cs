@@ -1,10 +1,8 @@
 
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;

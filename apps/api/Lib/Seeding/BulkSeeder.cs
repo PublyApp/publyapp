@@ -418,7 +418,7 @@ public class BulkSeeder {
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 		try {
 			var prefix = BulkSeedConstants.TenantCodePrefix + "%";
-			await dbContext.Database.ExecuteSqlInterpolatedAsync(
+			await dbContext.Database.ExecuteSqlAsync(
 				$"DELETE FROM \"tenants\" WHERE \"code\" LIKE {prefix}",
 				cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
@@ -444,7 +444,7 @@ public class BulkSeeder {
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 		try {
 			var pattern = $"%@{domain}";
-			await dbContext.Database.ExecuteSqlInterpolatedAsync(
+			await dbContext.Database.ExecuteSqlAsync(
 				$"DELETE FROM \"users\" WHERE \"email\" LIKE {pattern}",
 				cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
@@ -463,7 +463,7 @@ public class BulkSeeder {
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 		try {
 			var pattern = $"%@{domain}";
-			await dbContext.Database.ExecuteSqlInterpolatedAsync(
+			await dbContext.Database.ExecuteSqlAsync(
 				$"DELETE FROM \"user_accounts\" WHERE \"user_id\" IN (SELECT \"id\" FROM \"users\" WHERE \"email\" LIKE {pattern})",
 				cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
@@ -482,7 +482,7 @@ public class BulkSeeder {
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 		try {
 			var pattern = prefix + "%";
-			await dbContext.Database.ExecuteSqlInterpolatedAsync(
+			await dbContext.Database.ExecuteSqlAsync(
 				$"DELETE FROM \"projects\" WHERE \"name\" LIKE {pattern}",
 				cancellationToken);
 			await transaction.CommitAsync(cancellationToken);

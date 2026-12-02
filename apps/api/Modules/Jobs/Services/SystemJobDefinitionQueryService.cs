@@ -7,8 +7,6 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 
-using Quartz;
-
 namespace PublyApp.Api.Modules.Jobs.Services;
 
 public record FindSystemJobDefinitionsArgs(
