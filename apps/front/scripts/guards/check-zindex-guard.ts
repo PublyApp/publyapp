@@ -82,12 +82,29 @@ type StaticObjectMemberResult = {
 	opaqueSpreadNode: TsNode | null;
 	overflowKeys: boolean;
 };
+/** One object member's contribution to the order-aware member resolution. */
+type StaticObjectMemberFact = {
+	occurrence: boolean;
+	valueNode: TsNode | null;
+	opaque: boolean;
+	opaqueNode: TsNode | null;
+	overflowKeys: boolean;
+};
 type LastJsxAttributeOccurrence = {
 	valueNode: TsNode | null;
 	established: boolean;
 	unresolved: boolean;
 	opaqueOnly: boolean;
 	opaqueSpreadNode: TsNode | null;
+	overflowKeys: boolean;
+};
+/** One JSX attribute property's contribution to the order-aware attribute read. */
+type JsxAttributeFact = {
+	matching: boolean;
+	establishing: boolean;
+	valueNode: TsNode | null;
+	opaque: boolean;
+	opaqueNode: TsNode | null;
 	overflowKeys: boolean;
 };
 type DangerousHtmlPayloadResult = {
@@ -107,6 +124,12 @@ type StaticStylePayload = {
 	css: ReadonlyArray<string> | null;
 	staticParts: ReadonlyArray<string> | null;
 	childrenSuppressed: boolean;
+	overflow: boolean;
+};
+/** One child of a `<style>` element: its static candidates and whether they join. */
+type StaticStyleChildPart = {
+	values: ReadonlySet<string> | null;
+	joinable: boolean;
 	overflow: boolean;
 };
 /** Every HTML `<style>`/`<link>` escape a static payload ships is a plain row. */
@@ -131,6 +154,10 @@ export type KnownRawZIndexDeclaration = {
 };
 type CssomReceiverKind = 'style-decl' | 'plain-object' | 'unresolved' | 'other';
 type CssSetterCallKind = CssomReceiverKind | 'overflow';
+type CssSetterMethodKind =
+	| 'setter-method'
+	| 'unresolved-method'
+	| 'other-method';
 type HeadFunction =
 	| ts.ArrowFunction
 	| ts.FunctionExpression
@@ -166,6 +193,21 @@ export type ZIndexGuardRunResult = {
 };
 const rootDir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const appCssPath = path.join(rootDir, 'src/styles/app.css');
+const EMPTY_STATIC_OBJECT_MEMBER_FACT: StaticObjectMemberFact = {
+	occurrence: false,
+	valueNode: null,
+	opaque: false,
+	opaqueNode: null,
+	overflowKeys: false,
+};
+const NOT_MATCHING_JSX_ATTRIBUTE: JsxAttributeFact = {
+	matching: false,
+	establishing: false,
+	valueNode: null,
+	opaque: false,
+	opaqueNode: null,
+	overflowKeys: false,
+};
 
 const SCRIPT_EXTENSIONS = new Set([
 	'.ts',
@@ -885,83 +927,52 @@ const lineForOffset = (source: string, offset: number): number =>
 // ---------------------------------------------------------------------------
 const DANGEROUS_TEMPLATE_PART_PATTERN = /(?:^|[\s:]|!)-?z-(?:\[|\(|$)/;
 
-// ---------------------------------------------------------------------------
-// Components 1–3 — source-level scans over one file.
-// ---------------------------------------------------------------------------
-export const scanZIndexFile = ({
-	scanner,
-	relativePath,
-	content,
-	// Optional production candidate set (disk-mode `scanner.scan()`, which is
-	// what the real build consumes). Content-mode extraction is a superset of
-	// disk-mode for CSS files, so when the set is provided a candidate is only
-	// reported if production would actually recognise it.
-	productionCandidates = null,
-	canonicalScaleTokens = null,
-	checkBuildReachableScript = true,
-	checkClassDelivery = true,
-	// Raw-sink provenance: `baseDir` roots specifier resolution,
-	// `rawTextPaths` is the build's recorded set of `?raw` module paths (the
-	// pending classification), `rawTextIds` is the build's recorded set of
-	// full `?raw` module IDs — path plus query — and is the source of truth
-	// when present (round-19 I1: a `?url` ID for a file that is also
-	// `?raw`-imported is a distinct module and provably not raw text),
-	// `queriedPaths` is the recorded set of every query-carrying module's
-	// file (so a queried specifier the guard cannot map to any record fails
-	// loud by name instead of going quiet, while a queried file the build
-	// recorded under a non-raw query stays quiet), and `rawImportTexts` maps
-	// each recorded path to its bytes. With all present, a `?raw` import
-	// binding consumed by a style-capable sink (a `<style>` element or a
-	// dangerouslySetInnerHTML payload) is walked as shipped CSS/HTML; without
-	// them the walk is skipped, which keeps unit fixtures free of raw-file
-	// scaffolding.
-	baseDir = null,
-	rawImportTexts = null,
-	rawTextPaths = null,
-	rawTextIds = null,
-	queriedPaths = null,
-}: {
-	scanner: ZIndexCandidateScanner;
-	relativePath: string;
-	content: string;
-	productionCandidates?: ReadonlySet<string> | null;
-	canonicalScaleTokens?: ReadonlySet<string> | null;
-	checkBuildReachableScript?: boolean;
-	checkClassDelivery?: boolean;
-	baseDir?: string | null;
-	rawImportTexts?: ReadonlyMap<string, string> | null;
-	rawTextPaths?: ReadonlySet<string> | null;
-	rawTextIds?: ReadonlySet<string> | null;
-	queriedPaths?: ReadonlySet<string> | null;
-}): ZIndexViolation[] => {
-	const violations: ZIndexViolation[] = [];
-	const extension = path.extname(relativePath);
-	const deCommented = stripComments(content);
-	let suppressionRanges: Array<[number, number]> = [];
-	if (extension === '.css') {
-		suppressionRanges = collectCssSuppressionRanges(content);
-	} else if (SCRIPT_EXTENSIONS.has(extension)) {
-		suppressionRanges = collectScriptSuppressionRanges(relativePath, content);
-	}
+type SuppressionRange = readonly [number, number];
 
-	const withPositions = scanner.getCandidatesWithPositions({
-		file: relativePath,
-		content: deCommented,
-		extension: extension.replace(/^\./, ''),
-	});
-	for (const { candidate, position } of checkClassDelivery
-		? withPositions
-		: []) {
+const collectSuppressionRanges = (
+	extension: string,
+	relativePath: string,
+	content: string,
+): SuppressionRange[] => {
+	if (extension === '.css') {
+		return collectCssSuppressionRanges(content);
+	}
+	if (SCRIPT_EXTENSIONS.has(extension)) {
+		return collectScriptSuppressionRanges(relativePath, content);
+	}
+	return [];
+};
+
+type ClassDeliveryScan = {
+	violations: ZIndexViolation[];
+	positions: ReadonlyArray<{ candidate: string; position: number }>;
+	canonicalScaleTokens: ReadonlySet<string> | null;
+	productionCandidates: ReadonlySet<string> | null;
+	suppressionRanges: ReadonlyArray<SuppressionRange>;
+	relativePath: string;
+	deCommented: string;
+};
+
+// Content-mode extraction (`getCandidatesWithPositions`) is a superset of the
+// disk-mode `scanner.scan()` result the production compiler actually
+// recognises. The membership filter drops candidates the production build
+// would never emit, so the pass reports only real shipped rules. Removing it
+// only makes the guard *stricter* (more false positives), never green on a
+// shipped raw value — it exists to keep the guard honest, not to widen the
+// door.
+const collectClassDeliveryViolations = ({
+	violations,
+	positions,
+	canonicalScaleTokens,
+	productionCandidates,
+	suppressionRanges,
+	relativePath,
+	deCommented,
+}: ClassDeliveryScan): void => {
+	for (const { candidate, position } of positions) {
 		if (classifyZUtility(candidate, canonicalScaleTokens) !== 'raw') {
 			continue;
 		}
-		// Content-mode extraction (`getCandidatesWithPositions`) is a superset
-		// of the disk-mode `scanner.scan()` result the production compiler
-		// actually recognises. The membership filter drops candidates the
-		// production build would never emit, so the pass reports only real
-		// shipped rules. Removing it only makes the guard *stricter* (more
-		// false positives), never green on a shipped raw value — it exists to
-		// keep the guard honest, not to widen the door.
 		if (productionCandidates != null && !productionCandidates.has(candidate)) {
 			continue;
 		}
@@ -979,46 +990,134 @@ export const scanZIndexFile = ({
 			source: candidate,
 		});
 	}
+};
 
-	if (extension === '.css' && checkClassDelivery) {
-		// Component 2 — the extractor drops the `;`-terminated last token of an
-		// `@apply` directive, so the directive text is scanned directly.
-		const applyPattern = /@apply\b([^;]*)/g;
-		let applyMatch;
-		while ((applyMatch = applyPattern.exec(deCommented))) {
-			const directive = applyMatch[1];
-			const offset =
-				applyMatch.index +
-				deCommented
-					.slice(applyMatch.index, applyMatch.index + applyMatch[0].length)
-					.indexOf(directive);
-			for (const token of directive.split(/\s+/).filter(Boolean)) {
-				if (classifyZUtility(token, canonicalScaleTokens) !== 'raw') {
-					continue;
-				}
-				violations.push({
-					ruleId: 'z-index-utility-not-on-scale',
-					message:
-						`raw z-index utility \`${token}\` in @apply does not route through ` +
-						'the `--publy-z-*` scale.',
-					file: relativePath,
-					line: lineForOffset(deCommented, offset),
-					source: `@apply ${directive.trim()}`,
-				});
+type ApplyDirectiveScan = {
+	violations: ZIndexViolation[];
+	deCommented: string;
+	canonicalScaleTokens: ReadonlySet<string> | null;
+	relativePath: string;
+};
+
+// Component 2 — the extractor drops the `;`-terminated last token of an
+// `@apply` directive, so the directive text is scanned directly.
+const collectApplyDirectiveViolations = ({
+	violations,
+	deCommented,
+	canonicalScaleTokens,
+	relativePath,
+}: ApplyDirectiveScan): void => {
+	const applyPattern = /@apply\b([^;]*)/g;
+	let applyMatch;
+	while ((applyMatch = applyPattern.exec(deCommented))) {
+		const directive = applyMatch[1];
+		const offset =
+			applyMatch.index +
+			deCommented
+				.slice(applyMatch.index, applyMatch.index + applyMatch[0].length)
+				.indexOf(directive);
+		for (const token of directive.split(/\s+/).filter(Boolean)) {
+			if (classifyZUtility(token, canonicalScaleTokens) !== 'raw') {
+				continue;
 			}
+			violations.push({
+				ruleId: 'z-index-utility-not-on-scale',
+				message:
+					`raw z-index utility \`${token}\` in @apply does not route through ` +
+					'the `--publy-z-*` scale.',
+				file: relativePath,
+				line: lineForOffset(deCommented, offset),
+				source: `@apply ${directive.trim()}`,
+			});
 		}
 	}
+};
 
-	if (SCRIPT_EXTENSIONS.has(extension)) {
-		// Component 3 — substitution-boundary z-index assembly.
-		const sourceFile = ts.createSourceFile(
-			relativePath,
-			content,
-			ts.ScriptTarget.Latest,
-			true,
-			scriptKindForPath(relativePath),
-		);
-		const visitTemplates = (node: TsNode): void => {
+// ---------------------------------------------------------------------------
+// Components 1–3 — source-level scans over one file.
+// ---------------------------------------------------------------------------
+type StyleElementAttributes = {
+	isStyleElement: boolean;
+	payload: DangerousHtmlPayloadResult | null;
+};
+
+type LinkValues = {
+	relValues: ReadonlySet<string> | null;
+	hrefValues: ReadonlySet<string> | null;
+};
+
+const isJsxLinkElement = (
+	node: TsNode,
+): node is ts.JsxOpeningElement | ts.JsxSelfClosingElement =>
+	(ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+	ts.isIdentifier(node.tagName) &&
+	node.tagName.text === 'link';
+
+const staticStringOutcome = (
+	result: StaticStringValuesResult | null,
+): StaticStringOutcome => {
+	if (result == null) {
+		return { kind: 'not-static' };
+	}
+	if (result.overflow) {
+		return { kind: 'overflow' };
+	}
+	if (result.values == null || result.partial || result.values.size !== 1) {
+		return { kind: 'not-static' };
+	}
+	return { kind: 'value', value: [...result.values][0] };
+};
+
+const relHasStylesheet = (relValues: ReadonlySet<string> | null): boolean =>
+	relValues != null &&
+	[...relValues].some((value) =>
+		value
+			.split(/[\t\n\f\r ]+/)
+			.filter(Boolean)
+			.map(asciiLowerCase)
+			.includes('stylesheet'),
+	);
+
+type ScriptScanArgs = {
+	relativePath: string;
+	content: string;
+	violations: ZIndexViolation[];
+	suppressionRanges: ReadonlyArray<SuppressionRange>;
+	canonicalScaleTokens: ReadonlySet<string> | null;
+	checkBuildReachableScript: boolean;
+	checkClassDelivery: boolean;
+	baseDir: string | null;
+	rawImportTexts: ReadonlyMap<string, string> | null;
+	rawTextPaths: ReadonlySet<string> | null;
+	rawTextIds: ReadonlySet<string> | null;
+	queriedPaths: ReadonlySet<string> | null;
+};
+
+const collectScriptViolations = ({
+	relativePath,
+	content,
+	violations,
+	suppressionRanges,
+	canonicalScaleTokens,
+	checkBuildReachableScript,
+	checkClassDelivery,
+	baseDir,
+	rawImportTexts,
+	rawTextPaths,
+	rawTextIds,
+	queriedPaths,
+}: ScriptScanArgs): void => {
+	// Component 3 — substitution-boundary z-index assembly.
+	const sourceFile = ts.createSourceFile(
+		relativePath,
+		content,
+		ts.ScriptTarget.Latest,
+		true,
+		scriptKindForPath(relativePath),
+	);
+
+	const helpers = {
+		visitTemplates(this: void, node: TsNode): void {
 			if (ts.isTemplateExpression(node)) {
 				const start = node.getStart(sourceFile);
 				if (!isInsideAnyRange(start, suppressionRanges)) {
@@ -1045,14 +1144,12 @@ export const scanZIndexFile = ({
 				}
 			}
 			node.forEachChild(visitTemplates);
-		};
-		if (checkClassDelivery) {
-			visitTemplates(sourceFile);
-		}
+		},
 
-		const unwrapTransparentExpression = (
+		unwrapTransparentExpression(
+			this: void,
 			node: TsNode | null | undefined,
-		): TsNode | null => {
+		): TsNode | null {
 			let expression: TsNode | null | undefined = node;
 			while (
 				expression != null &&
@@ -1065,8 +1162,9 @@ export const scanZIndexFile = ({
 				expression = expression.expression;
 			}
 			return expression ?? null;
-		};
-		const literalText = (node: TsNode | null | undefined): string | null => {
+		},
+
+		literalText(this: void, node: TsNode | null | undefined): string | null {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return null;
@@ -1078,43 +1176,16 @@ export const scanZIndexFile = ({
 				return expression.text;
 			}
 			return null;
-		};
-		// Every module-scope `const` with an identifier name and an initializer.
-		// The initializer node is kept so the same one-hop constant following
-		// serves the string rules (a `const` bound to a string literal), the
-		// object rules (a `const` bound to an object literal is a transparent
-		// spread source), and the `?raw` binding rules (a `const` bound to a
-		// raw import is the same binding).
-		const moduleConstInitializers = new Map<
-			string,
-			{ declaration: ts.VariableDeclaration; initializer: ts.Expression }
-		>();
-		for (const statement of sourceFile.statements) {
-			if (
-				!ts.isVariableStatement(statement) ||
-				(statement.declarationList.flags & ts.NodeFlags.Const) === 0
-			) {
-				continue;
-			}
-			for (const declaration of statement.declarationList.declarations) {
-				if (!ts.isIdentifier(declaration.name)) {
-					continue;
-				}
-				if (declaration.initializer != null) {
-					moduleConstInitializers.set(declaration.name.text, {
-						declaration,
-						initializer: declaration.initializer,
-					});
-				}
-			}
-		}
-		const bindingNameIncludes = (
+		},
+
+		bindingNameIncludes(
+			this: void,
 			bindingName:
 				| ts.Identifier
 				| ts.ObjectBindingPattern
 				| ts.ArrayBindingPattern,
 			name: string,
-		): boolean => {
+		): boolean {
 			if (ts.isIdentifier(bindingName)) {
 				return bindingName.text === name;
 			}
@@ -1127,18 +1198,25 @@ export const scanZIndexFile = ({
 				}
 			}
 			return false;
-		};
-		const variableBindingIn = (
+		},
+
+		variableBindingIn(
+			this: void,
 			declarationList: ts.VariableDeclarationList,
 			name: string,
-		): ts.VariableDeclaration | null =>
-			declarationList.declarations.find((declaration) =>
-				bindingNameIncludes(declaration.name, name),
-			) ?? null;
-		const statementBinding = (
+		): ts.VariableDeclaration | null {
+			return (
+				declarationList.declarations.find((declaration) =>
+					bindingNameIncludes(declaration.name, name),
+				) ?? null
+			);
+		},
+
+		statementBinding(
+			this: void,
 			statement: ts.Statement,
 			name: string,
-		): ScriptBindingDeclaration | null => {
+		): ScriptBindingDeclaration | null {
 			if (ts.isVariableStatement(statement)) {
 				return variableBindingIn(statement.declarationList, name);
 			}
@@ -1171,11 +1249,13 @@ export const scanZIndexFile = ({
 				);
 			}
 			return null;
-		};
-		const hoistedVarBinding = (
+		},
+
+		hoistedVarBinding(
+			this: void,
 			scope: ts.FunctionLikeDeclaration,
 			name: string,
-		): ts.VariableDeclaration | null => {
+		): ts.VariableDeclaration | null {
 			let binding: ts.VariableDeclaration | null = null;
 			const visit = (node: TsNode): void => {
 				if (
@@ -1200,72 +1280,119 @@ export const scanZIndexFile = ({
 				visit(scope.body);
 			}
 			return binding;
-		};
-		const bindingInScope = (
+		},
+
+		bindingInScope(
+			this: void,
 			scope: TsNode,
 			name: string,
-		): ScriptBindingDeclaration | null => {
+		): ScriptBindingDeclaration | null {
 			if (
 				ts.isSourceFile(scope) ||
 				ts.isBlock(scope) ||
 				ts.isModuleBlock(scope)
 			) {
-				for (const statement of scope.statements) {
+				return blockScopeBinding(scope, name);
+			}
+			if (isFunctionLikeDeclaration(scope)) {
+				return functionScopeBinding(scope, name);
+			}
+			if (ts.isCaseBlock(scope)) {
+				return caseBlockBinding(scope, name);
+			}
+			if (ts.isCatchClause(scope)) {
+				return catchClauseBinding(scope, name);
+			}
+			if (
+				ts.isForStatement(scope) ||
+				ts.isForInStatement(scope) ||
+				ts.isForOfStatement(scope)
+			) {
+				return forStatementBinding(scope, name);
+			}
+			return null;
+		},
+
+		blockScopeBinding(
+			this: void,
+			scope: ts.SourceFile | ts.Block | ts.ModuleBlock,
+			name: string,
+		): ScriptBindingDeclaration | null {
+			for (const statement of scope.statements) {
+				const binding = statementBinding(statement, name);
+				if (binding != null) {
+					return binding;
+				}
+			}
+			return null;
+		},
+
+		functionScopeBinding(
+			this: void,
+			scope: ts.FunctionLikeDeclaration,
+			name: string,
+		): ScriptBindingDeclaration | null {
+			for (const parameter of scope.parameters) {
+				if (bindingNameIncludes(parameter.name, name)) {
+					return parameter;
+				}
+			}
+			if (
+				(ts.isFunctionExpression(scope) || ts.isFunctionDeclaration(scope)) &&
+				scope.name?.text === name
+			) {
+				return scope;
+			}
+			return hoistedVarBinding(scope, name);
+		},
+
+		caseBlockBinding(
+			this: void,
+			scope: ts.CaseBlock,
+			name: string,
+		): ScriptBindingDeclaration | null {
+			for (const clause of scope.clauses) {
+				for (const statement of clause.statements) {
 					const binding = statementBinding(statement, name);
 					if (binding != null) {
 						return binding;
 					}
 				}
 			}
-			if (isFunctionLikeDeclaration(scope)) {
-				for (const parameter of scope.parameters) {
-					if (bindingNameIncludes(parameter.name, name)) {
-						return parameter;
-					}
-				}
-				if (
-					(ts.isFunctionExpression(scope) || ts.isFunctionDeclaration(scope)) &&
-					scope.name?.text === name
-				) {
-					return scope;
-				}
-				const varBinding = hoistedVarBinding(scope, name);
-				if (varBinding != null) {
-					return varBinding;
-				}
+			return null;
+		},
+
+		catchClauseBinding(
+			this: void,
+			scope: ts.CatchClause,
+			name: string,
+		): ts.VariableDeclaration | null {
+			const declaration = scope.variableDeclaration;
+			if (declaration != null && bindingNameIncludes(declaration.name, name)) {
+				return declaration;
 			}
-			if (ts.isCaseBlock(scope)) {
-				for (const clause of scope.clauses) {
-					for (const statement of clause.statements) {
-						const binding = statementBinding(statement, name);
-						if (binding != null) {
-							return binding;
-						}
-					}
-				}
-			}
+			return null;
+		},
+
+		forStatementBinding(
+			this: void,
+			scope: ts.ForStatement | ts.ForInStatement | ts.ForOfStatement,
+			name: string,
+		): ts.VariableDeclaration | null {
 			if (
-				ts.isCatchClause(scope) &&
-				scope.variableDeclaration != null &&
-				bindingNameIncludes(scope.variableDeclaration.name, name)
-			) {
-				return scope.variableDeclaration;
-			}
-			if (
-				(ts.isForStatement(scope) ||
-					ts.isForInStatement(scope) ||
-					ts.isForOfStatement(scope)) &&
 				scope.initializer != null &&
 				ts.isVariableDeclarationList(scope.initializer)
 			) {
 				return variableBindingIn(scope.initializer, name);
 			}
 			return null;
-		};
-		const nearestBinding = (
+		},
+
+		nearestBinding(
+			this: void,
 			node: TsNode,
 			name: string,
-		): ScriptBindingDeclaration | null => {
+		): ScriptBindingDeclaration | null {
 			let scope: TsNode | null | undefined = node.parent;
 			while (scope != null) {
 				const binding = bindingInScope(scope, name);
@@ -1275,7 +1402,8 @@ export const scanZIndexFile = ({
 				scope = scope.parent;
 			}
 			return null;
-		};
+		},
+
 		// Every module-scope const resolution follows the alias chain to a
 		// fixpoint: `const a = b; const b = c; …` resolves to the final
 		// initializer, cycle-guarded (a cycle is opaque, not an infinite
@@ -1283,10 +1411,11 @@ export const scanZIndexFile = ({
 		// one hop is exactly the "I stopped looking" defect round 13 exists
 		// to remove — the language allows unbounded alias chains, so the
 		// resolver does not bound them.
-		const resolveModuleConstFixpoint = (
+		resolveModuleConstFixpoint(
+			this: void,
 			node: TsNode | null | undefined,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): TsNode | null => {
+		): TsNode | null {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return null;
@@ -1310,7 +1439,8 @@ export const scanZIndexFile = ({
 			const next = new Set(visitedConsts);
 			next.add(expression.text);
 			return resolveModuleConstFixpoint(moduleConstant.initializer, next);
-		};
+		},
+
 		// Resolves a chain of property/element accesses rooted in module-scope
 		// consts to the value node it provably reads: `a.b.c` where `a` is a
 		// const object literal resolves through member `b` to the node `c`
@@ -1321,10 +1451,11 @@ export const scanZIndexFile = ({
 		// member identity is unresolvable, so the consumer must not treat the
 		// read as a benign runtime value, and callers that reach a CSS sink
 		// fail loud by name.
-		const resolveMemberChain = (
+		resolveMemberChain(
+			this: void,
 			node: TsNode,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): MemberChainResult => {
+		): MemberChainResult {
 			const unwrapped = unwrapTransparentExpression(node);
 			if (unwrapped == null) {
 				return { node: null, overflow: false };
@@ -1387,11 +1518,12 @@ export const scanZIndexFile = ({
 				node: resolveModuleConstFixpoint(unwrapped, visitedConsts),
 				overflow: false,
 			};
-		};
+		},
+
 		// `String(x)` preserves the imported bytes exactly; only the unshadowed
 		// global spelling counts (a locally shadowed `String` is not a
 		// coercion the guard can reason about).
-		const isStringCoercion = (expression: TsNode): boolean => {
+		isStringCoercion(this: void, expression: TsNode): boolean {
 			if (
 				!ts.isCallExpression(expression) ||
 				expression.arguments.length !== 1
@@ -1400,7 +1532,8 @@ export const scanZIndexFile = ({
 			}
 			const callee = unwrapTransparentExpression(expression.expression);
 			return isDirectGlobalString(callee);
-		};
+		},
+
 		// Static evaluation of the transparent expression family to the set of
 		// strings the expression can provably be: literals, const alias chains
 		// (fixpoint), both branches of a conditional, `String(...)`, raw-text
@@ -1426,10 +1559,11 @@ export const scanZIndexFile = ({
 		// caller treats the expression as runtime for everything else (the
 		// raw-sink walk covers recorded `?raw` bindings). Returns null when
 		// no string provably ships.
-		const staticStringValues = (
+		staticStringValues(
+			this: void,
 			node: TsNode,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): StaticStringValuesResult | null => {
+		): StaticStringValuesResult | null {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return null;
@@ -1438,51 +1572,13 @@ export const scanZIndexFile = ({
 				ts.isStringLiteral(expression) ||
 				ts.isNoSubstitutionTemplateLiteral(expression)
 			) {
-				return { values: new Set([expression.text]), partial: false };
+				return staticStringLiteralValue(expression);
 			}
 			if (ts.isIdentifier(expression)) {
-				const fixpoint = resolveModuleConstFixpoint(expression, visitedConsts);
-				if (fixpoint == null) {
-					return null;
-				}
-				return staticStringValues(fixpoint, visitedConsts);
+				return staticStringIdentifierValue(expression, visitedConsts);
 			}
 			if (ts.isConditionalExpression(expression)) {
-				const whenTrue = staticStringValues(expression.whenTrue, visitedConsts);
-				const whenFalse = staticStringValues(
-					expression.whenFalse,
-					visitedConsts,
-				);
-				if (whenTrue == null && whenFalse == null) {
-					return null;
-				}
-				// Overflow is monotone through every combinator (round-16 B2):
-				// an overflowing branch makes the whole conditional
-				// unenumerable — the sibling's compliant value must never
-				// replace the overflowing branch as the complete answer, so
-				// the caller fails loud by name instead.
-				if (whenTrue?.overflow || whenFalse?.overflow) {
-					return { values: null, partial: false, overflow: true };
-				}
-				// A runtime branch (a branch that is not statically string-valued)
-				// makes the conditional a *partial* set, exactly like the static
-				// operand of a one-sided `+`: the static branch's candidates
-				// still ship, so they are returned, but the complete value is
-				// unprovable — `styles[flag ? 'safe' : runtimeKey]` must never
-				// read member `safe` as if the runtime branch did not exist
-				// (review B1). The style-payload walk scans the returned
-				// candidates; identity consumers reject the partial set.
-				return {
-					values: new Set([
-						...(whenTrue?.values ?? []),
-						...(whenFalse?.values ?? []),
-					]),
-					partial:
-						whenTrue == null ||
-						whenFalse == null ||
-						(whenTrue?.partial ?? false) ||
-						(whenFalse?.partial ?? false),
-				};
+				return staticStringConditionalValue(expression, visitedConsts);
 			}
 			if (ts.isCallExpression(expression) && isStringCoercion(expression)) {
 				return staticStringValues(expression.arguments[0], visitedConsts);
@@ -1497,94 +1593,174 @@ export const scanZIndexFile = ({
 				);
 			}
 			if (ts.isTemplateExpression(expression)) {
-				const templateExpression: ts.TemplateExpression = expression;
-				let sets: Array<ReadonlySet<string>> = [
-					new Set([templateExpression.head.text]),
-				];
-				let partial = false;
-				for (const span of templateExpression.templateSpans) {
-					const substitution = staticStringValues(
-						span.expression,
-						visitedConsts,
-					);
-					if (substitution == null) {
-						return null;
-					}
-					if (substitution.overflow) {
-						return { values: null, partial: false, overflow: true };
-					}
-					sets.push(substitution.values ?? new Set<string>());
-					partial = partial || substitution.partial;
-					sets.push(new Set([span.literal.text]));
-				}
-				const joined = cartesianStringJoin(sets);
-				if (joined == null) {
-					return { values: null, partial: false, overflow: true };
-				}
-				return { values: joined, partial };
+				return staticStringTemplateValue(expression, visitedConsts);
 			}
 			if (
 				ts.isPropertyAccessExpression(expression) ||
 				ts.isElementAccessExpression(expression)
 			) {
-				const memberResult = resolveMemberChain(expression, visitedConsts);
-				// Overflow is monotone through a member read (round-21 B1): an
-				// element-access key whose candidate space is unenumerable
-				// makes the read unresolvable, so the enclosing payload must
-				// stay loud by name — the sibling's value must never replace
-				// the overflowing branch as the complete answer.
-				if (memberResult.overflow) {
-					return { values: null, partial: false, overflow: true };
-				}
-				if (memberResult.node != null) {
-					return staticStringValues(memberResult.node, visitedConsts);
-				}
-				return null;
+				return staticStringMemberValue(expression, visitedConsts);
 			}
 			if (
 				ts.isBinaryExpression(expression) &&
 				expression.operatorToken.kind === ts.SyntaxKind.PlusToken
 			) {
-				const left = staticStringValues(expression.left, visitedConsts);
-				const right = staticStringValues(expression.right, visitedConsts);
-				// Overflow is monotone through the `+` combinator too: an
-				// overflowing operand makes the concatenation unenumerable.
-				if (left?.overflow || right?.overflow) {
-					return { values: null, partial: false, overflow: true };
-				}
-				if (left != null && right != null) {
-					const joined = cartesianStringJoin([
-						left.values ?? new Set<string>(),
-						right.values ?? new Set<string>(),
-					]);
-					if (joined == null) {
-						return { values: null, partial: false, overflow: true };
-					}
-					return {
-						values: joined,
-						partial: left.partial || right.partial,
-					};
-				}
-				// One static operand: its text always ships as a substring of
-				// the concatenation (`'{z-index: 9}' + runtime` ships the
-				// literal part), so its candidates are returned — as a
-				// *partial* set, since the operand is a substring, not the
-				// complete value. The runtime operand stays in the declared
-				// runtime bucket.
-				if (left != null) {
-					return { values: left.values, partial: true };
-				}
-				if (right != null) {
-					return { values: right.values, partial: true };
-				}
-				return null;
+				return staticStringPlusValue(expression, visitedConsts);
 			}
 			return null;
-		};
-		const staticStringRawTemplateValues = (
+		},
+
+		staticStringLiteralValue(
+			this: void,
+			expression: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral,
+		): StaticStringValuesResult {
+			return { values: new Set([expression.text]), partial: false };
+		},
+
+		staticStringIdentifierValue(
+			this: void,
+			expression: ts.Identifier,
+			visitedConsts: ReadonlySet<string>,
+		): StaticStringValuesResult | null {
+			const fixpoint = resolveModuleConstFixpoint(expression, visitedConsts);
+			if (fixpoint == null) {
+				return null;
+			}
+			return staticStringValues(fixpoint, visitedConsts);
+		},
+
+		staticStringConditionalValue(
+			this: void,
+			expression: ts.ConditionalExpression,
+			visitedConsts: ReadonlySet<string>,
+		): StaticStringValuesResult | null {
+			const whenTrue = staticStringValues(expression.whenTrue, visitedConsts);
+			const whenFalse = staticStringValues(expression.whenFalse, visitedConsts);
+			if (whenTrue == null && whenFalse == null) {
+				return null;
+			}
+			// Overflow is monotone through every combinator (round-16 B2):
+			// an overflowing branch makes the whole conditional
+			// unenumerable — the sibling's compliant value must never
+			// replace the overflowing branch as the complete answer, so
+			// the caller fails loud by name instead.
+			if (whenTrue?.overflow || whenFalse?.overflow) {
+				return { values: null, partial: false, overflow: true };
+			}
+			// A runtime branch (a branch that is not statically string-valued)
+			// makes the conditional a *partial* set, exactly like the static
+			// operand of a one-sided `+`: the static branch's candidates
+			// still ship, so they are returned, but the complete value is
+			// unprovable — `styles[flag ? 'safe' : runtimeKey]` must never
+			// read member `safe` as if the runtime branch did not exist
+			// (review B1). The style-payload walk scans the returned
+			// candidates; identity consumers reject the partial set.
+			return {
+				values: new Set([
+					...(whenTrue?.values ?? []),
+					...(whenFalse?.values ?? []),
+				]),
+				partial:
+					whenTrue == null ||
+					whenFalse == null ||
+					(whenTrue?.partial ?? false) ||
+					(whenFalse?.partial ?? false),
+			};
+		},
+
+		staticStringTemplateValue(
+			this: void,
+			expression: ts.TemplateExpression,
+			visitedConsts: ReadonlySet<string>,
+		): StaticStringValuesResult | null {
+			const sets: Array<ReadonlySet<string>> = [
+				new Set([expression.head.text]),
+			];
+			let partial = false;
+			for (const span of expression.templateSpans) {
+				const substitution = staticStringValues(span.expression, visitedConsts);
+				if (substitution == null) {
+					return null;
+				}
+				if (substitution.overflow) {
+					return { values: null, partial: false, overflow: true };
+				}
+				sets.push(substitution.values ?? new Set<string>());
+				partial = partial || substitution.partial;
+				sets.push(new Set([span.literal.text]));
+			}
+			const joined = cartesianStringJoin(sets);
+			if (joined == null) {
+				return { values: null, partial: false, overflow: true };
+			}
+			return { values: joined, partial };
+		},
+
+		staticStringMemberValue(
+			this: void,
+			expression: ts.PropertyAccessExpression | ts.ElementAccessExpression,
+			visitedConsts: ReadonlySet<string>,
+		): StaticStringValuesResult | null {
+			const memberResult = resolveMemberChain(expression, visitedConsts);
+			// Overflow is monotone through a member read (round-21 B1): an
+			// element-access key whose candidate space is unenumerable
+			// makes the read unresolvable, so the enclosing payload must
+			// stay loud by name — the sibling's value must never replace
+			// the overflowing branch as the complete answer.
+			if (memberResult.overflow) {
+				return { values: null, partial: false, overflow: true };
+			}
+			if (memberResult.node != null) {
+				return staticStringValues(memberResult.node, visitedConsts);
+			}
+			return null;
+		},
+
+		staticStringPlusValue(
+			this: void,
+			expression: ts.BinaryExpression,
+			visitedConsts: ReadonlySet<string>,
+		): StaticStringValuesResult | null {
+			const left = staticStringValues(expression.left, visitedConsts);
+			const right = staticStringValues(expression.right, visitedConsts);
+			// Overflow is monotone through the `+` combinator too: an
+			// overflowing operand makes the concatenation unenumerable.
+			if (left?.overflow || right?.overflow) {
+				return { values: null, partial: false, overflow: true };
+			}
+			if (left != null && right != null) {
+				const joined = cartesianStringJoin([
+					left.values ?? new Set<string>(),
+					right.values ?? new Set<string>(),
+				]);
+				if (joined == null) {
+					return { values: null, partial: false, overflow: true };
+				}
+				return {
+					values: joined,
+					partial: left.partial || right.partial,
+				};
+			}
+			// One static operand: its text always ships as a substring of
+			// the concatenation (`'{z-index: 9}' + runtime` ships the
+			// literal part), so its candidates are returned — as a
+			// *partial* set, since the operand is a substring, not the
+			// complete value. The runtime operand stays in the declared
+			// runtime bucket.
+			if (left != null) {
+				return { values: left.values, partial: true };
+			}
+			if (right != null) {
+				return { values: right.values, partial: true };
+			}
+			return null;
+		},
+
+		staticStringRawTemplateValues(
+			this: void,
 			template: ts.TemplateExpression | ts.NoSubstitutionTemplateLiteral,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): StaticStringValuesResult | null => {
+		): StaticStringValuesResult | null {
 			if (ts.isNoSubstitutionTemplateLiteral(template)) {
 				return {
 					values: new Set([template.rawText ?? '']),
@@ -1612,74 +1788,9 @@ export const scanZIndexFile = ({
 				return { values: null, partial: false, overflow: true };
 			}
 			return { values: joined, partial };
-		};
-		// A single-value projection of the family: used where exactly one
-		// static string is required (computed property names, `?raw` element
-		// keys). Returns a discriminated result so every caller can tell the
-		// three outcomes apart (round-21 B1): `kind: 'value'` is a resolved
-		// singleton, `kind: 'not-static'` is provably not a single static
-		// string (a runtime value, a multi-candidate set, or a provable
-		// substring), and `kind: 'overflow'` is UNRESOLVED — a statically
-		// string-valued expression whose candidate space is too large to
-		// enumerate. The pre-fix single `null` conflated the last two, so an
-		// overflowing element-access key read as "runtime value, not our
-		// business" and the enclosing CSS-sink consumer printed OK. Overflow
-		// is never survivable by a caller that reaches a CSS sink: it must
-		// report by name, exactly like an unparseable payload.
-		//
-		// This projection is PRIVATE: the only permitted caller is the
-		// `staticString` funnel below. The mechanical test enumerates every
-		// call site of this function in the guard script and fails when a new
-		// consumption bypasses the funnel (round-23 B1 — a hand-written audit
-		// of the consumers failed once on this exact property).
-		const staticStringRaw = (node: TsNode): StaticStringOutcome => {
-			const result = staticStringValues(node);
-			if (result == null) {
-				return { kind: 'not-static' };
-			}
-			if (result.overflow) {
-				return { kind: 'overflow' };
-			}
-			if (result.values == null || result.partial || result.values.size !== 1) {
-				return { kind: 'not-static' };
-			}
-			return { kind: 'value', value: [...result.values][0] };
-		};
-		// One funnel for every `staticString()` consumption (round-23 B1).
-		// The raw projection answers a three-valued question, and every
-		// consumer must declare what all three outcomes mean for its own rule
-		// by passing handlers — `onValue(value)`, `onOverflow()`, and
-		// `onNotStatic()`. There is no default: omitting a handler throws, so
-		// an UNRESOLVED outcome can never be silently coerced into a benign
-		// `null` by a `?? null` or a truthiness-guarded `.value` read at a
-		// future call site. The mechanical test verifies that every call site
-		// names all three outcomes.
-		const staticString = <R>(
-			node: TsNode,
-			onValue: (value: string) => R,
-			onOverflow: () => R,
-			onNotStatic: () => R,
-		): R => {
-			if (
-				typeof onValue !== 'function' ||
-				typeof onOverflow !== 'function' ||
-				typeof onNotStatic !== 'function'
-			) {
-				throw new Error(
-					'staticString requires handlers for all three outcomes: ' +
-						'resolved value, UNRESOLVED overflow, and provably-not-static.',
-				);
-			}
-			const kind = staticStringRaw(node);
-			if (kind.kind === 'value') {
-				return onValue(kind.value);
-			}
-			if (kind.kind === 'overflow') {
-				return onOverflow();
-			}
-			return onNotStatic();
-		};
-		const propertyName = (name: TsNode): string | null => {
+		},
+
+		propertyName(this: void, name: TsNode): string | null {
 			if (ts.isComputedPropertyName(name)) {
 				// A computed key goes through the funnel with all three
 				// outcomes named (round-23 B1). An unnameable key (overflow
@@ -1699,10 +1810,12 @@ export const scanZIndexFile = ({
 				return name.text;
 			}
 			return literalText(name);
-		};
-		const spreadSourceObjectLiteral = (
+		},
+
+		spreadSourceObjectLiteral(
+			this: void,
 			expression: TsNode,
-		): ts.ObjectLiteralExpression | null => {
+		): ts.ObjectLiteralExpression | null {
 			// Resolves a spread source to the object literal it provably is: a
 			// literal (through transparent wrappers) or a module-scope `const`
 			// chain bound to one, followed to a cycle-guarded fixpoint — the
@@ -1716,12 +1829,14 @@ export const scanZIndexFile = ({
 				return fixpoint;
 			}
 			return null;
-		};
-		const staticObjectMemberNode = (
+		},
+
+		staticObjectMemberNode(
+			this: void,
 			object: ts.ObjectLiteralExpression,
 			name: string,
 			visitedObjects: ReadonlySet<ts.ObjectLiteralExpression> = new Set(),
-		): StaticObjectMemberResult => {
+		): StaticObjectMemberResult {
 			// Order-aware member resolution mirroring real object semantics:
 			// the last member with the name wins, and a static object-literal
 			// spread is transparent (its member is hoisted in place). A spread
@@ -1763,69 +1878,21 @@ export const scanZIndexFile = ({
 			let opaqueSpreadNode: TsNode | null = null;
 			let overflowKeys = false;
 			for (let index = 0; index < object.properties.length; index += 1) {
-				const candidate = object.properties[index];
-				let valueNode: TsNode | null = null;
-				if (ts.isPropertyAssignment(candidate)) {
-					if (ts.isComputedPropertyName(candidate.name)) {
-						// An overflowing computed key (round-21 B1) is an
-						// occurrence that may carry the requested name: the
-						// member identity is unresolvable, so it shadows
-						// static facts exactly like an opaque spread, and
-						// `overflowKeys` lets a style-capable caller name the
-						// unresolvable input precisely. The funnel names all
-						// three outcomes (round-23 B1); only overflow shadows
-						// the occurrence — a provably runtime key cannot
-						// establish a member here, and a resolved key is
-						// matched by the `propertyName` check below.
-						staticString(
-							candidate.name.expression,
-							() => {},
-							() => {
-								overflowKeys = true;
-								lastOpaqueSpreadIndex = index;
-								opaqueSpreadNode = candidate;
-							},
-							() => {},
-						);
-					}
-					if (propertyName(candidate.name) === name) {
-						valueNode = candidate.initializer;
-						lastOccurrenceIndex = index;
-					}
-				} else if (ts.isShorthandPropertyAssignment(candidate)) {
-					if (candidate.name.text === name) {
-						valueNode = candidate.name;
-						lastOccurrenceIndex = index;
-					}
-				} else if (ts.isSpreadAssignment(candidate)) {
-					const spreadObject = spreadSourceObjectLiteral(candidate.expression);
-					if (spreadObject == null) {
-						lastOpaqueSpreadIndex = index;
-						opaqueSpreadNode = candidate;
-					} else {
-						const nested = staticObjectMemberNode(
-							spreadObject,
-							name,
-							nextVisitedObjects,
-						);
-						if (nested.overflowKeys) {
-							overflowKeys = true;
-						}
-						if (nested.node != null) {
-							valueNode = nested.node;
-							lastOccurrenceIndex = index;
-							if (nested.unresolved || nested.opaqueOnly) {
-								lastOpaqueSpreadIndex = index;
-								opaqueSpreadNode = candidate;
-							}
-						} else if (nested.unresolved || nested.opaqueOnly) {
-							lastOpaqueSpreadIndex = index;
-							opaqueSpreadNode = candidate;
-						}
-					}
+				const fact = staticObjectMemberFact(
+					object.properties[index],
+					name,
+					nextVisitedObjects,
+				);
+				if (fact.overflowKeys) {
+					overflowKeys = true;
 				}
-				if (valueNode != null) {
-					foundNode = valueNode;
+				if (fact.occurrence) {
+					foundNode = fact.valueNode;
+					lastOccurrenceIndex = index;
+				}
+				if (fact.opaque) {
+					lastOpaqueSpreadIndex = index;
+					opaqueSpreadNode = fact.opaqueNode;
 				}
 			}
 			return {
@@ -1838,11 +1905,102 @@ export const scanZIndexFile = ({
 				opaqueSpreadNode,
 				overflowKeys,
 			};
-		};
-		const staticObjectProperty = (
+		},
+
+		staticObjectMemberFact(
+			this: void,
+			property: ts.ObjectLiteralElementLike,
+			name: string,
+			visitedObjects: ReadonlySet<ts.ObjectLiteralExpression>,
+		): StaticObjectMemberFact {
+			if (ts.isPropertyAssignment(property)) {
+				return staticObjectPropertyAssignmentFact(property, name);
+			}
+			if (ts.isShorthandPropertyAssignment(property)) {
+				if (property.name.text !== name) {
+					return EMPTY_STATIC_OBJECT_MEMBER_FACT;
+				}
+				return {
+					occurrence: true,
+					valueNode: property.name,
+					opaque: false,
+					opaqueNode: null,
+					overflowKeys: false,
+				};
+			}
+			if (ts.isSpreadAssignment(property)) {
+				return staticObjectSpreadFact(property, name, visitedObjects);
+			}
+			return EMPTY_STATIC_OBJECT_MEMBER_FACT;
+		},
+
+		staticObjectPropertyAssignmentFact(
+			this: void,
+			assignment: ts.PropertyAssignment,
+			name: string,
+		): StaticObjectMemberFact {
+			// An overflowing computed key (round-21 B1) is an occurrence that
+			// may carry the requested name: the member identity is
+			// unresolvable, so it shadows static facts exactly like an opaque
+			// spread, and `overflowKeys` lets a style-capable caller name the
+			// unresolvable input precisely. The funnel names all three
+			// outcomes (round-23 B1); only overflow shadows the occurrence — a
+			// provably runtime key cannot establish a member here, and a
+			// resolved key is matched by the `propertyName` check.
+			const overflowKeys = computedPropertyNameOverflows(assignment.name);
+			const occurrence = propertyName(assignment.name) === name;
+			return {
+				occurrence,
+				valueNode: occurrence ? assignment.initializer : null,
+				opaque: overflowKeys,
+				opaqueNode: overflowKeys ? assignment : null,
+				overflowKeys,
+			};
+		},
+
+		computedPropertyNameOverflows(this: void, name: ts.PropertyName): boolean {
+			if (!ts.isComputedPropertyName(name)) {
+				return false;
+			}
+			return staticString(
+				name.expression,
+				() => false,
+				() => true,
+				() => false,
+			);
+		},
+
+		staticObjectSpreadFact(
+			this: void,
+			spread: ts.SpreadAssignment,
+			name: string,
+			visitedObjects: ReadonlySet<ts.ObjectLiteralExpression>,
+		): StaticObjectMemberFact {
+			const spreadObject = spreadSourceObjectLiteral(spread.expression);
+			if (spreadObject == null) {
+				return {
+					occurrence: false,
+					valueNode: null,
+					opaque: true,
+					opaqueNode: spread,
+					overflowKeys: false,
+				};
+			}
+			const nested = staticObjectMemberNode(spreadObject, name, visitedObjects);
+			return {
+				occurrence: nested.node != null,
+				valueNode: nested.node,
+				opaque: nested.unresolved || nested.opaqueOnly,
+				opaqueNode: spread,
+				overflowKeys: nested.overflowKeys,
+			};
+		},
+
+		staticObjectProperty(
+			this: void,
 			object: ts.ObjectLiteralExpression,
 			name: string,
-		): StaticObjectMemberResult => {
+		): StaticObjectMemberResult {
 			const member = staticObjectMemberNode(object, name);
 			return {
 				node: member.node,
@@ -1851,7 +2009,8 @@ export const scanZIndexFile = ({
 				opaqueSpreadNode: member.opaqueSpreadNode,
 				overflowKeys: member.overflowKeys,
 			};
-		};
+		},
+
 		// The shared source-ordered reader for a JSX attribute list: the last
 		// occurrence wins — an explicit attribute, a static object-literal
 		// spread (`{...{rel: 'stylesheet'}}`, whose source may be a
@@ -1866,54 +2025,34 @@ export const scanZIndexFile = ({
 		// caller dismisses only when the position is not provably
 		// style-capable. Every JSX attribute reader goes through this one
 		// walker, so the readers cannot disagree about spreads.
-		const lastJsxAttributeValueNode = (
+		lastJsxAttributeValueNode(
+			this: void,
 			attributes: ts.JsxAttributes,
 			attributeName: string,
-		): LastJsxAttributeOccurrence => {
+		): LastJsxAttributeOccurrence {
 			let valueNode: TsNode | null = null;
 			let lastOccurrenceIndex = -1;
 			let lastOpaqueSpreadIndex = -1;
 			let opaqueSpreadNode: TsNode | null = null;
 			let overflowKeys = false;
 			for (let index = 0; index < attributes.properties.length; index += 1) {
-				const property = attributes.properties[index];
-				if (ts.isJsxAttribute(property)) {
-					if (
-						property.name.kind !== ts.SyntaxKind.Identifier ||
-						property.name.text !== attributeName
-					) {
-						continue;
-					}
-					// A bare attribute (`rel` with no initializer) is React's
-					// `rel={true}`: an establishing occurrence that carries no
-					// string, so the value stays unprovable either way.
-					if (property.initializer == null) {
-						valueNode = null;
-					} else if (ts.isJsxExpression(property.initializer)) {
-						valueNode = property.initializer.expression ?? null;
-					} else {
-						valueNode = property.initializer;
-					}
+				const fact = jsxAttributeFact(
+					attributes.properties[index],
+					attributeName,
+				);
+				if (!fact.matching) {
+					continue;
+				}
+				if (fact.overflowKeys) {
+					overflowKeys = true;
+				}
+				if (fact.establishing) {
+					valueNode = fact.valueNode;
 					lastOccurrenceIndex = index;
-				} else if (ts.isJsxSpreadAttribute(property)) {
-					const spreadObject = spreadSourceObjectLiteral(property.expression);
-					if (spreadObject == null) {
-						lastOpaqueSpreadIndex = index;
-						opaqueSpreadNode = property;
-						continue;
-					}
-					const member = staticObjectMemberNode(spreadObject, attributeName);
-					if (member.node != null) {
-						valueNode = member.node;
-						lastOccurrenceIndex = index;
-					}
-					if (member.overflowKeys) {
-						overflowKeys = true;
-					}
-					if (member.unresolved || member.opaqueOnly) {
-						lastOpaqueSpreadIndex = index;
-						opaqueSpreadNode = property;
-					}
+				}
+				if (fact.opaque) {
+					lastOpaqueSpreadIndex = index;
+					opaqueSpreadNode = fact.opaqueNode;
 				}
 			}
 			const unresolved =
@@ -1932,19 +2071,80 @@ export const scanZIndexFile = ({
 				opaqueSpreadNode,
 				overflowKeys,
 			};
-		};
-		interface StaticJsxAttributeValuesResult {
-			values: ReadonlySet<string> | null;
-			overflow: boolean;
-			unresolved: boolean;
-			opaqueOnly: boolean;
-			opaqueSpreadNode: TsNode | null;
-			overflowKeys: boolean;
-		}
-		const staticJsxAttributeValues = (
+		},
+
+		jsxAttributeFact(
+			this: void,
+			property: ts.JsxAttribute | ts.JsxSpreadAttribute,
+			attributeName: string,
+		): JsxAttributeFact {
+			if (ts.isJsxSpreadAttribute(property)) {
+				return jsxSpreadAttributeFact(property, attributeName);
+			}
+			if (
+				property.name.kind !== ts.SyntaxKind.Identifier ||
+				property.name.text !== attributeName
+			) {
+				return NOT_MATCHING_JSX_ATTRIBUTE;
+			}
+			return {
+				matching: true,
+				establishing: true,
+				valueNode: jsxAttributeValueNode(property),
+				opaque: false,
+				opaqueNode: null,
+				overflowKeys: false,
+			};
+		},
+
+		jsxAttributeValueNode(
+			this: void,
+			property: ts.JsxAttribute,
+		): TsNode | null {
+			// A bare attribute (`rel` with no initializer) is React's
+			// `rel={true}`: an establishing occurrence that carries no string.
+			const initializer = property.initializer;
+			if (initializer == null) {
+				return null;
+			}
+			if (ts.isJsxExpression(initializer)) {
+				return initializer.expression ?? null;
+			}
+			return initializer;
+		},
+
+		jsxSpreadAttributeFact(
+			this: void,
+			spread: ts.JsxSpreadAttribute,
+			attributeName: string,
+		): JsxAttributeFact {
+			const spreadObject = spreadSourceObjectLiteral(spread.expression);
+			if (spreadObject == null) {
+				return {
+					matching: true,
+					establishing: false,
+					valueNode: null,
+					opaque: true,
+					opaqueNode: spread,
+					overflowKeys: false,
+				};
+			}
+			const member = staticObjectMemberNode(spreadObject, attributeName);
+			return {
+				matching: true,
+				establishing: member.node != null,
+				valueNode: member.node,
+				opaque: member.unresolved || member.opaqueOnly,
+				opaqueNode: spread,
+				overflowKeys: member.overflowKeys,
+			};
+		},
+
+		staticJsxAttributeValues(
+			this: void,
 			attributes: ts.JsxAttributes,
 			attributeName: string,
-		): StaticJsxAttributeValuesResult => {
+		): StaticJsxAttributeValuesResult {
 			// The candidate set of a JSX attribute value over the transparent
 			// expression family — a conditional `rel` can provably evaluate to
 			// `stylesheet`, so the link rule must see it. Source-order
@@ -1972,10 +2172,12 @@ export const scanZIndexFile = ({
 				opaqueSpreadNode: occurrence.opaqueSpreadNode,
 				overflowKeys: occurrence.overflowKeys,
 			};
-		};
-		const dangerousHtmlPayloadObject = (
+		},
+
+		dangerousHtmlPayloadObject(
+			this: void,
 			attributes: ts.JsxAttributes,
-		): DangerousHtmlPayloadResult => {
+		): DangerousHtmlPayloadResult {
 			// Resolves the `dangerouslySetInnerHTML={{ __html: … }}` payload
 			// object of a JSX attributes list with real JSX semantics through
 			// the shared source-ordered walker: the last occurrence wins,
@@ -2009,8 +2211,9 @@ export const scanZIndexFile = ({
 				opaqueSpreadNode: occurrence.opaqueSpreadNode,
 				overflowKeys: occurrence.overflowKeys,
 			};
-		};
-		const staticMember = (expression: TsNode): StaticMemberInfo | null => {
+		},
+
+		staticMember(this: void, expression: TsNode): StaticMemberInfo | null {
 			const member = unwrapTransparentExpression(expression);
 			if (member != null && ts.isPropertyAccessExpression(member)) {
 				return {
@@ -2046,8 +2249,9 @@ export const scanZIndexFile = ({
 				);
 			}
 			return null;
-		};
-		const isDirectGlobalString = (candidate: TsNode | null): boolean => {
+		},
+
+		isDirectGlobalString(this: void, candidate: TsNode | null): boolean {
 			const expression = unwrapTransparentExpression(candidate);
 			if (expression == null) {
 				return false;
@@ -2069,11 +2273,13 @@ export const scanZIndexFile = ({
 				return false;
 			}
 			return nearestBinding(owner, owner.text) == null;
-		};
-		const isStringRawTag = (
+		},
+
+		isStringRawTag(
+			this: void,
 			candidate: TsNode,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): boolean => {
+		): boolean {
 			const member = staticMember(candidate);
 			if (member?.name === 'raw' && isDirectGlobalString(member.owner)) {
 				return true;
@@ -2092,8 +2298,9 @@ export const scanZIndexFile = ({
 				resolved !== expression &&
 				isStringRawTag(resolved, new Set([...visitedConsts, expression.text]))
 			);
-		};
-		const isDirectGlobalCss = (candidate: TsNode) => {
+		},
+
+		isDirectGlobalCss(this: void, candidate: TsNode) {
 			const expression = unwrapTransparentExpression(candidate);
 			if (expression == null) {
 				return false;
@@ -2115,8 +2322,9 @@ export const scanZIndexFile = ({
 				return false;
 			}
 			return nearestBinding(owner, owner.text) == null;
-		};
-		const staticStyleElementCss = (node: TsNode): StaticStylePayload | null => {
+		},
+
+		staticStyleElementCss(this: void, node: TsNode): StaticStylePayload | null {
 			// Both JSX spellings carry the same payload: a `<style>` element
 			// and a self-closing `<style … />` are the same DOM node, so the
 			// `dangerouslySetInnerHTML` attribute lives in a different
@@ -2128,45 +2336,41 @@ export const scanZIndexFile = ({
 			// itself — a static payload is the shipped CSS, a non-static one
 			// is the declared runtime bucket, and `childrenSuppressed` tells
 			// the caller not to walk the children either.
-			const selfClosing = ts.isJsxSelfClosingElement(node);
-			if (!ts.isJsxElement(node) && !selfClosing) {
+			if (tagNameText(node) !== 'style') {
 				return null;
 			}
-			const attributes = selfClosing
-				? node.attributes
-				: node.openingElement.attributes;
-			const tag = selfClosing ? node.tagName : node.openingElement.tagName;
-			if (!ts.isIdentifier(tag) || tag.text !== 'style') {
+			let attributes: ts.JsxAttributes | null = null;
+			if (ts.isJsxElement(node)) {
+				attributes = node.openingElement.attributes;
+			} else if (ts.isJsxSelfClosingElement(node)) {
+				attributes = node.attributes;
+			}
+			if (attributes == null) {
 				return null;
 			}
 			const payload = dangerousHtmlPayloadObject(attributes);
 			if (payload.found) {
-				if (payload.payloadObject != null) {
-					const member = staticObjectMemberNode(
-						payload.payloadObject,
-						'__html',
-					);
-					// An unresolved/opaque spread inside the payload may
-					// override the member, so the value is not provable — the
-					// caller reports the spread by name and nothing else. A
-					// static payload is the set of strings it can provably be;
-					// every candidate is walked as shipped CSS. A payload
-					// whose candidates overflow the Cartesian cap is
-					// provably static text the guard cannot inspect —
-					// surfaced as `overflow` so the caller fails loud by
-					// name instead of treating it as runtime.
-					const cssResult =
-						member.node == null ? null : staticStringValues(member.node);
-					return {
-						css:
-							member.unresolved || cssResult == null || cssResult.values == null
-								? null
-								: [...cssResult.values],
-						staticParts: null,
-						childrenSuppressed: true,
-						overflow: cssResult?.overflow ?? false,
-					};
-				}
+				return dangerousHtmlStylePayload(payload);
+			}
+			if (ts.isJsxElement(node)) {
+				return staticStyleChildrenPayload(node.children);
+			}
+			return {
+				css: null,
+				staticParts: null,
+				childrenSuppressed: false,
+				overflow: false,
+			};
+		},
+
+		// A `dangerouslySetInnerHTML` payload decides a style element's
+		// shipped content: a static payload is the shipped CSS, a non-static
+		// one is the declared runtime bucket, and children are suppressed.
+		dangerousHtmlStylePayload(
+			this: void,
+			payload: DangerousHtmlPayloadResult,
+		): StaticStylePayload {
+			if (payload.payloadObject == null) {
 				return {
 					css: null,
 					staticParts: null,
@@ -2174,60 +2378,52 @@ export const scanZIndexFile = ({
 					overflow: false,
 				};
 			}
-			if (selfClosing) {
-				return {
-					css: null,
-					staticParts: null,
-					childrenSuppressed: false,
-					overflow: false,
-				};
-			}
-			// Children. A text node always ships. A static expression ships
-			// every string it can provably evaluate to; a non-static expression
-			// is the declared runtime bucket — the static siblings still ship,
-			// so they are returned as `staticParts` for the caller to walk
-			// individually. When every child is static, the payload is the
-			// Cartesian join of the child candidate sets and is walked as one
-			// stylesheet (so a declaration spanning two children is caught).
+			const member = staticObjectMemberNode(payload.payloadObject, '__html');
+			// An unresolved/opaque spread inside the payload may override the
+			// member, so the value is not provable — the caller reports the
+			// spread by name and nothing else. A static payload is the set of
+			// strings it can provably be; every candidate is walked as shipped
+			// CSS. A payload whose candidates overflow the Cartesian cap is
+			// provably static text the guard cannot inspect — surfaced as
+			// `overflow` so the caller fails loud by name instead of treating
+			// it as runtime.
+			const cssResult =
+				member.node == null ? null : staticStringValues(member.node);
+			return {
+				css:
+					member.unresolved || cssResult == null || cssResult.values == null
+						? null
+						: [...cssResult.values],
+				staticParts: null,
+				childrenSuppressed: true,
+				overflow: cssResult?.overflow ?? false,
+			};
+		},
+
+		// Children. A text node always ships. A static expression ships every
+		// string it can provably evaluate to; a non-static expression is the
+		// declared runtime bucket — the static siblings still ship, so they
+		// are returned as `staticParts` for the caller to walk individually.
+		// When every child is static, the payload is the Cartesian join of the
+		// child candidate sets and is walked as one stylesheet (so a
+		// declaration spanning two children is caught).
+		staticStyleChildrenPayload(
+			this: void,
+			children: ts.NodeArray<ts.JsxChild>,
+		): StaticStylePayload {
 			const partSets: Array<ReadonlySet<string>> = [];
 			let fullyStatic = true;
 			let overflow = false;
-			for (const child of node.children) {
-				if (ts.isJsxText(child)) {
-					partSets.push(new Set([child.text]));
-				} else if (ts.isJsxExpression(child) && child.expression != null) {
-					const result = staticStringValues(child.expression);
-					const values = result?.values ?? null;
-					// A child that also reaches a recorded raw binding is not
-					// fully static: `cond ? rawCss : ''` ships the raw bytes
-					// in one branch, and the raw walk must still run. The
-					// static branches still ship, so their candidates are
-					// kept for the individual-part scan. A partial candidate
-					// set (the static operand of a one-sided `+`) is likewise
-					// not joinable — its members are provable substrings, not
-					// complete values — so it ships individually and keeps
-					// the payload out of the Cartesian join. An overflowing
-					// candidate space is not enumerable at all — the payload
-					// ships unread and `overflow` makes the caller fail loud
-					// by name.
-					if (
-						values == null ||
-						result?.overflow ||
-						result?.partial ||
-						expressionContainsRawBinding(child.expression)
-					) {
-						fullyStatic = false;
-						if (values != null) {
-							partSets.push(values);
-						}
-						if (result?.overflow) {
-							overflow = true;
-						}
-						continue;
-					}
-					partSets.push(values);
-				} else {
+			for (const child of children) {
+				const part = staticStyleChildPart(child);
+				if (!part.joinable) {
 					fullyStatic = false;
+				}
+				if (part.values != null) {
+					partSets.push(part.values);
+				}
+				if (part.overflow) {
+					overflow = true;
 				}
 			}
 			if (fullyStatic) {
@@ -2257,8 +2453,45 @@ export const scanZIndexFile = ({
 				childrenSuppressed: false,
 				overflow,
 			};
-		};
-		const tagNameText = (node: TsNode): string | null => {
+		},
+
+		staticStyleChildPart(this: void, child: ts.JsxChild): StaticStyleChildPart {
+			if (ts.isJsxText(child)) {
+				return {
+					values: new Set([child.text]),
+					joinable: true,
+					overflow: false,
+				};
+			}
+			if (ts.isJsxExpression(child) && child.expression != null) {
+				const result = staticStringValues(child.expression);
+				const values = result?.values ?? null;
+				// A child that also reaches a recorded raw binding is not
+				// fully static: `cond ? rawCss : ''` ships the raw bytes in
+				// one branch, and the raw walk must still run. The static
+				// branches still ship, so their candidates are kept for the
+				// individual-part scan. A partial candidate set (the static
+				// operand of a one-sided `+`) is likewise not joinable — its
+				// members are provable substrings, not complete values — so it
+				// ships individually and keeps the payload out of the
+				// Cartesian join. An overflowing candidate space is not
+				// enumerable at all — the payload ships unread and `overflow`
+				// makes the caller fail loud by name.
+				const joinable =
+					values != null &&
+					!result?.overflow &&
+					!result?.partial &&
+					!expressionContainsRawBinding(child.expression);
+				return {
+					values,
+					joinable,
+					overflow: result?.overflow ?? false,
+				};
+			}
+			return { values: null, joinable: false, overflow: false };
+		},
+
+		tagNameText(this: void, node: TsNode): string | null {
 			if (
 				ts.isJsxElement(node) &&
 				ts.isIdentifier(node.openingElement.tagName)
@@ -2269,8 +2502,9 @@ export const scanZIndexFile = ({
 				return node.tagName.text;
 			}
 			return null;
-		};
-		const scanHtmlStyleEscapes = (html: string): StaticHtmlStyleEscape[] => {
+		},
+
+		scanHtmlStyleEscapes(this: void, html: string): StaticHtmlStyleEscape[] {
 			// Static-HTML payloads can embed a `<style>` element (declaration
 			// walk over its text) or a `<link rel="stylesheet">` (opaque, same
 			// as the JSX link rule). Only literal attribute values are read, so
@@ -2346,38 +2580,13 @@ export const scanZIndexFile = ({
 				}
 			}
 			return escapes;
-		};
-		// The recorded raw-binding record of one script: every binding a static
-		// import declaration can introduce, for the recorded `?raw` modules —
-		// the default clause, the namespace clause, named elements
-		// (`{ default as x }` is the default under another spelling), and
-		// mixed spellings (`import d, * as ns`) — each clause is recorded,
-		// never one branch of an else-if (round-15 B2). Whether an import IS
-		// a raw import is never re-derived from the specifier text (round-16
-		// B1): the specifier resolves to a file path through the single
-		// classifier, and the binding exists only when the build's provenance
-		// record contains that path — `?v=1?raw` is raw because the build
-		// transformed it as raw and recorded the file, exactly like any other
-		// spelling. `kind` tells the walk what each binding provably ships:
-		// the default text, a namespace object readable through `.default`,
-		// or — for a named element that is not `default` — nothing at all
-		// (undefined on a raw module, recorded by name so shadowing
-		// resolution stays exact, green by name rather than by omission).
-		// Exported so the fixture suite can assert the record itself
-		// (round-16 I3 — "recorded by name" must be observable, not claimed).
-		// The sourceFile is passed in so the recorded declaration nodes are
-		// the very nodes `nearestBinding` resolves to later.
-		const rawImportBindings = collectRawImportBindings(sourceFile, {
-			relativePath,
-			baseDir,
-			rawTextPaths,
-			rawTextIds,
-			queriedPaths,
-		});
-		const rawImportEntryForExpression = (
+		},
+
+		rawImportEntryForExpression(
+			this: void,
 			expression: TsNode,
 			visitedConsts: ReadonlySet<string>,
-		): RawImportBindingEntry | null => {
+		): RawImportBindingEntry | null {
 			// Resolves an expression to the `?raw` import entry it reaches —
 			// the default import directly, the namespace form through
 			// `.default`, or a module-scope `const` alias of either (following
@@ -2409,44 +2618,25 @@ export const scanZIndexFile = ({
 				return null;
 			}
 			return null;
-		};
+		},
+
 		// Scans an expression subtree for identifiers that resolve (through
 		// const alias chains, with the shadowing check at every hop) to a
 		// recorded `?raw` import binding. Used to decide whether an
 		// expression the guard cannot statically evaluate still carries raw
 		// bytes into a style sink — the fail-loud condition for the resolver
 		// family (round-12 B2).
-		const expressionContainsRawBinding = (
+		expressionContainsRawBinding(
+			this: void,
 			node: TsNode,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): boolean => {
+		): boolean {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return false;
 			}
 			if (ts.isIdentifier(expression)) {
-				const entry = rawImportBindings.get(expression.text);
-				if (
-					entry != null &&
-					// A named element that is not `default` is undefined on a
-					// raw module — it ships nothing, so it cannot put raw
-					// bytes into an unevaluable expression.
-					entry.kind !== 'named-non-default' &&
-					nearestBinding(expression, expression.text) === entry.declaration
-				) {
-					return true;
-				}
-				const alias = moduleConstInitializers.get(expression.text);
-				if (
-					alias != null &&
-					!visitedConsts.has(expression.text) &&
-					nearestBinding(expression, expression.text) === alias.declaration
-				) {
-					const next = new Set(visitedConsts);
-					next.add(expression.text);
-					return expressionContainsRawBinding(alias.initializer, next);
-				}
-				return false;
+				return identifierContainsRawBinding(expression, visitedConsts);
 			}
 			if (ts.isPropertyAccessExpression(expression)) {
 				return expressionContainsRawBinding(
@@ -2483,7 +2673,37 @@ export const scanZIndexFile = ({
 				}
 			});
 			return found;
-		};
+		},
+
+		identifierContainsRawBinding(
+			this: void,
+			expression: ts.Identifier,
+			visitedConsts: ReadonlySet<string>,
+		): boolean {
+			const entry = rawImportBindings.get(expression.text);
+			if (
+				entry != null &&
+				// A named element that is not `default` is undefined on a
+				// raw module — it ships nothing, so it cannot put raw
+				// bytes into an unevaluable expression.
+				entry.kind !== 'named-non-default' &&
+				nearestBinding(expression, expression.text) === entry.declaration
+			) {
+				return true;
+			}
+			const alias = moduleConstInitializers.get(expression.text);
+			if (
+				alias != null &&
+				!visitedConsts.has(expression.text) &&
+				nearestBinding(expression, expression.text) === alias.declaration
+			) {
+				const next = new Set(visitedConsts);
+				next.add(expression.text);
+				return expressionContainsRawBinding(alias.initializer, next);
+			}
+			return false;
+		},
+
 		// Resolves a member read (`owner.name`) whose owner reaches a
 		// recorded raw binding: a namespace import only through `.default`
 		// (any other member of raw text is undefined and ships nothing);
@@ -2495,11 +2715,12 @@ export const scanZIndexFile = ({
 		// only reached with a provably complete key, so it is a genuine
 		// provable absence (`o.other`), never a key the guard failed to pin
 		// down (round-15 B1).
-		const rawSpecifiersForNamedMemberAccess = (
+		rawSpecifiersForNamedMemberAccess(
+			this: void,
 			owner: TsNode,
 			name: string,
 			visitedConsts: ReadonlySet<string>,
-		) => {
+		) {
 			const ownerEntry = rawImportEntryForExpression(owner, visitedConsts);
 			if (ownerEntry != null) {
 				if (ownerEntry.kind === 'namespace' && name === 'default') {
@@ -2537,11 +2758,13 @@ export const scanZIndexFile = ({
 				specifiers: [],
 				unresolved: expressionContainsRawBinding(owner, visitedConsts),
 			};
-		};
-		const rawBindingSpecifiersForExpression = (
+		},
+
+		rawBindingSpecifiersForExpression(
+			this: void,
 			node: TsNode,
 			visitedConsts: ReadonlySet<string> = new Set(),
-		): RawSpecifierResolution => {
+		): RawSpecifierResolution {
 			// Every `?raw` specifier whose bytes reach the expression, over
 			// the statically transparent expression family: the import
 			// binding directly (or through module-scope const alias chains,
@@ -2559,31 +2782,10 @@ export const scanZIndexFile = ({
 				return { specifiers: [], unresolved: false };
 			}
 			if (ts.isTemplateExpression(expression)) {
-				const specifiers = [];
-				let unresolved = false;
-				for (const span of expression.templateSpans) {
-					const result = rawBindingSpecifiersForExpression(
-						span.expression,
-						visitedConsts,
-					);
-					specifiers.push(...result.specifiers);
-					unresolved = unresolved || result.unresolved;
-				}
-				return { specifiers, unresolved };
+				return templateRawSpecifiers(expression, visitedConsts);
 			}
 			if (ts.isConditionalExpression(expression)) {
-				const whenTrue = rawBindingSpecifiersForExpression(
-					expression.whenTrue,
-					visitedConsts,
-				);
-				const whenFalse = rawBindingSpecifiersForExpression(
-					expression.whenFalse,
-					visitedConsts,
-				);
-				return {
-					specifiers: [...whenTrue.specifiers, ...whenFalse.specifiers],
-					unresolved: whenTrue.unresolved || whenFalse.unresolved,
-				};
+				return conditionalRawSpecifiers(expression, visitedConsts);
 			}
 			if (ts.isCallExpression(expression) && isStringCoercion(expression)) {
 				return rawBindingSpecifiersForExpression(
@@ -2592,88 +2794,150 @@ export const scanZIndexFile = ({
 				);
 			}
 			if (ts.isPropertyAccessExpression(expression)) {
-				if (expression.name.text === 'default') {
-					const ownerEntry = rawImportEntryForExpression(
-						expression.expression,
-						visitedConsts,
-					);
-					if (ownerEntry != null && ownerEntry.kind === 'namespace') {
-						return { specifiers: [ownerEntry.specifier], unresolved: false };
-					}
-				}
-				return rawSpecifiersForNamedMemberAccess(
-					expression.expression,
-					expression.name.text,
-					visitedConsts,
-				);
+				return propertyAccessRawSpecifiers(expression, visitedConsts);
 			}
 			if (ts.isElementAccessExpression(expression)) {
-				// The funnel names all three outcomes (round-23 B1): a
-				// resolved key reads the named member; an overflowing key is
-				// handled exactly like a provably-incomplete one — the member
-				// cannot be named, so the raw-byte question is decided by
-				// whether a recorded raw binding is reachable inside the
-				// expression.
-				return staticString(
-					expression.argumentExpression,
-					(value) =>
-						rawSpecifiersForNamedMemberAccess(
-							expression.expression,
-							value,
-							visitedConsts,
-						),
-					() => ({
-						specifiers: [],
-						unresolved: expressionContainsRawBinding(expression, visitedConsts),
-					}),
-					() => ({
-						specifiers: [],
-						unresolved: expressionContainsRawBinding(expression, visitedConsts),
-					}),
-				);
+				return elementAccessRawSpecifiers(expression, visitedConsts);
 			}
 			if (ts.isIdentifier(expression)) {
-				// The direct binding, or a module-scope const alias chain that
-				// descends into the whole family — `const cond = flag ? rawCss
-				// : ''` ships the raw bytes through the conditional, so the
-				// identifier spelling must reach the same resolution.
-				const entry = rawImportBindings.get(expression.text);
-				if (
-					entry != null &&
-					nearestBinding(expression, expression.text) === entry.declaration
-				) {
-					// Only the default binding's identifier is the raw text
-					// itself; a namespace identifier is a module object (read
-					// through `.default`) and a named element that is not
-					// `default` is undefined on a raw module and ships
-					// nothing — both stay green by name, never by omission.
-					if (entry.kind === 'default') {
-						return { specifiers: [entry.specifier], unresolved: false };
-					}
-					return { specifiers: [], unresolved: false };
-				}
-				const alias = moduleConstInitializers.get(expression.text);
-				if (
-					alias != null &&
-					!visitedConsts.has(expression.text) &&
-					nearestBinding(expression, expression.text) === alias.declaration
-				) {
-					const next = new Set(visitedConsts);
-					next.add(expression.text);
-					return rawBindingSpecifiersForExpression(alias.initializer, next);
-				}
-				return { specifiers: [], unresolved: false };
+				return identifierRawSpecifiers(expression, visitedConsts);
 			}
 			return {
 				specifiers: [],
 				unresolved: expressionContainsRawBinding(expression, visitedConsts),
 			};
-		};
-		const reportRawImportSink = (
+		},
+
+		templateRawSpecifiers(
+			this: void,
+			expression: ts.TemplateExpression,
+			visitedConsts: ReadonlySet<string>,
+		): RawSpecifierResolution {
+			const specifiers = [];
+			let unresolved = false;
+			for (const span of expression.templateSpans) {
+				const result = rawBindingSpecifiersForExpression(
+					span.expression,
+					visitedConsts,
+				);
+				specifiers.push(...result.specifiers);
+				unresolved = unresolved || result.unresolved;
+			}
+			return { specifiers, unresolved };
+		},
+
+		conditionalRawSpecifiers(
+			this: void,
+			expression: ts.ConditionalExpression,
+			visitedConsts: ReadonlySet<string>,
+		): RawSpecifierResolution {
+			const whenTrue = rawBindingSpecifiersForExpression(
+				expression.whenTrue,
+				visitedConsts,
+			);
+			const whenFalse = rawBindingSpecifiersForExpression(
+				expression.whenFalse,
+				visitedConsts,
+			);
+			return {
+				specifiers: [...whenTrue.specifiers, ...whenFalse.specifiers],
+				unresolved: whenTrue.unresolved || whenFalse.unresolved,
+			};
+		},
+
+		propertyAccessRawSpecifiers(
+			this: void,
+			expression: ts.PropertyAccessExpression,
+			visitedConsts: ReadonlySet<string>,
+		): RawSpecifierResolution {
+			if (expression.name.text === 'default') {
+				const ownerEntry = rawImportEntryForExpression(
+					expression.expression,
+					visitedConsts,
+				);
+				if (ownerEntry != null && ownerEntry.kind === 'namespace') {
+					return { specifiers: [ownerEntry.specifier], unresolved: false };
+				}
+			}
+			return rawSpecifiersForNamedMemberAccess(
+				expression.expression,
+				expression.name.text,
+				visitedConsts,
+			);
+		},
+
+		elementAccessRawSpecifiers(
+			this: void,
+			expression: ts.ElementAccessExpression,
+			visitedConsts: ReadonlySet<string>,
+		): RawSpecifierResolution {
+			// The funnel names all three outcomes (round-23 B1): a resolved key
+			// reads the named member; an overflowing key is handled exactly
+			// like a provably-incomplete one — the member cannot be named, so
+			// the raw-byte question is decided by whether a recorded raw
+			// binding is reachable inside the expression.
+			return staticString(
+				expression.argumentExpression,
+				(value) =>
+					rawSpecifiersForNamedMemberAccess(
+						expression.expression,
+						value,
+						visitedConsts,
+					),
+				() => ({
+					specifiers: [],
+					unresolved: expressionContainsRawBinding(expression, visitedConsts),
+				}),
+				() => ({
+					specifiers: [],
+					unresolved: expressionContainsRawBinding(expression, visitedConsts),
+				}),
+			);
+		},
+
+		identifierRawSpecifiers(
+			this: void,
+			expression: ts.Identifier,
+			visitedConsts: ReadonlySet<string>,
+		): RawSpecifierResolution {
+			// The direct binding, or a module-scope const alias chain that
+			// descends into the whole family — `const cond = flag ? rawCss
+			// : ''` ships the raw bytes through the conditional, so the
+			// identifier spelling must reach the same resolution.
+			const entry = rawImportBindings.get(expression.text);
+			if (
+				entry != null &&
+				nearestBinding(expression, expression.text) === entry.declaration
+			) {
+				// Only the default binding's identifier is the raw text
+				// itself; a namespace identifier is a module object (read
+				// through `.default`) and a named element that is not
+				// `default` is undefined on a raw module and ships nothing —
+				// both stay green by name, never by omission.
+				if (entry.kind === 'default') {
+					return { specifiers: [entry.specifier], unresolved: false };
+				}
+				return { specifiers: [], unresolved: false };
+			}
+			const alias = moduleConstInitializers.get(expression.text);
+			if (
+				alias != null &&
+				!visitedConsts.has(expression.text) &&
+				nearestBinding(expression, expression.text) === alias.declaration
+			) {
+				const next = new Set(visitedConsts);
+				next.add(expression.text);
+				return rawBindingSpecifiersForExpression(alias.initializer, next);
+			}
+			return { specifiers: [], unresolved: false };
+		},
+
+		reportRawImportSink(
+			this: void,
 			specifier: string,
 			kind: 'css' | 'html' | 'style',
 			sinkNode: TsNode,
-		): void => {
+		): void {
 			// A `?raw` import whose binding reaches a style-capable sink is
 			// shipped text the emitted gate can never see. The raw bytes are
 			// walked only when the import binding is consumed by such a sink:
@@ -2744,12 +3008,14 @@ export const scanZIndexFile = ({
 					...base,
 				});
 			}
-		};
-		const reportRawSinkExpression = (
+		},
+
+		reportRawSinkExpression(
+			this: void,
 			expression: TsNode,
 			kind: 'css' | 'html' | 'style',
 			sinkNode: TsNode,
-		) => {
+		) {
 			// Walks a style-sink expression over the raw resolver family:
 			// every specifier whose bytes provably reach the sink is walked as
 			// shipped CSS/HTML, and an expression the family cannot evaluate
@@ -2775,12 +3041,14 @@ export const scanZIndexFile = ({
 					source: expression.getText(sourceFile),
 				});
 			}
-		};
-		const unresolvedSpreadViolation = (
+		},
+
+		unresolvedSpreadViolation(
+			this: void,
 			hostNode: TsNode,
 			opaqueSpreadNode: TsNode | null,
 			site: string,
-		) => {
+		) {
 			const base: Pick<ZIndexViolation, 'file' | 'line' | 'source'> = {
 				file: relativePath,
 				line: lineForOffset(content, hostNode.getStart(sourceFile)),
@@ -2797,7 +3065,8 @@ export const scanZIndexFile = ({
 					'or import the stylesheet through the build graph.',
 				...base,
 			});
-		};
+		},
+
 		// A link descriptor object is policed only when it provably reaches the
 		// framework head API — the `head:` route-config slot whose `links` array
 		// `<HeadContent>` renders, e.g. TanStack Router's
@@ -2810,13 +3079,17 @@ export const scanZIndexFile = ({
 		// directly or through a module-scope const alias. A standalone object
 		// — a metadata factory, a dead `const` — is neither a violation nor
 		// declared a safe descriptor.
-		const isHeadPropertyAssignment = (node: TsNode | null | undefined) =>
-			node != null &&
-			ts.isPropertyAssignment(node) &&
-			propertyName(node.name) === 'head';
+		isHeadPropertyAssignment(this: void, node: TsNode | null | undefined) {
+			return (
+				node != null &&
+				ts.isPropertyAssignment(node) &&
+				propertyName(node.name) === 'head'
+			);
+		},
+
 		// Walks past parentheses that wrap a node (`({...})`), returning the
 		// node's effective parent.
-		const transparentWrapperParent = (node: TsNode) => {
+		transparentWrapperParent(this: void, node: TsNode) {
 			let current = node;
 			while (
 				current != null &&
@@ -2827,17 +3100,9 @@ export const scanZIndexFile = ({
 				current = current.parent;
 			}
 			return current.parent;
-		};
-		// The TanStack route-creator family whose config argument `<HeadContent>`
-		// renders. `createRootRouteWithContext<...>()({...})` is the outer call
-		// of a call chain; every call chain unwraps to one of these names.
-		const routeCreatorNames = new Set([
-			'createRootRoute',
-			'createRootRouteWithContext',
-			'createRoute',
-			'createRouteWithContext',
-		]);
-		const isRouteCreatorCall = (node: TsNode): boolean => {
+		},
+
+		isRouteCreatorCall(this: void, node: TsNode): boolean {
 			if (!ts.isCallExpression(node)) {
 				return false;
 			}
@@ -2855,46 +3120,13 @@ export const scanZIndexFile = ({
 				return routeCreatorNames.has(callee.name.text);
 			}
 			return false;
-		};
-		// Computed once per file: every object literal that provably serves as
-		// a route config — the config argument of a route-creator call,
-		// directly or through a module-scope const alias chain (`const config
-		// = {...}; createRootRoute(config)`). A `head:` slot inside one of
-		// these literals is the only shape the literal rules police
-		// (round-23 I2 — reachability, not shape).
-		const routeConfigObjectLiterals = new Set<ts.ObjectLiteralExpression>();
-		{
-			const recordRouteConfigArgument = (argument: TsNode): void => {
-				const unwrapped = unwrapTransparentExpression(argument);
-				if (unwrapped == null) {
-					return;
-				}
-				if (ts.isObjectLiteralExpression(unwrapped)) {
-					routeConfigObjectLiterals.add(unwrapped);
-					return;
-				}
-				if (ts.isIdentifier(unwrapped)) {
-					const fixpoint = resolveModuleConstFixpoint(unwrapped);
-					if (fixpoint != null && ts.isObjectLiteralExpression(fixpoint)) {
-						routeConfigObjectLiterals.add(fixpoint);
-					}
-				}
-			};
-			const visitForRouteConfigs = (node: TsNode): void => {
-				if (ts.isCallExpression(node) && isRouteCreatorCall(node)) {
-					for (const argument of node.arguments) {
-						recordRouteConfigArgument(argument);
-					}
-				}
-				node.forEachChild(visitForRouteConfigs);
-			};
-			visitForRouteConfigs(sourceFile);
-		}
+		},
+
 		// The head function a `head:` value provably is: an inline arrow or
 		// function expression, a module-scope const chain resolving to one
 		// (`head: routeHead` — a normal, genuine route path), or a function
 		// declaration. Returns null when the value's identity is unprovable.
-		const headFunctionValueOf = (valueNode: TsNode): HeadFunction | null => {
+		headFunctionValueOf(this: void, valueNode: TsNode): HeadFunction | null {
 			const unwrapped = unwrapTransparentExpression(valueNode);
 			if (unwrapped == null) {
 				return null;
@@ -2916,53 +3148,19 @@ export const scanZIndexFile = ({
 				}
 			}
 			return null;
-		};
-		// Computed once per file: every `head:` property assignment mapped to
-		// the head function its value provably is (null when unprovable).
-		const headFunctionByConfigObject = new Map<
-			ts.ObjectLiteralExpression,
-			HeadFunction | null
-		>();
-		{
-			const visitForHeadSlots = (node: TsNode) => {
-				if (ts.isPropertyAssignment(node) && isHeadPropertyAssignment(node)) {
-					const configObject = node.parent;
-					if (ts.isObjectLiteralExpression(configObject)) {
-						headFunctionByConfigObject.set(
-							configObject,
-							headFunctionValueOf(node.initializer),
-						);
-					}
-				}
-				node.forEachChild(visitForHeadSlots);
-			};
-			visitForHeadSlots(sourceFile);
-		}
+		},
+
 		// The object containing the `links:` array must be the returned object
 		// of the head function — inline, block-bodied, or supplied by
 		// identifier — and that head function must sit in a `head:` slot of a
 		// route config object the file provably hands to a route creator.
-		const isHeadConfigObject = (
+		isHeadConfigObject(
+			this: void,
 			configObject: ts.ObjectLiteralExpression,
-		): boolean => {
+		): boolean {
 			const parent = transparentWrapperParent(configObject);
-			if (parent == null) {
-				return false;
-			}
-			let headFunctionNode = null;
-			if (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) {
-				headFunctionNode = parent;
-			} else if (ts.isReturnStatement(parent)) {
-				// A block-bodied head function: `head: () => { return {...}; }`.
-				const block = parent.parent;
-				if (block != null && ts.isBlock(block)) {
-					let cursor = block.parent;
-					while (cursor != null && !ts.isFunctionLike(cursor)) {
-						cursor = cursor.parent;
-					}
-					headFunctionNode = cursor;
-				}
-			}
+			const headFunctionNode =
+				parent == null ? null : resolveHeadFunctionNode(parent);
 			if (headFunctionNode == null) {
 				return false;
 			}
@@ -2977,6 +3175,32 @@ export const scanZIndexFile = ({
 			}
 			// The identifier spelling: a `head:` slot elsewhere in the file
 			// whose value resolves to this head function.
+			return isHeadFunctionInRouteConfigs(headFunctionNode);
+		},
+
+		resolveHeadFunctionNode(this: void, parent: TsNode): TsNode | null {
+			if (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) {
+				return parent;
+			}
+			if (!ts.isReturnStatement(parent)) {
+				return null;
+			}
+			// A block-bodied head function: `head: () => { return {...}; }`.
+			const block = parent.parent;
+			if (block == null || !ts.isBlock(block)) {
+				return null;
+			}
+			let cursor = block.parent;
+			while (cursor != null && !ts.isFunctionLike(cursor)) {
+				cursor = cursor.parent;
+			}
+			return cursor;
+		},
+
+		isHeadFunctionInRouteConfigs(
+			this: void,
+			headFunctionNode: TsNode,
+		): boolean {
 			for (const [
 				candidateConfig,
 				headFunction,
@@ -2989,8 +3213,9 @@ export const scanZIndexFile = ({
 				}
 			}
 			return false;
-		};
-		const isHeadConfiguredLinkDescriptor = (node: TsNode): boolean => {
+		},
+
+		isHeadConfiguredLinkDescriptor(this: void, node: TsNode): boolean {
 			const arrayNode = node.parent;
 			if (arrayNode == null || !ts.isArrayLiteralExpression(arrayNode)) {
 				return false;
@@ -3008,10 +3233,12 @@ export const scanZIndexFile = ({
 				ts.isObjectLiteralExpression(linksOwnerObject) &&
 				isHeadConfigObject(linksOwnerObject)
 			);
-		};
-		const relTokenValues = (
+		},
+
+		relTokenValues(
+			this: void,
 			values: Iterable<string> | null,
-		): Set<string> | null => {
+		): Set<string> | null {
 			if (values == null) {
 				return null;
 			}
@@ -3022,21 +3249,39 @@ export const scanZIndexFile = ({
 				}
 			}
 			return tokens;
-		};
+		},
+
 		// A rel candidate set that is provably free of the `stylesheet` token
 		// (every enumerable candidate lacks it) cannot load a stylesheet, so an
 		// overflowing or static `href` on such a link is inert — `<link
 		// rel="icon">` with an overflowing href must stay green (round-21 I2).
-		const relProvablyNotStylesheet = (
+		relProvablyNotStylesheet(
+			this: void,
 			values: Iterable<string> | null,
-		): boolean => {
+		): boolean {
 			if (values == null) {
 				return false;
 			}
 			const tokens = relTokenValues(values);
 			return tokens != null && !tokens.has('stylesheet');
-		};
-		const visitStaticStyleEscapes = (node: TsNode): void => {
+		},
+
+		visitStaticStyleEscapes(this: void, node: TsNode): void {
+			const styleResult = reportStaticStylePayload(node);
+			const { isStyleElement, payload } = reportStyleElementAttributes(
+				node,
+				styleResult,
+			);
+			reportDangerousHtmlPayload(node, isStyleElement, payload);
+			reportStylesheetLink(node);
+			reportReservedScaleRegistration(node);
+			node.forEachChild(visitStaticStyleEscapes);
+		},
+
+		reportStaticStylePayload(
+			this: void,
+			node: TsNode,
+		): StaticStylePayload | null {
 			const styleResult = staticStyleElementCss(node);
 			const styleCssCandidates = styleResult == null ? null : styleResult.css;
 			const staticParts = styleResult?.staticParts ?? null;
@@ -3118,6 +3363,16 @@ export const scanZIndexFile = ({
 					scanStaticCss(staticPart);
 				}
 			}
+			return styleResult;
+		},
+
+		reportStyleElementAttributes(
+			this: void,
+			node: TsNode,
+			styleResult: StaticStylePayload | null,
+		): StyleElementAttributes {
+			const styleCssCandidates = styleResult == null ? null : styleResult.css;
+			const childrenSuppressed = styleResult?.childrenSuppressed ?? false;
 			const isStyleElement = tagNameText(node) === 'style';
 			let elementAttributes = null;
 			if (ts.isJsxElement(node)) {
@@ -3164,221 +3419,128 @@ export const scanZIndexFile = ({
 				!childrenSuppressed &&
 				ts.isJsxElement(node)
 			) {
-				// A `<style>` element whose children include a `?raw` import
-				// binding ships that file's bytes as CSS — the binding is the
-				// provenance, so text displayed elsewhere (a `<pre>`) is not
-				// walked. Aliases, template substitutions, and the namespace
-				// `.default` spelling are the same binding. The raw walk runs
-				// whenever the children were not fully consumed as static CSS
-				// (a fully static payload contains no raw binding by
-				// construction), and reports unparseable bytes by name.
-				// Every child position is walked — a slice bound of any size
-				// is the same class of defect as a one-hop resolver.
-				for (const child of node.children) {
-					if (ts.isJsxExpression(child) && child.expression != null) {
-						reportRawSinkExpression(child.expression, 'style', child);
-					}
+				reportStyleChildrenRawSinks(node);
+			}
+			return { isStyleElement, payload };
+		},
+
+		reportStyleChildrenRawSinks(this: void, node: ts.JsxElement): void {
+			// A `<style>` element whose children include a `?raw` import
+			// binding ships that file's bytes as CSS — the binding is the
+			// provenance, so text displayed elsewhere (a `<pre>`) is not
+			// walked. Aliases, template substitutions, and the namespace
+			// `.default` spelling are the same binding. The raw walk runs
+			// whenever the children were not fully consumed as static CSS
+			// (a fully static payload contains no raw binding by
+			// construction), and reports unparseable bytes by name.
+			// Every child position is walked — a slice bound of any size
+			// is the same class of defect as a one-hop resolver.
+			for (const child of node.children) {
+				if (ts.isJsxExpression(child) && child.expression != null) {
+					reportRawSinkExpression(child.expression, 'style', child);
 				}
 			}
+		},
+
+		reportDangerousHtmlPayload(
+			this: void,
+			node: TsNode,
+			isStyleElement: boolean,
+			payload: DangerousHtmlPayloadResult | null,
+		): void {
 			const payloadObject = payload == null ? null : payload.payloadObject;
-			if (payloadObject != null) {
-				const member = staticObjectMemberNode(payloadObject, '__html');
-				if (member.overflowKeys) {
-					// A computed member key whose candidate space overflows
-					// (round-21 B1) may BE the `__html` the guard must read —
-					// the payload object is provably a dSIH payload, so the
-					// unresolvable member fails loud by name.
-					violations.push({
-						ruleId: 'z-index-static-candidate-overflow',
-						message:
-							`static dangerouslySetInnerHTML payload has a computed ` +
-							`member key the guard cannot enumerate — it may be ` +
-							`\`__html\`; simplify the key or import the stylesheet ` +
-							'through the build graph.',
-						file: relativePath,
-						line: lineForOffset(content, node.getStart(sourceFile)),
-						source: node.getText(sourceFile),
-					});
-				} else if (member.unresolved || member.opaqueOnly) {
-					// `{ __html: …, ...opaque }` or `{ ...opaque }` — the
-					// spread may override or supply the payload the guard
-					// would otherwise inspect. The payload object is provably
-					// a dSIH payload, so the opaque-only spread fails loud
-					// exactly like the shadowing one.
-					unresolvedSpreadViolation(
-						node,
-						member.opaqueSpreadNode,
-						'a dangerouslySetInnerHTML payload',
-					);
-				} else if (member.node != null) {
-					const htmlResult = staticStringValues(member.node);
-					const htmlValues = htmlResult == null ? null : htmlResult.values;
-					if (htmlResult?.overflow) {
-						violations.push({
-							ruleId: 'z-index-static-candidate-overflow',
-							message:
-								'static dangerouslySetInnerHTML payload exceeds the ' +
-								`guard's work budget of ${CARTESIAN_WORK_BUDGET} ` +
-								'candidate characters — an unresolvable payload the ' +
-								'guard cannot enumerate; simplify the payload or ' +
-								'import the stylesheet through the build graph.',
-							file: relativePath,
-							line: lineForOffset(content, node.getStart(sourceFile)),
-							source: node.getText(sourceFile),
-						});
-					}
-					if (htmlValues != null) {
-						for (const dangerousHtml of htmlValues) {
-							const htmlEscapes = scanHtmlStyleEscapes(dangerousHtml);
-							for (const escape of htmlEscapes) {
-								violations.push({
-									...escape,
-									file: relativePath,
-									line: lineForOffset(content, node.getStart(sourceFile)),
-								});
-							}
-						}
-					}
-					// The raw walk owns recorded bindings even when another
-					// branch is static — `cond ? rawHtml : '<style>…'` ships
-					// the raw bytes in one branch and the static HTML in the
-					// other, so both must be inspected.
-					if (htmlResult == null || expressionContainsRawBinding(member.node)) {
-						reportRawSinkExpression(
-							member.node,
-							isStyleElement ? 'style' : 'html',
-							node,
-						);
-					}
-				}
+			if (payloadObject == null) {
+				return;
 			}
-			let relValues = null;
-			let hrefValues = null;
-			if (
-				(ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-				ts.isIdentifier(node.tagName) &&
-				node.tagName.text === 'link'
-			) {
-				const relResult = staticJsxAttributeValues(node.attributes, 'rel');
-				const hrefResult = staticJsxAttributeValues(node.attributes, 'href');
-				// The shared source-ordered reader gives link attributes the
-				// same explicit/static-spread/opaque-spread model as every
-				// other JSX reader (round-16 I1): a later static spread can
-				// override an earlier explicit `rel` and vice versa, and an
-				// opaque spread after the last static fact makes the value
-				// unprovable — the named diagnostic fires, and the literal
-				// rule must not fire on an unprovable member.
-				relValues =
-					relResult.unresolved || relResult.values == null
-						? null
-						: relResult.values;
-				hrefValues =
-					hrefResult.unresolved || hrefResult.values == null
-						? null
-						: hrefResult.values;
-				if (
-					!relProvablyNotStylesheet(relValues) &&
-					(relResult.overflow ||
-						hrefResult.overflow ||
-						relResult.overflowKeys ||
-						hrefResult.overflowKeys)
-				) {
-					// The rel/href candidate set overflowed the work budget, or
-					// an attribute spread carries a computed member key the
-					// guard cannot enumerate (round-21 B1): the value is
-					// provably static text the guard cannot enumerate, so it
-					// might be `stylesheet` pointing at a data URL — an
-					// unresolvable input that must fail loud by name, never
-					// resolve to a compliant default (round-19 B1). A link
-					// whose rel is provably free of `stylesheet` cannot load a
-					// stylesheet, so an overflowing href on it is inert
-					// (round-21 I2).
-					violations.push({
-						ruleId: 'z-index-static-candidate-overflow',
-						message:
-							`static <link> rel/href candidate space exceeds the guard's ` +
-							`work budget of ${CARTESIAN_WORK_BUDGET} candidate ` +
-							'characters — an unresolvable payload the guard cannot ' +
-							'enumerate; simplify the rel/href expression or import ' +
-							'the stylesheet through the build graph.',
-						file: relativePath,
-						line: lineForOffset(content, node.getStart(sourceFile)),
-						source: node.getText(sourceFile),
-					});
-				} else if (relResult.unresolved || hrefResult.unresolved) {
-					unresolvedSpreadViolation(
-						node,
-						relResult.opaqueSpreadNode ?? hrefResult.opaqueSpreadNode,
-						'a <link> element',
-					);
-				}
-			} else if (
-				ts.isObjectLiteralExpression(node) &&
-				isHeadConfiguredLinkDescriptor(node)
-			) {
-				// Only a descriptor that provably reaches the framework head
-				// API (`head: () => ({ links: [...] })`) is policed by the
-				// literal rules; an object that merely has `rel`/`href` keys
-				// establishes no sink and is not a violation (round-21 I2).
-				const relResult = staticObjectProperty(node, 'rel');
-				const hrefResult = staticObjectProperty(node, 'href');
-				// An unresolved spread may override the member, so the value is
-				// not provable — the named diagnostic carries the case and the
-				// literal rule must not fire on an unprovable member. An
-				// opaque-only spread stays in the runtime bucket: this object
-				// literal is not provably a link descriptor, so the spread
-				// cannot be policed as one (that is what the `{...props}`
-				// green proof pins). An overflowing candidate set of either
-				// member is the same unresolvable input the JSX link branch
-				// reports by name (round-19 B1).
-				const relStringResult =
-					relResult.unresolved || relResult.node == null
-						? null
-						: staticStringValues(relResult.node);
-				const hrefStringResult =
-					hrefResult.unresolved || hrefResult.node == null
-						? null
-						: staticStringValues(hrefResult.node);
-				relValues = relStringResult?.values ?? null;
-				hrefValues = hrefStringResult?.values ?? null;
-				if (
-					!relProvablyNotStylesheet(relValues) &&
-					(relStringResult?.overflow ||
-						hrefStringResult?.overflow ||
-						relResult.overflowKeys ||
-						hrefResult.overflowKeys)
-				) {
-					violations.push({
-						ruleId: 'z-index-static-candidate-overflow',
-						message:
-							`static link-descriptor rel/href candidate space exceeds ` +
-							`the guard's work budget of ${CARTESIAN_WORK_BUDGET} ` +
-							'candidate characters — an unresolvable payload the ' +
-							'guard cannot enumerate; simplify the rel/href ' +
-							'expression or import the stylesheet through the build ' +
-							'graph.',
-						file: relativePath,
-						line: lineForOffset(content, node.getStart(sourceFile)),
-						source: node.getText(sourceFile),
-					});
-				} else if (relResult.unresolved || hrefResult.unresolved) {
-					unresolvedSpreadViolation(
-						node,
-						relResult.opaqueSpreadNode ?? hrefResult.opaqueSpreadNode,
-						'a link descriptor',
-					);
-				}
+			const member = staticObjectMemberNode(payloadObject, '__html');
+			if (member.overflowKeys) {
+				// A computed member key whose candidate space overflows
+				// (round-21 B1) may BE the `__html` the guard must read —
+				// the payload object is provably a dSIH payload, so the
+				// unresolvable member fails loud by name.
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						`static dangerouslySetInnerHTML payload has a computed ` +
+						`member key the guard cannot enumerate — it may be ` +
+						`\`__html\`; simplify the key or import the stylesheet ` +
+						'through the build graph.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+				return;
 			}
-			const relHasStylesheet =
-				relValues != null &&
-				[...relValues].some((value) =>
-					value
-						.split(/[\t\n\f\r ]+/)
-						.filter(Boolean)
-						.map(asciiLowerCase)
-						.includes('stylesheet'),
+			if (member.unresolved || member.opaqueOnly) {
+				// `{ __html: …, ...opaque }` or `{ ...opaque }` — the
+				// spread may override or supply the payload the guard
+				// would otherwise inspect. The payload object is provably
+				// a dSIH payload, so the opaque-only spread fails loud
+				// exactly like the shadowing one.
+				unresolvedSpreadViolation(
+					node,
+					member.opaqueSpreadNode,
+					'a dangerouslySetInnerHTML payload',
 				);
-			if (hrefValues != null && relHasStylesheet) {
+				return;
+			}
+			if (member.node == null) {
+				return;
+			}
+			const htmlResult = staticStringValues(member.node);
+			const htmlValues = htmlResult == null ? null : htmlResult.values;
+			if (htmlResult?.overflow) {
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						'static dangerouslySetInnerHTML payload exceeds the ' +
+						`guard's work budget of ${CARTESIAN_WORK_BUDGET} ` +
+						'candidate characters — an unresolvable payload the ' +
+						'guard cannot enumerate; simplify the payload or ' +
+						'import the stylesheet through the build graph.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+			}
+			if (htmlValues != null) {
+				reportHtmlStyleEscapes(node, htmlValues);
+			}
+			// The raw walk owns recorded bindings even when another
+			// branch is static — `cond ? rawHtml : '<style>…'` ships
+			// the raw bytes in one branch and the static HTML in the
+			// other, so both must be inspected.
+			if (htmlResult == null || expressionContainsRawBinding(member.node)) {
+				reportRawSinkExpression(
+					member.node,
+					isStyleElement ? 'style' : 'html',
+					node,
+				);
+			}
+		},
+
+		reportHtmlStyleEscapes(
+			this: void,
+			node: TsNode,
+			htmlValues: ReadonlySet<string>,
+		): void {
+			for (const dangerousHtml of htmlValues) {
+				for (const escape of scanHtmlStyleEscapes(dangerousHtml)) {
+					violations.push({
+						...escape,
+						file: relativePath,
+						line: lineForOffset(content, node.getStart(sourceFile)),
+					});
+				}
+			}
+		},
+
+		reportStylesheetLink(this: void, node: TsNode): void {
+			const values = readLinkValues(node);
+			if (values == null) {
+				return;
+			}
+			if (values.hrefValues != null && relHasStylesheet(values.relValues)) {
 				violations.push({
 					ruleId: 'z-index-opaque-stylesheet-link',
 					message:
@@ -3390,14 +3552,149 @@ export const scanZIndexFile = ({
 					source: node.getText(sourceFile),
 				});
 			}
-			const registrationMember = ts.isCallExpression(node)
-				? staticMember(node.expression)
-				: null;
+		},
+
+		readLinkValues(this: void, node: TsNode): LinkValues | null {
+			if (isJsxLinkElement(node)) {
+				return readJsxLinkValues(node);
+			}
+			if (
+				ts.isObjectLiteralExpression(node) &&
+				isHeadConfiguredLinkDescriptor(node)
+			) {
+				return readDescriptorLinkValues(node);
+			}
+			return null;
+		},
+
+		readJsxLinkValues(
+			this: void,
+			node: ts.JsxOpeningElement | ts.JsxSelfClosingElement,
+		): LinkValues {
+			const relResult = staticJsxAttributeValues(node.attributes, 'rel');
+			const hrefResult = staticJsxAttributeValues(node.attributes, 'href');
+			// The shared source-ordered reader gives link attributes the
+			// same explicit/static-spread/opaque-spread model as every
+			// other JSX reader (round-16 I1): a later static spread can
+			// override an earlier explicit `rel` and vice versa, and an
+			// opaque spread after the last static fact makes the value
+			// unprovable — the named diagnostic fires, and the literal
+			// rule must not fire on an unprovable member.
+			const relValues =
+				relResult.unresolved || relResult.values == null
+					? null
+					: relResult.values;
+			const hrefValues =
+				hrefResult.unresolved || hrefResult.values == null
+					? null
+					: hrefResult.values;
+			if (
+				!relProvablyNotStylesheet(relValues) &&
+				(relResult.overflow ||
+					hrefResult.overflow ||
+					relResult.overflowKeys ||
+					hrefResult.overflowKeys)
+			) {
+				// The rel/href candidate set overflowed the work budget, or
+				// an attribute spread carries a computed member key the
+				// guard cannot enumerate (round-21 B1): the value is
+				// provably static text the guard cannot enumerate, so it
+				// might be `stylesheet` pointing at a data URL — an
+				// unresolvable input that must fail loud by name, never
+				// resolve to a compliant default (round-19 B1). A link
+				// whose rel is provably free of `stylesheet` cannot load a
+				// stylesheet, so an overflowing href on it is inert
+				// (round-21 I2).
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						`static <link> rel/href candidate space exceeds the guard's ` +
+						`work budget of ${CARTESIAN_WORK_BUDGET} candidate ` +
+						'characters — an unresolvable payload the guard cannot ' +
+						'enumerate; simplify the rel/href expression or import ' +
+						'the stylesheet through the build graph.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+			} else if (relResult.unresolved || hrefResult.unresolved) {
+				unresolvedSpreadViolation(
+					node,
+					relResult.opaqueSpreadNode ?? hrefResult.opaqueSpreadNode,
+					'a <link> element',
+				);
+			}
+			return { relValues, hrefValues };
+		},
+
+		readDescriptorLinkValues(
+			this: void,
+			node: ts.ObjectLiteralExpression,
+		): LinkValues {
+			// Only a descriptor that provably reaches the framework head
+			// API (`head: () => ({ links: [...] })`) is policed by the
+			// literal rules; an object that merely has `rel`/`href` keys
+			// establishes no sink and is not a violation (round-21 I2).
+			const relResult = staticObjectProperty(node, 'rel');
+			const hrefResult = staticObjectProperty(node, 'href');
+			// An unresolved spread may override the member, so the value is
+			// not provable — the named diagnostic carries the case and the
+			// literal rule must not fire on an unprovable member. An
+			// opaque-only spread stays in the runtime bucket: this object
+			// literal is not provably a link descriptor, so the spread
+			// cannot be policed as one (that is what the `{...props}`
+			// green proof pins). An overflowing candidate set of either
+			// member is the same unresolvable input the JSX link branch
+			// reports by name (round-19 B1).
+			const relStringResult =
+				relResult.unresolved || relResult.node == null
+					? null
+					: staticStringValues(relResult.node);
+			const hrefStringResult =
+				hrefResult.unresolved || hrefResult.node == null
+					? null
+					: staticStringValues(hrefResult.node);
+			const relValues = relStringResult?.values ?? null;
+			const hrefValues = hrefStringResult?.values ?? null;
+			if (
+				!relProvablyNotStylesheet(relValues) &&
+				(relStringResult?.overflow ||
+					hrefStringResult?.overflow ||
+					relResult.overflowKeys ||
+					hrefResult.overflowKeys)
+			) {
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						`static link-descriptor rel/href candidate space exceeds ` +
+						`the guard's work budget of ${CARTESIAN_WORK_BUDGET} ` +
+						'candidate characters — an unresolvable payload the ' +
+						'guard cannot enumerate; simplify the rel/href ' +
+						'expression or import the stylesheet through the build ' +
+						'graph.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+			} else if (relResult.unresolved || hrefResult.unresolved) {
+				unresolvedSpreadViolation(
+					node,
+					relResult.opaqueSpreadNode ?? hrefResult.opaqueSpreadNode,
+					'a link descriptor',
+				);
+			}
+			return { relValues, hrefValues };
+		},
+
+		reportReservedScaleRegistration(this: void, node: TsNode): void {
+			if (!ts.isCallExpression(node)) {
+				return;
+			}
+			const registrationMember = staticMember(node.expression);
 			// An overflowing method name on a call whose owner is provably the
 			// CSS global may BE `registerProperty` (round-21 B1): the guard
 			// cannot rule out a registration, so it fails loud by name.
 			if (
-				ts.isCallExpression(node) &&
 				registrationMember?.overflow &&
 				isDirectGlobalCss(registrationMember.owner) &&
 				ts.isObjectLiteralExpression(node.arguments[0])
@@ -3414,88 +3711,105 @@ export const scanZIndexFile = ({
 					line: lineForOffset(content, node.getStart(sourceFile)),
 					source: node.getText(sourceFile),
 				});
-			} else if (
-				ts.isCallExpression(node) &&
+				return;
+			}
+			const descriptor = node.arguments[0];
+			if (
 				registrationMember?.name === 'registerProperty' &&
 				isDirectGlobalCss(registrationMember.owner) &&
-				ts.isObjectLiteralExpression(node.arguments[0])
+				ts.isObjectLiteralExpression(descriptor)
 			) {
-				const propertyResult = staticObjectProperty(node.arguments[0], 'name');
-				if (propertyResult.overflowKeys) {
-					// A computed descriptor key the guard cannot enumerate may
-					// BE `name` — the descriptor object is provably a
-					// registerProperty descriptor, so it fails loud (round-21
-					// B1).
-					violations.push({
-						ruleId: 'z-index-static-candidate-overflow',
-						message:
-							`static CSS.registerProperty() descriptor has a computed ` +
-							'member key the guard cannot enumerate — it may be ' +
-							'`name`; simplify the key expression.',
-						file: relativePath,
-						line: lineForOffset(content, node.getStart(sourceFile)),
-						source: node.getText(sourceFile),
-					});
-				} else if (propertyResult.unresolved || propertyResult.opaqueOnly) {
-					// An opaque spread may supply or override `name`. The
-					// argument object is provably a registerProperty
-					// descriptor, so the opaque-only spread fails loud.
-					unresolvedSpreadViolation(
-						node,
-						propertyResult.opaqueSpreadNode,
-						'CSS.registerProperty()',
-					);
-				} else {
-					const nameResult =
-						propertyResult.node == null
-							? null
-							: staticStringValues(propertyResult.node);
-					if (nameResult?.overflow) {
-						// The name candidate space overflowed the work budget:
-						// the name is provably static text the guard cannot
-						// enumerate, so it may be a reserved `--publy-z-*`
-						// token — an unresolvable input that must fail loud by
-						// name (round-19 B1).
-						violations.push({
-							ruleId: 'z-index-static-candidate-overflow',
-							message:
-								`static CSS.registerProperty() name candidate space ` +
-								`exceeds the guard's work budget of ` +
-								`${CARTESIAN_WORK_BUDGET} candidate characters — ` +
-								'an unresolvable payload the guard cannot ' +
-								'enumerate; simplify the name expression.',
-							file: relativePath,
-							line: lineForOffset(content, node.getStart(sourceFile)),
-							source: node.getText(sourceFile),
-						});
-					} else {
-						const nameCandidates =
-							nameResult == null ? null : nameResult.values;
-						if (nameCandidates != null) {
-							const reservedName = [...nameCandidates].find((name) =>
-								name.startsWith('--publy-z-'),
-							);
-							if (reservedName != null) {
-								violations.push({
-									ruleId: 'z-index-scale-token-registered',
-									message:
-										`script registration of reserved scale token \`${reservedName}\` can ` +
-										'replace its inherited tier value — the --publy-z-* namespace ' +
-										'must not be registered with CSS.registerProperty().',
-									file: relativePath,
-									line: lineForOffset(content, node.getStart(sourceFile)),
-									source: `CSS.registerProperty(${reservedName})`,
-								});
-							}
-						}
-					}
-				}
+				reportRegisteredPropertyName(node, descriptor);
 			}
-			node.forEachChild(visitStaticStyleEscapes);
-		};
-		if (checkBuildReachableScript) {
-			visitStaticStyleEscapes(sourceFile);
-		}
+		},
+
+		reportRegisteredPropertyName(
+			this: void,
+			node: ts.CallExpression,
+			descriptor: ts.ObjectLiteralExpression,
+		): void {
+			const propertyResult = staticObjectProperty(descriptor, 'name');
+			if (propertyResult.overflowKeys) {
+				// A computed descriptor key the guard cannot enumerate may
+				// BE `name` — the descriptor object is provably a
+				// registerProperty descriptor, so it fails loud (round-21
+				// B1).
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						`static CSS.registerProperty() descriptor has a computed ` +
+						'member key the guard cannot enumerate — it may be ' +
+						'`name`; simplify the key expression.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+				return;
+			}
+			if (propertyResult.unresolved || propertyResult.opaqueOnly) {
+				// An opaque spread may supply or override `name`. The
+				// argument object is provably a registerProperty
+				// descriptor, so the opaque-only spread fails loud.
+				unresolvedSpreadViolation(
+					node,
+					propertyResult.opaqueSpreadNode,
+					'CSS.registerProperty()',
+				);
+				return;
+			}
+			if (propertyResult.node == null) {
+				return;
+			}
+			const nameResult = staticStringValues(propertyResult.node);
+			if (nameResult?.overflow) {
+				// The name candidate space overflowed the work budget:
+				// the name is provably static text the guard cannot
+				// enumerate, so it may be a reserved `--publy-z-*`
+				// token — an unresolvable input that must fail loud by
+				// name (round-19 B1).
+				violations.push({
+					ruleId: 'z-index-static-candidate-overflow',
+					message:
+						`static CSS.registerProperty() name candidate space ` +
+						`exceeds the guard's work budget of ` +
+						`${CARTESIAN_WORK_BUDGET} candidate characters — ` +
+						'an unresolvable payload the guard cannot ' +
+						'enumerate; simplify the name expression.',
+					file: relativePath,
+					line: lineForOffset(content, node.getStart(sourceFile)),
+					source: node.getText(sourceFile),
+				});
+				return;
+			}
+			if (nameResult?.values == null) {
+				return;
+			}
+			reportReservedScaleName(node, nameResult.values);
+		},
+
+		reportReservedScaleName(
+			this: void,
+			node: ts.CallExpression,
+			nameCandidates: ReadonlySet<string>,
+		): void {
+			const reservedName = [...nameCandidates].find((name) =>
+				name.startsWith('--publy-z-'),
+			);
+			if (reservedName == null) {
+				return;
+			}
+			violations.push({
+				ruleId: 'z-index-scale-token-registered',
+				message:
+					`script registration of reserved scale token \`${reservedName}\` can ` +
+					'replace its inherited tier value — the --publy-z-* namespace ' +
+					'must not be registered with CSS.registerProperty().',
+				file: relativePath,
+				line: lineForOffset(content, node.getStart(sourceFile)),
+				source: `CSS.registerProperty(${reservedName})`,
+			});
+		},
+
 		// --- CSSOM receiver semantics (round-21 I1, round-23 identity) -------
 		// `setProperty` is a CSSOM write only when it provably reaches a
 		// `CSSStyleDeclaration`. The guard decides that from the receiver's
@@ -3520,10 +3834,11 @@ export const scanZIndexFile = ({
 		//     proof of absence, so the write fails loud by name at the sink.
 		// Resolving a static object to a plain object literal uses the same
 		// transparent wrapper + alias-chain model as the rest of the guard.
-		const resolvedStaticObject = (
+		resolvedStaticObject(
+			this: void,
 			node: TsNode,
 			visited: ReadonlySet<string> = new Set(),
-		) => {
+		) {
 			const expression = unwrapTransparentExpression(node);
 			if (expression != null && ts.isObjectLiteralExpression(expression)) {
 				return expression;
@@ -3544,14 +3859,16 @@ export const scanZIndexFile = ({
 				}
 			}
 			return null;
-		};
+		},
+
 		// The guard's `nearestBinding` resolves a destructure target to the whole
 		// `VariableDeclaration`, so the recognizer digs into the object pattern
 		// for the exact binding element that carries the identifier.
-		const findBindingElement = (
+		findBindingElement(
+			this: void,
 			pattern: ts.ObjectBindingPattern | ts.ArrayBindingPattern,
 			name: string,
-		): ts.BindingElement | null => {
+		): ts.BindingElement | null {
 			for (const element of pattern.elements) {
 				if (!ts.isBindingElement(element)) {
 					continue;
@@ -3570,14 +3887,16 @@ export const scanZIndexFile = ({
 				}
 			}
 			return null;
-		};
+		},
+
 		// The static text a destructure element keys on: an explicit string
 		// identifier wins, otherwise the bare target name; a computed key has
 		// no static text and resolves through the target name, matching the
 		// historical spelling.
-		const bindingPropertyNameText = (
+		bindingPropertyNameText(
+			this: void,
 			element: ts.BindingElement,
-		): string | null => {
+		): string | null {
 			// Mirrors the historical read exactly: every literal key (identifier,
 			// string, numeric) carries its text; a computed key has none and
 			// falls through to the binding target's name.
@@ -3594,13 +3913,14 @@ export const scanZIndexFile = ({
 				return element.name.text;
 			}
 			return null;
-		};
+		},
+
 		// The named type references of a parameter/const annotation, unwrapped
 		// through nullable unions: `HTMLElement`, `HTMLElement | null`, and
 		// `CSSStyleDeclaration` are the identities this guard can prove. An
 		// empty list means the annotation (if any) names nothing the guard
 		// understands — the identity is unprovable.
-		const namedTypeCandidates = (type: TsNode | null | undefined): string[] => {
+		namedTypeCandidates(this: void, type: TsNode | null | undefined): string[] {
 			if (type == null) {
 				return [];
 			}
@@ -3614,14 +3934,15 @@ export const scanZIndexFile = ({
 				return type.types.flatMap(namedTypeCandidates);
 			}
 			return [];
-		};
+		},
+
 		// The two provable receiver identities a type annotation can carry
 		// (round-23 I1):
 		//   - a CSSStyleDeclaration-typed value is the accessor itself;
 		//   - a DOM-element-typed value carries the accessor under `.style`
 		//     and has no `setProperty` member of its own — a direct call on
 		//     it is provably not a write.
-		const receiverIdentityFromTypeNames = (names: ReadonlyArray<string>) => {
+		receiverIdentityFromTypeNames(this: void, names: ReadonlyArray<string>) {
 			if (
 				names.some(
 					(name) =>
@@ -3636,8 +3957,9 @@ export const scanZIndexFile = ({
 				return 'element';
 			}
 			return null;
-		};
-		const typeAnnotationNames = (node: TsNode) => {
+		},
+
+		typeAnnotationNames(this: void, node: TsNode) {
 			// The named types of the nearest annotated binding of a value
 			// expression (a parameter or a variable declaration).
 			if (!ts.isIdentifier(node)) {
@@ -3651,15 +3973,17 @@ export const scanZIndexFile = ({
 				return namedTypeCandidates(binding.type);
 			}
 			return [];
-		};
+		},
+
 		// Resolves a `.style` owner to a class instance it provably is — a
 		// `new X()` through identifier/alias chains — returning the class
 		// declaration, or null when the owner is not provably a class
 		// instance (an import, a parameter, a function result).
-		const classInstanceOwner = (
+		classInstanceOwner(
+			this: void,
 			node: TsNode,
 			visited: ReadonlySet<string> = new Set(),
-		) => {
+		) {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return null;
@@ -3690,8 +4014,9 @@ export const scanZIndexFile = ({
 				}
 			}
 			return null;
-		};
-		const classExtendsDomElement = (classDeclaration: ts.ClassDeclaration) => {
+		},
+
+		classExtendsDomElement(this: void, classDeclaration: ts.ClassDeclaration) {
 			// A class extending a DOM element (`class Panel extends
 			// HTMLElement`) inherits the real CSSOM accessor, so its
 			// instances are not provable data carriers.
@@ -3714,12 +4039,13 @@ export const scanZIndexFile = ({
 				}
 			}
 			return false;
-		};
+		},
+
 		// The identity of a `.style` member's owner (round-23 I1): a plain
 		// object literal or an ordinary class instance is provably data; a
 		// DOM-element-typed value is provably the CSSOM accessor; everything
 		// else — a parameter, an import, a function result — is UNRESOLVED.
-		const styleMemberOwnerKind = (owner: TsNode) => {
+		styleMemberOwnerKind(this: void, owner: TsNode) {
 			const resolvedOwner = resolvedStaticObject(owner);
 			if (
 				resolvedOwner != null &&
@@ -3741,30 +4067,40 @@ export const scanZIndexFile = ({
 				return 'unresolved';
 			}
 			return 'style-decl';
-		};
+		},
+
 		// Shared member-name decision for both spellings of a `.style`
 		// member read: a resolved member that is not `style` is provably not
 		// the CSSOM accessor; a `style` member's identity belongs to its
 		// owner.
-		const styleDeclarationReceiverKindForMember = (
+		styleDeclarationReceiverKindForMember(
+			this: void,
 			memberName: string | null,
 			expression: ts.PropertyAccessExpression | ts.ElementAccessExpression,
-		) => {
+		) {
 			if (memberName !== 'style') {
 				return 'other';
 			}
 			return styleMemberOwnerKind(expression.expression);
-		};
+		},
+
 		// The receiver of a call — `element.style`, `el['style']`, `s`, `{ style }`
 		// — is a CSSStyleDeclaration only when its identity is proven.
 		// Returns 'style-decl' (proven CSSOM), 'plain-object' (proven
 		// ordinary data), 'unresolved' (a computed member key the guard
 		// cannot enumerate may be `style`, or the receiver's identity cannot
 		// be proven either way — round-23 B1/I1), or 'other'.
-		const styleDeclarationReceiverKind = (
+		styleDeclarationReceiverKind(
+			this: void,
 			node: TsNode,
 			visited: ReadonlySet<string> = new Set(),
-		): CssomReceiverKind => {
+		): CssomReceiverKind {
+			// The receiver of a call — `element.style`, `el['style']`, `s`, `{ style }`
+			// — is a CSSStyleDeclaration only when its identity is proven.
+			// Returns 'style-decl' (proven CSSOM), 'plain-object' (proven
+			// ordinary data), 'unresolved' (a computed member key the guard
+			// cannot enumerate may be `style`, or the receiver's identity cannot
+			// be proven either way — round-23 B1/I1), or 'other'.
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return 'other';
@@ -3773,85 +4109,121 @@ export const scanZIndexFile = ({
 				ts.isPropertyAccessExpression(expression) ||
 				ts.isElementAccessExpression(expression)
 			) {
-				if (ts.isPropertyAccessExpression(expression)) {
-					return styleDeclarationReceiverKindForMember(
-						expression.name.text,
-						expression,
-					);
-				}
-				// A computed `.style` member goes through the funnel with all
-				// three outcomes named (round-23 B1). An overflowing key is
-				// UNRESOLVED: it is provably static text the guard cannot
-				// enumerate, the member may be `style`, and the receiver may
-				// be a CSSStyleDeclaration — the call cannot be waved through
-				// as an ordinary unknown. A provably runtime key is the same
-				// unprovable member question: it may be `style` at runtime.
-				return staticString(
-					expression.argumentExpression,
-					(memberName) =>
-						styleDeclarationReceiverKindForMember(memberName, expression),
-					() => 'unresolved',
-					() => 'unresolved',
-				);
+				return memberStyleReceiverKind(expression);
 			}
 			if (ts.isIdentifier(expression)) {
-				if (visited.has(expression.text)) {
-					// An alias cycle is unprovable, not provably benign
-					// (round-23 I1).
-					return 'unresolved';
-				}
-				const next = new Set(visited);
-				next.add(expression.text);
-				const binding = nearestBinding(expression, expression.text);
-				if (binding != null && ts.isVariableDeclaration(binding)) {
-					if (ts.isObjectBindingPattern(binding.name)) {
-						const element = findBindingElement(binding.name, expression.text);
-						// `const { style } = X;` — the receiver is `X.style`.
-						if (element != null) {
-							const memberName = bindingPropertyNameText(element);
-							if (memberName !== 'style') {
-								return 'other';
-							}
-							if (binding.initializer == null) {
-								return 'unresolved';
-							}
-							return styleMemberOwnerKind(binding.initializer);
-						}
-						return 'other';
-					}
-					if (binding.initializer != null) {
-						return styleDeclarationReceiverKind(binding.initializer, next);
-					}
-					return 'unresolved';
-				}
-				if (binding != null && ts.isParameter(binding)) {
-					const identity = receiverIdentityFromTypeNames(
-						namedTypeCandidates(binding.type),
-					);
-					if (identity === 'style-decl') {
-						return 'style-decl';
-					}
-					if (identity === 'element') {
-						// A DOM-element value has no `.style` chain question
-						// here — the receiver itself is the value, and an
-						// element is provably not a style declaration.
-						return 'other';
-					}
-					return 'unresolved';
-				}
+				return identifierStyleReceiverKind(expression, visited);
+			}
+			return 'other';
+		},
+
+		memberStyleReceiverKind(
+			this: void,
+			expression: ts.PropertyAccessExpression | ts.ElementAccessExpression,
+		): CssomReceiverKind {
+			if (ts.isPropertyAccessExpression(expression)) {
+				return styleDeclarationReceiverKindForMember(
+					expression.name.text,
+					expression,
+				);
+			}
+			// A computed `.style` member goes through the funnel with all
+			// three outcomes named (round-23 B1). An overflowing key is
+			// UNRESOLVED: it is provably static text the guard cannot
+			// enumerate, the member may be `style`, and the receiver may be a
+			// CSSStyleDeclaration — the call cannot be waved through as an
+			// ordinary unknown. A provably runtime key is the same unprovable
+			// member question: it may be `style` at runtime.
+			return staticString(
+				expression.argumentExpression,
+				(memberName) =>
+					styleDeclarationReceiverKindForMember(memberName, expression),
+				() => 'unresolved',
+				() => 'unresolved',
+			);
+		},
+
+		identifierStyleReceiverKind(
+			this: void,
+			expression: ts.Identifier,
+			visited: ReadonlySet<string>,
+		): CssomReceiverKind {
+			if (visited.has(expression.text)) {
+				// An alias cycle is unprovable, not provably benign
+				// (round-23 I1).
+				return 'unresolved';
+			}
+			const next = new Set(visited);
+			next.add(expression.text);
+			const binding = nearestBinding(expression, expression.text);
+			if (binding == null) {
 				// An import or a global: identity unprovable either way.
 				return 'unresolved';
 			}
-			return 'other';
-		};
+			if (ts.isVariableDeclaration(binding)) {
+				return variableStyleReceiverKind(binding, expression.text, next);
+			}
+			if (ts.isParameter(binding)) {
+				return parameterStyleReceiverKind(binding);
+			}
+			return 'unresolved';
+		},
+
+		variableStyleReceiverKind(
+			this: void,
+			binding: ts.VariableDeclaration,
+			name: string,
+			next: ReadonlySet<string>,
+		): CssomReceiverKind {
+			if (ts.isObjectBindingPattern(binding.name)) {
+				const element = findBindingElement(binding.name, name);
+				// `const { style } = X;` — the receiver is `X.style`.
+				if (element == null) {
+					return 'other';
+				}
+				const memberName = bindingPropertyNameText(element);
+				if (memberName !== 'style') {
+					return 'other';
+				}
+				if (binding.initializer == null) {
+					return 'unresolved';
+				}
+				return styleMemberOwnerKind(binding.initializer);
+			}
+			if (binding.initializer != null) {
+				return styleDeclarationReceiverKind(binding.initializer, next);
+			}
+			return 'unresolved';
+		},
+
+		parameterStyleReceiverKind(
+			this: void,
+			binding: ts.ParameterDeclaration,
+		): CssomReceiverKind {
+			const identity = receiverIdentityFromTypeNames(
+				namedTypeCandidates(binding.type),
+			);
+			if (identity === 'style-decl') {
+				return 'style-decl';
+			}
+			if (identity === 'element') {
+				// A DOM-element value has no `.style` chain question here — the
+				// receiver itself is the value, and an element is provably not
+				// a style declaration.
+				return 'other';
+			}
+			return 'unresolved';
+		},
+
 		// The method side of `X.bind(thisArg)` (round-23 I1): is X provably
 		// `setProperty`? Returns 'setter-method' (the member is provably
 		// `setProperty`), 'unresolved-method' (the member identity is
 		// unprovable — the bound call may be a write), or 'other-method'.
-		const cssSetterMethodKind = (
+		cssSetterMethodKind(
+			this: void,
 			node: TsNode,
 			visited: ReadonlySet<string> = new Set(),
-		) => {
+		): CssSetterMethodKind {
 			const expression = unwrapTransparentExpression(node);
 			if (expression == null) {
 				return 'other-method';
@@ -3871,30 +4243,49 @@ export const scanZIndexFile = ({
 				);
 			}
 			if (ts.isIdentifier(expression)) {
-				if (visited.has(expression.text)) {
-					return 'unresolved-method';
-				}
-				const next = new Set(visited);
-				next.add(expression.text);
-				const binding = nearestBinding(expression, expression.text);
-				if (binding != null && ts.isVariableDeclaration(binding)) {
-					if (ts.isObjectBindingPattern(binding.name)) {
-						const element = findBindingElement(binding.name, expression.text);
-						const boundMember =
-							element == null ? null : bindingPropertyNameText(element);
-						if (boundMember === 'setProperty') {
-							return 'setter-method';
-						}
-						return 'other-method';
-					}
-					if (binding.initializer != null) {
-						return cssSetterMethodKind(binding.initializer, next);
-					}
-				}
-				return 'unresolved-method';
+				return identifierSetterMethodKind(expression, visited);
 			}
 			return 'other-method';
-		};
+		},
+
+		identifierSetterMethodKind(
+			this: void,
+			expression: ts.Identifier,
+			visited: ReadonlySet<string>,
+		): CssSetterMethodKind {
+			if (visited.has(expression.text)) {
+				return 'unresolved-method';
+			}
+			const next = new Set(visited);
+			next.add(expression.text);
+			const binding = nearestBinding(expression, expression.text);
+			if (binding != null && ts.isVariableDeclaration(binding)) {
+				return variableSetterMethodKind(binding, expression.text, next);
+			}
+			return 'unresolved-method';
+		},
+
+		variableSetterMethodKind(
+			this: void,
+			binding: ts.VariableDeclaration,
+			name: string,
+			next: ReadonlySet<string>,
+		): CssSetterMethodKind {
+			if (ts.isObjectBindingPattern(binding.name)) {
+				const element = findBindingElement(binding.name, name);
+				const boundMember =
+					element == null ? null : bindingPropertyNameText(element);
+				if (boundMember === 'setProperty') {
+					return 'setter-method';
+				}
+				return 'other-method';
+			}
+			if (binding.initializer != null) {
+				return cssSetterMethodKind(binding.initializer, next);
+			}
+			return 'unresolved-method';
+		},
+
 		// Classifies a `setProperty` call's callee over the aliased,
 		// destructured, and bound spellings. Returns 'style-decl' (a real
 		// CSSStyleDeclaration write), 'plain-object' (provably an unrelated
@@ -3902,114 +4293,153 @@ export const scanZIndexFile = ({
 		// identity cannot be proven either way — loud at the sink), 'overflow'
 		// (the method name is unresolvable — the receiver is a style
 		// declaration, so the write cannot be ruled out), or 'other'.
-		const cssStyleSetterCallKind = (
+		cssStyleSetterCallKind(
+			this: void,
 			node: TsNode,
 			visited: ReadonlySet<string> = new Set(),
-		): CssSetterCallKind => {
+		): CssSetterCallKind {
 			const callee = unwrapTransparentExpression(node);
 			if (callee == null) {
 				return 'other';
 			}
 			if (ts.isCallExpression(callee)) {
-				// A bound method alias: `X.bind(thisArg)`. The eventual
-				// write's receiver is `thisArg` — the write reaches CSSOM
-				// when `thisArg` is a style declaration, exactly as the
-				// direct spelling does (round-23 I1; Chromium measured the
-				// bound alias performing the real write).
-				const boundAccess = unwrapTransparentExpression(callee.expression);
-				if (
-					boundAccess == null ||
-					!ts.isPropertyAccessExpression(boundAccess) ||
-					boundAccess.name.text !== 'bind'
-				) {
-					return 'other';
-				}
-				const methodKind = cssSetterMethodKind(boundAccess.expression, visited);
-				if (methodKind === 'other-method') {
-					return 'other';
-				}
-				if (methodKind === 'unresolved-method') {
-					return 'unresolved';
-				}
-				return styleDeclarationReceiverKind(callee.arguments[0], visited);
+				return boundSetterCallKind(callee, visited);
 			}
 			if (ts.isPropertyAccessExpression(callee)) {
-				if (callee.name.text !== 'setProperty') {
-					return 'other';
-				}
-				return styleDeclarationReceiverKind(callee.expression, visited);
+				return directSetterCallKind(callee, visited);
 			}
 			if (ts.isElementAccessExpression(callee)) {
-				// The funnel names all three outcomes (round-23 B1): a
-				// resolved method name decides the receiver; an overflowing
-				// method name on a receiver the guard cannot rule out as a
-				// style declaration stays loud; a provably runtime method
-				// name stays in the declared runtime bucket.
-				return staticString(
-					callee.argumentExpression,
-					(key) =>
-						key !== 'setProperty'
-							? 'other'
-							: styleDeclarationReceiverKind(callee.expression, visited),
-					() => {
-						const receiverKind = styleDeclarationReceiverKind(
-							callee.expression,
-							visited,
-						);
-						if (
-							receiverKind === 'style-decl' ||
-							receiverKind === 'unresolved'
-						) {
-							return 'overflow';
-						}
-						return 'other';
-					},
-					() => 'other',
-				);
+				return elementSetterCallKind(callee, visited);
 			}
 			if (ts.isIdentifier(callee)) {
-				if (visited.has(callee.text)) {
-					return 'other';
-				}
-				const next = new Set(visited);
-				next.add(callee.text);
-				const binding = nearestBinding(callee, callee.text);
-				if (binding != null && ts.isVariableDeclaration(binding)) {
-					if (ts.isObjectBindingPattern(binding.name)) {
-						// `const { setProperty } = X;` — the destructured
-						// method, UNBOUND: a bare call of a Web-IDL method
-						// raises `TypeError: Illegal invocation` in the
-						// browser and writes nothing, whatever X is, and a
-						// data object's method writes to that object, never
-						// to CSSOM (round-23 I1 — Chromium measured the
-						// unbound destructured call throwing).
-						return 'other';
-					}
-					if (binding.initializer != null) {
-						return cssStyleSetterCallKind(binding.initializer, next);
-					}
-					return 'other';
-				}
-				if (binding != null && ts.isParameter(binding)) {
-					const identity = receiverIdentityFromTypeNames(
-						namedTypeCandidates(binding.type),
-					);
-					if (identity === 'style-decl') {
-						return 'style-decl';
-					}
-				}
-				// The callee's identity is unproven — a parameter, an import,
-				// or a global like `String(...)`: the call is not provably
-				// `setProperty` at all, so it is not provably a write. The
-				// UNRESOLVED-loud rule applies to the *receiver* of a proven
-				// `setProperty` member call (`handle.setProperty(...)`), not
-				// to a bare identifier whose method identity the guard
-				// cannot establish (round-23 I1).
-				return 'other';
+				return identifierSetterCallKind(callee, visited);
 			}
 			return 'other';
-		};
-		const recordScaleTokenDefinition = (name: string | null, node: TsNode) => {
+		},
+
+		// A bound method alias: `X.bind(thisArg)`. The eventual write's
+		// receiver is `thisArg` — the write reaches CSSOM when `thisArg` is a
+		// style declaration, exactly as the direct spelling does (round-23 I1;
+		// Chromium measured the bound alias performing the real write).
+		boundSetterCallKind(
+			this: void,
+			callee: ts.CallExpression,
+			visited: ReadonlySet<string>,
+		): CssSetterCallKind {
+			const boundAccess = unwrapTransparentExpression(callee.expression);
+			if (
+				boundAccess == null ||
+				!ts.isPropertyAccessExpression(boundAccess) ||
+				boundAccess.name.text !== 'bind'
+			) {
+				return 'other';
+			}
+			const methodKind = cssSetterMethodKind(boundAccess.expression, visited);
+			if (methodKind === 'other-method') {
+				return 'other';
+			}
+			if (methodKind === 'unresolved-method') {
+				return 'unresolved';
+			}
+			return styleDeclarationReceiverKind(callee.arguments[0], visited);
+		},
+
+		directSetterCallKind(
+			this: void,
+			callee: ts.PropertyAccessExpression,
+			visited: ReadonlySet<string>,
+		): CssSetterCallKind {
+			if (callee.name.text !== 'setProperty') {
+				return 'other';
+			}
+			return styleDeclarationReceiverKind(callee.expression, visited);
+		},
+
+		elementSetterCallKind(
+			this: void,
+			callee: ts.ElementAccessExpression,
+			visited: ReadonlySet<string>,
+		): CssSetterCallKind {
+			// The funnel names all three outcomes (round-23 B1): a resolved
+			// method name decides the receiver; an overflowing method name on a
+			// receiver the guard cannot rule out as a style declaration stays
+			// loud; a provably runtime method name stays in the declared
+			// runtime bucket.
+			return staticString(
+				callee.argumentExpression,
+				(key) =>
+					key !== 'setProperty'
+						? 'other'
+						: styleDeclarationReceiverKind(callee.expression, visited),
+				() => elementSetterOverflowKind(callee.expression, visited),
+				() => 'other',
+			);
+		},
+
+		elementSetterOverflowKind(
+			this: void,
+			receiver: TsNode,
+			visited: ReadonlySet<string>,
+		): CssSetterCallKind {
+			const receiverKind = styleDeclarationReceiverKind(receiver, visited);
+			if (receiverKind === 'style-decl' || receiverKind === 'unresolved') {
+				return 'overflow';
+			}
+			return 'other';
+		},
+
+		identifierSetterCallKind(
+			this: void,
+			callee: ts.Identifier,
+			visited: ReadonlySet<string>,
+		): CssSetterCallKind {
+			if (visited.has(callee.text)) {
+				return 'other';
+			}
+			const next = new Set(visited);
+			next.add(callee.text);
+			const binding = nearestBinding(callee, callee.text);
+			if (binding != null && ts.isVariableDeclaration(binding)) {
+				if (ts.isObjectBindingPattern(binding.name)) {
+					// `const { setProperty } = X;` — the destructured method,
+					// UNBOUND: a bare call of a Web-IDL method raises
+					// `TypeError: Illegal invocation` in the browser and writes
+					// nothing, whatever X is, and a data object's method writes
+					// to that object, never to CSSOM (round-23 I1 — Chromium
+					// measured the unbound destructured call throwing).
+					return 'other';
+				}
+				if (binding.initializer != null) {
+					return cssStyleSetterCallKind(binding.initializer, next);
+				}
+				return 'other';
+			}
+			if (binding != null && ts.isParameter(binding)) {
+				return parameterSetterCallKind(binding);
+			}
+			// The callee's identity is unproven — a parameter, an import, or a
+			// global like `String(...)`: the call is not provably `setProperty`
+			// at all, so it is not provably a write. The UNRESOLVED-loud rule
+			// applies to the *receiver* of a proven `setProperty` member call
+			// (`handle.setProperty(...)`), not to a bare identifier whose
+			// method identity the guard cannot establish (round-23 I1).
+			return 'other';
+		},
+
+		parameterSetterCallKind(
+			this: void,
+			binding: ts.ParameterDeclaration,
+		): CssSetterCallKind {
+			const identity = receiverIdentityFromTypeNames(
+				namedTypeCandidates(binding.type),
+			);
+			if (identity === 'style-decl') {
+				return 'style-decl';
+			}
+			return 'other';
+		},
+
+		recordScaleTokenDefinition(this: void, name: string | null, node: TsNode) {
 			if (name == null || !name.startsWith('--publy-z-')) {
 				return;
 			}
@@ -4022,11 +4452,13 @@ export const scanZIndexFile = ({
 				line: lineForOffset(content, node.getStart(sourceFile)),
 				source: name,
 			});
-		};
-		const recordScaleTokenDefinitionCandidates = (
+		},
+
+		recordScaleTokenDefinitionCandidates(
+			this: void,
 			nameResult: StaticStringValuesResult | null,
 			node: TsNode,
-		) => {
+		) {
 			// Returns whether a violation was recorded, so a caller that must
 			// also be loud when nothing here fires (an UNRESOLVED receiver at
 			// a setProperty sink, round-23 B1) knows the key analysis found
@@ -4056,8 +4488,9 @@ export const scanZIndexFile = ({
 				}
 			}
 			return false;
-		};
-		const visitScaleTokenDefinitions = (node: TsNode) => {
+		},
+
+		visitScaleTokenDefinitions(this: void, node: TsNode) {
 			if (ts.isPropertyAssignment(node)) {
 				if (ts.isComputedPropertyName(node.name)) {
 					// A computed key is candidate-aware: `['--publy-z-' + x]`
@@ -4126,10 +4559,420 @@ export const scanZIndexFile = ({
 				// call) stay green — the spelling alone reds nothing.
 			}
 			node.forEachChild(visitScaleTokenDefinitions);
-		};
-		if (checkBuildReachableScript) {
-			visitScaleTokenDefinitions(sourceFile);
+		},
+
+		// Every module-scope `const` with an identifier name and an
+		// initializer. The initializer node is kept so the same one-hop
+		// constant following serves the string rules (a `const` bound to a
+		// string literal), the object rules (a `const` bound to an object
+		// literal is a transparent spread source), and the `?raw` binding
+		// rules (a `const` bound to a raw import is the same binding).
+		collectModuleConstInitializers(
+			this: void,
+		): Map<
+			string,
+			{ declaration: ts.VariableDeclaration; initializer: ts.Expression }
+		> {
+			const initializers = new Map<
+				string,
+				{ declaration: ts.VariableDeclaration; initializer: ts.Expression }
+			>();
+			for (const statement of sourceFile.statements) {
+				if (
+					!ts.isVariableStatement(statement) ||
+					(statement.declarationList.flags & ts.NodeFlags.Const) === 0
+				) {
+					continue;
+				}
+				for (const declaration of statement.declarationList.declarations) {
+					if (!ts.isIdentifier(declaration.name)) {
+						continue;
+					}
+					if (declaration.initializer != null) {
+						initializers.set(declaration.name.text, {
+							declaration,
+							initializer: declaration.initializer,
+						});
+					}
+				}
+			}
+			return initializers;
+		},
+
+		// Computed once per file: every object literal that provably serves
+		// as a route config — the config argument of a route-creator call,
+		// directly or through a module-scope const alias chain (`const
+		// config = {...}; createRootRoute(config)`). A `head:` slot inside
+		// one of these literals is the only shape the literal rules police
+		// (round-23 I2 — reachability, not shape).
+		collectRouteConfigLiterals(this: void): Set<ts.ObjectLiteralExpression> {
+			const routeConfigObjectLiterals = new Set<ts.ObjectLiteralExpression>();
+			const recordRouteConfigArgument = (argument: TsNode): void => {
+				const unwrapped = unwrapTransparentExpression(argument);
+				if (unwrapped == null) {
+					return;
+				}
+				if (ts.isObjectLiteralExpression(unwrapped)) {
+					routeConfigObjectLiterals.add(unwrapped);
+					return;
+				}
+				if (ts.isIdentifier(unwrapped)) {
+					const fixpoint = resolveModuleConstFixpoint(unwrapped);
+					if (fixpoint != null && ts.isObjectLiteralExpression(fixpoint)) {
+						routeConfigObjectLiterals.add(fixpoint);
+					}
+				}
+			};
+			const visitForRouteConfigs = (node: TsNode): void => {
+				if (ts.isCallExpression(node) && isRouteCreatorCall(node)) {
+					for (const argument of node.arguments) {
+						recordRouteConfigArgument(argument);
+					}
+				}
+				node.forEachChild(visitForRouteConfigs);
+			};
+			visitForRouteConfigs(sourceFile);
+			return routeConfigObjectLiterals;
+		},
+
+		// Computed once per file: every `head:` property assignment mapped
+		// to the head function its value provably is (null when unprovable).
+		collectHeadFunctions(
+			this: void,
+		): Map<ts.ObjectLiteralExpression, HeadFunction | null> {
+			const headFunctionByConfigObject = new Map<
+				ts.ObjectLiteralExpression,
+				HeadFunction | null
+			>();
+			const visitForHeadSlots = (node: TsNode): void => {
+				if (ts.isPropertyAssignment(node) && isHeadPropertyAssignment(node)) {
+					const configObject = node.parent;
+					if (ts.isObjectLiteralExpression(configObject)) {
+						headFunctionByConfigObject.set(
+							configObject,
+							headFunctionValueOf(node.initializer),
+						);
+					}
+				}
+				node.forEachChild(visitForHeadSlots);
+			};
+			visitForHeadSlots(sourceFile);
+			return headFunctionByConfigObject;
+		},
+	};
+	const visitTemplates = helpers.visitTemplates;
+	const unwrapTransparentExpression = helpers.unwrapTransparentExpression;
+	const literalText = helpers.literalText;
+	const bindingNameIncludes = helpers.bindingNameIncludes;
+	const variableBindingIn = helpers.variableBindingIn;
+	const statementBinding = helpers.statementBinding;
+	const hoistedVarBinding = helpers.hoistedVarBinding;
+	const bindingInScope = helpers.bindingInScope;
+	const blockScopeBinding = helpers.blockScopeBinding;
+	const functionScopeBinding = helpers.functionScopeBinding;
+	const caseBlockBinding = helpers.caseBlockBinding;
+	const catchClauseBinding = helpers.catchClauseBinding;
+	const forStatementBinding = helpers.forStatementBinding;
+	const nearestBinding = helpers.nearestBinding;
+	const resolveModuleConstFixpoint = helpers.resolveModuleConstFixpoint;
+	const resolveMemberChain = helpers.resolveMemberChain;
+	const isStringCoercion = helpers.isStringCoercion;
+	const staticStringValues = helpers.staticStringValues;
+	const staticStringLiteralValue = helpers.staticStringLiteralValue;
+	const staticStringIdentifierValue = helpers.staticStringIdentifierValue;
+	const staticStringConditionalValue = helpers.staticStringConditionalValue;
+	const staticStringTemplateValue = helpers.staticStringTemplateValue;
+	const staticStringMemberValue = helpers.staticStringMemberValue;
+	const staticStringPlusValue = helpers.staticStringPlusValue;
+	const staticStringRawTemplateValues = helpers.staticStringRawTemplateValues;
+	const propertyName = helpers.propertyName;
+	const spreadSourceObjectLiteral = helpers.spreadSourceObjectLiteral;
+	const staticObjectMemberNode = helpers.staticObjectMemberNode;
+	const staticObjectMemberFact = helpers.staticObjectMemberFact;
+	const staticObjectPropertyAssignmentFact =
+		helpers.staticObjectPropertyAssignmentFact;
+	const computedPropertyNameOverflows = helpers.computedPropertyNameOverflows;
+	const staticObjectSpreadFact = helpers.staticObjectSpreadFact;
+	const staticObjectProperty = helpers.staticObjectProperty;
+	const lastJsxAttributeValueNode = helpers.lastJsxAttributeValueNode;
+	const jsxAttributeFact = helpers.jsxAttributeFact;
+	const jsxAttributeValueNode = helpers.jsxAttributeValueNode;
+	const jsxSpreadAttributeFact = helpers.jsxSpreadAttributeFact;
+	const staticJsxAttributeValues = helpers.staticJsxAttributeValues;
+	const dangerousHtmlPayloadObject = helpers.dangerousHtmlPayloadObject;
+	const staticMember = helpers.staticMember;
+	const isDirectGlobalString = helpers.isDirectGlobalString;
+	const isStringRawTag = helpers.isStringRawTag;
+	const isDirectGlobalCss = helpers.isDirectGlobalCss;
+	const staticStyleElementCss = helpers.staticStyleElementCss;
+	const dangerousHtmlStylePayload = helpers.dangerousHtmlStylePayload;
+	const staticStyleChildrenPayload = helpers.staticStyleChildrenPayload;
+	const staticStyleChildPart = helpers.staticStyleChildPart;
+	const tagNameText = helpers.tagNameText;
+	const scanHtmlStyleEscapes = helpers.scanHtmlStyleEscapes;
+	const rawImportEntryForExpression = helpers.rawImportEntryForExpression;
+	const expressionContainsRawBinding = helpers.expressionContainsRawBinding;
+	const identifierContainsRawBinding = helpers.identifierContainsRawBinding;
+	const reportStyleChildrenRawSinks = helpers.reportStyleChildrenRawSinks;
+	const rawSpecifiersForNamedMemberAccess =
+		helpers.rawSpecifiersForNamedMemberAccess;
+	const rawBindingSpecifiersForExpression =
+		helpers.rawBindingSpecifiersForExpression;
+	const templateRawSpecifiers = helpers.templateRawSpecifiers;
+	const conditionalRawSpecifiers = helpers.conditionalRawSpecifiers;
+	const propertyAccessRawSpecifiers = helpers.propertyAccessRawSpecifiers;
+	const elementAccessRawSpecifiers = helpers.elementAccessRawSpecifiers;
+	const identifierRawSpecifiers = helpers.identifierRawSpecifiers;
+	const reportRawImportSink = helpers.reportRawImportSink;
+	const reportRawSinkExpression = helpers.reportRawSinkExpression;
+	const unresolvedSpreadViolation = helpers.unresolvedSpreadViolation;
+	const isHeadPropertyAssignment = helpers.isHeadPropertyAssignment;
+	const transparentWrapperParent = helpers.transparentWrapperParent;
+	const isRouteCreatorCall = helpers.isRouteCreatorCall;
+	const headFunctionValueOf = helpers.headFunctionValueOf;
+	const isHeadConfigObject = helpers.isHeadConfigObject;
+	const resolveHeadFunctionNode = helpers.resolveHeadFunctionNode;
+	const isHeadFunctionInRouteConfigs = helpers.isHeadFunctionInRouteConfigs;
+	const isHeadConfiguredLinkDescriptor = helpers.isHeadConfiguredLinkDescriptor;
+	const relTokenValues = helpers.relTokenValues;
+	const relProvablyNotStylesheet = helpers.relProvablyNotStylesheet;
+	const visitStaticStyleEscapes = helpers.visitStaticStyleEscapes;
+	const resolvedStaticObject = helpers.resolvedStaticObject;
+	const findBindingElement = helpers.findBindingElement;
+	const bindingPropertyNameText = helpers.bindingPropertyNameText;
+	const namedTypeCandidates = helpers.namedTypeCandidates;
+	const receiverIdentityFromTypeNames = helpers.receiverIdentityFromTypeNames;
+	const typeAnnotationNames = helpers.typeAnnotationNames;
+	const classInstanceOwner = helpers.classInstanceOwner;
+	const classExtendsDomElement = helpers.classExtendsDomElement;
+	const styleMemberOwnerKind = helpers.styleMemberOwnerKind;
+	const styleDeclarationReceiverKindForMember =
+		helpers.styleDeclarationReceiverKindForMember;
+	const styleDeclarationReceiverKind = helpers.styleDeclarationReceiverKind;
+	const memberStyleReceiverKind = helpers.memberStyleReceiverKind;
+	const identifierStyleReceiverKind = helpers.identifierStyleReceiverKind;
+	const variableStyleReceiverKind = helpers.variableStyleReceiverKind;
+	const parameterStyleReceiverKind = helpers.parameterStyleReceiverKind;
+	const cssSetterMethodKind = helpers.cssSetterMethodKind;
+	const identifierSetterMethodKind = helpers.identifierSetterMethodKind;
+	const variableSetterMethodKind = helpers.variableSetterMethodKind;
+	const cssStyleSetterCallKind = helpers.cssStyleSetterCallKind;
+	const boundSetterCallKind = helpers.boundSetterCallKind;
+	const directSetterCallKind = helpers.directSetterCallKind;
+	const elementSetterCallKind = helpers.elementSetterCallKind;
+	const elementSetterOverflowKind = helpers.elementSetterOverflowKind;
+	const identifierSetterCallKind = helpers.identifierSetterCallKind;
+	const parameterSetterCallKind = helpers.parameterSetterCallKind;
+	const recordScaleTokenDefinition = helpers.recordScaleTokenDefinition;
+	const recordScaleTokenDefinitionCandidates =
+		helpers.recordScaleTokenDefinitionCandidates;
+	const visitScaleTokenDefinitions = helpers.visitScaleTokenDefinitions;
+	const reportStaticStylePayload = helpers.reportStaticStylePayload;
+	const reportStyleElementAttributes = helpers.reportStyleElementAttributes;
+	const reportDangerousHtmlPayload = helpers.reportDangerousHtmlPayload;
+	const reportHtmlStyleEscapes = helpers.reportHtmlStyleEscapes;
+	const reportStylesheetLink = helpers.reportStylesheetLink;
+	const readLinkValues = helpers.readLinkValues;
+	const readJsxLinkValues = helpers.readJsxLinkValues;
+	const readDescriptorLinkValues = helpers.readDescriptorLinkValues;
+	const reportReservedScaleRegistration =
+		helpers.reportReservedScaleRegistration;
+	const reportRegisteredPropertyName = helpers.reportRegisteredPropertyName;
+	const reportReservedScaleName = helpers.reportReservedScaleName;
+	const collectModuleConstInitializers = helpers.collectModuleConstInitializers;
+	const collectRouteConfigLiterals = helpers.collectRouteConfigLiterals;
+	const collectHeadFunctions = helpers.collectHeadFunctions;
+
+	// A single-value projection of the family: used where exactly one static
+	// string is required (computed property names, `?raw` element keys). The
+	// projection answers a three-valued question — `kind: 'value'`, `kind:
+	// 'not-static'`, and `kind: 'overflow'` (UNRESOLVED) — and every consumer
+	// must declare what all three outcomes mean for its own rule.
+	const staticString = <R>(
+		node: TsNode,
+		onValue: (value: string) => R,
+		onOverflow: () => R,
+		onNotStatic: () => R,
+	): R => {
+		const staticStringRaw = (target: TsNode): StaticStringOutcome =>
+			staticStringOutcome(staticStringValues(target));
+		if (
+			typeof onValue !== 'function' ||
+			typeof onOverflow !== 'function' ||
+			typeof onNotStatic !== 'function'
+		) {
+			throw new Error(
+				'staticString requires handlers for all three outcomes: ' +
+					'resolved value, UNRESOLVED overflow, and provably-not-static.',
+			);
 		}
+		const kind = staticStringRaw(node);
+		if (kind.kind === 'value') {
+			return onValue(kind.value);
+		}
+		if (kind.kind === 'overflow') {
+			return onOverflow();
+		}
+		return onNotStatic();
+	};
+
+	if (checkClassDelivery) {
+		visitTemplates(sourceFile);
+	}
+	const moduleConstInitializers = collectModuleConstInitializers();
+	interface StaticJsxAttributeValuesResult {
+		values: ReadonlySet<string> | null;
+		overflow: boolean;
+		unresolved: boolean;
+		opaqueOnly: boolean;
+		opaqueSpreadNode: TsNode | null;
+		overflowKeys: boolean;
+	}
+	// The recorded raw-binding record of one script: every binding a static
+	// import declaration can introduce, for the recorded `?raw` modules —
+	// the default clause, the namespace clause, named elements
+	// (`{ default as x }` is the default under another spelling), and
+	// mixed spellings (`import d, * as ns`) — each clause is recorded,
+	// never one branch of an else-if (round-15 B2). Whether an import IS
+	// a raw import is never re-derived from the specifier text (round-16
+	// B1): the specifier resolves to a file path through the single
+	// classifier, and the binding exists only when the build's provenance
+	// record contains that path — `?v=1?raw` is raw because the build
+	// transformed it as raw and recorded the file, exactly like any other
+	// spelling. `kind` tells the walk what each binding provably ships:
+	// the default text, a namespace object readable through `.default`,
+	// or — for a named element that is not `default` — nothing at all
+	// (undefined on a raw module, recorded by name so shadowing
+	// resolution stays exact, green by name rather than by omission).
+	// Exported so the fixture suite can assert the record itself
+	// (round-16 I3 — "recorded by name" must be observable, not claimed).
+	// The sourceFile is passed in so the recorded declaration nodes are
+	// the very nodes `nearestBinding` resolves to later.
+	const rawImportBindings = collectRawImportBindings(sourceFile, {
+		relativePath,
+		baseDir,
+		rawTextPaths,
+		rawTextIds,
+		queriedPaths,
+	});
+	// The TanStack route-creator family whose config argument `<HeadContent>`
+	// renders. `createRootRouteWithContext<...>()({...})` is the outer call
+	// of a call chain; every call chain unwraps to one of these names.
+	const routeCreatorNames = new Set([
+		'createRootRoute',
+		'createRootRouteWithContext',
+		'createRoute',
+		'createRouteWithContext',
+	]);
+	// Computed once per file: every object literal that provably serves as a
+	// route config — the config argument of a route-creator call, directly
+	// or through a module-scope const alias chain.
+	const routeConfigObjectLiterals = collectRouteConfigLiterals();
+	const headFunctionByConfigObject = collectHeadFunctions();
+	if (checkBuildReachableScript) {
+		visitStaticStyleEscapes(sourceFile);
+	}
+	if (checkBuildReachableScript) {
+		visitScaleTokenDefinitions(sourceFile);
+	}
+};
+
+export const scanZIndexFile = ({
+	scanner,
+	relativePath,
+	content,
+	// Optional production candidate set (disk-mode `scanner.scan()`, which is
+	// what the real build consumes). Content-mode extraction is a superset of
+	// disk-mode for CSS files, so when the set is provided a candidate is only
+	// reported if production would actually recognise it.
+	productionCandidates = null,
+	canonicalScaleTokens = null,
+	checkBuildReachableScript = true,
+	checkClassDelivery = true,
+	// Raw-sink provenance: `baseDir` roots specifier resolution,
+	// `rawTextPaths` is the build's recorded set of `?raw` module paths (the
+	// pending classification), `rawTextIds` is the build's recorded set of
+	// full `?raw` module IDs — path plus query — and is the source of truth
+	// when present (round-19 I1: a `?url` ID for a file that is also
+	// `?raw`-imported is a distinct module and provably not raw text),
+	// `queriedPaths` is the recorded set of every query-carrying module's
+	// file (so a queried specifier the guard cannot map to any record fails
+	// loud by name instead of going quiet, while a queried file the build
+	// recorded under a non-raw query stays quiet), and `rawImportTexts` maps
+	// each recorded path to its bytes. With all present, a `?raw` import
+	// binding consumed by a style-capable sink (a `<style>` element or a
+	// dangerouslySetInnerHTML payload) is walked as shipped CSS/HTML; without
+	// them the walk is skipped, which keeps unit fixtures free of raw-file
+	// scaffolding.
+	baseDir = null,
+	rawImportTexts = null,
+	rawTextPaths = null,
+	rawTextIds = null,
+	queriedPaths = null,
+}: {
+	scanner: ZIndexCandidateScanner;
+	relativePath: string;
+	content: string;
+	productionCandidates?: ReadonlySet<string> | null;
+	canonicalScaleTokens?: ReadonlySet<string> | null;
+	checkBuildReachableScript?: boolean;
+	checkClassDelivery?: boolean;
+	baseDir?: string | null;
+	rawImportTexts?: ReadonlyMap<string, string> | null;
+	rawTextPaths?: ReadonlySet<string> | null;
+	rawTextIds?: ReadonlySet<string> | null;
+	queriedPaths?: ReadonlySet<string> | null;
+}): ZIndexViolation[] => {
+	const violations: ZIndexViolation[] = [];
+	const extension = path.extname(relativePath);
+	const deCommented = stripComments(content);
+	const suppressionRanges = collectSuppressionRanges(
+		extension,
+		relativePath,
+		content,
+	);
+
+	const withPositions = scanner.getCandidatesWithPositions({
+		file: relativePath,
+		content: deCommented,
+		extension: extension.replace(/^\./, ''),
+	});
+	if (checkClassDelivery) {
+		collectClassDeliveryViolations({
+			violations,
+			positions: withPositions,
+			canonicalScaleTokens,
+			productionCandidates,
+			suppressionRanges,
+			relativePath,
+			deCommented,
+		});
+	}
+
+	if (extension === '.css' && checkClassDelivery) {
+		collectApplyDirectiveViolations({
+			violations,
+			deCommented,
+			canonicalScaleTokens,
+			relativePath,
+		});
+	}
+
+	if (SCRIPT_EXTENSIONS.has(extension)) {
+		collectScriptViolations({
+			relativePath,
+			content,
+			violations,
+			suppressionRanges,
+			canonicalScaleTokens,
+			checkBuildReachableScript,
+			checkClassDelivery,
+			baseDir,
+			rawImportTexts,
+			rawTextPaths,
+			rawTextIds,
+			queriedPaths,
+		});
 	}
 
 	return violations;
