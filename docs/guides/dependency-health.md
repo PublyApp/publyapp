@@ -134,13 +134,6 @@ above; #880's closure adds the proof, not a new pin.
   fails when the doc names the wrong one. Guarded at runtime by
   `apps/front/src/lib/api-client/client-manager.redirect-scrub.test.ts`, which drives the real
   generated client through a cross-origin 302 and fails on any version in the vulnerable range.
-- **`glob` (GHSA-qxr8-q827-836c)** — the root `pnpm.overrides` entries `@expo/cli>glob` and
-  `@expo/fingerprint>glob` hold `^14.0.6`, locked at 14.0.6. The locked `@expo/cli@58.1.19` and
-  `@expo/fingerprint@0.21.9` declare `glob` `^13.0.0`, which is in the vulnerable range. A parent bump
-  exists (`@expo/cli` 58.1.20 and `@expo/fingerprint` 0.21.10 dropped `glob`) but moves several other Expo
-  packages, so it is deferred to [#2537](https://github.com/PublyApp/publyapp/issues/2537).
-  **Removal condition:** drop both overrides and this note once the locked versions are at least 58.1.20 and
-  0.21.10 and both audits pass.
 - **`cross-spawn` (GHSA-ghv9-86vm-4v8m)** — Windows only. Locked at 7.1.2; every consumer's range accepts it,
   so there is no override and only the lockfile holds the floor. A regeneration that resolved a 7.0.x would
   fail both audits.
