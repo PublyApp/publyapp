@@ -266,8 +266,31 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 		);
 		expect(neutralSubtrees.genuine).toBeDefined();
 		expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
-		// 2875 since #2365: 17 skeleton bones, `bg-muted` → `bg-foreground/10` (+8 chars each).
-		expect(neutralSubtrees.genuine).toHaveLength(2875);
+		// The neutral shell is 17 aria-hidden bones: 13 from the shell (rail,
+		// secondary panel, top bar) and 4 from the route content skeleton. Pin
+		// the structure rather than a byte count, so a bone's markup change does
+		// not fail this security spec for the wrong reason.
+		const bones = await page.evaluate((html) => {
+			const shell = new DOMParser()
+				.parseFromString(html, 'text/html')
+				.querySelector('[data-testid="neutral-authed-shell"]');
+			const boneElements = Array.from(
+				shell?.querySelectorAll('div.animate-pulse') ?? [],
+			);
+			return {
+				count: boneElements.length,
+				allHiddenWithFill: boneElements.every(
+					(bone) =>
+						bone.getAttribute('aria-hidden') === 'true' &&
+						bone.classList.contains('bg-foreground/10'),
+				),
+				skeletonSlots:
+					shell?.querySelectorAll('[data-slot="skeleton"]').length ?? 0,
+			};
+		}, neutralSubtrees.genuine ?? '');
+		expect(bones.count).toBe(17);
+		expect(bones.allHiddenWithFill).toBe(true);
+		expect(bones.skeletonSlots).toBe(0);
 	});
 
 	test('a junk session cookie redirects from neutral chrome without mounting the authenticated shell', async ({

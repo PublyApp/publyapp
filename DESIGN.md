@@ -113,10 +113,10 @@ no separate thumb-tint set (the avatar palette already carries the identity hue)
 space, tenant space and auth/marketing pages share them; they are not scoped to one surface. The
 brand yellow is radan-ui's `#fecd00` (#2360).
 
-**Deliberate gap from Shopkart (owner decision, 30/10):** muted foreground is `#6b6b73` light /
+**Deliberate gap from Shopkart (owner decision, 30/10):** muted foreground is `#64646c` light /
 `#898989` dark instead of Shopkart's `#71717a` / `#7f7f7f`, because those measured 4.32–4.51:1 on
 our card, popover and secondary fills. AA contrast wins over pixel parity. radan-ui ships these
-values itself since 0.1.2, so `app.css` carries no override and `text-muted-foreground` and
+values itself since 0.9.0, so `app.css` carries no override and `text-muted-foreground` and
 `--publy-foreground-muted` stay one value.
 
 Marketing-specific accent `--publy-marketing-eyebrow-accent` (`#8a6a1f` light / `#d97706` dark) is
@@ -364,7 +364,7 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 
 ### Visual consistency
 
-The shared rule (tokens, one primitive per pattern, flat surfaces, named overrides) is defined once in radan-ui: [visual-consistency.md](https://github.com/radandevist/radan-ui/blob/main/docs/rules/visual-consistency.md). PublyApp applies it to its shared components: `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-view.tsx`; loading placeholders compose radan-ui's bones (`Bone`, `BoneLine`, `BonePill`, `BoneText`, `BoneRegion`). A page-local copy of any of them is a finding.
+The shared rule (tokens, one primitive per pattern, flat surfaces, named overrides) is defined once in radan-ui: [visual-consistency.md](https://github.com/radandevist/radan-ui/blob/main/docs/rules/visual-consistency.md). PublyApp applies it to its shared components: `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-view.tsx`; loading placeholders compose radan-ui's `Bone`. The library also ships `BoneLine`, `BonePill`, `BoneText` and `BoneRegion`, none adopted yet. A page-local copy of any of them is a finding.
 
 ### Empty / error / loading states
 
@@ -376,7 +376,7 @@ The shared rule (tokens, one primitive per pattern, flat surfaces, named overrid
 - Error views are **flat** (no card/ring/shadow). A 500 offers **Retry + Go to home**; retry must
   refetch client-side, never `window.location`. — source: `conventions.md`
 - A malformed/non-GUID id in a detail route renders the **404 not-found view**, not a distinct 400. — source: `conventions.md` (Not-found vs bad-request)
-- Loading uses radan-ui's bones (`Bone`, `BoneLine`, `BonePill`, `BoneText`, `BoneRegion`) and `loading-spinner.tsx` inline. Never ad-hoc conditional rendering. — source: `AGENTS.md`
+- Loading uses radan-ui's `Bone` for placeholder shapes and `loading-spinner.tsx` inline; `BoneRegion` (aria-busy region + hidden "Loading…" status) is not adopted yet. Never ad-hoc conditional rendering. — source: `AGENTS.md`
 
 ### Dark mode
 

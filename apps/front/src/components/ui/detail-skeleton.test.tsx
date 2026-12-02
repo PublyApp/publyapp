@@ -8,6 +8,12 @@ import { EntityHeaderSkeleton, FieldRowsSkeleton } from './detail-skeleton';
 
 afterEach(cleanup);
 
+// tailwind-merge must leave exactly the caller's radius on a tile: an unknown
+// utility such as `rounded-large` is not merged, so both classes would ship and
+// the later one in the stylesheet would win.
+const radiusClasses = (element: Element) =>
+	element.className.split(' ').filter((name) => name.startsWith('rounded-'));
+
 describe('FieldRowsSkeleton', () => {
 	test('renders the requested number of input-height rows by default', () => {
 		const { container } = render(<FieldRowsSkeleton count={5} />);
@@ -57,7 +63,7 @@ describe('EntityHeaderSkeleton', () => {
 
 		const [tile, textBox] = Array.from(root.children) as HTMLElement[];
 		expect(tile.className).toContain('size-14');
-		expect(tile.className).toContain('rounded-[10px]');
+		expect(radiusClasses(tile)).toEqual(['rounded-[10px]']);
 		expect(textBox.className).toContain('space-y-1.5');
 
 		const lines = textBox.querySelectorAll('div.animate-pulse');
@@ -82,6 +88,7 @@ describe('EntityHeaderSkeleton', () => {
 		const children = root.querySelectorAll(':scope > div.animate-pulse');
 		expect(children).toHaveLength(3);
 		expect(children[0].className).toContain('size-10');
+		expect(radiusClasses(children[0])).toEqual(['rounded-[10px]']);
 		expect(children[1].className).toContain('w-2/3');
 		expect(children[2].className).toContain('w-full');
 	});

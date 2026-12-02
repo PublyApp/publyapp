@@ -40,7 +40,10 @@ const FieldRowsSkeleton = ({
 			{...props}
 		>
 			{SKELETON_ROW_KEYS.slice(0, count).map((rowKey) => (
-				<Bone key={rowKey} className={cn('rounded-large', rowClassName)} />
+				<Bone
+					key={rowKey}
+					className={cn('rounded-[var(--publy-radius-control)]', rowClassName)}
+				/>
 			))}
 		</div>
 	);
@@ -68,7 +71,11 @@ const EntityHeaderSkeleton = ({
 	className,
 	...props
 }: EntityHeaderSkeletonProps) => {
-	const tile = <Bone className={cn('rounded-large', tileClassName)} />;
+	const tile = (
+		<Bone
+			className={cn('rounded-[var(--publy-radius-control)]', tileClassName)}
+		/>
+	);
 
 	if (orientation === 'stacked') {
 		return (
@@ -81,7 +88,10 @@ const EntityHeaderSkeleton = ({
 				{lines.map((lineClassName, lineIndex) => (
 					<Bone
 						key={SKELETON_ROW_KEYS[lineIndex]}
-						className={cn('rounded-large', lineClassName)}
+						className={cn(
+							'rounded-[var(--publy-radius-control)]',
+							lineClassName,
+						)}
 					/>
 				))}
 			</div>
@@ -99,7 +109,10 @@ const EntityHeaderSkeleton = ({
 				{lines.map((lineClassName, lineIndex) => (
 					<Bone
 						key={SKELETON_ROW_KEYS[lineIndex]}
-						className={cn('rounded-large', lineClassName)}
+						className={cn(
+							'rounded-[var(--publy-radius-control)]',
+							lineClassName,
+						)}
 					/>
 				))}
 			</div>
