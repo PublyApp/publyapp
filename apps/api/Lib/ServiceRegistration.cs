@@ -330,6 +330,9 @@ public static class ServiceRegistration {
 		builder.Services.AddSocialAdapter<MastodonSocialAdapter>();
 		builder.Services.AddSocialAdapter<BlueskySocialAdapter>();
 		builder.Services.AddSocialAdapter<DiscordWebhookSocialAdapter>();
+		// Facebook and Instagram have no native integration yet: the adapter table still
+		// covers them, with a refusal instead of an unhandled network lookup.
+		builder.Services.AddSocialAdapter<Modules.SocialAccounts.Adapters.UnsupportedPlatformPublisher>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
 

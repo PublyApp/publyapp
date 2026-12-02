@@ -900,6 +900,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			SocialProvider.Mastodon => "Mastodon",
 			SocialProvider.Pixelfed => "Pixelfed",
 			SocialProvider.DiscordWebhook => "Discord",
+			SocialProvider.Facebook => "Facebook",
+			SocialProvider.Instagram => "Instagram",
 			_ => throw new ArgumentOutOfRangeException(nameof(account), "Unhandled SocialProvider"),
 		};
 	}

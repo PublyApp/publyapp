@@ -62,6 +62,30 @@ public static class ProviderCapabilityRegistry {
 		SupportsVideo: true
 	);
 
+	// Facebook pages (#2343): 63,206 characters, 10 images up to 4 MB, text-only
+	// allowed. MaxImages stays 0 until the aggregator media path ships, so the
+	// composer never accepts images no route can send.
+	public static readonly ProviderCapability Facebook = new(
+		SocialProvider.Facebook,
+		[new TextLimit(Utf16CountingRule.Instance, 63_206)],
+		MaxImages: 0,
+		MaxImageBytes: 4_194_304,
+		AcceptedImageContentTypes: ["image/jpeg", "image/png", "image/gif"],
+		SupportsThreads: false
+	);
+
+	// Instagram professional accounts (#2343): 2,200-character caption, up to 20
+	// carousel images, JPEG/PNG, media required, no threads.
+	public static readonly ProviderCapability Instagram = new(
+		SocialProvider.Instagram,
+		[new TextLimit(Utf16CountingRule.Instance, 2_200)],
+		MaxImages: 20,
+		MaxImageBytes: 8_388_608,
+		AcceptedImageContentTypes: ["image/jpeg", "image/png"],
+		RequiresMedia: true,
+		SupportsThreads: false
+	);
+
 	private static readonly JsonSerializerOptions _Json = new(JsonSerializerDefaults.Web);
 
 	private static readonly IReadOnlyDictionary<SocialProvider, ProviderCapability> _Defaults =
@@ -70,6 +94,8 @@ public static class ProviderCapabilityRegistry {
 			[SocialProvider.Mastodon] = ProviderCapabilityRegistry.Mastodon,
 			[SocialProvider.Pixelfed] = ProviderCapabilityRegistry.Pixelfed,
 			[SocialProvider.DiscordWebhook] = ProviderCapabilityRegistry.DiscordWebhook,
+			[SocialProvider.Facebook] = ProviderCapabilityRegistry.Facebook,
+			[SocialProvider.Instagram] = ProviderCapabilityRegistry.Instagram,
 		};
 
 	/// <summary>

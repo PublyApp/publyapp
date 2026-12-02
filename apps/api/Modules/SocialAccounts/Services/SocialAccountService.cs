@@ -88,6 +88,10 @@ public record SocialAccountListItem {
 	public required IReadOnlyList<Guid> ProjectIds { get; init; }
 	/// <summary>public | unlisted | private: who sees posts published to the account (#2186).</summary>
 	public required string DefaultVisibility { get; init; }
+	/// <summary>native | aggregator: how we reach the platform account (#2343).</summary>
+	public required string DeliveryRoute { get; init; }
+	/// <summary>The aggregator wire kind, when the account was imported through one.</summary>
+	public required string? AggregatorKind { get; init; }
 }
 
 /// <summary>
@@ -121,6 +125,7 @@ public static class SocialAccountWire {
 			SocialCredentialType.AppPassword => "app_password",
 			SocialCredentialType.OAuth => "oauth",
 			SocialCredentialType.WebhookUrl => "webhook_url",
+			SocialCredentialType.Aggregated => "aggregated",
 			_ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unhandled SocialCredentialType"),
 		};
 	}
@@ -151,6 +156,8 @@ public static class SocialAccountWire {
 			SocialProvider.Mastodon => "Mastodon",
 			SocialProvider.Pixelfed => "Pixelfed",
 			SocialProvider.DiscordWebhook => "Discord",
+			SocialProvider.Facebook => "Facebook",
+			SocialProvider.Instagram => "Instagram",
 			_ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unhandled SocialProvider"),
 		};
 	}
@@ -161,8 +168,21 @@ public static class SocialAccountWire {
 			SocialProvider.Mastodon => "mastodon",
 			SocialProvider.Pixelfed => "pixelfed",
 			SocialProvider.DiscordWebhook => "discord_webhook",
+			SocialProvider.Facebook => "facebook",
+			SocialProvider.Instagram => "instagram",
 			_ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unhandled SocialProvider"),
 		};
+	}
+
+	/// <summary>The provider a wire word names, or null when it is not one of ours.</summary>
+	public static SocialProvider? ParseProvider(string? wire) {
+		foreach (var provider in Enum.GetValues<SocialProvider>()) {
+			if (string.Equals(SocialAccountWire.FormatProvider(provider), wire, StringComparison.Ordinal)) {
+				return provider;
+			}
+		}
+
+		return null;
 	}
 }
 
@@ -621,6 +641,10 @@ public sealed class SocialAccountService {
 				.OrderBy(id => id)
 				.ToList(),
 			DefaultVisibility = SocialAccountWire.FormatVisibility(account.DefaultVisibility),
+			DeliveryRoute = DeliveryRouteWire.Format(account.DeliveryRoute),
+			AggregatorKind = account.AggregatorKind is { } kind
+				? Modules.Aggregators.Ports.AggregatorKindWire.Format(kind)
+				: null,
 		};
 	}
 }

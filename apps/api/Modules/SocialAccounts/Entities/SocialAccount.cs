@@ -57,6 +57,18 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 	[Column("default_visibility")]
 	public SocialPostVisibility DefaultVisibility { get; set; } = SocialPostVisibility.Public;
 
+	// The route we use to reach the platform account (#2343). Every row created before
+	// aggregators is Native; the route is changeable without touching history.
+	[Column("delivery_route")]
+	public DeliveryRoute DeliveryRoute { get; set; } = DeliveryRoute.Native;
+
+	// Retained as a read-only link when an account moves back to Native.
+	[Column("aggregator_kind")]
+	public Modules.Aggregators.Ports.AggregatorKind? AggregatorKind { get; set; }
+
+	[Column("aggregator_account_id")]
+	public string? AggregatorAccountId { get; set; }
+
 	// Populated by the service from SocialAccountProject rows; not mapped to a column.
 	// VisibleIn (Task 6) reads this to decide per-project visibility.
 	[NotMapped]

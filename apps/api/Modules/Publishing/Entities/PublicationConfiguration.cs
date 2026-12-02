@@ -42,6 +42,13 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 			})
 			.HasDatabaseName("ix_publications_tenant_scheduled_at_id");
 
+		// Webhook correlation (#2343): the aggregator post id is looked up per tenant,
+		// never by scanning the whole table.
+		builder
+			.HasIndex(publication => new { publication.TenantId, publication.AggregatorPostId })
+			.HasDatabaseName("ix_publications_tenant_aggregator_post")
+			.HasFilter("aggregator_post_id IS NOT NULL");
+
 		// Schedule value object columns: the zone label stays bounded to the same
 		// limit the PublicationSchedule.Create validator enforces.
 		builder

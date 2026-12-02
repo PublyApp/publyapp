@@ -5,4 +5,6 @@ public enum SocialProvider {
 	Mastodon = 1,
 	Pixelfed = 2,
 	DiscordWebhook = 3,
+	Facebook = 4,
+	Instagram = 5,
 }

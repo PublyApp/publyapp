@@ -83,6 +83,23 @@ public sealed class SocialAccountWireSpec {
 	}
 
 	[Fact]
+	public void ItShouldLabelEveryProviderAndFormatEveryCredentialType() {
+		foreach (var provider in Enum.GetValues<SocialProvider>()) {
+			SocialAccountWire.FormatProviderLabel(provider).Should().NotBeNullOrWhiteSpace(
+				$"a cause must name {provider} in plain words"
+			);
+			Publishing.Providers.Capabilities.ProviderCapabilityRegistry.For(provider)
+				.Provider.Should().Be(provider, "every platform has one capability entry");
+		}
+
+		foreach (var type in Enum.GetValues<SocialCredentialType>()) {
+			SocialAccountWire.FormatCredentialType(type).Should().NotBeNullOrWhiteSpace(
+				$"the account list carries the credential type of {type}"
+			);
+		}
+	}
+
+	[Fact]
 	public void ItShouldNotSilentlyAcceptAnUndefinedProviderValue() {
 		// The property the call site relies on: an unknown value FAILS LOUDLY.
 		// A literal at the call site would have returned "bluesky" for this.

@@ -15457,6 +15457,107 @@
         }
       }
     },
+    "/aggregators/{kind}/accounts": {
+      "get": {
+        "tags": [
+          "Aggregators"
+        ],
+        "summary": "List the organisation's platform accounts on an aggregator for import",
+        "operationId": "ListAggregatorAccountsForTenant",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAggregatorAccountsForTenantResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/aggregators/{kind}/connection": {
       "put": {
         "tags": [
@@ -17197,6 +17298,41 @@
             "format": "date-time"
           }
         }
+      },
+      "AggregatorAccountItem": {
+        "required": [
+          "aggregatorAccountId",
+          "provider",
+          "handle",
+          "avatarUrl",
+          "supported",
+          "alreadyImported"
+        ],
+        "type": "object",
+        "properties": {
+          "aggregatorAccountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "alreadyImported": {
+            "type": "boolean"
+          }
+        },
+        "description": "One account the aggregator lists, with the two facts the import drawer needs."
       },
       "AggregatorConnectionItem": {
         "required": [
@@ -20253,6 +20389,21 @@
         }
       },
       "JsonElement": { },
+      "ListAggregatorAccountsForTenantResponse": {
+        "required": [
+          "accounts"
+        ],
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "description": "One account the aggregator lists, with the two facts the import drawer needs.",
+              "$ref": "#/components/schemas/AggregatorAccountItem"
+            }
+          }
+        }
+      },
       "MastodonConnectStarted": {
         "required": [
           "authorizeUrl"
@@ -21708,7 +21859,9 @@
           "lastSuccessAt",
           "lastError",
           "projectIds",
-          "defaultVisibility"
+          "defaultVisibility",
+          "deliveryRoute",
+          "aggregatorKind"
         ],
         "type": "object",
         "properties": {
@@ -21754,6 +21907,17 @@
           "defaultVisibility": {
             "type": "string",
             "description": "public | unlisted | private: who sees posts published to the account (#2186)."
+          },
+          "deliveryRoute": {
+            "type": "string",
+            "description": "native | aggregator: how we reach the platform account (#2343)."
+          },
+          "aggregatorKind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The aggregator wire kind, when the account was imported through one."
           }
         }
       },
