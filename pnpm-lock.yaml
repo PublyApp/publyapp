@@ -174,8 +174,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared-ts
       '@radandevist/radan-ui':
-        specifier: 0.8.0
-        version: 0.8.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 0.15.0
+        version: 0.15.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@tabler/icons-react':
         specifier: 3.50.0
         version: 3.50.0(react@19.3.1)
@@ -2413,8 +2413,8 @@ packages:
     resolution: {integrity: sha512-szDttFZ7Dewv9A2n0oyM7plX7/8+lsPXyBOKnAyovEa2WKWlQoP1MGe9Me88Bm6Iaz1hf8kK+O1R/aYCh/c8HQ==}
     engines: {node: '>=22'}
 
-  '@radandevist/radan-ui@0.8.0':
-    resolution: {integrity: sha512-iKSBTVIytnZS2wujJyH++bC4+EZSBxuc5EGTu5plDPFSmnm/3GHBLQZsmrk0gxgr2i/4AF5tertq9ZHVJt2PGA==}
+  '@radandevist/radan-ui@0.15.0':
+    resolution: {integrity: sha512-9BB0UR507Swt6hbpvEkJQIiI93HLUYqeSlZIUtTtgJqPdMW3GXpNV47UbXTxwIK8IMVX5D1iNo44nq0Kh8oQIA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2428,8 +2428,11 @@ packages:
       '@rn-primitives/slot': '>=1.5.0'
       '@rn-primitives/switch': '>=1.5.0'
       '@rn-primitives/tabs': '>=1.5.0'
+      '@tanstack/react-router': '>=1.170.45 <1.171.0'
       nativewind: '>=5.0.0-rc.1'
+      playwright-core: '>=1.60'
       react: '>=19'
+      react-dom: '>=19'
       react-native: '>=0.81'
       react-native-css: '>=3.1.0-rc.1'
       sonner: '>=2.0.0'
@@ -2454,9 +2457,15 @@ packages:
         optional: true
       '@rn-primitives/tabs':
         optional: true
+      '@tanstack/react-router':
+        optional: true
       nativewind:
         optional: true
+      playwright-core:
+        optional: true
       react:
+        optional: true
+      react-dom:
         optional: true
       react-native:
         optional: true
@@ -8247,13 +8256,16 @@ snapshots:
 
   '@radandevist/conventions@0.2.0': {}
 
-  '@radandevist/radan-ui@0.8.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@radandevist/radan-ui@0.15.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       class-variance-authority: 0.7.1
       tailwind-merge: 3.7.0
     optionalDependencies:
       '@base-ui/react': 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-router': 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      playwright-core: 1.64.1
       react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
       sonner: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@radix-ui/primitive@1.2.0': {}

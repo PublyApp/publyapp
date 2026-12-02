@@ -275,7 +275,7 @@ const captureLoadingFingerprint = (
 	);
 	let rowCount = 0;
 	for (const rowSlot of Array.from(rowSlots)) {
-		rowCount += rowSlot.querySelectorAll('[data-slot="skeleton"]').length;
+		rowCount += rowSlot.querySelectorAll('div.animate-pulse').length;
 	}
 
 	const headerSlots = container.querySelectorAll(
@@ -288,7 +288,7 @@ const captureLoadingFingerprint = (
 			: 'inline';
 		// The header always renders 1 tile + N line skeletons. The tile is
 		// the first skeleton descendant; lines are the rest.
-		const allSkeletons = slot.querySelectorAll('[data-slot="skeleton"]');
+		const allSkeletons = slot.querySelectorAll('div.animate-pulse');
 		const lines = Math.max(0, allSkeletons.length - 1);
 		return { lines, orientation };
 	});

@@ -191,7 +191,7 @@
 		"@microsoft/kiota-http-fetchlibrary": "1.0.0-preview.111",
 		"@org/client-ts": "workspace:*",
 		"@org/shared-ts": "workspace:*",
-		"@radandevist/radan-ui": "0.8.0",
+		"@radandevist/radan-ui": "0.15.0",
 		"@tabler/icons-react": "3.50.0",
 		"@tanstack/query-core": "5.105.1",
 		"@tanstack/react-query": "5.105.1",

@@ -1,9 +1,9 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import type { TablerIcon } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorActions } from '~/components/error-views/error-actions';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
-import { Skeleton } from '~/components/ui/skeleton';
 import {
 	ErrorStateSurface,
 	NoMatchStateSurface,
@@ -146,11 +146,11 @@ export const DataTableStates = ({
 					<div className="publy-table-skeleton-header" />
 					{SKELETON_ROW_KEYS.map((rowKey) => (
 						<div key={rowKey} className="publy-table-skeleton-row">
-							<Skeleton className="size-[26px] shrink-0 rounded-full" />
-							<Skeleton className="h-3 w-40 rounded-full" />
-							<Skeleton className="h-3 w-56 rounded-full" />
-							<Skeleton className="ml-auto h-5 w-16 rounded-full" />
-							<Skeleton className="h-5 w-16 rounded-full" />
+							<Bone className="size-[26px] shrink-0 rounded-full" />
+							<Bone className="h-3 w-40 rounded-full" />
+							<Bone className="h-3 w-56 rounded-full" />
+							<Bone className="ml-auto h-5 w-16 rounded-full" />
+							<Bone className="h-5 w-16 rounded-full" />
 						</div>
 					))}
 				</div>

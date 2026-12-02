@@ -1,6 +1,6 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { useQuery } from '@tanstack/react-query';
 import QueryDisplay from '~/components/query-display';
-import { Skeleton } from '~/components/ui/skeleton';
 import type { CrumbSpec } from '~/lib/navigation/breadcrumbs';
 import {
 	resolveWorkspaceTenant,
@@ -68,10 +68,12 @@ export const EntityCrumb = ({
 			query={query}
 			variant="discreet"
 			LoadingSlot={
-				<Skeleton
-					className="inline-block h-3 w-20 align-middle"
+				<span
+					className="contents"
 					data-testid="app-shell-breadcrumb-entity-skeleton"
-				/>
+				>
+					<Bone className="inline-block h-3 w-20 align-middle rounded-large" />
+				</span>
 			}
 			ErrorSlot={<EntityCrumbFallback />}
 			EmptySlot={<EntityCrumbFallback />}

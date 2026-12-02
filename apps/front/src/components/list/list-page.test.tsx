@@ -396,7 +396,7 @@ describe('ListPage state DOM', () => {
 		);
 		// Each skeleton row mirrors a loaded row: a tile and four bars.
 		for (const row of loading.querySelectorAll('.publy-table-skeleton-row')) {
-			expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5);
+			expect(row.querySelectorAll('div.animate-pulse')).toHaveLength(5);
 		}
 	});
 
