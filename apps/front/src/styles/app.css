@@ -13,6 +13,12 @@
    inert on every other route. */
 @import './landing.css';
 
+/* radan-ui's `Bone` owns its fill and pulse, but Tailwind's `source('../')`
+   scan never reads node_modules. Safelist those two utilities so skeletons
+   keep their fill when no app file (or test) happens to spell them out —
+   keep in sync with the `bone` class string in @radandevist/radan-ui. */
+@source inline("animate-pulse bg-foreground/10");
+
 @custom-variant dark (&:is(.dark *));
 
 /* Geist static font fallbacks (self-hosted, woff2 only).
