@@ -31,8 +31,10 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
   reopen its decisions.
 - Machine translation of anything.
 - Localising log lines, audit-log details or operator-facing diagnostics — those stay English.
+- `apps/mobile` (v0, #2378) keeps its own `SecureStore` choice and French default
+  (`language-storage.ts:3`, `index.ts:15`), ignores `users.language`, and is out of this audit.
 
-## Today's code (worktree off `develop` 97bf6399)
+## Today's code (worktree off `develop` 97bf6399; this record adds no code)
 
 ### Front i18n setup
 
@@ -76,8 +78,11 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
     (`apps/front/src/layouts/simple-layout.tsx:37-81`, rendered at `:100`).
 - It is **absent** from `AuthLayout` (`apps/front/src/layouts/auth-layout.tsx:32-89`), the
   single layout the root mounts for every auth surface (`apps/front/src/routes/__root.tsx:703-710`),
-  and from `MarketingLayout`. The auth paths are `/login`, `/signup`, `/verify-email`,
-  `/reset-password`, `/accept-invitation` (`apps/front/src/lib/auth/auth-paths.ts:7-13`).
+  and from the marketing header — the theme toggle sits at
+  `apps/front/src/components/marketing/marketing-header.tsx:381` and
+  `marketing-mobile-nav.tsx:134`, and no language control is next to it. The auth paths are
+  `/login`, `/signup`, `/verify-email`, `/reset-password`, `/accept-invitation`
+  (`apps/front/src/lib/auth/auth-paths.ts:7-13`).
   Consequence: a visitor cannot switch language before signing in, so a first visit on a French
   browser lands on an English login page — the reported bug.
 - Existing proof the mechanism works: `apps/front/e2e/locale-switch.spec.ts:11-79` (menu switch
@@ -113,8 +118,9 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
   (`apps/front/src/routes/login.tsx:174-189`). Those strings come from
   `apps/api/Lib/Validation/JsonElementRules.cs:83` ("Email is required"), `:97`, `:113`.
 - `accept-invitation` is public and renders its brand copy from i18n
-  (`apps/front/src/routes/accept-invitation.tsx:401`) but has no language control and no
-  language hint from the invitation link (`AuthUtils.CreateAcceptInvitationUrl`,
+  (`apps/front/src/routes/accept-invitation.tsx:298-316`, built from `t('accept-invitation-brand-*')`
+  and passed to the shared auth layout) but has no language control and no language hint from the
+  invitation link (`AuthUtils.CreateAcceptInvitationUrl`,
   `apps/api/Modules/Auth/Utils/AuthUtils.cs:49-63`, carries only `token` and `id`).
 
 ### E-mails, now split by domain service (#2532)
@@ -130,7 +136,7 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
   `:23`, `StaffInvitation` `:45`, `PasswordReset` `:63`, `EmailVerificationWelcome` `:81`,
   `EmailVerificationRequest` `:99`, `StaffJoinedNotification` `:122`. Two more are built inline,
   outside `EmailTemplates`, in `AuthEmailService.cs:41-54` and `:57-70` — with a duplicated
-  `_CreateHtmlLink` (`:19-22`). No locale parameter exists on any of them.
+  `_CreateHtmlLink` (`:20-23`). No locale parameter exists on any of them.
 - Two producers must both carry a language:
   - the job path — `InvitationService.CreateTenantInvitationAsync` enqueues a job in the same
     transaction as the invitation (`apps/api/Modules/Invitations/Services/InvitationService.cs:323-333`),
@@ -145,13 +151,16 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
     `token` and no language (`apps/api/Modules/Invitations/Entities/InvitationEmailOutbox.cs:38-110`).
 - The inviter is already stored: `Invitation.InvitedByUserId`
   (`apps/api/Modules/Invitations/Entities/Invitation.cs:54`), set by every factory (`:105`, `:135`,
-  `:166`). So the inviter's language can be resolved at send time without a new column.
+  `:166`). So the inviter's language can be resolved at send time; this spec still writes the
+  resolved value on the invitation (Data model) because a null-language inviter needs the request
+  locale, and a pending invitation must not follow a later change to the inviter's language.
 - Tenant-level locale already exists and is already editable, but is purely decorative:
   `tenants.default_locale` (`apps/api/Modules/Tenants/Entities/Tenant.cs:50`), validated as
   `'en' | 'fr' | null` (`apps/api/Modules/Tenants/Validation/TenantValidationRules.cs:120-167`),
   exposed in tenant settings (`apps/api/Modules/Settings/Handlers/Tenant/GetTenantSettingsForTenant.cs:78`)
   and rendered as a "Default locale" select
-  (`apps/front/src/routes/authed/tenant/settings/_settings-general-regional-card.tsx:41-46`).
+  (`apps/front/src/routes/authed/tenant/settings/_settings-general-regional-card.tsx:35-40`,
+  the timezone select is `:41-46`).
   Nothing reads it to render anything.
 
 ### API validation and error messages
@@ -184,7 +193,7 @@ messages in the same language; (6) audit of hardcoded strings left outside i18n.
   - 236 `.WithMessage(...)` calls in 33 files, 79 of them in the single shared
     `apps/api/Lib/Validation/JsonElementRules.cs` (1 210 lines);
   - 538 `TypedProblems.*` call sites, 261 of them `BadRequest`;
-  - 21 `ApiResponse.Create` messages;
+  - 20 `ApiResponse.Create` messages;
   - 8 e-mail templates (6 + 2 inline).
 - The front's own form validation never reaches those messages on the happy path: RHF + Zod
   reject first, with bilingual messages. The API's English prose surfaces mostly on the auth
@@ -225,12 +234,15 @@ slice 7.
 Verified working (user menu, tenant picker, cross-tab, e2e). Not findable where the bug is
 reported: no control on `AuthLayout` or the marketing header.
 
-- **RECOMMENDED:** extract the existing button from `simple-layout.tsx:37-81` into one
-  `LanguageSwitchButton` component and mount it in `AuthLayout` (top-right of the form column),
-  in `MarketingLayout` next to the theme toggle, in `SimpleLayout` (unchanged behaviour) and keep
-  the user-menu sub-menu — one component, four mounts, no new state.
-- **Alternative:** add the control to auth pages only; leaves the marketing site English-only and
-  keeps two copies of the button.
+- **RECOMMENDED:** one shared `useLanguageOptions()` hook and **two presenters** (the surfaces are
+  different controls): `LanguageSwitchButton` (today's `simple-layout.tsx:37-81`) mounted in
+  `AuthLayout`, `MarketingHeader` next to its theme toggle (`marketing-header.tsx:381`),
+  `MarketingMobileNav` (`:134`) and `SimpleLayout`; plus the user-menu radio sub-menu
+  (`components/app-shell/user-menu.tsx:113-146`) on the same hook. Four button mounts + one
+  sub-menu, one source of state, no duplicated option list.
+- **Alternative:** add the control to auth pages only; leaves the marketing header without a
+  control (visitors see the browser-negotiated language but cannot change it there) and keeps two
+  copies of the button.
 
 ### 2. First-visit default: browser language or a fixed default
 
@@ -242,19 +254,29 @@ reported: no control on `AuthLayout` or the marketing header.
 
 ### 3. A language stored per user, restored at login
 
-- **RECOMMENDED:** add a nullable `users.language` (see Data model), return it from the login
-  response, and have the login server action write the existing `publyapp-locale` cookie in the
-  same response — one extra field, one extra `setCookie`, no extra round trip; the cookie stays
-  the fast path, the column is the source of truth.
+- **RECOMMENDED:** add a nullable `users.language` (see Data model) and **one authenticated write
+  path**: a session-authenticated `PUT /account/language` — no tenant header, no staff/tenant
+  scope authorization, so it serves both spaces — writes the column; `useSwitchLocale`
+  (`apps/front/src/lib/hooks/use-switch-locale.ts:10-43`) calls it, then writes the
+  `publyapp-locale` cookie through the existing server function, then invalidates the current-user
+  query and the router. The user-menu sub-menu and the tenant profile select both call that hook:
+  no second write path, no divergent cookie/column state. The login server action writes the
+  cookie from the login response: stored non-null wins over a stale cookie; stored null
+  renegotiates (keeps a cookie the visitor set on the auth page, otherwise negotiates
+  `Accept-Language`). `GetUserAuthDataResult` and `PasswordLoginResult` return the stored value.
 - **Alternative:** keep the cookie only and never touch the schema; a user loses the choice on
   every new device and every cookie clear, which is the current complaint.
 
 ### 4. E-mails in the recipient's language; for an invitation, the inviter or the default
 
 - **RECOMMENDED:** recipient's `users.language` → the tenant's `default_locale` when the mail is
-  tenant-scoped → `'en'`; for an invitation the "recipient" is unknown, so resolve the
-  **inviter's** `users.language` (`Invitation.InvitedByUserId`) → tenant `default_locale` → `'en'`,
-  at send time, with no new column on the outbox.
+  tenant-scoped → the language of the request that triggered it (`Accept-Language`, negotiated) →
+  `'en'`; for an invitation the "recipient" is unknown, so resolve the **inviter's**
+  `users.language` (`Invitation.InvitedByUserId`) → tenant `default_locale` for a tenant
+  invitation → the request language → `'en'`. The resolved value is written once on the invitation
+  (`Invitation.Language`, see Data model), so the job path and the legacy outbox render the same
+  language without re-resolving, and a staff inviter who never chose a language still gets a
+  French e-mail from a French browser instead of `'en'`.
 - **Alternative:** for an invitation, always use the tenant `default_locale` (ignores the
   inviter's own language); one less lookup, and a French inviter in an English-default tenant
   sends an English invitation, which is the symptom reported.
@@ -262,11 +284,16 @@ reported: no control on `AuthLayout` or the marketing header.
 ### 5. API error and validation messages in the same language
 
 - **RECOMMENDED:** keep the existing split of responsibility — the API returns keys/codes, the
-  front renders text. Close the two leaks: (a) in a non-English UI the front always resolves the
-  `translationKey` instead of falling back to the English `detail`, with structured `extensions`
-  carrying the specifics (the mechanism already exists, `use-response-message-translator.ts:50-70`);
-  (b) 422 field errors gain an additive, closed-set `errorCodes` map (`code` + `args`) that the
-  front translates, converted per slice, while `errors` prose stays as the English/debug fallback.
+  front renders text — and close the two leaks without losing specificity:
+  (a) 422 field errors gain an additive, closed-set `errorCodes` map (`code` + `args`) that the
+  front translates; `errors` prose stays as the English/debug fallback. This ships first (slice 5).
+  (b) a problem's `translationKey` replaces the English `detail` **only for keys whose translation
+  is at least as specific** (the existing `AS_INFORMATIVE_AS_DETAIL` allow-list,
+  `apps/front/src/lib/i18n/use-response-message-translator.ts:17-31`, extended key by key with
+  structured `extensions`); every other key keeps the `detail`, because the owner's
+  transparent-failure rule forbids replacing a named limit or destination with a bare status.
+  Slice 6 converts keys one at a time, each with its own test; it never removes the fallback for an
+  unconverted key.
 - **Alternative:** localise server-side — the API reads the locale from a header
   (`LOCALE_HEADER_KEY`, already defined and unused) and renders `detail`/`errors` itself from a
   second catalogue; rejected for v1 because it duplicates the 185 response-message keys into C#
@@ -275,7 +302,7 @@ reported: no control on `AuthLayout` or the marketing header.
 ### 6. Audit of hardcoded strings left outside i18n
 
 - **RECOMMENDED:** treat the inventory above as the audit: front is guarded (no work), API is the
-  gap (236 validator messages, 538 problem sites, 8 e-mail templates, 21 response messages);
+  gap (236 validator messages, 538 problem sites, 8 e-mail templates, 20 response messages);
   close it slice by slice, highest-traffic first (auth pages, invitations), and track the
   remainder as a checklist in slice 7 — no new bespoke guard (the admission rule forbids one).
 - **Alternative:** add an xunit architecture test forbidding a string literal in
@@ -288,23 +315,36 @@ All migrations are expand-only; the contract (cleanup) step is not part of this 
 
 1. **`users.language`** (new column, `AddUserLanguage`): `text null`, with a **new** check
    constraint `CK_User_Language` (`language IS NULL OR language IN ('en','fr')`). Nullable on
-   purpose: `null` means "never chose", so the user follows the tenant default then the browser;
-   a non-null default would freeze every existing user to English and destroy that information.
-   No backfill. No index (never filtered on).
+   purpose: `null` means "never chose"; the UI then follows the cookie then the browser, while
+   e-mails follow the tenant default then `'en'` (the UI never reads the tenant default — see
+   "Language resolution"). A non-null default would freeze every existing user to English and
+   destroy that information. No backfill. No index (never filtered on).
    Entity/config to touch: `apps/api/Modules/Users/Entities/User.cs:13-64`,
    `UserConfiguration.cs:8-17`.
 2. **`tenants.default_locale`** — **no change**. It already exists, is validated and is edited in
-   tenant settings; this work gives it its first reader (e-mail and invitation fallback). It
-   remains nullable = "no tenant default".
-3. **`invitation_email_outbox`** — **no change**. The inviter's language is reachable through
-   `Invitation.InvitedByUserId` at send time; freezing a `language` column would be a second
-   source of truth for a value that is read seconds after it is written.
-4. **No new table** for supported languages: the closed set stays in code
+   tenant settings; this work gives it its first reader, as the **e-mail** fallback only. It is
+   not exposed to the front and never drives the UI, so a tenant admin changing it cannot flip a
+   member's interface. It remains nullable = "no tenant default".
+3. **`invitations.language`** (new column, `AddInvitationLanguage`): `text null`, with
+   `CK_Invitation_Language`, resolved and written at invitation creation from the inviter →
+   tenant default → request `Accept-Language` → `'en'`. It records the invitation's own fact ("the
+   language this invitation was written in"), so a later change to the inviter's language does not
+   rewrite a pending invitation; both the job handler and the outbox dispatcher read it.
+   Nullable for invitations created before this change: at send time they resolve from the
+   inviter, then the tenant default, then `'en'`.
+4. **`invitation_email_outbox`** — **no change**. The row already links to its invitation
+   (`InvitationEmailOutbox.cs:52-59`); the dispatcher reads `Invitation.Language`. A legacy row
+   without a link has no inviter or tenant, so it falls back to `'en'` and logs the sanitised
+   reason instead of throwing; a pre-rollout check counts pending `invitation_id IS NULL` rows
+   (expected 0) and the dispatcher spec seeds one to pin the fallback.
+5. **No new table** for supported languages: the closed set stays in code
    (`packages/shared-ts/src/lib/i18n/shared.ts:3`, `apps/api/Lib/SupportedLangage.cs:1-6`). A
    table would be a third source of truth with no reader.
-5. **Wire additions** (additive, no breaking change): `language` on `GetUserAuthDataResult` and
-   `PasswordLoginResult`; `language` as an optional `PatchField<string?>` on
-   `UpdateAccountProfileBody`; `errorCodes` alongside `errors` on 422 problem bodies.
+6. **Wire additions** (additive, no breaking change): `language` on `GetUserAuthDataResult`,
+   `PasswordLoginResult` and `AccountProfileResult` (read); the `PUT /account/language` body
+   `{ language: string | null }` (write, `null` clears); `errorCodes` alongside `errors` on 422
+   problem bodies. The existing `PATCH /account/profile` body does **not** gain a language field:
+   that endpoint is not the write path, and a field it silently ignored would be worse than none.
 
 ## Language resolution: one order, one place
 
@@ -313,26 +353,32 @@ call site invents its own order.
 
 **UI (front), highest priority first:**
 
-1. explicit choice — the `publyapp-locale` cookie;
-2. the signed-in user's stored `users.language` (applied at login, see slice 2);
+1. the signed-in user's stored `users.language` (authoritative; returned by the current-user query
+   and the login response);
+2. the explicit `publyapp-locale` cookie (anonymous visitor, and the fast path until the
+   current-user query resolves);
 3. the browser — `Accept-Language` on SSR, `navigator.languages` on the client;
 4. `'en'`.
 
-Only step 1 ever comes from a control; steps 2–3 are defaults, and step 2 wins over step 3 so a
-French user on an English laptop gets French on the next login.
+The tenant default is **not** in this list: the front never receives it, and the UI must not change
+because a tenant admin edits a setting. Steps 1–2 are kept in sync by the single write path
+(slice 2), so a stored value never fights a stale cookie; on login a stored value overwrites the
+cookie, and a null stored value renegotiates (keeps an auth-page cookie if present, otherwise
+derives from `Accept-Language`). A first visit has no cookie, so the browser wins.
 
 **E-mail (API), highest priority first:**
 
-| Mail | 1 | 2 | 3 |
-|---|---|---|---|
-| to an existing user (verification, reset, staff joined, verified/reset notifications) | `users.language` | `tenant.default_locale` when tenant-scoped | `'en'` |
-| invitation (tenant or staff) | inviter's `users.language` | `tenant.default_locale` for a tenant invitation | `'en'` |
-| unknown recipient (password reset on an unregistered address) | — | — | `'en'` (the response must not reveal registration) |
+| Mail | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| to an existing user (verification, reset, staff joined, verified/reset notifications) | `users.language` | `tenant.default_locale` when tenant-scoped | request `Accept-Language` | `'en'` |
+| invitation (tenant or staff), written to `Invitation.Language` at creation | inviter's `users.language` | `tenant.default_locale` for a tenant invitation | request `Accept-Language` | `'en'` |
+| unknown recipient (password reset on an unregistered address) | — | — | — | `'en'` (the response must not reveal registration) |
 
-The resolution is a small service in the API (`ILanguageResolver`) that reads `DbContext`; the
-e-mail services stay singletons and receive an explicit `SupportedLanguage` argument. E-mail
-rendering must never query the database (ports-and-adapters: one side effect, one port, and the
-renderer is pure).
+The resolution is a small scoped service in the API (`ILanguageResolver`) that reads `DbContext`.
+The e-mail services stay singletons and receive an explicit `string language` validated against
+`SupportedLanguage.All` (a constants holder, not an enum — introduce one only if needed). E-mail
+rendering never queries the database (ports-and-adapters: the renderer is pure); the `Task.Run`
+notifications resolve the language before the task and pass it in (slice 3).
 
 ## Delivery: small ordered slices (each ≤ 600 non-test lines)
 
@@ -341,87 +387,119 @@ ones the slice adds or extends.
 
 ### Slice 1 — One switcher everywhere, browser first-visit, no schema change
 
-Extract `LanguageSwitchButton` into `apps/front/src/components/i18n/language-switch.tsx`; mount it
-in `AuthLayout` and `MarketingLayout` (and keep `SimpleLayout` + user menu on the same component).
-Add `negotiateLanguage(acceptLanguage)` next to `SUPPORTED_LANGUAGES` in shared-ts (no new
-dependency; parse the q-values of `fr-CA,fr;q=0.9,en;q=0.8`). Server: `loadI18nForRequest` tries
-cookie → `getRequestHeader('accept-language')` → `'en'` (`server/i18n-locale.ts:48-56`); client:
-cookie → `document.documentElement.lang` → `navigator.languages` → `'en'`
+Extract `useLanguageOptions()` + `LanguageSwitchButton` into
+`apps/front/src/components/i18n/language-switch.tsx`; mount the button in `AuthLayout` and next to
+the theme toggle in `MarketingHeader` (`marketing-header.tsx:381`) and `MarketingMobileNav`
+(`:134`); keep `SimpleLayout` on it; refactor the user-menu radio sub-menu onto the same hook
+(`components/app-shell/user-menu.tsx:113-146`). Add `negotiateLanguage(acceptLanguage)` next to
+`SUPPORTED_LANGUAGES` in shared-ts (no new dependency; parse the q-values of
+`fr-CA,fr;q=0.9,en;q=0.8`). Server: `loadI18nForRequest` tries cookie →
+`getRequestHeader('accept-language')` → `'en'` (`server/i18n-locale.ts:48-56`); client: cookie →
+`document.documentElement.lang` → `navigator.languages` → `'en'`
 (`routes/__root.tsx:215-222`). No cookie is written on this path.
 
 Tests: `negotiate.test.ts` (region tag, q-values, `*`, malformed header, unknown language);
-`language-switch.test.tsx` (renders both labels, calls `switchLocale`, disables while switching);
-layout tests updated (`simple-layout.test.tsx:23-40`); e2e additions to
-`apps/front/e2e/locale-switch.spec.ts`: login page has the control and flips to FR, and a fresh
-context with `Accept-Language: fr-FR` renders `/login` in French with no cookie. ~180 non-test lines.
+`language-switch.test.tsx` (both presenters render both labels, call the same switch, disable while
+switching); `marketing-header.test.tsx` / `marketing-mobile-nav.test.tsx` (control present and
+flips); layout tests updated (`simple-layout.test.tsx:23-40`); e2e additions to
+`apps/front/e2e/locale-switch.spec.ts`: login page has the control and flips to FR, the marketing
+header has it, and a fresh context with `Accept-Language: fr-FR` renders `/login` in French with
+no cookie. ~200 non-test lines.
 
-### Slice 2 — `users.language`: column, read, write, restore at login
+### Slice 2 — `users.language`: column, one write path, restore at login
 
 Migration `AddUserLanguage` (+ `CK_User_Language`); `User.Language`; `language` on
-`GetUserAuthDataResult` and `PasswordLoginResult`; new optional `Language` `PatchField` on
-`UpdateAccountProfileForTenantBody` + validator (extract the allowed-values predicate from
-`TenantValidationRules.cs:120-167` into a shared `LocaleValidationRules` and give it user-specific
-messages; the tenant messages stay as they are) + handler +
-`AccountProfileResult`; a language select in the tenant profile page
-(`apps/front/src/routes/authed/tenant/account/profile.tsx`); login server action writes the
-locale cookie when the response carries one (`session-actions.ts:74-113`).
+`GetUserAuthDataResult`, `PasswordLoginResult` and `AccountProfileResult`. New
+session-authenticated `PUT /account/language` (mapped once for staff and tenant in a small
+`MapAccountEndpointsForAuthenticated()` group in `Program.cs`, session header + session
+authentication only, no tenant header, no scope authorization) with a `string?` body (`null`
+clears), a validator sharing the allowed-values predicate extracted from
+`TenantValidationRules.cs:120-167` into `LocaleValidationRules`, and a scoped
+`UpdateUserLanguageAsync` on a small `IUserLanguageService` (loads `User` by id, no tenant
+membership, so staff and tenant users share it). Thread `Language` through
+`AccountProfileData` and both `_ToResult` mappers (`GetAccountProfileForTenant.cs:65-73`,
+`UpdateAccountProfileForTenant.cs:181-189`) for display; `UpdateAccountProfileArgs` and the PATCH
+service deliberately do **not** gain it, so no field is accepted and ignored.
 
-Tests: migration expand/contract gate (`just ci-migration-expand-contract`); handler spec for
-set / clear / invalid value; `PasswordLogin` spec asserting the field; front vitest for the
-profile form and the schema; e2e: choose FR in the profile, log out, log in, `<html lang="fr">`
-with no cookie beforehand. Impersonation sessions are explicitly out of this slice (they start
-without a password); noted as a follow-up. ~260 non-test lines.
+`useSwitchLocale` (`lib/hooks/use-switch-locale.ts:10-43`) becomes the single write path: patch
+`PUT /account/language` when authenticated, then write the locale cookie through the existing
+server function, then invalidate the current-user query and `router.invalidate()`. The user-menu
+sub-menu and a standalone language select on the tenant profile page
+(`routes/authed/tenant/account/profile.tsx`, outside the identity form) both call it. The login
+server action writes the locale cookie from the login response: stored non-null overwrites the
+cookie; stored null keeps an auth-page cookie if present, otherwise negotiates `Accept-Language`
+(`session-actions.ts:74-113`). On boot, once the current-user query resolves, a stored value that
+differs from the cookie is applied and the cookie corrected; the cookie stays the SSR fast path.
+`just build-api && just generate-client`, commit the `packages/client-ts` diff (excluded from the
+cap) and extend the contract spec.
 
-### Slice 3 — E-mail language: catalogue, plumbing, all eight templates
+Tests: migration expand/contract gate (`just ci-migration-expand-contract`); endpoint specs for
+set / clear / invalid value / unauthenticated, and a staff session setting its language (the
+tenant-scoped profile route is not used); profile GET carries `language`; `PasswordLogin` and
+`GetUserAuthData` specs asserting the field; front vitest for the standalone select calling the
+same hook; e2e: choose FR in the user menu in one context, then log in from a **fresh context
+with no cookie** → `<html lang="fr">` (the new-browser case the column exists for), plus a second
+e2e for the profile select; impersonation sessions (no password) are a follow-up. ~340 non-test
+lines.
+
+### Slice 3 — E-mail language: catalogue, plumbing, invitation language, all eight templates
 
 `apps/api/Localization/email.en.json` + `email.fr.json` (new, email-only copy; not a front
 namespace, so the front bundle never grows) with a small `EmailMessageCatalog` singleton loading
-both embedded resources, plus a parity spec (same keys, same placeholders, non-empty values).
-`EmailTemplates` gains a `SupportedLanguage` parameter for all six templates; the two inline
-templates in `AuthEmailService.cs:41-70` move into `EmailTemplates` (killing the duplicated
-`_CreateHtmlLink`). `IStaffEmailService` / `ITenantEmailService` / `IAuthEmailService` methods gain
-an explicit `language`; `ILanguageResolver` resolves it. Job handlers resolve and pass
-(tenant invitation: `Include(i => i.Tenant)` then `tenant.DefaultLocale` as fallback; staff
-invitation: `'en'` fallback). The outbox dispatcher resolves from `Invitation.InvitedByUserId`
-and, for a tenant invitation, the tenant reached through `Invitation.TenantId` (the batch already
-includes `Invitation`, `InvitationEmailOutboxDispatcher.cs:71-75`; it needs
-`.ThenInclude(i => i.Tenant)`).
+both embedded resources; add the two `<EmbeddedResource Include="Localization/email.*.json" …>`
+entries next to the existing role-icons resource in `apps/api/PublyApp.Api.csproj:60-65` (without
+them the catalogue loads nothing), plus a parity spec (same keys, same placeholders, non-empty
+values, and both resources actually load). `EmailTemplates` gains an explicit `string language`
+parameter for all six templates; the two inline templates in `AuthEmailService.cs:41-70` move into
+`EmailTemplates` (killing the duplicated `_CreateHtmlLink`, `AuthEmailService.cs:20-23`).
+`IStaffEmailService` / `ITenantEmailService` / `IAuthEmailService` methods gain an explicit
+`string language`; `ILanguageResolver` resolves it.
 
-Tests: catalogue parity + placeholder-set equality; renderer spec per template × language
-(subject and body contain the localized sentence, the link is unchanged); `ILanguageResolver`
-spec (user wins, tenant fallback, null → `'en'`, unknown user → `'en'`); job-handler spec for a
-French inviter in an English-default tenant; outbox dispatcher spec for the same; a spec proving
-the frozen `email_prepared_sends` row is re-sent byte-identically after a language change (the
-language is resolved once, at render). ~420 non-test lines — split into 3a (auth + staff
-notifications) and 3b (invitations) if the diff exceeds the cap.
+Migration `AddInvitationLanguage` (+ `CK_Invitation_Language`): `Invitation.Language`, written at
+creation by the caller that resolves the inviter's language (the factories
+`Invitation.CreateTenantInvitationWithRoles` / `CreateStaffInvitationWithRoles`, called from
+`InvitationService.cs:247,311,518` and `TenantAsStaffService.cs:850`), with the negotiated request
+`Accept-Language` passed in the args. Both job handlers and the outbox dispatcher read
+`Invitation.Language` and, only for a null value (old rows), load `Tenant` and resolve from the
+inviter/tenant before falling back to `'en'`. A row whose `InvitationId` is null has no inviter
+or tenant: fall back to `'en'`, log the sanitised reason, never throw; the pre-rollout count of
+pending rows with `invitation_id IS NULL` (expected 0) joins the migration checklist.
 
-### Slice 4 — The invitation link carries the language
+The three fire-and-forget notification sends resolve the language **before** `Task.Run` and pass
+it to the service method — `CheckEmailVerificationToken.cs:89-92`, `ResetPassword.cs:160-163`,
+`CreateStaffUser.cs:158-161` — so the singleton e-mail service never holds a scoped `DbContext`
+resolver.
 
-`AuthUtils.CreateAcceptInvitationUrl(token, email, language)` appends `lang`; the two callers
-(`EmailTemplates.cs:29`, `:47`) pass the resolved language; `/accept-invitation` accepts an
-optional `lang` search param and, on SSR, uses it for that render and writes the locale cookie
-(so accepting the invitation lands the new user in the language the e-mail was written in).
-`GetStaffInvitationLink` (`apps/api/Modules/Invitations/Handlers/Staff/GetStaffInvitationLink.cs:46`)
-passes the same resolved language.
+Tests: catalogue parity + placeholder-set equality + both-resource load; renderer spec per
+template × language (subject and body contain the localized sentence, the link is unchanged);
+`ILanguageResolver` spec (user wins, tenant fallback, request fallback, null → `'en'`, unknown
+user → `'en'`); invitation factory spec (language written); job-handler spec for a French inviter
+in an English-default tenant; a null-language staff inviter with `Accept-Language: fr-FR` (French
+e-mail, not `'en'`); outbox dispatcher spec for the same plus a null-`InvitationId` row; one spec
+per `Task.Run` call site; a spec proving the frozen `email_prepared_sends` row is re-sent
+byte-identically after a language change. ~480 non-test lines — split into 3a (catalogue +
+auth/staff notifications + resolver) and 3b (invitation language + both producers) if the diff
+exceeds the cap.
 
-Tests: URL builder spec (param present, existing `token`/`id` untouched); accept-page test for
-`?lang=fr` (French copy, `html lang`, cookie set) and for an invalid `lang` (ignored, no crash);
-e2e: open a generated French invitation link in an English browser and read the page in French.
-~90 non-test lines.
+### Slice 4 — Every transactional e-mail link carries the language
 
-### Slice 5 — API problem details: the key is the message
+`AuthUtils`' front URL builders gain a `language` argument and append `lang`:
+`CreateAcceptInvitationUrl` (`:49-63`), `CreateVerificationUrl` (`:9-23`),
+`CreateResetPasswordUrl` (`:25-39`) and `GetFrontendLoginPageUrl` (the two notification links in
+`AuthEmailService.cs:41-70`). Every template passes the resolved language. `/accept-invitation`,
+`/verify-email` and `/reset-password` accept an optional `lang` search param and, on SSR, use it
+for that render and write the locale cookie, so a French e-mail opened on a new device with an
+English browser lands in French; an unsupported value is ignored. A staff invitation link obtained
+through `GetStaffInvitationLink`
+(`apps/api/Modules/Invitations/Handlers/Staff/GetStaffInvitationLink.cs:46`) passes the same
+resolved language.
 
-`getFailureMessage` / `useResponseMessageTranslator`: in a non-English UI, resolve the
-`translationKey` first and never fall back to the API's English `detail`; extend the structured
-cases (`extensions`) for the keys that must name a limit, a destination or a segment. In English,
-keep today's behaviour (the `detail` is often more specific). No API change.
+Tests: URL builder spec (`lang` present and supported, existing `token`/`id` untouched, invalid
+ignored); page tests for `?lang=fr` (French copy, `html lang`, cookie) on all three pages and for
+an invalid `lang`; e2e: open a generated French invitation link and a French reset link in an
+English browser and read the page in French. ~120 non-test lines.
 
-Tests: `to-api-failure` unit tests per failure kind (key resolved wins over `detail`, unresolved
-key → localized generic, English unchanged); translator tests for each new structured case;
-`login.test.tsx` / one mutation-flow test proving a French 400 shows a French sentence. ~200
-non-test lines.
-
-### Slice 6 — API validation: additive `errorCodes`
+### Slice 5 — API validation: additive `errorCodes`
 
 `ValidationProblemDetails` gains `ErrorCodes: IDictionary<string, ErrorCode[]>` where
 `ErrorCode = { code, args }`, a closed set derived from the 79 shared rule messages (~20 codes:
@@ -433,12 +511,33 @@ fallback). Front: translate codes in the `response-message` namespace, prefer th
 prose, and stop copying raw API sentences into form fields — the login form
 (`apps/front/src/routes/login.tsx:174-189`) and every other consumer of `failure.fieldErrors`
 (`apps/front/src/lib/roles/role-edit-details-save-failure.ts:47-63`,
-`apps/front/src/routes/authed/staff/invitations/new.tsx:272`, …).
+`apps/front/src/routes/authed/staff/invitations/new.tsx:272`, …). `just build-api &&
+just generate-client`, commit the `packages/client-ts` diff (excluded from the cap) and add a
+contract spec.
 
 Tests: one spec per shared rule asserting code + args; filter specs asserting the map is present
 and mirrors `errors` keys; front unit tests per code; login 422 in French (field message in
 French); a spec that an unknown/absent code falls back to a localized generic field message, never
 English. ~320 non-test lines.
+
+### Slice 6 — API problem details: extend the key allow-list, never blanket-replace the detail
+
+Keep today's gate: `useResponseMessageTranslator` resolves a problem's `translationKey` only for
+the keys on `AS_INFORMATIVE_AS_DETAIL`
+(`apps/front/src/lib/i18n/use-response-message-translator.ts:17-31`), and every other key keeps
+the API's English `detail` in every language. The 14 current entries are the proven set; the four
+structured builders already in place (`publish-rendition-invalid`, `post-segment-blank`, the
+too-large pair) show how a key gets the arguments it needs. This slice extends the set one key at
+a time: the candidates are the remaining `response-message` keys, each judged against its English
+`detail`, and a key is added only when the French translation names the same specifics (limit,
+destination, segment), with its `extensions` added server-side where missing. Accepted keys are
+listed in the PR description; an unconverted key never loses its detail, and slice 5 lands first
+so field errors never rely on the generic fallback in the meantime.
+
+Tests: `to-api-failure` unit tests per failure kind (converted key wins over `detail`, unconverted
+key keeps `detail`, English unchanged); one translator test per added key asserting the
+arguments (limit/destination/segment) actually appear; `login.test.tsx` / one mutation-flow test
+proving a French 400 with a converted key shows the French specifics. ~120 non-test lines.
 
 ### Slice 7 — Audit closure (no code in the first PR)
 
@@ -459,7 +558,7 @@ dependency:
   `detail` (538 sites), which are our own strings; the front-owns-text design above therefore
   stays valid after the migration.
 - The migration itself is gated by Npgsql/EF/Aspire/`aspnet:11.0` releases and by the OpenAPI 3.x
-  work (#2325, blockers). No slice here waits for it: if #2325 lands first, slice 6 simply keeps
+  work (#2325, blockers). No slice here waits for it: if #2325 lands first, slice 5 simply keeps
   its `errorCodes` for our rules and drops the binding-failure special case.
 
 ## Owner decisions needed
@@ -467,34 +566,34 @@ dependency:
 Each line is a yes/no ratification; the recommendation is the first clause.
 
 - **D1 — first-visit default:** browser language, no cookie until an explicit choice. (Alt: fixed `en`.)
-- **D2 — persistence:** `users.language`, nullable, restored at login through the existing cookie. (Alt: cookie only.)
-- **D3 — switcher placement:** the same component on auth, marketing, tenant picker, staff/tenant user menu. (Alt: auth pages only.)
-- **D4 — invitation e-mail language:** inviter's stored language → tenant `default_locale` → `en`. (Alt: tenant default only.)
-- **D5 — invitation landing page:** carry `?lang` in the invitation link and honour it. (Alt: landing page follows the browser only.)
+- **D2 — persistence and write path:** `users.language`, nullable, written by one session-authenticated `PUT /account/language` used by staff and tenant users, cookie kept in sync. (Alt: cookie only.)
+- **D3 — switcher placement:** one hook, a button in the auth layout, marketing header, marketing mobile nav and tenant picker, plus the existing user-menu sub-menu. (Alt: auth pages only.)
+- **D4 — invitation e-mail language:** inviter's stored language → tenant `default_locale` → request `Accept-Language` → `en`, written once on the invitation. (Alt: tenant default only.)
+- **D5 — e-mail landing pages:** carry `?lang` in every transactional e-mail link (invitation, verification, reset, login) and honour it. (Alt: landing pages follow the browser only.)
 - **D6 — API text:** keys/codes are the user-facing channel; the API never needs a locale header. (Alt: server-side localisation from a header; later, if ever.)
 - **D7 — validation messages:** additive `errorCodes` + `args` on 422 bodies, `errors` prose kept as debug. (Alt: one translation key per sentence, 236 catalogue entries.)
-- **D8 — no backfill:** existing users keep `language = null` and follow the tenant default / browser until they choose. (Alt: backfill from the cookie at next login, storing an inferred choice.)
+- **D8 — no backfill:** existing users keep `language = null`; their UI follows the cookie then the browser, their e-mails the tenant default, until they choose. (Alt: store an inferred choice at login.)
 
 ## Risks and open points
 
-- **Two e-mail producers.** The job path and the legacy outbox both need the language; slice 3
-  must touch both or the tenant-creation invitation stays English. Verified in this worktree,
-  not assumed.
+- **Two e-mail producers.** The job path and the legacy outbox both render the same two domain
+  services; both read `Invitation.Language`, and a row with no invitation link falls back to `'en'`.
 - **Frozen envelopes.** `email_prepared_sends` is re-sent byte-identically
   (`EmailJobHandlerBase.cs:272-303`), so a language change after enqueue never rewrites an
-  already-prepared mail — intended, and asserted in slice 3.
+  already-prepared mail — intended, since the language is resolved once at invitation creation.
 - **`fallbackLng: false`.** Any new key must land in both bundles in the same PR, or the raw key
   is shown; only `response-message` has a parity test today.
-- **The cookie is per browser.** D2 restores the choice at login only; two devices with different
-  cookies converge at the next login, never mid-session. Accepted.
+- **The cookie is per browser, the column is per user.** The single write path keeps them in sync
+  on the device that switches; another device converges at its next login, never mid-session. On
+  a shared browser, a visitor with no stored language inherits the previous visitor's cookie until
+  they switch; accepted for v1 (the cookie is an explicit 30-day choice, not a fingerprint).
 - **`docs/guides/languages.md` is a false friend** (programming languages). The standing i18n rule
   this spec produces belongs in `DESIGN.md` and `docs/guides/architecture-details.md`.
-- **Slice 5 trades detail for language.** A key whose translation is less specific than the
-  English `detail` loses that specificity once the front stops falling back; the slice must add
-  structured `extensions` for the keys already on the allow-list before the fallback is removed,
-  and the English path stays exactly as it is today.
-- **The tenant default is tenant-admin data.** Changing `default_locale` silently changes the
-  language of e-mails to members who never chose one. That is the point of a fallback, but the
-  settings screen may deserve a one-line hint (UI copy, not a new mechanism).
-- **Estimate risk on slice 6.** The ~20-code collapse is a design bet on the shared rules; if
+- **Slice 6 trades detail for language, key by key.** A key is converted only when its French
+  translation names the same specifics as the detail (limit, destination, segment); every other
+  key keeps the detail, so the transparent-failure rule is never traded for a generic sentence.
+- **The tenant default is tenant-admin data, for e-mails only.** It changes the language of
+  e-mails to members who never chose one; the UI never reads it, so a French-default tenant on an
+  English browser gets an English UI and French e-mails until the member chooses — accepted.
+- **Estimate risk on slice 5.** The ~20-code collapse is a design bet on the shared rules; if
   bespoke messages turn out to need most of the codes, the slice splits per domain instead.
