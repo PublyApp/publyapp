@@ -26,6 +26,9 @@ describe('FieldRowsSkeleton', () => {
 		for (const row of rows) {
 			expect(row.className).toContain('h-9');
 			expect(row.className).toContain('w-full');
+			expect(radiusClasses(row)).toEqual([
+				'rounded-[var(--publy-radius-control)]',
+			]);
 		}
 	});
 
@@ -70,6 +73,9 @@ describe('EntityHeaderSkeleton', () => {
 		expect(lines).toHaveLength(2);
 		expect(lines[0].className).toContain('w-40');
 		expect(lines[1].className).toContain('w-56');
+		expect(radiusClasses(lines[0])).toEqual([
+			'rounded-[var(--publy-radius-control)]',
+		]);
 	});
 
 	test('stacked orientation stacks the tile above flat text lines', () => {

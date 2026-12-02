@@ -270,7 +270,7 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 		// secondary panel, top bar) and 4 from the route content skeleton. Pin
 		// the structure rather than a byte count, so a bone's markup change does
 		// not fail this security spec for the wrong reason.
-		const bones = await page.evaluate((html) => {
+		const shellFacts = await page.evaluate((html) => {
 			const shell = new DOMParser()
 				.parseFromString(html, 'text/html')
 				.querySelector('[data-testid="neutral-authed-shell"]');
@@ -286,11 +286,20 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 				),
 				skeletonSlots:
 					shell?.querySelectorAll('[data-slot="skeleton"]').length ?? 0,
+				// Geometry only: the genuine and the junk request share one URL,
+				// so the byte comparison cannot see URL-derived text, and any
+				// branding or control is chrome the neutral shell must never serve.
+				text: shell?.textContent?.trim() ?? null,
+				forbiddenElements:
+					shell?.querySelectorAll('a,button,img,svg,nav,input,select,textarea')
+						.length ?? 0,
 			};
 		}, neutralSubtrees.genuine ?? '');
-		expect(bones.count).toBe(17);
-		expect(bones.allHiddenWithFill).toBe(true);
-		expect(bones.skeletonSlots).toBe(0);
+		expect(shellFacts.count).toBe(17);
+		expect(shellFacts.allHiddenWithFill).toBe(true);
+		expect(shellFacts.skeletonSlots).toBe(0);
+		expect(shellFacts.text).toBe('');
+		expect(shellFacts.forbiddenElements).toBe(0);
 	});
 
 	test('a junk session cookie redirects from neutral chrome without mounting the authenticated shell', async ({
