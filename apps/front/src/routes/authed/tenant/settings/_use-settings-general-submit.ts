@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -26,7 +27,6 @@ import {
 	type SettingsGeneralValues,
 } from './_settings-general-schema';
 
-type Translate = (key: string) => string;
 type SettingsGeneralForm = UseFormReturn<SettingsGeneralValues>;
 
 /**
@@ -62,17 +62,16 @@ export const useSettingsGeneralSubmit = ({
 	tenantId,
 	methods,
 	dirtyFields,
-	t,
 	setServerError,
 	setShouldLogout,
 }: {
 	tenantId: string | null;
 	methods: SettingsGeneralForm;
 	dirtyFields: Partial<Record<(typeof EDITABLE_FIELDS)[number], boolean>>;
-	t: Translate;
 	setServerError: (message: string) => void;
 	setShouldLogout: (shouldLogout: boolean) => void;
 }) => {
+	const { t } = useTranslation(['settings', 'common']);
 	const queryClient = useQueryClient();
 	const updateSettings = useUpdateTenantSettingsGeneralMutation();
 

@@ -133,7 +133,6 @@ const TenantSettingsGeneralPage = () => {
 		tenantId,
 		methods,
 		dirtyFields,
-		t,
 		setServerError,
 		setShouldLogout,
 	});
