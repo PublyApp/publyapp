@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
 import { createFileRoute, Link, useCanGoBack } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -244,7 +245,7 @@ const TenantPostEditPage = () => {
 			query={detailsQuery}
 			LoadingSlot={
 				<div data-testid="tenant-post-edit-loading">
-					<div className="h-6 w-32 animate-pulse bg-muted" />
+					<Bone className="h-6 w-32" />
 				</div>
 			}
 			ErrorSlot={

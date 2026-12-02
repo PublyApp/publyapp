@@ -72,11 +72,11 @@ raised/popover effect in radan-ui, not here. PublyApp does not override any rada
 define them): primary active/soft, marketing eyebrow, `--publy-foreground-subtle`, `--publy-border-strong`,
 disabled, table header, row border, dropdown/selection-bar/auth-panel/alert/chart/role-tone sets, the
 avatar palette, shell/container sizes, the z-index scale, motion, the danger-zone and the type scale
-(radan-ui 0.8.0 ships none). Scoped re-points (the landing night band) must re-point the `--radan-ui-*` variables, because the
+(radan-ui 0.15.0 ships none). Scoped re-points (the landing night band) must re-point the `--radan-ui-*` variables, because the
 Tailwind utilities read those.
 — source: `apps/front/src/styles/app.css` (`@import '@radandevist/radan-ui/theme.css'`, `:root`, `html.dark`, `@theme inline`), `apps/front/node_modules/@radandevist/radan-ui/dist/theme.css`
 
-**Semantic groups** (light value → dark value; values resolved through `app.css` aliases onto radan-ui's `theme.css`, as of radan-ui 0.8.0):
+**Semantic groups** (light value → dark value; values resolved through `app.css` aliases onto radan-ui's `theme.css`, as of radan-ui 0.15.0):
 
 | Group                   | Light                                | Dark                     | Notes                                                                                                                         |
 | ----------------------- | ------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -86,14 +86,14 @@ Tailwind utilities read those.
 | Primary soft foreground | `#733e0a`                            | `#fbbf24`                | Text on primary-soft; the value swaps to yellow in dark.                                                                      |
 | Background / surface    | `#f7f7f7`                            | `#18181b`                | `--publy-background`, `--publy-surface` identical in both themes.                                                             |
 | Card / popover          | `#f2f2f2`                            | `#1f1f23`                | `--publy-card`; raised card fill. Menus/popovers paint `--popover-surface` (`#fff` / `#1f1f23`).                              |
-| Muted                   | `#f7f7f7`                            | `#1f1f23`                | Tailwind `muted`; equals `background` in light.                                                                               |
+| Muted                   | `#e8e8e8`                            | `#1f1f23`                | Tailwind `muted`; hover fill, distinct from `background` since radan-ui 0.9.0.                                                |
 | Surface raised          | `#f6f6f6`                            | `#18181b`                | Dark equals `background`; use `card`/`popover` for an elevated panel.                                                         |
 | Surface muted           | `#f2f2f2`                            | `#222226`                | `--publy-surface-muted` (secondary fills).                                                                                    |
 | Surface hover           | `#f2f2f2`                            | `#222226`                |                                                                                                                               |
 | Surface active          | `#ffffff`                            | `#27272a`                | Active navigation row.                                                                                                        |
 | Foreground              | `#18181b`                            | `#feffff`                | Body text.                                                                                                                    |
 | Foreground secondary    | `#3f3f46`                            | `#d4d4d8`                | Real content text.                                                                                                            |
-| Foreground muted        | `#6b6b73`                            | `#898989`                | Secondary body text; clears 4.5:1 on every surface. radan-ui's own value since 0.1.2 (AA step from Shopkart's `#71717a` / `#7f7f7f`; see Contrast).|
+| Foreground muted        | `#64646c`                            | `#898989`                | Secondary body text; clears 4.5:1 on every surface. radan-ui's own value since 0.9.0 (AA step from Shopkart's `#71717a` / `#7f7f7f`; see Contrast).|
 | Foreground subtle       | `#a1a1aa`                            | `#71717a`                | ~2.5:1; **non-text roles only** (placeholders, eyebrows, separators, decorative icons).                                       |
 | Border                  | `#e3e3e3`                            | `#323234`                | Hairline ring colour.                                                                                                         |
 | Border strong           | `#d4d4d8`                            | `rgba(255,255,255,0.15)` | Used by `outline` button variant (unconditional, both themes).                                                                |
@@ -252,7 +252,6 @@ scaffolding/CSS-import dependency only, not a runtime library. — source: `docs
 | `switch.tsx` / `checkbox.tsx`                              | Toggles                                                                 | `size`: default/sm                                                                                                  | `--publy-radius-small-control`, `bg-primary` (checked)                                                                            |
 | `tabs.tsx`                                                 | Tab list                                                                | `variant`: default/line                                                                                             | `bg-muted`, `border-border`; labels 14px/400 muted, active 500 foreground with a 2px foreground underline and 12px inline padding |
 | `table.tsx`                                                | Data grid primitives (`TableContainer`, etc.)                           | none                                                                                                                | `--publy-table-header`, `--publy-row-border`                                                                                      |
-| `skeleton.tsx`                                             | Loading placeholder                                                     | none (allows `rounded-full` for circular shimmer)                                                                   | surface-muted                                                                                                                     |
 | `tooltip.tsx`                                              | Hover/focus hint                                                        | none                                                                                                                | `bg-foreground`                                                                                                                   |
 | `drawer.tsx` / `confirm-dialog.tsx`                        | Dialog surfaces (drawer = side panel)                                   | none                                                                                                                | `--publy-drawer-width 460px`, `--publy-modal-radius`, `--publy-shadow-drawer`                                                     |
 | `state-view.tsx` / `state-surface.tsx`                     | Empty / error / loading primitives                                      | none                                                                                                                | tone colour via `--publy-foreground-muted`/`--publy-danger`/`--publy-primary`                                                     |
@@ -365,7 +364,7 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 
 ### Visual consistency
 
-The shared rule (tokens, one primitive per pattern, flat surfaces, named overrides) is defined once in radan-ui: [visual-consistency.md](https://github.com/radandevist/radan-ui/blob/main/docs/rules/visual-consistency.md). PublyApp applies it to its shared components: `skeleton.tsx`, `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-view.tsx`. A page-local copy of any of them is a finding.
+The shared rule (tokens, one primitive per pattern, flat surfaces, named overrides) is defined once in radan-ui: [visual-consistency.md](https://github.com/radandevist/radan-ui/blob/main/docs/rules/visual-consistency.md). PublyApp applies it to its shared components: `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-view.tsx`; loading placeholders compose radan-ui's bones (`Bone`, `BoneLine`, `BonePill`, `BoneText`, `BoneRegion`). A page-local copy of any of them is a finding.
 
 ### Empty / error / loading states
 
@@ -377,7 +376,7 @@ The shared rule (tokens, one primitive per pattern, flat surfaces, named overrid
 - Error views are **flat** (no card/ring/shadow). A 500 offers **Retry + Go to home**; retry must
   refetch client-side, never `window.location`. — source: `conventions.md`
 - A malformed/non-GUID id in a detail route renders the **404 not-found view**, not a distinct 400. — source: `conventions.md` (Not-found vs bad-request)
-- Loading uses `skeleton.tsx` (and `loading-spinner.tsx` inline). Never ad-hoc conditional rendering. — source: `AGENTS.md`
+- Loading uses radan-ui's bones (`Bone`, `BoneLine`, `BonePill`, `BoneText`, `BoneRegion`) and `loading-spinner.tsx` inline. Never ad-hoc conditional rendering. — source: `AGENTS.md`
 
 ### Dark mode
 

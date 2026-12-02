@@ -1,5 +1,5 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import type * as React from 'react';
-import { Skeleton } from '~/components/ui/skeleton';
 import { cn } from '~/lib/utils';
 
 // Stable placeholder identities for generated skeleton rows/lines — same
@@ -40,7 +40,7 @@ const FieldRowsSkeleton = ({
 			{...props}
 		>
 			{SKELETON_ROW_KEYS.slice(0, count).map((rowKey) => (
-				<Skeleton key={rowKey} className={rowClassName} />
+				<Bone key={rowKey} className={cn('rounded-large', rowClassName)} />
 			))}
 		</div>
 	);
@@ -68,6 +68,8 @@ const EntityHeaderSkeleton = ({
 	className,
 	...props
 }: EntityHeaderSkeletonProps) => {
+	const tile = <Bone className={cn('rounded-large', tileClassName)} />;
+
 	if (orientation === 'stacked') {
 		return (
 			<div
@@ -75,11 +77,11 @@ const EntityHeaderSkeleton = ({
 				className={cn('flex flex-col gap-3', className)}
 				{...props}
 			>
-				<Skeleton className={tileClassName} />
+				{tile}
 				{lines.map((lineClassName, lineIndex) => (
-					<Skeleton
+					<Bone
 						key={SKELETON_ROW_KEYS[lineIndex]}
-						className={lineClassName}
+						className={cn('rounded-large', lineClassName)}
 					/>
 				))}
 			</div>
@@ -92,12 +94,12 @@ const EntityHeaderSkeleton = ({
 			className={cn('flex items-center gap-4', className)}
 			{...props}
 		>
-			<Skeleton className={tileClassName} />
+			{tile}
 			<div className="min-w-0 flex-1 space-y-1.5">
 				{lines.map((lineClassName, lineIndex) => (
-					<Skeleton
+					<Bone
 						key={SKELETON_ROW_KEYS[lineIndex]}
-						className={lineClassName}
+						className={cn('rounded-large', lineClassName)}
 					/>
 				))}
 			</div>

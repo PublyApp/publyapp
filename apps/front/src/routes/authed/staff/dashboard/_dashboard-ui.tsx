@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { IconArrowRight, IconTrendingUp } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -9,7 +10,6 @@ import { Button } from '~/components/ui/button';
 import { CodeSelect } from '~/components/ui/code-select';
 import { SectionCard } from '~/components/ui/section-card';
 import { Segmented } from '~/components/ui/segmented';
-import { Skeleton } from '~/components/ui/skeleton';
 import { StatCard } from '~/components/ui/stat-card';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
@@ -210,8 +210,8 @@ export const DashboardCardQuery = <TData,>({
 		query={query}
 		LoadingSlot={
 			<div className="space-y-3 p-4" data-testid={`${testId}-skeleton`}>
-				<Skeleton className="h-4 w-2/5" />
-				<Skeleton className="h-24 w-full" />
+				<Bone className="rounded-large h-4 w-2/5" />
+				<Bone className="rounded-large h-24 w-full" />
 			</div>
 		}
 		ErrorSlot={
@@ -524,8 +524,8 @@ export const KpiCard = ({
 					testId={`${testId}-skeleton`}
 					label={label}
 					icon={icon}
-					value={<Skeleton className="h-7 w-20" />}
-					footer={<Skeleton className="h-4 w-28" />}
+					value={<Bone className="rounded-large h-7 w-20" />}
+					footer={<Bone className="rounded-large h-4 w-28" />}
 				/>
 			}
 			ErrorSlot={

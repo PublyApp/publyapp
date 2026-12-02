@@ -15,7 +15,7 @@ describe('FieldRowsSkeleton', () => {
 		const wrapper = container.firstElementChild as HTMLElement;
 		expect(wrapper.getAttribute('data-slot')).toBe('field-rows-skeleton');
 		expect(wrapper.className).toContain('space-y-4');
-		const rows = wrapper.querySelectorAll('[data-slot="skeleton"]');
+		const rows = wrapper.querySelectorAll('div.animate-pulse');
 		expect(rows).toHaveLength(5);
 		for (const row of rows) {
 			expect(row.className).toContain('h-9');
@@ -36,7 +36,7 @@ describe('FieldRowsSkeleton', () => {
 		const wrapper = container.firstElementChild as HTMLElement;
 		expect(wrapper.getAttribute('data-testid')).toBe('regional-loading');
 		expect(wrapper.className).toContain('pt-2');
-		for (const row of wrapper.querySelectorAll('[data-slot="skeleton"]')) {
+		for (const row of wrapper.querySelectorAll('div.animate-pulse')) {
 			expect(row.className).toContain('h-20');
 		}
 	});
@@ -60,7 +60,7 @@ describe('EntityHeaderSkeleton', () => {
 		expect(tile.className).toContain('rounded-[10px]');
 		expect(textBox.className).toContain('space-y-1.5');
 
-		const lines = textBox.querySelectorAll('[data-slot="skeleton"]');
+		const lines = textBox.querySelectorAll('div.animate-pulse');
 		expect(lines).toHaveLength(2);
 		expect(lines[0].className).toContain('w-40');
 		expect(lines[1].className).toContain('w-56');
@@ -79,7 +79,7 @@ describe('EntityHeaderSkeleton', () => {
 		expect(root.getAttribute('data-slot')).toBe('entity-header-skeleton');
 		expect(root.className).toContain('flex flex-col gap-3');
 
-		const children = root.querySelectorAll(':scope > [data-slot="skeleton"]');
+		const children = root.querySelectorAll(':scope > div.animate-pulse');
 		expect(children).toHaveLength(3);
 		expect(children[0].className).toContain('size-10');
 		expect(children[1].className).toContain('w-2/3');
