@@ -17,10 +17,10 @@ schedule it.
 
 Method: every candidate was checked against the production API code (`apps/api`, excluding specs,
 `Lib/Testing`, `Tests`, migrations and generated files: 676 files). Counts below are from that set on
-the `develop` commit `97bf6399`. "Tests" counts are from the spec/test files.
+the `develop` commit `97bf6399`, rounded: they size the effort, they are not exact. "Tests" counts are from the spec/test files.
 
-The codebase is already modern: file-scoped namespaces everywhere, `required` members (651),
-collection expressions, raw string literals, `[GeneratedRegex]` (16 files, `SYSLIB1045` enforced),
+The codebase is already modern: file-scoped namespaces everywhere, `required` members (about 650),
+collection expressions, raw string literals, `[GeneratedRegex]` (about 15 files, `SYSLIB1045` enforced),
 `Guid.CreateVersion7`, span-based file sniffing with `u8` literals, `System.Threading.Lock`
 in 2 files (2 `object` lock fields remain), EF 9 `UseSeeding`, EF 8 `SqlQuery<T>`, EF 10 block-lambda `ExecuteUpdate`,
 `JsonStringEnumConverter<T>`, `FrozenSet`, `TimeProvider` (3 files), `[LoggerMessage]` (1 file),
@@ -33,12 +33,12 @@ mostly on the request hot path (auth filters + EF) and in logging.
 |---|---|---|---|---|
 | 1 | DbContext pooling (`AddPooledDbContextFactory` + scoped tenant factory, the documented multi-tenant pattern) | EF docs benchmark: 701 → 350 µs and 50 → 4.6 KB allocated per context; one context per request and per job | M | no |
 | 2 | Compiled query + `AsNoTracking` for the per-request auth lookups (session, tenant account, tenant, permissions) | EF docs: 671 → 564 µs, 13 → 9 KB per query; 3–4 such queries run before every tenant handler | S | no |
-| 3 | `[LoggerMessage]` source-generated logging instead of `IsEnabled` + `LogX` | removes boxing and template parsing on 175 log calls; deletes 151 hand-written `IsEnabled` guards (~4 lines each) | M (split into ≤600-line PRs) | no |
+| 3 | `[LoggerMessage]` source-generated logging instead of `IsEnabled` + `LogX` | removes boxing and template parsing on 175 log calls; deletes about 150 hand-written `IsEnabled` guards (~4 lines each) | M (split into ≤600-line PRs) | no |
 | 4 | `Convert.ToHexStringLower` (.NET 9) on the rate-limit partition key | one string allocation less on **every** request (`Lib/RateLimiting/ApiRateLimitPartitionKeys.cs:84`) + 2 other sites | S | no |
 | 5 | `Base64Url` (.NET 9) in `CryptoUtils` encrypt/decrypt and Mastodon PKCE | drops 3 `Replace`/`TrimEnd`/padding allocations per call, ~15 lines | S | no |
 | 6 | `string.Join(sep, a, b)` via C# 13 `params ReadOnlySpan` instead of `string.Join(sep, new[] { a, b })` | 104 array allocations less (permission definitions), shorter lines | S, mechanical | no |
 | 7 | `RandomNumberGenerator.GetString` (.NET 8) for tokens | unbiased tokens (current `% 62` has a modulo bias) for sessions, invitations, resets; ~15 lines deleted | S | no |
-| 8 | `TimeProvider` + `FakeTimeProvider` everywhere time matters | deterministic tests for expiry, scheduling, backoff; 188 `.UtcNow` in 83 prod files, 335 in tests | L (module by module) | no |
+| 8 | `TimeProvider` + `FakeTimeProvider` everywhere time matters | deterministic tests for expiry, scheduling, backoff; 188 `.UtcNow` in 83 prod files, about 340 in tests | L (module by module) | no |
 
 Item 7 is a security fix more than a performance one; it is tiny and ranked by cost/benefit.
 None of the eight needs .NET 11; the migration itself is
@@ -53,9 +53,9 @@ C# 15 needs .NET 11; every other row runs on our C# 14 baseline.
 | `params` collections (`params ReadOnlySpan<T>`) | C# 13 / .NET 9 | no | 104 `string.Join(…, new[] { … })`, e.g. `Modules/Invitations/Permissions/InvitationPermissionsForTenant.cs:17` | no array alloc; shorter | S | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-13#params-collections |
 | `System.Threading.Lock` | C# 13 / .NET 9 | partly (2 files) | 2 `object` locks left: `Infrastructure/Jobs/JobQueueProcessor.cs:1373`, `Lib/RateLimiting/PostgresRateLimitCounterAdapter.cs:63` | faster uncontended lock; consistency | S | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-13#new-lock-object |
 | `field` keyword | C# 14 | no | ~30 required-navigation properties with a hand-written backing field, e.g. `Modules/Publishing/Entities/Publication.cs:17-25` | 1 field declaration less per property | M | medium: EF must still find the generated backing field; verify with a spec | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#the-field-keyword |
-| Collection expressions for empty lists | C# 12 | partly | 88 `new List<T>()`, e.g. `Modules/Publishing/Services/PublicationService.cs:552` and `:987`; `IDE0028`/`IDE0305` are `none` | readability only | S (flip the rules, code-fix) | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-12#collection-expressions |
+| Collection expressions for empty lists | C# 12 | partly | 88 `new List<T>()`, e.g. `Modules/Publishing/Services/PublicationService.cs:552`; `IDE0028`/`IDE0305` are `none` | readability only | S (flip the rules, code-fix) | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-12#collection-expressions |
 | Null-conditional assignment `a?.B = x` | C# 14 | no | none found | negligible | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#null-conditional-assignment |
-| Extension members (`extension(T) { }`) | C# 14 | no | 29 files of classic extension methods | none (same IL) | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#extension-members |
+| Extension members (`extension(T) { }`) | C# 14 | no | about 25 files of classic extension methods | none (same IL) | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#extension-members |
 | Union types | C# 15 / .NET 11 (GA) | — | hand-written result unions in services | available; adoption tracked in [#2325](https://github.com/PublyApp/publyapp/issues/2325) | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15#union-types |
 
 ## Runtime / BCL
@@ -102,7 +102,7 @@ C# 15 needs .NET 11; every other row runs on our C# 14 baseline.
 
 | Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
 |---|---|---|---|---|---|---|---|
-| `[LoggerMessage]` source generator | .NET 6 | 1 file | 175 `this._Logger.Log*` calls in 47 files, 151 manual `IsEnabled` guards in 81 files (needed today because `CA1873` is enforced), e.g. `Modules/Invitations/Services/InvitationRevokeService.cs:125-157`. Template: `Lib/RateLimiting/PostgresRateLimitCounterAdapter.cs:415-449` | "eliminates boxing, temporary allocations and copies"; checks `IsEnabled` itself, so the guards go | M | low. Generated method names may not start with `_`, so keep the existing nested `LoggerMessages` class pattern (non-private methods) to satisfy `IDE1006`. Logs still flow MEL → Serilog → sanitizer sink | https://learn.microsoft.com/dotnet/core/extensions/logging/source-generation |
+| `[LoggerMessage]` source generator | .NET 6 | 1 file | 175 `this._Logger.Log*` calls in 47 files, about 150 manual `IsEnabled` guards in about 80 files (needed today because `CA1873` is enforced), e.g. `Modules/Invitations/Services/InvitationRevokeService.cs:125-157`. Template: `Lib/RateLimiting/PostgresRateLimitCounterAdapter.cs:415-449` | "eliminates boxing, temporary allocations and copies"; checks `IsEnabled` itself, so the guards go | M | low. Generated method names may not start with `_`, so keep the existing nested `LoggerMessages` class pattern (non-private methods) to satisfy `IDE1006`. Logs still flow MEL → Serilog → sanitizer sink | https://learn.microsoft.com/dotnet/core/extensions/logging/source-generation |
 
 ## Source generators
 
@@ -115,7 +115,7 @@ binding generators are in "Not worth it".
 
 | Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
 |---|---|---|---|---|---|---|---|
-| `FakeTimeProvider` | .NET 8 | no | pairs with `TimeProvider`; 298 `DateTime.UtcNow` (335 `.UtcNow`) in tests | no sleeps, no clock races | with #8 | low | https://learn.microsoft.com/dotnet/api/microsoft.extensions.time.testing.faketimeprovider |
+| `FakeTimeProvider` | .NET 8 | no | pairs with `TimeProvider`; about 300 `DateTime.UtcNow` (about 340 `.UtcNow`) in tests | no sleeps, no clock races | with #8 | low | https://learn.microsoft.com/dotnet/api/microsoft.extensions.time.testing.faketimeprovider |
 | Microsoft.Testing.Platform runner (+ xUnit v3) | .NET 10 `dotnet test` MTP mode | no (xunit 2.9.2, VSTest) | 3,003 Fact/Theory methods | faster start, no VSTest host | M | medium (xUnit v3 migration) | https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro |
 
 ## Rejected — conflicts with a hard rule
