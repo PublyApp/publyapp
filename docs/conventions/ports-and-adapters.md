@@ -1,4 +1,4 @@
-<!-- Verbatim copy of radandevist/conventions rules/architecture/ports-and-adapters.md at 28e0fd8. Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
+<!-- Verbatim copy of radandevist/conventions rules/architecture/ports-and-adapters.md at f398965 (v0.1.1). Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
 
 # Ports and adapters
 
@@ -60,7 +60,7 @@ your code ──► Service                       (what the code calls; does the
   pick another role noun (`ILogWriter`). Why: the name says what an adapter must be, and a clash with a
   framework type causes wrong imports.
 - **Adapter: library (or API, or medium) + function + `Adapter`**: `WinstonLoggerAdapter`,
-  `JsonLoggerAdapter`, `MemoryLoggerAdapter`, `PostHogAnalyticsAdapter`, `ResendEmailAdapter`,
+  `StdoutJsonLoggerAdapter`, `MemoryLoggerAdapter`, `PostHogAnalyticsAdapter`, `ResendEmailAdapter`,
   `MastodonSocialAdapter`, `LocalDiskFileStorageAdapter`. Long is fine. Why: the name alone says what
   it wraps, which job, and that it is an adapter. Do not use `…Provider`, `…Sink`, `…Transport`,
   `…Client` or `…Store` for an adapter.
@@ -83,7 +83,7 @@ your code ──► Service                       (what the code calls; does the
     index.ts                           export const logger + adapter choice
     adapters/
       winston-logger-adapter.ts        class WinstonLoggerAdapter implements ILogger
-      json-logger-adapter.ts           class JsonLoggerAdapter implements ILogger
+      stdout-json-logger-adapter.ts    class StdoutJsonLoggerAdapter implements ILogger
       memory-logger-adapter.ts         class MemoryLoggerAdapter implements ILogger
   ```
 
