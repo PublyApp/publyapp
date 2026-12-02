@@ -203,10 +203,10 @@ Verified working (user menu, tenant picker, cross-tab, e2e). Not findable where 
 `AuthLayout` or the marketing header.
 
 - **RECOMMENDED:** one shared `useLanguageOptions()` hook and **two presenters** (the surfaces are different controls):
-  `LanguageSwitchButton` (today's `simple-layout.tsx:37-81`) mounted in `AuthLayout`, `MarketingHeader` next to its theme
-  toggle (`marketing-header.tsx:381`), `MarketingMobileNav` (`:134`) and `SimpleLayout`; plus the user-menu radio sub-menu
-  (`components/app-shell/user-menu.tsx:113-146`) on the same hook. Four button mounts + one sub-menu, one source of state, no
-  duplicated option list.
+  `LanguageSwitchButton` (today's `simple-layout.tsx:37-81`) takes an `isAuthenticated` prop and forwards it to
+  `useSwitchLocale`; mounted `false` in `AuthLayout`, `MarketingHeader` next to its theme toggle (`marketing-header.tsx:381`) and
+  `MarketingMobileNav` (`:134`), `true` in `SimpleLayout` (the signed-in tenant picker, `tenantId: null`); plus the user-menu radio
+  sub-menu (`components/app-shell/user-menu.tsx:113-146`) on the same hook. Four button mounts + one sub-menu, one source of state.
 - **Alternative:** add the control to auth pages only; leaves the marketing header without a control (visitors see the
   browser-negotiated language but cannot change it there) and keeps two copies of the button.
 
@@ -223,8 +223,9 @@ Verified working (user menu, tenant picker, cross-tab, e2e). Not findable where 
 - **RECOMMENDED:** add a nullable `users.language` (see Data model) and **one authenticated write path**: a
   session-authenticated `PUT /account/language` — no tenant header, no staff/tenant scope authorization, so it serves both
   spaces — writes the column; `useSwitchLocale` (`apps/front/src/lib/hooks/use-switch-locale.ts:10-43`) calls it, then writes
-  or clears the `publyapp-locale` cookie through the existing server function, then invalidates the current-user query and
-  the router.
+  or clears the `publyapp-locale` cookie through `setLocale` (`apps/front/src/server/i18n-locale.ts:68-76`), extended to accept
+  `null` and call `deleteCookie(LOCALE_COOKIE_KEY)` (today's validator rejects `null` and always `setCookie`s for 30 days), then
+  invalidates the current-user query and the router.
   The user-menu sub-menu and the tenant profile select both call that hook: no second write path, no divergent cookie/column
   state. The login server action mirrors only a stored value into the cookie: stored non-null wins over a stale cookie;
   stored null writes nothing, so an auth-page cookie stays and a browser with no cookie keeps negotiating
@@ -346,7 +347,7 @@ extends.
 
 Extract `useLanguageOptions()` + `LanguageSwitchButton` into `apps/front/src/components/i18n/language-switch.tsx`; mount the
 button in `AuthLayout` and next to the theme toggle in `MarketingHeader` (`marketing-header.tsx:381`) and
-`MarketingMobileNav` (`:134`); keep `SimpleLayout` on it; refactor the user-menu radio sub-menu onto the same hook
+`MarketingMobileNav` (`:134`); keep `SimpleLayout` on it (`isAuthenticated: true`); refactor the user-menu radio sub-menu onto the same hook
 (`components/app-shell/user-menu.tsx:113-146`). Add `negotiateLanguage(acceptLanguage)` next to `SUPPORTED_LANGUAGES` in
 shared-ts (no new dependency; parse the q-values of `fr-CA,fr;q=0.9,en;q=0.8`). Server: `loadI18nForRequest` tries cookie →
 `getRequestHeader('accept-language')` → `'en'` (`server/i18n-locale.ts:48-56`). The same negotiation must feed the injected
@@ -357,8 +358,9 @@ visit with no cookie the body is French while `<title>`, description and `og:loc
 No cookie is written on this path.
 
 Tests: `negotiate.test.ts` (region tag, q-values, `*`, malformed header, unknown language); `language-switch.test.tsx` (both
-presenters render both labels, call the same switch, disable while switching); `marketing-header.test.tsx` /
-`marketing-mobile-nav.test.tsx` (control present and flips); layout tests updated (`simple-layout.test.tsx:23-40`); e2e
+presenters render both labels, call the same switch, disable while switching; an anonymous auth-page mount sends no PUT, a
+signed-in tenant-picker mount sends it); `marketing-header.test.tsx` / `marketing-mobile-nav.test.tsx` (control present and
+flips); layout tests updated (`auth-layout.test.tsx`, `simple-layout.test.tsx:23-40`); e2e
 additions to `apps/front/e2e/locale-switch.spec.ts`: login page has the control and flips to FR, the marketing header has it,
 and a fresh context with `Accept-Language: fr-FR` renders `/login` in French with no cookie; that fresh context also asserts
 the French `<title>` and `og:locale` in `apps/front/e2e/seo.spec.ts` (which already pins the English tags). ~220 non-test
@@ -381,19 +383,21 @@ builder of that record — and through the two handler mappers that build the wi
 and the PATCH service deliberately do **not** gain it, so no field is accepted and ignored.
 
 `useSwitchLocale` (`lib/hooks/use-switch-locale.ts:10-43`) becomes the single write path with two optional arguments,
-`tenantId: string | null` and `isAuthenticated: boolean` (the user menu and tenant profile pass `true`, auth-page and
-marketing presenters pass `false`): when authenticated it patches `PUT /account/language`, then writes the locale cookie
-through the existing server function, then invalidates the current-user query and `router.invalidate()`, and invalidates
-the account-profile query only when `tenantId` is non-null (`invalidateAccountProfileQuery(queryClient, tenantId)` takes a
-required `string`, `lib/query/tenant-account-profile.ts:180`; callers outside the tenant scope pass `null`, the same
-boundary `useResolvedWorkspaceTenantId` documents for the tenant-only picker query,
-`lib/query/tenants-for-picker.ts:77-99`). `router.invalidate()` alone does not refetch an observed react-query entry. The
+`tenantId: string | null` and `isAuthenticated: boolean` (the user menu and tenant profile pass `true`; the shared
+`LanguageSwitchButton` forwards its own `isAuthenticated` prop — `false` on auth/marketing, `true` with `tenantId: null` on
+`SimpleLayout`): when authenticated it patches `PUT /account/language`, then writes or clears the locale cookie through the
+extended `setLocale` (`switchLocale`/`SetLocaleFn` accept `SupportedLanguage | null`), then invalidates the current-user query
+and `router.invalidate()`, and invalidates the account-profile query only when `tenantId` is non-null
+(`invalidateAccountProfileQuery(queryClient, tenantId)` takes a required `string`, `lib/query/tenant-account-profile.ts:180`;
+callers outside the tenant scope pass `null`, the same boundary `useResolvedWorkspaceTenantId` documents for the tenant-only
+picker query, `lib/query/tenants-for-picker.ts:77-99`). `router.invalidate()` alone does not refetch an observed react-query entry. The
 user-menu sub-menu (shared by the staff and tenant shells) passes no `tenantId`; the standalone language select on the
 tenant profile page (`routes/authed/tenant/account/profile.tsx`, outside the identity form) passes its resolved `tenantId`.
 Both call it. That select binds to the stored `profile.language` from `useAccountProfileQuery` (`:75`), not to
 `i18n.resolvedLanguage` (today's read-only display, `:82-84`), and offers an explicit "Automatic (browser)" option for
-`null` (new `account:language-auto` key in both bundles). Choosing "Automatic" writes `null` and deletes the locale cookie,
-so the browser negotiates again.
+`null` (new `account:language-auto` key in both bundles). Choosing "Automatic" writes `null`, deletes the locale cookie and
+broadcasts `{ locale: null }`; `parseLocaleSyncMessage` distinguishes that valid clear from an invalid payload, so other tabs
+re-resolve and the browser negotiates again.
 The login server action mirrors only a stored value into the locale cookie: stored non-null overwrites the cookie; stored
 null writes nothing, so an auth-page cookie stays and a browser with no cookie keeps negotiating `Accept-Language`
 (`session-actions.ts:74-113`). On boot, once the current-user query resolves, a stored value that differs from the cookie is
@@ -406,7 +410,8 @@ Tests: migration expand/contract gate (`just ci-migration-expand-contract`); end
 unauthenticated, and a staff session setting its language (the tenant-scoped profile route is not used); the rate-limit
 coverage spec for the new session-only group (`EndpointRateLimitAssignments.Spec.cs`); profile GET carries `language`;
 `PasswordLogin` and `GetUserAuthData` specs asserting the field; front vitest for the standalone select bound to the
-invalidated profile query (a stale value is replaced after the PUT, and `null` shows the automatic option); hook tests for the
+invalidated profile query (a stale value is replaced after the PUT, `null` shows the automatic option, and `publyapp-locale`
+is absent afterwards); hook tests for the
 staff space (switch updates cookie and current-user query, never calls `invalidateAccountProfileQuery`) and an anonymous
 auth-page switch (no PUT, cookie only); e2e: choose FR in
 the user menu in one context, then log in from a **fresh context with no cookie** → `<html lang="fr">` (the new-browser case
