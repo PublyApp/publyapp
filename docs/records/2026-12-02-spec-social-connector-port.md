@@ -52,14 +52,12 @@ taking the publisher port.
 
 ### 1.2 The same need, four shapes
 
-Bluesky connect lives in the read service `SocialAccountService` (find, attachments,
-visibility) which injects `IBlueskyClient` directly (`:177`); Mastodon connect is the 638-line
-`MastodonOAuthService`, which owns the network calls, `oauth_state`, the per-tenant quota and
-its reservation race, the encryption, the upsert and the mismatch rule; Discord connect is
-`DiscordWebhookConnectService` beside `DiscordWebhookClient`, with a third class publishing
-and a fourth opening the session; and session open is a fourth shape, where the port
-implementation reads the database and decrypts the credential itself, the Bluesky one also
-writing the account status.
+Bluesky connect lives in the read service `SocialAccountService` (find, attachments, visibility),
+which injects `IBlueskyClient` (`:177`); Mastodon connect is the 638-line `MastodonOAuthService`,
+owning network calls, `oauth_state`, the per-tenant quota and its reservation race, encryption, upsert and
+mismatch rule; Discord connect is `DiscordWebhookConnectService` beside `DiscordWebhookClient`, plus
+a third class publishing and a fourth opening the session; session open is a fourth shape whose port
+reads the database and decrypts the credential itself, the Bluesky one also writing the status.
 
 ### 1.3 What this violates
 
@@ -79,16 +77,15 @@ writing the account status.
    their per-network unions (`MastodonResult<T>`, `BlueskySessionResult`, `DiscordVerifyResult`,
    `StartMastodonConnectResult`, …) make every caller switch on a network-specific type.
 5. **A class that cannot exist in production.** `UnimplementedSocialSessionAdapter`
-   (`Infrastructure/Jobs/UnimplementedSocialSessionAdapter.cs:12`) is `TryAddScoped` *after* the real
+   (`apps/api/Infrastructure/Jobs/UnimplementedSocialSessionAdapter.cs:12`) is `TryAddScoped` *after* the real
    adapter (`JobsServiceRegistration.cs:112`), so it is unreachable in every real role; only its own
    spec (`UnimplementedSocialSessionAdapter.Spec.cs:27`) resolves it.
 6. **No connect fake for e2e.** `PUBLISHING_FAKE_PROVIDER` swaps `ISocialPublisher` and the Bluesky
    session (`ServiceRegistration.cs:345-353`), but no connector: e2e can only connect through real
    clients.
 
-The guide's "Moving to the rule" section
-([`docs/guides/ports-and-adapters.md`](../guides/ports-and-adapters.md)) says nothing is pending;
-true for publishing only, its social row covering publish alone (updated in PR 10).
+The guide's "Moving to the rule" section ([`docs/guides/ports-and-adapters.md`](../guides/ports-and-adapters.md))
+says nothing is pending; true for publishing only, its social row covering publish alone (updated in PR 10).
 
 ---
 
@@ -130,7 +127,7 @@ public interface ISocialOAuthConnector {
 // ClientSecret is a secret; ToString/_PrintMembers render it [REDACTED].
 public sealed record OAuthClientRegistration(string ClientId, string ClientSecret);
 public sealed record OAuthBeginRequest(
-	SocialProvider Provider, string Host, string RedirectUri, string Scopes,
+	SocialProvider Provider, string Host, string RedirectUri, string Scopes, string State,
 	OAuthClientRegistration? KnownClient);
 public abstract record OAuthBeginResult {
 	// NewClient is null when KnownClient was reused; CodeVerifier is null when the instance
@@ -192,9 +189,9 @@ record in the port surface that carries a secret overrides `ToString`/`_PrintMem
 `OAuthBeginResult.Ready.CodeVerifier`, `OAuthCompleteResult.Connected.AccessToken` and
 `RevokeRequest.AccessToken`. A record that only nests a secret-bearing record
 (`OAuthBeginRequest.KnownClient`, `OAuthCompleteRequest.Client`, `RevokeRequest.Client`,
-`ConnectResult.Connected.Credential`) is safe through the nested `ToString`; the spec pins both the
-nested and the composing rendering. `SocialSessionSecretRedaction.Spec.cs:13-66` grows one test per
-record in PR 1. These records are never serialised, never logged, never stored in cleartext.
+`ConnectResult.Connected.Credential`) is safe through the nested `ToString`; the spec pins both
+renderings and one redaction test per record (`SocialSessionSecretRedaction.Spec.cs:13-66`, PR 1);
+these records are never serialised, never logged, never stored in cleartext.
 
 For Mastodon and Discord the session method makes no HTTP call: it unprotects the stored blob
 with its network helper (`MastodonCredentials.Unprotect`, `DiscordWebhookCredentials.Unprotect`,
@@ -270,10 +267,11 @@ adds the route branch and `OpenForRouteAsync`.
 The job keeps its own guarded flip as an idempotent safety net. Because the service never
 switches on the provider, a new network adds an adapter without editing it.
 
-**`SocialAccountLimitsService`** (`Modules/SocialAccounts/Services/`). One method,
-`RefreshAsync`, used by `MastodonInstanceLimitsRefreshHandler`; it keeps the `(provider, host)`
-grouping, the "keep last known limits" rule and the save-per-server loop. Same dependencies as
-the connection service, no service-to-service call.
+**`SocialAccountLimitsService`** (`Modules/SocialAccounts/Services/`, `[Service(ServiceLifetime.Scoped)]`
+with `ISocialAccountLimitsService`). `Task<LimitsRefreshResult> RefreshAsync(CancellationToken)`, where
+`LimitsRefreshResult(int Refreshed, int Unchanged, int Failed)`, keeps the `(provider, host)` grouping, the
+"keep last known limits" rule and the save-per-server loop, so `MastodonInstanceLimitsRefreshHandler` keeps
+its counters, log line and `failed == targets.Count` → `JobOutcome.Retry`; no service-to-service call.
 
 **`SocialAdapterRegistry`** growth. One accessor per port, built once at startup:
 
@@ -322,20 +320,20 @@ are called by the service, the parsers are shared helpers.
   `IEnumerable<>`, `IReadOnlyList<>`, `ICollection<>`, `IList<>`, …): only `SocialAdapterRegistry`
   and `SocialAdapterServiceCollectionExtensions` may take them; the new services take
   `ISocialAdapterRegistry`, never a port.
-- `Lib/DI/ServiceAttributeRegistration.Spec.cs` gains the new `[Service]` classes.
+- `Lib/DI/ServiceAttributeRegistration.Spec.cs` gains the new `[Service]` classes
+  (`ISocialAccountConnectionService`, `ISocialAccountLimitsService`, `ISocialSessionService`).
 
 ### 2.5 Tests and e2e fakes
 
 - Unit specs replace the bespoke client fakes (`FakeMastodonClient`, `FakeBlueskyClient`,
   `FakeDiscordWebhookServer`) with one **memory adapter per port**: a fake connector records the
-  request and returns a scripted `ConnectResult`, a fake session provider a scripted
-  `SocialSessionResult`; assertions move to what the port received, never to an HTTP handler spy.
+  request and returns a scripted `ConnectResult`, a fake session provider a scripted `SocialSessionResult`;
+  assertions move to what the port received, never to an HTTP handler spy.
 - E2E: keep the single `PUBLISHING_FAKE_PROVIDER` switch, but the fakes become one per network
-  implementing every port it serves: `FakeBlueskySocialAdapter`, `FakeMastodonSocialAdapter`,
-  `FakeDiscordSocialAdapter`. This removes the split where `FakeBlueskyPublishAdapter` also claims
-  Discord (`Modules/Publishing/Providers/Fakes/FakeBlueskyPublishAdapter.cs:33-35`); connect,
-  publish and session then run through the same registry, so an e2e connect is service → registry
-  → fake with no real network.
+  implementing every port it serves (`FakeBlueskySocialAdapter`, `FakeMastodonSocialAdapter`,
+  `FakeDiscordSocialAdapter`). This removes the split where `FakeBlueskyPublishAdapter` also claims
+  Discord (`Modules/Publishing/Providers/Fakes/FakeBlueskyPublishAdapter.cs:33-35`); connect, publish
+  and session then run through the same registry, so an e2e connect is service → registry → fake.
 
 ### 2.6 Aggregated accounts (Zernio spec)
 
@@ -344,11 +342,10 @@ onto `ISocialPublisher` / `SocialAdapterRegistry`. Its account-side constraints:
 
 1. **Import is neither a connector nor a connection-service method.** An aggregated account is
    created by "save the organisation key" (`IAggregatorAdapter.CheckKeyAsync`, shipped) and "import
-   these accounts" (`ListAccountsAsync`, slice 2/3). The adapter talks to Zernio, not Facebook, so
+   these accounts" (`ListAccountsAsync`, slice 2/3); the adapter talks to Zernio, not Facebook, so
    import lives in the Aggregators module (where the Zernio spec puts it): `AggregatorImportService`
-   or `AggregatorConnectionService.ImportAsync`, reaching the key through an `IAggregatorKeyStore`
-   port. `SocialAccountConnectionService` keeps native credentials only; no service-to-service
-   dependency, no duplicated key decryption.
+   or `AggregatorConnectionService.ImportAsync` behind `IAggregatorKeyStore`, no duplicated key
+   decryption; `SocialAccountConnectionService` keeps native credentials only.
 2. **`ISocialConnector` stays native** — a credential for the platform's own API; a re-import or re-sync from Zernio is the aggregator service's job.
 3. **The session branch is explicit and comes first** (§2.2): `Aggregator` returns the identity-only
    `SocialSession` from the retained `aggregator_account_id`, without a connector or native adapter,
@@ -407,10 +404,9 @@ Add the service as a pass-through over the existing `ISocialSessionProvider`;
 
 **Proof:** `BlueskySessionAdapter.Spec.cs:35,53,80,113,124`, `MastodonOAuthService.Spec.cs:720,736`
 and `RoutingSocialSessionAdapter.Spec.cs:30` pass unchanged. `PublishPublicationJobHandler.Spec.cs`
-does **not**: the job is constructed with `ISocialSessionProvider` (`:129-145`) and the scripted
-`FakeSocialSessionProvider` (`:2240-2256`) implements that port, so `_NewHandler` takes
-`ISocialSessionService` and the fake becomes `FakeSocialSessionService` with an `OpenAsync` returning
-the same scripted result; assertions stay identical, only the injected type and the fake change.
+does **not**: its job is constructed with `ISocialSessionProvider` (`:129-145`) and the scripted
+`FakeSocialSessionProvider` (`:2240-2256`) becomes `FakeSocialSessionService`; `_NewHandler` takes
+`ISocialSessionService`, assertions identical.
 
 ### PR 3 — Session purity and registry routing (≈240 lines)
 
@@ -427,9 +423,8 @@ assertions (opened values, refused→`NeedsReconnect`, unusable credential, miss
 transient→no flip) plus a disconnect-racing-a-refusal case pinning `Revoked` is not flipped;
 `MastodonOAuthService.Spec.cs:720,736` keep the token/host/handle and unreadable-credential cases;
 `RoutingSocialSessionAdapter.Spec.cs:30` becomes a registry case (null `Session` → the same
-`AccountFailure`, enum 99 included); `PublishPublicationJobHandler.Spec` keeps its
-`FakeSocialSessionService` but goes through the service; `Lib/DI/ServiceAttributeRegistration.Spec.cs:135,177`
-lists the new service.
+`AccountFailure`, enum 99 included); `PublishPublicationJobHandler.Spec` keeps its `FakeSocialSessionService`
+through the service; `Lib/DI/ServiceAttributeRegistration.Spec.cs:135,177` lists the new service.
 
 ### PR 4 — Bluesky connect/reconnect through the connection service (≈190 lines)
 
@@ -463,15 +458,17 @@ and `DiscordWebhookUrl.Spec` pass unchanged; the secret-leak spec covers the abs
 
 ### PR 6 — Mastodon/Pixelfed OAuth begin (≈300 lines)
 
-**One owner for each step.** `SocialAccountConnectionService.BeginMastodonAsync` owns the
-reservation/quota (`_ReserveAsync`), the state insert and the store of the returned `NewClient`; the
-adapter's `BeginAsync` owns `RegisterAppAsync`, the PKCE probe and the authorize URL. The service
-hands the adapter the known registration, receives `NewClient` (null when reused) and stores it
-encrypted. It never calls `IMastodonClient`. Delete `MastodonOAuthService.StartAsync` and move
+**One owner for each step.** `SocialAccountConnectionService.BeginMastodonAsync` mints the `oauth_state`
+before calling the adapter, inserts it only when `BeginAsync` returns `Ready`, owns the reservation/quota
+(`_ReserveAsync`) and stores the returned `NewClient`; the adapter's `BeginAsync` is the only URL builder,
+receives the state in `OAuthBeginRequest` and owns `RegisterAppAsync` and the PKCE probe. The service hands
+it the known registration, never calls `IMastodonClient`, and deletes the reservation on every non-`Ready`
+outcome (refused, unreachable, cancelled), as `MastodonOAuthService.cs:500-507` does in its `finally`.
+Delete `MastodonOAuthService.StartAsync` and move
 `StartMastodonConnectResult` (`MastodonOAuthService.cs:20-34`) into `SocialAccountConnectionService.cs`.
 
 `StartAsync` is 88 lines (`:121-208`); split it into named private steps (`_ResolveHost`,
-`_EnsureReconnectTarget`, `_ResolveClientRegistration`, `_MintStateAsync`, `_BuildAuthorizeUrl`) so
+`_EnsureReconnectTarget`, `_ResolveClientRegistration`, `_MintStateAsync`, `_CallBeginAsync`) so
 every function added or modified stays at cognitive complexity ≤ 15 (`AGENTS.md`, quality gate; the
 cap applies to the PR's new bodies, not only to the old method).
 
@@ -487,7 +484,9 @@ to `SocialAccountConnectionService`, so the guide names the new owner.
 **One owner for each step.** `CompleteMastodonAsync` owns the state consume, the reconnect-mismatch
 rule, the account store and the `CapabilityOverrides` write; the adapter's `CompleteAsync` does the
 exchange + credentials verify + limits read and returns them in `OAuthCompleteResult.Connected`. The
-service does not read limits itself. Delete `MastodonOAuthService.CompleteAsync` and move
+service does not read limits itself. `_FindReconnectMismatchAsync` first revokes the wrong account's
+token best effort (`registry.Revoker(provider)?.RevokeAsync(...)`, today `MastodonOAuthService.cs:352`),
+then returns `AccountMismatch`. Delete `MastodonOAuthService.CompleteAsync` and move
 `CompleteMastodonConnectResult` (`MastodonOAuthService.cs:36-60`) into `SocialAccountConnectionService.cs`.
 
 `CompleteAsync` is 78 lines (`:210-287`); split it into named private steps (`_ConsumeStateAsync`,
@@ -510,16 +509,17 @@ service**: a 5 s linked CTS plus swallowing the timeout/`HttpRequestException`, 
 `RevokeBestEffortAsync` does today (`:402-416`). The adapter's `RevokeAsync` does no timeout of its
 own. Delete `MastodonOAuthService.PrepareRevocationAsync` and `RevokeBestEffortAsync`.
 
-**Proof:** `SocialAccountService.Spec.cs:151,176`, `SocialAccountDisconnectProof.Spec.cs:35`,
+**Proof:** `SocialAccountDisconnectProof.Spec.cs:35` and
 `SocialAccountPublicationLifecycle.Spec.cs:88` keep every assertion (revoke then reject reconnect,
-tenant isolation, every non-terminal row paused). `docs/guides/social-accounts.md:106` now names the
-capture→erase→revoke order; PR 8 adds the new service name before PR 10 deletes the named class.
+every non-terminal row paused). The two `SocialAccountService.Spec.cs:151,176` disconnect tests move to
+`SocialAccountConnectionService.Spec` with identical assertions (revoked + erased, tenant isolation),
+and the two `MastodonOAuthService.Spec.cs:691,707` tests move there **rewritten** against
+`DisconnectAsync` with the same two facts: (a) the revoke still carries the host/client secret/token
+after the local erase (captured first), and (b) a dead instance never fails the disconnect; the literal
+"erases FIRST, prepared revoke still works" flow (`:696-703`) becomes "captures, erases, then revokes".
+`docs/guides/social-accounts.md:106` names the order and the new service name.
 `Data/DbContext/RequireTenantScope.Spec.cs:62-68` removes `DisconnectForTenantAsync` and adds
-`SocialAccountConnectionService.DisconnectAsync`. `MastodonOAuthService.Spec.cs:691-703,707-718` are
-**rewritten** against `DisconnectAsync` with the same two facts: (a) the revoke still carries the
-host/client secret/token after the local erase (the material was captured first), and (b) a dead
-instance never fails the disconnect; the literal "erases FIRST, prepared revoke still works" flow
-(`:696-703`) becomes "captures, erases, then revokes", assertion set unchanged.
+`SocialAccountConnectionService.DisconnectAsync`.
 
 ### PR 9 — Daily limits refresh through a service (≈120 lines)
 
@@ -528,25 +528,30 @@ instead of `IMastodonClient`.
 
 **Proof:** `MastodonInstanceLimitsRefreshHandler.Spec.cs:127,151,173,198,216,236,252,266` keep every
 assertion (one request per server, keep last known, live accounts only, per-network identity, one
-server failing, all failing, idempotent re-run).
+server failing, all failing, idempotent re-run); `_Handler` and `RecordingClient` (`:17-58,110`) are replaced
+by a fake `ISocialAccountLimitsService` with the same scripted per-host outcomes.
 
 ### PR 10 — Delete the transitional surfaces, consolidate fakes, update the guide (≈180 lines)
 
 Each remaining deletion happens here, once, in the PR that removes its last use: `MastodonOAuthService`
-(the class, after PR 6/7/8 removed its members), `IMastodonClient`, `IBlueskyClient`,
+(the class, after PR 6/7/8 removed its members), the `IMastodonClient`/`IBlueskyClient` interfaces only, and
 `UnimplementedSocialSessionAdapter` (`apps/api/Infrastructure/Jobs/UnimplementedSocialSessionAdapter.cs`,
-its spec and the worker `TryAddScoped` fallback at `JobsServiceRegistration.cs:112`). The session
-adapters and `RoutingSocialSessionAdapter` died in PR 3; `DiscordWebhookClient` and
+its spec and the worker `TryAddScoped` fallback at `JobsServiceRegistration.cs:112`). The client records
+stay: `MastodonResult<T>`, `MastodonApp`, `MastodonAccountInfo`, `MastodonInstanceLimits` +
+`ToCapabilityOverrides` move beside `MastodonSocialAdapter`, while `BlueskyCredentials`, `BlueskyIdentity`
+and `BlueskySessionResult` move beside `BlueskySocialAdapter`. The session adapters and
+`RoutingSocialSessionAdapter` died in PR 3; `DiscordWebhookClient` and
 `DiscordWebhookConnectService` in PR 5 — not listed again. Replace the e2e fakes with one per network
 implementing every port, and update the "Social networks (API)" row of
 [`docs/guides/ports-and-adapters.md`](../guides/ports-and-adapters.md) to say connecting follows the rule.
 
 **Proof:** the whole `Modules/SocialAccounts` and `Modules/Publishing` spec suites, the existing e2e
 publish suite, and these explicit changes: **before** deleting the placeholder, add to
-`AppRoleComposition.Spec` (worker test, `:110-140`) an assertion that `ISocialSessionService` and
+`AppRoleComposition.Spec` (worker test, `:110-140`) one assertion that `ISocialSessionService` and
 `PublishPublicationJobHandler` resolve in the worker graph and that the resolved service is not the
-placeholder; then delete `UnimplementedSocialSessionAdapter.Spec.cs` (its two assertions move there — it
-is the only test proving a worker session provider resolves). No other assertion changes.
+placeholder; then delete `UnimplementedSocialSessionAdapter.Spec.cs`, whose throw-loudly test has no
+meaning without the placeholder and is replaced by that not-the-placeholder assertion. No other
+assertion changes.
 
 ### PR 11 — Aggregated route (later, with Zernio slice 2/3; not part of this migration)
 
