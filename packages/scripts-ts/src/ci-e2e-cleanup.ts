@@ -45,6 +45,9 @@ import process from 'node:process';
 export const LAST_TAGGED_VERSION_400_MESSAGE =
 	'You cannot delete the last tagged version of a package';
 
+const EXCESSIVE_DOWNLOADS_400_MESSAGE =
+	'Publicly visible package versions with more than 5000 downloads cannot be deleted';
+
 export const E2E_PACKAGES = [
 	'publyapp-e2e-migrate',
 	'publyapp-e2e-api',
@@ -111,6 +114,15 @@ export const execFileGhApi: GhApiRunner = (args) => {
 export const isLastTaggedVersionRejection = (result: GhApiResult): boolean =>
 	result.status !== 0 &&
 	result.stderr.includes(LAST_TAGGED_VERSION_400_MESSAGE);
+
+/**
+ * True only for GitHub's "public version with more than 5000 downloads" refusal
+ * (#2538). Such a version can never be deleted, so it is kept with a warning;
+ * any other failure still fails the job.
+ */
+export const isExcessiveDownloadsRejection = (result: GhApiResult): boolean =>
+	result.status !== 0 &&
+	result.stderr.includes(EXCESSIVE_DOWNLOADS_400_MESSAGE);
 
 /**
  * Strictly parses the paginated versions listing into ContainerVersion[]
@@ -398,6 +410,16 @@ const pruneExpired = (
 			'DELETE',
 			`${versionsPath}/versions/${version.id}`,
 		]);
+
+		if (isExcessiveDownloadsRejection(response)) {
+			messages.push({
+				level: 'warning',
+				text: `Kept ${name} version ${version.id} (${version.tags.join(', ')}): ${EXCESSIVE_DOWNLOADS_400_MESSAGE}.`,
+			});
+
+			continue;
+		}
+
 		const removed =
 			response.status === 0 ||
 			(isLastTaggedVersionRejection(response) &&

@@ -12,7 +12,7 @@ import {
 	decidePrune,
 	decideVersionDeletion,
 	E2E_PACKAGES,
-	execFileGhApi,
+	isExcessiveDownloadsRejection,
 	isLastTaggedVersionRejection,
 	LAST_TAGGED_VERSION_400_MESSAGE,
 	parseVersionJson,
@@ -39,7 +39,8 @@ const RUN_TAG = '999-1';
 const PKG = 'publyapp-e2e-front';
 const BASE = `/orgs/${ORG}/packages/container/${PKG}`;
 
-const rawVersion = (id: string | number, tags: string[]) => ({
+// Tags arrive untrusted from the API; the parser test feeds non-strings on purpose.
+const rawVersion = (id: string | number, tags: (string | number)[]) => ({
 	id,
 	metadata: { container: { tags } },
 });
@@ -60,6 +61,13 @@ const lastTaggedRejection = (): GhApiResult =>
 	httpFail(
 		400,
 		`gh: HTTP 400: ${LAST_TAGGED_VERSION_400_MESSAGE}. You must delete the package instead.`,
+	);
+
+// Exact stderr wording from #2538: a public package version past 5000 downloads.
+const excessiveDownloadsRejection = (): GhApiResult =>
+	httpFail(
+		400,
+		'gh: Publicly visible package versions with more than 5000 downloads cannot be deleted. (HTTP 400)',
 	);
 
 type Call = { args: string[] };
@@ -745,6 +753,86 @@ test('isLastTaggedVersionRejection matches ONLY the exact documented refusal', (
 	);
 	assert.equal(isLastTaggedVersionRejection(ok([rawVersion('42', [])])), false);
 	assert.equal(isLastTaggedVersionRejection(httpFail(404, 'Not Found')), false);
+});
+
+// ---------------------------------------------------------------------------
+// #2538: public version past 5000 downloads → kept with a warning
+// ---------------------------------------------------------------------------
+
+/** One expired scratch version, and nothing tagged with this run's tag. */
+const pruneOnlyRoutes = (deleteRespond: () => GhApiResult): Route[] => [
+	ownerRoute('Organization'),
+	{
+		pattern: new RegExp(`^${BASE}/versions\\?per_page=100$`),
+		respond: () =>
+			ok([
+				{
+					id: '1606281984',
+					created_at: new Date(
+						Date.now() - 8 * 24 * 60 * 60 * 1000,
+					).toISOString(),
+					metadata: { container: { tags: ['777-1'] } },
+				},
+			]),
+	},
+	{
+		method: 'DELETE',
+		pattern: new RegExp(`^${BASE}/versions/1606281984$`),
+		respond: deleteRespond,
+	},
+];
+
+test('isExcessiveDownloadsRejection matches ONLY the exact documented refusal', () => {
+	assert.equal(
+		isExcessiveDownloadsRejection(excessiveDownloadsRejection()),
+		true,
+	);
+	assert.equal(isExcessiveDownloadsRejection(lastTaggedRejection()), false);
+	assert.equal(
+		isExcessiveDownloadsRejection(httpFail(403, 'Resource not accessible')),
+		false,
+	);
+	assert.equal(isExcessiveDownloadsRejection(ok()), false);
+});
+
+test('a public version past 5000 downloads is KEPT with a warning, not a failure (#2538)', () => {
+	const { ghApi, calls } = makeGhApi(
+		pruneOnlyRoutes(excessiveDownloadsRejection),
+	);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, false, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'error'), []);
+	const warnings = textsAtLevel(outcome, 'warning').join('\n');
+
+	assert.match(warnings, /Kept publyapp-e2e-front version 1606281984/);
+	assert.match(warnings, /more than 5000 downloads cannot be deleted/);
+	// No package-delete fallback: the refusal is not the last-tagged 400.
+	assert.deepEqual(deleteCalls(calls), [`${BASE}/versions/1606281984`]);
+});
+
+test('any other expired-version delete failure still fails the job (#2538)', () => {
+	const { ghApi, calls } = makeGhApi(
+		pruneOnlyRoutes(() => httpFail(500, 'gh: HTTP 500: oh no')),
+	);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, true);
+	assert.deepEqual(textsAtLevel(outcome, 'warning'), []);
+	assert.match(textsAtLevel(outcome, 'error').join('\n'), /HTTP 500/);
+	assert.deepEqual(deleteCalls(calls), [`${BASE}/versions/1606281984`]);
 });
 
 test('parseVersionsJson accepts the documented shapes and rejects everything else', () => {
