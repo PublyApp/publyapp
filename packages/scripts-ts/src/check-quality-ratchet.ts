@@ -428,16 +428,103 @@ const touchedLines = (t: Touch): number[] => {
 
 /** Functions of one file whose own body holds a touched line. */
 const touchedFunctions = (fns: CoderotFunction[], touches: Touch[]) => {
-	const lines = touches.flatMap(touchedLines);
-	return new Set(lines.map((line) => ownerOf(fns, line)).filter(Boolean));
+	const owners = new Set<CoderotFunction>();
+	for (const line of touches.flatMap(touchedLines)) {
+		const owner = ownerOf(fns, line);
+		if (owner) {
+			owners.add(owner);
+		}
+	}
+	return owners;
 };
+
+/** Base-tree snapshot, loaded at most once and only when a touched function is above the cap. */
+export type BaseLoader = () => CoderotSnapshot;
+
+const EMPTY_BASE: CoderotSnapshot = { files: [], blobs: {} };
+
+/** Identity of a function in one file: its name plus its occurrence, the tie-break for same-name overloads. */
+export const functionKey = (
+	fns: CoderotFunction[],
+	fn: CoderotFunction,
+): string =>
+	fn.name +
+	'#' +
+	fns.filter((other) => other.name === fn.name && other.start < fn.start)
+		.length;
+
+/** Cognitive complexity of each function of one base file, keyed like `functionKey`. */
+export const baseFunctions = (
+	snap: CoderotSnapshot,
+	file: string,
+): Map<string, number> => {
+	const found = snap.files.find((f) => f.path === file);
+	const blob = found ? snap.blobs[found.blob] : undefined;
+	const out = new Map<string, number>();
+	if (!blob) {
+		return out;
+	}
+	const ordered = [...blob.functions].sort((a, b) => a.start - b.start);
+	for (const fn of ordered) {
+		out.set(functionKey(ordered, fn), fn.cognitive);
+	}
+	return out;
+};
+
+export type CapVerdict = 'ok' | 'new-over-cap' | 'not-lowered';
+
+/**
+ * Owner rule (#2554) for one touched function, one row per case:
+ * | base | new | verdict |
+ * | no match (new) | <= cap | ok |
+ * | no match (new) | > cap | new-over-cap |
+ * | <= cap | <= cap | ok |
+ * | <= cap | > cap | new-over-cap (it may not rise above the cap) |
+ * | > cap | < base | ok (it went down) |
+ * | > cap | >= base | not-lowered |
+ */
+export const capVerdict = (
+	base: number | undefined,
+	now: number,
+	cap: number,
+): CapVerdict => {
+	if (now <= cap) {
+		return 'ok';
+	}
+	if (base === undefined || base <= cap) {
+		return 'new-over-cap';
+	}
+	if (now < base) {
+		return 'ok';
+	}
+	return 'not-lowered';
+};
+
+const capError = (
+	file: string,
+	fn: CoderotFunction,
+	base: number | undefined,
+	verdict: CapVerdict,
+	cap: number,
+): string =>
+	verdict === 'not-lowered'
+		? `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${fn.cognitive} (was ${base}) > ${cap}. A function above the cap must go down in every PR that touches it.`
+		: `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${fn.cognitive} > ${cap}. A new or modified function must be <= ${cap}: split it.`;
 
 export const checkFunctionCap = (
 	snap: CoderotSnapshot,
 	touches: Map<string, Touch[]>,
 	baseline: Baseline,
-): string[] =>
-	snap.files.flatMap((file) => {
+	base: BaseLoader = () => EMPTY_BASE,
+	/** New path -> old path, from `git diff --numstat -M`: a renamed file keeps its base functions. */
+	renames: Map<string, string> = new Map(),
+): string[] => {
+	let baseSnap: CoderotSnapshot | undefined;
+	const baseOf = (file: string) => {
+		baseSnap ??= base();
+		return baseFunctions(baseSnap, renames.get(file) ?? file);
+	};
+	return snap.files.flatMap((file) => {
 		const fileTouches = touches.get(file.path);
 		const blob = snap.blobs[file.blob];
 		if (!fileTouches || !blob || !classifyPath(file.path)) {
@@ -446,23 +533,59 @@ export const checkFunctionCap = (
 		return [...touchedFunctions(blob.functions, fileTouches)]
 			.filter(
 				(fn) =>
-					fn?.cognitive > baseline.functionCap &&
 					!baseline.exceptions.some(
 						(e) => waiverKey(e) === file.path + '::' + fn.name,
 					),
 			)
-			.map(
-				(fn) =>
-					`FUNCTION ${file.path}:${fn?.start} ${fn?.name}: cognitive complexity ${fn?.cognitive} > ${baseline.functionCap}. A new or modified function must be <= ${baseline.functionCap}: split it.`,
-			);
+			.flatMap((fn) => {
+				const was =
+					fn.cognitive > baseline.functionCap
+						? baseOf(file.path).get(functionKey(blob.functions, fn))
+						: undefined;
+				const verdict = capVerdict(was, fn.cognitive, baseline.functionCap);
+				if (verdict === 'ok') {
+					return [];
+				}
+				return [capError(file.path, fn, was, verdict, baseline.functionCap)];
+			});
 	});
+};
+
+/** `a => b` without a brace: the old and new path split at the last arrow. */
+const arrowPair = (name: string): [string, string] => {
+	const at = name.lastIndexOf(' => ');
+	if (at < 0) {
+		return [name, name];
+	}
+	return [name.slice(0, at), name.slice(at + 4)];
+};
+
+/**
+ * `git diff --numstat -M` prints a rename as `a => b` or `d/{a => b}/x`: the old and new paths.
+ * A plain path is its own pair.
+ */
+export const renamePair = (name: string): [from: string, to: string] => {
+	const brace = /\{([^{}]*?) => ([^{}]*?)\}/.exec(name);
+	if (!brace) {
+		return arrowPair(name);
+	}
+	const from = name.replace(brace[0], () => brace[1]);
+	const to = name.replace(brace[0], () => brace[2]);
+	return [from.replace('//', '/'), to.replace('//', '/')];
+};
 
 /** `git diff --numstat -M` prints renames as `a => b` or `d/{a => b}/x`: keep the new path. */
-export const renamedTo = (name: string): string =>
-	name
-		.replace(/\{[^{}]* => ([^{}]*)\}/, '$1')
-		.replace(/^.* => /, '')
-		.replace('//', '/');
+export const renamedTo = (name: string): string => renamePair(name)[1];
+
+/** New path -> old path of every rename in `git diff --numstat -M` output. */
+export const parseRenames = (numstat: string): Map<string, string> =>
+	new Map(
+		numstat
+			.split('\n')
+			.map((line) => renamePair(line.split('\t').slice(2).join('\t')))
+			.filter(([from, to]) => from !== to)
+			.map(([from, to]): [string, string] => [to, from]),
+	);
 
 /** Only added lines count: deleting code is cheap to review and must never push a PR over the budget. */
 export const countSizedLines = (numstat: string): number => {
@@ -506,22 +629,42 @@ const run = (cmd: string, args: string[], cwd = repoRoot): string => {
 	return r.stdout;
 };
 
+/** Runs the pinned measurement tool in `cwd` and returns the one snapshot it wrote. */
+const analyze = (cwd: string, since: string, out: string): CoderotSnapshot => {
+	run(
+		process.execPath,
+		[coderotBin, 'analyze', '--since-commit', since, '--out', out],
+		cwd,
+	);
+	const dir = path.join(out, 'snapshots');
+	const [name] = fs.readdirSync(dir);
+	return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+};
+
 const readSnapshot = (): CoderotSnapshot => {
 	assertCoderotIntegrity();
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
 	try {
-		run(process.execPath, [
-			coderotBin,
-			'analyze',
-			'--since-commit',
-			'HEAD',
-			'--out',
-			out,
-		]);
-		const dir = path.join(out, 'snapshots');
-		const [name] = fs.readdirSync(dir);
-		return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+		return analyze(repoRoot, 'HEAD', out);
 	} finally {
+		fs.rmSync(out, { recursive: true, force: true });
+	}
+};
+
+/**
+ * Measures another commit with the same pinned tool, in a throwaway worktree: about 5 s, nothing leaves the
+ * machine. Only called when a touched function sits above the cap; every other case needs no base value.
+ */
+export const measureCommit = (rev: string, cwd = repoRoot): CoderotSnapshot => {
+	assertCoderotIntegrity();
+	const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-base-'));
+	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
+	try {
+		run('git', ['worktree', 'add', '--detach', '--quiet', worktree, rev], cwd);
+		return analyze(worktree, 'HEAD', out);
+	} finally {
+		spawnSync('git', ['worktree', 'remove', '--force', worktree], { cwd });
+		fs.rmSync(worktree, { recursive: true, force: true });
 		fs.rmSync(out, { recursive: true, force: true });
 	}
 };
@@ -630,6 +773,18 @@ const main = (): number => {
 		: null;
 	// Introduction was gated (label) on the PR event; the queue only re-checks later raises.
 	const queueIntro = process.env.GITHUB_EVENT_NAME === 'merge_group' && !tip;
+	const numstat = run('git', ['diff', '--numstat', '-M', base, 'HEAD']);
+	const touches = parseTouches(run('git', ['diff', '-U0', '-M', base, 'HEAD']));
+	// Measured only when a touched function is above the cap; a base equal to HEAD reuses the scanned tree.
+	let baseSnap: CoderotSnapshot | undefined;
+	const loadBase = () => {
+		baseSnap ??=
+			run('git', ['rev-parse', base]).trim() ===
+			run('git', ['rev-parse', 'HEAD']).trim()
+				? snap
+				: measureCommit(base);
+		return baseSnap;
+	};
 	const errors = [
 		...(policy.baseline
 			? checkBaselineNotRaised(
@@ -641,17 +796,13 @@ const main = (): number => {
 		...checkRatchet(measured, baseline),
 		...checkFunctionCap(
 			snap,
-			parseTouches(run('git', ['diff', '-U0', '-M', base, 'HEAD'])),
+			touches,
 			baseline,
+			loadBase,
+			parseRenames(numstat),
 		),
 		...(policy.size
-			? checkPrSize(
-					countSizedLines(
-						run('git', ['diff', '--numstat', '-M', base, 'HEAD']),
-					),
-					labels,
-					baseline,
-				)
+			? checkPrSize(countSizedLines(numstat), labels, baseline)
 			: []),
 	];
 	for (const e of errors) {

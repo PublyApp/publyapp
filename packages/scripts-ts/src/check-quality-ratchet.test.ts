@@ -12,18 +12,23 @@ import {
 	hashPackageTree,
 	assertCoverage,
 	assertSnapshot,
+	baseFunctions,
 	baseRef,
+	capVerdict,
 	checkBaselineNotRaised,
 	checkFunctionCap,
 	checkPrSize,
 	checkRatchet,
 	classifyPath,
 	countSizedLines,
+	measureCommit,
 	measureZones,
 	parseBaseline,
+	parseRenames,
 	parseTouches,
 	policyFor,
 	readBaselineAt,
+	renamePair,
 	renamedTo,
 	resolveBase,
 	toBaselineZones,
@@ -114,15 +119,133 @@ describe('checkRatchet', () => {
 });
 
 describe('function cap', () => {
-	const diff = (hunk: string) =>
+	const file = 'apps/api/Modules/A.cs';
+	const diff = (hunk: string, path = file) =>
 		parseTouches(
-			`diff --git a/apps/api/Modules/A.cs b/apps/api/Modules/A.cs\n--- a/apps/api/Modules/A.cs\n+++ b/apps/api/Modules/A.cs\n${hunk}\n`,
+			`diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n${hunk}\n`,
 		);
+	const judge = (now: number, was?: number) => {
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: now }],
+			file,
+		);
+		const base =
+			was === undefined
+				? undefined
+				: snapshot([{ name: 'f', start: 10, end: 30, cognitive: was }], file);
+		return checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			base ? () => base : undefined,
+		);
+	};
 
 	it('flags a touched function above the cap', () => {
 		const snap = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
 		expect(
 			checkFunctionCap(snap, diff('@@ -12,0 +12,2 @@'), baseline),
+		).toHaveLength(1);
+	});
+
+	it('caps a new function at the cap', () => {
+		expect(judge(15)).toEqual([]);
+		expect(judge(16)).toHaveLength(1);
+		expect(judge(16)[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a touched under-cap function that rises above the cap', () => {
+		expect(judge(10, 10)).toEqual([]);
+		expect(judge(15, 14)).toEqual([]);
+		expect(judge(16, 10)).toHaveLength(1);
+		expect(judge(16, 10)[0]).toContain('must be <= 15: split it');
+	});
+
+	it('passes an above-cap function that goes strictly down', () => {
+		expect(judge(30, 40)).toEqual([]);
+		expect(judge(12, 40)).toEqual([]);
+	});
+
+	it('measures no base when every touched function is at or under the cap', () => {
+		const snap = snapshot([{ name: 'ok', start: 10, end: 20, cognitive: 15 }]);
+		let loaded = false;
+		const load = () => {
+			loaded = true;
+			return snapshot([]);
+		};
+		expect(
+			checkFunctionCap(snap, diff('@@ -12 +12 @@'), baseline, load),
+		).toEqual([]);
+		expect(loaded).toBe(false);
+	});
+
+	it('fails an above-cap function that stays equal or goes up, stating the base', () => {
+		const equal = judge(40, 40);
+		expect(equal).toHaveLength(1);
+		expect(equal[0]).toMatch(/cognitive complexity 40 \(was 40\) > 15/);
+		expect(equal[0]).toContain('must go down in every PR that touches it');
+		expect(judge(41, 40)).toHaveLength(1);
+	});
+
+	it('decides each case of the rule', () => {
+		expect(capVerdict(undefined, 15, 15)).toBe('ok');
+		expect(capVerdict(undefined, 16, 15)).toBe('new-over-cap');
+		expect(capVerdict(15, 16, 15)).toBe('new-over-cap');
+		expect(capVerdict(40, 30, 15)).toBe('ok');
+		expect(capVerdict(40, 40, 15)).toBe('not-lowered');
+		expect(capVerdict(40, 41, 15)).toBe('not-lowered');
+	});
+
+	it('keeps the base of a renamed file through the rename map', () => {
+		const moved = 'apps/api/Modules/New.cs';
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 30 }],
+			moved,
+		);
+		const base = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 40 }],
+			'apps/api/Modules/Old.cs',
+		);
+		expect(
+			checkFunctionCap(
+				head,
+				diff('@@ -12 +12 @@', moved),
+				baseline,
+				() => base,
+			),
+		).toHaveLength(1);
+		const renames = new Map([[moved, 'apps/api/Modules/Old.cs']]);
+		expect(
+			checkFunctionCap(
+				head,
+				diff('@@ -12 +12 @@', moved),
+				baseline,
+				() => base,
+				renames,
+			),
+		).toEqual([]);
+	});
+
+	it('pairs same-name functions (C# overloads) in source order', () => {
+		const head = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 25 },
+			{ name: 'f', start: 30, end: 40, cognitive: 5 },
+		]);
+		const base = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 20 },
+			{ name: 'f', start: 30, end: 40, cognitive: 50 },
+		]);
+		expect(
+			[...baseFunctions(base, file)].map(([key, cognitive]) => [
+				key,
+				cognitive,
+			]),
+		).toEqual([
+			['f#0', 20],
+			['f#1', 50],
+		]);
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), baseline, () => base),
 		).toHaveLength(1);
 	});
 
@@ -320,6 +443,14 @@ describe('renames', () => {
 		expect(renamedTo('old.ts => new.ts')).toBe('new.ts');
 		expect(countSizedLines('0\t0\tapps/front/scripts/{a.mts => a.ts}')).toBe(0);
 		expect(countSizedLines('3\t1\tapps/api/{Old => New}/A.cs')).toBe(3);
+	});
+
+	it('parses both sides of a rename from numstat', () => {
+		expect(renamePair('dir/{a.ts => b.ts}')).toEqual(['dir/a.ts', 'dir/b.ts']);
+		expect([...parseRenames('0\t0\tapps/api/{Old => New}/A.cs')]).toEqual([
+			['apps/api/New/A.cs', 'apps/api/Old/A.cs'],
+		]);
+		expect(parseRenames('3\t1\tapps/api/A.cs').size).toBe(0);
 	});
 
 	it('gives a pure rename no touched lines', () => {
@@ -736,6 +867,49 @@ describe('owner approval, waivers and trivial deletions', () => {
 describe('measurement tool pin', () => {
 	it('accepts the installed pinned build', () => {
 		expect(() => assertCoderotIntegrity()).not.toThrow();
+	});
+
+	it('measures a base commit in a throwaway worktree', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-commit-'));
+		const git = (...args: string[]) => {
+			const r = spawnSync(
+				'git',
+				[
+					'-c',
+					'user.name=t',
+					'-c',
+					'user.email=t@t',
+					'-c',
+					'commit.gpgsign=false',
+					...args,
+				],
+				{ cwd: dir, encoding: 'utf8' },
+			);
+			if (r.status !== 0) {
+				throw new Error(r.stderr);
+			}
+		};
+		const commit = (body: string) => {
+			fs.writeFileSync(path.join(dir, 'a.ts'), body);
+			git('add', '-A');
+			git('commit', '-q', '-m', 'c');
+		};
+		try {
+			git('init', '-q');
+			commit(
+				'export const f = (a: number) => {\n\tif (a > 1) { return 1; }\n\tif (a > 2) { return 2; }\n\treturn 0;\n};\n',
+			);
+			commit('export const f = (a: number) => a;\n');
+			const base = measureCommit('HEAD~1', dir);
+			expect(
+				base.blobs[base.files[0].blob].functions.map((fn) => [
+					fn.name,
+					fn.cognitive,
+				]),
+			).toEqual([['f', 2]]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	const withTool = (check: (dir: string) => void) => {
