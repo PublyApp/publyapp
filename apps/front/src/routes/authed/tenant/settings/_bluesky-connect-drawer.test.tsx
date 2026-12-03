@@ -162,6 +162,8 @@ describe('bluesky connect drawer', () => {
 					lastSuccessAt: null,
 					projectIds: ['p1'],
 					defaultVisibility: 'public',
+					deliveryRoute: 'native',
+					aggregatorKind: null,
 				}}
 			/>,
 		);

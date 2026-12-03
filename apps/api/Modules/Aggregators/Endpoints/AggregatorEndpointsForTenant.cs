@@ -19,6 +19,13 @@ public static class AggregatorEndpointsForTenant {
 			.WithSummary("List the aggregators the organisation can connect, with its key status")
 			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.VIEW]);
 
+		group.MapGet(Routes.Aggregators.ForTenant.Accounts, ListAggregatorAccountsForTenant.Handle)
+			.WithName("ListAggregatorAccountsForTenant")
+			// One outbound call per view: same bucket as save/test, so VIEW cannot drain the quota.
+			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
+			.WithSummary("List the organisation's platform accounts on an aggregator for import")
+			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.VIEW]);
+
 		group.MapPut(Routes.Aggregators.ForTenant.Connection, SaveAggregatorConnectionForTenant.Handle)
 			.WithName("SaveAggregatorConnectionForTenant")
 			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)

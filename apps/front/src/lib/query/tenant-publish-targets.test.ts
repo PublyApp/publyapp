@@ -192,6 +192,17 @@ describe('toTenantPublishTargets', () => {
 		]);
 	});
 
+	test('keeps the aggregator platforms so an imported account can be a target', () => {
+		const rows = toTenantPublishTargets(
+			asItems([
+				{ id: guid(7), label: 'Acme page', provider: 'facebook' },
+				{ id: guid(8), label: 'acme.insta', provider: 'instagram' },
+			]),
+		);
+
+		expect(rows.map((row) => row.provider)).toEqual(['facebook', 'instagram']);
+	});
+
 	test('fails closed: drops rows without an id or with an unknown provider', () => {
 		const rows = toTenantPublishTargets(
 			asItems([

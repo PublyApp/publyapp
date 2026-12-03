@@ -52,6 +52,8 @@ public sealed class ProviderCapabilityRegistrySpec {
 			(SocialProvider.Mastodon, true, false, true, false, true),
 			(SocialProvider.Pixelfed, false, true, false, false, false),
 			(SocialProvider.DiscordWebhook, true, false, false, false, true),
+			(SocialProvider.Facebook, true, false, false, false, false),
+			(SocialProvider.Instagram, false, true, false, false, false),
 		];
 
 		foreach (var row in expected) {
@@ -59,6 +61,15 @@ public sealed class ProviderCapabilityRegistrySpec {
 			(capability.RequiresText, capability.RequiresMedia, capability.SupportsThreads, capability.RequiresAltText, capability.SupportsVideo)
 				.Should().Be((row.RequiresText, row.RequiresMedia, row.SupportsThreads, row.RequiresAltText, row.SupportsVideo), row.Provider.ToString());
 		}
+	}
+
+	// Slice 2 defers the aggregator media path: a provider at 0 images must not
+	// widen the attach cap or the attach-time type list for every destination.
+	[Fact]
+	public void ItShouldNotRaiseTheAttachCapsFromAProviderThatCannotReceiveImagesYet() {
+		ProviderCapabilityRegistry.MaxImagesPerPost.Should().Be(10);
+		ProviderCapabilityRegistry.AcceptedImageContentTypes.Should()
+			.Equal("image/jpeg", "image/png", "image/webp");
 	}
 
 	[Fact]

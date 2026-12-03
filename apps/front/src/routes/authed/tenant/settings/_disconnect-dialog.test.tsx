@@ -53,6 +53,8 @@ const ACCOUNT = {
 	lastSuccessAt: null,
 	projectIds: [],
 	defaultVisibility: 'public',
+	deliveryRoute: 'native',
+	aggregatorKind: null,
 } satisfies SocialAccountRow;
 
 afterEach(() => {

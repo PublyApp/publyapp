@@ -54,6 +54,87 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 			.And.Contain("99");
 	}
 
+	[Fact]
+	public async Task ItShouldOpenAnIdentityOnlySessionForAnAggregatedAccount() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var services = scope.ServiceProvider;
+		var db = services.GetRequiredService<AppDbContext>();
+		var account = new SocialAccount {
+			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			Provider = SocialProvider.Facebook,
+			DeliveryRoute = DeliveryRoute.Aggregator,
+			AggregatorKind = Modules.Aggregators.Ports.AggregatorKind.Zernio,
+			AggregatorAccountId = $"z-{Guid.NewGuid():N}",
+			ExternalAccountId = $"z-{Guid.NewGuid():N}",
+			DisplayHandle = "a-facebook-page",
+			CredentialType = SocialCredentialType.Aggregated,
+			ProtectedCredentials = string.Empty,
+		};
+		db.SocialAccount.Add(account);
+		await db.SaveChangesAsync();
+		var router = ActivatorUtilities.CreateInstance<RoutingSocialSessionAdapter>(services);
+
+		var opened = (await router.OpenSessionAsync(account.GetRequiredId(), CancellationToken.None))
+			.Should().BeOfType<SocialSessionResult.Opened>().Subject;
+
+		opened.Session.Did.Should().Be(account.AggregatorAccountId);
+		opened.Session.Handle.Should().Be("a-facebook-page");
+		opened.Session.AccessJwt.Should().BeEmpty("the aggregator key never enters the session");
+		opened.Session.PdsHost.Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldFollowTheGivenRouteNotTheAccountsCurrentOne() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var services = scope.ServiceProvider;
+		var db = services.GetRequiredService<AppDbContext>();
+		// Moved back to Native: the retained aggregator link still answers a
+		// reconcile that follows an aggregated snapshot.
+		var account = new SocialAccount {
+			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			Provider = SocialProvider.Facebook,
+			DeliveryRoute = DeliveryRoute.Native,
+			AggregatorKind = Modules.Aggregators.Ports.AggregatorKind.Zernio,
+			AggregatorAccountId = "z-retained",
+			ExternalAccountId = "fb-page-1",
+			DisplayHandle = "a-facebook-page",
+			CredentialType = SocialCredentialType.Aggregated,
+			ProtectedCredentials = string.Empty,
+		};
+		db.SocialAccount.Add(account);
+		await db.SaveChangesAsync();
+		var router = ActivatorUtilities.CreateInstance<RoutingSocialSessionAdapter>(services);
+
+		var result = await router.OpenSessionForRouteAsync(
+			account.GetRequiredId(), DeliveryRoute.Aggregator, CancellationToken.None
+		);
+
+		result.Should().BeOfType<SocialSessionResult.Opened>()
+			.Which.Session.Did.Should().Be("z-retained");
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseTheNativeRouteOfAPlatformWithNoIntegration() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var services = scope.ServiceProvider;
+		var db = services.GetRequiredService<AppDbContext>();
+		var account = new SocialAccount {
+			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			Provider = SocialProvider.Instagram,
+			ExternalAccountId = "ig-1",
+			DisplayHandle = "an-instagram-account",
+			ProtectedCredentials = string.Empty,
+		};
+		db.SocialAccount.Add(account);
+		await db.SaveChangesAsync();
+		var router = ActivatorUtilities.CreateInstance<RoutingSocialSessionAdapter>(services);
+
+		var failure = (await router.OpenSessionAsync(account.GetRequiredId(), CancellationToken.None))
+			.Should().BeOfType<SocialSessionResult.AccountFailure>().Subject;
+
+		failure.Cause.Should().Contain("no native integration for Instagram");
+	}
+
 	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
 		var tenant = new Tenant {
 			Name = $"Routing Provider {Guid.NewGuid():N}",

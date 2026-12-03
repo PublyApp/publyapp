@@ -56,13 +56,16 @@ export const toAttachLimits = (
 };
 
 /** Wire vocabulary this composer can actually drive (Pixelfed and Discord:
- * #2175). An unknown provider is dropped fail-closed instead of rendering a
- * checkbox whose publish path does not exist. */
+ * #2175; Facebook and Instagram through the aggregator: #2343). An unknown
+ * provider is dropped fail-closed instead of rendering a checkbox whose
+ * publish path does not exist. */
 const SUPPORTED_PROVIDERS = new Set([
 	'bluesky',
 	'mastodon',
 	'pixelfed',
 	'discord_webhook',
+	'facebook',
+	'instagram',
 ]);
 
 // ── Row mapper ─────────────────────────────────────────────────────

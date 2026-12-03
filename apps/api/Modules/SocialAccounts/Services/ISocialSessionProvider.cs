@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json.Serialization;
 
+using PublyApp.Api.Modules.SocialAccounts.Entities;
+
 namespace PublyApp.Api.Modules.SocialAccounts.Services;
 
 /// <summary>
@@ -14,6 +16,15 @@ public interface ISocialSessionProvider {
 		Guid socialAccountId,
 		CancellationToken cancellationToken
 	);
+
+	/// <summary>Opens the session of the route a caller holds (a publication snapshot).</summary>
+	Task<SocialSessionResult> OpenSessionForRouteAsync(
+		Guid socialAccountId,
+		DeliveryRoute route,
+		CancellationToken cancellationToken
+	) {
+		return this.OpenSessionAsync(socialAccountId, cancellationToken);
+	}
 }
 
 /// <summary>

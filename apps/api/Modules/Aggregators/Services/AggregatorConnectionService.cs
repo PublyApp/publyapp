@@ -29,6 +29,27 @@ public sealed record AggregatorListItem(
 	AggregatorConnection? Connection
 );
 
+/// <summary>One account the aggregator lists, with the two facts the import drawer needs.</summary>
+public sealed record AggregatorAccountItem(
+	string AggregatorAccountId,
+	string Provider,
+	string Handle,
+	string? AvatarUrl,
+	bool Supported,
+	bool AlreadyImported
+);
+
+public abstract record ListAggregatorAccountsResult {
+	public sealed record Success(IReadOnlyList<AggregatorAccountItem> Accounts)
+		: ListAggregatorAccountsResult;
+
+	public sealed record NotFound() : ListAggregatorAccountsResult;
+
+	public sealed record Rejected(string Cause) : ListAggregatorAccountsResult;
+
+	public sealed record Unreachable(string Cause) : ListAggregatorAccountsResult;
+}
+
 /// <summary>
 /// Save / test / remove an organisation's aggregator key. The key is checked with the
 /// aggregator BEFORE it is stored, encrypted at write, and decrypted only inside
@@ -135,6 +156,71 @@ public sealed class AggregatorConnectionService {
 		connection.LastError = (check as KeyCheck.Rejected)?.Cause;
 		await this._Db.SaveChangesAsync(cancellationToken);
 		return new TestAggregatorKeyResult.Checked(connection);
+	}
+
+	/// <summary>
+	/// Lists the organisation's platform accounts as the aggregator sees them. A missing
+	/// key is its own answer; a refused key is reported, never stored.
+	/// </summary>
+	public async Task<ListAggregatorAccountsResult> ListAccountsAsync(
+		AggregatorKind kind,
+		CancellationToken cancellationToken
+	) {
+		this._Db.RequireTenantScope();
+		var connection = await this._FindAsync(kind, cancellationToken);
+		if (connection is null) {
+			return new ListAggregatorAccountsResult.NotFound();
+		}
+
+		var key = this._Protector.Unprotect(
+			connection.ProtectedApiKey, AggregatorConnectionService.PurposeFor(kind)
+		);
+		if (key.Outcome != UnprotectOutcome.Ok || key.Plaintext is null) {
+			return new ListAggregatorAccountsResult.Rejected(
+				"The stored key can no longer be read. Paste the key again."
+			);
+		}
+
+		var listed = await this._Adapters[kind].ListAccountsAsync(key.Plaintext, cancellationToken);
+		switch (listed) {
+			case ListedAccounts.Rejected rejected:
+				return new ListAggregatorAccountsResult.Rejected(rejected.Cause);
+			case ListedAccounts.Unreachable unreachable:
+				return new ListAggregatorAccountsResult.Unreachable(unreachable.Cause);
+			case ListedAccounts.Malformed malformed:
+				return new ListAggregatorAccountsResult.Unreachable(malformed.Cause);
+			case ListedAccounts.Success success:
+				return new ListAggregatorAccountsResult.Success(
+					await this._EnrichAsync(kind, success.Accounts, cancellationToken)
+				);
+			default:
+				throw new InvalidOperationException(
+					$"Unhandled ListedAccounts kind '{listed.GetType().Name}'."
+				);
+		}
+	}
+
+	private async Task<IReadOnlyList<AggregatorAccountItem>> _EnrichAsync(
+		AggregatorKind kind,
+		IReadOnlyList<ListedAccount> listed,
+		CancellationToken cancellationToken
+	) {
+		var imported = await this._Db.SocialAccount.AsNoTracking()
+			.Where(account => account.AggregatorKind == kind
+				&& account.AggregatorAccountId != null
+				&& !account.IsDeleted)
+			.Select(account => account.AggregatorAccountId)
+			.ToListAsync(cancellationToken);
+		var known = imported.Where(id => id is not null).ToHashSet(StringComparer.Ordinal);
+		return [.. listed.Select(account => new AggregatorAccountItem(
+			account.AggregatorAccountId,
+			account.Platform,
+			account.Handle,
+			account.AvatarUrl,
+			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
+				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
+			AlreadyImported: known.Contains(account.AggregatorAccountId)
+		))];
 	}
 
 	/// <summary>Soft-deletes the row and erases the encrypted key. False when there was none.</summary>

@@ -1507,6 +1507,18 @@ namespace PublyApp.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("uuidv7()");
 
+                    b.Property<Guid?>("AggregatorConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregator_connection_id");
+
+                    b.Property<int?>("AggregatorKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("aggregator_kind");
+
+                    b.Property<string>("AggregatorPostId")
+                        .HasColumnType("text")
+                        .HasColumnName("aggregator_post_id");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
@@ -1518,6 +1530,10 @@ namespace PublyApp.Api.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DeliveryRoute")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_route");
 
                     b.Property<string>("ExternalRecordId")
                         .HasColumnType("text")
@@ -1585,6 +1601,10 @@ namespace PublyApp.Api.Migrations
 
                     b.HasIndex("Status", "ScheduledAtUtc")
                         .HasDatabaseName("ix_publications_status_scheduled_at");
+
+                    b.HasIndex("TenantId", "AggregatorPostId")
+                        .HasDatabaseName("ix_publications_tenant_aggregator_post")
+                        .HasFilter("aggregator_post_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "ScheduledAtUtc", "Id")
                         .HasDatabaseName("ix_publications_tenant_scheduled_at_id");
@@ -2101,6 +2121,14 @@ namespace PublyApp.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("uuidv7()");
 
+                    b.Property<string>("AggregatorAccountId")
+                        .HasColumnType("text")
+                        .HasColumnName("aggregator_account_id");
+
+                    b.Property<int?>("AggregatorKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("aggregator_kind");
+
                     b.Property<string>("CapabilityOverrides")
                         .HasColumnType("jsonb")
                         .HasColumnName("capability_overrides");
@@ -2126,6 +2154,10 @@ namespace PublyApp.Api.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<int>("DeliveryRoute")
+                        .HasColumnType("integer")
+                        .HasColumnName("delivery_route");
 
                     b.Property<string>("DisplayHandle")
                         .IsRequired()
@@ -2172,6 +2204,11 @@ namespace PublyApp.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "AggregatorKind", "AggregatorAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_social_accounts_tenant_aggregator_account")
+                        .HasFilter("aggregator_account_id IS NOT NULL AND is_deleted = false");
+
                     b.HasIndex("TenantId", "Provider", "ExternalAccountId")
                         .IsUnique()
                         .HasDatabaseName("ix_social_accounts_tenant_provider_external")
@@ -2180,6 +2217,8 @@ namespace PublyApp.Api.Migrations
                     b.ToTable("social_accounts", t =>
                         {
                             t.HasCheckConstraint("CK_SocialAccount_DefaultVisibility", "default_visibility IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("CK_SocialAccount_DeliveryRoute", "delivery_route <> 1 OR (aggregator_kind IS NOT NULL AND aggregator_account_id IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_SocialAccount_Status", "status IN (10, 20, 30)");
                         });

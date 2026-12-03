@@ -57,6 +57,8 @@ const account: SocialAccountRow = {
 	lastSuccessAt: null,
 	projectIds: [],
 	defaultVisibility: 'unlisted',
+	deliveryRoute: 'native',
+	aggregatorKind: null,
 };
 
 afterEach(() => {

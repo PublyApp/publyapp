@@ -60,6 +60,21 @@ public class Publication : BaseAttributes, ITenantEntity {
 	[Column("attempts")]
 	public int Attempts { get; set; }
 
+	// Route snapshot (#2343): written in the same commit as the pre-write journal row,
+	// so a crash after the external write can never leave it null. Null = Native.
+	[Column("delivery_route")]
+	public Modules.SocialAccounts.Entities.DeliveryRoute? DeliveryRoute { get; set; }
+
+	[Column("aggregator_kind")]
+	public Modules.Aggregators.Ports.AggregatorKind? AggregatorKind { get; set; }
+
+	[Column("aggregator_connection_id")]
+	public Guid? AggregatorConnectionId { get; set; }
+
+	// The aggregator's own post id: webhook correlation and the single reconcile read.
+	[Column("aggregator_post_id")]
+	public string? AggregatorPostId { get; set; }
+
 	// Deterministic from Id (PublicationIdempotencyKey); used as the job enqueue
 	// dedup key AND as the Bluesky record key suffix so a retry after a timeout
 	// collides instead of duplicating.

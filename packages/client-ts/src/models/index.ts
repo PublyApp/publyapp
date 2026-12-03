@@ -85,6 +85,35 @@ export interface ActiveSystemNotice extends AdditionalDataHolder, Parsable {
     title?: string | null;
 }
 /**
+ * One account the aggregator lists, with the two facts the import drawer needs.
+ */
+export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
+    /**
+     * The aggregatorAccountId property
+     */
+    aggregatorAccountId?: string | null;
+    /**
+     * The alreadyImported property
+     */
+    alreadyImported?: boolean | null;
+    /**
+     * The avatarUrl property
+     */
+    avatarUrl?: string | null;
+    /**
+     * The handle property
+     */
+    handle?: string | null;
+    /**
+     * The provider property
+     */
+    provider?: string | null;
+    /**
+     * The supported property
+     */
+    supported?: boolean | null;
+}
+/**
  * The caller's key for one aggregator: only the last 4 characters, never the key.
  */
 export interface AggregatorConnectionItem extends AdditionalDataHolder, Parsable {
@@ -730,6 +759,15 @@ export function createAccountProfileResultFromDiscriminatorValue(parseNode: Pars
 // @ts-ignore
 export function createActiveSystemNoticeFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoActiveSystemNotice;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AggregatorAccountItem}
+ */
+// @ts-ignore
+export function createAggregatorAccountItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAggregatorAccountItem;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1838,6 +1876,15 @@ export function createJobQueueListItemFromDiscriminatorValue(parseNode: ParseNod
 // @ts-ignore
 export function createJobTypeCountItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoJobTypeCountItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ListAggregatorAccountsForTenantResponse}
+ */
+// @ts-ignore
+export function createListAggregatorAccountsForTenantResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoListAggregatorAccountsForTenantResponse;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3528,6 +3575,22 @@ export function deserializeIntoActiveSystemNotice(activeSystemNotice: Partial<Ac
 }
 /**
  * The deserialization information for the current model
+ * @param AggregatorAccountItem The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoAggregatorAccountItem(aggregatorAccountItem: Partial<AggregatorAccountItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "aggregatorAccountId": n => { aggregatorAccountItem.aggregatorAccountId = n.getStringValue(); },
+        "alreadyImported": n => { aggregatorAccountItem.alreadyImported = n.getBooleanValue(); },
+        "avatarUrl": n => { aggregatorAccountItem.avatarUrl = n.getStringValue(); },
+        "handle": n => { aggregatorAccountItem.handle = n.getStringValue(); },
+        "provider": n => { aggregatorAccountItem.provider = n.getStringValue(); },
+        "supported": n => { aggregatorAccountItem.supported = n.getBooleanValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param AggregatorConnectionItem The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5185,6 +5248,17 @@ export function deserializeIntoJobTypeCountItem(jobTypeCountItem: Partial<JobTyp
 }
 /**
  * The deserialization information for the current model
+ * @param ListAggregatorAccountsForTenantResponse The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoListAggregatorAccountsForTenantResponse(listAggregatorAccountsForTenantResponse: Partial<ListAggregatorAccountsForTenantResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "accounts": n => { listAggregatorAccountsForTenantResponse.accounts = n.getCollectionOfObjectValues<AggregatorAccountItem>(createAggregatorAccountItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param MastodonConnectStarted The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5981,8 +6055,10 @@ export function deserializeIntoSocialAccountCreated(socialAccountCreated: Partia
 // @ts-ignore
 export function deserializeIntoSocialAccountListItem(socialAccountListItem: Partial<SocialAccountListItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
+        "aggregatorKind": n => { socialAccountListItem.aggregatorKind = n.getStringValue(); },
         "credentialType": n => { socialAccountListItem.credentialType = n.getStringValue(); },
         "defaultVisibility": n => { socialAccountListItem.defaultVisibility = n.getStringValue(); },
+        "deliveryRoute": n => { socialAccountListItem.deliveryRoute = n.getStringValue(); },
         "displayHandle": n => { socialAccountListItem.displayHandle = n.getStringValue(); },
         "externalAccountId": n => { socialAccountListItem.externalAccountId = n.getStringValue(); },
         "id": n => { socialAccountListItem.id = n.getGuidValue(); },
@@ -8074,6 +8150,12 @@ export interface JobTypeCountItem extends AdditionalDataHolder, Parsable {
      */
     jobType?: string | null;
 }
+export interface ListAggregatorAccountsForTenantResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * The accounts property
+     */
+    accounts?: AggregatorAccountItem[] | null;
+}
 export interface MastodonConnectStarted extends AdditionalDataHolder, Parsable {
     /**
      * The instance's authorization page: the browser goes there next.
@@ -9055,6 +9137,23 @@ export function serializeActiveSystemNotice(writer: SerializationWriter, activeS
     writer.writeStringValue("severity", activeSystemNotice.severity);
     writer.writeStringValue("title", activeSystemNotice.title);
     writer.writeAdditionalData(activeSystemNotice.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param AggregatorAccountItem The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeAggregatorAccountItem(writer: SerializationWriter, aggregatorAccountItem: Partial<AggregatorAccountItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!aggregatorAccountItem || isSerializingDerivedType) { return; }
+    writer.writeStringValue("aggregatorAccountId", aggregatorAccountItem.aggregatorAccountId);
+    writer.writeBooleanValue("alreadyImported", aggregatorAccountItem.alreadyImported);
+    writer.writeStringValue("avatarUrl", aggregatorAccountItem.avatarUrl);
+    writer.writeStringValue("handle", aggregatorAccountItem.handle);
+    writer.writeStringValue("provider", aggregatorAccountItem.provider);
+    writer.writeBooleanValue("supported", aggregatorAccountItem.supported);
+    writer.writeAdditionalData(aggregatorAccountItem.additionalData);
 }
 /**
  * Serializes information the current object
@@ -10837,6 +10936,18 @@ export function serializeJobTypeCountItem(writer: SerializationWriter, jobTypeCo
 /**
  * Serializes information the current object
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param ListAggregatorAccountsForTenantResponse The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeListAggregatorAccountsForTenantResponse(writer: SerializationWriter, listAggregatorAccountsForTenantResponse: Partial<ListAggregatorAccountsForTenantResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!listAggregatorAccountsForTenantResponse || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfObjectValues<AggregatorAccountItem>("accounts", listAggregatorAccountsForTenantResponse.accounts, serializeAggregatorAccountItem);
+    writer.writeAdditionalData(listAggregatorAccountsForTenantResponse.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param MastodonConnectStarted The instance to serialize from.
  * @param writer Serialization writer to use to serialize this model
  */
@@ -11688,8 +11799,10 @@ export function serializeSocialAccountCreated(writer: SerializationWriter, socia
 // @ts-ignore
 export function serializeSocialAccountListItem(writer: SerializationWriter, socialAccountListItem: Partial<SocialAccountListItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!socialAccountListItem || isSerializingDerivedType) { return; }
+    writer.writeStringValue("aggregatorKind", socialAccountListItem.aggregatorKind);
     writer.writeStringValue("credentialType", socialAccountListItem.credentialType);
     writer.writeStringValue("defaultVisibility", socialAccountListItem.defaultVisibility);
+    writer.writeStringValue("deliveryRoute", socialAccountListItem.deliveryRoute);
     writer.writeStringValue("displayHandle", socialAccountListItem.displayHandle);
     writer.writeStringValue("externalAccountId", socialAccountListItem.externalAccountId);
     writer.writeGuidValue("id", socialAccountListItem.id);
@@ -12961,6 +13074,10 @@ export interface SocialAccountCreated extends AdditionalDataHolder, Parsable {
 }
 export interface SocialAccountListItem extends AdditionalDataHolder, Parsable {
     /**
+     * The aggregator wire kind, when the account was imported through one.
+     */
+    aggregatorKind?: string | null;
+    /**
      * The credentialType property
      */
     credentialType?: string | null;
@@ -12968,6 +13085,10 @@ export interface SocialAccountListItem extends AdditionalDataHolder, Parsable {
      * public | unlisted | private: who sees posts published to the account (#2186).
      */
     defaultVisibility?: string | null;
+    /**
+     * native | aggregator: how we reach the platform account (#2343).
+     */
+    deliveryRoute?: string | null;
     /**
      * The displayHandle property
      */

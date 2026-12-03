@@ -10,6 +10,7 @@ public static partial class Routes {
 			public const string Find = "/";
 			public const string Connection = "/{kind}/connection";
 			public const string TestConnection = "/{kind}/connection/check";
+			public const string Accounts = "/{kind}/accounts";
 		}
 	}
 }

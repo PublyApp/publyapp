@@ -52,6 +52,10 @@ export type SocialAccountRow = {
 	lastSuccessAt: Date | null;
 	projectIds: string[];
 	defaultVisibility: SocialVisibility;
+	/** native | aggregator: how we reach the platform account (#2343). */
+	deliveryRoute: 'native' | 'aggregator';
+	/** The aggregator wire kind for an imported account, else null. */
+	aggregatorKind: string | null;
 };
 
 /**
@@ -74,6 +78,8 @@ type SocialAccountWireItem = {
 	lastError?: string | null;
 	projectIds?: string[] | null;
 	defaultVisibility?: string | null;
+	deliveryRoute?: string | null;
+	aggregatorKind?: string | null;
 };
 
 export type SocialAccountsWireResponse = {
@@ -130,6 +136,9 @@ export const toSocialAccountRows = (
 			lastSuccessAt: toDate(item.lastSuccessAt),
 			projectIds,
 			defaultVisibility: toVisibility(item.defaultVisibility),
+			deliveryRoute:
+				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',
+			aggregatorKind: toNonEmptyString(item.aggregatorKind) || null,
 		});
 	}
 
