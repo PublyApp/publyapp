@@ -517,7 +517,7 @@ public sealed class MastodonOAuthService {
 		CancellationToken cancellationToken
 	) {
 		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
-		await this._Db.Database.ExecuteSqlInterpolatedAsync(
+		await this._Db.Database.ExecuteSqlAsync(
 			$"SELECT pg_advisory_xact_lock(hashtextextended({tenantId.ToString()}, 0))",
 			cancellationToken
 		);

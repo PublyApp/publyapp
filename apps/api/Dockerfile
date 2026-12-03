@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 
 WORKDIR /src
 
@@ -69,7 +69,7 @@ RUN APP_ROLE=api \
 	INVITATION_TOKEN_LENGTH="25" \
 	dotnet tool run dotnet-ef migrations bundle --configuration Release --verbose --output /publish/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS migrate
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS migrate
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API migrator"
 
@@ -93,7 +93,7 @@ COPY --from=migrations /publish/efbundle /app/efbundle
 
 ENTRYPOINT ["./efbundle"]
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS runtime
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API runtime"
 

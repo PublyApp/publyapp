@@ -2,7 +2,6 @@ using System.Text;
 
 using FluentAssertions;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;

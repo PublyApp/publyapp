@@ -1,5 +1,4 @@
 
-using System.Net.Http.Json;
 
 using PublyApp.Api.Lib.Testing.Fixtures;
 

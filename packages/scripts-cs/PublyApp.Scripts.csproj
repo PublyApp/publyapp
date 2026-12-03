@@ -7,7 +7,7 @@
 		<PublyAnalyzersOutDir>$(BaseIntermediateOutputPath)analyzers\bin\</PublyAnalyzersOutDir>
 	</PropertyGroup>
 
-	<!-- The API's codegen `dotnet run` restores this net10.0 project into a shared private obj root. A
+	<!-- The API's codegen `dotnet run` restores this net11.0 project into a shared private obj root. A
 	     ProjectReference to the netstandard2.0 analyzer would restore into that same assets file
 	     (NETSDK1005), so the analyzer is built by a separate MSBuild call with its own restore and
 	     intermediate/output paths, then loaded as a plain Analyzer item. -->

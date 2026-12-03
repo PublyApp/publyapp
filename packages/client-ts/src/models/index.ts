@@ -1681,6 +1681,15 @@ export function createGetRedirectCodeResultFromDiscriminatorValue(parseNode: Par
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {GetScopeAuthDataStaff}
+ */
+// @ts-ignore
+export function createGetScopeAuthDataStaffFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoGetScopeAuthDataStaff;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {GetScopeAuthDataTenant}
  */
 // @ts-ignore
@@ -4911,6 +4920,20 @@ export function deserializeIntoGetRedirectCodeResult(getRedirectCodeResult: Part
 }
 /**
  * The deserialization information for the current model
+ * @param GetScopeAuthDataStaff The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoGetScopeAuthDataStaff(getScopeAuthDataStaff: Partial<GetScopeAuthDataStaff> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "code": n => { getScopeAuthDataStaff.code = n.getStringValue(); },
+        "isAdmin": n => { getScopeAuthDataStaff.isAdmin = n.getBooleanValue(); },
+        "permissions": n => { getScopeAuthDataStaff.permissions = n.getCollectionOfPrimitiveValues<string>("string"); },
+        "roles": n => { getScopeAuthDataStaff.roles = n.getCollectionOfObjectValues<RoleItem>(createRoleItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param GetScopeAuthDataTenant The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -7598,6 +7621,24 @@ export interface GetRedirectCodeResult extends AdditionalDataHolder, Parsable {
      * The redirectCode property
      */
     redirectCode?: string | null;
+}
+export interface GetScopeAuthDataStaff extends AdditionalDataHolder, Parsable {
+    /**
+     * The code property
+     */
+    code?: string | null;
+    /**
+     * The isAdmin property
+     */
+    isAdmin?: boolean | null;
+    /**
+     * The permissions property
+     */
+    permissions?: string[] | null;
+    /**
+     * The roles property
+     */
+    roles?: RoleItem[] | null;
 }
 export interface GetScopeAuthDataTenant extends AdditionalDataHolder, Parsable {
     /**
@@ -10574,6 +10615,21 @@ export function serializeGetRedirectCodeResult(writer: SerializationWriter, getR
     writer.writeBooleanValue("hasSuspendedTenants", getRedirectCodeResult.hasSuspendedTenants);
     writer.writeStringValue("redirectCode", getRedirectCodeResult.redirectCode);
     writer.writeAdditionalData(getRedirectCodeResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param GetScopeAuthDataStaff The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeGetScopeAuthDataStaff(writer: SerializationWriter, getScopeAuthDataStaff: Partial<GetScopeAuthDataStaff> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!getScopeAuthDataStaff || isSerializingDerivedType) { return; }
+    writer.writeStringValue("code", getScopeAuthDataStaff.code);
+    writer.writeBooleanValue("isAdmin", getScopeAuthDataStaff.isAdmin);
+    writer.writeCollectionOfPrimitiveValues<string>("permissions", getScopeAuthDataStaff.permissions);
+    writer.writeCollectionOfObjectValues<RoleItem>("roles", getScopeAuthDataStaff.roles, serializeRoleItem);
+    writer.writeAdditionalData(getScopeAuthDataStaff.additionalData);
 }
 /**
  * Serializes information the current object

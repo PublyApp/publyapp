@@ -3,7 +3,6 @@ using System.Net;
 
 using FluentAssertions;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;

@@ -245,7 +245,7 @@ public sealed class AddEmailLogEvidenceEventsSpec : IClassFixture<ApiFixture> {
 			.Where(entry => entry.JobId == jobId)
 			.Select(entry => entry.Id)
 			.SingleAsync();
-		return id.Value;
+		return id.GetValueOrDefault();
 	}
 
 	private async Task _CleanupAsync(Guid jobId) {

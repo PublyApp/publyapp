@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -460,7 +459,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 			.MinAsync(history => (DateTime?)history.OccurredAt);
 		earliest.Should().NotBeNull();
 		before.RecordedSince.Should().Be(
-			earliest.Value.ToString(
+			earliest.GetValueOrDefault().ToString(
 				"yyyy-MM-dd",
 				CultureInfo.InvariantCulture
 			)

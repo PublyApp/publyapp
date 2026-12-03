@@ -84,6 +84,10 @@
 	     dev-api/db-* recipes already do. -->
 	<PropertyGroup Condition="'$(Configuration)' != 'Test'">
 		<OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
+		<!-- .NET 11's build-time generator defaults to OpenAPI 3.2 and ignores the
+		     runtime OpenApiOptions.OpenApiVersion; this CLI switch keeps openapi.json on
+		     the 3.1 dialect so the Kiota client stays identical (#2325). -->
+		<OpenApiGenerateDocumentsOptions>--openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
 		<OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
 		<OpenApiGeneratedProjectFile>$(MSBuildProjectDirectory)\PublyApp.Api.json</OpenApiGeneratedProjectFile>
 		<OpenApiJsonFile>$(MSBuildProjectDirectory)\openapi.json</OpenApiJsonFile>
