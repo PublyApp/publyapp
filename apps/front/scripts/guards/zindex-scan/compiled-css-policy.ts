@@ -1,0 +1,56 @@
+import type { KnownRawZIndexDeclaration } from './shared.ts';
+
+/**
+ * The compiled-stylesheet gate policy: the documented raw `z-index:`
+ * allow-list, the source name every diagnostic carries, and the minified
+ * variant of the allowance the production build emits. Policy lives here, not
+ * in the `shared.ts` kernel: a policy change touches this module only.
+ */
+
+/** The source name every compiled-stylesheet diagnostic carries. */
+export const COMPILED_STYLESHEET_SOURCE = 'compiled stylesheet';
+
+// ---------------------------------------------------------------------------
+// The one raw `z-index:` declaration in app.css is deliberate: the sticky
+// table header. `.publy-table-card`'s `overflow: hidden` does NOT establish a
+// stacking context (it only clips), so the header's `z-index: 5` competes in
+// the page-level stacking context — which is exactly why the value must stay
+// below every scale tier: `--publy-z-raised` is 10, so nothing scale-routed
+// collides. The header needs *some* z-index because the sticky cells are
+// earlier in DOM order than the body rows they scroll over, and a later,
+// painted body cell would otherwise cover them; the value just needs to be
+// above those rows and below every tier. Inventing a scale tier for a single
+// internal rule would widen the scale for no architectural gain. This is the
+// documented out-of-scope bucket for raw CSS declarations — it is seen here,
+// named, bound to its exact selector list and expected occurrence count, and
+// reasoned about, not silently ignored.
+// ---------------------------------------------------------------------------
+export const KNOWN_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
+	{
+		ancestors: [{ type: 'at-rule', name: 'layer', params: 'components' }],
+		selector:
+			".publy-data-table thead [data-slot='table-column'], " +
+			".publy-data-table thead [data-slot='table-sortable-column-header'], " +
+			".publy-data-table thead [data-slot='table-selection-cell']",
+		declaration: 'z-index: 5',
+		count: 1,
+		reason:
+			'.publy-data-table thead sticky cells: lifted above the scrolled body rows ' +
+			'inside the table scroll container, deliberately below --publy-z-raised: 10 ' +
+			'(the card does not create a stacking context). Bound to this exact @layer ' +
+			'ancestry, selector list, and expected occurrence count, so a raw z-index: 5 ' +
+			'anywhere else reds.',
+	},
+];
+
+/** The same allowance as the minified selectors the emitted stylesheet uses. */
+export const KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] =
+	[
+		{
+			...KNOWN_RAW_Z_INDEX_DECLARATIONS[0],
+			selector:
+				'.publy-data-table thead [data-slot=table-column],' +
+				'.publy-data-table thead [data-slot=table-sortable-column-header],' +
+				'.publy-data-table thead [data-slot=table-selection-cell]',
+		},
+	];
