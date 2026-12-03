@@ -134,67 +134,28 @@ const CONFIG = 'vitest.proofs.config.ts';
 const REPLAYABLE_EXTENSIONS = ['.test.ts', '.test.tsx'] as const;
 
 /**
- * Determine which proof files were declared by the current PR.
- *
- * The PR's `git diff` is the single source of truth — no regex filter is
- * applied afterward. Every file added or modified under tests/proofs/ is a
- * declared proof, regardless of its extension. The caller is responsible for
- * validating that each declared file is replayable.
- *
- * In CI, GITHUB_BASE_REF and GITHUB_HEAD_REF are available. We use a
- * three-dot diff (`git diff <mergeBase>...HEAD`) to list every file that
- * differs between the merge base and the PR's HEAD. The three-dot form
- * shows ONLY changes introduced by the PR branch — not base-branch changes
- * made since the fork — so a behind-HEAD branch does not fail with spurious
- * "declared proof" noise. Computing the merge base first also validates that
- * the base and HEAD actually share history; a diverged branch (no merge base)
- * fails loud naming the cause, never silently becoming "no proofs declared".
- *
- * GitHub's checkout action fetches only the PR's own ref by default — the
- * base branch's remote ref (refs/remotes/origin/<base>) is NOT available
- * until we fetch it. We fetch it explicitly before the merge-base check so
- * the guard works on a clean CI checkout. The fetch is scoped to the single
- * base ref and is fast (a few hundred KB at most).
- *
- * The workflow that runs this script (ci.yml) uses `fetch-depth: 0`
- * so the checkout is never shallow. But this script is also run locally and
- * from other contexts — if the repository is ALREADY shallow at entry
- * (graft left by another workflow, a developer's shallow clone, etc.), the
- * fetch below only fetches the base ref's history, not HEAD's. A shallow
- * HEAD means `merge-base` returns empty and the diff silently becomes blank
- * — concluding "no proofs declared" and exiting 0, a green light that
- * verified nothing. Detect a shallow graft up front and repair it with
- * `git fetch --unshallow` (never `--deepen=N`, which re-creates a bound
- * instead of removing it — precedent: #1773).
- *
- * Locally (no env vars), we use two-dot diff (HEAD~1..HEAD) to show what the
- * most recent commit introduced.
- *
- * @returns The list of proof-test paths (relative to apps/front) that were
- *          added or modified in the diff.
- * @throws If `git diff` or `git merge-base` fails. An unresolvable base can
- *         never silently become "no proofs declared"; the operator must fetch
- *         the base or fix the checkout.
+ * The diff scope of a run: a CI pull request (both GitHub ref variables set)
+ * or a local developer run (neither set).
  */
-const declaredProofTests = (): string[] => {
-	// First, confirm the versioned directory exists at all. If it does not,
-	// the repo has no proof infrastructure — the step is a no-op.
-	if (!existsSync(PROOFS_DIR)) {
-		return [];
-	}
+type DiffScope = { kind: 'ci'; baseRef: string } | { kind: 'local' };
 
-	// A half-set CI environment (exactly one of GITHUB_BASE_REF /
-	// GITHUB_HEAD_REF defined) is a BROKEN environment, not a local run.
-	// The old code silently fell through to the local HEAD~1..HEAD diff in
-	// that case, printed "This PR did not declare any paired red proofs"
-	// and exited 0 while CI believed the declaration check had run: a false
-	// green that verified nothing (precedent: #1806 ronde 9). Fail loud
-	// naming the missing variable — the operator must fix the workflow
-	// rather than inherit a diff scope the PR author never intended.
-	//
-	// This decision runs BEFORE the shallow check: on a fetch-depth 1 CI
-	// checkout, repairing the graft is a network fetch, so a broken
-	// environment must be rejected without touching git at all (#2557).
+/**
+ * Decide the diff scope from the CI environment.
+ *
+ * A half-set CI environment (exactly one of GITHUB_BASE_REF /
+ * GITHUB_HEAD_REF defined) is a BROKEN environment, not a local run. The old
+ * code silently fell through to the local HEAD~1..HEAD diff in that case,
+ * printed "This PR did not declare any paired red proofs" and exited 0 while
+ * CI believed the declaration check had run: a false green that verified
+ * nothing (precedent: #1806 ronde 9). Fail loud naming the missing variable —
+ * the operator must fix the workflow rather than inherit a diff scope the PR
+ * author never intended.
+ *
+ * This decision runs BEFORE the shallow check: on a fetch-depth 1 CI
+ * checkout, repairing the graft is a network fetch, so a broken environment
+ * must be rejected without touching git at all (#2557).
+ */
+const resolveDiffScope = (): DiffScope => {
 	const baseRefEnv = process.env.GITHUB_BASE_REF;
 	const headRefEnv = process.env.GITHUB_HEAD_REF;
 	if (Boolean(baseRefEnv) !== Boolean(headRefEnv)) {
@@ -207,31 +168,36 @@ const declaredProofTests = (): string[] => {
 		);
 	}
 
-	// Both set → CI diff scope; neither → local HEAD~1..HEAD. The half-set
-	// case has already failed loud, so the whole decision is made before the
-	// first git command.
-	const isCiRun = Boolean(baseRefEnv) && Boolean(headRefEnv);
+	if (baseRefEnv) {
+		return { kind: 'ci', baseRef: baseRefEnv };
+	}
+	return { kind: 'local' };
+};
 
-	// If the repository is shallow at entry (graft left by a previous
-	// --depth=1 fetch in a shared worktree, a developer's shallow clone,
-	// etc.), the fetch below only fetches the base ref's history — HEAD
-	// stays shallow. Under a shallow graft, `git merge-base` returns empty
-	// and the diff silently becomes blank, concluding "no proofs declared"
-	// and exiting 0: a green light that verified nothing. Detect and repair
-	// up front with `git fetch --unshallow` (never `--deepen=N`, which
-	// re-creates a bound instead of removing it — precedent: #1773).
-	//
-	// The two commands are wrapped in SEPARATE try/catch blocks so the
-	// catch can name the right command: if `git rev-parse` fails, the
-	// message accuses rev-parse; if `git fetch --unshallow` fails (the
-	// most probable case — network down, remote unreachable), the
-	// message accuses fetch. A single try/catch with the catch always
-	// naming rev-parse would send the operator to look for a local repo
-	// problem when the failure is remote access — worse than a vague
-	// message (precedent: #1802).
+/**
+ * Repair a shallow graft before any history-dependent git command.
+ *
+ * If the repository is shallow at entry (graft left by a previous --depth=1
+ * fetch in a shared worktree, a developer's shallow clone, etc.), the base
+ * ref fetch in CI only fetches the base ref's history — HEAD stays shallow.
+ * Under a shallow graft, `git merge-base` returns empty and the diff silently
+ * becomes blank, concluding "no proofs declared" and exiting 0: a green light
+ * that verified nothing. Repair up front with `git fetch --unshallow` (never
+ * `--deepen=N`, which re-creates a bound instead of removing it — precedent:
+ * #1773).
+ *
+ * The two commands are wrapped in SEPARATE try/catch blocks so the catch can
+ * name the right command: if `git rev-parse` fails, the message accuses
+ * rev-parse; if `git fetch --unshallow` fails (the most probable case —
+ * network down, remote unreachable), the message accuses fetch. A single
+ * try/catch with the catch always naming rev-parse would send the operator to
+ * look for a local repo problem when the failure is remote access — worse
+ * than a vague message (precedent: #1802).
+ */
+const repairShallowClone = (root: string): void => {
 	let isShallow: string;
 	try {
-		isShallow = execSync(`git -C "${ROOT}" rev-parse --is-shallow-repository`, {
+		isShallow = execSync(`git -C "${root}" rev-parse --is-shallow-repository`, {
 			encoding: 'utf-8',
 			stdio: ['pipe', 'pipe', 'pipe'],
 		}).trim();
@@ -252,7 +218,7 @@ const declaredProofTests = (): string[] => {
 					`A shallow graft would make merge-base return empty and the ` +
 					`diff go blank, silently concluding "no proofs declared".`,
 			);
-			execSync(`git -C "${ROOT}" fetch --unshallow`, {
+			execSync(`git -C "${root}" fetch --unshallow`, {
 				encoding: 'utf-8',
 				stdio: ['pipe', 'pipe', 'pipe'],
 			});
@@ -263,125 +229,177 @@ const declaredProofTests = (): string[] => {
 			);
 		}
 	}
+};
 
-	// Get the list of files changed by this PR.
-	let changedFiles: string[];
+/** One changed path per line, with blank lines dropped. */
+const toChangedFiles = (diffOutput: string): string[] =>
+	diffOutput
+		.split('\n')
+		.map((f) => f.trim())
+		.filter((f) => f.length > 0);
+
+/**
+ * Files this CI pull request added or modified, from the three-dot diff.
+ *
+ * We use a three-dot diff (`git diff <mergeBase>...HEAD`) to list every file
+ * that differs between the merge base and the PR's HEAD. The three-dot form
+ * shows ONLY changes introduced by the PR branch — not base-branch changes
+ * made since the fork — so a behind-HEAD branch does not fail with spurious
+ * "declared proof" noise. Computing the merge base first also validates that
+ * the base and HEAD actually share history; a diverged branch (no merge base)
+ * fails loud naming the cause, never silently becoming "no proofs declared".
+ *
+ * GitHub's checkout action fetches only the PR's own ref by default — the
+ * base branch's remote ref (refs/remotes/origin/<base>) is NOT available
+ * until we fetch it. We fetch it explicitly before the merge-base check so
+ * the guard works on a clean CI checkout. The fetch is scoped to the single
+ * base ref and is fast (a few hundred KB at most).
+ */
+const findCiChangedFiles = (baseRefName: string): string[] => {
+	const baseRef = `refs/remotes/origin/${baseRefName}`;
+
+	// CRITICAL: do NOT use --depth=1 (shallow fetch). A shallow fetch writes
+	// .git/shallow, which is shared by all worktrees in this repository and
+	// persists after this script finishes. Under a shallow graft,
+	// `git merge-base` returns empty and the diff below silently becomes
+	// blank — concluding "no proofs declared" and exiting 0, a green light
+	// that verified nothing. Fetch the full history of the single base ref
+	// instead. A non-shallow fetch scoped to one ref is still fast (a few
+	// hundred KB at most for typical branches).
+	execSync(
+		`git -C "${ROOT}" fetch --no-tags origin +refs/heads/${baseRefName}:${baseRef}`,
+		{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
+	);
+
+	// Verify the base and HEAD actually share a history. Under a shallow
+	// graft (e.g., one left by a previous --depth=1 fetch in a shared
+	// worktree), merge-base returns empty and the diff below would silently
+	// become blank — concluding "no proofs declared" and exiting 0, a green
+	// light that verified nothing. An unresolvable base must FAIL LOUD naming
+	// the cause; it can never silently become a compliant "no proofs".
+	let mergeBase: string;
 	try {
-		if (isCiRun) {
-			const baseRef = `refs/remotes/origin/${process.env.GITHUB_BASE_REF}`;
+		mergeBase = execSync(`git -C "${ROOT}" merge-base "${baseRef}" HEAD`, {
+			encoding: 'utf-8',
+			stdio: ['pipe', 'pipe', 'pipe'],
+		}).trim();
+	} catch {
+		throw new Error(
+			`git merge-base failed — no common ancestor between ` +
+				`origin/${baseRefName} and HEAD. This is ` +
+				`commonly caused by a shallow graft (.git/shallow) left by a ` +
+				`previous --depth=1 fetch in a shared worktree. Remove the ` +
+				`graft ("git fetch --unshallow" or delete .git/shallow) and ` +
+				`retry.`,
+		);
+	}
 
-			// GitHub's checkout action fetches only the PR's own ref. The
-			// base branch's remote ref does not exist until we fetch it.
-			// Fetch it explicitly so the diff works on a clean CI
-			// checkout. Scoped to the single base ref — fast, a few
-			// hundred KB at most.
-			//
-			// CRITICAL: do NOT use --depth=1 (shallow fetch). A shallow
-			// fetch writes .git/shallow, which is shared by all worktrees
-			// in this repository and persists after this script finishes.
-			// Under a shallow graft, `git merge-base` returns empty and
-			// the diff below silently becomes blank — concluding "no
-			// proofs declared" and exiting 0, a green light that
-			// verified nothing. Fetch the full history of the single base
-			// ref instead. A non-shallow fetch scoped to one ref is still
-			// fast (a few hundred KB at most for typical branches).
-			execSync(
-				`git -C "${ROOT}" fetch --no-tags origin +refs/heads/${process.env.GITHUB_BASE_REF}:${baseRef}`,
-				{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
-			);
+	if (!mergeBase) {
+		throw new Error(
+			`git merge-base returned empty — no common ancestor between ` +
+				`origin/${baseRefName} and HEAD. This is ` +
+				`commonly caused by a shallow graft (.git/shallow) left by a ` +
+				`previous --depth=1 fetch in a shared worktree. Remove the ` +
+				`graft ("git fetch --unshallow" or delete .git/shallow) and ` +
+				`retry.`,
+		);
+	}
 
-			// Verify the base and HEAD actually share a history. Under a
-			// shallow graft (e.g., one left by a previous --depth=1 fetch
-			// in a shared worktree), merge-base returns empty and the
-			// diff below would silently become blank — concluding "no
-			// proofs declared" and exiting 0, a green light that
-			// verified nothing. An unresolvable base must FAIL LOUD naming
-			// the cause; it can never silently become a compliant "no
-			// proofs".
-			let mergeBase: string;
-			try {
-				mergeBase = execSync(`git -C "${ROOT}" merge-base "${baseRef}" HEAD`, {
-					encoding: 'utf-8',
-					stdio: ['pipe', 'pipe', 'pipe'],
-				}).trim();
-			} catch {
-				throw new Error(
-					`git merge-base failed — no common ancestor between ` +
-						`origin/${process.env.GITHUB_BASE_REF} and HEAD. This is ` +
-						`commonly caused by a shallow graft (.git/shallow) left by a ` +
-						`previous --depth=1 fetch in a shared worktree. Remove the ` +
-						`graft ("git fetch --unshallow" or delete .git/shallow) and ` +
-						`retry.`,
-				);
-			}
+	// The diff must be computed against the FORK POINT (the mergeBase commit
+	// SHA validated above), never against the moving base REF.
+	// `git diff <baseRef>..HEAD` is a TREE diff of the CURRENT base ref
+	// against HEAD, so a proof file merged to develop AFTER this branch forked
+	// shows up as a DELETED entry and gets declared as "this PR's proof" —
+	// replay then fails on ENOENT (measured in r4 validation: an advanced
+	// origin/develop mis-declared 4 foreign proof files and reddened the step;
+	// measured again on #1930 and #1873, which were red on a proof neither
+	// branch had ever touched).
+	//
+	// The three-dot form below (`<mergeBase>...HEAD`) lists ONLY what this
+	// branch introduced. With mergeBase on the left the two forms are
+	// equivalent — three-dot re-derives the same merge base — but the
+	// three-dot spelling states the intent, and it is the form the #1865
+	// test names and pins. A diverged branch (no merge base) fails loud above;
+	// it can never silently become "no proofs declared".
+	const diffOutput = execSync(
+		`git -C "${ROOT}" diff --find-renames --diff-filter=AMR --name-only "${mergeBase}...HEAD"`,
+		{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
+	);
+	return toChangedFiles(diffOutput);
+};
 
-			if (!mergeBase) {
-				throw new Error(
-					`git merge-base returned empty — no common ancestor between ` +
-						`origin/${process.env.GITHUB_BASE_REF} and HEAD. This is ` +
-						`commonly caused by a shallow graft (.git/shallow) left by a ` +
-						`previous --depth=1 fetch in a shared worktree. Remove the ` +
-						`graft ("git fetch --unshallow" or delete .git/shallow) and ` +
-						`retry.`,
-				);
-			}
+/**
+ * Files the most recent local commit added or modified (HEAD~1..HEAD).
+ *
+ * Local development: neither variable is defined. Announce this loudly so a
+ * local run is never mistaken for the CI declaration check, and so the "no
+ * proofs declared" conclusion cannot be read as a CI verdict (precedent:
+ * #1806 ronde 9).
+ */
+const findLocalChangedFiles = (): string[] => {
+	console.error(
+		`LOCAL RUN (GITHUB_BASE_REF/GITHUB_HEAD_REF unset) — using the ` +
+			`HEAD~1..HEAD diff of the most recent commit. This is a developer ` +
+			`fallback, not the CI declaration check.`,
+	);
+	const diffOutput = execSync(
+		`git -C "${ROOT}" diff --find-renames --diff-filter=AMR --name-only HEAD~1 HEAD`,
+		{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
+	);
+	return toChangedFiles(diffOutput);
+};
 
-			// The diff must be computed against the FORK POINT (the mergeBase
-			// commit SHA validated above), never against the moving base REF.
-			// `git diff <baseRef>..HEAD` is a TREE diff of the CURRENT base ref
-			// against HEAD, so a proof file merged to develop AFTER this branch
-			// forked shows up as a DELETED entry and gets declared as "this PR's
-			// proof" — replay then fails on ENOENT (measured in r4 validation: an
-			// advanced origin/develop mis-declared 4 foreign proof files and
-			// reddened the step; measured again on #1930 and #1873, which were red
-			// on a proof neither branch had ever touched).
-			//
-			// The three-dot form below (`<mergeBase>...HEAD`) lists ONLY what this
-			// branch introduced. With mergeBase on the left the two forms are
-			// equivalent — three-dot re-derives the same merge base — but the
-			// three-dot spelling states the intent, and it is the form the #1865
-			// test names and pins. A diverged branch (no merge base) fails loud
-			// above; it can never silently become "no proofs declared".
-			const diffOutput = execSync(
-				`git -C "${ROOT}" diff --find-renames --diff-filter=AMR --name-only "${mergeBase}...HEAD"`,
-				{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
-			);
-			changedFiles = diffOutput
-				.split('\n')
-				.map((f) => f.trim())
-				.filter((f) => f.length > 0);
-		} else {
-			// Local development: neither variable is defined. Announce this
-			// loudly so a local run is never mistaken for the CI declaration
-			// check, and so the "no proofs declared" conclusion below cannot
-			// be read as a CI verdict (precedent: #1806 ronde 9).
-			console.error(
-				`LOCAL RUN (GITHUB_BASE_REF/GITHUB_HEAD_REF unset) — using the ` +
-					`HEAD~1..HEAD diff of the most recent commit. This is a developer ` +
-					`fallback, not the CI declaration check.`,
-			);
-			// Local development: diff the most recent commit.
-			const diffOutput = execSync(
-				`git -C "${ROOT}" diff --find-renames --diff-filter=AMR --name-only HEAD~1 HEAD`,
-				{ encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
-			);
-			changedFiles = diffOutput
-				.split('\n')
-				.map((f) => f.trim())
-				.filter((f) => f.length > 0);
+/**
+ * Files this run should inspect, from the merge-base diff in CI or the
+ * HEAD~1..HEAD diff locally.
+ *
+ * A git failure FAILS LOUD: an input we cannot parse is not replaced by a
+ * compliant default. A merge-base failure (graft, diverged histories) is
+ * caught inline and re-thrown with a clear cause — it never becomes a silent
+ * "no proofs declared".
+ */
+const findChangedFiles = (scope: DiffScope): string[] => {
+	try {
+		if (scope.kind === 'ci') {
+			return findCiChangedFiles(scope.baseRef);
 		}
+		return findLocalChangedFiles();
 	} catch (err) {
-		// A merge-base failure (graft, diverged histories) is caught
-		// inline above and re-thrown with a clear cause — it never
-		// reaches here as a silent "no proofs declared". Any other git
-		// failure also fails LOUD. An input we cannot parse is not
-		// replaced by a compliant default.
 		throw new Error(
 			`git diff failed — cannot determine which proofs this PR declared. ` +
 				`Fetch the base ref (e.g., "git fetch origin <base>") and retry. ` +
 				`Detail: ${(err as Error).message}`,
 		);
 	}
+};
+
+/**
+ * Determine which proof files were declared by the current PR.
+ *
+ * The PR's `git diff` is the single source of truth — no regex filter is
+ * applied afterward. Every file added or modified under tests/proofs/ is a
+ * declared proof, regardless of its extension. The caller is responsible for
+ * validating that each declared file is replayable.
+ *
+ * @returns The list of proof-test paths (relative to apps/front) that were
+ *          added or modified in the diff.
+ * @throws If the CI environment is half-set, the shallow repair fails, or
+ *         `git diff` / `git merge-base` fails. An unresolvable base can never
+ *         silently become "no proofs declared"; the operator must fetch the
+ *         base or fix the checkout.
+ */
+const declaredProofTests = (): string[] => {
+	// First, confirm the versioned directory exists at all. If it does not,
+	// the repo has no proof infrastructure — the step is a no-op.
+	if (!existsSync(PROOFS_DIR)) {
+		return [];
+	}
+
+	// Environment decision first: a broken environment must be rejected
+	// before any git command, then the shallow repair runs before the diff.
+	const scope = resolveDiffScope();
+	repairShallowClone(ROOT);
+	const changedFiles = findChangedFiles(scope);
 
 	// Every file added or modified under tests/proofs/ is a declared proof.
 	// Proof files live under apps/front/tests/proofs/, so the diff paths

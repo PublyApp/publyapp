@@ -56,7 +56,7 @@
  * symlink to the front package's node_modules), and classifies the REAL
  * JSON report.
  */
-import { execSync, spawn, spawnSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import {
 	existsSync,
 	mkdirSync,
@@ -69,7 +69,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
@@ -77,11 +77,6 @@ import { describe, expect, test } from 'vitest';
 // apps/front — the cwd the script expects (it resolves ROOT and PROOFS_DIR
 // relative to process.cwd()).
 const FRONT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
-
-interface LocalRunCapture {
-	stdout: string;
-	stderr: string;
-}
 
 const freshEnv = () => {
 	const env: NodeJS.ProcessEnv = { ...process.env };
@@ -119,81 +114,6 @@ const runScript = (setBaseRef: boolean, setHeadRef: boolean) => {
 	};
 };
 
-/**
- * Run the script in local mode and capture its output WITHOUT waiting for the
- * process to finish. The local branch can REPLAY declared proofs when
- * HEAD~1..HEAD spans a develop merge (whose parent delta touches
- * tests/proofs/) — that replay can take minutes and must not gate this test.
- * We stop as soon as both signals are visible: the stderr announcement
- * (printed before the diff, unconditionally) and one of the two local stdout
- * branches (no-proofs message or the replay banner).
- */
-const captureLocalRun = (): Promise<LocalRunCapture> =>
-	new Promise<LocalRunCapture>((resolve, reject) => {
-		const child = spawn(process.execPath, ['scripts/ci/run-proofs.ts'], {
-			cwd: FRONT_ROOT,
-			env: freshEnv(),
-			stdio: ['ignore', 'pipe', 'pipe'],
-			detached: true,
-		});
-
-		let stdout = '';
-		let stderr = '';
-		let settled = false;
-
-		const finish = (capture: LocalRunCapture) => {
-			if (settled) {
-				return;
-			}
-			settled = true;
-			// Stop the child and its descendants (the vitest replay, if any)
-			// now that the local-mode signals are captured.
-			try {
-				process.kill(-child.pid!, 'SIGKILL');
-			} catch {
-				// Already gone.
-			}
-			resolve(capture);
-		};
-
-		const timer = setTimeout(() => {
-			finish({ stdout, stderr });
-		}, 20000);
-
-		const maybeFinish = () => {
-			const decisionSeen =
-				stderr.includes('LOCAL RUN') &&
-				(stdout.includes('LOCAL RUN —') || stdout.includes('This PR declared'));
-			if (decisionSeen) {
-				clearTimeout(timer);
-				finish({ stdout, stderr });
-			}
-		};
-
-		child.stdout?.on('data', (chunk: Buffer) => {
-			stdout += chunk.toString('utf-8');
-			maybeFinish();
-		});
-		child.stderr?.on('data', (chunk: Buffer) => {
-			stderr += chunk.toString('utf-8');
-			maybeFinish();
-		});
-		child.on('error', (err) => {
-			clearTimeout(timer);
-			if (!settled) {
-				settled = true;
-				reject(err);
-			}
-		});
-		child.on('exit', () => {
-			clearTimeout(timer);
-			if (!settled) {
-				settled = true;
-				resolve({ stdout, stderr });
-			}
-		});
-	});
-
 describe('declaredProofTests — CI environment handling', () => {
 	test('a half-set CI environment (only GITHUB_BASE_REF) fails loud naming the missing variable', () => {
 		// Reproduces the exact false-green the brief verified at tip: only
@@ -221,21 +141,41 @@ describe('declaredProofTests — CI environment handling', () => {
 
 	test('a half-set CI environment runs no git command before throwing', () => {
 		// A temp cwd carrying tests/proofs/ so the script reaches
-		// declaredProofTests, but whose parent is NOT a git repository: any
-		// git command would fail with the rev-parse/shallow message instead
-		// of the environment one. Before #2557 the shallow check ran first,
-		// so this test read the git failure; after the fix the environment
-		// is rejected before git runs at all.
+		// declaredProofTests. Every git invocation is intercepted by a shim
+		// placed first on PATH: it records its argv in a marker file and exits
+		// 1, so no real repository (and no real network) can make a git
+		// command succeed and hide its execution. Before #2557 the shallow
+		// check ran first, so the shim was invoked and the marker appeared;
+		// after the fix the environment is rejected before git runs at all.
 		const root = mkdtempSync(join(tmpdir(), 'proof-env-first-'));
 		const appDir = join(root, 'apps', 'front');
+		const shimDir = join(root, 'git-shim');
+		const marker = join(root, 'git-invocations.log');
 		mkdirSync(join(appDir, 'tests', 'proofs'), { recursive: true });
+		mkdirSync(shimDir, { recursive: true });
+		writeFileSync(
+			join(shimDir, 'git'),
+			[
+				'#!/usr/bin/env node',
+				"const { appendFileSync } = require('node:fs');",
+				"appendFileSync(process.env.GIT_SHIM_MARKER, process.argv.slice(2).join(' ') + String.fromCharCode(10));",
+				'process.exit(1);',
+				'',
+			].join('\n'),
+			{ mode: 0o755 },
+		);
 		try {
 			const result = spawnSync(
 				process.execPath,
 				[join(FRONT_ROOT, 'scripts', 'ci', 'run-proofs.ts')],
 				{
 					cwd: appDir,
-					env: { ...freshEnv(), GITHUB_BASE_REF: 'develop' },
+					env: {
+						...freshEnv(),
+						GITHUB_BASE_REF: 'develop',
+						GIT_SHIM_MARKER: marker,
+						PATH: `${shimDir}${delimiter}${process.env.PATH ?? ''}`,
+					},
 					encoding: 'utf-8',
 					timeout: 30000,
 				},
@@ -247,32 +187,45 @@ describe('declaredProofTests — CI environment handling', () => {
 
 			expect(result.status).not.toBe(0);
 			expect(result.stderr).toContain('incomplete CI environment');
-			// No git diagnostic on stderr means no git command ran.
-			expect(result.stderr).not.toContain('rev-parse');
-			expect(result.stderr).not.toContain('shallow');
+			// The shim records any git command; the marker must stay absent.
+			expect(existsSync(marker)).toBe(false);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
 
-	test('a fully local run (neither variable) announces itself and is distinct from the CI no-op', async () => {
-		const { stdout, stderr } = await captureLocalRun();
+	test('a fully local run (neither variable) announces itself and is distinct from the CI no-op', () => {
+		// A throwaway full-history repo: the local HEAD~1..HEAD diff sees only
+		// the docs commit, so the run prints the local no-proof message without
+		// depending on this checkout's graft or the network. On the
+		// fetch-depth 1 front-ci checkout the old test made the script run
+		// `git fetch --unshallow` and lost the LOCAL RUN line to its timeout.
+		const root = buildReplayFixture({
+			declaredTestPasses: false,
+			siblingPasses: false,
+			withManifest: true,
+		});
+		try {
+			writeFileSync(join(root, 'apps', 'front', 'README.md'), '# fixture\n');
+			execSync('git add apps/front/README.md', { cwd: root });
+			execSync('git commit -qm docs', { cwd: root });
 
-		// The stderr announcement is unconditional in local mode: it is
-		// printed BEFORE the diff, regardless of what HEAD~1..HEAD contains.
-		expect(stderr).toContain('LOCAL RUN');
+			const result = runReplayFixture(root);
 
-		// stdout must take one of the two local branches and NEVER the CI
-		// no-op sentence:
-		// - no proofs in HEAD~1..HEAD → 'LOCAL RUN — no proof test files...'
-		// - proofs in HEAD~1..HEAD (e.g. the head commit is a develop merge
-		//   whose parent delta spans tests/proofs/) → 'This PR declared ...'
-		const noProofMessage = stdout.includes('LOCAL RUN —');
-		const replayBanner = stdout.includes('This PR declared');
-		expect(noProofMessage || replayBanner).toBe(true);
-		expect(stdout).not.toContain(
-			'This PR did not declare any paired red proofs',
-		);
+			expect(result.status).toBe(0);
+			// The stderr announcement is unconditional in local mode: it is
+			// printed BEFORE the diff.
+			expect(result.stderr).toContain('LOCAL RUN');
+			expect(result.stdout).toContain(
+				'LOCAL RUN — no proof test files changed in HEAD~1..HEAD',
+			);
+			// The CI no-op sentence must never appear on a local run.
+			expect(result.stdout).not.toContain(
+				'This PR did not declare any paired red proofs',
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });
 
