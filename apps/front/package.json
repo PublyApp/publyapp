@@ -36,7 +36,7 @@
 		"check:utility-boundaries": "node scripts/run-guarded.ts scripts/guards/check-utility-boundaries.ts",
 		"test:design-system-guard": "node scripts/run-guarded.ts --test scripts/guards/check-design-system.test.ts",
 		"test:drawer-contrast": "node scripts/run-guarded.ts -- vitest run --config vitest.drawer.config.ts",
-		"test:zindex-guard": "node scripts/run-guarded.ts --test scripts/guards/check-zindex-guard.test.ts scripts/guards/zindex-scan/class-delivery.test.ts",
+		"test:zindex-guard": "node scripts/run-guarded.ts --test scripts/guards/check-zindex-guard.test.ts scripts/guards/zindex-scan/class-delivery.test.ts scripts/guards/zindex-scan/suppression.test.ts scripts/guards/zindex-scan/html-style-escapes.test.ts",
 		"test:preuves": "node scripts/run-guarded.ts scripts/ci/run-proofs.ts",
 		"test:react-compiler-guard": "node scripts/run-guarded.ts --test scripts/guards/check-react-compiler.test.ts",
 		"test:shared-ts-import-paths": "node scripts/run-guarded.ts --test scripts/guards/check-shared-ts-import-paths.test.ts",
