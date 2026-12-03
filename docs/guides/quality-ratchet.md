@@ -22,10 +22,12 @@ rule (owner decision 2026-11-18); a breach is a **blocking QUALITY finding**.
   otherwise every above-cap occurrence counts as **new** and must be at most `functionCap` (fail closed). The
   base tree is measured with the same pinned tool in a throwaway worktree (about 5 s) and only when a touched
   function is above the cap; a base equal to HEAD reuses the scan. Waivers (`exceptions`) still silence a
-  flagged function.
+  flagged function, but only when its name identifies one base function: a new or overloaded (ambiguous)
+  name is never waived. A changed path the diff header cannot decode fails the gate instead of skipping
+  the file.
 - **Baseline never rises:** compared with the file at the target tip (event base sha), the diff using the merge-base, schema-checked (missing or non-numeric value
   fails; an unreadable base, tree or blob fails, only a clean "path not in tree" means bootstrap). Waivers: `exceptions` entries (`path`, `name`, `reason`;
   `<anonymous>` is refused). The two owner labels are constants in the script, not editable in the baseline:
   `quality-baseline-exception` allows a raise and the first introduction, `size-exception` a large PR; set it,
-  then edit the PR description so the label is re-read. The baseline check also runs in the merge queue, where there are no labels: a raise lands there only if the owner recorded it in `ownerApproved` (`<key>=<new value>` or `exception:<path>::<name>`, reviewed through CODEOWNERS; only approvals added by the PR count). Size runs on PRs and locally (`QUALITY_SIZE_EXCEPTION=1` locally mimics the owner label). Ratios are per 1000 SLOC: deleting simple code can raise a zone (owner exception). Known limits: a clone scan that is partial but still has valid clones cannot be detected (only an empty or invalid one fails); deleting a code line right after a function flags it; a function moved within its file counts as modified, and C# overloads share one waiver.
+  then edit the PR description so the label is re-read. The baseline check also runs in the merge queue, where there are no labels: a raise lands there only if the owner recorded it in `ownerApproved` (`<key>=<new value>` or `exception:<path>::<name>`, reviewed through CODEOWNERS; only approvals added by the PR count). Size runs on PRs and locally (`QUALITY_SIZE_EXCEPTION=1` locally mimics the owner label). Ratios are per 1000 SLOC: deleting simple code can raise a zone (owner exception). Known limits: a clone scan that is partial but still has valid clones cannot be detected (only an empty or invalid one fails); deleting a code line right after a function flags it; a function moved within its file counts as modified.
 - **Tightening a palier:** a dedicated PR lowers values by hand from the figures `pnpm check:quality` prints on the base branch.

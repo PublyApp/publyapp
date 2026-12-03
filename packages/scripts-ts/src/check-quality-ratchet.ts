@@ -376,6 +376,67 @@ export interface Touch {
 
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 
+const GIT_ESCAPES = new Map<string, number>([
+	['a', 7],
+	['b', 8],
+	['t', 9],
+	['n', 10],
+	['v', 11],
+	['f', 12],
+	['r', 13],
+	['"', 34],
+	['\\', 92],
+]);
+
+/** Git quotes paths with non-ASCII, control or quote characters as C-style octal escapes. */
+const unquoteGitPath = (quoted: string): string => {
+	const bytes: number[] = [];
+	for (let i = 1; i < quoted.length - 1; i++) {
+		const char = quoted[i];
+		if (char !== '\\') {
+			bytes.push(...Buffer.from(char));
+			continue;
+		}
+		const octal = quoted.slice(i + 1, i + 4);
+		if (/^[0-7]{3}$/.test(octal)) {
+			bytes.push(Number.parseInt(octal, 8));
+			i += 3;
+			continue;
+		}
+		const escaped = GIT_ESCAPES.get(quoted[i + 1]);
+		if (escaped === undefined) {
+			throw new Error('cannot decode a quoted diff path: ' + quoted);
+		}
+		bytes.push(escaped);
+		i += 1;
+	}
+	return Buffer.from(bytes).toString('utf8');
+};
+
+/** New path of one `+++` header, or null for `/dev/null`; an unreadable path fails instead of skipping it. */
+const diffPath = (line: string): string | null => {
+	const spec = line.slice(4);
+	if (spec === '/dev/null') {
+		return null;
+	}
+	let text = spec;
+	if (spec.startsWith('"')) {
+		const close = spec.lastIndexOf('"');
+		const rest = spec.slice(close + 1);
+		if (close < 1 || (rest !== '' && rest !== '\t')) {
+			throw new Error('cannot parse the changed path in ' + line);
+		}
+		text = unquoteGitPath(spec.slice(0, close + 1));
+	} else if (text.endsWith('\t')) {
+		// git appends a tab when the name contains a space
+		text = text.slice(0, -1);
+	}
+	if (!text.startsWith('b/') || text.length === 2) {
+		throw new Error('cannot parse the changed path in ' + line);
+	}
+	return text.slice(2);
+};
+
 const hunkToTouch = (line: string): Touch | null => {
 	const m = HUNK.exec(line);
 	if (!m) {
@@ -389,28 +450,58 @@ const hunkToTouch = (line: string): Touch | null => {
 	return { start, end: start + count - 1, between: false };
 };
 
+interface TouchScan {
+	touches: Map<string, Touch[]>;
+	current: Touch[];
+	deletion?: Touch;
+	inHunk: boolean;
+}
+
+const beginFile = (scan: TouchScan, line: string): void => {
+	scan.current = [];
+	const file = diffPath(line);
+	if (file !== null) {
+		scan.touches.set(file, scan.current);
+	}
+};
+
+const beginHunk = (scan: TouchScan, touch: Touch): void => {
+	scan.inHunk = true;
+	scan.deletion = touch.between ? { ...touch } : undefined;
+	scan.current.push(scan.deletion ?? touch);
+};
+
+const markDeletedLine = (scan: TouchScan, line: string): void => {
+	if (!scan.inHunk || !scan.deletion || !line.startsWith('-')) {
+		return;
+	}
+	// trivial only when every deleted line is blank or a comment
+	const blank = /^-\s*(\/\/|\/\*|\*|#|$)/.test(line);
+	scan.deletion.trivial = scan.deletion.trivial !== false && blank;
+};
+
 /** Parses `git diff -U0` output into touched new-file line ranges per path. */
 export const parseTouches = (diff: string): Map<string, Touch[]> => {
-	const touches = new Map<string, Touch[]>();
-	let current: Touch[] = [];
-	let deletion: Touch | undefined;
+	const scan: TouchScan = {
+		touches: new Map(),
+		current: [],
+		inHunk: false,
+	};
 	for (const line of diff.split('\n')) {
 		const touch = hunkToTouch(line);
-		if (line.startsWith('+++ ')) {
-			current = [];
-			if (line.startsWith('+++ b/')) {
-				touches.set(line.slice(6), current);
-			}
+		if (line.startsWith('diff --git ')) {
+			scan.inHunk = false;
+		} else if (!scan.inHunk && line.startsWith('+++ ')) {
+			beginFile(scan, line);
+		} else if (!scan.inHunk && line.startsWith('--- ')) {
+			continue;
 		} else if (touch) {
-			deletion = touch.between ? { ...touch } : undefined;
-			current.push(deletion ?? touch);
-		} else if (deletion && line.startsWith('-')) {
-			// trivial only when every deleted line is blank or a comment
-			const blank = /^-\s*(\/\/|\/\*|\*|#|$)/.test(line);
-			deletion.trivial = deletion.trivial !== false && blank;
+			beginHunk(scan, touch);
+		} else {
+			markDeletedLine(scan, line);
 		}
 	}
-	return touches;
+	return scan.touches;
 };
 
 /** Innermost function whose body holds the line: a nested function is judged alone. */
@@ -471,7 +562,7 @@ export const baseFunctions = (
 	const blob = found ? snap.blobs[found.blob] : undefined;
 	const values = new Map<string, number>();
 	const counts = new Map<string, number>();
-	if (!blob) {
+	if (!blob || !validBlob(blob)) {
 		return { values, counts };
 	}
 	const ordered = [...blob.functions].sort((a, b) => a.start - b.start);
@@ -562,24 +653,27 @@ export const checkFunctionCap = (
 		if (!fileTouches || !blob || !classifyPath(file.path)) {
 			return [];
 		}
-		return [...touchedFunctions(blob.functions, fileTouches)]
-			.filter(
-				(fn) =>
-					!baseline.exceptions.some(
-						(e) => waiverKey(e) === file.path + '::' + fn.name,
-					),
-			)
-			.flatMap((fn) => {
-				const was =
-					fn.cognitive > baseline.functionCap
-						? baseComplexity(blob.functions, baseOf(file.path), fn)
-						: undefined;
-				const verdict = capVerdict(was, fn.cognitive, baseline.functionCap);
-				if (verdict === 'ok') {
-					return [];
-				}
-				return [capError(file.path, fn, was, verdict, baseline.functionCap)];
-			});
+		return [...touchedFunctions(blob.functions, fileTouches)].flatMap((fn) => {
+			const was =
+				fn.cognitive > baseline.functionCap
+					? baseComplexity(blob.functions, baseOf(file.path), fn)
+					: undefined;
+			// The identity guard runs before waivers: a new name, or one shared by overloads, has no
+			// single base function a waiver could cover.
+			if (
+				was !== undefined &&
+				baseline.exceptions.some(
+					(e) => waiverKey(e) === file.path + '::' + fn.name,
+				)
+			) {
+				return [];
+			}
+			const verdict = capVerdict(was, fn.cognitive, baseline.functionCap);
+			if (verdict === 'ok') {
+				return [];
+			}
+			return [capError(file.path, fn, was, verdict, baseline.functionCap)];
+		});
 	});
 };
 
@@ -800,7 +894,7 @@ const main = (): number => {
 	const baseline = parseBaseline(fs.readFileSync(baselinePath, 'utf8'));
 	const snap = readSnapshot();
 	assertSnapshot(snap);
-	assertCoverage(run('git', ['ls-files']).split('\n'), snap);
+	assertCoverage(run('git', ['ls-files', '-z']).split('\0'), snap);
 	const metrics = measureZones(snap);
 	const measured = toBaselineZones(metrics);
 	console.log(JSON.stringify(measured));
@@ -819,8 +913,28 @@ const main = (): number => {
 		: null;
 	// Introduction was gated (label) on the PR event; the queue only re-checks later raises.
 	const queueIntro = process.env.GITHUB_EVENT_NAME === 'merge_group' && !tip;
-	const numstat = run('git', ['diff', '--numstat', '-M', base, 'HEAD']);
-	const touches = parseTouches(run('git', ['diff', '-U0', '-M', base, 'HEAD']));
+	// Quote no non-ASCII path: `parseRenames`/`countSizedLines` read numstat paths raw; `parseTouches`
+	// still decodes the quotes git keeps for tabs, quotes and backslashes.
+	const numstat = run('git', [
+		'-c',
+		'core.quotePath=false',
+		'diff',
+		'--numstat',
+		'-M',
+		base,
+		'HEAD',
+	]);
+	const touches = parseTouches(
+		run('git', [
+			'-c',
+			'core.quotePath=false',
+			'diff',
+			'-U0',
+			'-M',
+			base,
+			'HEAD',
+		]),
+	);
 	// Measured only when a touched function is above the cap; a base equal to HEAD reuses the scanned tree.
 	let baseSnap: CoderotSnapshot | undefined;
 	const loadBase = () => {

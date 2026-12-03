@@ -294,6 +294,107 @@ describe('function cap', () => {
 		expect(errors[0]).toContain('must be <= 15: split it');
 	});
 
+	it('judges a function in a quoted non-ASCII path', () => {
+		const unicode = 'apps/api/Modules/Café.cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			unicode,
+		);
+		const diff =
+			'diff --git "a/apps/api/Modules/Caf\\303\\251.cs" "b/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'--- "a/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'+++ "b/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
+	it('judges a function in a path containing a space', () => {
+		const spaced = 'apps/api/Modules/A B.cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			spaced,
+		);
+		const diff =
+			'diff --git a/apps/api/Modules/A B.cs b/apps/api/Modules/A B.cs\n' +
+			'--- a/apps/api/Modules/A B.cs\t\n' +
+			'+++ b/apps/api/Modules/A B.cs\t\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
+	it('fails closed on a diff header path it cannot decode', () => {
+		expect(parseTouches('+++ b/apps/api/A.cs\n').size).toBe(1);
+		expect(() => parseTouches('+++ apps/api/A.cs\n')).toThrow(/cannot parse/);
+		expect(() => parseTouches('+++ "b/bad\\q.cs"\n')).toThrow(/cannot decode/);
+		expect(() => parseTouches('+++ "b/apps/api/A.cs" trailing\n')).toThrow(
+			/cannot parse/,
+		);
+	});
+
+	it('does not mistake an added line starting with +++ for a file header', () => {
+		const diff =
+			'diff --git a/apps/api/A.cs b/apps/api/A.cs\n' +
+			'--- a/apps/api/A.cs\n' +
+			'+++ b/apps/api/A.cs\n' +
+			'@@ -1 +1 @@\n' +
+			'--- old\n' +
+			'+++ not a header\n';
+		expect([...parseTouches(diff).keys()]).toEqual(['apps/api/A.cs']);
+	});
+
+	it('never lets a waiver cover a new or ambiguous function', () => {
+		const waived: Baseline = {
+			...baseline,
+			exceptions: [
+				{ path: 'apps/api/Modules/A.cs', name: 'f', reason: 'legacy' },
+			],
+		};
+		const overloaded = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 80 },
+			{ name: 'f', start: 20, end: 40, cognitive: 20 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 20 }]);
+		const errors = checkFunctionCap(
+			overloaded,
+			diff('@@ -7 +7 @@'),
+			waived,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+		const added = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		expect(checkFunctionCap(added, diff('@@ -12 +12 @@'), waived)).toHaveLength(
+			1,
+		);
+	});
+
+	it('keeps silencing an identified above-cap function', () => {
+		const waived: Baseline = {
+			...baseline,
+			exceptions: [
+				{ path: 'apps/api/Modules/A.cs', name: 'f', reason: 'legacy' },
+			],
+		};
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 42 }]);
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), waived, () => base),
+		).toEqual([]);
+	});
+
+	it('treats an unmeasured base file as no base', () => {
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 50 }]);
+		base.blobs.b.unmeasuredFunctions = 1;
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), baseline, () => base),
+		).toHaveLength(1);
+	});
+
 	it('treats a renamed function as new: its name is its identity', () => {
 		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 30 }]);
 		const base = snapshot([{ name: 'old', start: 10, end: 30, cognitive: 40 }]);
@@ -364,9 +465,10 @@ describe('function cap', () => {
 				{ path: 'apps/api/Modules/A.cs', name: 'big', reason: 'legacy' },
 			],
 		};
-		expect(checkFunctionCap(snap, diff('@@ -20,2 +19,0 @@'), waived)).toEqual(
-			[],
-		);
+		const base = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
+		expect(
+			checkFunctionCap(snap, diff('@@ -20,2 +19,0 @@'), waived, () => base),
+		).toEqual([]);
 	});
 });
 
@@ -586,6 +688,9 @@ describe('baseline schema and coverage', () => {
 		expect(() =>
 			assertCoverage(['apps/api/A.cs', 'apps/api/B.cs'], snap),
 		).toThrow(/B\.cs/);
+		expect(() =>
+			assertCoverage(['apps/api/A.cs', 'apps/api/Modules/Café.cs'], snap),
+		).toThrow(/Café\.cs/);
 	});
 });
 
