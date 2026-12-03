@@ -16,6 +16,47 @@ const AUTHED_CHROME_MARKERS = [
 	'data-testid="app-shell-topbar"',
 ];
 
+// Every element the neutral shell may serve for `/staff/staff-users`, as
+// `tag|sorted attribute names|data-*/aria-*/inert values`. Pinning the whole
+// inventory (not a count or a byte length) rejects any extra element or
+// attribute — an `<iframe>`, a tenant logo in `style`/`title`, a URL-derived
+// `data-*` — while staying robust to class-string length. 32 elements: the
+// shell gear plus 17 aria-hidden bones.
+const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
+	'div|aria-hidden,class,data-has-secondary-panel,data-panel-open,data-testid,inert|aria-hidden=true,data-has-secondary-panel=true,data-panel-open=true,data-testid=neutral-authed-shell,inert=',
+	'div|class,data-testid|data-testid=neutral-authed-shell-rail',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|class|',
+	'div|class|',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|class,data-testid|data-testid=neutral-authed-shell-topbar',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'main|class|',
+	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+] as const;
+
 type MatrixCase = {
 	name: string;
 	path: string;
@@ -274,18 +315,33 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 			const shell = new DOMParser()
 				.parseFromString(html, 'text/html')
 				.querySelector('[data-testid="neutral-authed-shell"]');
+			const elements = shell ? [shell, ...shell.querySelectorAll('*')] : [];
+			const describe = (element: Element) => {
+				const attributes = Array.from(element.attributes);
+				const names = attributes.map((attribute) => attribute.name).sort();
+				const pinned = attributes
+					.filter(
+						(attribute) =>
+							attribute.name.startsWith('data-') ||
+							attribute.name.startsWith('aria-') ||
+							attribute.name === 'inert' ||
+							attribute.name === 'hidden',
+					)
+					.map((attribute) => `${attribute.name}=${attribute.value}`)
+					.sort();
+				return `${element.tagName.toLowerCase()}|${names.join(',')}|${pinned.join(',')}`;
+			};
 			const boneElements = Array.from(
 				shell?.querySelectorAll('div.animate-pulse') ?? [],
 			);
 			return {
+				inventory: elements.map(describe),
 				count: boneElements.length,
 				allHiddenWithFill: boneElements.every(
 					(bone) =>
 						bone.getAttribute('aria-hidden') === 'true' &&
 						bone.classList.contains('bg-foreground/10'),
 				),
-				skeletonSlots:
-					shell?.querySelectorAll('[data-slot="skeleton"]').length ?? 0,
 				// Geometry only: the genuine and the junk request share one URL,
 				// so the byte comparison cannot see URL-derived text, and any
 				// branding or control is chrome the neutral shell must never serve.
@@ -295,9 +351,9 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 						.length ?? 0,
 			};
 		}, neutralSubtrees.genuine ?? '');
+		expect(shellFacts.inventory).toEqual(EXPECTED_NEUTRAL_SHELL_INVENTORY);
 		expect(shellFacts.count).toBe(17);
 		expect(shellFacts.allHiddenWithFill).toBe(true);
-		expect(shellFacts.skeletonSlots).toBe(0);
 		expect(shellFacts.text).toBe('');
 		expect(shellFacts.forbiddenElements).toBe(0);
 	});

@@ -492,7 +492,8 @@ Render TanStack Query loading / error / empty / data ladders through the shared
 `QueryDisplay` component (`apps/front/src/components/query-display.tsx`), not a hand-rolled
 `if (isPending) ... if (isError) ... return <div>{data}</div>` ladder. `QueryDisplay` keeps the
 loading, error, and empty states visually consistent (it composes `StateView` /
-`StateSurface` / `Skeleton`), and it is the single place to evolve those states.
+`StateSurface`; the page skeletons it renders through `LoadingSlot` are radan-ui `Bone`
+parts), and it is the single place to evolve those states.
 
 The `publy/prefer-query-display` oxlint rule is **enforced at `"error"`**. It catches the two shapes
 a static check can see in `apps/front/src`: a hand-rolled ladder, and a query result rendered in the
