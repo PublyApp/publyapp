@@ -219,6 +219,42 @@ describe('declaredProofTests — CI environment handling', () => {
 		expect(result.stderr).toContain('incomplete CI environment');
 	});
 
+	test('a half-set CI environment runs no git command before throwing', () => {
+		// A temp cwd carrying tests/proofs/ so the script reaches
+		// declaredProofTests, but whose parent is NOT a git repository: any
+		// git command would fail with the rev-parse/shallow message instead
+		// of the environment one. Before #2557 the shallow check ran first,
+		// so this test read the git failure; after the fix the environment
+		// is rejected before git runs at all.
+		const root = mkdtempSync(join(tmpdir(), 'proof-env-first-'));
+		const appDir = join(root, 'apps', 'front');
+		mkdirSync(join(appDir, 'tests', 'proofs'), { recursive: true });
+		try {
+			const result = spawnSync(
+				process.execPath,
+				[join(FRONT_ROOT, 'scripts', 'ci', 'run-proofs.ts')],
+				{
+					cwd: appDir,
+					env: { ...freshEnv(), GITHUB_BASE_REF: 'develop' },
+					encoding: 'utf-8',
+					timeout: 30000,
+				},
+			);
+
+			if (result.error) {
+				throw result.error;
+			}
+
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).toContain('incomplete CI environment');
+			// No git diagnostic on stderr means no git command ran.
+			expect(result.stderr).not.toContain('rev-parse');
+			expect(result.stderr).not.toContain('shallow');
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test('a fully local run (neither variable) announces itself and is distinct from the CI no-op', async () => {
 		const { stdout, stderr } = await captureLocalRun();
 

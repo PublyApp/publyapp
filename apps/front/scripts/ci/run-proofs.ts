@@ -183,6 +183,35 @@ const declaredProofTests = (): string[] => {
 		return [];
 	}
 
+	// A half-set CI environment (exactly one of GITHUB_BASE_REF /
+	// GITHUB_HEAD_REF defined) is a BROKEN environment, not a local run.
+	// The old code silently fell through to the local HEAD~1..HEAD diff in
+	// that case, printed "This PR did not declare any paired red proofs"
+	// and exited 0 while CI believed the declaration check had run: a false
+	// green that verified nothing (precedent: #1806 ronde 9). Fail loud
+	// naming the missing variable — the operator must fix the workflow
+	// rather than inherit a diff scope the PR author never intended.
+	//
+	// This decision runs BEFORE the shallow check: on a fetch-depth 1 CI
+	// checkout, repairing the graft is a network fetch, so a broken
+	// environment must be rejected without touching git at all (#2557).
+	const baseRefEnv = process.env.GITHUB_BASE_REF;
+	const headRefEnv = process.env.GITHUB_HEAD_REF;
+	if (Boolean(baseRefEnv) !== Boolean(headRefEnv)) {
+		throw new Error(
+			`incomplete CI environment: GITHUB_BASE_REF and GITHUB_HEAD_REF must ` +
+				`be set together, but ${baseRefEnv ? 'GITHUB_HEAD_REF' : 'GITHUB_BASE_REF'} is ` +
+				`missing. A half-set environment cannot determine the PR diff scope ` +
+				`and must not fall back to a local diff silently. Fix the workflow ` +
+				`to export both variables, or unset both for a local run.`,
+		);
+	}
+
+	// Both set → CI diff scope; neither → local HEAD~1..HEAD. The half-set
+	// case has already failed loud, so the whole decision is made before the
+	// first git command.
+	const isCiRun = Boolean(baseRefEnv) && Boolean(headRefEnv);
+
 	// If the repository is shallow at entry (graft left by a previous
 	// --depth=1 fetch in a shared worktree, a developer's shallow clone,
 	// etc.), the fetch below only fetches the base ref's history — HEAD
@@ -235,30 +264,10 @@ const declaredProofTests = (): string[] => {
 		}
 	}
 
-	// A half-set CI environment (exactly one of GITHUB_BASE_REF /
-	// GITHUB_HEAD_REF defined) is a BROKEN environment, not a local run.
-	// The old code silently fell through to the local HEAD~1..HEAD diff in
-	// that case, printed "This PR did not declare any paired red proofs"
-	// and exited 0 while CI believed the declaration check had run: a false
-	// green that verified nothing (precedent: #1806 ronde 9). Fail loud
-	// naming the missing variable — the operator must fix the workflow
-	// rather than inherit a diff scope the PR author never intended.
-	const baseRefEnv = process.env.GITHUB_BASE_REF;
-	const headRefEnv = process.env.GITHUB_HEAD_REF;
-	if (Boolean(baseRefEnv) !== Boolean(headRefEnv)) {
-		throw new Error(
-			`incomplete CI environment: GITHUB_BASE_REF and GITHUB_HEAD_REF must ` +
-				`be set together, but ${baseRefEnv ? 'GITHUB_HEAD_REF' : 'GITHUB_BASE_REF'} is ` +
-				`missing. A half-set environment cannot determine the PR diff scope ` +
-				`and must not fall back to a local diff silently. Fix the workflow ` +
-				`to export both variables, or unset both for a local run.`,
-		);
-	}
-
 	// Get the list of files changed by this PR.
 	let changedFiles: string[];
 	try {
-		if (process.env.GITHUB_BASE_REF && process.env.GITHUB_HEAD_REF) {
+		if (isCiRun) {
 			const baseRef = `refs/remotes/origin/${process.env.GITHUB_BASE_REF}`;
 
 			// GitHub's checkout action fetches only the PR's own ref. The
