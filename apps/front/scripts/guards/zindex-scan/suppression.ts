@@ -1,12 +1,12 @@
 import { ts } from 'ts-morph';
 
-import { SCRIPT_EXTENSIONS, scriptKindForPath } from '../check-zindex-guard.ts';
+import { SCRIPT_EXTENSIONS, scriptKindForPath } from './shared.ts';
 
 /**
  * Suppression ranges of one source file: the literal text positions a z-index
  * candidate must not be reported at (comparison operands, non-class JSX
- * attributes, literal types, CSS strings). Split out of `scanZIndexFile` so
- * the guard's scanner is a facade over small, separately measured steps.
+ * attributes, literal types, CSS strings). Split out of the guard so the
+ * scanner is a facade over small, separately measured steps.
  *
  * The node walk is a Visitor over the AST; the kind dispatch is a Strategy
  * table (`SUPPRESSION_NODE_STRATEGIES`) rather than an if/else chain, so each
@@ -110,7 +110,7 @@ const SUPPRESSION_NODE_STRATEGIES: ReadonlyArray<SuppressionNodeStrategy> = [
 	{ matches: ts.isBinaryExpression, handle: collectComparisonRange },
 ];
 
-const visitSuppressionNode = (
+const suppressionNodeVisitor = (
 	node: ts.Node,
 	context: SuppressionVisitContext,
 ): void => {
@@ -118,7 +118,7 @@ const visitSuppressionNode = (
 		candidate.matches(node),
 	);
 	strategy?.handle(node, context);
-	node.forEachChild((child) => visitSuppressionNode(child, context));
+	node.forEachChild((child) => suppressionNodeVisitor(child, context));
 };
 
 export const collectScriptSuppressionRanges = (
@@ -133,7 +133,7 @@ export const collectScriptSuppressionRanges = (
 		scriptKindForPath(relativePath),
 	);
 	const context: SuppressionVisitContext = { sourceFile, ranges: [] };
-	visitSuppressionNode(sourceFile, context);
+	suppressionNodeVisitor(sourceFile, context);
 	context.ranges.sort((a, b) => a[0] - b[0]);
 	return context.ranges;
 };

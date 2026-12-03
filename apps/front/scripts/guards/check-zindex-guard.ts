@@ -13,9 +13,41 @@ import { ts } from 'ts-morph';
 import { createBuilder, isCSSRequest, type Plugin } from 'vite';
 
 import { scanClassDelivery } from './zindex-scan/class-delivery.ts';
+import { HeadLinkDescriptorVisitor } from './zindex-scan/head-link-descriptor-visitor.ts';
 import { scanHtmlStyleEscapes } from './zindex-scan/html-style-escapes.ts';
+import {
+	asciiLowerCase,
+	cssParseFailureReason,
+	isInsideAnyRange,
+	KNOWN_RAW_Z_INDEX_DECLARATIONS,
+	lineForOffset,
+	SCRIPT_EXTENSIONS,
+	scriptKindForPath,
+} from './zindex-scan/shared.ts';
+import type {
+	CssContainerDescription,
+	KnownRawZIndexDeclaration,
+	ZIndexCandidateScanner,
+	ZIndexViolation,
+} from './zindex-scan/shared.ts';
 import { collectSuppressionRanges } from './zindex-scan/suppression.ts';
 
+export type {
+	CssContainerDescription,
+	KnownRawZIndexDeclaration,
+	ZIndexCandidateScanner,
+	ZIndexViolation,
+} from './zindex-scan/shared.ts';
+export {
+	asciiLowerCase,
+	cssParseFailureReason,
+	isInsideAnyRange,
+	KNOWN_RAW_Z_INDEX_DECLARATIONS,
+	lineForOffset,
+	SCRIPT_EXTENSIONS,
+	scriptKindForPath,
+	stripComments,
+} from './zindex-scan/shared.ts';
 export { collectCssSuppressionRanges } from './zindex-scan/suppression.ts';
 
 /**
@@ -26,28 +58,6 @@ export { collectCssSuppressionRanges } from './zindex-scan/suppression.ts';
 type PostcssNode = postcss.Node;
 type PostcssRoot = postcss.Root;
 type TsNode = ts.Node;
-/** A diagnostic row every z-index guard check reports. */
-export type ZIndexViolation = {
-	ruleId: string;
-	message: string;
-	file?: string;
-	line?: number;
-	source?: string;
-};
-
-/**
- * The scanner is only consumed through its candidate extractor, so the guard
- * types it structurally: the real `@tailwindcss/oxide` Scanner satisfies it,
- * and unit fixtures can supply the same surface.
- */
-export type ZIndexCandidateScanner = {
-	getCandidatesWithPositions: (input: {
-		file: string;
-		content: string;
-		extension: string;
-	}) => Array<{ candidate: string; position: number }>;
-};
-
 /** Every node `nearestBinding` can resolve a name to. */
 type ScriptBindingDeclaration =
 	| ts.VariableDeclaration
@@ -115,9 +125,6 @@ type StaticStylePayload = {
 	childrenSuppressed: boolean;
 	overflow: boolean;
 };
-type CssContainerDescription =
-	| { type: 'rule'; selector: string }
-	| { type: 'at-rule'; name: string; params: string };
 type ScannedCssDeclaration = {
 	ancestors: CssContainerDescription[];
 	decodedProperty: string;
@@ -126,19 +133,8 @@ type ScannedCssDeclaration = {
 	value: string;
 	line: number;
 };
-export type KnownRawZIndexDeclaration = {
-	ancestors: CssContainerDescription[];
-	selector: string;
-	declaration: string;
-	count: number;
-	reason?: string;
-};
 type CssomReceiverKind = 'style-decl' | 'plain-object' | 'unresolved' | 'other';
 type CssSetterCallKind = CssomReceiverKind | 'overflow';
-type HeadFunction =
-	| ts.ArrowFunction
-	| ts.FunctionExpression
-	| ts.FunctionDeclaration;
 export type ModuleClassification = {
 	filePath: string;
 	hasQuery: boolean;
@@ -170,27 +166,6 @@ export type ZIndexGuardRunResult = {
 };
 const rootDir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const appCssPath = path.join(rootDir, 'src/styles/app.css');
-
-export const SCRIPT_EXTENSIONS = new Set([
-	'.ts',
-	'.tsx',
-	'.js',
-	'.jsx',
-	'.mjs',
-	'.cjs',
-	'.ts',
-	'.cts',
-]);
-
-export const scriptKindForPath = (filePath: string): ts.ScriptKind => {
-	if (filePath.endsWith('.tsx')) {
-		return ts.ScriptKind.TSX;
-	}
-	if (filePath.endsWith('.jsx')) {
-		return ts.ScriptKind.JSX;
-	}
-	return ts.ScriptKind.TS;
-};
 
 // The `finally` cleanup cannot run when the process is killed, so an
 // interrupted guard run would otherwise leak its private build directory into
@@ -337,111 +312,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Comment stripping — string-aware so a `//` or `/*` inside a string/template
-// literal is never mistaken for a comment. Comment bodies are replaced with
-// same-length whitespace so candidate character offsets stay valid.
-// ---------------------------------------------------------------------------
-const blankRange = (chars: string[], from: number, to: number): void => {
-	for (let k = from; k < to; k += 1) {
-		if (chars[k] !== '\n') {
-			chars[k] = ' ';
-		}
-	}
-};
-
-/** Blanks a `//` comment and returns the index of its line break. */
-const blankLineComment = (chars: string[], start: number): number => {
-	let k = start;
-	while (k < chars.length && chars[k] !== '\n') {
-		chars[k] = ' ';
-		k += 1;
-	}
-	return k;
-};
-
-/** Blanks a block comment and returns the index after it. */
-const blankBlockComment = (chars: string[], start: number): number => {
-	let k = start + 2;
-	while (k < chars.length && !(chars[k] === '*' && chars[k + 1] === '/')) {
-		k += 1;
-	}
-	blankRange(chars, start, k + 2);
-	return k + 2;
-};
-
-/** Returns the index after a quoted string that opens at `start`. */
-const skipQuotedString = (
-	chars: string[],
-	start: number,
-	quote: string,
-): number => {
-	let k = start + 1;
-	while (k < chars.length && chars[k] !== quote) {
-		k += chars[k] === '\\' ? 2 : 1;
-	}
-	return k + 1;
-};
-
-/** Returns the index after the template literal opening at `openIndex`. */
-const skipTemplateLiteral = (chars: string[], openIndex: number): number => {
-	let j = openIndex + 1;
-	while (j < chars.length) {
-		const c = chars[j];
-		if (c === '`') {
-			return j + 1;
-		}
-		if (c === '\\') {
-			j += 2;
-		} else if (c === '$' && chars[j + 1] === '{') {
-			j = blankCodeComments(chars, j + 2, '}');
-		} else {
-			j += 1;
-		}
-	}
-	return chars.length;
-};
-
-/** One step of code scanning at `j`: blanks comments, skips literals; returns the next index. */
-const stepCode = (chars: string[], j: number): number => {
-	const c = chars[j];
-	const next = chars[j + 1];
-	if (c === '/' && next === '/') {
-		return blankLineComment(chars, j);
-	}
-	if (c === '/' && next === '*') {
-		return blankBlockComment(chars, j);
-	}
-	if (c === '"' || c === "'") {
-		return skipQuotedString(chars, j, c);
-	}
-	if (c === '`') {
-		return skipTemplateLiteral(chars, j);
-	}
-	return j + 1;
-};
-
-const blankCodeComments = (
-	chars: string[],
-	start: number,
-	terminator: string,
-): number => {
-	let j = start;
-	while (j < chars.length) {
-		if (chars[j] === terminator) {
-			return j + 1;
-		}
-		j = stepCode(chars, j);
-	}
-	return chars.length;
-};
-
-export const stripComments = (source: string): string => {
-	const chars = source.split('');
-	blankCodeComments(chars, 0, '\u0000');
-	return chars.join('');
-};
-
-// ---------------------------------------------------------------------------
 // Candidate classifier. The extractor reports candidate *strings*; a candidate
 // is a z-index utility when its utility part (the last top-level `:`-separated
 // segment, with leading/trailing `!` stripped) is `z-…` or `-z-…`. `z-index`
@@ -481,11 +351,6 @@ const NON_STACKING_KEYWORDS = new Set([
 	'revert',
 	'revert-layer',
 ]);
-
-export const asciiLowerCase = (text: string): string =>
-	text.replace(/[A-Z]/g, (character) =>
-		String.fromCharCode(character.charCodeAt(0) + 32),
-	);
 
 // Cartesian product of string candidate sets, concatenated in order. Used to
 // evaluate a template literal (static parts × substitution sets) or a `+` of
@@ -528,25 +393,6 @@ const cartesianStringJoin = (
 		results = next;
 	}
 	return new Set(results);
-};
-
-// PostCSS failures on arbitrary static payloads carry a terse `reason`; the
-// diagnostics name it so a developer can find the offending syntax without a
-// stack trace into PostCSS internals.
-export const cssParseFailureReason = (error: unknown): string => {
-	if (typeof error === 'object' && error != null && 'reason' in error) {
-		const reason: unknown = error.reason;
-		if (typeof reason === 'string') {
-			return reason;
-		}
-	}
-	if (typeof error === 'object' && error != null && 'message' in error) {
-		const message: unknown = error.message;
-		if (typeof message === 'string') {
-			return message;
-		}
-	}
-	return String(error);
 };
 
 // ---------------------------------------------------------------------------
@@ -784,21 +630,6 @@ export const classifyZUtility = (
 // Suppression ranges live in `zindex-scan/suppression.ts`; this file keeps the
 // position predicates the rest of the scan shares.
 // ---------------------------------------------------------------------------
-export const isInsideAnyRange = (
-	position: number,
-	ranges: ReadonlyArray<readonly [number, number]>,
-): boolean => {
-	for (const [start, end] of ranges) {
-		if (position >= start && position < end) {
-			return true;
-		}
-	}
-	return false;
-};
-
-export const lineForOffset = (source: string, offset: number): number =>
-	source.slice(0, offset).split('\n').length;
-
 // ---------------------------------------------------------------------------
 // Component 3 pattern. A class-delivery template literal assembles a z-index
 // utility across a `${…}` boundary when one of its static literal parts ends,
@@ -877,6 +708,7 @@ export const scanZIndexFile = ({
 			canonicalScaleTokens,
 			productionCandidates,
 			suppressionRanges,
+			classify: classifyZUtility,
 			checkClassDelivery,
 		}),
 	);
@@ -2518,6 +2350,7 @@ export const scanZIndexFile = ({
 					for (const escape of scanHtmlStyleEscapes(
 						text,
 						canonicalScaleTokens,
+						checkCompiledCssZIndex,
 					)) {
 						violations.push({ ...escape, ...base });
 					}
@@ -2596,217 +2429,16 @@ export const scanZIndexFile = ({
 				...base,
 			});
 		};
-		// A link descriptor object is policed only when it provably reaches the
-		// framework head API — the `head:` route-config slot whose `links` array
-		// `<HeadContent>` renders, e.g. TanStack Router's
-		// `head: () => ({ meta: [...], links: [...] })` (round-21 I2, round-23
-		// I2). An object literal that merely has `rel`/`href` keys establishes
-		// nothing about a sink — and neither does an object whose `head` slot
-		// is only *shaped* like a route config: the literal rules must prove
-		// the containing config object actually reaches a TanStack route
-		// creator call (`createRootRoute({ head: ... })`, `createRoute(...)`),
-		// directly or through a module-scope const alias. A standalone object
-		// — a metadata factory, a dead `const` — is neither a violation nor
-		// declared a safe descriptor.
-		const isHeadPropertyAssignment = (node: TsNode | null | undefined) =>
-			node != null &&
-			ts.isPropertyAssignment(node) &&
-			propertyName(node.name) === 'head';
-		// Walks past parentheses that wrap a node (`({...})`), returning the
-		// node's effective parent.
-		const transparentWrapperParent = (node: TsNode) => {
-			let current = node;
-			while (
-				current != null &&
-				current.parent != null &&
-				ts.isParenthesizedExpression(current.parent) &&
-				current.parent.expression === current
-			) {
-				current = current.parent;
-			}
-			return current.parent;
-		};
-		// The TanStack route-creator family whose config argument `<HeadContent>`
-		// renders. `createRootRouteWithContext<...>()({...})` is the outer call
-		// of a call chain; every call chain unwraps to one of these names.
-		const routeCreatorNames = new Set([
-			'createRootRoute',
-			'createRootRouteWithContext',
-			'createRoute',
-			'createRouteWithContext',
-		]);
-		const isRouteCreatorCall = (node: TsNode): boolean => {
-			if (!ts.isCallExpression(node)) {
-				return false;
-			}
-			let callee = unwrapTransparentExpression(node.expression);
-			while (callee != null && ts.isCallExpression(callee)) {
-				callee = unwrapTransparentExpression(callee.expression);
-			}
-			if (callee == null) {
-				return false;
-			}
-			if (ts.isIdentifier(callee)) {
-				return routeCreatorNames.has(callee.text);
-			}
-			if (ts.isPropertyAccessExpression(callee)) {
-				return routeCreatorNames.has(callee.name.text);
-			}
-			return false;
-		};
-		// Computed once per file: every object literal that provably serves as
-		// a route config — the config argument of a route-creator call,
-		// directly or through a module-scope const alias chain (`const config
-		// = {...}; createRootRoute(config)`). A `head:` slot inside one of
-		// these literals is the only shape the literal rules police
-		// (round-23 I2 — reachability, not shape).
-		const routeConfigObjectLiterals = new Set<ts.ObjectLiteralExpression>();
-		{
-			const recordRouteConfigArgument = (argument: TsNode): void => {
-				const unwrapped = unwrapTransparentExpression(argument);
-				if (unwrapped == null) {
-					return;
-				}
-				if (ts.isObjectLiteralExpression(unwrapped)) {
-					routeConfigObjectLiterals.add(unwrapped);
-					return;
-				}
-				if (ts.isIdentifier(unwrapped)) {
-					const fixpoint = resolveModuleConstFixpoint(unwrapped);
-					if (fixpoint != null && ts.isObjectLiteralExpression(fixpoint)) {
-						routeConfigObjectLiterals.add(fixpoint);
-					}
-				}
-			};
-			const visitForRouteConfigs = (node: TsNode): void => {
-				if (ts.isCallExpression(node) && isRouteCreatorCall(node)) {
-					for (const argument of node.arguments) {
-						recordRouteConfigArgument(argument);
-					}
-				}
-				node.forEachChild(visitForRouteConfigs);
-			};
-			visitForRouteConfigs(sourceFile);
-		}
-		// The head function a `head:` value provably is: an inline arrow or
-		// function expression, a module-scope const chain resolving to one
-		// (`head: routeHead` — a normal, genuine route path), or a function
-		// declaration. Returns null when the value's identity is unprovable.
-		const headFunctionValueOf = (valueNode: TsNode): HeadFunction | null => {
-			const unwrapped = unwrapTransparentExpression(valueNode);
-			if (unwrapped == null) {
-				return null;
-			}
-			if (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) {
-				return unwrapped;
-			}
-			if (ts.isIdentifier(unwrapped)) {
-				const fixpoint = resolveModuleConstFixpoint(unwrapped);
-				if (
-					fixpoint != null &&
-					(ts.isArrowFunction(fixpoint) || ts.isFunctionExpression(fixpoint))
-				) {
-					return fixpoint;
-				}
-				const binding = nearestBinding(unwrapped, unwrapped.text);
-				if (binding != null && ts.isFunctionDeclaration(binding)) {
-					return binding;
-				}
-			}
-			return null;
-		};
-		// Computed once per file: every `head:` property assignment mapped to
-		// the head function its value provably is (null when unprovable).
-		const headFunctionByConfigObject = new Map<
-			ts.ObjectLiteralExpression,
-			HeadFunction | null
-		>();
-		{
-			const visitForHeadSlots = (node: TsNode) => {
-				if (ts.isPropertyAssignment(node) && isHeadPropertyAssignment(node)) {
-					const configObject = node.parent;
-					if (ts.isObjectLiteralExpression(configObject)) {
-						headFunctionByConfigObject.set(
-							configObject,
-							headFunctionValueOf(node.initializer),
-						);
-					}
-				}
-				node.forEachChild(visitForHeadSlots);
-			};
-			visitForHeadSlots(sourceFile);
-		}
-		// The object containing the `links:` array must be the returned object
-		// of the head function — inline, block-bodied, or supplied by
-		// identifier — and that head function must sit in a `head:` slot of a
-		// route config object the file provably hands to a route creator.
-		const isHeadConfigObject = (
-			configObject: ts.ObjectLiteralExpression,
-		): boolean => {
-			const parent = transparentWrapperParent(configObject);
-			if (parent == null) {
-				return false;
-			}
-			let headFunctionNode = null;
-			if (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) {
-				headFunctionNode = parent;
-			} else if (ts.isReturnStatement(parent)) {
-				// A block-bodied head function: `head: () => { return {...}; }`.
-				const block = parent.parent;
-				if (block != null && ts.isBlock(block)) {
-					let cursor = block.parent;
-					while (cursor != null && !ts.isFunctionLike(cursor)) {
-						cursor = cursor.parent;
-					}
-					headFunctionNode = cursor;
-				}
-			}
-			if (headFunctionNode == null) {
-				return false;
-			}
-			// The inline spelling: the head function is the value of a
-			// `head:` slot directly.
-			const slotParent = transparentWrapperParent(headFunctionNode);
-			if (isHeadPropertyAssignment(slotParent)) {
-				return (
-					ts.isObjectLiteralExpression(slotParent.parent) &&
-					routeConfigObjectLiterals.has(slotParent.parent)
-				);
-			}
-			// The identifier spelling: a `head:` slot elsewhere in the file
-			// whose value resolves to this head function.
-			for (const [
-				candidateConfig,
-				headFunction,
-			] of headFunctionByConfigObject) {
-				if (
-					headFunction === headFunctionNode &&
-					routeConfigObjectLiterals.has(candidateConfig)
-				) {
-					return true;
-				}
-			}
-			return false;
-		};
-		const isHeadConfiguredLinkDescriptor = (node: TsNode): boolean => {
-			const arrayNode = node.parent;
-			if (arrayNode == null || !ts.isArrayLiteralExpression(arrayNode)) {
-				return false;
-			}
-			if (
-				arrayNode.parent == null ||
-				!ts.isPropertyAssignment(arrayNode.parent) ||
-				propertyName(arrayNode.parent.name) !== 'links'
-			) {
-				return false;
-			}
-			const linksOwnerObject = arrayNode.parent.parent;
-			return (
-				linksOwnerObject != null &&
-				ts.isObjectLiteralExpression(linksOwnerObject) &&
-				isHeadConfigObject(linksOwnerObject)
-			);
-		};
+		// Link descriptors that provably reach the framework head API are
+		// policed by the head-link descriptor visitor, which precomputes the
+		// route-config and `head:`-slot facts once per file.
+		const headLinkDescriptorVisitor = new HeadLinkDescriptorVisitor({
+			sourceFile,
+			propertyName,
+			unwrap: unwrapTransparentExpression,
+			resolveModuleConstFixpoint,
+			nearestBinding,
+		});
 		const relTokenValues = (
 			values: Iterable<string> | null,
 		): Set<string> | null => {
@@ -3030,6 +2662,7 @@ export const scanZIndexFile = ({
 							const htmlEscapes = scanHtmlStyleEscapes(
 								dangerousHtml,
 								canonicalScaleTokens,
+								checkCompiledCssZIndex,
 							);
 							for (const escape of htmlEscapes) {
 								violations.push({
@@ -3115,7 +2748,7 @@ export const scanZIndexFile = ({
 				}
 			} else if (
 				ts.isObjectLiteralExpression(node) &&
-				isHeadConfiguredLinkDescriptor(node)
+				headLinkDescriptorVisitor.isHeadConfiguredLinkDescriptor(node)
 			) {
 				// Only a descriptor that provably reaches the framework head
 				// API (`head: () => ({ links: [...] })`) is policed by the
@@ -3959,24 +3592,6 @@ export const scanZIndexFile = ({
 // documented out-of-scope bucket for raw CSS declarations — it is seen here,
 // named, bound to its exact selector list and expected occurrence count, and
 // reasoned about, not silently ignored.
-export const KNOWN_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
-	{
-		ancestors: [{ type: 'at-rule', name: 'layer', params: 'components' }],
-		selector:
-			".publy-data-table thead [data-slot='table-column'], " +
-			".publy-data-table thead [data-slot='table-sortable-column-header'], " +
-			".publy-data-table thead [data-slot='table-selection-cell']",
-		declaration: 'z-index: 5',
-		count: 1,
-		reason:
-			'.publy-data-table thead sticky cells: lifted above the scrolled body rows ' +
-			'inside the table scroll container, deliberately below --publy-z-raised: 10 ' +
-			'(the card does not create a stacking context). Bound to this exact @layer ' +
-			'ancestry, selector list, and expected occurrence count, so a raw z-index: 5 ' +
-			'anywhere else reds.',
-	},
-];
-
 const KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 	{
 		...KNOWN_RAW_Z_INDEX_DECLARATIONS[0],

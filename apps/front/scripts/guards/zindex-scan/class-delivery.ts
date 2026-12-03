@@ -1,21 +1,19 @@
 import path from 'node:path';
 
-import {
-	classifyZUtility,
-	isInsideAnyRange,
-	lineForOffset,
-	stripComments,
-} from '../check-zindex-guard.ts';
+import { isInsideAnyRange, lineForOffset, stripComments } from './shared.ts';
 import type {
+	ClassifyZUtility,
 	ZIndexCandidateScanner,
 	ZIndexViolation,
-} from '../check-zindex-guard.ts';
+} from './shared.ts';
 
 /**
  * One slice of the z-index scan, extracted from `scanZIndexFile` so the
  * guard's scanner can be split into functions each within the repo's
  * cognitive-complexity cap. This module covers components 1 and 2 of the
- * scan: candidate class delivery and `@apply` directives.
+ * scan: candidate class delivery and `@apply` directives. The candidate
+ * classifier is injected by the guard, so this module does not import the
+ * guard.
  */
 
 type SuppressionRange = readonly [number, number];
@@ -33,6 +31,7 @@ export type ClassDeliveryScan = {
 	suppressionRanges: ReadonlyArray<SuppressionRange>;
 	relativePath: string;
 	deCommented: string;
+	classify: ClassifyZUtility;
 };
 
 // Content-mode extraction (`getCandidatesWithPositions`) is a superset of the
@@ -50,9 +49,10 @@ export const collectClassDeliveryViolations = ({
 	suppressionRanges,
 	relativePath,
 	deCommented,
+	classify,
 }: ClassDeliveryScan): void => {
 	for (const { candidate, position } of positions) {
-		if (classifyZUtility(candidate, canonicalScaleTokens) !== 'raw') {
+		if (classify(candidate, canonicalScaleTokens) !== 'raw') {
 			continue;
 		}
 		if (productionCandidates != null && !productionCandidates.has(candidate)) {
@@ -76,6 +76,7 @@ export type ApplyDirectiveScan = {
 	deCommented: string;
 	canonicalScaleTokens: ReadonlySet<string> | null;
 	relativePath: string;
+	classify: ClassifyZUtility;
 };
 
 // Component 2 — the extractor drops the `;`-terminated last token of an
@@ -85,6 +86,7 @@ export const collectApplyDirectiveViolations = ({
 	deCommented,
 	canonicalScaleTokens,
 	relativePath,
+	classify,
 }: ApplyDirectiveScan): void => {
 	const applyPattern = /@apply\b([^;]*)/g;
 	let applyMatch;
@@ -96,7 +98,7 @@ export const collectApplyDirectiveViolations = ({
 				.slice(applyMatch.index, applyMatch.index + applyMatch[0].length)
 				.indexOf(directive);
 		for (const token of directive.split(/\s+/).filter(Boolean)) {
-			if (classifyZUtility(token, canonicalScaleTokens) !== 'raw') {
+			if (classify(token, canonicalScaleTokens) !== 'raw') {
 				continue;
 			}
 			violations.push({
@@ -119,6 +121,7 @@ export type ClassDeliveryFileScan = {
 	canonicalScaleTokens: ReadonlySet<string> | null;
 	productionCandidates: ReadonlySet<string> | null;
 	suppressionRanges: ReadonlyArray<SuppressionRange>;
+	classify: ClassifyZUtility;
 	checkClassDelivery?: boolean;
 };
 
@@ -134,6 +137,7 @@ export const scanClassDelivery = ({
 	canonicalScaleTokens,
 	productionCandidates,
 	suppressionRanges,
+	classify,
 	checkClassDelivery = true,
 }: ClassDeliveryFileScan): ZIndexViolation[] => {
 	const violations: ZIndexViolation[] = [];
@@ -156,6 +160,7 @@ export const scanClassDelivery = ({
 		suppressionRanges,
 		relativePath,
 		deCommented,
+		classify,
 	});
 	if (extension === '.css') {
 		collectApplyDirectiveViolations({
@@ -163,6 +168,7 @@ export const scanClassDelivery = ({
 			deCommented,
 			canonicalScaleTokens,
 			relativePath,
+			classify,
 		});
 	}
 	return violations;
