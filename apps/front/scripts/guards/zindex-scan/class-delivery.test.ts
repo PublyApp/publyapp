@@ -3,11 +3,13 @@ import test from 'node:test';
 
 import { Scanner } from '@tailwindcss/oxide';
 
-import { scanZIndexFile } from '../check-zindex-guard.ts';
+import {
+	collectCssSuppressionRanges,
+	scanZIndexFile,
+} from '../check-zindex-guard.ts';
 import {
 	collectApplyDirectiveViolations,
 	collectClassDeliveryViolations,
-	collectCssSuppressionRanges,
 	scanClassDelivery,
 } from './class-delivery.ts';
 

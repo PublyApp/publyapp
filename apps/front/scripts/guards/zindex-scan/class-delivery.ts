@@ -1,6 +1,11 @@
 import path from 'node:path';
 
-import { classifyZUtility, stripComments } from '../check-zindex-guard.ts';
+import {
+	classifyZUtility,
+	isInsideAnyRange,
+	lineForOffset,
+	stripComments,
+} from '../check-zindex-guard.ts';
 import type {
 	ZIndexCandidateScanner,
 	ZIndexViolation,
@@ -14,34 +19,6 @@ import type {
  */
 
 export type SuppressionRange = readonly [number, number];
-
-/** Ranges of quoted CSS strings: a `z-50` inside a selector string is data. */
-export const collectCssSuppressionRanges = (
-	source: string,
-): SuppressionRange[] => {
-	const ranges: SuppressionRange[] = [];
-	const stringPattern = /(["'])(?:\\.|(?!\1)[^\\])*\1/g;
-	let match;
-	while ((match = stringPattern.exec(source))) {
-		ranges.push([match.index, match.index + match[0].length]);
-	}
-	return ranges;
-};
-
-const isInsideAnyRange = (
-	position: number,
-	ranges: ReadonlyArray<SuppressionRange>,
-): boolean => {
-	for (const [start, end] of ranges) {
-		if (position >= start && position < end) {
-			return true;
-		}
-	}
-	return false;
-};
-
-const lineForOffset = (source: string, offset: number): number =>
-	source.slice(0, offset).split('\n').length;
 
 const rawUtilityMessage = (candidate: string): string =>
 	`raw z-index utility \`${candidate}\` does not route through the ` +
