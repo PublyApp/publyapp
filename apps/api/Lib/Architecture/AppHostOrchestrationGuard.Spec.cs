@@ -71,6 +71,17 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	// exercise the AppHost model and port pre-flight, not doc-gen.
 	private const string _OpenApiSkipBuildProperty = "--property:OpenApiGenerateDocuments=false";
 
+	// This build runs INSIDE the long-lived VSTest host, next to the API project's
+	// GenerateTranslationKeys Exec (which itself starts a nested `dotnet run`) and
+	// after the CI job's own `just build-api-full`. Keep it away from every
+	// long-lived MSBuild/compiler process shared with those builds: one in-proc
+	// node (nothing to attach to), node reuse off (the SDK's own `dotnet test`
+	// build invocation does the same), and no shared VBCSCompiler handshake.
+	// Issue #2325: on the 2-core CI runners the nested build intermittently never
+	// returned and consumed the guard's whole 15-minute budget; a shared, wedged
+	// MSBuild/compiler server is indistinguishable from a slow build unless the
+	// nested build owns its processes.
+	//
 	// One shared Debug build so every child run and the residue window
 	// (tcp_fin_timeout, ~60s) is not consumed by compiling the AppHost.
 	private static readonly Lazy<Task> _AppHostBuild = new(async () => {
@@ -78,10 +89,17 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(15),
-			["build", "apps/apphost", "-c", "Debug", "--nologo", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty]
+			[
+				"build", "apps/apphost", "-c", "Debug", "--nologo",
+				AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+				"-maxcpucount:1",
+				"-nodeReuse:false",
+			]
 		);
 
-		run.ExitedOnItsOwn.Should().BeTrue("the warm AppHost build must finish on its own");
+		run.ExitedOnItsOwn.Should().BeTrue(
+			$"the warm AppHost build must finish on its own; console tail: …{AppHostOrchestrationGuardSpec._ConsoleTail(run.Console)}"
+		);
 		run.ExitCode.Should().Be(
 			0,
 			$"the warm AppHost build must succeed; console tail: …{AppHostOrchestrationGuardSpec._ConsoleTail(run.Console)}"
@@ -100,7 +118,9 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--dump-model"]
 		);
 
-		run.ExitedOnItsOwn.Should().BeTrue("the --dump-model mode must exit on its own");
+		run.ExitedOnItsOwn.Should().BeTrue(
+			$"the --dump-model mode must exit on its own; console tail: …{AppHostOrchestrationGuardSpec._ConsoleTail(run.Console)}"
+		);
 		run.ExitCode.Should().Be(
 			0,
 			$"the --dump-model mode must exit cleanly; console tail: …{AppHostOrchestrationGuardSpec._ConsoleTail(run.Console)}"
@@ -662,6 +682,14 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		foreach (var argument in dotnetArguments) {
 			process.StartInfo.ArgumentList.Add(argument);
 		}
+
+		// Inherited by the whole child tree, including the API build's
+		// GenerateTranslationKeys `dotnet run` (MSBuild reads environment variables
+		// as properties): no nested build may attach to a reusable MSBuild node left
+		// behind by an earlier build in the same job, and every compiler in the tree
+		// runs without the shared VBCSCompiler handshake.
+		process.StartInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+		process.StartInfo.Environment["UseSharedCompilation"] = "false";
 
 		void AppendOutput(object? sender, DataReceivedEventArgs args) {
 			if (args.Data is not null) {
