@@ -103,7 +103,9 @@ instance host (only its SHA-256 is stored, in `oauth_states`).
   DNS name only, https only, every resolved address re-checked at connect time, no
   redirects followed.
 - Access tokens do not expire; there is no refresh. A 401 at publish pauses the account
-  for reconnect. Disconnect revokes the token best effort, then erases the credentials.
+  for reconnect. Disconnect captures what the revoke needs, erases the stored credentials
+  locally, then revokes the token on the instance best effort (a dead instance never
+  blocks or fails the disconnect).
 - On every connect/reconnect the instance's advertised limits are written to
   `social_accounts.capability_overrides` after validation (non-positive values dropped,
   absurd values clamped; see `CapabilityOverridesFactory`). They are also refreshed daily
