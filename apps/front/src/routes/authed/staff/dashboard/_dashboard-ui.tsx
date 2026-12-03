@@ -395,6 +395,88 @@ export const ChartCard = <TData,>({
 	);
 };
 
+type KpiDelta = { label: string; direction: 'up' | 'down' };
+
+/** The KPI's own footer band (40 px, the prototype's two-line delta). It is
+ * composed here, not forced on every `StatCard` consumer: the list pages'
+ * footers are inline text, not a flex row (A-3). */
+const KpiFooter = ({
+	testId,
+	missing,
+	delta,
+	deltaQuery,
+	deltaPeriod,
+	sparkline,
+}: {
+	testId: string;
+	missing: boolean;
+	delta?: KpiDelta;
+	deltaQuery?: UseQueryResult<unknown, Error>;
+	deltaPeriod?: string;
+	sparkline?: readonly number[];
+}) => {
+	const { t } = useTranslation('common');
+
+	if (missing) {
+		return (
+			<div className="flex min-h-10 min-w-0 items-end justify-between gap-3">
+				<span className="min-w-0 truncate">{t('dashboard-ghost-tag')}</span>
+				<GhostSpark />
+			</div>
+		);
+	}
+
+	if (!delta) {
+		// The ghost footer's 40 px, kept so the card does not jump once the
+		// delta series ships. No ghost text or sparkline on a figure.
+		return <span aria-hidden="true" className="block min-h-10" />;
+	}
+
+	const deltaFooter = (
+		<div className="flex min-h-10 min-w-0 items-center justify-between gap-3">
+			<div className="min-w-0">
+				<span
+					data-testid={`${testId}-delta`}
+					data-dir={delta.direction}
+					className="inline-flex items-center gap-1 font-mono text-[13px] font-medium tabular-nums"
+					style={{
+						color:
+							delta.direction === 'up'
+								? 'var(--publy-success)'
+								: 'var(--publy-danger)',
+					}}
+				>
+					<IconTrendingUp
+						aria-hidden="true"
+						className={
+							delta.direction === 'down' ? 'size-3.5 rotate-180' : 'size-3.5'
+						}
+					/>
+					{delta.label}
+				</span>
+				{deltaPeriod ? (
+					<p className="text-[12px] leading-tight text-(--publy-foreground-muted)">
+						{deltaPeriod}
+					</p>
+				) : null}
+			</div>
+			{sparkline && sparkline.length > 1 ? (
+				<Sparkline values={sparkline} />
+			) : null}
+		</div>
+	);
+
+	if (!deltaQuery) {
+		return deltaFooter;
+	}
+
+	return (
+		<QueryDisplay query={deltaQuery} variant="discreet">
+			{deltaFooter}
+		</QueryDisplay>
+	);
+};
+
 /**
  * A KPI card (§5.2): the figure when the API answered, the existing skeleton
  * while it is answering, the existing error state when it failed, and only
@@ -422,7 +504,7 @@ export const KpiCard = ({
 	query?: UseQueryResult<unknown, Error>;
 	/** The change against the previous window (« +8,4 % »), when a series the
 	 * API serves makes it computable. */
-	delta?: { label: string; direction: 'up' | 'down' };
+	delta?: KpiDelta;
 	/** The previous window's series: the delta footer renders through
 	 * `QueryDisplay` for it, `discreet` because a delta that cannot be
 	 * computed is not an error and must never hide the figure. */
@@ -434,63 +516,16 @@ export const KpiCard = ({
 	const { t } = useTranslation('common');
 	const missing = figure === null || figure === undefined;
 
-	// The KPI's own footer band (40 px, the prototype's two-line delta). It is
-	// composed here, not forced on every `StatCard` consumer: the list pages'
-	// footers are inline text, not a flex row (A-3).
-	let footer: ReactNode;
-	if (missing) {
-		footer = (
-			<div className="flex min-h-10 min-w-0 items-end justify-between gap-3">
-				<span className="min-w-0 truncate">{t('dashboard-ghost-tag')}</span>
-				<GhostSpark />
-			</div>
-		);
-	} else if (delta) {
-		const deltaFooter = (
-			<div className="flex min-h-10 min-w-0 items-center justify-between gap-3">
-				<div className="min-w-0">
-					<span
-						data-testid={`${testId}-delta`}
-						data-dir={delta.direction}
-						className="inline-flex items-center gap-1 font-mono text-[13px] font-medium tabular-nums"
-						style={{
-							color:
-								delta.direction === 'up'
-									? 'var(--publy-success)'
-									: 'var(--publy-danger)',
-						}}
-					>
-						<IconTrendingUp
-							aria-hidden="true"
-							className={
-								delta.direction === 'down' ? 'size-3.5 rotate-180' : 'size-3.5'
-							}
-						/>
-						{delta.label}
-					</span>
-					{deltaPeriod ? (
-						<p className="text-[12px] leading-tight text-(--publy-foreground-muted)">
-							{deltaPeriod}
-						</p>
-					) : null}
-				</div>
-				{sparkline && sparkline.length > 1 ? (
-					<Sparkline values={sparkline} />
-				) : null}
-			</div>
-		);
-		footer = deltaQuery ? (
-			<QueryDisplay query={deltaQuery} variant="discreet">
-				{deltaFooter}
-			</QueryDisplay>
-		) : (
-			deltaFooter
-		);
-	} else {
-		// The ghost footer's 40 px, kept so the card does not jump once the
-		// delta series ships. No ghost text or sparkline on a figure.
-		footer = <span aria-hidden="true" className="block min-h-10" />;
-	}
+	const footer = (
+		<KpiFooter
+			testId={testId}
+			missing={missing}
+			delta={delta}
+			deltaQuery={deltaQuery}
+			deltaPeriod={deltaPeriod}
+			sparkline={sparkline}
+		/>
+	);
 
 	const card = (
 		<StatCard
