@@ -205,8 +205,8 @@ For when a change needs an end-to-end test (the five criteria) and the tag vocab
 
 Every side effect or I/O (logs, e-mail, analytics, external APIs, storage, browser storage) goes
 **service → small port → adapter**. Full rule: [`docs/conventions/ports-and-adapters.md`](docs/conventions/ports-and-adapters.md),
-a verbatim local copy of the shared rule (radandevist/conventions); it is replaced by the installed
-`@radandevist/conventions` package once PublyApp depends on it. Never edit the copy: change the shared rule, then copy it again.
+a verbatim copy generated from the installed `@radandevist/conventions` package by `pnpm conventions:sync`.
+Never edit the copy: change the shared rule in radandevist/conventions, release, bump the package, then run `pnpm conventions:sync`.
 In short:
 
 - Business code calls the **service** only (for example `logger`, `EmailService`). The service does the
@@ -223,8 +223,9 @@ PublyApp's map (existing ports, what still has to move): [`docs/guides/ports-and
 
 SOLID and the 23 Gang of Four patterns, written problem → pattern. Full rules:
 [`docs/conventions/solid.md`](docs/conventions/solid.md) and
-[`docs/conventions/design-patterns.md`](docs/conventions/design-patterns.md), verbatim local copies of the
-shared rules (radandevist/conventions); they are replaced by the installed `@radandevist/conventions` package once PublyApp depends on it. Never edit a copy: change the shared rule, then copy it again.
+[`docs/conventions/design-patterns.md`](docs/conventions/design-patterns.md), verbatim copies generated
+from the installed `@radandevist/conventions` package by `pnpm conventions:sync`.
+Never edit a copy: change the shared rule in radandevist/conventions, release, bump the package, then run `pnpm conventions:sync`.
 A pattern answers a problem: no problem, no pattern (YAGNI). Singleton is a DI lifetime (`AddSingleton`,
 one module-level instance), never a class with a static `Instance`.
 PublyApp's map (what already follows, verified candidates): [`docs/guides/design-patterns.md`](docs/guides/design-patterns.md).

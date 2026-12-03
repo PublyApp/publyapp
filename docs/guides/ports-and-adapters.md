@@ -1,7 +1,7 @@
 # Ports and adapters in PublyApp
 
-The rule itself: [`docs/conventions/ports-and-adapters.md`](../conventions/ports-and-adapters.md) (local copy of
-the shared rule from radandevist/conventions).
+The rule itself: [`docs/conventions/ports-and-adapters.md`](../conventions/ports-and-adapters.md), a verbatim copy
+generated from the installed `@radandevist/conventions` package by `pnpm conventions:sync`.
 This page only maps it onto PublyApp: what already follows it and what still has to move.
 
 ## Closest to the rule today

@@ -335,6 +335,7 @@ const baseJobLaneContracts = {
 				'docs-react.docs_prune_test',
 				'docs-react.docs_links',
 				'docs-react.docs_prune',
+				'docs-react.conventions_sync',
 				'docs-react.docs.not-applicable',
 			],
 			'docs',

@@ -123,6 +123,9 @@ importers:
         specifier: ^1.0.2
         version: 1.0.2
     devDependencies:
+      '@radandevist/conventions':
+        specifier: 0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -2405,6 +2408,10 @@ packages:
 
   '@posthog/types@1.419.0':
     resolution: {integrity: sha512-XX7zRYt/vK8AzaD6V+oDquAzacZf5exJv971dja9En8Qf6g84Qvc3rpT0w6hDYYLWrjaSSkdjFfvvoXI0ouJDg==}
+
+  '@radandevist/conventions@0.2.0':
+    resolution: {integrity: sha512-szDttFZ7Dewv9A2n0oyM7plX7/8+lsPXyBOKnAyovEa2WKWlQoP1MGe9Me88Bm6Iaz1hf8kK+O1R/aYCh/c8HQ==}
+    engines: {node: '>=22'}
 
   '@radandevist/radan-ui@0.8.0':
     resolution: {integrity: sha512-iKSBTVIytnZS2wujJyH++bC4+EZSBxuc5EGTu5plDPFSmnm/3GHBLQZsmrk0gxgr2i/4AF5tertq9ZHVJt2PGA==}
@@ -8237,6 +8244,8 @@ snapshots:
       '@posthog/types': 1.419.0
 
   '@posthog/types@1.419.0': {}
+
+  '@radandevist/conventions@0.2.0': {}
 
   '@radandevist/radan-ui@0.8.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:

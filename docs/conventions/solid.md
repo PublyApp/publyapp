@@ -1,4 +1,4 @@
-<!-- Verbatim copy of radandevist/conventions rules/architecture/solid.md at f398965 (v0.1.1). Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
+<!-- Verbatim copy of @radandevist/conventions 0.2.0 rules/architecture/solid.md. Do not edit here: change the rule in radandevist/conventions, release, bump the package, then run pnpm conventions:sync. -->
 
 # SOLID
 
