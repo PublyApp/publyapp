@@ -403,8 +403,10 @@ Change `ISocialSessionProvider.OpenAsync` to the `SessionRequest` shape; move th
 and returns null for an unserved network, which the service answers with
 `AccountFailure("no session provider is registered for network '…'")`, so
 `RoutingSocialSessionAdapter.Spec.cs:30-54` keeps its assertion.
+In the same PR, the e2e fake mode drops the old `FakeBlueskySessionAdapter` registration as a second Bluesky
+`ISocialSessionProvider` and registers the updated fake through the registry, or the fake-mode host fails at boot.
 
-**Proof:** the five `BlueskySessionAdapter.Spec` tests move to `SocialSessionService.Spec` with the same
+**Proof:** the e2e publish-now flow boots and passes in fake mode (`docker-compose.test.yml`); the five `BlueskySessionAdapter.Spec` tests move to `SocialSessionService.Spec` with the same
 assertions (opened values, refused→`NeedsReconnect`, unusable credential, missing account, transient→no
 flip), plus a disconnect committed during the adapter call, proving the conditional flip leaves `Revoked`;
 `MastodonOAuthService.Spec.cs`'s three `new MastodonSessionAdapter(...)` uses (`:282,724,743`) are rewritten
