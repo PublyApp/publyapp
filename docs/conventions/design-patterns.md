@@ -1,4 +1,4 @@
-<!-- Verbatim copy of radandevist/conventions rules/architecture/design-patterns.md at 2468971. Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
+<!-- Verbatim copy of radandevist/conventions rules/architecture/design-patterns.md at f398965 (v0.1.1). Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
 
 # Design patterns
 
@@ -64,9 +64,9 @@ knows every concrete implementation.
 
 **Shape.** One small interface, one implementation per case, one registry that picks. Example from
 PublyApp: `ISocialPublisher` implementations are indexed by `SocialAdapterRegistry`. The publish job
-still injects `IPublishProvider` directly: that is a gap against [ports and adapters](ports-and-adapters.md),
-not a shape that already follows it. The target is a `PublishService` the job calls; the service owns
-the journal and transitions and calls the port.
+calls `SocialPublishService`, which asks the registry for the one publisher of the request's network
+and forwards the call: no network name is hard-coded in the job or the service, as
+[ports and adapters](ports-and-adapters.md) requires.
 ```csharp
 public interface ISocialPublisher {
 	IReadOnlySet<SocialProvider> Networks { get; }
@@ -85,7 +85,8 @@ and its order repeat at every caller.
 
 **Shape.** The book's Facade is a unified interface over a set of interfaces in a subsystem: one entry
 point, the subsystem still does the work. In our code the **service** is that entry point, as defined by
-[ports and adapters](ports-and-adapters.md). Example from PublyApp: `EmailService` owns render + send;
+[ports and adapters](ports-and-adapters.md). Example from PublyApp: `AuthEmailService` owns the account e-mails (render, then the one sending path
+`EmailService.SendAsync`);
 `Analytics` owns consent + mask + failure containment before the adapter. These are services, not a
 separate "Facade" class: do not add a Facade on top of them, and do not call every service a Facade to
 add.
