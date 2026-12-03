@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
 		provider: string;
 		lastError: string | null;
 	}>,
+	// GET /aggregators: the display names behind « via {name} » and re-sync.
+	aggregatorsWire: [] as unknown[],
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -66,6 +68,19 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useResolvedWorkspaceTenantId: () => 't1',
+}));
+
+vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useAggregatorsQuery: () => ({
+		data: { aggregators: mocks.aggregatorsWire },
+		isPending: false,
+		isLoading: false,
+		isFetching: false,
+		isError: false,
+		error: null,
+		refetch: vi.fn(),
+	}),
 }));
 
 vi.mock('~/lib/query/needs-reconnect-accounts', async () => {
@@ -196,6 +211,20 @@ vi.mock('./_reconnect-mismatch-dialog', () => ({
 				)
 			: null,
 }));
+vi.mock('./_aggregator-import-drawer', () => ({
+	AggregatorImportDrawer: ({
+		aggregator,
+	}: {
+		aggregator: { displayName: string } | null;
+	}) =>
+		aggregator
+			? createElement(
+					'div',
+					{ 'data-testid': 'aggregator-import-drawer-stub' },
+					aggregator.displayName,
+				)
+			: null,
+}));
 vi.mock('./_disconnect-dialog', () => ({
 	DisconnectDialog: ({
 		isOpen,
@@ -233,6 +262,8 @@ const EN_LABELS: TestLabelMap = {
 	'provider-facebook': 'Facebook',
 	'provider-instagram': 'Instagram',
 	reconnect: 'Reconnect',
+	'aggregator-resync': 'Re-sync from {{name}}',
+	'via-aggregator': 'via {{name}}',
 	disconnect: 'Disconnect',
 	'provider-bluesky': 'Bluesky',
 	'settings:status-active': 'Active',
@@ -329,6 +360,7 @@ afterEach(() => {
 	socialAccountsError = false;
 	permissionKeys = ['*'];
 	mocks.needsReconnectAccounts = [];
+	mocks.aggregatorsWire = [];
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
@@ -564,7 +596,16 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(screen.queryByRole('menuitem', { name: /reconnect/i })).toBeNull();
 	});
 
-	test('ItShouldLabelAggregatedPlatformsAndNeverOpenTheBlueskyDrawer', async () => {
+	test('ItShouldLabelAggregatedPlatformsWithTheirAggregatorAndNeverOpenTheBlueskyDrawer', async () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook', 'instagram'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
 		socialAccountsWire = [
 			{
 				...activeAccount,
@@ -588,10 +629,20 @@ describe('TenantSettingsIntegrationsPage', () => {
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
 		expect(within(table).getByText('Facebook')).toBeTruthy();
 		expect(within(table).getByText('Instagram')).toBeTruthy();
+		expect(within(table).getAllByText('via Zernio')).toHaveLength(2);
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
-		await screen.findByRole('menuitem', { name: /disconnect/i });
-		expect(screen.queryByRole('menuitem', { name: /reconnect/i })).toBeNull();
+		const reSync = await screen.findByRole('menuitem', {
+			name: /re-sync from zernio/i,
+		});
+		expect(screen.queryByRole('menuitem', { name: /^reconnect$/i })).toBeNull();
+		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
+
+		// Re-sync opens the aggregator's read-only account listing.
+		fireEvent.click(reSync);
+		expect(
+			screen.getByTestId('aggregator-import-drawer-stub').textContent,
+		).toBe('Zernio');
 		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
 	});
 
