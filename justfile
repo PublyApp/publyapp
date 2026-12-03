@@ -319,6 +319,13 @@ ci-doc-links-fast:
   pnpm --filter scripts-ts exec vitest run src/check-doc-links.test.ts src/audit-docs-prune.test.ts
   node ./packages/scripts-ts/src/check-doc-links.ts
 
+# Copies of the shared architecture rules must match the installed
+# @radandevist/conventions package; --check fails naming the sync command.
+ci-conventions-sync:
+  @echo "=== [gate] conventions copies ==="
+  pnpm --filter scripts-ts exec vitest run src/conventions-sync.test.ts
+  node ./packages/scripts-ts/src/conventions-sync.ts --check
+
 # #1798: every production-required env var documented in the deploy runbook.
 # Extracts required vars from actual source code (env.ts schema, server.ts
 # validateRuntimeEnv, AppEnvironment.cs GetRequiredString calls) and the
@@ -577,7 +584,7 @@ e2e-smoke:
 
 
 # Everyday pre-push gate (no e2e). Fails on the first red sub-gate.
-ci: ci-drift ci-migration-expand-contract ci-doc-links ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
+ci: ci-drift ci-migration-expand-contract ci-doc-links ci-conventions-sync ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
   @echo ""
   @echo "=== just ci: PASSED ==="
   @echo "Not covered here: the two e2e suites (run 'just ci-full')."

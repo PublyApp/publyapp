@@ -1,8 +1,8 @@
 # Design patterns in PublyApp
 
 The rules themselves: [`docs/conventions/design-patterns.md`](../conventions/design-patterns.md) and
-[`docs/conventions/solid.md`](../conventions/solid.md) (verbatim local copies of the shared rules from
-radandevist/conventions).
+[`docs/conventions/solid.md`](../conventions/solid.md), verbatim copies generated from the installed
+`@radandevist/conventions` package by `pnpm conventions:sync`.
 The service/port split behind Adapter, Decorator, Proxy and Facade is
 [`docs/guides/ports-and-adapters.md`](ports-and-adapters.md); read it first.
 This page only maps the patterns onto PublyApp: what already follows, the known gaps, and the few places

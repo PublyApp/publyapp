@@ -1,4 +1,4 @@
-<!-- Verbatim copy of radandevist/conventions rules/architecture/design-patterns.md at f398965 (v0.1.1). Do not edit here: change the rule in radandevist/conventions, then copy it again. This copy is replaced by the installed @radandevist/conventions package once PublyApp depends on it. -->
+<!-- Verbatim copy of @radandevist/conventions 0.2.0 rules/architecture/design-patterns.md. Do not edit here: change the rule in radandevist/conventions, release, bump the package, then run pnpm conventions:sync. -->
 
 # Design patterns
 
@@ -23,6 +23,37 @@ services, ports and adapters; this page names the shapes that sit on that seam.
 already needs, never a target. YAGNI: the cheapest pattern is the code you did not add. Scan the table
 for the sign you actually see; open a card only when the sign is real. Two entries are not GoF patterns
 (Simple Factory, Null Object) and are marked as such.
+
+## Names
+
+A class that plays a pattern ends with the pattern's name, so a reader sees its role without opening
+it. The domain part comes first and says what it does.
+
+| Pattern                                 | Name                                   | Example                        |
+| --------------------------------------- | -------------------------------------- | ------------------------------ |
+| Adapter                                 | `<Lib><Function>Adapter`               | `ResendEmailAdapter`           |
+| Decorator                               | `<Behaviour><Interface>Decorator`      | `RetryingEmailSenderDecorator` |
+| Proxy                                   | `<Behaviour><Interface>Proxy`          | `CachedAccountReaderProxy`     |
+| Strategy                                | `<Variant>Strategy`                    | `ExponentialBackoffStrategy`   |
+| Simple Factory, Factory Method          | `<Product>Factory`                     | `SocialAdapterFactory`         |
+| Builder                                 | `<Product>Builder`                     | `PublicationRequestBuilder`    |
+| Visitor                                 | `<Tree or purpose>Visitor`             | `ZIndexNodeVisitor`            |
+| Command                                 | `<Action>Command`                      | `PublishPostCommand`           |
+| Observer                                | `<Event>Observer`                      | `TabSyncObserver`              |
+| Chain of Responsibility                 | `<Step>Handler`                        | `RateLimitHandler`             |
+| Template Method (the abstract skeleton) | `<Process>Template`                    | `EmailJobTemplate`             |
+| Null Object                             | `Null<Interface>` (prefix)             | `NullLogger`                   |
+| Facade                                  | `<Function>Service` (see below)        | `EmailService`                 |
+
+- **Facade is the service.** [Ports and adapters](ports-and-adapters.md) names a service for its
+  function with the `Service` suffix; that suffix is its role name. Never add a `…Facade` class on
+  top of a service.
+- **Ports keep their own rule:** `I` + role noun (`ISocialPublisher`), no pattern suffix.
+- **Files repeat the class name** in the project's casing (`zindex-node-visitor.ts`,
+  `ZIndexNodeVisitor.cs`).
+- **No pattern, no suffix.** A class that does not play the pattern does not borrow its name: a
+  function that switches on a kind is not a `…Factory` (see Factory Method) and a plain helper is not a
+  `…Strategy`.
 
 ## Sign → pattern
 
