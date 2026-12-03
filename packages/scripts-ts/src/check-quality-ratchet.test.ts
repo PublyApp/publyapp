@@ -159,6 +159,7 @@ describe('function cap', () => {
 		expect(judge(15, 14)).toEqual([]);
 		expect(judge(16, 10)).toHaveLength(1);
 		expect(judge(16, 10)[0]).toContain('must be <= 15: split it');
+		expect(judge(16, 10)[0]).toContain('(was 10)');
 	});
 
 	it('passes an above-cap function that goes strictly down', () => {
@@ -226,7 +227,7 @@ describe('function cap', () => {
 		).toEqual([]);
 	});
 
-	it('pairs same-name functions (C# overloads) in source order', () => {
+	it('treats a same-name group as unmatched: occurrence order cannot identify an overload', () => {
 		const head = snapshot([
 			{ name: 'f', start: 10, end: 20, cognitive: 25 },
 			{ name: 'f', start: 30, end: 40, cognitive: 5 },
@@ -235,18 +236,101 @@ describe('function cap', () => {
 			{ name: 'f', start: 10, end: 20, cognitive: 20 },
 			{ name: 'f', start: 30, end: 40, cognitive: 50 },
 		]);
-		expect(
-			[...baseFunctions(base, file)].map(([key, cognitive]) => [
-				key,
-				cognitive,
-			]),
-		).toEqual([
+		expect([...baseFunctions(base, file).values]).toEqual([
 			['f#0', 20],
 			['f#1', 50],
 		]);
+		// f#0 rose, but even a lowering overload has no attributable base: both count as new.
 		expect(
 			checkFunctionCap(head, diff('@@ -12 +12 @@'), baseline, () => base),
 		).toHaveLength(1);
+		const lowered = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 25 },
+			{ name: 'f', start: 30, end: 40, cognitive: 5 },
+		]);
+		const higher = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 40 },
+			{ name: 'f', start: 30, end: 40, cognitive: 50 },
+		]);
+		const errors = checkFunctionCap(
+			lowered,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			() => higher,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a new overload inserted above a higher existing one', () => {
+		const head = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 90 },
+			{ name: 'f', start: 20, end: 40, cognitive: 100 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 100 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -7 +7 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a >cap function moved onto a file that has a higher same-name overload', () => {
+		const head = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 150 },
+			{ name: 'f', start: 20, end: 40, cognitive: 200 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 200 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -7 +7 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('treats a renamed function as new: its name is its identity', () => {
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 30 }]);
+		const base = snapshot([{ name: 'old', start: 10, end: 30, cognitive: 40 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('keeps file identity: the same name in another file is a new function', () => {
+		const moved = 'apps/api/Modules/Other.cs';
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 30 }],
+			moved,
+		);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@', moved),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('propagates a failing base measurement instead of passing', () => {
+		const snap = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
+		expect(() =>
+			checkFunctionCap(snap, diff('@@ -12 +12 @@'), baseline, () => {
+				throw new Error('cannot measure base');
+			}),
+		).toThrow('cannot measure base');
 	});
 
 	it('ignores untouched functions and cap-compliant ones', () => {
@@ -907,6 +991,29 @@ describe('measurement tool pin', () => {
 					fn.cognitive,
 				]),
 			).toEqual([['f', 2]]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('cleans up its throwaway worktree when the base cannot be measured', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-commit-'));
+		const tempDirs = () =>
+			new Set(
+				fs
+					.readdirSync(os.tmpdir())
+					.filter((name) => name.startsWith('quality-base-')),
+			);
+		try {
+			spawnSync('git', ['init', '-q'], { cwd: dir });
+			const before = tempDirs();
+			expect(() => measureCommit('no-such-revision', dir)).toThrow();
+			expect([...tempDirs()].filter((name) => !before.has(name))).toEqual([]);
+			const list = spawnSync('git', ['worktree', 'list', '--porcelain'], {
+				cwd: dir,
+				encoding: 'utf8',
+			});
+			expect(list.stdout).not.toContain('quality-base-');
 		} finally {
 			fs.rmSync(dir, { recursive: true, force: true });
 		}

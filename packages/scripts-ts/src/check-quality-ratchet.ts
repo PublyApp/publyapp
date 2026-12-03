@@ -443,7 +443,10 @@ export type BaseLoader = () => CoderotSnapshot;
 
 const EMPTY_BASE: CoderotSnapshot = { files: [], blobs: {} };
 
-/** Identity of a function in one file: its name plus its occurrence, the tie-break for same-name overloads. */
+/**
+ * Storage key of a function in one file: its name plus its occurrence. Pairing only happens when the name is
+ * unique in both trees (`baseComplexity`), so an occurrence never decides between two overloads.
+ */
 export const functionKey = (
 	fns: CoderotFunction[],
 	fn: CoderotFunction,
@@ -453,23 +456,48 @@ export const functionKey = (
 	fns.filter((other) => other.name === fn.name && other.start < fn.start)
 		.length;
 
+/** Base functions of one file: complexity keyed like `functionKey`, and how many share each name. */
+export interface BaseFunctions {
+	values: Map<string, number>;
+	counts: Map<string, number>;
+}
+
 /** Cognitive complexity of each function of one base file, keyed like `functionKey`. */
 export const baseFunctions = (
 	snap: CoderotSnapshot,
 	file: string,
-): Map<string, number> => {
+): BaseFunctions => {
 	const found = snap.files.find((f) => f.path === file);
 	const blob = found ? snap.blobs[found.blob] : undefined;
-	const out = new Map<string, number>();
+	const values = new Map<string, number>();
+	const counts = new Map<string, number>();
 	if (!blob) {
-		return out;
+		return { values, counts };
 	}
 	const ordered = [...blob.functions].sort((a, b) => a.start - b.start);
 	for (const fn of ordered) {
-		out.set(functionKey(ordered, fn), fn.cognitive);
+		values.set(functionKey(ordered, fn), fn.cognitive);
+		counts.set(fn.name, (counts.get(fn.name) ?? 0) + 1);
 	}
-	return out;
+	return { values, counts };
 };
+
+const nameCount = (fns: CoderotFunction[], name: string): number =>
+	fns.filter((fn) => fn.name === name).length;
+
+/**
+ * Base value of one function, or undefined when it cannot be identified: its name must be unique in both
+ * trees. Occurrence order cannot tell two C# overloads apart, so an ambiguous group fails closed and every
+ * above-cap occurrence counts as new.
+ */
+const baseComplexity = (
+	head: CoderotFunction[],
+	base: BaseFunctions,
+	fn: CoderotFunction,
+): number | undefined =>
+	nameCount(head, fn.name) === 1 && base.counts.get(fn.name) === 1
+		? base.values.get(functionKey(head, fn))
+		: undefined;
 
 export type CapVerdict = 'ok' | 'new-over-cap' | 'not-lowered';
 
@@ -506,10 +534,14 @@ const capError = (
 	base: number | undefined,
 	verdict: CapVerdict,
 	cap: number,
-): string =>
-	verdict === 'not-lowered'
-		? `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${fn.cognitive} (was ${base}) > ${cap}. A function above the cap must go down in every PR that touches it.`
-		: `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${fn.cognitive} > ${cap}. A new or modified function must be <= ${cap}: split it.`;
+): string => {
+	const measured =
+		base === undefined ? `${fn.cognitive}` : `${fn.cognitive} (was ${base})`;
+	if (verdict === 'not-lowered') {
+		return `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${measured} > ${cap}. A function above the cap must go down in every PR that touches it.`;
+	}
+	return `FUNCTION ${file}:${fn.start} ${fn.name}: cognitive complexity ${measured} > ${cap}. A new or modified function must be <= ${cap}: split it.`;
+};
 
 export const checkFunctionCap = (
 	snap: CoderotSnapshot,
@@ -540,7 +572,7 @@ export const checkFunctionCap = (
 			.flatMap((fn) => {
 				const was =
 					fn.cognitive > baseline.functionCap
-						? baseOf(file.path).get(functionKey(blob.functions, fn))
+						? baseComplexity(blob.functions, baseOf(file.path), fn)
 						: undefined;
 				const verdict = capVerdict(was, fn.cognitive, baseline.functionCap);
 				if (verdict === 'ok') {
@@ -657,15 +689,29 @@ const readSnapshot = (): CoderotSnapshot => {
  */
 export const measureCommit = (rev: string, cwd = repoRoot): CoderotSnapshot => {
 	assertCoderotIntegrity();
-	const worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-base-'));
-	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
+	let worktree: string | undefined;
+	let out: string | undefined;
 	try {
+		worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-base-'));
+		out = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
 		run('git', ['worktree', 'add', '--detach', '--quiet', worktree, rev], cwd);
 		return analyze(worktree, 'HEAD', out);
 	} finally {
-		spawnSync('git', ['worktree', 'remove', '--force', worktree], { cwd });
-		fs.rmSync(worktree, { recursive: true, force: true });
-		fs.rmSync(out, { recursive: true, force: true });
+		if (worktree) {
+			const removed = spawnSync(
+				'git',
+				['worktree', 'remove', '--force', worktree],
+				{ cwd },
+			);
+			fs.rmSync(worktree, { recursive: true, force: true });
+			// A failed remove (directory gone, interrupted add) leaves a stale registration behind.
+			if (removed.status !== 0) {
+				spawnSync('git', ['worktree', 'prune'], { cwd });
+			}
+		}
+		if (out) {
+			fs.rmSync(out, { recursive: true, force: true });
+		}
 	}
 };
 
