@@ -18,7 +18,7 @@ import type {
  * scan: candidate class delivery and `@apply` directives.
  */
 
-export type SuppressionRange = readonly [number, number];
+type SuppressionRange = readonly [number, number];
 
 const rawUtilityMessage = (candidate: string): string =>
 	`raw z-index utility \`${candidate}\` does not route through the ` +
