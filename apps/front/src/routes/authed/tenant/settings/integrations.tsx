@@ -60,6 +60,7 @@ import { withPublishingServicesCard } from './_integrations-with-publishing-serv
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
 import {
+	type ReconnectMismatch,
 	useMastodonCallback,
 	validateMastodonCallbackSearch,
 } from './_use-mastodon-callback';
@@ -288,6 +289,77 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 };
 
+type IntegrationsDrawersProps = {
+	tenantId: string;
+	ui: DrawerUiState;
+	onClose: () => void;
+	reconnectMismatch: ReconnectMismatch | null;
+	dismissMismatch: () => void;
+};
+
+/** The drawer stack, mounted only once a workspace tenant resolved. */
+const IntegrationsDrawers = ({
+	tenantId,
+	ui,
+	onClose,
+	reconnectMismatch,
+	dismissMismatch,
+}: IntegrationsDrawersProps) => {
+	const reconnectAccount = ui.reconnectAccount;
+	const fediverseProvider = fediverseProviderOf(ui, reconnectAccount?.provider);
+	const isDiscordReconnect = reconnectAccount?.provider === 'discord_webhook';
+	const isFediverseReconnect =
+		reconnectAccount !== null && fediverseProvider !== null;
+	const isBlueskyReconnect =
+		reconnectAccount !== null && !isFediverseReconnect && !isDiscordReconnect;
+	const closeWhenClosed = (open: boolean) => {
+		if (!open) {
+			onClose();
+		}
+	};
+
+	return (
+		<>
+			<MastodonConnectDrawer
+				open={fediverseProvider !== null}
+				onOpenChange={closeWhenClosed}
+				tenantId={tenantId}
+				account={isFediverseReconnect ? reconnectAccount : undefined}
+				provider={fediverseProvider ?? 'mastodon'}
+			/>
+			<DiscordConnectDrawer
+				open={ui.discordOpen || isDiscordReconnect}
+				onOpenChange={closeWhenClosed}
+				tenantId={tenantId}
+				account={isDiscordReconnect ? reconnectAccount : undefined}
+			/>
+			<BlueskyConnectDrawer
+				mode={reconnectAccount ? 'reconnect' : 'connect'}
+				open={ui.connectOpen || isBlueskyReconnect}
+				onOpenChange={closeWhenClosed}
+				tenantId={tenantId}
+				account={reconnectAccount ?? undefined}
+			/>
+			<VisibilityDrawer
+				account={ui.visibilityAccount}
+				tenantId={tenantId}
+				onOpenChange={closeWhenClosed}
+			/>
+			<ReconnectMismatchDialog
+				mismatch={reconnectMismatch}
+				tenantId={tenantId}
+				onClose={dismissMismatch}
+			/>
+			<DisconnectDialog
+				account={ui.disconnectAccount ?? PLACEHOLDER_ACCOUNT}
+				isOpen={ui.disconnectAccount !== null}
+				onOpenChange={closeWhenClosed}
+				tenantId={tenantId}
+			/>
+		</>
+	);
+};
+
 /**
  * Org integrations: the C3 connected-accounts surface (list, connect/
  * reconnect/disconnect actions gated by `tenant.socialaccounts.manage`)
@@ -370,16 +442,6 @@ const TenantSettingsIntegrationsPage = () => {
 
 	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const closeDrawerUi = () => setDrawerUi(IDLE_DRAWER_UI);
-	const reconnectAccount = drawerUi.reconnectAccount;
-	const fediverseProvider = fediverseProviderOf(
-		drawerUi,
-		reconnectAccount?.provider,
-	);
-	const isDiscordReconnect = reconnectAccount?.provider === 'discord_webhook';
-	const isFediverseReconnect =
-		reconnectAccount !== null && fediverseProvider !== null;
-	const isBlueskyReconnect =
-		reconnectAccount !== null && !isFediverseReconnect && !isDiscordReconnect;
 
 	// The instance sends the browser back here with `code` and `state` (#2174).
 	const {
@@ -496,64 +558,13 @@ const TenantSettingsIntegrationsPage = () => {
 			</Card>
 
 			{tenantId === null ? null : (
-				<>
-					<MastodonConnectDrawer
-						open={fediverseProvider !== null}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeDrawerUi();
-							}
-						}}
-						tenantId={tenantId}
-						account={isFediverseReconnect ? reconnectAccount : undefined}
-						provider={fediverseProvider ?? 'mastodon'}
-					/>
-					<DiscordConnectDrawer
-						open={drawerUi.discordOpen || isDiscordReconnect}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeDrawerUi();
-							}
-						}}
-						tenantId={tenantId}
-						account={isDiscordReconnect ? reconnectAccount : undefined}
-					/>
-					<BlueskyConnectDrawer
-						mode={reconnectAccount ? 'reconnect' : 'connect'}
-						open={drawerUi.connectOpen || isBlueskyReconnect}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeDrawerUi();
-							}
-						}}
-						tenantId={tenantId}
-						account={reconnectAccount ?? undefined}
-					/>
-					<VisibilityDrawer
-						account={drawerUi.visibilityAccount}
-						tenantId={tenantId}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeDrawerUi();
-							}
-						}}
-					/>
-					<ReconnectMismatchDialog
-						mismatch={reconnectMismatch}
-						tenantId={tenantId}
-						onClose={dismissMismatch}
-					/>
-					<DisconnectDialog
-						account={drawerUi.disconnectAccount ?? PLACEHOLDER_ACCOUNT}
-						isOpen={drawerUi.disconnectAccount !== null}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeDrawerUi();
-							}
-						}}
-						tenantId={tenantId}
-					/>
-				</>
+				<IntegrationsDrawers
+					tenantId={tenantId}
+					ui={drawerUi}
+					onClose={closeDrawerUi}
+					reconnectMismatch={reconnectMismatch}
+					dismissMismatch={dismissMismatch}
+				/>
 			)}
 		</div>
 	);
