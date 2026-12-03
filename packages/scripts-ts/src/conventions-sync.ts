@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Sync the shared architecture rules from the installed
 // @radandevist/conventions package into docs/conventions/.
@@ -103,7 +103,7 @@ export const syncConventions = ({
 const main = (): void => {
 	const check = process.argv.includes('--check');
 	const { version, written, mismatched } = syncConventions({
-		rootDir: path.resolve(new URL('../../..', import.meta.url).pathname),
+		rootDir: fileURLToPath(new URL('../../..', import.meta.url)),
 		check,
 	});
 

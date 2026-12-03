@@ -55,7 +55,10 @@ const config: KnipConfig = {
 			// dependency tracing, so the real usage is declared here. The
 			// lint-staged plugin still resolves oxfmt/dotnet from
 			// .lintstagedrc.ts, so those stay covered.
-			ignoreDependencies: ['lint-staged'],
+			// `@radandevist/conventions` ships Markdown rules only, never imported:
+			// packages/scripts-ts/src/conventions-sync.ts copies them from
+			// node_modules into docs/conventions/ and CI checks the copies (#2553).
+			ignoreDependencies: ['lint-staged', '@radandevist/conventions'],
 		},
 		'apps/front': {
 			// Required peer of @tanstack/router-ssr-query-core (dependency of @tanstack/react-router-ssr-query), declared because peers are not auto-installed (#2445).
