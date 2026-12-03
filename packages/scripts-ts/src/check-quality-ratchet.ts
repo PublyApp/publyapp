@@ -392,9 +392,11 @@ const GIT_ESCAPES = new Map<string, number>([
 const unquoteGitPath = (quoted: string): string => {
 	const bytes: number[] = [];
 	for (let i = 1; i < quoted.length - 1; i++) {
-		const char = quoted[i];
-		if (char !== '\\') {
+		if (quoted[i] !== '\\') {
+			// One code point, not one UTF-16 unit: an emoji is two units.
+			const char = String.fromCodePoint(quoted.codePointAt(i) ?? 0);
 			bytes.push(...Buffer.from(char));
+			i += char.length - 1;
 			continue;
 		}
 		const octal = quoted.slice(i + 1, i + 4);

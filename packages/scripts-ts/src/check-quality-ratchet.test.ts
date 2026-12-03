@@ -310,6 +310,22 @@ describe('function cap', () => {
 		);
 	});
 
+	it('judges a function in a quoted path with a raw emoji', () => {
+		const emoji = 'apps/api/Modules/"🚀".cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			emoji,
+		);
+		const diff =
+			'diff --git "a/apps/api/Modules/\\"🚀\\".cs" "b/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'--- "a/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'+++ "b/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
 	it('judges a function in a path containing a space', () => {
 		const spaced = 'apps/api/Modules/A B.cs';
 		const head = snapshot(
