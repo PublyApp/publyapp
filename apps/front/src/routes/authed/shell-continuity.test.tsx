@@ -279,6 +279,8 @@ describe('authenticated shell continuity', () => {
 		const shell = screen.getByTestId('neutral-authed-shell');
 		expect(shell.getAttribute('data-has-secondary-panel')).toBe('true');
 		expect(shell.getAttribute('data-panel-open')).toBe('true');
+		expect(shell.getAttribute('aria-hidden')).toBe('true');
+		expect(shell.hasAttribute('inert')).toBe(true);
 		expect(screen.getByTestId('neutral-authed-shell-rail')).toBeTruthy();
 		expect(screen.getByTestId('neutral-authed-shell-topbar')).toBeTruthy();
 		expect(screen.getByTestId('route-loading-content')).toBeTruthy();
