@@ -116,6 +116,7 @@
 	"aggregator-import-empty": "{{name}} lists no accounts for this organisation.",
 	"aggregator-import-unsupported": "Not supported for publishing yet, so it cannot be imported.",
 	"aggregator-import-already-imported": "Already imported",
+	"aggregator-import-billing-note": "{{name}} bills accounts beyond the free 2 on your own plan.",
 	"aggregator-resync": "Re-sync from {{name}}",
 	"via-aggregator": "via {{name}}",
 	"discord-submit": "Connect webhook",

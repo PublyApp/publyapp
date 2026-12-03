@@ -120,13 +120,17 @@ export const toAggregatorAccountRows = (
 	return rows;
 };
 
+/** The accounts listing is a child of the list family: the factory appends the
+ * tenant to `queryKeyFn`, so sharing the aggregators root puts `{ kind }` under
+ * `['tenant', 'tenant-aggregators', tenantId]` and `invalidateAggregators`
+ * reaches it with one prefix. */
 export const aggregatorAccountsQueryOptions = buildTenantQueryOptions<
 	ApiClient,
 	ListAggregatorAccountsForTenantResponse,
 	{ kind: string }
 >(
 	{
-		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY, 'accounts'],
+		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
 		fetcher: async (client, variables) => {
 			const result = await client.aggregators
 				.byKind(variables.kind)

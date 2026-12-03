@@ -85,6 +85,35 @@ describe('toSocialAccountRows', () => {
 		);
 	});
 
+	it('ItShouldMapTheCredentialTypeAndFailClosedToUnknown', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{ id: 'a1', provider: 'facebook', credentialType: 'aggregated' },
+				{ id: 'a2', provider: 'bluesky', credentialType: 'app_password' },
+				{ id: 'a3', provider: 'bluesky', credentialType: 'oauth' },
+				{
+					id: 'a4',
+					provider: 'discord_webhook',
+					credentialType: 'webhook_url',
+				},
+				{ id: 'a5', provider: 'bluesky', credentialType: 'bot_password' },
+				{ id: 'a6', provider: 'bluesky', credentialType: 'webhook' },
+				{ id: 'a7', provider: 'bluesky' },
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.credentialType)).toEqual([
+			'aggregated',
+			'app_password',
+			'oauth',
+			'webhook',
+			'unknown',
+			'unknown',
+			'unknown',
+		]);
+	});
+
 	it('ItShouldReadTheDefaultVisibilityAndFallBackToPublic', () => {
 		const rows = toSocialAccountRows({
 			data: [

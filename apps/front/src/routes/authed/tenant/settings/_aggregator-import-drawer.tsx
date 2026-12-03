@@ -97,6 +97,9 @@ export const AggregatorImportDrawer = ({
 					</DrawerDescription>
 				</DrawerHeader>
 				<DrawerBody>
+					<p className="text-muted-foreground text-sm">
+						{t('aggregator-import-billing-note', { name })}
+					</p>
 					<QueryDisplay
 						query={query}
 						isEmpty={(data) => toAggregatorAccountRows(data).length === 0}

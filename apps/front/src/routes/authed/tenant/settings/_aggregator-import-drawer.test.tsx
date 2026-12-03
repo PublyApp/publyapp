@@ -29,6 +29,8 @@ const EN_LABELS = {
 	'aggregator-import-unsupported':
 		'Not supported for publishing yet, so it cannot be imported.',
 	'aggregator-import-already-imported': 'Already imported',
+	'aggregator-import-billing-note':
+		'{{name}} bills accounts beyond the free 2 on your own plan.',
 	'provider-facebook': 'Facebook',
 } satisfies Record<string, string>;
 
@@ -76,6 +78,23 @@ afterEach(() => {
 });
 
 describe('aggregator import drawer', () => {
+	test('ItShouldNameOnlyThePassedAggregatorAndShowTheBillingNote', () => {
+		mocks.accounts = [];
+
+		renderDrawer();
+
+		expect(screen.getByText('Import from Partner')).toBeTruthy();
+		expect(screen.getByText('Accounts Partner lists.')).toBeTruthy();
+		expect(
+			screen.getByText(
+				EN_LABELS['aggregator-import-billing-note'].replace(
+					'{{name}}',
+					'Partner',
+				),
+			),
+		).toBeTruthy();
+	});
+
 	test('ItShouldListSupportedAccountsWithTheirPlatform', () => {
 		mocks.accounts = [
 			{

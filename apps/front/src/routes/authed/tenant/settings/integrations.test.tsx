@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
 	}>,
 	// GET /aggregators: the display names behind « via {name} » and re-sync.
 	aggregatorsWire: [] as unknown[],
+	aggregatorsPending: false,
+	aggregatorsError: false,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -73,12 +75,15 @@ vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
 vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useAggregatorsQuery: () => ({
-		data: { aggregators: mocks.aggregatorsWire },
-		isPending: false,
-		isLoading: false,
-		isFetching: false,
-		isError: false,
-		error: null,
+		data:
+			mocks.aggregatorsPending || mocks.aggregatorsError
+				? undefined
+				: { aggregators: mocks.aggregatorsWire },
+		isPending: mocks.aggregatorsPending,
+		isLoading: mocks.aggregatorsPending,
+		isFetching: mocks.aggregatorsPending,
+		isError: mocks.aggregatorsError,
+		error: mocks.aggregatorsError ? new Error('aggregators unavailable') : null,
 		refetch: vi.fn(),
 	}),
 }));
@@ -361,6 +366,8 @@ afterEach(() => {
 	permissionKeys = ['*'];
 	mocks.needsReconnectAccounts = [];
 	mocks.aggregatorsWire = [];
+	mocks.aggregatorsPending = false;
+	mocks.aggregatorsError = false;
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
@@ -644,6 +651,130 @@ describe('TenantSettingsIntegrationsPage', () => {
 			screen.getByTestId('aggregator-import-drawer-stub').textContent,
 		).toBe('Zernio');
 		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
+	});
+
+	test('ItShouldReconnectANativeAccountFromTheBanner', () => {
+		socialAccountsWire = [needsReconnectAccount];
+		mocks.needsReconnectAccounts = [
+			{
+				id: needsReconnectAccount.id,
+				displayHandle: needsReconnectAccount.displayHandle,
+				provider: 'bluesky',
+				lastError: null,
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		fireEvent.click(screen.getByTestId('reconnect-banner-action'));
+
+		expect(screen.getByTestId('bluesky-reconnect-drawer')).toBeTruthy();
+	});
+
+	test('ItShouldOpenTheAggregatorListingInsteadOfANativeDrawerFromTheBanner', () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['mastodon'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'm2',
+				provider: 'mastodon',
+				displayHandle: 'me@social.example',
+				status: 'needs_reconnect',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		mocks.needsReconnectAccounts = [
+			{
+				id: 'm2',
+				displayHandle: 'me@social.example',
+				provider: 'mastodon',
+				lastError: 'Zernio says the account is disconnected',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		fireEvent.click(screen.getByTestId('reconnect-banner-action'));
+
+		expect(
+			screen.getByTestId('aggregator-import-drawer-stub').textContent,
+		).toBe('Zernio');
+		expect(screen.queryByTestId('mastodon-drawer-stub')).toBeNull();
+	});
+
+	test('ItShouldNotShowTheViaBadgeOnANativeAccountThatKeepsItsAggregatorLink', async () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f2',
+				provider: 'facebook',
+				displayHandle: 'Acme page',
+				deliveryRoute: 'native',
+				aggregatorKind: 'zernio',
+				credentialType: 'oauth',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		expect(screen.queryByText('via Zernio')).toBeNull();
+		fireEvent.click(screen.getByTestId('social-account-actions-f2'));
+		expect(
+			await screen.findByRole('menuitem', { name: /^reconnect$/i }),
+		).toBeTruthy();
+		expect(
+			screen.queryByRole('menuitem', { name: /re-sync from zernio/i }),
+		).toBeNull();
+	});
+
+	test('ItShouldNotInventAnAggregatorNameWhileTheListLoadsOrFails', async () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f1',
+				provider: 'facebook',
+				displayHandle: 'Acme page',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+
+		for (const state of ['pending', 'error'] as const) {
+			mocks.aggregatorsPending = state === 'pending';
+			mocks.aggregatorsError = state === 'error';
+			render(<TenantSettingsIntegrationsPage />);
+
+			expect(screen.queryByText(/via /)).toBeNull();
+			fireEvent.click(screen.getByTestId('social-account-actions-f1'));
+			await screen.findByRole('menuitem', { name: /disconnect/i });
+			expect(screen.queryByRole('menuitem', { name: /re-sync/i })).toBeNull();
+
+			cleanup();
+		}
 	});
 
 	test('ItShouldOfferEveryConnectButtonWhenNoProviderIsDisabled', () => {

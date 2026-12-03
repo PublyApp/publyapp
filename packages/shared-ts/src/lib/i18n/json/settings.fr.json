@@ -116,6 +116,7 @@
 	"aggregator-import-empty": "{{name}} ne liste aucun compte pour votre organisation.",
 	"aggregator-import-unsupported": "Plateforme pas encore prise en charge pour la publication : impossible de l'importer.",
 	"aggregator-import-already-imported": "Déjà importé",
+	"aggregator-import-billing-note": "{{name}} facture les comptes au-delà des 2 gratuits, sur votre propre forfait.",
 	"aggregator-resync": "Resynchroniser depuis {{name}}",
 	"via-aggregator": "via {{name}}",
 	"discord-submit": "Connecter le webhook",

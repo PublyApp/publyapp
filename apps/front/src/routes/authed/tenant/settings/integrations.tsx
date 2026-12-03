@@ -8,10 +8,7 @@ import {
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import QueryDisplay, {
-	type QueryDisplayQuery,
-} from '~/components/query-display';
-import { ReconnectBanner } from '~/components/social-accounts/reconnect-banner';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -60,6 +57,7 @@ import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
+import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
 import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
@@ -182,7 +180,8 @@ const buildColumns = (
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<span>{providerLabel(row.original.provider, t)}</span>
-					{row.original.aggregatorKind ? (
+					{row.original.deliveryRoute === 'aggregator' &&
+					row.original.aggregatorKind ? (
 						<AggregatorByKind
 							tenantId={tenantId}
 							kind={row.original.aggregatorKind}
@@ -293,8 +292,10 @@ type DrawerUiState = {
 	disconnectAccount: SocialAccountRow | null;
 	/** Non-null while the default-visibility drawer targets a row (#2186). */
 	visibilityAccount: SocialAccountRow | null;
-	/** The aggregator whose account listing is open, else null. */
-	importAggregator: AggregatorRow | null;
+	/** The aggregator kind whose account listing is open, else null. The row is
+	 * resolved through `AggregatorByKind`, so no name is invented before it
+	 * resolves. */
+	importAggregatorKind: string | null;
 };
 
 const IDLE_DRAWER_UI: DrawerUiState = {
@@ -305,7 +306,7 @@ const IDLE_DRAWER_UI: DrawerUiState = {
 	reconnectAccount: null,
 	disconnectAccount: null,
 	visibilityAccount: null,
-	importAggregator: null,
+	importAggregatorKind: null,
 };
 
 /** Which fediverse network the shared drawer targets: the reconnecting row's
@@ -337,6 +338,7 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	credentialType: 'unknown',
 };
 
 type IntegrationsDrawersProps = {
@@ -356,13 +358,15 @@ const IntegrationsDrawers = ({
 	dismissMismatch,
 }: IntegrationsDrawersProps) => {
 	const reconnectAccount = ui.reconnectAccount;
-	const fediverseProvider = fediverseProviderOf(ui, reconnectAccount?.provider);
-	const isDiscordReconnect = reconnectAccount?.provider === 'discord_webhook';
+	// An aggregated account recovers through its aggregator, never through a
+	// native app-password/webhook drawer: only a native row may open these.
+	const nativeReconnect =
+		reconnectAccount?.deliveryRoute === 'native' ? reconnectAccount : null;
+	const fediverseProvider = fediverseProviderOf(ui, nativeReconnect?.provider);
+	const isDiscordReconnect = nativeReconnect?.provider === 'discord_webhook';
 	const isFediverseReconnect =
-		reconnectAccount !== null && fediverseProvider !== null;
-	const isBlueskyReconnect =
-		reconnectAccount?.provider === 'bluesky' &&
-		reconnectAccount.deliveryRoute === 'native';
+		nativeReconnect !== null && fediverseProvider !== null;
+	const isBlueskyReconnect = nativeReconnect?.provider === 'bluesky';
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();
@@ -375,32 +379,42 @@ const IntegrationsDrawers = ({
 				open={fediverseProvider !== null}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={isFediverseReconnect ? reconnectAccount : undefined}
+				account={
+					isFediverseReconnect ? (nativeReconnect ?? undefined) : undefined
+				}
 				provider={fediverseProvider ?? 'mastodon'}
 			/>
 			<DiscordConnectDrawer
 				open={ui.discordOpen || isDiscordReconnect}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={isDiscordReconnect ? reconnectAccount : undefined}
+				account={
+					isDiscordReconnect ? (nativeReconnect ?? undefined) : undefined
+				}
 			/>
 			<BlueskyConnectDrawer
-				mode={reconnectAccount ? 'reconnect' : 'connect'}
+				mode={nativeReconnect ? 'reconnect' : 'connect'}
 				open={ui.connectOpen || isBlueskyReconnect}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={reconnectAccount ?? undefined}
+				account={nativeReconnect ?? undefined}
 			/>
 			<VisibilityDrawer
 				account={ui.visibilityAccount}
 				tenantId={tenantId}
 				onOpenChange={closeWhenClosed}
 			/>
-			<AggregatorImportDrawer
-				aggregator={ui.importAggregator}
-				tenantId={tenantId}
-				onOpenChange={closeWhenClosed}
-			/>
+			{ui.importAggregatorKind === null ? null : (
+				<AggregatorByKind tenantId={tenantId} kind={ui.importAggregatorKind}>
+					{(aggregator) => (
+						<AggregatorImportDrawer
+							aggregator={aggregator}
+							tenantId={tenantId}
+							onOpenChange={closeWhenClosed}
+						/>
+					)}
+				</AggregatorByKind>
+			)}
 			<ReconnectMismatchDialog
 				mismatch={reconnectMismatch}
 				tenantId={tenantId}
@@ -477,7 +491,10 @@ const TenantSettingsIntegrationsPage = () => {
 				onReconnect: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
 				onReSync: (aggregator) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, importAggregator: aggregator }),
+					setDrawerUi({
+						...IDLE_DRAWER_UI,
+						importAggregatorKind: aggregator.kind,
+					}),
 				onVisibility: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
 				onDisconnect: (account) =>
@@ -538,22 +555,18 @@ const TenantSettingsIntegrationsPage = () => {
 				</p>
 			) : null}
 
-			{/* `discreet`: the banner only matters when there is something to
-			reconnect — today it renders nothing while the query loads or fails. */}
-			<QueryDisplay query={needsReconnectQuery} variant="discreet">
-				{() => (
-					<ReconnectBanner
-						accounts={needsReconnectAccounts}
-						hasManagePermission={canManage}
-						onReconnect={(accountId) => {
-							const account = rows.find((row) => row.id === accountId);
-							if (account) {
-								setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account });
-							}
-						}}
-					/>
-				)}
-			</QueryDisplay>
+			<IntegrationsReconnectBanner
+				query={needsReconnectQuery}
+				accounts={needsReconnectAccounts}
+				rows={rows}
+				hasManagePermission={canManage}
+				onImport={(kind) =>
+					setDrawerUi({ ...IDLE_DRAWER_UI, importAggregatorKind: kind })
+				}
+				onReconnect={(account) =>
+					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account })
+				}
+			/>
 
 			<Card>
 				<CardHeader>

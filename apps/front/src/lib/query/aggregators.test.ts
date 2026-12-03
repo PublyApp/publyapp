@@ -83,18 +83,12 @@ describe('toAggregatorAccountRows', () => {
 		).toEqual([]);
 	});
 
-	test('ItShouldScopeTheAccountsKeyByTenantAndKind', () => {
+	test('ItShouldNestTheAccountsKeyUnderTheListFamily', () => {
 		expect(
 			aggregatorAccountsQueryOptions.queryKey({
 				tenantId: 't1',
 				kind: 'partner',
 			}),
-		).toEqual([
-			'tenant',
-			'tenant-aggregators',
-			'accounts',
-			't1',
-			{ kind: 'partner' },
-		]);
+		).toEqual(['tenant', 'tenant-aggregators', 't1', { kind: 'partner' }]);
 	});
 });

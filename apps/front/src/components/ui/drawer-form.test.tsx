@@ -9640,6 +9640,7 @@ const renderDrawerByCallSiteId = {
 					defaultVisibility: 'public',
 					deliveryRoute: 'native',
 					aggregatorKind: null,
+					credentialType: 'app_password',
 				}}
 				tenantId="tenant-1"
 				onOpenChange={noop}
