@@ -24,8 +24,10 @@ These numbers are a **first step**: each later palier makes them stricter, never
 
 Precedence when a file matches two rows: `tooling` first, then the test zones, then `api`/`front`. Anything else (`apps/mobile`, `apps/apphost`) is not judged in palier 1.
 
-1. **Function cap.** Every function you add, or modify (the PR diff touches a line in its own body,
-   not only in a nested function), has a cognitive complexity of **15 or less**. Split it otherwise.
+1. **Function cap.** Every function you add has a cognitive complexity of **15 or less**. A modified
+   function (the PR diff touches a line in its own body, not only in a nested function) that was at
+   most 15 stays at most 15. A touched function already above 15 passes only if its complexity is
+   **strictly lower than the base commit**; equal or higher fails. Split it otherwise.
 2. **No zone may rise.** Complexity and duplicated lines per 1,000 source lines (SLOC) of each zone stay
    at or below the committed baseline. Reuse an existing helper instead of copying code, in tests too.
 3. **PR size.** At most **600 added lines** (deleted lines do not count), excluding tests, generated files,

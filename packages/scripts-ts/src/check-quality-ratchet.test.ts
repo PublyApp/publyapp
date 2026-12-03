@@ -12,18 +12,23 @@ import {
 	hashPackageTree,
 	assertCoverage,
 	assertSnapshot,
+	baseFunctions,
 	baseRef,
+	capVerdict,
 	checkBaselineNotRaised,
 	checkFunctionCap,
 	checkPrSize,
 	checkRatchet,
 	classifyPath,
 	countSizedLines,
+	measureCommit,
 	measureZones,
 	parseBaseline,
+	parseRenames,
 	parseTouches,
 	policyFor,
 	readBaselineAt,
+	renamePair,
 	renamedTo,
 	resolveBase,
 	toBaselineZones,
@@ -114,16 +119,335 @@ describe('checkRatchet', () => {
 });
 
 describe('function cap', () => {
-	const diff = (hunk: string) =>
+	const file = 'apps/api/Modules/A.cs';
+	const diff = (hunk: string, path = file) =>
 		parseTouches(
-			`diff --git a/apps/api/Modules/A.cs b/apps/api/Modules/A.cs\n--- a/apps/api/Modules/A.cs\n+++ b/apps/api/Modules/A.cs\n${hunk}\n`,
+			`diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n${hunk}\n`,
 		);
+	const judge = (now: number, was?: number) => {
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: now }],
+			file,
+		);
+		const base =
+			was === undefined
+				? undefined
+				: snapshot([{ name: 'f', start: 10, end: 30, cognitive: was }], file);
+		return checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			base ? () => base : undefined,
+		);
+	};
 
 	it('flags a touched function above the cap', () => {
 		const snap = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
 		expect(
 			checkFunctionCap(snap, diff('@@ -12,0 +12,2 @@'), baseline),
 		).toHaveLength(1);
+	});
+
+	it('caps a new function at the cap', () => {
+		expect(judge(15)).toEqual([]);
+		expect(judge(16)).toHaveLength(1);
+		expect(judge(16)[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a touched under-cap function that rises above the cap', () => {
+		expect(judge(10, 10)).toEqual([]);
+		expect(judge(15, 14)).toEqual([]);
+		expect(judge(16, 10)).toHaveLength(1);
+		expect(judge(16, 10)[0]).toContain('must be <= 15: split it');
+		expect(judge(16, 10)[0]).toContain('(was 10)');
+	});
+
+	it('passes an above-cap function that goes strictly down', () => {
+		expect(judge(30, 40)).toEqual([]);
+		expect(judge(12, 40)).toEqual([]);
+	});
+
+	it('measures no base when every touched function is at or under the cap', () => {
+		const snap = snapshot([{ name: 'ok', start: 10, end: 20, cognitive: 15 }]);
+		let loaded = false;
+		const load = () => {
+			loaded = true;
+			return snapshot([]);
+		};
+		expect(
+			checkFunctionCap(snap, diff('@@ -12 +12 @@'), baseline, load),
+		).toEqual([]);
+		expect(loaded).toBe(false);
+	});
+
+	it('fails an above-cap function that stays equal or goes up, stating the base', () => {
+		const equal = judge(40, 40);
+		expect(equal).toHaveLength(1);
+		expect(equal[0]).toMatch(/cognitive complexity 40 \(was 40\) > 15/);
+		expect(equal[0]).toContain('must go down in every PR that touches it');
+		expect(judge(41, 40)).toHaveLength(1);
+	});
+
+	it('decides each case of the rule', () => {
+		expect(capVerdict(undefined, 15, 15)).toBe('ok');
+		expect(capVerdict(undefined, 16, 15)).toBe('new-over-cap');
+		expect(capVerdict(15, 16, 15)).toBe('new-over-cap');
+		expect(capVerdict(40, 30, 15)).toBe('ok');
+		expect(capVerdict(40, 40, 15)).toBe('not-lowered');
+		expect(capVerdict(40, 41, 15)).toBe('not-lowered');
+	});
+
+	it('keeps the base of a renamed file through the rename map', () => {
+		const moved = 'apps/api/Modules/New.cs';
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 30 }],
+			moved,
+		);
+		const base = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 40 }],
+			'apps/api/Modules/Old.cs',
+		);
+		expect(
+			checkFunctionCap(
+				head,
+				diff('@@ -12 +12 @@', moved),
+				baseline,
+				() => base,
+			),
+		).toHaveLength(1);
+		const renames = new Map([[moved, 'apps/api/Modules/Old.cs']]);
+		expect(
+			checkFunctionCap(
+				head,
+				diff('@@ -12 +12 @@', moved),
+				baseline,
+				() => base,
+				renames,
+			),
+		).toEqual([]);
+	});
+
+	it('treats a same-name group as unmatched: occurrence order cannot identify an overload', () => {
+		const head = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 25 },
+			{ name: 'f', start: 30, end: 40, cognitive: 5 },
+		]);
+		const base = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 20 },
+			{ name: 'f', start: 30, end: 40, cognitive: 50 },
+		]);
+		expect([...baseFunctions(base, file).values]).toEqual([
+			['f#0', 20],
+			['f#1', 50],
+		]);
+		// f#0 rose, but even a lowering overload has no attributable base: both count as new.
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), baseline, () => base),
+		).toHaveLength(1);
+		const lowered = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 25 },
+			{ name: 'f', start: 30, end: 40, cognitive: 5 },
+		]);
+		const higher = snapshot([
+			{ name: 'f', start: 10, end: 20, cognitive: 40 },
+			{ name: 'f', start: 30, end: 40, cognitive: 50 },
+		]);
+		const errors = checkFunctionCap(
+			lowered,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			() => higher,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a new overload inserted above a higher existing one', () => {
+		const head = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 90 },
+			{ name: 'f', start: 20, end: 40, cognitive: 100 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 100 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -7 +7 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('fails a >cap function moved onto a file that has a higher same-name overload', () => {
+		const head = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 150 },
+			{ name: 'f', start: 20, end: 40, cognitive: 200 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 200 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -7 +7 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('judges a function in a quoted non-ASCII path', () => {
+		const unicode = 'apps/api/Modules/Café.cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			unicode,
+		);
+		const diff =
+			'diff --git "a/apps/api/Modules/Caf\\303\\251.cs" "b/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'--- "a/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'+++ "b/apps/api/Modules/Caf\\303\\251.cs"\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
+	it('judges a function in a quoted path with a raw emoji', () => {
+		const emoji = 'apps/api/Modules/"🚀".cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			emoji,
+		);
+		const diff =
+			'diff --git "a/apps/api/Modules/\\"🚀\\".cs" "b/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'--- "a/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'+++ "b/apps/api/Modules/\\"🚀\\".cs"\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
+	it('judges a function in a path containing a space', () => {
+		const spaced = 'apps/api/Modules/A B.cs';
+		const head = snapshot(
+			[{ name: 'big', start: 10, end: 30, cognitive: 40 }],
+			spaced,
+		);
+		const diff =
+			'diff --git a/apps/api/Modules/A B.cs b/apps/api/Modules/A B.cs\n' +
+			'--- a/apps/api/Modules/A B.cs\t\n' +
+			'+++ b/apps/api/Modules/A B.cs\t\n' +
+			'@@ -12 +12 @@\n';
+		expect(checkFunctionCap(head, parseTouches(diff), baseline)).toHaveLength(
+			1,
+		);
+	});
+
+	it('fails closed on a diff header path it cannot decode', () => {
+		expect(parseTouches('+++ b/apps/api/A.cs\n').size).toBe(1);
+		expect(() => parseTouches('+++ apps/api/A.cs\n')).toThrow(/cannot parse/);
+		expect(() => parseTouches('+++ "b/bad\\q.cs"\n')).toThrow(/cannot decode/);
+		expect(() => parseTouches('+++ "b/apps/api/A.cs" trailing\n')).toThrow(
+			/cannot parse/,
+		);
+	});
+
+	it('does not mistake an added line starting with +++ for a file header', () => {
+		const diff =
+			'diff --git a/apps/api/A.cs b/apps/api/A.cs\n' +
+			'--- a/apps/api/A.cs\n' +
+			'+++ b/apps/api/A.cs\n' +
+			'@@ -1 +1 @@\n' +
+			'--- old\n' +
+			'+++ not a header\n';
+		expect([...parseTouches(diff).keys()]).toEqual(['apps/api/A.cs']);
+	});
+
+	it('never lets a waiver cover a new or ambiguous function', () => {
+		const waived: Baseline = {
+			...baseline,
+			exceptions: [
+				{ path: 'apps/api/Modules/A.cs', name: 'f', reason: 'legacy' },
+			],
+		};
+		const overloaded = snapshot([
+			{ name: 'f', start: 5, end: 15, cognitive: 80 },
+			{ name: 'f', start: 20, end: 40, cognitive: 20 },
+		]);
+		const base = snapshot([{ name: 'f', start: 20, end: 40, cognitive: 20 }]);
+		const errors = checkFunctionCap(
+			overloaded,
+			diff('@@ -7 +7 @@'),
+			waived,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+		const added = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		expect(checkFunctionCap(added, diff('@@ -12 +12 @@'), waived)).toHaveLength(
+			1,
+		);
+	});
+
+	it('keeps silencing an identified above-cap function', () => {
+		const waived: Baseline = {
+			...baseline,
+			exceptions: [
+				{ path: 'apps/api/Modules/A.cs', name: 'f', reason: 'legacy' },
+			],
+		};
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 42 }]);
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), waived, () => base),
+		).toEqual([]);
+	});
+
+	it('treats an unmeasured base file as no base', () => {
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 50 }]);
+		base.blobs.b.unmeasuredFunctions = 1;
+		expect(
+			checkFunctionCap(head, diff('@@ -12 +12 @@'), baseline, () => base),
+		).toHaveLength(1);
+	});
+
+	it('treats a renamed function as new: its name is its identity', () => {
+		const head = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 30 }]);
+		const base = snapshot([{ name: 'old', start: 10, end: 30, cognitive: 40 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@'),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('keeps file identity: the same name in another file is a new function', () => {
+		const moved = 'apps/api/Modules/Other.cs';
+		const head = snapshot(
+			[{ name: 'f', start: 10, end: 30, cognitive: 30 }],
+			moved,
+		);
+		const base = snapshot([{ name: 'f', start: 10, end: 30, cognitive: 40 }]);
+		const errors = checkFunctionCap(
+			head,
+			diff('@@ -12 +12 @@', moved),
+			baseline,
+			() => base,
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('must be <= 15: split it');
+	});
+
+	it('propagates a failing base measurement instead of passing', () => {
+		const snap = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
+		expect(() =>
+			checkFunctionCap(snap, diff('@@ -12 +12 @@'), baseline, () => {
+				throw new Error('cannot measure base');
+			}),
+		).toThrow('cannot measure base');
 	});
 
 	it('ignores untouched functions and cap-compliant ones', () => {
@@ -157,9 +481,10 @@ describe('function cap', () => {
 				{ path: 'apps/api/Modules/A.cs', name: 'big', reason: 'legacy' },
 			],
 		};
-		expect(checkFunctionCap(snap, diff('@@ -20,2 +19,0 @@'), waived)).toEqual(
-			[],
-		);
+		const base = snapshot([{ name: 'big', start: 10, end: 30, cognitive: 16 }]);
+		expect(
+			checkFunctionCap(snap, diff('@@ -20,2 +19,0 @@'), waived, () => base),
+		).toEqual([]);
 	});
 });
 
@@ -322,6 +647,14 @@ describe('renames', () => {
 		expect(countSizedLines('3\t1\tapps/api/{Old => New}/A.cs')).toBe(3);
 	});
 
+	it('parses both sides of a rename from numstat', () => {
+		expect(renamePair('dir/{a.ts => b.ts}')).toEqual(['dir/a.ts', 'dir/b.ts']);
+		expect([...parseRenames('0\t0\tapps/api/{Old => New}/A.cs')]).toEqual([
+			['apps/api/New/A.cs', 'apps/api/Old/A.cs'],
+		]);
+		expect(parseRenames('3\t1\tapps/api/A.cs').size).toBe(0);
+	});
+
 	it('gives a pure rename no touched lines', () => {
 		const diff =
 			'diff --git a/apps/api/A.cs b/apps/api/B.cs\nsimilarity index 100%\nrename from apps/api/A.cs\nrename to apps/api/B.cs\n';
@@ -371,6 +704,9 @@ describe('baseline schema and coverage', () => {
 		expect(() =>
 			assertCoverage(['apps/api/A.cs', 'apps/api/B.cs'], snap),
 		).toThrow(/B\.cs/);
+		expect(() =>
+			assertCoverage(['apps/api/A.cs', 'apps/api/Modules/Café.cs'], snap),
+		).toThrow(/Café\.cs/);
 	});
 });
 
@@ -736,6 +1072,72 @@ describe('owner approval, waivers and trivial deletions', () => {
 describe('measurement tool pin', () => {
 	it('accepts the installed pinned build', () => {
 		expect(() => assertCoderotIntegrity()).not.toThrow();
+	});
+
+	it('measures a base commit in a throwaway worktree', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-commit-'));
+		const git = (...args: string[]) => {
+			const r = spawnSync(
+				'git',
+				[
+					'-c',
+					'user.name=t',
+					'-c',
+					'user.email=t@t',
+					'-c',
+					'commit.gpgsign=false',
+					...args,
+				],
+				{ cwd: dir, encoding: 'utf8' },
+			);
+			if (r.status !== 0) {
+				throw new Error(r.stderr);
+			}
+		};
+		const commit = (body: string) => {
+			fs.writeFileSync(path.join(dir, 'a.ts'), body);
+			git('add', '-A');
+			git('commit', '-q', '-m', 'c');
+		};
+		try {
+			git('init', '-q');
+			commit(
+				'export const f = (a: number) => {\n\tif (a > 1) { return 1; }\n\tif (a > 2) { return 2; }\n\treturn 0;\n};\n',
+			);
+			commit('export const f = (a: number) => a;\n');
+			const base = measureCommit('HEAD~1', dir);
+			expect(
+				base.blobs[base.files[0].blob].functions.map((fn) => [
+					fn.name,
+					fn.cognitive,
+				]),
+			).toEqual([['f', 2]]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('cleans up its throwaway worktree when the base cannot be measured', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-commit-'));
+		const tempDirs = () =>
+			new Set(
+				fs
+					.readdirSync(os.tmpdir())
+					.filter((name) => name.startsWith('quality-base-')),
+			);
+		try {
+			spawnSync('git', ['init', '-q'], { cwd: dir });
+			const before = tempDirs();
+			expect(() => measureCommit('no-such-revision', dir)).toThrow();
+			expect([...tempDirs()].filter((name) => !before.has(name))).toEqual([]);
+			const list = spawnSync('git', ['worktree', 'list', '--porcelain'], {
+				cwd: dir,
+				encoding: 'utf8',
+			});
+			expect(list.stdout).not.toContain('quality-base-');
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	const withTool = (check: (dir: string) => void) => {
