@@ -8,13 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Invitations.Entities;
-using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -36,7 +33,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldReturnUnauthorizedWithoutSession() {
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 20)
+			StaffUserTestHelper.GetFindUrl(limit: 20)
 		);
 
 		using var response = await this._Http.SendAsync(request);
@@ -50,7 +47,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 20)
+			StaffUserTestHelper.GetFindUrl(limit: 20)
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
@@ -67,7 +64,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 20)
+			StaffUserTestHelper.GetFindUrl(limit: 20)
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
@@ -81,11 +78,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var alphaEmail = $"alpha.staff-{Guid.NewGuid():N}@example.com";
 		var betaEmail = $"beta.staff-{Guid.NewGuid():N}@example.com";
-		_ = await this._CreateStaffUserAsync(token, alphaEmail);
-		_ = await this._CreateStaffUserAsync(token, betaEmail);
+		_ = await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, alphaEmail);
+		_ = await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, betaEmail);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 20, q: "alpha"),
+			StaffUserTestHelper.GetFindUrl(limit: 20, q: "alpha"),
 			token
 		);
 		result.Data.Should().Contain(user =>
@@ -115,7 +112,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 100, q: "%"),
+			StaffUserTestHelper.GetFindUrl(limit: 100, q: "%"),
 			token
 		);
 
@@ -129,33 +126,39 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldFilterStaffUsersByStatusQuery() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		var activeId = await this._CreateStaffUserAsync(
-			token,
+		var activeId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
 			$"active-{Guid.NewGuid():N}@example.com"
 		);
-		var suspendedId = await this._CreateStaffUserAsync(
-			token,
+		var suspendedId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
 			$"suspended-{Guid.NewGuid():N}@example.com"
 		);
 
-		await this._SetStaffUserStatusAsync(activeId, UserStatus.Active);
-		await this._SetStaffUserStatusAsync(suspendedId, UserStatus.Suspended);
+		await StaffUserTestHelper.SetStatusAsync(this._Fixture, activeId, UserStatus.Active);
+		await StaffUserTestHelper.SetStatusAsync(this._Fixture, suspendedId, UserStatus.Suspended);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 50, status: "suspended"),
+			StaffUserTestHelper.GetFindUrl(limit: 50, status: "suspended"),
 			token
 		);
 		result.Data.Should().ContainSingle(user => user.Id == suspendedId);
 		result.Data.Should().NotContain(user => user.Id == activeId);
 	}
 
-	[Fact]
-	public async Task ItShouldReturnValidationProblemForPendingStatusFilter() {
+	[Theory]
+	[InlineData("pending")]
+	[InlineData("banned")]
+	[InlineData("inactive")]
+	[InlineData("Suspended")]
+	public async Task ItShouldReturnValidationProblemWhenStatusFilterIsInvalid(
+		string status
+	) {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(status: "pending"),
+			StaffUserTestHelper.GetFindUrl(status: status),
 			token
 		);
 
@@ -175,52 +178,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(status: status),
-			token
-		);
-
-		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-
-		await response.ShouldHaveValidationErrorAsync("status");
-	}
-
-	[Fact]
-	public async Task ItShouldReturnValidationProblemForUnknownStatusFilter() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		using var response = await this._Http.SendWithSessionAsync(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(status: "banned"),
-			token
-		);
-
-		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-
-		await response.ShouldHaveValidationErrorAsync("status");
-	}
-
-	[Fact]
-	public async Task ItShouldReturnValidationProblemForInactiveStatusFilter() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		using var response = await this._Http.SendWithSessionAsync(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(status: "inactive"),
-			token
-		);
-
-		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-
-		await response.ShouldHaveValidationErrorAsync("status");
-	}
-
-	[Fact]
-	public async Task ItShouldReturnValidationProblemForMixedCaseStatusFilter() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		using var response = await this._Http.SendWithSessionAsync(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(status: "Suspended"),
+			StaffUserTestHelper.GetFindUrl(status: status),
 			token
 		);
 
@@ -234,8 +192,8 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		for (var i = 0; i < 3; i++) {
-			_ = await this._CreateStaffUserAsync(
-				token,
+			_ = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
 				$"cursor-{i}-{Guid.NewGuid():N}@example.com"
 			);
 			await Task.Delay(25);
@@ -243,7 +201,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var firstRequest = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 1, sortId: "created_at", sortOrder: "desc")
+			StaffUserTestHelper.GetFindUrl(limit: 1, sortId: "created_at", sortOrder: "desc")
 		).WithSessionToken(token);
 
 		using var firstResponse = await this._Http.SendAsync(firstRequest);
@@ -258,7 +216,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var secondRequest = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(
+			StaffUserTestHelper.GetFindUrl(
 				cursor: firstResult.NextCursor,
 				limit: 1,
 				sortId: "created_at",
@@ -278,53 +236,19 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.NotIntersectWith(firstResult.Data.Select(user => user.Email));
 	}
 
-	[Fact]
-	public async Task ItShouldReturnBadRequestWhenSortIdIsInvalid() {
+	[Theory]
+	[InlineData("not_real", null)]
+	[InlineData(null, "not-a-guid")]
+	[InlineData(null, "11111111-1111-1111-1111-111111111111")]
+	public async Task ItShouldReturnBadRequestWhenQueryIsInvalid(
+		string? sortId,
+		string? cursor
+	) {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(sortId: "not_real")
-		).WithSessionToken(token);
-
-		using var response = await this._Http.SendAsync(request);
-
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-		var problem = await FindStaffUserSpec._ReadProblemAsync(response);
-		problem.Should().NotBeNull();
-		Assert.NotNull(problem);
-		problem.Status.Should().Be((int)HttpStatusCode.BadRequest);
-		problem.TranslationKey.Should().NotBeNullOrWhiteSpace();
-	}
-
-	[Fact]
-	public async Task ItShouldReturnBadRequestWhenCursorIsMalformed() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(cursor: "not-a-guid")
-		).WithSessionToken(token);
-
-		using var response = await this._Http.SendAsync(request);
-
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-		var problem = await FindStaffUserSpec._ReadProblemAsync(response);
-		problem.Should().NotBeNull();
-		Assert.NotNull(problem);
-		problem.Status.Should().Be((int)HttpStatusCode.BadRequest);
-		problem.TranslationKey.Should().NotBeNullOrWhiteSpace();
-	}
-
-	[Fact]
-	public async Task ItShouldReturnBadRequestWhenCursorRecordIsMissing() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(cursor: Guid.NewGuid().ToString())
+			StaffUserTestHelper.GetFindUrl(sortId: sortId, cursor: cursor)
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
@@ -342,12 +266,12 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldKeepSuspendedStaffUsersVisibleInDefaultList() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var email = $"suspended-{Guid.NewGuid():N}@example.com";
-		var userId = await this._CreateStaffUserAsync(token, email);
+		var userId = await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, email);
 
-		await this._SetStaffUserStatusAsync(userId, UserStatus.Suspended);
+		await StaffUserTestHelper.SetStatusAsync(this._Fixture, userId, UserStatus.Suspended);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 50),
+			StaffUserTestHelper.GetFindUrl(limit: 50),
 			token
 		);
 		result.Data.Should().Contain(user =>
@@ -362,14 +286,20 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var deletedUserEmail = $"deleted-user-{Guid.NewGuid():N}@example.com";
 		var deletedAccountEmail = $"deleted-account-{Guid.NewGuid():N}@example.com";
-		var deletedUserId = await this._CreateStaffUserAsync(token, deletedUserEmail);
-		var deletedAccountId = await this._CreateStaffUserAsync(token, deletedAccountEmail);
+		var deletedUserId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
+			deletedUserEmail
+		);
+		var deletedAccountId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
+			deletedAccountEmail
+		);
 
 		await this._SetStaffUserDeletedStateAsync(deletedUserId, deleteUser: true);
 		await this._SetStaffUserDeletedStateAsync(deletedAccountId, deleteAccount: true);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 50),
+			StaffUserTestHelper.GetFindUrl(limit: 50),
 			token
 		);
 		result.Data.Should().NotContain(user =>
@@ -380,46 +310,22 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		);
 	}
 
-	[Fact]
-	public async Task ItShouldReturn422WhenLimitExceedsTheMaximum() {
+	[Theory]
+	[InlineData(101)]
+	[InlineData(1_000_000)]
+	public async Task ItShouldReturn422WhenLimitExceedsTheMaximum(int limit) {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 101)
+			StaffUserTestHelper.GetFindUrl(limit: limit)
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
 
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
-		var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-		problem.Should().NotBeNull();
-		if (problem is null) {
-			return;
-		}
-		problem.Errors.Should().ContainKey("limit");
-	}
-
-	[Fact]
-	public async Task ItShouldReturn422WhenLimitIsWellAboveTheMaximum() {
-		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-
-		var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 1_000_000)
-		).WithSessionToken(token);
-
-		using var response = await this._Http.SendAsync(request);
-
-		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-
-		var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-		problem.Should().NotBeNull();
-		if (problem is null) {
-			return;
-		}
-		problem.Errors.Should().ContainKey("limit");
+		await response.ShouldHaveValidationErrorAsync("limit");
 	}
 
 	[Fact]
@@ -428,7 +334,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 100)
+			StaffUserTestHelper.GetFindUrl(limit: 100)
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
@@ -448,7 +354,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var emails = new List<string>();
 		for (var i = 0; i < total; i++) {
 			emails.Add($"email-walk-{(char)('a' + (2 - i))}-{Guid.NewGuid():N}@example.com");
-			_ = await this._CreateStaffUserAsync(token, emails[^1]);
+			_ = await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, emails[^1]);
 		}
 		emails.Sort(StringComparer.OrdinalIgnoreCase);
 
@@ -480,8 +386,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			// different value (i=1). The tiebreaker (Id ascending) must
 			// determine the order of the two equal-key rows.
 			var createdAt = i == 1 ? baseDate.AddDays(1) : baseDate;
-			var userId = await this._CreateStaffUserAsync(token, $"created-at-walk-{i}-{Guid.NewGuid():N}@example.com");
-			await this._SeedStaffUserCreatedAtAsync(userId, createdAt);
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
+				$"created-at-walk-{i}-{Guid.NewGuid():N}@example.com"
+			);
+			await StaffUserTestHelper.SetCreatedAtAsync(this._Fixture, userId, createdAt);
 			seededIds.Add(userId);
 			seededOrder.Add(createdAt);
 		}
@@ -491,7 +400,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapStaffUserIdsAsync(seededIds[0], seededIds[2]);
+		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
@@ -499,16 +408,12 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.ToList();
 
 		// The walk covers exactly our rows, each once, in CreatedAt order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
@@ -547,8 +452,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			// different value (i=1). The tiebreaker (Id ascending) must
 			// determine the order of the two equal-key rows.
 			var updatedAt = i == 1 ? baseDate.AddDays(1) : baseDate;
-			var userId = await this._CreateStaffUserAsync(token, $"updated-at-walk-{i}-{Guid.NewGuid():N}@example.com");
-			await this._SeedStaffUserUpdatedAtAsync(userId, updatedAt);
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
+				$"updated-at-walk-{i}-{Guid.NewGuid():N}@example.com"
+			);
+			await StaffUserTestHelper.SetUpdatedAtAsync(this._Fixture, userId, updatedAt);
 			seededIds.Add(userId);
 			seededOrder.Add(updatedAt);
 		}
@@ -559,22 +467,18 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// insertion-ordered, so stable OrderBy(UpdatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapStaffUserIdsAsync(seededIds[0], seededIds[2]);
+		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
 			.Select(u => u.Id)
 			.ToList();
 
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
 		);
 
@@ -609,8 +513,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// determine the order of the two equal-key rows.
 		var firstNames = new[] { "Alpha", "Bravo", "Alpha" };
 		for (var i = 0; i < 3; i++) {
-			var userId = await this._CreateStaffUserAsync(token, $"first-name-walk-{i}-{Guid.NewGuid():N}@example.com");
-			await this._SeedStaffUserFirstNameAsync(userId, firstNames[i]);
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
+				$"first-name-walk-{i}-{Guid.NewGuid():N}@example.com"
+			);
+			await StaffUserTestHelper.SetFirstNameAsync(this._Fixture, userId, firstNames[i]);
 			seededIds.Add(userId);
 			seededFirstNames.Add(firstNames[i]);
 		}
@@ -625,13 +532,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(u => u.Id)
 			.ToList();
 
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -649,8 +554,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// determine the order of the two equal-key rows.
 		var lastNames = new[] { "Alpha", "Bravo", "Alpha" };
 		for (var i = 0; i < 3; i++) {
-			var userId = await this._CreateStaffUserAsync(token, $"last-name-walk-{i}-{Guid.NewGuid():N}@example.com");
-			await this._SeedStaffUserLastNameAsync(userId, lastNames[i]);
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
+				$"last-name-walk-{i}-{Guid.NewGuid():N}@example.com"
+			);
+			await StaffUserTestHelper.SetLastNameAsync(this._Fixture, userId, lastNames[i]);
 			seededIds.Add(userId);
 			seededLastNames.Add(lastNames[i]);
 		}
@@ -665,13 +573,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(u => u.Id)
 			.ToList();
 
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -686,8 +592,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var statuses = new[] { UserStatus.Suspended, UserStatus.Active, UserStatus.Suspended };
 		var seededIds = new List<Guid>();
 		for (var i = 0; i < 3; i++) {
-			var userId = await this._CreateStaffUserAsync(token, $"status-walk-{i}-{Guid.NewGuid():N}@example.com");
-			await this._SetStaffUserStatusAsync(userId, statuses[i]);
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
+				$"status-walk-{i}-{Guid.NewGuid():N}@example.com"
+			);
+			await StaffUserTestHelper.SetStatusAsync(this._Fixture, userId, statuses[i]);
 			seededIds.Add(userId);
 		}
 
@@ -695,19 +604,17 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(u => u.Id)
 			.ToList();
 
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var expectedOrder = seededIds
 			.Zip(statuses, (id, s) => (id, s))
 			.OrderBy(x => x.s)
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -721,15 +628,15 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var fullAccessFlags = new[] { true, false, true };
 		var seededIds = new List<Guid>();
 		for (var i = 0; i < 3; i++) {
-			var userId = await this._CreateStaffUserAsync(
-				token,
+			var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+				this._Fixture,
 				$"full-access-order-{i}-{Guid.NewGuid():N}@example.com"
 			);
-			await this._SetStaffUserFullAccessAsync(userId, fullAccessFlags[i]);
+			await StaffUserTestHelper.SetFullAccessAsync(this._Fixture, userId, fullAccessFlags[i]);
 			seededIds.Add(userId);
 		}
 
-		var url = FindStaffUserSpec._GetFindUrl(
+		var url = StaffUserTestHelper.GetFindUrl(
 			limit: 100,
 			sortId: "is_full_access",
 			sortOrder: "asc"
@@ -755,7 +662,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(limit: 5, sortId: "CREATED_AT")
+			StaffUserTestHelper.GetFindUrl(limit: 5, sortId: "CREATED_AT")
 		).WithSessionToken(token);
 
 		using var response = await this._Http.SendAsync(request);
@@ -792,7 +699,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 1, q: marker),
+			StaffUserTestHelper.GetFindUrl(limit: 1, q: marker),
 			token
 		);
 
@@ -837,7 +744,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		}) {
 			using var response = await this._Http.SendWithSessionAsync(
 				HttpMethod.Get,
-				FindStaffUserSpec._GetFindUrl(limit: 1, q: marker, access: access),
+				StaffUserTestHelper.GetFindUrl(limit: 1, q: marker, access: access),
 				token
 			);
 			response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -878,7 +785,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		do {
 			using var response = await this._Http.SendWithSessionAsync(
 				HttpMethod.Get,
-				FindStaffUserSpec._GetFindUrl(
+				StaffUserTestHelper.GetFindUrl(
 					cursor: cursor,
 					limit: 2,
 					q: marker,
@@ -902,7 +809,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(access: "admin"),
+			StaffUserTestHelper.GetFindUrl(access: "admin"),
 			token
 		);
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
@@ -919,7 +826,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			lastName: "Since"
 		);
 		var createdAt = new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Utc);
-		await this._SeedStaffUserCreatedAtAsync(userId, createdAt);
+		await StaffUserTestHelper.SetCreatedAtAsync(this._Fixture, userId, createdAt);
 
 		var result = await this._FindAsync(token, marker);
 
@@ -939,10 +846,10 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			lastName: "Roled"
 		);
 		var roleName = $"Support-{marker}";
-		await this._AttachStaffRoleAsync(userId, roleName);
+		await RoleTestHelper.AttachStaffRoleAsync(this._Fixture, userId, roleName);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 20, q: marker),
+			StaffUserTestHelper.GetFindUrl(limit: 20, q: marker),
 			token
 		);
 
@@ -1142,8 +1049,18 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			firstName: "Rex",
 			lastName: "Revoker"
 		);
-		await this._SeedStaffInvitationAsync(invitedEmail, revokerId, InvitationStatus.Revoked);
-		await this._SeedStaffInvitationAsync(invitedEmail, inviterId, InvitationStatus.Accepted);
+		await InvitationTestHelper.SeedStaffInvitationAsync(
+			this._Fixture,
+			invitedEmail,
+			revokerId,
+			InvitationStatus.Revoked
+		);
+		await InvitationTestHelper.SeedStaffInvitationAsync(
+			this._Fixture,
+			invitedEmail,
+			inviterId,
+			InvitationStatus.Accepted
+		);
 
 		var result = await this._FindAsync(token, marker);
 
@@ -1168,11 +1085,11 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		);
 		var sharedRoleName = $"Shared-{marker}";
 		var soloRoleName = $"Solo-{marker}";
-		var sharedRoleId = await this._CreateStaffRoleAsync(sharedRoleName);
-		var soloRoleId = await this._CreateStaffRoleAsync(soloRoleName);
-		await this._AssignRoleAsync(firstUserId, sharedRoleId);
-		await this._AssignRoleAsync(secondUserId, sharedRoleId);
-		await this._AssignRoleAsync(secondUserId, soloRoleId);
+		var sharedRoleId = await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, sharedRoleName);
+		var soloRoleId = await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, soloRoleName);
+		await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, firstUserId, sharedRoleId);
+		await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, secondUserId, sharedRoleId);
+		await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, secondUserId, soloRoleId);
 
 		// limit=1: the breakdown is not the page.
 		var result = await this._FindAsync(token, marker, limit: 1);
@@ -1191,17 +1108,20 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldExcludeMembersHoldingTheRoleById() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var marker = $"excl-{Guid.NewGuid():N}";
-		var support = await this._CreateStaffRoleAsync($"Support {marker}");
+		var support = await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, $"Support {marker}");
 		// A similar name must not be caught by the exclusion.
-		var supportLead = await this._CreateStaffRoleAsync($"Support Lead {marker}");
+		var supportLead = await RoleTestHelper.CreateStaffRoleAsync(
+			this._Fixture,
+			$"Support Lead {marker}"
+		);
 		var inRole = await StaffUserTestHelper.SeedStaffUserAsync(
 			this._Fixture, $"{marker}-a@example.com", firstName: marker);
 		var inSimilarRole = await StaffUserTestHelper.SeedStaffUserAsync(
 			this._Fixture, $"{marker}-b@example.com", firstName: marker);
 		var noRole = await StaffUserTestHelper.SeedStaffUserAsync(
 			this._Fixture, $"{marker}-c@example.com", firstName: marker);
-		await this._AssignRoleAsync(inRole, support);
-		await this._AssignRoleAsync(inSimilarRole, supportLead);
+		await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, inRole, support);
+		await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, inSimilarRole, supportLead);
 
 		var ids = await this._FindAllIdsAsync(token, marker, support, limit: 50);
 
@@ -1212,13 +1132,13 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldExcludeByRoleAcrossPages() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var marker = $"exclpage-{Guid.NewGuid():N}";
-		var role = await this._CreateStaffRoleAsync($"Role {marker}");
+		var role = await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, $"Role {marker}");
 		var kept = new List<Guid>();
 		for (var i = 0; i < 5; i++) {
 			var id = await StaffUserTestHelper.SeedStaffUserAsync(
 				this._Fixture, $"{marker}-{i}@example.com", firstName: marker);
 			if (i % 2 == 0) {
-				await this._AssignRoleAsync(id, role);
+				await RoleTestHelper.AssignStaffRoleAsync(this._Fixture, id, role);
 			} else {
 				kept.Add(id);
 			}
@@ -1236,7 +1156,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
-			FindStaffUserSpec._GetFindUrl(excludeRoleId: "not-a-guid"),
+			StaffUserTestHelper.GetFindUrl(excludeRoleId: "not-a-guid"),
 			token
 		);
 
@@ -1254,7 +1174,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		for (var page = 0; page < 20; page++) {
 			using var response = await this._Http.SendWithSessionAsync(
 				HttpMethod.Get,
-				FindStaffUserSpec._GetFindUrl(
+				StaffUserTestHelper.GetFindUrl(
 					cursor: cursor,
 					limit: limit,
 					q: marker,
@@ -1277,168 +1197,29 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 	private async Task<FindResponse> _FindAsync(string token, string marker, int limit = 50) {
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: limit, q: marker),
+			StaffUserTestHelper.GetFindUrl(limit: limit, q: marker),
 			token
 		);
 		return result;
 	}
 
-	private async Task<Guid> _CreateStaffRoleAsync(string roleName) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var role = Role.CreateStaffRole(roleName);
-		_ = await dbContext.Role.AddAsync(role);
-		await dbContext.SaveChangesAsync();
-		return role.GetRequiredId();
-	}
-
-	private async Task _AssignRoleAsync(Guid userId, Guid roleId) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var account = await dbContext.UserAccount.FirstAsync(account =>
-			account.UserId == userId && account.Scope == AccountScope.Staff
-		);
-		_ = await dbContext.UserAccountRole.AddAsync(new UserAccountRole {
-			UserAccountId = account.GetRequiredId(),
-			RoleId = roleId,
-		});
-		await dbContext.SaveChangesAsync();
-	}
-
-	private async Task _SeedStaffInvitationAsync(
-		string email,
-		Guid invitedByUserId,
-		InvitationStatus status
-	) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var roleId = await dbContext.Role
-			.Where(role => role.Scope == RoleScope.Staff && !role.IsDeleted)
-			.Select(role => role.Id ?? Guid.Empty)
-			.FirstAsync();
-		var invitation = Invitation.CreateStaffInvitationWithRoles(
-			email,
-			[roleId],
-			invitedByUserId,
-			DateTime.UtcNow.AddDays(7),
-			Guid.NewGuid().ToString("N")
-		);
-		invitation.Status = status;
-		if (status == InvitationStatus.Accepted) {
-			invitation.AcceptedAt = DateTime.UtcNow;
-		}
-
-		_ = await dbContext.Invitation.AddAsync(invitation);
-		await dbContext.SaveChangesAsync();
-	}
-
 	private async Task<List<StaffUserItemDto>> _WalkAllPagesAsync(
 		string token, string sortId
 	) {
-		var items = new List<StaffUserItemDto>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindStaffUserSpec._GetFindUrl(
-					cursor: cursor,
-				limit: 1,
-				sortId: sortId,
-				sortOrder: "asc"
-			);
-			var page = await this._Http.GetOkAsync<FindResponse>(url, token);
-			pages++;
-			items.AddRange(page.Data);
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		return items;
-	}
-
-	private static string _GetFindUrl(
-		string? cursor = null,
-		int? limit = null,
-		string? sortId = null,
-		string? sortOrder = null,
-		string? q = null,
-		string? status = null,
-		string? excludeRoleId = null,
-		string? access = null
-	) {
-		var basePath = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
+		return await StaffListWalkTestHelper.WalkAllPagesAsync<StaffUserItemDto>(
+			async cursor => {
+				var page = await this._Http.GetOkAsync<FindResponse>(
+					StaffUserTestHelper.GetFindUrl(
+						cursor: cursor,
+						limit: 1,
+						sortId: sortId,
+						sortOrder: "asc"
+					),
+					token
+				);
+				return (page.Data, page.NextCursor);
+			}
 		);
-
-		var queryParams = new List<string>();
-
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
-		if (limit is not null) {
-			queryParams.Add($"limit={limit}");
-		}
-		if (sortId is not null) {
-			queryParams.Add($"sort_id={Uri.EscapeDataString(sortId)}");
-		}
-		if (sortOrder is not null) {
-			queryParams.Add($"sort_order={Uri.EscapeDataString(sortOrder)}");
-		}
-		if (q is not null) {
-			queryParams.Add($"q={Uri.EscapeDataString(q)}");
-		}
-		if (status is not null) {
-			queryParams.Add($"status={Uri.EscapeDataString(status)}");
-		}
-		if (excludeRoleId is not null) {
-			queryParams.Add($"exclude_role_id={Uri.EscapeDataString(excludeRoleId)}");
-		}
-		if (access is not null) {
-			queryParams.Add($"access={Uri.EscapeDataString(access)}");
-		}
-
-		return queryParams.Count > 0
-			? $"{basePath}?{string.Join("&", queryParams)}"
-			: basePath;
-	}
-
-	private async Task<Guid> _CreateStaffUserAsync(string staffToken, string email) {
-		_ = staffToken;
-		// Direct create is no longer mapped; seed staff users directly for setup.
-		return await StaffUserTestHelper.SeedStaffUserAsync(
-			this._Fixture,
-			email,
-			firstName: "Test",
-			lastName: "Staff"
-		);
-	}
-
-	/// <summary>
-	/// Seeds a staff role and assigns it to the user's staff account, the
-	/// same junction row the role surfaces write.
-	/// </summary>
-	private async Task _AttachStaffRoleAsync(Guid userId, string roleName) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var account = await dbContext.UserAccount.FirstAsync(account =>
-			account.UserId == userId && account.Scope == AccountScope.Staff
-		);
-		var role = Role.CreateStaffRole(roleName);
-		_ = await dbContext.Role.AddAsync(role);
-		await dbContext.SaveChangesAsync();
-
-		_ = await dbContext.UserAccountRole.AddAsync(new UserAccountRole {
-			UserAccountId = account.GetRequiredId(),
-			RoleId = role.GetRequiredId(),
-		});
-		await dbContext.SaveChangesAsync();
 	}
 
 	private async Task _AddStaffSessionAsync(
@@ -1472,30 +1253,10 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 
 	private async Task<StaffUserCountsDto> _ReadCountsAsync(string token) {
 		var result = await this._Http.GetOkAsync<FindResponse>(
-			FindStaffUserSpec._GetFindUrl(limit: 1),
+			StaffUserTestHelper.GetFindUrl(limit: 1),
 			token
 		);
 		return result.Counts;
-	}
-
-	private async Task _SetStaffUserStatusAsync(Guid userId, UserStatus status) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var user = await dbContext.User.FirstAsync(u => u.Id == userId);
-		user.Status = status;
-
-		await dbContext.SaveChangesAsync();
-	}
-
-	private async Task _SeedStaffUserCreatedAtAsync(Guid userId, DateTime createdAt) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var user = await dbContext.User.FirstAsync(u => u.Id == userId);
-		user.CreatedAt = createdAt;
-
-		await dbContext.SaveChangesAsync();
 	}
 
 	private async Task _SetStaffUserDeletedStateAsync(
@@ -1515,57 +1276,6 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		account.IsDeleted = deleteAccount;
 
 		await dbContext.SaveChangesAsync();
-	}
-
-	private async Task _SeedStaffUserUpdatedAtAsync(Guid userId, DateTime updatedAt) {
-		await using var db = this._Fixture.OpenDb();
-
-		// The audit interceptor stamps UpdatedAt = now on every Modified save,
-		// so a normal entity update would overwrite the seeded value. Use a
-		// direct UPDATE to bypass the interceptor (same pattern as Posts test).
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE users SET updated_at = {0} WHERE id = {1}",
-			updatedAt, userId
-		);
-	}
-
-	private async Task _SeedStaffUserFirstNameAsync(Guid userId, string firstName) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var user = await dbContext.User.FirstAsync(u => u.Id == userId);
-		user.FirstName = firstName;
-
-		await dbContext.SaveChangesAsync();
-	}
-
-	private async Task _SeedStaffUserLastNameAsync(Guid userId, string lastName) {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var user = await dbContext.User.FirstAsync(u => u.Id == userId);
-		user.LastName = lastName;
-
-		await dbContext.SaveChangesAsync();
-	}
-
-	private async Task _SetStaffUserFullAccessAsync(Guid userId, bool fullAccess) {
-		await using var db = this._Fixture.OpenDb();
-
-		var account = await db.Context.UserAccount.FirstAsync(ua =>
-			ua.UserId == userId && ua.Scope == AccountScope.Staff
-		);
-
-		if (!fullAccess) {
-			return;
-		}
-
-		var roleId = await FullAccessRoleTestHelper.EnsureStaffRoleAsync(db.Context);
-		await FullAccessRoleTestHelper.AssignAsync(
-			db.Context,
-			account.GetRequiredId(),
-			roleId
-		);
 	}
 
 	private record FindResponse {
@@ -1611,39 +1321,5 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		HttpResponseMessage response
 	) {
 		return await response.Content.ReadFromJsonAsync<AppProblemDetails>();
-	}
-
-	private async Task _SwapStaffUserIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		await using var tx = await db.Context.Database.BeginTransactionAsync();
-		// Disable FK enforcement triggers on both tables so the swap
-		// doesn't violate non-deferrable FK constraints. Triggers are
-		// re-enabled automatically when the transaction ends.
-		await db.Context.Database.ExecuteSqlRawAsync("ALTER TABLE users DISABLE TRIGGER ALL; ALTER TABLE user_accounts DISABLE TRIGGER ALL");
-
-		var temp = Guid.NewGuid();
-		// Step 1: move idA -> temp in users, then redirect user_accounts.
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE users SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET user_id = {0} WHERE user_id = {1}",
-			temp, idA);
-		// Step 2: move idB -> idA in users, then redirect user_accounts.
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE users SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET user_id = {0} WHERE user_id = {1}",
-			idA, idB);
-		// Step 3: move temp -> idB in users, then redirect user_accounts.
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE users SET id = {0} WHERE id = {1}",
-			idB, temp);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET user_id = {0} WHERE user_id = {1}",
-			idB, temp);
-
-		await tx.CommitAsync();
 	}
 }

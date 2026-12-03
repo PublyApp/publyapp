@@ -6,7 +6,6 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
@@ -15,7 +14,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -170,14 +168,21 @@ public sealed class FindTenantsAsStaffSpec
 		);
 	}
 
-	[Fact]
+	[Theory]
+	[InlineData("not-a-guid", null)]
+	[InlineData("11111111-1111-1111-1111-111111111111", null)]
+	[InlineData(null, "not-a-sort-field")]
 	public async Task
-	ItShouldReturnBadRequestForMalformedCursor() {
+	ItShouldReturnBadRequestForInvalidCursorOrSort(
+		string? cursor,
+		string? sortId
+	) {
 		var token =
 			await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var url = TenantTestHelper.GetFindUrl(
-			cursor: "not-a-guid"
+			cursor: cursor,
+			sortId: sortId
 		);
 		var request = new HttpRequestMessage(
 			HttpMethod.Get, url
@@ -192,46 +197,6 @@ public sealed class FindTenantsAsStaffSpec
 		var problem = await response.Content
 			.ReadFromJsonAsync<AppProblemDetails>();
 		problem.Should().NotBeNull();
-	}
-
-	[Fact]
-	public async Task
-	ItShouldReturnBadRequestForCursorNotFound() {
-		var token =
-			await this._AuthClient.LoginAsStaffAdminAsync();
-
-		var url = TenantTestHelper.GetFindUrl(
-			cursor: Guid.NewGuid().ToString()
-		);
-		var request = new HttpRequestMessage(
-			HttpMethod.Get, url
-		).WithSessionToken(token);
-
-		using var response =
-			await this._Http.SendAsync(request);
-
-		response.StatusCode.Should()
-			.Be(HttpStatusCode.BadRequest);
-	}
-
-	[Fact]
-	public async Task
-	ItShouldReturnBadRequestForInvalidSortId() {
-		var token =
-			await this._AuthClient.LoginAsStaffAdminAsync();
-
-		var url = TenantTestHelper.GetFindUrl(
-			sortId: "not-a-sort-field"
-		);
-		var request = new HttpRequestMessage(
-			HttpMethod.Get, url
-		).WithSessionToken(token);
-
-		using var response =
-			await this._Http.SendAsync(request);
-
-		response.StatusCode.Should()
-			.Be(HttpStatusCode.BadRequest);
 	}
 
 	[Fact]
@@ -286,41 +251,42 @@ public sealed class FindTenantsAsStaffSpec
 				);
 	}
 
-	[Fact]
+	[Theory]
+	[InlineData("%", "Has%Percent", "NoPercentAtAll", "")]
+	[InlineData("_", "Has_Underscore", "NoUnderscoreHere", "d")]
+	[InlineData("\\", "Has\\Backslash", "NoBackslashHere", "c")]
 	public async Task
-	ItShouldTreatABarePercentSearchAsALiteralCharacterNotAWildcard() {
+	ItShouldTreatABareWildcardSearchAsALiteralCharacter(
+		string wildcard,
+		string matchingPrefix,
+		string nonMatchingPrefix,
+		string nonMatchingCodePrefix
+	) {
 		var token =
 			await this._AuthClient.LoginAsStaffAdminAsync();
 		var marker = Guid.NewGuid().ToString("N")[..8];
 
-		await using var db = this._Fixture.OpenDb();
-
-		var withPercent = new Tenant {
-			Name = $"Has%Percent{marker}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		var withoutPercent = new Tenant {
-			Name = $"NoPercentAtAll{marker}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddRangeAsync(withPercent, withoutPercent);
-		await db.Context.SaveChangesAsync();
+		_ = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{matchingPrefix}{marker}"
+		);
+		_ = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{nonMatchingPrefix}{marker}",
+			code: $"{nonMatchingCodePrefix}{Guid.NewGuid().ToString("N")[..9]}"
+		);
 
 		var url = TenantTestHelper.GetFindUrl(
-			q: Uri.EscapeDataString("%"),
+			q: Uri.EscapeDataString(wildcard),
 			limit: 100
 		);
 		var result = await this._Http.GetOkAsync<FindResponse>(url, token);
 
-		// If '%' were interpolated unescaped into the ILIKE pattern, "%%%"
-		// collapses to a bare wildcard matching every row. Escaped, only the
-		// tenant whose name literally contains '%' may match.
-		result.Data.Should().Contain(t => t.Name == $"Has%Percent{marker}");
-		result.Data.Should().NotContain(t => t.Name == $"NoPercentAtAll{marker}");
+		// If the wildcard character were interpolated unescaped into the
+		// ILIKE pattern, it would match every row. Escaped, only the tenant
+		// whose name literally contains it may match.
+		result.Data.Should().Contain(t => t.Name == $"{matchingPrefix}{marker}");
+		result.Data.Should().NotContain(t => t.Name == $"{nonMatchingPrefix}{marker}");
 	}
 
 	[Fact]
@@ -339,74 +305,6 @@ public sealed class FindTenantsAsStaffSpec
 			t => t.Id == tenantId
 		).Subject;
 		match.UsersCount.Should().Be(2);
-	}
-
-	[Fact]
-	public async Task
-	ItShouldTreatABareUnderscoreSearchAsALiteralCharacterNotAWildcard() {
-		var staffToken =
-			await this._AuthClient.LoginAsStaffAdminAsync();
-		var marker = Guid.NewGuid().ToString("N")[..8];
-
-		await using var db = this._Fixture.OpenDb();
-
-		var withUnderscore = new Tenant {
-			Name = $"Has_Underscore{marker}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		var withoutUnderscore = new Tenant {
-			Name = $"NoUnderscoreHere{marker}",
-			Code = $"d{Guid.NewGuid().ToString("N")[..9]}",
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddRangeAsync(withUnderscore, withoutUnderscore);
-		await db.Context.SaveChangesAsync();
-
-		var url = TenantTestHelper.GetFindUrl(
-			q: Uri.EscapeDataString("_"),
-			limit: 100
-		);
-		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
-
-		result.Data.Should().Contain(t => t.Name == $"Has_Underscore{marker}");
-		result.Data.Should().NotContain(t => t.Name == $"NoUnderscoreHere{marker}");
-	}
-
-	[Fact]
-	public async Task
-	ItShouldTreatABareBackslashSearchAsALiteralCharacterNotAWildcard() {
-		var staffToken =
-			await this._AuthClient.LoginAsStaffAdminAsync();
-		var marker = Guid.NewGuid().ToString("N")[..8];
-
-		await using var db = this._Fixture.OpenDb();
-
-		var withBackslash = new Tenant {
-			Name = $"Has\\Backslash{marker}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		var withoutBackslash = new Tenant {
-			Name = $"NoBackslashHere{marker}",
-			Code = $"c{Guid.NewGuid().ToString("N")[..9]}",
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddRangeAsync(withBackslash, withoutBackslash);
-		await db.Context.SaveChangesAsync();
-
-		var url = TenantTestHelper.GetFindUrl(
-			q: Uri.EscapeDataString(@"\"),
-			limit: 100
-		);
-		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
-
-		result.Data.Should().Contain(t => t.Name == $"Has\\Backslash{marker}");
-		result.Data.Should().NotContain(t => t.Name == $"NoBackslashHere{marker}");
 	}
 
 	[Fact]
@@ -489,74 +387,21 @@ public sealed class FindTenantsAsStaffSpec
 	private async Task<Guid> _SeedTenantWithSoftDeletedUserForFindAsync(
 		string tenantName
 	) {
-		await using var db = this._Fixture.OpenDb();
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, tenantName);
 
-		var tenant = new Tenant {
-			Name = tenantName,
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-		var tenantId = tenant.GetRequiredId();
-
-		await FindTenantsAsStaffSpec._AddFindTenantUserAsync(
-			db.Context,
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
 			tenantId,
-			isUserDeleted: false,
-			isOwner: true
+			fullAccess: true
 		);
-		await FindTenantsAsStaffSpec._AddFindTenantUserAsync(
-			db.Context,
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId);
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
 			tenantId,
-			isUserDeleted: false,
-			isOwner: false
-		);
-		await FindTenantsAsStaffSpec._AddFindTenantUserAsync(
-			db.Context,
-			tenantId,
-			isUserDeleted: true,
-			isOwner: false
+			isDeleted: true
 		);
 
 		return tenantId;
-	}
-
-	private static async Task _AddFindTenantUserAsync(
-		AppDbContext dbContext,
-		Guid tenantId,
-		bool isUserDeleted,
-		bool isOwner
-	) {
-		var user = new User {
-			Email = $"tenant-find-user-{Guid.NewGuid():N}@example.com",
-			Password = PasswordUtils.HashPassword(
-				TestConstants.SeedPassword
-			),
-			FirstName = "Find",
-			LastName = "Tenant",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		await dbContext.User.AddAsync(user);
-		await dbContext.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(), tenantId
-		);
-		await dbContext.UserAccount.AddAsync(account);
-		if (isUserDeleted) {
-			user.IsDeleted = true;
-		}
-
-		await dbContext.SaveChangesAsync();
-
-		if (isOwner) {
-			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-				dbContext, tenantId, account.GetRequiredId()
-			);
-		}
 	}
 
 	private static string _GetCreateRoleUrl() {
@@ -661,7 +506,12 @@ public sealed class FindTenantsAsStaffSpec
 			// different value (i=1). The tiebreaker (Id ascending) must
 			// determine the order of the two equal-key rows.
 			var createdAt = i == 1 ? baseDate.AddDays(1) : baseDate;
-			seededIds.Add(await this._SeedTenantAtAsync(createdAt));
+			var userId = await TenantTestHelper.SeedTenantAsync(
+				this._Fixture,
+				$"Tenant Walk {Guid.NewGuid():N}",
+				createdAt: createdAt
+			);
+			seededIds.Add(userId);
 			seededOrder.Add(createdAt);
 		}
 
@@ -670,7 +520,7 @@ public sealed class FindTenantsAsStaffSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapTenantIdsAsync(seededIds[0], seededIds[2]);
+		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
@@ -678,16 +528,12 @@ public sealed class FindTenantsAsStaffSpec
 			.ToList();
 
 		// The walk covers exactly our rows, each once, in order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
@@ -728,8 +574,12 @@ public sealed class FindTenantsAsStaffSpec
 			// different value (i=1). The tiebreaker (Id ascending) must
 			// determine the order of the two equal-key rows.
 			var updatedAt = i == 1 ? baseDate.AddDays(1) : baseDate;
-			var id = await this._SeedTenantAtAsync(baseDate); // CreatedAt irrelevant for this test
-			await this._SetTenantUpdatedAtAsync(id, updatedAt);
+			var id = await TenantTestHelper.SeedTenantAsync(
+				this._Fixture,
+				$"Tenant Walk {Guid.NewGuid():N}",
+				createdAt: baseDate
+			); // CreatedAt irrelevant for this test
+			await TenantTestHelper.SetUpdatedAtAsync(this._Fixture, id, updatedAt);
 			seededIds.Add(id);
 			seededOrder.Add(updatedAt);
 		}
@@ -740,23 +590,19 @@ public sealed class FindTenantsAsStaffSpec
 		// insertion-ordered, so stable OrderBy(UpdatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapTenantIdsAsync(seededIds[0], seededIds[2]);
+		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
 			.Select(t => t.Id)
 			.ToList();
 
 		// The walk covers exactly our rows, each once, in order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
 		);
 
@@ -800,7 +646,7 @@ public sealed class FindTenantsAsStaffSpec
 			var code = $"{codePrefixes[i]}-{Guid.NewGuid():N}"[..10];
 			seededNames.Add(name);
 			seededCodes.Add(code);
-			var id = await this._SeedTenantWithCodeAsync(name, code);
+			var id = await TenantTestHelper.SeedTenantAsync(this._Fixture, name, code: code);
 			seededIds.Add(id);
 		}
 		var expectedOrder = seededIds
@@ -815,13 +661,11 @@ public sealed class FindTenantsAsStaffSpec
 			.ToList();
 
 		// The walk covers exactly our rows, each once.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -845,7 +689,11 @@ public sealed class FindTenantsAsStaffSpec
 		};
 		var seededIds = new List<Guid>();
 		for (var i = 0; i < 3; i++) {
-			var id = await this._SeedTenantWithStatusAsync(statuses[i]);
+			var id = await TenantTestHelper.SeedTenantAsync(
+				this._Fixture,
+				$"Tenant Status Walk {Guid.NewGuid():N}",
+				status: statuses[i]
+			);
 			seededIds.Add(id);
 		}
 
@@ -854,147 +702,47 @@ public sealed class FindTenantsAsStaffSpec
 			.ToList();
 
 		// The walk covers exactly our rows, each once.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var expectedOrder = seededIds
 			.Zip(statuses, (id, s) => (id, s))
 			.OrderBy(x => x.s)
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
-	}
-
-	private async Task _SetTenantUpdatedAtAsync(Guid tenantId, DateTime updatedAt) {
-		await using var db = this._Fixture.OpenDb();
-
-		// Direct UPDATE bypasses the audit interceptor that would otherwise
-		// stamp UpdatedAt = now on every Modified save.
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET updated_at = {0} WHERE id = {1}",
-			updatedAt, tenantId
+		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
+			expectedOrder
 		);
 	}
 
 	private async Task<List<TenantListItem>> _WalkAllPagesAsync(
 		string token, string sortId
 	) {
-		var items = new List<TenantListItem>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = TenantTestHelper.GetFindUrl(
-					cursor: cursor,
-				limit: 1,
-				sortId: sortId,
-				sortOrder: "asc"
-			);
-			var page = await this._Http.GetOkAsync<FindResponse>(url, token);
-			pages++;
-			items.AddRange(page.Data);
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		return items;
-	}
-
-	private async Task<Guid> _SeedTenantAtAsync(
-		DateTime createdAt
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"Tenant Walk {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		// Two-phase: insert stamps CreatedAt/UpdatedAt = now; re-save Modified
-		// only updates UpdatedAt, so the seeded CreatedAt sticks.
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-		var id = tenant.GetRequiredId();
-
-		var tracked = await db.Context.Tenant
-			.Where(t => t.Id == id)
-			.FirstAsync();
-		tracked.CreatedAt = createdAt;
-		await db.Context.SaveChangesAsync();
-
-		return id;
-	}
-
-	private async Task<Guid> _SeedTenantWithCodeAsync(
-		string name,
-		string code
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = name,
-			Code = code,
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
-
-	private async Task<Guid> _SeedTenantWithNameAndStatusAsync(
-		string name,
-		TenantStatus status,
-		string? code = null,
-		string? defaultLocale = null
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = name,
-			Code = code ?? Guid.NewGuid().ToString("N")[..10],
-			DefaultLocale = defaultLocale,
-			Status = status,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
-
-	private async Task<Guid> _SeedTenantWithStatusAsync(
-		TenantStatus status
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"Tenant Status Walk {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-		return tenant.GetRequiredId();
+		return await StaffListWalkTestHelper.WalkAllPagesAsync<TenantListItem>(
+			async cursor => {
+				var page = await this._Http.GetOkAsync<FindResponse>(
+					TenantTestHelper.GetFindUrl(
+						cursor: cursor,
+						limit: 1,
+						sortId: sortId,
+						sortOrder: "asc"
+					),
+					token
+				);
+				return (page.Data, page.NextCursor);
+			}
+		);
 	}
 
 	[Fact]
 	public async Task ItShouldReturnWholeFilteredCollectionCounts() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var marker = $"counts-tenant-{Guid.NewGuid():N}";
-		_ = await this._SeedTenantWithNameAndStatusAsync(
-			$"{marker}-active",
-			TenantStatus.Active
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-active",
+			status: TenantStatus.Active
 		);
-		_ = await this._SeedTenantWithNameAndStatusAsync(
-			$"{marker}-pending",
-			TenantStatus.Pending
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-pending",
+			status: TenantStatus.Pending
 		);
 
 		var url = TenantTestHelper.GetFindUrl(q: marker, limit: 1);
@@ -1014,29 +762,27 @@ public sealed class FindTenantsAsStaffSpec
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var marker = $"ident-tenant-{Guid.NewGuid():N}";
 		var frenchCode = $"fr-{Guid.NewGuid():N}"[..12];
-		var frenchId = await this._SeedTenantWithNameAndStatusAsync(
-			$"{marker}-fr",
-			TenantStatus.Active,
+		var frenchId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-fr",
+			status: TenantStatus.Active,
 			code: frenchCode,
 			defaultLocale: "fr"
 		);
-		var englishId = await this._SeedTenantWithNameAndStatusAsync(
-			$"{marker}-en",
-			TenantStatus.Active,
+		var englishId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-en",
+			status: TenantStatus.Active,
 			defaultLocale: "en"
 		);
-		await this._SeedPendingTenantInvitationAsync(
+		await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture,
 			frenchId,
-			DateTime.UtcNow.AddDays(3)
+			expiresAt: DateTime.UtcNow.AddDays(3)
 		);
-		await this._SeedPendingTenantInvitationAsync(
+		await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture,
 			frenchId,
-			DateTime.UtcNow.AddDays(30)
+			expiresAt: DateTime.UtcNow.AddDays(30)
 		);
 		// Pending but already expired: not pending any more (#2355).
-		await this._SeedPendingTenantInvitationAsync(
+		await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture,
 			frenchId,
-			DateTime.UtcNow.AddDays(-1)
+			expiresAt: DateTime.UtcNow.AddDays(-1)
 		);
 
 		var url = TenantTestHelper.GetFindUrl(q: marker, limit: 100);
@@ -1065,28 +811,6 @@ public sealed class FindTenantsAsStaffSpec
 		result.Counts.PendingInvitations.Should().Be(2);
 		result.Counts.PendingInvitationTenants.Should().Be(1);
 		result.Counts.ExpiringInvitations.Should().Be(1);
-	}
-
-	private async Task _SeedPendingTenantInvitationAsync(
-		Guid tenantId,
-		DateTime expiresAt
-	) {
-		await using var db = this._Fixture.OpenDb();
-		var inviter = await db.Context.User
-			.Where(user => user.Email == TestConstants.StaffAdminEmail)
-			.FirstAsync();
-
-		var invitation = Invitation.CreateTenantInvitationWithRoles(
-			$"pending-tenant-{Guid.NewGuid():N}@example.com",
-			tenantId,
-			[],
-			inviter.GetRequiredId(),
-			expiresAt,
-			Guid.NewGuid().ToString("N")[..32]
-		);
-
-		await db.Context.Invitation.AddAsync(invitation);
-		await db.Context.SaveChangesAsync();
 	}
 
 	private record StaffRoleCreatedResponse {
@@ -1129,19 +853,5 @@ public sealed class FindTenantsAsStaffSpec
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
 		public string Status { get; init; } = string.Empty;
-	}
-
-	private async Task _SwapTenantIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idB, temp);
 	}
 }

@@ -36,17 +36,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnOkWithTenantInvitationsList() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().NotBeNull();
 		}
@@ -54,15 +47,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnInvitationWithCorrectShape() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create a fresh invitation to ensure we have data
 			string inviteeEmail =
@@ -73,7 +59,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				inviteeEmail
 			);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().NotBeEmpty();
 
@@ -97,15 +83,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnRolesInInvitationListRows() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string inviteeEmail =
 				$"tenant-list-roles-{Guid.NewGuid():N}@example.com";
@@ -144,7 +123,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 
 			InvitationListItemDto? invitation = result.Data
@@ -161,15 +140,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldNotLeakInvitationsFromOtherTenants() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 			Guid techStartTenantId =
 				await TenantTestHelper
 					.GetTenantIdByNameAsync(
@@ -196,7 +168,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			);
 
 			// Query Acme invitations
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(acmeTenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(acmeTenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i => i.Email.Equals(acmeEmail, StringComparison.OrdinalIgnoreCase)
@@ -213,15 +185,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnNextCursorWhenMoreResultsExist() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create multiple invitations
 			for (int i = 0; i < 3; i++) {
@@ -234,7 +199,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				);
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 1);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 1);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().HaveCount(1);
 			_ = result.NextCursor.Should()
@@ -244,15 +209,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnSecondPageWhenCursorProvided() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create multiple invitations with deterministic ordering
 			for (int i = 0; i < 3; i++) {
@@ -267,7 +225,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			}
 
 			// Get page 1
-			string url1 = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url1 = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				limit: 1,
 				sortId: "created_at",
@@ -290,7 +248,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 							.NotBeNullOrEmpty();
 
 			// Get page 2
-			string url2 = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url2 = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				cursor: page1.NextCursor,
 				limit: 1,
@@ -328,7 +286,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			string staffToken =
 				await this._AuthClient.LoginAsStaffAdminAsync();
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl("not-a-guid");
+			string url = InvitationTestHelper.GetTenantFindUrl("not-a-guid");
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
 			).WithSessionToken(staffToken);
@@ -343,17 +301,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnBadRequestWhenCursorIsMalformed() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				cursor: "not-a-guid"
 			);
@@ -371,18 +322,11 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnBadRequestWhenCursorRecordNotFound() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			Guid nonExistentCursor = Guid.NewGuid();
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				cursor: nonExistentCursor.ToString()
 			);
@@ -400,17 +344,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnBadRequestWhenSortIdIsInvalid() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				sortId: "nonexistent"
 			);
@@ -425,50 +362,19 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				.Be(HttpStatusCode.BadRequest);
 		}
 
-		[Fact]
+		[Theory]
+		[InlineData("pending,wat")]
+		[InlineData(",")]
 		public async Task
-		ItShouldReturnUnprocessableEntityWhenStatusIsInvalid() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+		ItShouldReturnUnprocessableEntityWhenStatusCsvIsInvalid(
+			string status
+		) {
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
-				status: "pending,wat"
-			);
-			HttpRequestMessage request = new HttpRequestMessage(
-				HttpMethod.Get, url
-			).WithSessionToken(staffToken);
-
-			using HttpResponseMessage response =
-				await this._Http.SendAsync(request);
-
-			_ = response.StatusCode.Should()
-				.Be(HttpStatusCode.UnprocessableEntity);
-		}
-
-		[Fact]
-		public async Task
-		ItShouldReturnUnprocessableEntityWhenStatusCsvHasNoTokens() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
-
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
-				tenantId,
-				status: ","
+				status: status
 			);
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
@@ -485,46 +391,21 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 
 		#region Sort Tests
 
-		[Fact]
+		[Theory]
+		[InlineData("email", "asc")]
+		[InlineData("expires_at", "desc")]
 		public async Task
-		ItShouldSortByEmailSuccessfully() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+		ItShouldSortBySupportedFieldSuccessfully(
+			string sortId,
+			string sortOrder
+		) {
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
-				sortId: "email",
-				sortOrder: "asc",
-				limit: 10
-			);
-			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
-			_ = result.Data.Should().NotBeNull();
-		}
-
-		[Fact]
-		public async Task
-		ItShouldSortByExpiresAtSuccessfully() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
-
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
-				tenantId,
-				sortId: "expires_at",
-				sortOrder: "desc",
+				sortId: sortId,
+				sortOrder: sortOrder,
 				limit: 10
 			);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
@@ -534,15 +415,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldSortByAcceptedAtWithNullValues() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create invitations with mixed acceptance status
 			string pendingEmail =
@@ -553,7 +427,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				pendingEmail
 			);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				sortId: "accepted_at",
 				sortOrder: "desc",
@@ -568,15 +442,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldCombineSearchStatusAndSorting() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string prefix = $"combined-filter-{Guid.NewGuid():N}";
 			string firstEmail = $"{prefix}-a@example.com";
@@ -602,7 +469,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				revokedId
 			);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				status: "pending",
 				q: prefix,
@@ -621,15 +488,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByPendingStatus() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create a pending invitation
 			string pendingEmail =
@@ -640,7 +500,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				pendingEmail
 			);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, status: "pending");
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, status: "pending");
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i =>
@@ -652,15 +512,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByAcceptedStatus() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create and accept an invitation
 			string acceptedEmail =
@@ -684,7 +537,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				_ = await dbContext.SaveChangesAsync();
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, status: "accepted");
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, status: "accepted");
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i =>
@@ -696,15 +549,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByRevokedStatus() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create and revoke an invitation
 			string revokedEmail =
@@ -721,7 +567,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				invitationId
 			);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, status: "revoked");
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, status: "revoked");
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i =>
@@ -734,15 +580,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByExpiredStatus() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create an expired invitation directly via DbContext
 			string expiredEmail =
@@ -754,7 +593,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					.GetRequiredService<AppDbContext>();
 
 				Role defaultRole =
-					await FindInvitationsForTenantAsStaffSpec._GetOrCreateDefaultTenantRoleAsync(dbContext, tenantId);
+					await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, tenantId);
 
 				Users.Entities.User staffUser = await dbContext.User
 					.FirstAsync(u =>
@@ -774,7 +613,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				_ = await dbContext.SaveChangesAsync();
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, status: "expired");
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, status: "expired");
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i =>
@@ -786,15 +625,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByMultipleStatuses() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create pending and revoked invitations
 			string pendingEmail =
@@ -821,7 +653,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			);
 
 			// Query with multiple statuses
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				status: "pending,revoked"
 			);
@@ -844,17 +676,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldAcceptCommaSeparatedStatusesWithSpaces() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				tenantId,
 				status: "accepted, expired"
 			);
@@ -872,17 +697,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldTreatEmptyStatusAsNoFilter() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, status: "");
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, status: "");
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
 			).WithSessionToken(staffToken);
@@ -905,15 +723,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldFilterByEmailSearch() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create invitations with distinctive email patterns
 			string targetEmail =
@@ -933,7 +744,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			);
 
 			string searchTerm = targetEmail.Split('@')[0];
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, q: searchTerm);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, q: searchTerm);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i => i.Email.Equals(targetEmail, StringComparison.OrdinalIgnoreCase)
@@ -946,15 +757,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldTrimSearchTerm() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string targetEmail =
 				$"trim-test-{Guid.NewGuid():N}@example.com";
@@ -965,7 +769,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			);
 
 			string searchTerm = "  " + targetEmail.Split('@')[0] + "  ";
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, q: searchTerm);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, q: searchTerm);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i => i.Email.Equals(targetEmail, StringComparison.OrdinalIgnoreCase)
@@ -975,15 +779,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldMatchEmailSearchCaseInsensitively() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Invitation emails are always persisted lowercase.
 			string targetEmail =
@@ -996,7 +793,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 
 			string uppercaseSearchTerm =
 				targetEmail.Split('@')[0].ToUpperInvariant();
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, q: uppercaseSearchTerm);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, q: uppercaseSearchTerm);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i => i.Email.Equals(targetEmail, StringComparison.OrdinalIgnoreCase)
@@ -1006,15 +803,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldTreatPercentSearchTermAsLiteralNotWildcard() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string firstEmail =
 				$"percent-escape-a-{Guid.NewGuid():N}@example.com";
@@ -1033,7 +823,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 
 			// No seeded/created email literally contains "%". If the wildcard were
 			// left unescaped, "%" would match every email in the tenant.
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, q: "%", limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, q: "%", limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().NotContain(
 							i => i.Email.Equals(firstEmail, StringComparison.OrdinalIgnoreCase)
@@ -1050,17 +840,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnUnauthorizedWithoutSession() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (_, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId);
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
 			);
@@ -1075,19 +858,12 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnForbiddenForTenantUser() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (_, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string tenantToken = await this._AuthClient.LoginAsAcmeAdminAsync();
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId);
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
 			).WithSessionToken(tenantToken);
@@ -1102,15 +878,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnForbiddenForStaffWithoutPermission() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (_, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string staffUserToken =
 				await this._AuthClient.LoginAsync(
@@ -1118,7 +887,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					TestConstants.SeedPassword
 				);
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId);
 			HttpRequestMessage request = new HttpRequestMessage(
 				HttpMethod.Get, url
 			).WithSessionToken(staffUserToken);
@@ -1137,15 +906,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldListInvitationCreatedViaCreateEndpoint() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create via the API endpoint
 			string inviteeEmail =
@@ -1172,7 +934,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				.Be(HttpStatusCode.Created);
 
 			// Now find it via the list endpoint
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			_ = result.Data.Should().Contain(
 							i => i.Email.Equals(inviteeEmail, StringComparison.OrdinalIgnoreCase)
@@ -1186,15 +948,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldReturnEmptyRoleNameWhenNoRolesAssigned() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// Create invitation directly without roles
 			string noRoleEmail =
@@ -1223,7 +978,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				_ = await dbContext.SaveChangesAsync();
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 			InvitationListItemDto? foundInvitation = result.Data
 							.FirstOrDefault(i =>
@@ -1238,15 +993,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldKeepRoleNameForRoleBasedInvitations() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid tenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, tenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			string roleBasedEmail =
 				$"role-based-{Guid.NewGuid():N}@example.com";
@@ -1260,7 +1008,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					.FirstAsync(u => u.Email == SeedConstants.Staff.AdminEmail);
 
 				Role defaultRole =
-					await FindInvitationsForTenantAsStaffSpec._GetOrCreateDefaultTenantRoleAsync(dbContext, tenantId);
+					await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, tenantId);
 				Invitation invitation = Invitation.CreateTenantInvitationWithRoles(
 					roleBasedEmail,
 					tenantId,
@@ -1274,7 +1022,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				_ = await dbContext.SaveChangesAsync();
 			}
 
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(tenantId, limit: 50);
+			string url = InvitationTestHelper.GetTenantFindUrl(tenantId, limit: 50);
 			var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
 
 			InvitationListItemDto? foundInvitation = result.Data
@@ -1290,15 +1038,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldTreatCursorFromOtherTenantAsNotFound() {
-			string staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			Guid acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 			Guid techStartTenantId =
 				await TenantTestHelper
 					.GetTenantIdByNameAsync(
@@ -1321,7 +1062,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 						u.Email == SeedConstants.Staff.AdminEmail
 					);
 				Role defaultRole =
-					await FindInvitationsForTenantAsStaffSpec._GetOrCreateDefaultTenantRoleAsync(dbContext, techStartTenantId);
+					await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, techStartTenantId);
 
 				Invitation invitation = Invitation.CreateTenantInvitationWithRoles(
 					techStartEmail,
@@ -1338,7 +1079,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			}
 
 			// Try to use TechStart invitation ID as cursor in Acme query
-			string url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
+			string url = InvitationTestHelper.GetTenantFindUrl(
 				acmeTenantId,
 				cursor: techStartInvitationId.ToString()
 			);
@@ -1361,15 +1102,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldWalkEveryAcceptedAtPageWithoutOverlapOrGap() {
-			var staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			var acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// 3 accepted invites with distinct AcceptedAt; the walk must
 			// visit each once in ascending AcceptedAt order with no gap.
@@ -1388,7 +1122,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					acmeTenantId,
 					$"tenant-inv-walk-{i}-{Guid.NewGuid():N}@example.com"
 				);
-				await this._SetAcceptedAtAsync(id, acceptedAt);
+				await InvitationTestHelper.SetTimestampsAsync(this._Fixture, id, acceptedAt: acceptedAt);
 				seededIds.Add(id);
 				seededAcceptedAt.Add(acceptedAt);
 			}
@@ -1398,7 +1132,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			// insertion-ordered, so stable OrderBy(AcceptedAt) already matches
 			// ThenBy(Id) and removing the production tiebreaker leaves the test
 			// green. After the swap, the tiebreaker is actually exercised.
-			await this._SwapInvitationIdsAsync(seededIds[0], seededIds[2]);
+			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "accepted_at"))
@@ -1406,16 +1140,12 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				.ToList();
 
 			// The walk covers exactly our rows, each once, in order.
-			visitedIds.Should().OnlyHaveUniqueItems();
-			visitedIds.Should().Contain(seededIds);
-
-			var visitedOrder = visitedIds
-				.Where(seededIds.Contains)
-				.ToList();
 			var acceptedAtById = seededIds
 				.Zip(seededAcceptedAt, (id, c) => (id, c))
 				.ToDictionary(x => x.id, x => x.c);
-			visitedOrder.Should().Equal(
+			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+				visitedIds,
+				seededIds,
 				seededIds.OrderBy(id => acceptedAtById[id]).ThenBy(id => id).ToList()
 			);
 		}
@@ -1423,15 +1153,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldWalkEveryCreatedAtPageWithoutOverlapOrGap() {
-			var staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			var acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// 3 invites with distinct CreatedAt; the walk must visit each once
 			// in ascending CreatedAt order with no gap.
@@ -1450,7 +1173,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					acmeTenantId,
 					$"tenant-inv-created-{i}-{Guid.NewGuid():N}@example.com"
 				);
-				await this._SetCreatedAtAsync(id, createdAt);
+				await InvitationTestHelper.SetTimestampsAsync(this._Fixture, id, createdAt: createdAt);
 				seededIds.Add(id);
 				seededCreatedAt.Add(createdAt);
 			}
@@ -1461,22 +1184,18 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 			// ThenBy(Id) and removing the production tiebreaker leaves the test
 			// green. After the swap, the tiebreaker is actually exercised.
-			await this._SwapInvitationIdsAsync(seededIds[0], seededIds[2]);
+			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "created_at"))
 				.Select(i => i.Id)
 				.ToList();
 
-			visitedIds.Should().OnlyHaveUniqueItems();
-			visitedIds.Should().Contain(seededIds);
-
-			var visitedOrder = visitedIds
-				.Where(seededIds.Contains)
-				.ToList();
 			var createdAtById = seededIds
 				.Zip(seededCreatedAt, (id, c) => (id, c))
 				.ToDictionary(x => x.id, x => x.c);
-			visitedOrder.Should().Equal(
+			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+				visitedIds,
+				seededIds,
 				seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 			);
 		}
@@ -1484,15 +1203,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldWalkEveryExpiresAtPageWithoutOverlapOrGap() {
-			var staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			var acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// 3 invites with distinct ExpiresAt; the walk must visit each once
 			// in ascending ExpiresAt order with no gap.
@@ -1511,7 +1223,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 					acmeTenantId,
 					$"tenant-inv-expires-{i}-{Guid.NewGuid():N}@example.com"
 				);
-				await this._SetExpiresAtAsync(id, expiresAt);
+				await InvitationTestHelper.SetTimestampsAsync(this._Fixture, id, expiresAt: expiresAt);
 				seededIds.Add(id);
 				seededExpiresAt.Add(expiresAt);
 			}
@@ -1522,22 +1234,18 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			// insertion-ordered, so stable OrderBy(ExpiresAt) already matches
 			// ThenBy(Id) and removing the production tiebreaker leaves the test
 			// green. After the swap, the tiebreaker is actually exercised.
-			await this._SwapInvitationIdsAsync(seededIds[0], seededIds[2]);
+			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "expires_at"))
 				.Select(i => i.Id)
 				.ToList();
 
-			visitedIds.Should().OnlyHaveUniqueItems();
-			visitedIds.Should().Contain(seededIds);
-
-			var visitedOrder = visitedIds
-				.Where(seededIds.Contains)
-				.ToList();
 			var expiresAtById = seededIds
 				.Zip(seededExpiresAt, (id, e) => (id, e))
 				.ToDictionary(x => x.id, x => x.e);
-			visitedOrder.Should().Equal(
+			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+				visitedIds,
+				seededIds,
 				seededIds.OrderBy(id => expiresAtById[id]).ThenBy(id => id).ToList()
 			);
 		}
@@ -1545,15 +1253,8 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		[Fact]
 		public async Task
 		ItShouldWalkEveryEmailPageWithoutOverlapOrGap() {
-			var staffToken =
-				await this._AuthClient.LoginAsStaffAdminAsync();
-			var acmeTenantId =
-				await TenantTestHelper
-					.GetTenantIdByNameAsync(
-						this._Http,
-						staffToken,
-						SeedConstants.Tenants.AcmeName
-					);
+			var (staffToken, acmeTenantId) = await this._AuthClient
+				.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 
 			// 3 invites with distinct Email values, deliberately NOT in
 			// insertion order (anti-correlated). The walk must visit each once
@@ -1576,189 +1277,53 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				seededEmails.Add(email);
 			}
 
-			var visitedIds = new List<Guid>();
-			var visitedEmails = new List<string>();
-			string? cursor = null;
-			var pages = 0;
-			do {
-				var url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
-					acmeTenantId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "email",
-					sortOrder: "asc"
-				);
-				var page = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
-				pages++;
-				visitedIds.AddRange(
-					page.Data.Select(i => i.Id)
-				);
-				visitedEmails.AddRange(
-					page.Data.Select(i => i.Email)
-				);
-				cursor = page.NextCursor;
+			var visited = await this._WalkAllPagesAsync(
+				acmeTenantId,
+				staffToken,
+				"email"
+			);
+			var visitedIds = visited.Select(i => i.Id).ToList();
+			var visitedEmails = visited.Select(i => i.Email).ToList();
 
-				pages.Should().BeLessOrEqualTo(100);
-			} while (cursor is not null);
-
-			visitedIds.Should().OnlyHaveUniqueItems();
-			visitedIds.Should().Contain(seededIds);
+			var expectedOrder = seededIds
+				.Zip(seededEmails, (id, email) => (id, email))
+				.OrderBy(x => x.email, StringComparer.OrdinalIgnoreCase)
+				.Select(x => x.id)
+				.ToList();
+			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+				visitedIds,
+				seededIds,
+				expectedOrder
+			);
 
 			var visitedOrder = visitedEmails
 				.Where(e => seededEmails.Contains(e, StringComparer.OrdinalIgnoreCase))
 				.ToList();
-			var expectedOrder = seededEmails
+			var expectedEmailOrder = seededEmails
 				.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)
 				.ToList();
-			visitedOrder.Should().Equal(expectedOrder);
+			visitedOrder.Should().Equal(expectedEmailOrder);
 		}
 
-		private async Task _SetCreatedAtAsync(
-			Guid invitationId,
-			DateTime createdAt
-		) {
-			using IServiceScope scope =
-				this._Fixture.Factory.Services.CreateScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			var invitation = await dbContext.Invitation
-				.Where(i => i.Id == invitationId)
-				.FirstAsync();
-			invitation.CreatedAt = createdAt;
-			await dbContext.SaveChangesAsync();
-		}
-
-		private async Task _SetExpiresAtAsync(
-			Guid invitationId,
-			DateTime expiresAt
-		) {
-			using IServiceScope scope =
-				this._Fixture.Factory.Services.CreateScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			var invitation = await dbContext.Invitation
-				.Where(i => i.Id == invitationId)
-				.FirstAsync();
-			invitation.ExpiresAt = expiresAt;
-			await dbContext.SaveChangesAsync();
-		}
-
-		#endregion
-
-		#region Helper Methods
-
-		private async Task _SetAcceptedAtAsync(
-			Guid invitationId,
-			DateTime acceptedAt
-		) {
-			using IServiceScope scope =
-				this._Fixture.Factory.Services.CreateScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			var invitation = await dbContext.Invitation
-				.Where(i => i.Id == invitationId)
-				.FirstAsync();
-			invitation.AcceptedAt = acceptedAt;
-			await dbContext.SaveChangesAsync();
-		}
-
-		private sealed record FindPageResponse {
-			public List<InvitationItem> Data { get; init; } = [];
-			public string? NextCursor { get; init; }
-		}
-
-		private sealed record InvitationItem {
-			public Guid Id { get; init; }
-		}
-
-		private async Task<List<InvitationItem>> _WalkAllPagesAsync(
+		private async Task<List<InvitationListItemDto>> _WalkAllPagesAsync(
 			Guid tenantId, string staffToken, string sortId
 		) {
-			var items = new List<InvitationItem>();
-			string? cursor = null;
-			var pages = 0;
-			do {
-				var url = FindInvitationsForTenantAsStaffSpec._GetFindUrl(
-						tenantId,
-						cursor: cursor,
-					limit: 1,
-					sortId: sortId,
-					sortOrder: "asc"
+			return await StaffListWalkTestHelper
+				.WalkAllPagesAsync<InvitationListItemDto>(
+					async cursor => {
+						var page = await this._Http.GetOkAsync<FindResponse>(
+							InvitationTestHelper.GetTenantFindUrl(
+								tenantId,
+								cursor: cursor,
+								limit: 1,
+								sortId: sortId,
+								sortOrder: "asc"
+							),
+							staffToken
+						);
+						return (page.Data, page.NextCursor);
+					}
 				);
-				var page = await this._Http.GetOkAsync<FindPageResponse>(url, staffToken);
-				pages++;
-				items.AddRange(page.Data);
-				cursor = page.NextCursor;
-
-				// Guard against an infinite loop if the cursor filter regresses.
-				pages.Should().BeLessOrEqualTo(100);
-			} while (cursor is not null);
-
-			return items;
-		}
-
-		private static string _GetFindUrl(
-		Guid tenantId,
-		string? cursor = null,
-		int? limit = null,
-		string? sortId = null,
-			string? sortOrder = null,
-			string? status = null,
-			string? q = null
-		) {
-			return FindInvitationsForTenantAsStaffSpec._GetFindUrl(
-				tenantId.ToString(),
-			cursor,
-			limit,
-			sortId,
-				sortOrder,
-				status,
-				q
-			);
-		}
-
-		private static string _GetFindUrl(
-			string tenantId,
-			string? cursor = null,
-			int? limit = null,
-			string? sortId = null,
-				string? sortOrder = null,
-				string? status = null,
-				string? q = null
-			) {
-			string basePath = PathUtils.Join(
-				Routes.Staff.Root,
-				Routes.Invitations.ForTenantAsStaff.RootFn(
-					tenantId
-				),
-				Routes.Invitations.ForTenantAsStaff.Find
-			);
-
-			List<string> queryParams = new List<string>();
-
-			if (cursor is not null) {
-				queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-			}
-			if (limit is not null) {
-				queryParams.Add($"limit={limit}");
-			}
-			if (sortId is not null) {
-				queryParams.Add($"sort_id={Uri.EscapeDataString(sortId)}");
-			}
-			if (sortOrder is not null) {
-				queryParams.Add($"sort_order={Uri.EscapeDataString(sortOrder)}");
-			}
-			if (status is not null) {
-				queryParams.Add($"status={Uri.EscapeDataString(status)}");
-			}
-			if (q is not null) {
-				queryParams.Add($"q={Uri.EscapeDataString(q)}");
-			}
-
-			return queryParams.Count > 0 ? $"{basePath}?{string.Join("&", queryParams)}" : basePath;
 		}
 
 		private async Task<Guid> _CreateTenantInvitationAsync(
@@ -1852,33 +1417,6 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
 		}
 
-		private static async Task<Role> _GetOrCreateDefaultTenantRoleAsync(
-		AppDbContext dbContext,
-		Guid tenantId
-	) {
-			Role? defaultRole = await dbContext.Role
-				.Where(p =>
-					p.TenantId == tenantId &&
-					p.Scope == RoleScope.Tenant &&
-					p.IsDefault
-				)
-				.FirstOrDefaultAsync();
-			if (defaultRole is not null) {
-				return defaultRole;
-			}
-
-			defaultRole = Role.CreateTenantRole(
-			tenantId,
-			name: "Default role",
-			description: "Default role with no permissions",
-			isDefault: true
-		);
-			_ = await dbContext.Role.AddAsync(defaultRole);
-			_ = await dbContext.SaveChangesAsync();
-
-			return defaultRole;
-		}
-
 		#endregion
 
 		#region Response DTOs
@@ -1912,21 +1450,5 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 		}
 
 		#endregion
-
-		private async Task _SwapInvitationIdsAsync(Guid idA, Guid idB) {
-			using IServiceScope scope = this._Fixture.Factory.Services.CreateScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-			var temp = Guid.NewGuid();
-			await dbContext.Database.ExecuteSqlRawAsync(
-				"UPDATE invitations SET id = {0} WHERE id = {1}",
-				temp, idA);
-			await dbContext.Database.ExecuteSqlRawAsync(
-				"UPDATE invitations SET id = {0} WHERE id = {1}",
-				idA, idB);
-			await dbContext.Database.ExecuteSqlRawAsync(
-				"UPDATE invitations SET id = {0} WHERE id = {1}",
-				idB, temp);
-		}
 	}
 }
