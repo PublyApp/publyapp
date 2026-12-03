@@ -12,6 +12,12 @@ import postcss from 'postcss';
 import { ts } from 'ts-morph';
 import { createBuilder, isCSSRequest, type Plugin } from 'vite';
 
+import { scanClassDelivery } from './zindex-scan/class-delivery.ts';
+import { scanHtmlStyleEscapes } from './zindex-scan/html-style-escapes.ts';
+import { collectSuppressionRanges } from './zindex-scan/suppression.ts';
+
+export { collectCssSuppressionRanges } from './zindex-scan/suppression.ts';
+
 /**
  * Shared type aliases for the guard. The guard is a standalone `.ts` script
  * (no declaration emit), so these exist purely to keep strict checking green
@@ -109,8 +115,6 @@ type StaticStylePayload = {
 	childrenSuppressed: boolean;
 	overflow: boolean;
 };
-/** Every HTML `<style>`/`<link>` escape a static payload ships is a plain row. */
-type StaticHtmlStyleEscape = ZIndexViolation;
 type CssContainerDescription =
 	| { type: 'rule'; selector: string }
 	| { type: 'at-rule'; name: string; params: string };
@@ -167,7 +171,7 @@ export type ZIndexGuardRunResult = {
 const rootDir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const appCssPath = path.join(rootDir, 'src/styles/app.css');
 
-const SCRIPT_EXTENSIONS = new Set([
+export const SCRIPT_EXTENSIONS = new Set([
 	'.ts',
 	'.tsx',
 	'.js',
@@ -178,7 +182,7 @@ const SCRIPT_EXTENSIONS = new Set([
 	'.cts',
 ]);
 
-const scriptKindForPath = (filePath: string): ts.ScriptKind => {
+export const scriptKindForPath = (filePath: string): ts.ScriptKind => {
 	if (filePath.endsWith('.tsx')) {
 		return ts.ScriptKind.TSX;
 	}
@@ -478,7 +482,7 @@ const NON_STACKING_KEYWORDS = new Set([
 	'revert-layer',
 ]);
 
-const asciiLowerCase = (text: string): string =>
+export const asciiLowerCase = (text: string): string =>
 	text.replace(/[A-Z]/g, (character) =>
 		String.fromCharCode(character.charCodeAt(0) + 32),
 	);
@@ -529,7 +533,7 @@ const cartesianStringJoin = (
 // PostCSS failures on arbitrary static payloads carry a terse `reason`; the
 // diagnostics name it so a developer can find the offending syntax without a
 // stack trace into PostCSS internals.
-const cssParseFailureReason = (error: unknown): string => {
+export const cssParseFailureReason = (error: unknown): string => {
 	if (typeof error === 'object' && error != null && 'reason' in error) {
 		const reason: unknown = error.reason;
 		if (typeof reason === 'string') {
@@ -776,90 +780,10 @@ export const classifyZUtility = (
 // initializers — a class string defined in one module and consumed in another
 // is exactly the cross-module evasion the withdrawn guard missed.
 // ---------------------------------------------------------------------------
-const COMPARISON_OPERATORS = new Set([
-	ts.SyntaxKind.EqualsEqualsToken,
-	ts.SyntaxKind.EqualsEqualsEqualsToken,
-	ts.SyntaxKind.ExclamationEqualsToken,
-	ts.SyntaxKind.ExclamationEqualsEqualsToken,
-	ts.SyntaxKind.LessThanToken,
-	ts.SyntaxKind.GreaterThanToken,
-	ts.SyntaxKind.LessThanEqualsToken,
-	ts.SyntaxKind.GreaterThanEqualsToken,
-	ts.SyntaxKind.InKeyword,
-]);
-
-const CLASS_ATTRIBUTE_NAMES = new Set(['className', 'class']);
-
-const collectScriptSuppressionRanges = (
-	relativePath: string,
-	source: string,
-): Array<[number, number]> => {
-	const ranges: Array<[number, number]> = [];
-	const sourceFile = ts.createSourceFile(
-		relativePath,
-		source,
-		ts.ScriptTarget.Latest,
-		true,
-		scriptKindForPath(relativePath),
-	);
-
-	const addLiteralRange = (node: TsNode | null | undefined): void => {
-		if (
-			node != null &&
-			(ts.isStringLiteral(node) ||
-				ts.isNoSubstitutionTemplateLiteral(node) ||
-				ts.isTemplateExpression(node))
-		) {
-			ranges.push([node.getStart(sourceFile), node.getEnd()]);
-		}
-	};
-
-	const visit = (node: TsNode): void => {
-		if (ts.isLiteralTypeNode(node) || ts.isTemplateLiteralTypeNode(node)) {
-			ranges.push([node.getStart(sourceFile), node.getEnd()]);
-		} else if (ts.isJsxAttribute(node)) {
-			const name =
-				node.name.kind === ts.SyntaxKind.Identifier
-					? node.name.text
-					: node.name.getText(sourceFile);
-			if (!CLASS_ATTRIBUTE_NAMES.has(name) && node.initializer != null) {
-				if (ts.isStringLiteral(node.initializer)) {
-					ranges.push([
-						node.initializer.getStart(sourceFile),
-						node.initializer.getEnd(),
-					]);
-				} else if (ts.isJsxExpression(node.initializer)) {
-					addLiteralRange(node.initializer.expression);
-				}
-			}
-		} else if (ts.isBinaryExpression(node)) {
-			if (COMPARISON_OPERATORS.has(node.operatorToken.kind)) {
-				addLiteralRange(node.left);
-				if (node.operatorToken.kind !== ts.SyntaxKind.InKeyword) {
-					addLiteralRange(node.right);
-				}
-			}
-		}
-		node.forEachChild(visit);
-	};
-
-	visit(sourceFile);
-	ranges.sort((a, b) => a[0] - b[0]);
-	return ranges;
-};
-
-const CSS_STRING_PATTERN = /(["'])(?:\\.|(?!\1)[^\\])*\1/g;
-export const collectCssSuppressionRanges = (
-	source: string,
-): Array<[number, number]> => {
-	const ranges: Array<[number, number]> = [];
-	let match;
-	while ((match = CSS_STRING_PATTERN.exec(source))) {
-		ranges.push([match.index, match.index + match[0].length]);
-	}
-	return ranges;
-};
-
+// ---------------------------------------------------------------------------
+// Suppression ranges live in `zindex-scan/suppression.ts`; this file keeps the
+// position predicates the rest of the scan shares.
+// ---------------------------------------------------------------------------
 export const isInsideAnyRange = (
 	position: number,
 	ranges: ReadonlyArray<readonly [number, number]>,
@@ -936,78 +860,26 @@ export const scanZIndexFile = ({
 }): ZIndexViolation[] => {
 	const violations: ZIndexViolation[] = [];
 	const extension = path.extname(relativePath);
-	const deCommented = stripComments(content);
-	let suppressionRanges: Array<[number, number]> = [];
-	if (extension === '.css') {
-		suppressionRanges = collectCssSuppressionRanges(content);
-	} else if (SCRIPT_EXTENSIONS.has(extension)) {
-		suppressionRanges = collectScriptSuppressionRanges(relativePath, content);
-	}
+	const suppressionRanges = collectSuppressionRanges(
+		extension,
+		relativePath,
+		content,
+	);
 
-	const withPositions = scanner.getCandidatesWithPositions({
-		file: relativePath,
-		content: deCommented,
-		extension: extension.replace(/^\./, ''),
-	});
-	for (const { candidate, position } of checkClassDelivery
-		? withPositions
-		: []) {
-		if (classifyZUtility(candidate, canonicalScaleTokens) !== 'raw') {
-			continue;
-		}
-		// Content-mode extraction (`getCandidatesWithPositions`) is a superset
-		// of the disk-mode `scanner.scan()` result the production compiler
-		// actually recognises. The membership filter drops candidates the
-		// production build would never emit, so the pass reports only real
-		// shipped rules. Removing it only makes the guard *stricter* (more
-		// false positives), never green on a shipped raw value — it exists to
-		// keep the guard honest, not to widen the door.
-		if (productionCandidates != null && !productionCandidates.has(candidate)) {
-			continue;
-		}
-		if (isInsideAnyRange(position, suppressionRanges)) {
-			continue;
-		}
-		violations.push({
-			ruleId: 'z-index-utility-not-on-scale',
-			message:
-				`raw z-index utility \`${candidate}\` does not route through the ` +
-				'`--publy-z-*` scale — use `z-(--publy-z-…)` (add a tier to ' +
-				':root in src/styles/app.css if no existing tier fits).',
-			file: relativePath,
-			line: lineForOffset(deCommented, position),
-			source: candidate,
-		});
-	}
-
-	if (extension === '.css' && checkClassDelivery) {
-		// Component 2 — the extractor drops the `;`-terminated last token of an
-		// `@apply` directive, so the directive text is scanned directly.
-		const applyPattern = /@apply\b([^;]*)/g;
-		let applyMatch;
-		while ((applyMatch = applyPattern.exec(deCommented))) {
-			const directive = applyMatch[1];
-			const offset =
-				applyMatch.index +
-				deCommented
-					.slice(applyMatch.index, applyMatch.index + applyMatch[0].length)
-					.indexOf(directive);
-			for (const token of directive.split(/\s+/).filter(Boolean)) {
-				if (classifyZUtility(token, canonicalScaleTokens) !== 'raw') {
-					continue;
-				}
-				violations.push({
-					ruleId: 'z-index-utility-not-on-scale',
-					message:
-						`raw z-index utility \`${token}\` in @apply does not route through ` +
-						'the `--publy-z-*` scale.',
-					file: relativePath,
-					line: lineForOffset(deCommented, offset),
-					source: `@apply ${directive.trim()}`,
-				});
-			}
-		}
-	}
+	// Components 1–2 — class delivery and `@apply` directives. Step 1's
+	// extracted slice now replaces the inline copy, so the guard keeps one
+	// implementation of the scan.
+	violations.push(
+		...scanClassDelivery({
+			scanner,
+			relativePath,
+			content,
+			canonicalScaleTokens,
+			productionCandidates,
+			suppressionRanges,
+			checkClassDelivery,
+		}),
+	);
 
 	if (SCRIPT_EXTENSIONS.has(extension)) {
 		// Component 3 — substitution-boundary z-index assembly.
@@ -2270,83 +2142,6 @@ export const scanZIndexFile = ({
 			}
 			return null;
 		};
-		const scanHtmlStyleEscapes = (html: string): StaticHtmlStyleEscape[] => {
-			// Static-HTML payloads can embed a `<style>` element (declaration
-			// walk over its text) or a `<link rel="stylesheet">` (opaque, same
-			// as the JSX link rule). Only literal attribute values are read, so
-			// runtime-assembled HTML stays in the declared runtime bucket. A
-			// payload the declaration walk cannot parse is reported as opaque —
-			// never a crash, never a silent pass. A `<style>` element closes at
-			// its `</style>` OR at EOF (browser fragment parsing closes an open
-			// raw-text style element at the end of the input), so an unterminated
-			// `<style>` still ships its CSS and must be walked — an unparseable
-			// or partial static payload is never treated as compliant
-			// (round-19 B3).
-			const escapes: StaticHtmlStyleEscape[] = [];
-			const stylePattern = /<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi;
-			let match;
-			while ((match = stylePattern.exec(html))) {
-				const css = match[1];
-				let escape: ZIndexViolation;
-				try {
-					if (
-						checkCompiledCssZIndex(
-							css,
-							KNOWN_RAW_Z_INDEX_DECLARATIONS,
-							'compiled stylesheet',
-							{ canonicalScaleTokens },
-						).length === 0
-					) {
-						continue;
-					}
-					escape = {
-						ruleId: 'z-index-style-element-shipped',
-						message:
-							'static HTML payload ships a <style> element whose CSS never ' +
-							'becomes an emitted asset — route every z-index through ' +
-							'the scale or import the stylesheet through the build graph.',
-						source: match[0],
-					};
-				} catch (error) {
-					escape = {
-						ruleId: 'z-index-unparseable-static-css',
-						message:
-							'static HTML <style> payload cannot be parsed as CSS ' +
-							`(${cssParseFailureReason(error)}) — the guard cannot ` +
-							'inspect what ships; fix the payload or import the ' +
-							'stylesheet through the build graph.',
-						source: match[0],
-					};
-				}
-				escapes.push(escape);
-			}
-			const linkPattern = /<link\b[^>]*>/gi;
-			while ((match = linkPattern.exec(html))) {
-				const relValue = match[0].match(
-					/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
-				);
-				const hrefValue = match[0].match(
-					/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
-				);
-				const rel = relValue?.[1] ?? relValue?.[2] ?? relValue?.[3] ?? '';
-				const href = hrefValue?.[1] ?? hrefValue?.[2] ?? hrefValue?.[3];
-				const relTokens = rel
-					.split(/[\t\n\f\r ]+/)
-					.filter(Boolean)
-					.map(asciiLowerCase);
-				if (href != null && relTokens.includes('stylesheet')) {
-					escapes.push({
-						ruleId: 'z-index-opaque-stylesheet-link',
-						message:
-							'static HTML payload ships a stylesheet link as an opaque ' +
-							'browser request instead of an emitted asset — import the ' +
-							'stylesheet through the build graph.',
-						source: match[0],
-					});
-				}
-			}
-			return escapes;
-		};
 		// The recorded raw-binding record of one script: every binding a static
 		// import declaration can introduce, for the recorded `?raw` modules —
 		// the default clause, the namespace clause, named elements
@@ -2720,7 +2515,10 @@ export const scanZIndexFile = ({
 			};
 			try {
 				if (kind === 'html') {
-					for (const escape of scanHtmlStyleEscapes(text)) {
+					for (const escape of scanHtmlStyleEscapes(
+						text,
+						canonicalScaleTokens,
+					)) {
 						violations.push({ ...escape, ...base });
 					}
 				} else {
@@ -3229,7 +3027,10 @@ export const scanZIndexFile = ({
 					}
 					if (htmlValues != null) {
 						for (const dangerousHtml of htmlValues) {
-							const htmlEscapes = scanHtmlStyleEscapes(dangerousHtml);
+							const htmlEscapes = scanHtmlStyleEscapes(
+								dangerousHtml,
+								canonicalScaleTokens,
+							);
 							for (const escape of htmlEscapes) {
 								violations.push({
 									...escape,
