@@ -1,5 +1,5 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import type { ReactNode } from 'react';
-import { Skeleton } from '~/components/ui/skeleton';
 import { getSecondaryPanelItems } from '~/lib/navigation/route-metadata';
 
 type NeutralAuthedShellProps = {
@@ -37,11 +37,11 @@ export const NeutralAuthedShell = ({
 				data-testid="neutral-authed-shell-rail"
 				hidden={isRecovery}
 			>
-				<Skeleton className="mb-1 size-8" />
+				<Bone className="rounded-large mb-1 size-8" />
 				<div className="app-shell-rail-links">
-					<Skeleton className="size-8" />
-					<Skeleton className="size-8" />
-					<Skeleton className="size-8" />
+					<Bone className="rounded-large size-8" />
+					<Bone className="rounded-large size-8" />
+					<Bone className="rounded-large size-8" />
 				</div>
 				<div className="app-shell-rail-spacer" />
 			</div>
@@ -50,13 +50,13 @@ export const NeutralAuthedShell = ({
 				<div className="app-shell-secondary-panel" hidden={isRecovery}>
 					<div className="app-shell-secondary-panel-inner">
 						<div className="app-shell-secondary-header">
-							<Skeleton className="h-4 w-20" />
-							<Skeleton className="h-[22px] w-16 rounded-md" />
+							<Bone className="rounded-large h-4 w-20" />
+							<Bone className="h-[22px] w-16 rounded-md" />
 						</div>
 						<div className="app-shell-secondary-nav">
-							<Skeleton className="h-8 w-full" />
-							<Skeleton className="h-8 w-full" />
-							<Skeleton className="h-8 w-full" />
+							<Bone className="rounded-large h-8 w-full" />
+							<Bone className="rounded-large h-8 w-full" />
+							<Bone className="rounded-large h-8 w-full" />
 						</div>
 					</div>
 				</div>
@@ -74,12 +74,14 @@ export const NeutralAuthedShell = ({
 					hidden={isRecovery}
 				>
 					<div className="app-shell-topbar-left">
-						{hasSecondaryPanel ? <Skeleton className="size-8" /> : null}
-						<Skeleton className="h-4 w-24" />
+						{hasSecondaryPanel ? (
+							<Bone className="rounded-large size-8" />
+						) : null}
+						<Bone className="rounded-large h-4 w-24" />
 					</div>
 					<div className="app-shell-topbar-right">
-						<Skeleton className="size-9 rounded-md" />
-						<Skeleton className="size-7 rounded-md" />
+						<Bone className="size-9 rounded-md" />
+						<Bone className="size-7 rounded-md" />
 					</div>
 				</div>
 				<main className="app-shell-main">{children}</main>

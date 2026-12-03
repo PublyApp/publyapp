@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import {
 	IconAlertCircle,
 	IconArrowLeft,
@@ -75,12 +76,12 @@ const isProblemStatus = (
 
 const InvitationDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-invitation-details-loading">
-		<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+		<Bone className="h-8 w-48 rounded" />
 		<div className="grid gap-4 md:grid-cols-2">
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
 		</div>
 	</div>
 );

@@ -296,7 +296,7 @@ describe('AccountProfilePage', () => {
 		const { view } = renderPage();
 
 		expect(
-			view.container.querySelectorAll('[data-slot="skeleton"]').length,
+			view.container.querySelectorAll('div.animate-pulse').length,
 		).toBeGreaterThan(0);
 	});
 

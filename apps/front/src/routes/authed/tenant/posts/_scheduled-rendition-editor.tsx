@@ -1,8 +1,8 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
-import { Skeleton } from '~/components/ui/skeleton';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { useTenantPublicationRenditionQuery } from '~/lib/query/tenant-publication-renditions';
 import { toTenantPublicationRendition } from '~/lib/query/tenant-publication-renditions';
@@ -58,10 +58,12 @@ export const ScheduledRenditionEditor = ({
 		<QueryDisplay
 			query={query}
 			LoadingSlot={
-				<Skeleton
+				<div
 					className="h-24 w-full"
 					data-testid="tenant-posts-rendition-loading"
-				/>
+				>
+					<Bone className="size-full rounded-large" />
+				</div>
 			}
 			ErrorSlot={
 				<p

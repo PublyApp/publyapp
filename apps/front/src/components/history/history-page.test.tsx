@@ -209,8 +209,8 @@ describe('HistoryPage state DOM', () => {
 			    class="flex flex-col gap-2"
 			  >
 			    <div
-			      class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 ml-1 h-4 w-24"
-			      data-slot="skeleton"
+			      aria-hidden="true"
+			      class="animate-pulse bg-foreground/10 rounded-large ml-1 h-4 w-24"
 			    />
 			    <div
 			      class="overflow-clip rounded-[var(--publy-radius-control)] border bg-background"
@@ -219,144 +219,144 @@ describe('HistoryPage state DOM', () => {
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
 			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
 			      >
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-64"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
 			        />
 			        <div
+			          aria-hidden="true"
 			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			          data-slot="skeleton"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-24"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
 			        />
 			        <div
-			          class="animate-pulse rounded-[var(--publy-radius-control)] bg-foreground/10 h-3 w-10"
-			          data-slot="skeleton"
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
 			        />
 			      </div>
 			    </div>

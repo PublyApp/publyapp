@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import {
 	IconAlertCircle,
 	IconArrowLeft,
@@ -9,7 +10,6 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { View403 } from '~/components/error-views/View403';
 import QueryDisplay from '~/components/query-display';
-import { Skeleton } from '~/components/ui/skeleton';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffAuditLogCrumbName,
@@ -63,15 +63,15 @@ const isProblemStatus = (
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const AuditLogDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-audit-log-details-loading">
-		<Skeleton className="h-6 w-40" />
-		<Skeleton className="h-24 w-full" />
+		<Bone className="rounded-large h-6 w-40" />
+		<Bone className="rounded-large h-24 w-full" />
 		<div className="grid gap-3 md:grid-cols-2">
-			<Skeleton className="h-20 w-full" />
-			<Skeleton className="h-20 w-full" />
-			<Skeleton className="h-20 w-full" />
-			<Skeleton className="h-20 w-full" />
+			<Bone className="rounded-large h-20 w-full" />
+			<Bone className="rounded-large h-20 w-full" />
+			<Bone className="rounded-large h-20 w-full" />
+			<Bone className="rounded-large h-20 w-full" />
 		</div>
-		<Skeleton className="h-40 w-full" />
+		<Bone className="rounded-large h-40 w-full" />
 	</div>
 );
 
