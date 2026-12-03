@@ -113,6 +113,12 @@ const resetFormFromDetails = (
 	);
 };
 
+/** An image upload still running, or files queued for one. */
+const isImageWorkPending = (images: {
+	isWorking: boolean;
+	queued: readonly unknown[];
+}) => images.isWorking || images.queued.length > 0;
+
 /** Unsaved edits to the post, or unsaved destination customizations: both are
  * lost on leaving the page. */
 const hasUnsavedFormWork = (
@@ -122,15 +128,8 @@ const hasUnsavedFormWork = (
 ) =>
 	!formState.isSubmitting &&
 	(formState.isDirty ||
-		images.isWorking ||
-		images.queued.length > 0 ||
+		isImageWorkPending(images) ||
 		Object.values(overrides).some(isCustomized));
-
-/** An image upload still running, or files queued for one. */
-const isImageWorkPending = (images: {
-	isWorking: boolean;
-	queued: readonly unknown[];
-}) => images.isWorking || images.queued.length > 0;
 
 /** An authed-surface 401 is the only failure that triggers a logout. */
 const mustLogoutForDetailsError = (error: unknown) =>
