@@ -1,0 +1,173 @@
+# .NET and C# features worth adopting — inventory (2026-12-02)
+
+Owner request (21/11/2026): list the .NET / C# language, runtime, ASP.NET Core and EF Core features
+from C# 9 / .NET 5 up to C# 15 / .NET 11 that PublyApp could use and does not use yet. Criteria, in
+order: **performance**, then less code, then readability. Nothing here may contradict a hard rule
+(`AGENTS.md`, `docs/guides/csharp-coding-standards.md`, `.editorconfig`, the `PUBLY*` analyzers,
+palier 1).
+
+Baseline: `global.json` SDK 10.0.102, `net10.0`, C# 14, EF Core 10.0.15, Npgsql EF 10.0.3. .NET 11,
+C# 15, ASP.NET Core 11 and EF Core 11 are GA ([.NET 11
+announcement](https://devblogs.microsoft.com/dotnet/announcing-dotnet-11/), [What's new in C#
+15](https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15)). .NET 11 is an STS release with
+two years of support; .NET 10 remains the supported LTS baseline here. The migration and its
+breaking changes are tracked in issue
+[#2325](https://github.com/PublyApp/publyapp/issues/2325); this record does not redo that analysis or
+schedule it.
+
+Method: every candidate was checked against the production API code (`apps/api`, excluding specs,
+`Lib/Testing`, `Tests`, migrations and generated files: 676 files). Counts below are from that set on
+the `develop` commit `97bf6399`, rounded: they size the effort, they are not exact. "Tests" counts are from the spec/test files.
+
+The codebase is already modern: file-scoped namespaces everywhere, `required` members (about 650),
+collection expressions, raw string literals, `[GeneratedRegex]` (about 15 files, `SYSLIB1045` enforced),
+`Guid.CreateVersion7`, span-based file sniffing with `u8` literals, `System.Threading.Lock`
+in 2 files (2 `object` lock fields remain), EF 9 `UseSeeding`, EF 8 `SqlQuery<T>`, EF 10 block-lambda `ExecuteUpdate`,
+`JsonStringEnumConverter<T>`, `FrozenSet`, `TimeProvider` (3 files), `[LoggerMessage]` (1 file),
+`Meter`-based job metrics, `IHttpClientFactory`, the ASP.NET rate limiter. The gains left are
+mostly on the request hot path (auth filters + EF) and in logging.
+
+## Summary — top 8, ranked
+
+| # | Recommendation | Expected gain | Effort | Needs .NET 11? |
+|---|---|---|---|---|
+| 1 | DbContext pooling (`AddPooledDbContextFactory` + scoped tenant factory, the documented multi-tenant pattern) | EF docs benchmark: 701 → 350 µs and 50 → 4.6 KB allocated per context; one context per request and per job | M | no |
+| 2 | Compiled query + `AsNoTracking` for the per-request auth lookups (session, tenant account, tenant, permissions) | EF docs: 671 → 564 µs, 13 → 9 KB per query; 3–4 such queries run before every tenant handler | S | no |
+| 3 | `[LoggerMessage]` source-generated logging instead of `IsEnabled` + `LogX` | removes boxing and template parsing on 175 log calls; deletes about 150 hand-written `IsEnabled` guards (~4 lines each) | M (split into ≤600-line PRs) | no |
+| 4 | `Convert.ToHexStringLower` (.NET 9) on the rate-limit partition key | one string allocation less on **every** request (`Lib/RateLimiting/ApiRateLimitPartitionKeys.cs:84`) + 2 other sites | S | no |
+| 5 | `Base64Url` (.NET 9) in `CryptoUtils` encrypt/decrypt and Mastodon PKCE | drops 3 `Replace`/`TrimEnd`/padding allocations per call, ~15 lines | S | no |
+| 6 | `string.Join(sep, a, b)` via C# 13 `params ReadOnlySpan` instead of `string.Join(sep, new[] { a, b })` | 104 array allocations less (permission definitions), shorter lines | S, mechanical | no |
+| 7 | `RandomNumberGenerator.GetString` (.NET 8) for tokens | unbiased tokens (current `% 62` has a modulo bias) for sessions, invitations, resets; ~15 lines deleted | S | no |
+| 8 | `TimeProvider` + `FakeTimeProvider` everywhere time matters | deterministic tests for expiry, scheduling, backoff; 188 `.UtcNow` in 83 prod files, about 340 in tests | L (module by module) | no |
+
+Item 7 is a security fix more than a performance one; it is tiny and ranked by cost/benefit.
+None of the eight needs .NET 11; the migration itself is
+[#2325](https://github.com/PublyApp/publyapp/issues/2325).
+
+## Language (C# 9 → 15)
+
+C# 15 needs .NET 11; every other row runs on our C# 14 baseline.
+
+| Feature | Version | Used? | Where it applies (count, examples) | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `params` collections (`params ReadOnlySpan<T>`) | C# 13 / .NET 9 | no | 104 `string.Join(…, new[] { … })`, e.g. `Modules/Invitations/Permissions/InvitationPermissionsForTenant.cs:17` | no array alloc; shorter | S | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-13#params-collections |
+| `System.Threading.Lock` | C# 13 / .NET 9 | partly (2 files) | 2 `object` locks left: `Infrastructure/Jobs/JobQueueProcessor.cs:1373`, `Lib/RateLimiting/PostgresRateLimitCounterAdapter.cs:63` | faster uncontended lock; consistency | S | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-13#new-lock-object |
+| `field` keyword | C# 14 | no | ~30 required-navigation properties with a hand-written backing field, e.g. `Modules/Publishing/Entities/Publication.cs:17-25` | 1 field declaration less per property | M | medium: EF must still find the generated backing field; verify with a spec | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#the-field-keyword |
+| Collection expressions for empty lists | C# 12 | partly | 88 `new List<T>()`, e.g. `Modules/Publishing/Services/PublicationService.cs:552`; `IDE0028`/`IDE0305` are `none` | readability only | S (flip the rules, code-fix) | low | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-12#collection-expressions |
+| Null-conditional assignment `a?.B = x` | C# 14 | no | none found | negligible | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#null-conditional-assignment |
+| Extension members (`extension(T) { }`) | C# 14 | no | about 25 files of classic extension methods | none (same IL) | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14#extension-members |
+| Union types | C# 15 / .NET 11 (GA) | — | hand-written result unions in services | available; adoption tracked in [#2325](https://github.com/PublyApp/publyapp/issues/2325) | — | — | https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15#union-types |
+
+## Runtime / BCL
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `Convert.ToHexStringLower` | .NET 9 | no — 3 candidate sites | `Lib/RateLimiting/ApiRateLimitPartitionKeys.cs:84` (every request), `Modules/Publishing/Lib/PublicationIdempotencyKey.cs:17`, `Modules/Publishing/Providers/Fakes/FakeMastodonPublishAdapter.cs:113`; already used once at `Modules/Messaging/Jobs/EmailJobHandlerBase.cs:329` | 1 alloc less per call | S | low | https://learn.microsoft.com/dotnet/api/system.convert.tohexstringlower |
+| `System.Buffers.Text.Base64Url` | .NET 9 | no | `Lib/Utils/CryptoUtils.cs:87-90` and `:113-119` (encrypted tokens/IDs), `Modules/SocialAccounts/Providers/Mastodon/MastodonOAuthService.cs:635-636` | 3 allocs less per call, ~15 lines | S | low (same wire format; keep a round-trip spec) | https://learn.microsoft.com/dotnet/api/system.buffers.text.base64url |
+| `RandomNumberGenerator.GetString` | .NET 8 | no | `Lib/Utils/CryptoUtils.cs:27-43` (`RandomString`), 13 call sites in 10 files incl. `Modules/Auth/Services/SessionService.cs:59` | unbiased tokens; ~15 lines deleted | S | low (same alphabet and length) | https://learn.microsoft.com/dotnet/api/system.security.cryptography.randomnumbergenerator.getstring |
+| `TimeProvider` | .NET 8 | 3 files | 188 `.UtcNow` in 83 prod files, e.g. `Data/DbSetExtensions.cs:19`, `Modules/Auth/Services/SessionService.cs:80`; pattern already in `Lib/RateLimiting/RateLimitRejectionLogAggregator.cs:12` | testability, no flaky time tests | L | low per module | https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview |
+| `PeriodicTimer` | .NET 6 | no | `Task.Delay` loops in background services, e.g. `Infrastructure/Jobs/WorkerHeartbeatService.cs:41` | steadier cadence, slightly less code | S | low | https://learn.microsoft.com/dotnet/api/system.threading.periodictimer |
+| `Guid.CreateVersion7` for new row ids | .NET 9 | yes (7) | `Modules/Jobs/Services/DeadLetterQueryService.cs:418` still uses `Guid.NewGuid()` for a job id | index locality, consistency with the UUIDv7 rule | S | low | https://learn.microsoft.com/dotnet/api/system.guid.createversion7 |
+| Free runtime gains (PGO, DATAS GC, JIT) | .NET 8–10 | yes, by default | everything; nothing to configure (no GC overrides in `dokploy.yml`) | — | — | — | https://devblogs.microsoft.com/dotnet/performance-improvements-in-net-10/ |
+
+## ASP.NET Core
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `HybridCache` for permission/tenant lookups | .NET 9 | no | `Lib/Filters/TenantPermissionFilter.cs:57`, `Lib/Filters/PermissionFilter.cs:36,76`, `Lib/Filters/TenantAuthFilter.cs:86,109` — 3–4 DB round-trips before each tenant handler | could remove 2–3 round-trips per request | M–L | **high**: a revoked permission or suspended tenant stays valid until the entry expires; needs tag invalidation on every write path. **Owner decision** | https://learn.microsoft.com/aspnet/core/performance/caching/hybrid |
+| `ShortCircuit()` on health endpoints | .NET 8 | no | `Program.cs:377-390` | skips the middleware pipeline for probes | S | low (check probes need no header/CORS middleware) | https://learn.microsoft.com/aspnet/core/fundamentals/routing#short-circuit-middleware-after-routing |
+| `IExceptionHandler` | .NET 8 | no (lambda in `UseExceptionHandler`) | `Lib/Extensions/CustomExceptionHandler.cs:247` | readability only | S | low | https://learn.microsoft.com/aspnet/core/fundamentals/error-handling#iexceptionhandler |
+| Request timeouts middleware | .NET 8 | no | none needed today (outbound timeouts are per client) | — | — | — | https://learn.microsoft.com/aspnet/core/performance/timeouts |
+
+## EF Core / Npgsql
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| DbContext pooling with per-request tenant | EF 6 | no | `Lib/ServiceRegistration.cs:184` builds new options per request (`UseTenantId`) | 701 → 350 µs, 50 → 4.6 KB per context (docs benchmark) | M | medium: tenant must move from options to a property set by a scoped factory; any context state must reset | https://learn.microsoft.com/ef/core/performance/advanced-performance-topics#dbcontext-pooling |
+| Compiled queries | EF 2 | no | `Modules/Auth/Services/SessionService.cs:82-88` (every authenticated request; also tracked, loads full `User`), account/tenant/permission lookups in the auth filters | 671 → 564 µs, 13 → 9 KB per query (docs) | S | low (must keep query syntax inside the lambda; scalar params only) | https://learn.microsoft.com/ef/core/performance/advanced-performance-topics#compiled-queries |
+| Parameterized global query filter (`this.TenantId`) | EF 2 | yes | `Data/DbContext/AppDbContext.cs:249-266` builds the tenant filter over the context member (`Expression.Constant(this, …)`), so EF parameterizes the executing context's tenant per query; two contexts sharing one model are covered by `Data/DbContext/AppDbContextTenantFilter.Spec.cs` | already free | — | — | https://learn.microsoft.com/ef/core/querying/filters |
+| Named query filters | EF 10 | yes | `Data/DbContext/AppDbContext.cs:475,484,510` name the tenant filter `Tenant`, so a deliberate cross-tenant read drops exactly it with `IgnoreQueryFilters([AppDbContext.TenantFilterName])`; a future soft-delete filter would be the second name, and the 22 prod `IgnoreQueryFilters()` sites would then have to say which one they drop | readability, safety | done | low | https://learn.microsoft.com/ef/core/what-is-new/ef-core-10.0/whatsnew#named-query-filters |
+| EF 10 parameterized collections (`IN (@p1, …)`) | EF 10 | yes, automatic | `Contains` over id sets | already free | — | — | https://learn.microsoft.com/ef/core/what-is-new/ef-core-10.0/whatsnew#improved-translation-for-parameterized-collection |
+| Complex types / JSON columns | EF 8–10 | no | no EF `OwnsOne`/`ToJson` mappings; the 8 `jsonb` columns hold raw strings | — | — | — | https://learn.microsoft.com/ef/core/modeling/complex-types |
+
+## JSON (System.Text.Json)
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `JsonSerializerOptions.Web` singleton | .NET 9 | no | 9 private copies of `new(JsonSerializerDefaults.Web)`, e.g. `Modules/SocialAccounts/Providers/Mastodon/MastodonSocialAdapter.cs:34`, `Modules/Messaging/Jobs/EmailJobHandlerBase.cs:76` | one shared, already read-only instance; 1 line each | S | low (only where the copy is never mutated) | https://learn.microsoft.com/dotnet/core/whats-new/dotnet-9/libraries#system-text-json |
+| `RespectNullableAnnotations` | .NET 9 | no | `Infrastructure/Jobs/JobJson.cs:20` — job payloads already aim to be strict | a `null` in a non-nullable payload field fails at read, like a missing `required` field | S | low–medium (a stored payload with nulls would become a permanent failure; check existing rows) | https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations |
+| `AllowDuplicateProperties = false` / `JsonSerializerOptions.Strict` | .NET 10 | no | request bodies (JsonElement DTOs) | rejects `{"email":"a","email":"b"}` ambiguity | S | low–medium (check `JsonElement` parsing path is covered) | https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries |
+
+## Logging and diagnostics
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `[LoggerMessage]` source generator | .NET 6 | 1 file | 175 `this._Logger.Log*` calls in 47 files, about 150 manual `IsEnabled` guards in about 80 files (needed today because `CA1873` is enforced), e.g. `Modules/Invitations/Services/InvitationRevokeService.cs:125-157`. Template: `Lib/RateLimiting/PostgresRateLimitCounterAdapter.cs:415-449` | "eliminates boxing, temporary allocations and copies"; checks `IsEnabled` itself, so the guards go | M | low. Generated method names may not start with `_`, so keep the existing nested `LoggerMessages` class pattern (non-private methods) to satisfy `IDE1006`. Logs still flow MEL → Serilog → sanitizer sink | https://learn.microsoft.com/dotnet/core/extensions/logging/source-generation |
+
+## Source generators
+
+`[GeneratedRegex]` is done except one: `Lib/Utils/PathUtils.cs:7` still builds
+`new("/+", RegexOptions.Compiled)` under a local `#pragma warning disable SYSLIB1045` (startup
+compile cost). S, low risk. Logging is above. JSON source generation and the options / configuration
+binding generators are in "Not worth it".
+
+## Testing
+
+| Feature | Version | Used? | Where it applies | Gain | Effort | Risk | Source |
+|---|---|---|---|---|---|---|---|
+| `FakeTimeProvider` | .NET 8 | no | pairs with `TimeProvider`; about 300 `DateTime.UtcNow` (about 340 `.UtcNow`) in tests | no sleeps, no clock races | with #8 | low | https://learn.microsoft.com/dotnet/api/microsoft.extensions.time.testing.faketimeprovider |
+| Microsoft.Testing.Platform runner (+ xUnit v3) | .NET 10 `dotnet test` MTP mode | no (xunit 2.9.2, VSTest) | 3,003 Fact/Theory methods | faster start, no VSTest host | M | medium (xUnit v3 migration) | https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro |
+
+## Rejected — conflicts with a hard rule
+
+| Feature | Rule it breaks |
+|---|---|
+| Expression-bodied members (C# 6/7) | `.editorconfig` block bodies (`IDE0021`–`IDE0027` as errors) |
+| Primary constructors as a sweep (C# 12) | `_PascalCase` private fields + explicit `this.` access (`IDE1006`, `PUBLY0012`); parameters cannot be `this.`-qualified. 11 files already use them (9 top-level services, 2 nested helpers) — not a pattern to spread |
+| ASP.NET Core 10 built-in validation (`AddValidation`, DataAnnotations) and typed body DTOs | FluentValidation + `JsonElement` body rule (`csharp-coding-standards.md` DTO section, `PUBLY0005`) |
+| EF 10 / .NET 10 `LeftJoin` method | "query syntax for database queries": the query-syntax form (`join … into … DefaultIfEmpty()`) exists and is used (5 sites) |
+| `ConfigureAwait(false)` | explicitly banned in `csharp-coding-standards.md` |
+| Switch expressions / list patterns on service error unions | "guard clauses over switch on error enums" |
+| OpenTelemetry log exporter, `Serilog.Sinks.OpenTelemetry`, `Microsoft.Extensions.Compliance.Redaction` replacing the sanitizer | every log sink must stay behind the sanitizer (`Directory.Packages.props` note, `LoggerConfigExtensions.cs` invariant) |
+
+## Not worth it
+
+| Feature | Reason |
+|---|---|
+| EF compiled models | global query filters are not supported, and 41 DbSets is a small model |
+| Native AOT / trimming | EF Core, FluentValidation, the reflection `[Service]` scan and Quartz are not AOT-friendly; startup is not a pain point |
+| JSON source generation for HTTP | ~160 response types to register for a small throughput gain; bodies are `JsonElement` already |
+| Output caching | every response depends on session and tenant |
+| Server-Sent Events (`TypedResults.ServerSentEvents`, .NET 10) for the 5 s polls (`apps/front/src/routes/authed/tenant/posts/history.tsx:51`) | browser `EventSource` cannot send `X-Session-Token`; Kiota has no SSE support |
+| `Microsoft.Extensions.Http.Resilience` retries | publishing calls are not idempotent; retries belong to the job queue and its idempotency keys |
+| `SearchValues<T>` / `FrozenDictionary` sweep | 3 cold `IndexOfAny` sites; the static lookup tables are small and off the hot path |
+| `System.Threading.Channels` | the job queue is Postgres-backed by design |
+| `UseQueryTrackingBehavior(NoTracking)` as default | write paths rely on tracking; 257 explicit `AsNoTracking` already |
+| `EnableThreadSafetyChecks = false` | tiny gain, hides real bugs |
+| Options validation / configuration-binding generators | `AppEnvironment` has its own FluentValidation-based loader |
+| `Task.WhenEach`, `CountBy`/`AggregateBy`, `Index()` | no remaining opportunity; `Index()` is already used once (`Modules/Posts/Services/PostService.cs:503`) |
+| C# 14 extension members | same IL, no gain |
+| .NET 10 file-based apps (`dotnet run app.cs`) | allowed by the languages rule, but `packages/scripts-cs` already covers tooling |
+
+## .NET 11 (GA 2026-11-10) vs our baseline
+
+.NET 11, C# 15, ASP.NET Core 11 and EF Core 11 are GA since 2026-11-10. .NET 11 is an STS release
+(two years of support); .NET 10 remains the LTS baseline in `global.json`. The
+`Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0 and ASP.NET Core 11.0.0 packages that
+[#2325](https://github.com/PublyApp/publyapp/issues/2325) listed as blockers are published on NuGet,
+so the migration is no longer waiting on those releases; the issue still owns the breaking-change
+analysis and the scheduling.
+
+Everything in the top 8 and in the tables above runs on .NET 10 today and none of it requires
+.NET 11. The .NET 11 items (C# 15 unions and closed hierarchies; runtime async, no preview flag
+needed on `net11.0`; EF 11 snapshot/migration improvements; minimal-API async validation, rejected
+here anyway for the FluentValidation rule; Zstandard compression; OpenAPI 3.2) are available but not
+adopted. Official summary: [Announcing .NET
+11](https://devblogs.microsoft.com/dotnet/announcing-dotnet-11/), [What's new in .NET
+11](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-11/overview), [What's new in C#
+15](https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15).
+
+## Concerns
+
+1. `CryptoUtils.EncryptString`/`DecryptString` decode the key from Base64 and allocate 4–5 arrays on
+   every call; worth combining with #5 if encrypted ids sit on list endpoints.
