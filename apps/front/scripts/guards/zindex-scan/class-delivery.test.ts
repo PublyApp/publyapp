@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { Scanner } from '@tailwindcss/oxide';
+
+import {
+	collectCssSuppressionRanges,
+	scanZIndexFile,
+} from '../check-zindex-guard.ts';
+import {
+	collectApplyDirectiveViolations,
+	collectClassDeliveryViolations,
+	scanClassDelivery,
+} from './class-delivery.ts';
+
+const scanner = new Scanner({ sources: [] });
+
+const guardFor = (
+	relativePath: string,
+	content: string,
+	options: {
+		productionCandidates?: ReadonlySet<string> | null;
+		checkClassDelivery?: boolean;
+	} = {},
+) =>
+	scanZIndexFile({
+		scanner,
+		relativePath,
+		content,
+		productionCandidates: options.productionCandidates ?? null,
+		checkClassDelivery: options.checkClassDelivery,
+	});
+
+const suppressionFor = (relativePath: string, content: string) =>
+	relativePath.endsWith('.css') ? collectCssSuppressionRanges(content) : [];
+
+const sliceFor = (
+	relativePath: string,
+	content: string,
+	options: {
+		productionCandidates?: ReadonlySet<string> | null;
+		checkClassDelivery?: boolean;
+	} = {},
+) =>
+	scanClassDelivery({
+		scanner,
+		relativePath,
+		content,
+		canonicalScaleTokens: null,
+		productionCandidates: options.productionCandidates ?? null,
+		suppressionRanges: suppressionFor(relativePath, content),
+		checkClassDelivery: options.checkClassDelivery,
+	});
+
+const assertSameAsGuard = (
+	relativePath: string,
+	content: string,
+	options: {
+		productionCandidates?: ReadonlySet<string> | null;
+		checkClassDelivery?: boolean;
+	} = {},
+) => {
+	assert.deepEqual(
+		sliceFor(relativePath, content, options),
+		guardFor(relativePath, content, options),
+		`slice and scanZIndexFile differ for ${relativePath}: ${content}`,
+	);
+};
+
+void test('class delivery: a raw utility in a TSX className matches scanZIndexFile', () => {
+	const content = 'export const view = <div className="z-50" />;';
+	assertSameAsGuard('fixture.tsx', content);
+	assert.deepEqual(
+		sliceFor('fixture.tsx', content).map((v) => v.source),
+		['z-50'],
+	);
+});
+
+void test('class delivery: a scale-tier utility stays clean', () => {
+	assertSameAsGuard(
+		'fixture.tsx',
+		'export const view = <div className="z-(--publy-z-menu)" />;',
+	);
+});
+
+void test('class delivery: production candidate membership matches scanZIndexFile', () => {
+	const content = 'export const view = <div className="z-50" />;';
+	assertSameAsGuard('fixture.tsx', content, {
+		productionCandidates: new Set<string>(),
+	});
+	assertSameAsGuard('fixture.tsx', content, {
+		productionCandidates: new Set(['z-50']),
+	});
+});
+
+void test('class delivery: comments and string data do not produce violations', () => {
+	const content = [
+		'// z-50 in a comment',
+		'const data = "z-50";',
+		'export const view = <div className="px-2" />;',
+	].join('\n');
+	assertSameAsGuard('fixture.tsx', content);
+});
+
+void test('class delivery: a quoted CSS string suppresses its candidate', () => {
+	const content = '[data-example="z-50"] { color: red; }';
+	assertSameAsGuard('fixture.css', content);
+	assert.deepEqual(sliceFor('fixture.css', content), []);
+});
+
+void test('apply directives: the last token the extractor drops is still caught', () => {
+	const content = '.card { @apply rounded-lg z-50; }';
+	assertSameAsGuard('fixture.css', content);
+	const [violation] = sliceFor('fixture.css', content);
+	assert.equal(violation?.line, 1);
+	assert.equal(violation?.source, '@apply rounded-lg z-50');
+});
+
+void test('apply directives: several raw tokens and a scale tier match scanZIndexFile', () => {
+	assertSameAsGuard(
+		'fixture.css',
+		'.a { @apply z-10 z-(--publy-z-menu); }\n.b { @apply z-50; }',
+	);
+});
+
+void test('apply directives: a scale-only directive stays clean', () => {
+	assertSameAsGuard(
+		'fixture.css',
+		'.a { @apply z-(--publy-z-menu) z-(--publy-z-raised); }',
+	);
+});
+
+void test('checkClassDelivery=false disables both components, like scanZIndexFile', () => {
+	const content = '.card { @apply z-50; }';
+	assertSameAsGuard('fixture.css', content, { checkClassDelivery: false });
+	assert.deepEqual(
+		sliceFor('fixture.css', content, { checkClassDelivery: false }),
+		[],
+	);
+});
+
+void test('suppression ranges: quoted strings only, escapes included', () => {
+	assert.deepEqual(
+		collectCssSuppressionRanges(`a[href*="z-50"] { content: 'x\\'y'; }`),
+		[
+			[8, 14],
+			[27, 33],
+		],
+	);
+});
+
+void test('collectClassDeliveryViolations: violation fields are the guard fields', () => {
+	const content =
+		'export const view = <div className="z-50" />;\nexport const x = 1;';
+	const deCommented = content;
+	const positions = scanner.getCandidatesWithPositions({
+		file: 'fixture.tsx',
+		content: deCommented,
+		extension: 'tsx',
+	});
+	const violations: ReturnType<typeof scanClassDelivery> = [];
+	collectClassDeliveryViolations({
+		violations,
+		positions,
+		canonicalScaleTokens: null,
+		productionCandidates: null,
+		suppressionRanges: [],
+		relativePath: 'fixture.tsx',
+		deCommented,
+	});
+	assert.deepEqual(violations, guardFor('fixture.tsx', content));
+});
+
+void test('collectApplyDirectiveViolations: the directive offset drives the line', () => {
+	const deCommented = '.a {\n  color: red;\n  @apply z-50;\n}';
+	const violations: ReturnType<typeof scanClassDelivery> = [];
+	collectApplyDirectiveViolations({
+		violations,
+		deCommented,
+		canonicalScaleTokens: null,
+		relativePath: 'fixture.css',
+	});
+	assert.deepEqual(violations, [
+		{
+			ruleId: 'z-index-utility-not-on-scale',
+			message:
+				'raw z-index utility `z-50` in @apply does not route through ' +
+				'the `--publy-z-*` scale.',
+			file: 'fixture.css',
+			line: 3,
+			source: '@apply z-50',
+		},
+	]);
+});

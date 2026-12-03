@@ -849,7 +849,7 @@ const collectScriptSuppressionRanges = (
 };
 
 const CSS_STRING_PATTERN = /(["'])(?:\\.|(?!\1)[^\\])*\1/g;
-const collectCssSuppressionRanges = (
+export const collectCssSuppressionRanges = (
 	source: string,
 ): Array<[number, number]> => {
 	const ranges: Array<[number, number]> = [];
@@ -860,7 +860,7 @@ const collectCssSuppressionRanges = (
 	return ranges;
 };
 
-const isInsideAnyRange = (
+export const isInsideAnyRange = (
 	position: number,
 	ranges: ReadonlyArray<readonly [number, number]>,
 ): boolean => {
@@ -872,7 +872,7 @@ const isInsideAnyRange = (
 	return false;
 };
 
-const lineForOffset = (source: string, offset: number): number =>
+export const lineForOffset = (source: string, offset: number): number =>
 	source.slice(0, offset).split('\n').length;
 
 // ---------------------------------------------------------------------------
