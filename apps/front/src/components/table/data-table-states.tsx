@@ -50,6 +50,77 @@ export type DataTableStatesProps = {
 	noMatchTitle?: string;
 };
 
+type SlotCopy = { description: string | undefined; actions: ReactNode };
+
+/** A slot's `content` prop is either a description string or extra actions;
+ * the other half falls back to the shared default. The error slot historically
+ * hides the default description as soon as it is given action nodes. */
+const slotCopy = (
+	content: ReactNode,
+	defaultDescription: string,
+	hideDefaultWithActions = false,
+): SlotCopy => {
+	if (typeof content === 'string') {
+		return { actions: undefined, description: content };
+	}
+	return {
+		actions: content || undefined,
+		description:
+			content && hideDefaultWithActions ? undefined : defaultDescription,
+	};
+};
+
+const ErrorStateBody = ({
+	testId,
+	onRetry,
+	icon,
+	title,
+	description,
+	actions,
+	retryable,
+	errorKind,
+	error,
+}: {
+	testId: string;
+	onRetry: () => void;
+	icon?: TablerIcon;
+	title: string;
+	description: string | undefined;
+	actions: ReactNode;
+	retryable: boolean;
+	errorKind?: ErrorKind;
+	error?: unknown;
+}) => {
+	if (errorKind || error !== undefined) {
+		return (
+			<ErrorKindState
+				scale="inline"
+				kind={errorKind}
+				error={error}
+				onRetry={onRetry}
+				testId={`${testId}-error`}
+			/>
+		);
+	}
+
+	return (
+		<ErrorStateSurface
+			icon={icon}
+			title={title}
+			description={description}
+			actions={
+				actions || retryable ? (
+					<>
+						{actions}
+						{retryable ? <ErrorActions retry={onRetry} /> : null}
+					</>
+				) : undefined
+			}
+			testId={`${testId}-error`}
+		/>
+	);
+};
+
 /** The non-row bodies a DataTable can show: loading skeleton, error, empty and
  * no-match surfaces. Extracted from `DataTable` verbatim — same markup, same
  * test ids, same copy fallbacks. */
@@ -73,66 +144,17 @@ export const DataTableStates = ({
 	noMatchTitle,
 }: DataTableStatesProps) => {
 	const { t } = useTranslation('common');
-
-	let errorDescription: string | undefined;
-	if (typeof errorContent === 'string') {
-		errorDescription = errorContent;
-	} else if (!errorContent) {
-		errorDescription = t('list-error-default-description');
-	}
-	const errorActions =
-		typeof errorContent !== 'string' && errorContent ? errorContent : undefined;
-
-	const emptyDescription =
-		typeof emptyContent === 'string'
-			? emptyContent
-			: t('list-empty-default-description');
-	const emptyActions =
-		emptyActionsProp ??
-		(typeof emptyContent !== 'string' && emptyContent
-			? emptyContent
-			: undefined);
-
-	const noMatchDescription =
-		typeof noMatchContent === 'string'
-			? noMatchContent
-			: t('list-no-match-default-description');
-	const noMatchActions =
-		typeof noMatchContent !== 'string' && noMatchContent
-			? noMatchContent
-			: undefined;
-
-	let errorBody: ReactNode = null;
-	if (bodyState === 'error') {
-		if (errorKind || error !== undefined) {
-			errorBody = (
-				<ErrorKindState
-					scale="inline"
-					kind={errorKind}
-					error={error}
-					onRetry={onRetry}
-					testId={`${testId}-error`}
-				/>
-			);
-		} else {
-			errorBody = (
-				<ErrorStateSurface
-					icon={errorIcon}
-					title={errorTitle ?? t('list-unavailable-title')}
-					description={errorDescription}
-					actions={
-						errorActions || errorRetryable ? (
-							<>
-								{errorActions}
-								{errorRetryable ? <ErrorActions retry={onRetry} /> : null}
-							</>
-						) : undefined
-					}
-					testId={`${testId}-error`}
-				/>
-			);
-		}
-	}
+	const errorCopy = slotCopy(
+		errorContent,
+		t('list-error-default-description'),
+		true,
+	);
+	const emptyCopy = slotCopy(emptyContent, t('list-empty-default-description'));
+	const noMatchCopy = slotCopy(
+		noMatchContent,
+		t('list-no-match-default-description'),
+	);
+	const emptyActions = emptyActionsProp ?? emptyCopy.actions;
 
 	return (
 		<>
@@ -156,13 +178,25 @@ export const DataTableStates = ({
 				</div>
 			) : null}
 
-			{errorBody}
+			{bodyState === 'error' ? (
+				<ErrorStateBody
+					testId={testId}
+					onRetry={onRetry}
+					icon={errorIcon}
+					title={errorTitle ?? t('list-unavailable-title')}
+					description={errorCopy.description}
+					actions={errorCopy.actions}
+					retryable={errorRetryable}
+					errorKind={errorKind}
+					error={error}
+				/>
+			) : null}
 
 			{bodyState === 'empty' ? (
 				<StateSurface
 					icon={emptyIcon}
 					title={emptyTitle ?? t('list-empty-title')}
-					description={emptyDescription}
+					description={emptyCopy.description}
 					actions={emptyActions}
 					testId={`${testId}-empty`}
 				/>
@@ -172,8 +206,8 @@ export const DataTableStates = ({
 				<NoMatchStateSurface
 					icon={noMatchIcon}
 					title={noMatchTitle ?? t('list-no-match-title')}
-					description={noMatchDescription}
-					actions={noMatchActions}
+					description={noMatchCopy.description}
+					actions={noMatchCopy.actions}
 					testId={`${testId}-no-match`}
 				/>
 			) : null}
