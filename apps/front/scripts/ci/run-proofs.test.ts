@@ -210,7 +210,9 @@ describe('declaredProofTests — CI environment handling', () => {
 			execSync('git add apps/front/README.md', { cwd: root });
 			execSync('git commit -qm docs', { cwd: root });
 
-			const result = runReplayFixture(root);
+			// Same 20 s bound as the capture this test replaced: a slower
+			// local mode is a regression, not something to wait out.
+			const result = runReplayFixture(root, 20000);
 
 			expect(result.status).toBe(0);
 			// The stderr announcement is unconditional in local mode: it is
@@ -389,12 +391,12 @@ const buildReplayFixture = (options: ReplayFixtureOptions): string => {
  * Spawn the REAL runner script against a fixture repo in LOCAL mode
  * (GITHUB_BASE_REF/GITHUB_HEAD_REF unset) and capture the outcome.
  */
-const runReplayFixture = (root: string) => {
+const runReplayFixture = (root: string, timeoutMs = 120000) => {
 	const result = spawnSync(process.execPath, [RUNNER_SCRIPT], {
 		cwd: join(root, 'apps', 'front'),
 		env: freshEnv(),
 		encoding: 'utf-8',
-		timeout: 120000,
+		timeout: timeoutMs,
 	});
 
 	if (result.error) {
