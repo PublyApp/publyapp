@@ -445,6 +445,70 @@ const resolveLocalActionTarget = async (
 };
 
 /**
+ * Per-run cache: one resolution per distinct repo+tag pair, however many
+ * steps pin the same action version across the whole scan. With no resolver
+ * passed, the real `gh api` resolver runs.
+ */
+const createCachedResolver = (resolveTag?: CommitResolver): CommitResolver => {
+	const cache = new Map<string, string | null>();
+	const baseResolver: CommitResolver =
+		resolveTag ??
+		(async ({ repo, tag }) =>
+			(
+				await resolveTagCommit({
+					repo,
+					tag,
+					lookup: ghTagLookup,
+				})
+			)?.sha ?? null);
+
+	return async ({ repo, tag }) => {
+		const key = `${repo}@${tag}`;
+		let resolved = cache.get(key);
+
+		if (resolved === undefined) {
+			resolved = await baseResolver({ repo, tag });
+			cache.set(key, resolved);
+		}
+
+		return resolved;
+	};
+};
+
+/** The finding for one pinned entry once its tag is resolved; null when bound. */
+const judgeResolvedPin = (
+	entry: PinnedEntry,
+	resolved: string | null,
+): PinFinding | null => {
+	if (resolved === entry.sha) {
+		return null;
+	}
+
+	const pin = {
+		kind: 'mismatch' as const,
+		file: entry.file,
+		line: entry.line,
+		uses: entry.uses,
+		tag: entry.tag,
+		actual: entry.sha,
+	};
+
+	if (resolved === null) {
+		return {
+			...pin,
+			expected: '(missing)',
+			message: `tag ${entry.tag} does not exist on ${entry.repo} — the comment binds this pin to nothing`,
+		};
+	}
+
+	return {
+		...pin,
+		expected: resolved,
+		message: `comment claims ${entry.tag} but the pinned SHA does not match it: ${entry.tag} resolves to ${resolved}, pinned is ${entry.sha}`,
+	};
+};
+
+/**
  * Scans every *.yml/*.yaml under .github/workflows and .github/actions,
  * follows `uses: ./<path>` local references recursively (visited-set, cycle
  * safe), binds every 40-hex pin to its version comment through `resolver`,
@@ -462,31 +526,7 @@ export const findPinMismatches = async ({
 	/** Test-only observation hook: receives the per-file scan counts. */
 	scanStats?: (stats: { filesScanned: number; pinnedLines: number }) => void;
 } = {}): Promise<PinFinding[]> => {
-	// Per-run cache: one resolution per distinct repo+tag pair, however many
-	// steps pin the same action version across the whole scan.
-	const cache = new Map<string, string | null>();
-	const baseResolver: CommitResolver =
-		resolveTag ??
-		(async ({ repo, tag }) =>
-			(
-				await resolveTagCommit({
-					repo,
-					tag,
-					lookup: ghTagLookup,
-				})
-			)?.sha ?? null);
-
-	const cachedResolve: CommitResolver = async ({ repo, tag }) => {
-		const key = `${repo}@${tag}`;
-		let resolved = cache.get(key);
-
-		if (resolved === undefined) {
-			resolved = await baseResolver({ repo, tag });
-			cache.set(key, resolved);
-		}
-
-		return resolved;
-	};
+	const cachedResolve = createCachedResolver(resolveTag);
 
 	const findings: PinFinding[] = [];
 	const pinnedEntries: PinnedEntry[] = [];
@@ -579,36 +619,14 @@ export const findPinMismatches = async ({
 	// Resolution happens after the scan so the report order is deterministic
 	// (scan order) even though resolutions hit the shared cache.
 	for (const entry of pinnedEntries) {
-		const resolved = await cachedResolve({ repo: entry.repo, tag: entry.tag });
+		const finding = judgeResolvedPin(
+			entry,
+			await cachedResolve({ repo: entry.repo, tag: entry.tag }),
+		);
 
-		if (resolved === entry.sha) {
-			continue;
+		if (finding !== null) {
+			findings.push(finding);
 		}
-
-		if (resolved === null) {
-			findings.push({
-				kind: 'mismatch',
-				file: entry.file,
-				line: entry.line,
-				uses: entry.uses,
-				tag: entry.tag,
-				expected: '(missing)',
-				actual: entry.sha,
-				message: `tag ${entry.tag} does not exist on ${entry.repo} — the comment binds this pin to nothing`,
-			});
-			continue;
-		}
-
-		findings.push({
-			kind: 'mismatch',
-			file: entry.file,
-			line: entry.line,
-			uses: entry.uses,
-			tag: entry.tag,
-			expected: resolved,
-			actual: entry.sha,
-			message: `comment claims ${entry.tag} but the pinned SHA does not match it: ${entry.tag} resolves to ${resolved}, pinned is ${entry.sha}`,
-		});
 	}
 
 	return findings;
