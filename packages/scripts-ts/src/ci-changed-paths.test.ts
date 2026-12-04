@@ -18,6 +18,7 @@ import {
 	classifyRelevance,
 	parseChangedFilesTotal,
 } from './ci-changed-paths.ts';
+import { repoRoot } from './repo-root.ts';
 
 // These tests are the standing proof that the changed-path classifier fails
 // closed at GitHub's 3,000-file "List pull request files" ceiling, rather
@@ -25,7 +26,7 @@ import {
 
 const pattern = '^(apps/front/|packages/shared-ts/)';
 const classifierPath = path.join(
-	path.resolve(new URL('../../..', import.meta.url).pathname),
+	repoRoot(),
 	'packages/scripts-ts/src/ci-changed-paths.ts',
 );
 
@@ -585,10 +586,7 @@ test('API selection: the workflow keeps the unparameterized full-suite command',
 	// module list to the merge-queue command. If this assertion fails, the
 	// queue path is no longer the byte-identical full-suite invocation.
 	const workflow = readFileSync(
-		path.join(
-			path.resolve(new URL('../../..', import.meta.url).pathname),
-			'.github/workflows/ci.yml',
-		),
+		path.join(repoRoot(), '.github/workflows/ci.yml'),
 		'utf8',
 	);
 	assert.match(

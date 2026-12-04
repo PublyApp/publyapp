@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Verifies that a pull request declares a real issue relationship, against the
 // live GitHub API.
@@ -247,6 +248,6 @@ const run = () => {
 	process.exit(1);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

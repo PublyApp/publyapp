@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 
 import { parse } from 'yaml';
 
+import { isDirectRun } from './is-direct-run.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 import {
 	hashReason,
@@ -54,8 +55,6 @@ const execFileAsync = promisify(execFile);
 // See docs/guides/local-ci-gate.md for the full rationale.
 
 const workflowsDirectory = '.github/workflows';
-
-const toPosixPath = (value: string) => value.split(path.sep).join('/');
 
 /**
  * Reads the ratchet floor from the merge-base of origin/develop and HEAD, so a
@@ -877,13 +876,7 @@ export const findCiDrift = async ({
 	return findings;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/check-ci-drift.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const findings = await findCiDrift({ rootDir: process.cwd() });
 
 	if (findings.length > 0) {

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Asserts that the given paths are byte-identical to HEAD after a regeneration
 // step, mirroring the drift assertions in .github/workflows/ci.yml.
@@ -55,6 +56,6 @@ const run = () => {
 	console.log(`No drift in: ${paths.join(', ')} [OK]`);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

@@ -9,6 +9,7 @@ import {
 } from './ci-lane-result.ts';
 import type { LaneResultMode } from './ci-lane-result.ts';
 import { NON_VITEST_COMMANDS } from './ci-non-vitest-manifest.ts';
+import { isDirectRun } from './is-direct-run.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 
 export const CLASSIFIER_LANES = [
@@ -1637,12 +1638,7 @@ export const readRecords = (directory: string, runId: number): ArtifactRead => {
 	return { records, filenames, observed_artifacts, failures };
 };
 
-const isDirectRun =
-	process.argv[1]
-		?.replaceAll('\\', '/')
-		.endsWith('packages/scripts-ts/src/check-ci-gate-aggregation.ts') ?? false;
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const directory = process.argv[2] ?? 'ci-results';
 	const runId = Number(process.env.GITHUB_RUN_ID ?? 0);
 	const read = readRecords(directory, runId);

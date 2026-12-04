@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Splits the API integration suite into shards for the central CI `api` lane
 // (#1947). Whole test classes are assigned by a stable hash of the class's
@@ -15,11 +17,6 @@ import { fileURLToPath } from 'node:url';
 // stdout. The shard job runs that filter and fails unless the executed total
 // equals the assigned count.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
 const LISTING_HEADER = 'The following Tests are available:';
 const CLASS_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/;
 const MODULE_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
@@ -28,7 +25,7 @@ const MODULE_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 export type Suite = Map<string, number>;
 
 /** Discovers the real suite: builds (if stale) and lists the API test project. */
-export const discoverSuite = (root: string = repoRoot): Suite => {
+export const discoverSuite = (root: string = repoRoot()): Suite => {
 	const result = spawnSync(
 		'dotnet',
 		[
@@ -195,7 +192,7 @@ export const planShard = (
 	return { classes, tests, filter };
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	const shard = Number(process.argv[2]);
 	const total = Number(process.argv[3]);
 	const modulesArg = process.argv[4];

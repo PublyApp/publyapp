@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import path from 'node:path';
 import process from 'node:process';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // GHCR cleanup decision logic for ci.yml's `e2e-cleanup` job ("Delete run
 // image versions" step).
@@ -714,17 +715,7 @@ export const runE2ECleanup = ({
 	return { messages, failed };
 };
 
-const toPosixPath = (value: string): string => {
-	return value.split(path.sep).join('/');
-};
-
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/ci-e2e-cleanup.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const owner = process.env.GITHUB_REPOSITORY_OWNER ?? '';
 	const outcome = runE2ECleanup({
 		owner,

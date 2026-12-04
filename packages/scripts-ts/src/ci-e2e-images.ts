@@ -2,8 +2,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, createWriteStream, mkdirSync } from 'node:fs';
 import process from 'node:process';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Builds the e2e compose stack's images and publishes them: push to GHCR on a
 // same-repo run, or save them as tarballs for the fork upload artifact.
@@ -154,6 +155,6 @@ const run = async () => {
 	}
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

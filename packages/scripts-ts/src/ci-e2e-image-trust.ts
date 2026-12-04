@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 
 import { IMAGE_SERVICES, imageReference } from './ci-e2e-images.ts';
+import { isDirectRun } from './is-direct-run.ts';
 
 export const TREE_TAG_PREFIX = 'tree-';
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
@@ -208,6 +209,6 @@ const main = (run: Run) => {
 	throw new Error('usage: ci-e2e-image-trust.ts <decide|pull>');
 };
 
-if (process.argv[1]?.endsWith('ci-e2e-image-trust.ts')) {
+if (isDirectRun(import.meta.url)) {
 	main(execRun);
 }

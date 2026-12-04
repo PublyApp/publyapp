@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { compareStrings, toPosixPath } from './path-utils.ts';
+
 // Shared scan core of the two GitHub-Actions supply-chain guards:
 //   - check-actions-pinned.ts  every `uses:` must carry an immutable ref,
 //   - check-actions-pins.ts    every pinned SHA must match its `# vX.Y.Z`.
@@ -75,20 +77,6 @@ export const parseUsesLine = (line: string): UsesLine | null => {
 };
 
 /**
- * Deterministic lexicographic ordering for reported file paths.
- */
-const comparePosixPath = (a: string, b: string): number => {
-	if (a === b) {
-		return 0;
-	}
-
-	if (a < b) {
-		return -1;
-	}
-	return 1;
-};
-
-/**
  * Walks `dir` recursively and yields every *.yml/*.yaml file path
  * (repo-relative POSIX, e.g. .github/actions/group/deploy/action.yml).
  */
@@ -113,13 +101,13 @@ const listYamlFiles = async (
 				continue;
 			}
 
-			files.push(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+			files.push(toPosixPath(path.relative(rootDir, fullPath)));
 		}
 	};
 
 	await walk(dir);
 
-	files.sort(comparePosixPath);
+	files.sort(compareStrings);
 
 	return files;
 };

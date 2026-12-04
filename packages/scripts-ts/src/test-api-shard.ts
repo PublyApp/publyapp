@@ -1,9 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { resolveApiModules } from './api-test-selection.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Runs one CI shard of the API integration suite (#1947) and proves it executed
 // exactly the tests it was assigned.
@@ -20,13 +21,8 @@ import { resolveApiModules } from './api-test-selection.ts';
 // back out and compared it. Same commands, same order, same output, same exit
 // codes — now checkable without a 20-minute dotnet run.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
 const testProject = 'Tests/PublyApp.Api.Tests.csproj';
-const apiDirectory = path.join(repoRoot, 'apps/api');
+const apiDirectory = path.join(repoRoot(), 'apps/api');
 
 export type ShardPlan = { assigned: number; filter: string };
 
@@ -112,7 +108,7 @@ const run = async () => {
 	const restore = spawnSync(
 		'dotnet',
 		['restore', path.join(apiDirectory, testProject)],
-		{ cwd: repoRoot, stdio: 'inherit' },
+		{ cwd: repoRoot(), stdio: 'inherit' },
 	);
 
 	if (restore.status !== 0) {
@@ -123,12 +119,12 @@ const run = async () => {
 	const plan = spawnSync(
 		process.execPath,
 		[
-			path.join(repoRoot, 'packages/scripts-ts/src/shard-api-tests.ts'),
+			path.join(repoRoot(), 'packages/scripts-ts/src/shard-api-tests.ts'),
 			String(shard),
 			String(total),
 			...(modules === undefined ? [] : [modules.join(',')]),
 		],
-		{ cwd: repoRoot, encoding: 'utf8' },
+		{ cwd: repoRoot(), encoding: 'utf8' },
 	);
 
 	if (plan.status !== 0) {
@@ -177,6 +173,6 @@ const run = async () => {
 	process.exit(code);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

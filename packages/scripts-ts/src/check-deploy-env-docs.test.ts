@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-import { afterEach, beforeEach, describe, test } from 'vitest';
+import { afterEach, beforeEach, test } from 'vitest';
 
 import {
 	collectRequiredVars,
@@ -14,6 +14,7 @@ import {
 	extractFrontSchemaRequirements,
 	findUndocumentedVars,
 } from './check-deploy-env-docs.ts';
+import { repoRoot as resolveRepoRoot } from './repo-root.ts';
 
 // ---------------------------------------------------------------------------
 // Test 1: PAIRED RED/GREEN PROOF — guard is RED against the BASE runbook
@@ -40,8 +41,7 @@ afterEach(() => {
 });
 
 test('PAIRED RED/GREEN: guard is RED against base runbook (PUBLIC_ORIGIN missing), GREEN after fix', () => {
-	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const realRunbookPath = path.join(
 		repoRoot,
 		'docs/deployment/first-deploy-runbook.md',
@@ -90,8 +90,7 @@ test('PAIRED RED/GREEN: guard is RED against base runbook (PUBLIC_ORIGIN missing
 // ---------------------------------------------------------------------------
 
 test('GetRequiredInt coverage: all 7 int vars are in the required set', () => {
-	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const requiredVars = collectRequiredVars(repoRoot);
 	const requiredNames = new Set(requiredVars.map((v) => v.name));
 
@@ -119,8 +118,7 @@ test('GetRequiredInt coverage: all 7 int vars are in the required set', () => {
 // ---------------------------------------------------------------------------
 
 test('PAIRED RED/GREEN: removing a GetRequiredInt var from the runbook turns the guard red, naming it', () => {
-	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const realRunbookPath = path.join(
 		repoRoot,
 		'docs/deployment/first-deploy-runbook.md',
@@ -152,8 +150,7 @@ test('PAIRED RED/GREEN: removing a GetRequiredInt var from the runbook turns the
 // ---------------------------------------------------------------------------
 
 test('PAIRED RED/GREEN: removing APP_ROLE from the runbook turns the guard red, naming it', () => {
-	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const realRunbookPath = path.join(
 		repoRoot,
 		'docs/deployment/first-deploy-runbook.md',
@@ -182,8 +179,7 @@ test('PAIRED RED/GREEN: removing APP_ROLE from the runbook turns the guard red, 
 // ---------------------------------------------------------------------------
 
 test('APP_ROLE is in the required set (GetOptionalAppRole form)', () => {
-	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const requiredVars = collectRequiredVars(repoRoot);
 	const requiredNames = new Set(requiredVars.map((v) => v.name));
 
@@ -689,7 +685,7 @@ test('UNREADABLE INPUT: malformed AppEnvironment.cs fails with named error', () 
 
 test('PAIRED RED/GREEN: guard is RED against the REAL base runbook (fixture at 490f6d03), GREEN after fix', () => {
 	const root = path.dirname(fileURLToPath(import.meta.url));
-	const repoRoot = path.resolve(root, '../../..');
+	const repoRoot = resolveRepoRoot();
 	const realRunbookPath = path.join(
 		repoRoot,
 		'docs/deployment/first-deploy-runbook.md',

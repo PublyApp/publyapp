@@ -1,7 +1,8 @@
 import { lstat, opendir, realpath, stat as statFn } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Guard: the repository must contain exactly one `.dockerignore`, at the
 // root (#1849, #1891, #1977, #2061).
@@ -435,6 +436,6 @@ const run = async () => {
 	);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

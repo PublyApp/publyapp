@@ -9,12 +9,13 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { createGitIgnoreChecker } from './git-check-ignore.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { compareStrings, toPosixPath } from './path-utils.ts';
+import { repoRoot } from './repo-root.ts';
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const repositoryDirectory = path.resolve(scriptDirectory, '../../..');
+const repositoryDirectory = repoRoot();
 const ignoredDirectories = new Set([
 	'.git',
 	'.output',
@@ -23,17 +24,6 @@ const ignoredDirectories = new Set([
 	'dist',
 	'node_modules',
 ]);
-// @ts-expect-error rung-0: add proper type in later rung
-const compareStrings = (left, right) => {
-	if (left < right) {
-		return -1;
-	}
-	if (left > right) {
-		return 1;
-	}
-	return 0;
-};
-
 // @ts-expect-error rung-0: add proper type in later rung
 const parseArguments = (argumentsList) => {
 	let rootDirectory = process.cwd();
@@ -202,14 +192,13 @@ const formatFiles = (rootDirectory, files) => {
 
 	return files.map(
 		// @ts-expect-error rung-0: add proper type in later rung
-		(file) =>
-			`  ${path.relative(rootDirectory, file).split(path.sep).join('/')}`,
+		(file) => `  ${toPosixPath(path.relative(rootDirectory, file))}`,
 	);
 };
 
 // @ts-expect-error rung-0: add proper type in later rung
 export const normalizeRelativePath = (relativePath) =>
-	relativePath.split('\\').join('/').split(path.sep).join('/');
+	toPosixPath(relativePath.split('\\').join('/'));
 
 // @ts-expect-error rung-0: add proper type in later rung
 const classifyFiles = (rootDirectory, files, projectRules) => {
@@ -497,11 +486,7 @@ const main = () => {
 	return 1;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		process.exitCode = main();
 	} catch (error) {

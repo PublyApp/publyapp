@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'vitest';
 
 import { findArtifactVersionIncompatibilities } from './artifact-version-compat.ts';
+import { repoRoot } from './repo-root.ts';
 
 // #1728 supply-chain guard: pairs upload-artifact steps to download-artifact
 // steps by artifact name and enforces version compatibility when archive: false
@@ -307,10 +308,7 @@ test("reads each step's own version comment when two steps pin the same repo@sha
 });
 
 test('repo workflows pass — central CI artifact producers and consumers are compatible', async () => {
-	const rootDir = path.resolve(
-		path.dirname(new URL(import.meta.url).pathname),
-		'../../..',
-	);
+	const rootDir = repoRoot();
 
 	const findings = await findArtifactVersionIncompatibilities({ rootDir });
 

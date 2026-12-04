@@ -3,18 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
 import { normalizeRelativePath } from './lint-front.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 const wrapperPath = path.join(
-	repoRoot,
+	repoRoot(),
 	'packages/scripts-ts/src/lint-front.ts',
 );
 
@@ -122,7 +118,7 @@ const createFixture = async () => {
 // @ts-expect-error rung-0: add proper type in later rung
 const runLint = (rootDir) => {
 	const result = spawnSync(process.execPath, [wrapperPath, '--root', rootDir], {
-		cwd: repoRoot,
+		cwd: repoRoot(),
 		encoding: 'utf8',
 	});
 
@@ -171,7 +167,10 @@ test(
 					.typeAware,
 				false,
 			);
-			const oxlintPath = path.join(repoRoot, 'node_modules/oxlint/bin/oxlint');
+			const oxlintPath = path.join(
+				repoRoot(),
+				'node_modules/oxlint/bin/oxlint',
+			);
 			const blindTypeScript = spawnSync(
 				process.execPath,
 				[

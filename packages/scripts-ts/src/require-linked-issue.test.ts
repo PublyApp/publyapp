@@ -3,11 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
+import { repoRoot } from './repo-root.ts';
 import {
 	CLOSING_REFERENCES_QUERY,
 	isClosingRelationship,
@@ -29,21 +29,16 @@ import {
 // unit-tested directly, so dropping `exit 0` or widening the waiver is caught
 // without depending on the shell text that no longer exists.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
 const workflowFile = '.github/workflows/ci.yml';
 const scriptPath = path.join(
-	repoRoot,
+	repoRoot(),
 	'packages/scripts-ts/src/require-linked-issue.ts',
 );
 
 /** Pins the wiring: the gate step must call this script and nothing else. */
 test('the gate step is one line calling the linked-issue script', () => {
 	const document = parse(
-		readFileSync(path.join(repoRoot, workflowFile), 'utf8'),
+		readFileSync(path.join(repoRoot(), workflowFile), 'utf8'),
 	);
 	const step = (document.jobs.gate.steps ?? []).find(
 		(s: { name?: string }) => s.name === 'Verify linked issue relationship',

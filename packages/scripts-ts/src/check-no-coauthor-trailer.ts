@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Rejects `Co-Authored-By:` trailers (owner rule, issue #2347).
 //
@@ -282,7 +283,7 @@ const run = (): void => {
 	runRange(options);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		run();
 	} catch (error) {

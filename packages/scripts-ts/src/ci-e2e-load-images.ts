@@ -3,8 +3,9 @@ import { createReadStream, readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Loads the fork run's e2e images from the tarballs the download-artifact step
 // unpacked.
@@ -52,6 +53,6 @@ const run = async () => {
 	}
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

@@ -3,7 +3,10 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Ratchet guard for issue #1679.
 //
@@ -45,10 +48,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // keeps the failure message truthful.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../../..');
 const baselinePath = path.join(here, 'no-floating-promises-baseline.json');
-const oxlintBin = path.join(repoRoot, 'node_modules/oxlint/bin/oxlint');
-const oxlintConfigPath = path.join(repoRoot, '.oxlintrc.json');
+const oxlintBin = path.join(repoRoot(), 'node_modules/oxlint/bin/oxlint');
+const oxlintConfigPath = path.join(repoRoot(), '.oxlintrc.json');
 
 // Fail CLOSED: if the oxlint binary is missing or cannot be executed,
 // we cannot verify the warning count — so we must refuse to pass rather
@@ -71,7 +73,7 @@ const runOxlint = () => {
 	const result = spawnSync(
 		process.execPath,
 		[oxlintBin, '--config', oxlintConfigPath, '--format', 'json'],
-		{ cwd: repoRoot, encoding: 'utf8' },
+		{ cwd: repoRoot(), encoding: 'utf8' },
 	);
 
 	if (result.error) {
@@ -380,6 +382,6 @@ export const run = async () => {
 	process.exit(1);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

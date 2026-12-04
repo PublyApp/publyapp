@@ -17,8 +17,9 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { findProjectClosureRoot } from './project-closure-root.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repo = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
+const repo = repoRoot();
 const configPath = join(repo, '.ai', 'project-closure-v1.json');
 const adapterPath = join(repo, '.ai', 'trello-publyapp-projection');
 const sharedToolRoot = findProjectClosureRoot();

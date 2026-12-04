@@ -2,7 +2,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import {
 	classifyPath,
@@ -10,10 +9,9 @@ import {
 	isSizeExempt,
 } from './check-quality-ratchet.ts';
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
-export const repoRoot = path.resolve(
-	fileURLToPath(new URL('../../..', import.meta.url)),
-);
 export const DEFAULT_BASE = 'origin/develop';
 export const DIFF_LIMITS = { maxFiles: 50, maxSizedLines: 600 } as const;
 export type Scope = 'all' | 'front' | 'api' | 'tooling';
@@ -128,7 +126,7 @@ const withFiles = (line: string, files: readonly string[]) => [
 ];
 const relTo = (root: string, files: readonly string[]) =>
 	files.map((file) => path.posix.relative(root, file));
-const git = (args: string[], cwd = repoRoot): string =>
+const git = (args: string[], cwd = repoRoot()): string =>
 	execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
 
 const check = (
@@ -427,7 +425,7 @@ export const buildPlan = (input: PlanInput): Plan => {
 	};
 };
 
-const countLines = (file: string, cwd = repoRoot): number => {
+const countLines = (file: string, cwd = repoRoot()): number => {
 	try {
 		const text = fs.readFileSync(path.resolve(cwd, file), 'utf8');
 		return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0;
@@ -436,7 +434,7 @@ const countLines = (file: string, cwd = repoRoot): number => {
 	}
 };
 
-export const collectChanged = (base: string, cwd = repoRoot): PlanInput => {
+export const collectChanged = (base: string, cwd = repoRoot()): PlanInput => {
 	const mergeBase = git(['merge-base', 'HEAD', base], cwd).trim();
 	const rows = git(
 		['diff', '--name-status', '-M', '--diff-filter=ACMRD', mergeBase],
@@ -475,7 +473,7 @@ const importerPattern = (file: string) =>
 export const defaultDeps: PlanDeps = {
 	listDir: (dir) => {
 		try {
-			return fs.readdirSync(path.resolve(repoRoot, dir));
+			return fs.readdirSync(path.resolve(repoRoot(), dir));
 		} catch {
 			return [];
 		}
@@ -519,7 +517,7 @@ const describePlan = (plan: Plan, base: string, explain: boolean): void => {
 const runCheck = (entry: Check): boolean => {
 	console.log(`\nverify: ${entry.short} — $ ${entry.command.join(' ')}`);
 	const status = spawnSync(entry.command[0], entry.command.slice(1), {
-		cwd: repoRoot,
+		cwd: repoRoot(),
 		env: { ...process.env, ...entry.env },
 		stdio: 'inherit',
 	}).status;
@@ -569,11 +567,7 @@ export const main = (args: readonly string[]): number => {
 	return 0;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		process.exit(main(process.argv.slice(2)));
 	} catch (error) {

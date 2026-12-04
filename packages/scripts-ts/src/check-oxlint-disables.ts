@@ -1,7 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
+import { toPosixPath } from './path-utils.ts';
 
 // Guardrail for source-owned lint suppressions.
 //
@@ -70,9 +72,6 @@ const disableToken = 'oxlint' + '-disable';
 const disablePattern = new RegExp(
 	`${disableToken}(?:-next-line|-line)?\\s+(.+?)\\s+--\\s+(.+)`,
 );
-
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
 
 // @ts-expect-error rung-0: add proper type in later rung
 const getRelativePath = (filePath, rootDir) =>
@@ -367,6 +366,6 @@ const run = async () => {
 	);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

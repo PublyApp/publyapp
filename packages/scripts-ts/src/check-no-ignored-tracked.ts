@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Guard: no tracked file may match a .gitignore rule.
 //
@@ -97,6 +97,6 @@ const run = () => {
 	);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

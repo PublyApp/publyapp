@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -9,21 +9,18 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
+
+import { repoRoot } from './repo-root.ts';
 
 // Proves the central classifier's exact base-pinned ABI fails closed when the
 // base implementation still exposes the former no-argument CLI. The test
 // extracts the real inline classifier step from ci.yml and executes it with
 // the classifier source from origin/develop rather than a hand-written copy.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-const centralWorkflowFile = path.join(repoRoot, '.github/workflows/ci.yml');
+const centralWorkflowFile = path.join(repoRoot(), '.github/workflows/ci.yml');
 
 // The central workflow is allowed to execute a classifier ABI that is newer
 // than the exact base commit. This extracts the actual central step so the
@@ -60,32 +57,47 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 	);
 
 	try {
-		const baseClassifier = execFileSync(
-			'git',
-			['show', 'origin/develop:packages/scripts-ts/src/ci-changed-paths.ts'],
-			{ cwd: repoRoot, encoding: 'utf8' },
-		);
-		const basePath = path.join(
-			cwd,
-			'base-ref/packages/scripts-ts/src/ci-changed-paths.ts',
-		);
-		mkdirSync(path.dirname(basePath), { recursive: true });
-		writeFileSync(basePath, baseClassifier);
+		// Mirrors the sparse base checkout in ci.yml::classify: the classifier
+		// and its one local import, each only when the base commit has it.
+		for (const relativePath of [
+			'packages/scripts-ts/src/ci-changed-paths.ts',
+			'packages/scripts-ts/src/is-direct-run.ts',
+		]) {
+			const baseFile = spawnSync(
+				'git',
+				['show', `origin/develop:${relativePath}`],
+				{ cwd: repoRoot(), encoding: 'utf8' },
+			);
+			// Only is-direct-run.ts may be absent (a base older than it); any
+			// other git failure must fail the test, not fake a fail-closed run.
+			if (baseFile.status !== 0) {
+				assert.ok(
+					relativePath.endsWith('is-direct-run.ts') &&
+						/does not exist|exists on disk, but not in/.test(baseFile.stderr),
+					`git show origin/develop:${relativePath} failed: ${baseFile.stderr}`,
+				);
+				continue;
+			}
+			const basePath = path.join(cwd, 'base-ref', relativePath);
+			mkdirSync(path.dirname(basePath), { recursive: true });
+			writeFileSync(basePath, baseFile.stdout);
+		}
 
 		// #2306: the step is one line calling this script, so the fixture tree
 		// needs the real script at the same relative path.
-		const wrapperPath = path.join(
-			cwd,
+		// The wrapper and its local import (is-direct-run.ts) are copied as in
+		// the real checkout.
+		for (const relativePath of [
 			'packages/scripts-ts/src/ci-classify.ts',
-		);
-		mkdirSync(path.dirname(wrapperPath), { recursive: true });
-		writeFileSync(
-			wrapperPath,
-			readFileSync(
-				path.join(repoRoot, 'packages/scripts-ts/src/ci-classify.ts'),
-				'utf8',
-			),
-		);
+			'packages/scripts-ts/src/is-direct-run.ts',
+		]) {
+			const targetPath = path.join(cwd, relativePath);
+			mkdirSync(path.dirname(targetPath), { recursive: true });
+			writeFileSync(
+				targetPath,
+				readFileSync(path.join(repoRoot(), relativePath), 'utf8'),
+			);
+		}
 
 		const { stdout, output } = runInline(script, cwd, {
 			GITHUB_EVENT_NAME: 'push',

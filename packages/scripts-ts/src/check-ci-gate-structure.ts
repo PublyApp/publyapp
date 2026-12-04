@@ -11,7 +11,9 @@ import {
 	EXPECTED_VERIFICATION_JOB_KEYS,
 	FRONT_REPORT_JOB_ID,
 } from './check-ci-gate-aggregation.ts';
+import { isDirectRun } from './is-direct-run.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
+import { toPosixPath } from './path-utils.ts';
 
 // Structural guard for workflow contracts that are not covered by the
 // central workflow's byte-level CI drift hash. The central workflow has its
@@ -139,9 +141,6 @@ const matrixJobNameExpression = ({ key, expected, file }) =>
 
 /** No predecessor workflow contracts remain after the central CI cutover. */
 export const GATE_WORKFLOWS = [] as const;
-
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
 
 /** Normalizes a job's `needs` (string | string[] | undefined) to an array. */
 // @ts-expect-error rung-0: add proper type in later rung
@@ -2755,13 +2754,7 @@ export const findCentralCiStructureProblems = async ({
 	return findings;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/check-ci-gate-structure.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const findings = [
 		...(await findCentralCiStructureProblems({ rootDir: process.cwd() })),
 		...(await findCiGateStructureProblems({ rootDir: process.cwd() })),

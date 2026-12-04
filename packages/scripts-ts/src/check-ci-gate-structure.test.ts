@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
@@ -11,6 +10,7 @@ import {
 	findCentralCiStructureProblems,
 	findRequiredContextCollisionProblems,
 } from './check-ci-gate-structure.ts';
+import { repoRoot } from './repo-root.ts';
 
 // These tests are the standing proof that the #1017 aggregate-gate job graph
 // — the `needs`/`if`/`permissions`/`outputs`/`id`/`name`/trigger wiring that
@@ -19,11 +19,6 @@ import {
 // failure mode either review round called out gets exercised against a
 // throwaway fixture, so this guard cannot rot into one that always returns
 // green.
-
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 
 /** A minimal but real, correctly-shaped fixture workflow, as YAML text. */
 const goodWorkflow = `
@@ -1216,7 +1211,7 @@ ${jobName === undefined ? '' : `    name: ${jobName}\n`}    runs-on: ubuntu-late
 
 test('ROUND 6: the real repository has exactly one producer of each reserved check name', async () => {
 	assert.deepEqual(
-		await findRequiredContextCollisionProblems({ rootDir: repoRoot }),
+		await findRequiredContextCollisionProblems({ rootDir: repoRoot() }),
 		[],
 	);
 });
