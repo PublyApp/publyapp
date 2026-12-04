@@ -223,16 +223,7 @@ const createScopingFixtures = () => {
 	};
 };
 
-// Same code-unit order as the default `.sort()` used for the expected side.
-const compareCodeUnits = (left: string, right: string): number => {
-	if (left === right) {
-		return 0;
-	}
-	return left < right ? -1 : 1;
-};
-
-const uniqueSorted = (values: readonly string[]) =>
-	Array.from(new Set(values)).sort(compareCodeUnits);
+const uniqueSorted = (values) => Array.from(new Set(values)).sort();
 
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {
