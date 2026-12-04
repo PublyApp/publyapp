@@ -7,6 +7,7 @@ namespace PublyApp.Api.Lib.Validation;
 
 /// Template Method: one required-GUID-array rule, the JSON property varies per body.
 public abstract class BulkGuidIdsValidator<TBody> : AbstractValidator<TBody> {
+	/// Keep in sync with BULK_ACTION_MAX_COUNT in packages/shared-ts/src/lib/constants.ts.
 	internal const int MaxCount = 100;
 
 	protected BulkGuidIdsValidator(
