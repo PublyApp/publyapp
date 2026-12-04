@@ -71,18 +71,19 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 
 		// #2306: the step is one line calling this script, so the fixture tree
 		// needs the real script at the same relative path.
-		const wrapperPath = path.join(
-			cwd,
+		// The wrapper and its local import (is-direct-run.ts) are copied as in
+		// the real checkout.
+		for (const relativePath of [
 			'packages/scripts-ts/src/ci-classify.ts',
-		);
-		mkdirSync(path.dirname(wrapperPath), { recursive: true });
-		writeFileSync(
-			wrapperPath,
-			readFileSync(
-				path.join(repoRoot(), 'packages/scripts-ts/src/ci-classify.ts'),
-				'utf8',
-			),
-		);
+			'packages/scripts-ts/src/is-direct-run.ts',
+		]) {
+			const targetPath = path.join(cwd, relativePath);
+			mkdirSync(path.dirname(targetPath), { recursive: true });
+			writeFileSync(
+				targetPath,
+				readFileSync(path.join(repoRoot(), relativePath), 'utf8'),
+			);
+		}
 
 		const { stdout, output } = runInline(script, cwd, {
 			GITHUB_EVENT_NAME: 'push',
