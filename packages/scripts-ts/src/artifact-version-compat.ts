@@ -18,6 +18,7 @@ import path from 'node:path';
 
 import { parse } from 'yaml';
 
+import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
 
 const workflowsDirectory = '.github/workflows';
@@ -350,15 +351,7 @@ export const findArtifactVersionIncompatibilities = async ({
 	return findings;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	path
-		.resolve(process.argv[1])
-		.split(path.sep)
-		.join('/')
-		.endsWith('packages/scripts-ts/src/artifact-version-compat.ts');
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const findings = await findArtifactVersionIncompatibilities({
 		rootDir: process.cwd(),
 	});

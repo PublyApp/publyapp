@@ -3,6 +3,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
+import { toPosixPath } from './path-utils.ts';
+
 // Guardrail for source-owned lint suppressions.
 //
 // This script is intentionally stricter than oxlint itself: oxlint only needs a
@@ -70,9 +72,6 @@ const disableToken = 'oxlint' + '-disable';
 const disablePattern = new RegExp(
 	`${disableToken}(?:-next-line|-line)?\\s+(.+?)\\s+--\\s+(.+)`,
 );
-
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
 
 // @ts-expect-error rung-0: add proper type in later rung
 const getRelativePath = (filePath, rootDir) =>

@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 
+import { isDirectRun } from './is-direct-run.ts';
+
 export type PrSnapshotInput = {
 	pr_number: number;
 	head_sha: string;
@@ -469,12 +471,7 @@ export const assertRunUnchanged = (
 	}
 };
 
-const isDirectRun =
-	process.argv[1]
-		?.replaceAll('\\', '/')
-		.endsWith('packages/scripts-ts/src/ci-pr-snapshot.ts') ?? false;
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const repo = process.env.GH_REPO ?? process.env.GITHUB_REPOSITORY;
 	const prNumber =
 		process.env.PR_NUMBER ?? process.env.GITHUB_EVENT_PULL_REQUEST_NUMBER;

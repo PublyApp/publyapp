@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
@@ -13,15 +12,11 @@ import {
 	findDuplicateKeys,
 	hashReason,
 } from './check-ci-drift.ts';
+import { repoRoot } from './repo-root.ts';
 
 // These tests are the standing proof that the drift guard actually fires.
 // Every failure mode it claims to catch gets exercised against a throwaway
 // repo, so the guard cannot rot into a check that always returns green.
-
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 
 const workflow = (steps: string) =>
 	`name: fixture\non:\n  pull_request:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n${steps}`;
@@ -432,7 +427,7 @@ test('fails closed when two steps in a job share an identity', async () => {
 });
 
 test("the repo's own workflows are fully reconciled with the local gate", async () => {
-	assert.deepEqual(await findCiDrift({ rootDir: repoRoot }), []);
+	assert.deepEqual(await findCiDrift({ rootDir: repoRoot() }), []);
 });
 
 // The CODEOWNERS contract must stay wired into `just ci-drift` and the
@@ -449,7 +444,7 @@ const codeownersInvocation =
 	'pnpm --filter scripts-ts exec vitest run src/codeowners-contract.test.ts';
 
 const ciDriftRecipe = readFileSync(
-	path.join(repoRoot, 'justfile'),
+	path.join(repoRoot(), 'justfile'),
 	'utf8',
 ).match(/^ci-drift:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m)?.[1];
 
@@ -458,7 +453,7 @@ const ciDriftRecipe = readFileSync(
 // lane these wiring checks read.
 const centralVerificationRunBlock = (
 	parse(
-		readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8'),
+		readFileSync(path.join(repoRoot(), '.github/workflows/ci.yml'), 'utf8'),
 	) as {
 		jobs?: Record<string, { steps?: Array<{ name?: string; run?: string }> }>;
 	}
@@ -933,7 +928,7 @@ test('reason guard #1736: ref format includes reason text for diff visibility', 
 	// that regeneration is visible in the diff. This test reads the REAL ref
 	// file and asserts the format.
 	const refRaw = readFileSync(
-		path.join(repoRoot, 'packages/scripts-ts/src/reason-guard-ref.json'),
+		path.join(repoRoot(), 'packages/scripts-ts/src/reason-guard-ref.json'),
 		'utf-8',
 	);
 	const ref = JSON.parse(refRaw) as {
@@ -1487,7 +1482,7 @@ test('duplicate key guard: the repo manifest has no duplicate keys', () => {
 	// reintroduces a duplicate key (as happened in cd74695f4), this test turns
 	// red before CI ever runs.
 	const raw = readFileSync(
-		path.join(repoRoot, 'packages/scripts-ts/src/ci-gate-manifest.json'),
+		path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
 		'utf8',
 	);
 

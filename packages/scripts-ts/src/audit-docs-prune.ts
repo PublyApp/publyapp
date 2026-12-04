@@ -3,6 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { toPosixPath } from './path-utils.ts';
+
 // One-shot inventory generator for #1357 (docs/ prune).
 //
 // WHAT THIS PROVES
@@ -171,8 +173,6 @@ const KEEPS = {
 	'docs/README.md': { action: 'keep' },
 } satisfies Record<string, Decision>;
 
-const toPosix = (value: string): string => value.split(path.sep).join('/');
-
 const runGit = (args: string[]): string => {
 	const result = spawnSync('git', args, { cwd: rootDir, encoding: 'utf8' });
 	if (result.status !== 0) {
@@ -317,7 +317,10 @@ export const resolveRelativeLinkTargets = (
 			return;
 		}
 		const joined = path.posix.normalize(
-			path.posix.join(path.posix.dirname(toPosix(surfacePath)), withoutAnchor),
+			path.posix.join(
+				path.posix.dirname(toPosixPath(surfacePath)),
+				withoutAnchor,
+			),
 		);
 		targets.add(joined);
 	};

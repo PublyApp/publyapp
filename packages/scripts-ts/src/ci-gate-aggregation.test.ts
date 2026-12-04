@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
@@ -12,18 +11,14 @@ import {
 	validateCiLaneResult,
 } from './check-ci-gate-aggregation.ts';
 import { createCiLaneResult } from './ci-lane-result.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Proves the central gate's artifact aggregation fails closed: all 23 expected
 // lane artifacts must exist, carry the exact run identity and step set, match
 // classifier relevance, and report successful required work. It also checks
 // that ci.yml invokes this aggregator from the sole final-gate topology.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
-const workflowsDirectory = path.join(repoRoot, '.github/workflows');
+const workflowsDirectory = path.join(repoRoot(), '.github/workflows');
 
 test('requires the exact 27 upstream artifact keys', () => {
 	assert.equal(EXPECTED_UPSTREAM_JOB_KEYS.length, 27);

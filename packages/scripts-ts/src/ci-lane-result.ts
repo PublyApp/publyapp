@@ -2,6 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 
+import { isDirectRun } from './is-direct-run.ts';
+
 export type LaneResultMode = 'relevant' | 'not_applicable';
 
 export type LaneResultOptions = {
@@ -337,12 +339,7 @@ const parseExplicitMode = (value: string | undefined): LaneResultMode => {
 	throw new Error('explicit lane mode must be relevant or not_applicable');
 };
 
-const isDirectRun =
-	process.argv[1]
-		?.replaceAll('\\', '/')
-		.endsWith('packages/scripts-ts/src/ci-lane-result.ts') ?? false;
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const jobKey = process.env.CI_JOB_KEY;
 	const laneSpecs = JSON.parse(process.env.CI_LANE_SPECS ?? '{}') as Record<
 		string,

@@ -6,6 +6,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { repoRoot } from './repo-root.ts';
+
 export const ZONES = [
 	'api',
 	'front',
@@ -79,7 +81,6 @@ export interface CoderotSnapshot {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../../..');
 const baselinePath = path.join(here, 'quality-baseline.json');
 /**
  * The measurement tool is pinned by version AND by one SHA-256 over every file of the installed package (sorted
@@ -742,7 +743,7 @@ export const checkPrSize = (
 	];
 };
 
-const run = (cmd: string, args: string[], cwd = repoRoot): string => {
+const run = (cmd: string, args: string[], cwd = repoRoot()): string => {
 	const r = spawnSync(cmd, args, {
 		cwd,
 		encoding: 'utf8',
@@ -773,7 +774,7 @@ const readSnapshot = (): CoderotSnapshot => {
 	assertCoderotIntegrity();
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
 	try {
-		return analyze(repoRoot, 'HEAD', out);
+		return analyze(repoRoot(), 'HEAD', out);
 	} finally {
 		fs.rmSync(out, { recursive: true, force: true });
 	}
@@ -783,7 +784,10 @@ const readSnapshot = (): CoderotSnapshot => {
  * Measures another commit with the same pinned tool, in a throwaway worktree: about 5 s, nothing leaves the
  * machine. Only called when a touched function sits above the cap; every other case needs no base value.
  */
-export const measureCommit = (rev: string, cwd = repoRoot): CoderotSnapshot => {
+export const measureCommit = (
+	rev: string,
+	cwd = repoRoot(),
+): CoderotSnapshot => {
 	assertCoderotIntegrity();
 	let worktree: string | undefined;
 	let out: string | undefined;
@@ -835,7 +839,7 @@ export const baseRef = (event: EventPayload): string =>
  * A pull_request checkout of refs/pull/N/merge is a synthetic merge: HEAD^1 is the target tip and HEAD^2 the PR head.
  * A PR head that is itself a merge commit also has two parents, so HEAD^1 is only trusted when HEAD^2 is the event head.
  */
-const mergeParent = (event: EventPayload, cwd = repoRoot): string | null => {
+const mergeParent = (event: EventPayload, cwd = repoRoot()): string | null => {
 	const head = event.pull_request?.head?.sha;
 	if (!event.pull_request?.base?.sha || !head) {
 		return null;
@@ -847,7 +851,7 @@ const mergeParent = (event: EventPayload, cwd = repoRoot): string | null => {
 };
 
 /** Diff base: the commit the checkout was actually built on (QUALITY_BASE overrides both this and the baseline tip). */
-export const resolveBase = (event: EventPayload, cwd = repoRoot): string => {
+export const resolveBase = (event: EventPayload, cwd = repoRoot()): string => {
 	if (process.env.QUALITY_BASE) {
 		return process.env.QUALITY_BASE;
 	}
@@ -874,7 +878,7 @@ const baselineRel = 'packages/scripts-ts/src/quality-baseline.json';
 /** Only a clean "path not in tree" means bootstrap; an unreadable base, tree or blob throws. */
 export const readBaselineAt = (
 	base: string,
-	cwd = repoRoot,
+	cwd = repoRoot(),
 ): Baseline | null => {
 	const git = (args: string[]) => {
 		const r = spawnSync('git', args, { cwd, encoding: 'utf8' });

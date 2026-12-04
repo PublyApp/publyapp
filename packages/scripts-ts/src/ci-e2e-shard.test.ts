@@ -23,6 +23,7 @@ import {
 	flattenTests,
 	partition,
 } from './ci-e2e-shard.ts';
+import { repoRoot } from './repo-root.ts';
 
 const report = {
 	suites: [
@@ -181,7 +182,6 @@ const shardScript = path.join(
 	path.dirname(fileURLToPath(import.meta.url)),
 	'ci-e2e-shard.ts',
 );
-const repoRoot = path.resolve(path.dirname(shardScript), '../../..');
 
 const fakePnpm = `const fs = require('node:fs');
 const path = require('node:path');
@@ -405,7 +405,7 @@ test('the merge_queue step sequence uploads the plan under the name the shards d
 	const store = path.join(sandbox.root, 'artifact-store');
 	try {
 		const workflow = parseYaml(
-			readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8'),
+			readFileSync(path.join(repoRoot(), '.github/workflows/ci.yml'), 'utf8'),
 		) as {
 			jobs: Record<
 				string,

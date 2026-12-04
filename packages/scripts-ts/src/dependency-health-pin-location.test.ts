@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
+
+import { repoRoot } from './repo-root.ts';
 
 // Contract test for docs/guides/dependency-health.md (#1334): the runbook's
 // "#880 moderate advisories" section claims WHERE the patched
@@ -34,8 +37,10 @@ const clientTsManifestPath = new URL(
 const fetchLibrary = '@microsoft/kiota-http-fetchlibrary';
 const pinnedVersion = '1.0.0-preview.111';
 
-const readJson = async (url: URL): Promise<Record<string, unknown>> =>
-	JSON.parse(await readFile(url, 'utf8'));
+const readJson = async (
+	location: string | URL,
+): Promise<Record<string, unknown>> =>
+	JSON.parse(await readFile(location, 'utf8'));
 
 // Markdown wraps sentences across lines, so every phrase assertion below runs
 // against the doc with runs of whitespace collapsed to single spaces.
@@ -181,7 +186,6 @@ test('dependency-health.md attributes the fetch-library pin to apps/front/packag
 // Recorded red/green proof: on origin/develop (8bef72c82) this test is RED
 // (react, react-dom, @types/react, tailwindcss shared outside a catalog);
 // after the migration it is GREEN.
-const repoRoot = new URL('../../../', import.meta.url);
 const dependencyGroups = [
 	'dependencies',
 	'devDependencies',
@@ -190,10 +194,10 @@ const dependencyGroups = [
 ];
 
 const loadManifests = async (): Promise<Record<string, unknown>[]> => {
-	const paths = [new URL('package.json', repoRoot)];
+	const paths = [path.join(repoRoot(), 'package.json')];
 	for (const dir of ['apps', 'packages']) {
-		for (const entry of await readdir(new URL(`${dir}/`, repoRoot))) {
-			paths.push(new URL(`${dir}/${entry}/package.json`, repoRoot));
+		for (const entry of await readdir(path.join(repoRoot(), dir))) {
+			paths.push(path.join(repoRoot(), dir, entry, 'package.json'));
 		}
 	}
 	const manifests: Record<string, unknown>[] = [];
@@ -238,7 +242,7 @@ const overriddenProblems = (
 test('every dependency shared by 2+ manifests is catalogued; shared overridden ones are exact pins outside any catalog', async () => {
 	const manifests = await loadManifests();
 	const workspace = parse(
-		await readFile(new URL('pnpm-workspace.yaml', repoRoot), 'utf8'),
+		await readFile(path.join(repoRoot(), 'pnpm-workspace.yaml'), 'utf8'),
 	) as {
 		catalog?: Record<string, string>;
 		catalogs?: Record<string, Record<string, string>>;

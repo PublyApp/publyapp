@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import path from 'node:path';
 import process from 'node:process';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 export const CI_CLASSIFIER_ABI_VERSION = 2;
 
@@ -213,16 +214,7 @@ export const parseChangedFilesTotal = (raw) => {
 	return undefined;
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
-
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/ci-changed-paths.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const args = process.argv.slice(2);
 	const laneMode = args[0] === '--lanes';
 	const pattern = laneMode ? undefined : args[0];

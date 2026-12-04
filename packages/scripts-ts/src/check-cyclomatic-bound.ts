@@ -3,6 +3,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
+import { repoRoot } from './repo-root.ts';
+
 // Cyclomatic complexity bound guard.
 //
 // This guard verifies that complexity ceilings declared in .oxlintrc.json match
@@ -19,10 +21,6 @@ import { pathToFileURL } from 'node:url';
  * The repository root, resolved relative to this file's location.
  * Used to default the .oxlintrc.json and cyclomatic-bound-ref.json paths.
  */
-const repoRoot = path.resolve(
-	path.dirname(new URL(import.meta.url).pathname),
-	'../../..',
-);
 
 // @ts-expect-error rung-0: add proper type in later rung
 const readJsonFile = (filePath) => {
@@ -84,8 +82,11 @@ const buildActualPatternMaxMap = (config) => {
 export const verifyComplexityBounds = (oxlintrcPath, referencePath_) => {
 	const refPath =
 		referencePath_ ??
-		path.resolve(repoRoot, 'packages/scripts-ts/src/cyclomatic-bound-ref.json');
-	const oxlintPath = oxlintrcPath ?? path.resolve(repoRoot, '.oxlintrc.json');
+		path.resolve(
+			repoRoot(),
+			'packages/scripts-ts/src/cyclomatic-bound-ref.json',
+		);
+	const oxlintPath = oxlintrcPath ?? path.resolve(repoRoot(), '.oxlintrc.json');
 
 	let config;
 	try {

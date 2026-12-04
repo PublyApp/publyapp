@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+
+import { compareStrings } from './path-utils.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Guard for the central CI API lane's path coverage (PR #1975 round 2,
 // reachability fix #2005, centralized by #2113).
@@ -54,15 +57,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // `pnpm install`, satisfying the unconditioned-job cheapness bar the repository
 // sets for no-* guards.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'..',
-	'..',
-	'..',
-);
-
 const read = (relativePath) =>
-	readFileSync(path.join(repoRoot, relativePath), 'utf8');
+	readFileSync(path.join(repoRoot(), relativePath), 'utf8');
 
 const readFromRoot = (rootDir: string, relativePath: string): string =>
 	readFileSync(path.join(rootDir, relativePath), 'utf8');
@@ -420,7 +416,7 @@ export const extractClassifierCommand = (fileText: string) => {
  */
 export const readApiTestsGateSurfaces = (
 	fileText = read('.github/workflows/ci.yml'),
-	rootDir = repoRoot,
+	rootDir = repoRoot(),
 ) => {
 	const { command: classifierCommand, pattern: classifierPattern } =
 		extractClassifierCommand(fileText);
@@ -479,7 +475,7 @@ export const readApiTestsGateSurfaces = (
 };
 
 /** Recursively lists files under a repo-relative dir that match a suffix. */
-const walkFiles = (dir, suffix, acc = [], rootDir = repoRoot) => {
+const walkFiles = (dir, suffix, acc = [], rootDir = repoRoot()) => {
 	const entries = readdirSync(path.join(rootDir, dir), {
 		withFileTypes: true,
 	});
@@ -495,7 +491,9 @@ const walkFiles = (dir, suffix, acc = [], rootDir = repoRoot) => {
 };
 
 /** Project dirs referenced by real API-test specs via build/run argv forms. */
-export const findSpecReferencedProjectDirs = (rootDir = repoRoot): string[] => {
+export const findSpecReferencedProjectDirs = (
+	rootDir = repoRoot(),
+): string[] => {
 	const specFiles = walkFiles('apps/api', '.Spec.cs', [], rootDir);
 	if (specFiles.length === 0) {
 		throw new Error(
@@ -528,7 +526,7 @@ export const findSpecReferencedProjectDirs = (rootDir = repoRoot): string[] => {
 };
 
 /** csproj-owning dirs from the real PublyApp.slnx. */
-export const readSlnxProjectDirs = (rootDir = repoRoot): string[] => {
+export const readSlnxProjectDirs = (rootDir = repoRoot()): string[] => {
 	const slnx = readFromRoot(rootDir, 'PublyApp.slnx');
 	const projectPaths = [
 		...slnx.matchAll(/<Project\s+Path="([^"]+\.csproj)"/g),
@@ -546,16 +544,6 @@ export const readSlnxProjectDirs = (rootDir = repoRoot): string[] => {
 		.sort(compareStrings);
 };
 
-const compareStrings = (a: string, b: string): number => {
-	if (a < b) {
-		return -1;
-	}
-	if (a > b) {
-		return 1;
-	}
-	return 0;
-};
-
 /**
  * The coverage findings against the REAL tree, as human-readable problem
  * strings. Empty when green, non-empty when a project the barrier compiles has
@@ -563,7 +551,7 @@ const compareStrings = (a: string, b: string): number => {
  * than returning partial findings, so a violation of the fail-loud contract
  * surfaces as an exception, not a false green.
  */
-export const findPathCoverageProblems = (rootDir = repoRoot): string[] => {
+export const findPathCoverageProblems = (rootDir = repoRoot()): string[] => {
 	const problems = [];
 
 	// 1. Spec-referenced projects must be covered by the central API lane.

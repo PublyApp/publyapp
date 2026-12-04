@@ -120,10 +120,15 @@ const widgetMoveEntry = (topic: string | null): string =>
 		: `\t'${WIDGET_SOURCE}': { action: 'move', type: 'spec', topic: '${topic}' },\n`;
 
 const plantGenerator = (root: string, content: string) => {
+	const sourceDirectory = path.dirname(scriptPath);
 	mkdirSync(path.join(root, 'packages/scripts-ts/src'), { recursive: true });
 	writeFileSync(
 		path.join(root, 'packages/scripts-ts/src/audit-docs-prune.ts'),
 		content,
+	);
+	writeFileSync(
+		path.join(root, 'packages/scripts-ts/src/path-utils.ts'),
+		readFileSync(path.join(sourceDirectory, 'path-utils.ts'), 'utf8'),
 	);
 };
 

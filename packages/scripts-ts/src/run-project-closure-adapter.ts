@@ -1,13 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
 
 import { findProjectClosureRoot } from './project-closure-root.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repoRoot = join(
-	dirname(new URL(import.meta.url).pathname),
-	'../..',
-	'..',
-);
 const sharedToolRoot = findProjectClosureRoot();
 const environment = { ...process.env };
 
@@ -31,7 +26,7 @@ const result = spawnSync(
 		'run',
 		'src/project-closure-adapter.test.ts',
 	],
-	{ cwd: repoRoot, env: environment, stdio: 'inherit' },
+	{ cwd: repoRoot(), env: environment, stdio: 'inherit' },
 );
 
 if (result.error !== undefined) {

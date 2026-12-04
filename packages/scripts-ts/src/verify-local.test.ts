@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'vitest';
 
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { repoRoot } from './repo-root.ts';
 import {
 	DIFF_LIMITS,
 	FULL_TRIGGERS,
@@ -14,7 +15,6 @@ import {
 	collectChanged,
 	defaultDeps,
 	isFrontTest,
-	repoRoot,
 	selectTests,
 } from './verify-local.ts';
 
@@ -230,10 +230,10 @@ test('an API JSON change is handed to oxfmt, as CI does', () => {
 
 test('the local non-vitest lane runs under the same guard bound as CI', () => {
 	const pkg = JSON.parse(
-		fs.readFileSync(path.join(repoRoot, 'apps/front/package.json'), 'utf8'),
+		fs.readFileSync(path.join(repoRoot(), 'apps/front/package.json'), 'utf8'),
 	) as { scripts: Record<string, string> };
 	const ci = fs.readFileSync(
-		path.join(repoRoot, '.github/workflows/ci.yml'),
+		path.join(repoRoot(), '.github/workflows/ci.yml'),
 		'utf8',
 	);
 	const step = ci.slice(ci.indexOf('Test front (non-vitest report-all)'));
@@ -656,6 +656,6 @@ test.skipIf(process.env.VERIFY_SELF_TEST !== '1')(
 	'red/green self-test replays every selector lane',
 	{ timeout: 40 * 60_000 },
 	() => {
-		assert.ok(runSelfTest(repoRoot));
+		assert.ok(runSelfTest(repoRoot()));
 	},
 );

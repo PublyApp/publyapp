@@ -9,21 +9,18 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
+
+import { repoRoot } from './repo-root.ts';
 
 // Proves the central classifier's exact base-pinned ABI fails closed when the
 // base implementation still exposes the former no-argument CLI. The test
 // extracts the real inline classifier step from ci.yml and executes it with
 // the classifier source from origin/develop rather than a hand-written copy.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-const centralWorkflowFile = path.join(repoRoot, '.github/workflows/ci.yml');
+const centralWorkflowFile = path.join(repoRoot(), '.github/workflows/ci.yml');
 
 // The central workflow is allowed to execute a classifier ABI that is newer
 // than the exact base commit. This extracts the actual central step so the
@@ -63,7 +60,7 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 		const baseClassifier = execFileSync(
 			'git',
 			['show', 'origin/develop:packages/scripts-ts/src/ci-changed-paths.ts'],
-			{ cwd: repoRoot, encoding: 'utf8' },
+			{ cwd: repoRoot(), encoding: 'utf8' },
 		);
 		const basePath = path.join(
 			cwd,
@@ -82,7 +79,7 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 		writeFileSync(
 			wrapperPath,
 			readFileSync(
-				path.join(repoRoot, 'packages/scripts-ts/src/ci-classify.ts'),
+				path.join(repoRoot(), 'packages/scripts-ts/src/ci-classify.ts'),
 				'utf8',
 			),
 		);
