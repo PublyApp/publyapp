@@ -1,6 +1,7 @@
 import type { Context, Visitor } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 
+import { getContextFilename } from '../lib/ast.ts';
 import { normalizeFilename } from './path-scopes.ts';
 
 /**
@@ -46,14 +47,6 @@ const matchBannedPrefix = (value: string): string | null => {
 	}
 
 	return null;
-};
-
-const getContextFilename = (context: Context): string => {
-	if (typeof context.filename === 'string') {
-		return context.filename;
-	}
-
-	return '';
 };
 
 export const noPackageSrcImport = {

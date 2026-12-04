@@ -76,12 +76,7 @@ import {
 	ModuleOrderAnalysisError,
 	scanModuleOrderViolations,
 } from '../lib/module-order-analysis.ts';
-import { runOxlint } from '../lib/run-oxlint.ts';
-
-const WORKSPACE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const OXLINTRC_PATH = fileURLToPath(
-	new URL('../../../../.oxlintrc.json', import.meta.url),
-);
+import { runOxlint, WORKSPACE_ROOT, OXLINTRC_PATH } from '../lib/run-oxlint.ts';
 
 // `.tmp/` n'est pas versionne : sur un checkout neuf (et donc en CI) il n'existe pas, et
 // `mkdtempSync` echoue en ENOENT avant meme que le test ne demarre. On le cree ici, une

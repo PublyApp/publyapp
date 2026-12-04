@@ -1,6 +1,7 @@
 import type { Context, Visitor } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 
+import { getContextFilename } from '../lib/ast.ts';
 import {
 	isFrontComponentTsxFile,
 	normalizeFilename,
@@ -838,9 +839,7 @@ export const preferQueryDisplay = {
 		},
 	},
 	create(context: Context): Visitor {
-		const rawFilename = normalizeFilename(
-			typeof context.filename === 'string' ? context.filename : '',
-		);
+		const rawFilename = normalizeFilename(getContextFilename(context));
 
 		if (!isFrontComponentTsxFile(rawFilename)) {
 			return {};

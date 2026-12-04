@@ -19,13 +19,12 @@ import {
 	mkdtempSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 
 import plugin from '../index.ts';
-import { runOxlint } from '../lib/run-oxlint.ts';
+import { OXLINTRC_PATH, runOxlint, WORKSPACE_ROOT } from '../lib/run-oxlint.ts';
 import { noArrayReduce } from './no-array-reduce.ts';
 import { noConsoleInSource } from './no-console-in-source.ts';
 import { noDirectDayjsInComponents } from './no-direct-dayjs-in-components.ts';
@@ -34,11 +33,6 @@ import { noManualResponseMessageTranslation } from './no-manual-response-message
 
 RuleTester.describe = describe;
 RuleTester.it = it;
-
-const WORKSPACE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const OXLINTRC_PATH = fileURLToPath(
-	new URL('../../../../.oxlintrc.json', import.meta.url),
-);
 
 const ROOT_RULES = JSON.parse(readFileSync(OXLINTRC_PATH, 'utf8')).rules;
 
@@ -229,7 +223,8 @@ const createScopingFixtures = () => {
 	};
 };
 
-const uniqueSorted = (values) => Array.from(new Set(values)).sort();
+const uniqueSorted = (values: readonly string[]) =>
+	Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
 
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {
