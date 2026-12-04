@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { type StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import {
-	isAbsoluteHttpUrl,
-	isValidEmailAddress,
-} from './tenant-organization-profile-fields';
+import { isValidEmailAddress } from './tenant-organization-profile-fields';
 
 export const buildEditTenantSchema = (t: (key: string) => string) =>
 	z.object({

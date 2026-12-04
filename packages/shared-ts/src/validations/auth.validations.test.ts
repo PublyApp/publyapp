@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
+
+import {
+	getEmailFieldSchema,
+	getEmailFieldSchemaWithMessage,
+} from './auth.validations';
+
+const firstIssueMessage = (
+	schema: z.ZodType,
+	input: unknown,
+): string | undefined => {
+	const result = schema.safeParse(input);
+	return result.success ? undefined : result.error.issues[0]?.message;
+};
+
+const emailOfLength = (length: number): string =>
+	`${'a'.repeat(length - '@example.com'.length)}@example.com`;
+
+describe('getEmailFieldSchema (shared contract rule)', () => {
+	const schema = getEmailFieldSchema(z);
+
+	test('accepts a valid e-mail address', () => {
+		expect(schema.safeParse('user@example.com').success).toBe(true);
+	});
+
+	test('rejects a malformed address', () => {
+		expect(schema.safeParse('not-an-email').success).toBe(false);
+	});
+
+	test('rejects a blank address', () => {
+		expect(schema.safeParse('').success).toBe(false);
+	});
+
+	test('rejects a whitespace-only address', () => {
+		expect(schema.safeParse('   ').success).toBe(false);
+	});
+
+	test('accepts exactly 120 characters and rejects 121', () => {
+		expect(schema.safeParse(emailOfLength(120)).success).toBe(true);
+		expect(schema.safeParse(emailOfLength(121)).success).toBe(false);
+	});
+
+	test('does not trim surrounding whitespace', () => {
+		expect(schema.safeParse(' user@example.com ').success).toBe(false);
+	});
+});
+
+describe('getEmailFieldSchemaWithMessage (translated form rule)', () => {
+	const message = 'translated e-mail message';
+	const schema = getEmailFieldSchemaWithMessage(z, message);
+
+	test('accepts a valid e-mail address', () => {
+		expect(schema.safeParse('user@example.com').success).toBe(true);
+	});
+
+	test('uses the caller message for a blank address', () => {
+		expect(firstIssueMessage(schema, '')).toBe(message);
+	});
+
+	test('uses the caller message for a malformed address', () => {
+		expect(firstIssueMessage(schema, 'not-an-email')).toBe(message);
+	});
+
+	test('uses the caller message for a whitespace-only address', () => {
+		expect(firstIssueMessage(schema, '   ')).toBe(message);
+	});
+
+	test('accepts exactly 120 characters and rejects 121 with the length rule', () => {
+		expect(schema.safeParse(emailOfLength(120)).success).toBe(true);
+		const messageFor121 = firstIssueMessage(schema, emailOfLength(121));
+		expect(messageFor121).toBeDefined();
+		expect(messageFor121).not.toBe(message);
+	});
+
+	test('does not trim surrounding whitespace', () => {
+		expect(firstIssueMessage(schema, ' user@example.com ')).toBe(message);
+	});
+});
