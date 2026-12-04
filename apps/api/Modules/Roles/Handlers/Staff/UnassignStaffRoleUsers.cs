@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -53,19 +51,14 @@ public sealed class UnassignStaffRoleUsersBody {
 }
 
 public sealed class UnassignStaffRoleUsersBodyValidator
-	: AbstractValidator<UnassignStaffRoleUsersBody> {
-	public UnassignStaffRoleUsersBodyValidator() {
-		this.RuleFor(x => x.UserIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "userIds",
-				itemName: "userId",
-				// Must stay in sync with shared BULK_ACTION_MAX_COUNT
-				// (packages/shared-ts/src/lib/constants.ts) used by frontend selection UIs.
-				maxCount: 100,
-				// Name the offending value per malformed element (transparent
-				// failure cause) instead of one blanket "every userId" message.
-				nameInvalidItems: true
-			);
+	: BulkGuidIdsValidator<UnassignStaffRoleUsersBody> {
+	public UnassignStaffRoleUsersBodyValidator()
+		: base(
+			x => x.UserIds,
+			"userIds",
+			"userId",
+			nameInvalidItems: true
+		) {
 	}
 }
 

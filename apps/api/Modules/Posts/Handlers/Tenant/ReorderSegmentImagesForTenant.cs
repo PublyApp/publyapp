@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -70,7 +71,7 @@ public sealed class ReorderSegmentImagesForTenant {
 		}
 
 		var result = await segmentService.ReorderAsync(
-			new ReorderSegmentMediaArgs(tenantId, postIdGuid, segmentIdGuid, body.GetAssetIds()),
+			new ReorderSegmentMediaArgs(tenantId, postIdGuid, segmentIdGuid, body.AssetIds.ToGuidArray()),
 			cancellationToken
 		);
 		if (result is not ReorderSegmentMediaResult.Reordered reordered) {

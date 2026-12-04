@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -21,19 +22,6 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 public record BulkCreateInvitationsForTenantAsStaffItem {
 	public required string Email { get; init; }
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		if (this.RoleIds.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) {
-			return [];
-		}
-
-		var roleIds = new List<Guid>();
-		foreach (var roleId in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleId.GetGuid());
-		}
-
-		return roleIds;
-	}
 }
 
 public record BulkCreateTenantInvitationsForTenantAsStaffBody {
@@ -110,83 +98,100 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 				}
 
 				for (var i = 0; i < array.Count; i++) {
-					var item = array[i];
-					var index = i;
-
-					if (item.ValueKind != JsonValueKind.Object) {
-						context.AddFailure(
-							$"invitations[{index}]",
-							$"Invitation at index {index} must be an object"
-						);
-						continue;
-					}
-
-					if (!item.TryGetProperty("email", out var emailElement)) {
-						context.AddFailure(
-							$"invitations[{index}].email",
-							"Email is required"
-						);
-					} else if (emailElement.ValueKind != JsonValueKind.String) {
-						context.AddFailure(
-							$"invitations[{index}].email",
-							"Email must be a string"
-						);
-					} else if (!BulkCreateInvitationsForTenantAsStaffBodyValidator._BeValidEmail(emailElement.GetString() ?? string.Empty)) {
-						context.AddFailure(
-							$"invitations[{index}].email",
-							"Invalid email format"
-						);
-					}
-
-
-
-					if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
-						continue;
-					}
-
-					var roleIdsValidation =
-						this._RoleIdsValidator.Validate(roleIdsElement);
-					foreach (var failure in roleIdsValidation.Errors) {
-						context.AddFailure(
-							$"invitations[{index}].roleIds",
-							failure.ErrorMessage
-						);
-					}
-
-					if (roleIdsElement.ValueKind != JsonValueKind.Array) {
-						continue;
-					}
-
-					var roleIds = roleIdsElement.EnumerateArray().ToList();
-					var seenRoleIds = new HashSet<Guid>();
-					for (var j = 0; j < roleIds.Count; j++) {
-						var roleIdElement = roleIds[j];
-						if (roleIdElement.ValueKind != JsonValueKind.String
-							|| !roleIdElement.TryGetGuid(out var roleId)
-						) {
-							continue;
-						}
-
-						if (!seenRoleIds.Add(roleId)) {
-							context.AddFailure(
-								$"invitations[{index}].roleIds[{j}]",
-								"Duplicate roleId is not allowed"
-							);
-						}
-					}
+					this._ValidateInvitation(context, array[i], i);
 				}
 			});
 	}
 
-	private static bool _BeValidEmail(string email) {
-		if (string.IsNullOrWhiteSpace(email)) {
-			return false;
+	private void _ValidateInvitation(
+		ValidationContext<BulkCreateTenantInvitationsForTenantAsStaffBody> context,
+		JsonElement item,
+		int index
+	) {
+		if (item.ValueKind != JsonValueKind.Object) {
+			context.AddFailure(
+				$"invitations[{index}]",
+				$"Invitation at index {index} must be an object"
+			);
+			return;
 		}
 
-		try {
-			return System.Net.Mail.MailAddress.TryCreate(email, out _);
-		} catch {
-			return false;
+		BulkCreateInvitationsForTenantAsStaffBodyValidator._ValidateInvitationEmail(
+			context,
+			item,
+			index
+		);
+
+		if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
+			return;
+		}
+
+		this._ValidateInvitationRoleIds(context, roleIdsElement, index);
+	}
+
+	private static void _ValidateInvitationEmail(
+		ValidationContext<BulkCreateTenantInvitationsForTenantAsStaffBody> context,
+		JsonElement item,
+		int index
+	) {
+		if (!item.TryGetProperty("email", out var emailElement)) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Email is required"
+			);
+			return;
+		}
+
+		if (emailElement.ValueKind != JsonValueKind.String) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Email must be a string"
+			);
+			return;
+		}
+
+		var email = emailElement.GetString() ?? string.Empty;
+		if (!email.IsValidEmailAddress()) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Invalid email format"
+			);
+		}
+	}
+
+	private void _ValidateInvitationRoleIds(
+		ValidationContext<BulkCreateTenantInvitationsForTenantAsStaffBody> context,
+		JsonElement roleIdsElement,
+		int index
+	) {
+		var roleIdsValidation = this._RoleIdsValidator.Validate(roleIdsElement);
+		foreach (var failure in roleIdsValidation.Errors) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				failure.ErrorMessage
+			);
+		}
+
+		if (roleIdsElement.ValueKind != JsonValueKind.Array) {
+			return;
+		}
+
+		var roleIds = roleIdsElement.EnumerateArray().ToList();
+		var seenRoleIds = new HashSet<Guid>();
+		for (var j = 0; j < roleIds.Count; j++) {
+			var roleIdElement = roleIds[j];
+			if (roleIdElement.ValueKind != JsonValueKind.String
+				|| !roleIdElement.TryGetGuid(out var roleId)
+			) {
+				continue;
+			}
+
+			if (!seenRoleIds.Add(roleId)) {
+				context.AddFailure(
+					$"invitations[{index}].roleIds[{j}]",
+					"Duplicate roleId is not allowed"
+				);
+			}
 		}
 	}
 }
@@ -246,7 +251,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			.ToList();
 
 		var allRoleIds = invitations
-			.SelectMany(invitation => invitation.GetRoleIds())
+			.SelectMany(invitation => invitation.RoleIds.ToGuidArrayOrEmpty())
 			.Distinct()
 			.ToList();
 
@@ -282,7 +287,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		for (var i = 0; i < invitations.Count; i++) {
 			var invitation = invitations[i];
 			var email = invitation.Email;
-			var roleIds = invitation.GetRoleIds();
+			var roleIds = invitation.RoleIds.ToGuidArrayOrEmpty();
 			var invalidRoleIds = roleIds
 				.Distinct()
 				.Where(roleId => !validRoleIdSet.Contains(roleId))
@@ -400,36 +405,60 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			}
 		}
 
-		if (succeededInvitationIds.Count > 0) {
-			try {
-				await auditLogService.LogManyAsync(
-					succeededInvitations
-						.Select(invitation => new CreateAuditLogArgs(
-							UserId: account.UserId,
-							Action: AuditActions.InvitationCreated,
-							TargetId: invitation.InvitationId,
-							Details: new {
-								invitation.Email,
-								TenantId = tenantIdGuid,
-								RoleIds = invitations.First(x => x.Email == invitation.Email).GetRoleIds(),
-								Scope = "Tenant"
-							}
-						))
-						.ToList(),
-					cancellationToken
-				);
-			} catch (Exception ex) {
-				logger.LogWarning(
-					ex,
-					"Failed to write audit log entries for bulk tenant invitation creation"
-				);
-			}
-		}
+		await BulkCreateInvitationsForTenantAsStaff._LogCreatedInvitationsAsync(
+			auditLogService,
+			logger,
+			invitations,
+			succeededInvitations,
+			account.UserId,
+			tenantIdGuid,
+			cancellationToken
+		);
 
 		return TypedResults.Ok(new BulkCreateTenantInvitationsForTenantAsStaffCreated {
 			SucceededCount = succeededInvitationIds.Count,
 			FailedCount = failedItems.Count,
 			FailedItems = failedItems,
 		});
+	}
+
+	private static async Task _LogCreatedInvitationsAsync(
+		IAuditLogService auditLogService,
+		ILogger<BulkCreateInvitationsForTenantAsStaff> logger,
+		IReadOnlyList<BulkCreateInvitationsForTenantAsStaffItem> invitations,
+		IReadOnlyList<(Guid InvitationId, string Email)> succeededInvitations,
+		Guid actorUserId,
+		Guid tenantId,
+		CancellationToken cancellationToken
+	) {
+		if (succeededInvitations.Count == 0) {
+			return;
+		}
+
+		try {
+			await auditLogService.LogManyAsync(
+				succeededInvitations
+					.Select(invitation => new CreateAuditLogArgs(
+						UserId: actorUserId,
+						Action: AuditActions.InvitationCreated,
+						TargetId: invitation.InvitationId,
+						Details: new {
+							invitation.Email,
+							TenantId = tenantId,
+							RoleIds = invitations
+								.First(x => x.Email == invitation.Email)
+								.RoleIds.ToGuidArrayOrEmpty(),
+							Scope = "Tenant"
+						}
+					))
+					.ToList(),
+				cancellationToken
+			);
+		} catch (Exception ex) {
+			logger.LogWarning(
+				ex,
+				"Failed to write audit log entries for bulk tenant invitation creation"
+			);
+		}
 	}
 }

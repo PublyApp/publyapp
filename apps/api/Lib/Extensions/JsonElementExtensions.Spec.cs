@@ -264,4 +264,104 @@ public sealed class JsonElementExtensionsSpec {
 			.Throw<InvalidOperationException>()
 			.WithMessage("Field must be a string, null, or omitted");
 	}
+
+	// ==================== ToGuidArray ====================
+
+	[Fact]
+	public void ItShouldReadAGuidArrayInOrder() {
+		var first = Guid.NewGuid();
+		var second = Guid.NewGuid();
+		var element = JsonSerializer.SerializeToElement(
+			new[] { first.ToString(), second.ToString() }
+		);
+		var result = element.ToGuidArray();
+		_ = result.Should().Equal(first, second);
+	}
+
+	[Fact]
+	public void ItShouldReturnAnEmptyListForAnEmptyGuidArray() {
+		var element = JsonDocument.Parse("[]").RootElement;
+		var result = element.ToGuidArray();
+		_ = result.Should().BeEmpty();
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenToGuidArrayReceivesNoArray() {
+		var element = default(JsonElement);
+		Action act = () => { _ = element.ToGuidArray(); };
+		_ = act.Should().Throw<InvalidOperationException>();
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenAGuidArrayItemIsNotAString() {
+		var element = JsonDocument.Parse("[42]").RootElement;
+		Action act = () => { _ = element.ToGuidArray(); };
+		_ = act.Should().Throw<InvalidOperationException>();
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenAGuidArrayItemIsNotAGuid() {
+		var element = JsonDocument.Parse("[\"not-a-guid\"]").RootElement;
+		Action act = () => { _ = element.ToGuidArray(); };
+		_ = act.Should().Throw<FormatException>();
+	}
+
+	// ==================== ToGuidArrayOrEmpty ====================
+
+	[Fact]
+	public void ItShouldReturnAnEmptyListForAnOmittedArgument() {
+		var element = default(JsonElement);
+		var result = element.ToGuidArrayOrEmpty();
+		_ = result.Should().BeEmpty();
+	}
+
+	[Fact]
+	public void ItShouldReturnAnEmptyListForJsonNull() {
+		var element = JsonDocument.Parse("null").RootElement;
+		var result = element.ToGuidArrayOrEmpty();
+		_ = result.Should().BeEmpty();
+	}
+
+	[Fact]
+	public void ItShouldReadTheArrayWhenPresent() {
+		var id = Guid.NewGuid();
+		var element = JsonSerializer.SerializeToElement(new[] { id.ToString() });
+		var result = element.ToGuidArrayOrEmpty();
+		_ = result.Should().Equal(id);
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenTheOptionalValueIsNotAnArray() {
+		var element = JsonDocument.Parse("{}").RootElement;
+		Action act = () => { _ = element.ToGuidArrayOrEmpty(); };
+		_ = act.Should().Throw<InvalidOperationException>();
+	}
+
+	// ==================== ToValidatedGuidArray ====================
+
+	[Fact]
+	public void ItShouldParseAValidatedGuidArray() {
+		var id = Guid.NewGuid();
+		var element = JsonSerializer.SerializeToElement(new[] { id.ToString() });
+		var result = element.ToValidatedGuidArray("RoleIds", "RoleId");
+		_ = result.Should().Equal(id);
+	}
+
+	[Fact]
+	public void ItShouldKeepTheFieldNameInTheNotAnArrayMessage() {
+		var element = default(JsonElement);
+		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
+		_ = act.Should()
+			.Throw<InvalidOperationException>()
+			.WithMessage("RoleIds must be an array");
+	}
+
+	[Fact]
+	public void ItShouldKeepTheItemNameInTheNullItemMessage() {
+		var element = JsonDocument.Parse("[null]").RootElement;
+		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
+		_ = act.Should()
+			.Throw<InvalidOperationException>()
+			.WithMessage("RoleId is null after validation");
+	}
 }

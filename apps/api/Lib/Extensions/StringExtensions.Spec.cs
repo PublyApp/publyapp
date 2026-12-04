@@ -42,4 +42,36 @@ public sealed class StringExtensionsSpec {
 		var result = "  Jane   Doe  ".ToTrimmedOrNull();
 		_ = result.Should().Be("Jane   Doe");
 	}
+
+	[Fact]
+	public void ItShouldAcceptAPlainEmailAddress() {
+		_ = "jane@example.com".IsValidEmailAddress().Should().BeTrue();
+	}
+
+	[Fact]
+	public void ItShouldAcceptADisplayNameForm() {
+		_ = "Jane Doe <jane@example.com>".IsValidEmailAddress().Should().BeTrue();
+	}
+
+	[Fact]
+	public void ItShouldRejectNull() {
+		string? value = null;
+		_ = value.IsValidEmailAddress().Should().BeFalse();
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData(" ")]
+	[InlineData("\t\r\n")]
+	public void ItShouldRejectBlankValues(string value) {
+		_ = value.IsValidEmailAddress().Should().BeFalse();
+	}
+
+	[Theory]
+	[InlineData("jane")]
+	[InlineData("jane@")]
+	[InlineData("@example.com")]
+	public void ItShouldRejectMalformedAddresses(string value) {
+		_ = value.IsValidEmailAddress().Should().BeFalse();
+	}
 }

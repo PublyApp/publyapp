@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -115,119 +116,158 @@ public class BulkCreateStaffInvitationsBodyValidator
 
 				// Validate each item
 				for (var i = 0; i < array.Count; i++) {
-					var item = array[i];
-					var index = i;
-
-					if (item.ValueKind != JsonValueKind.Object) {
-						context.AddFailure(
-							$"invitations[{index}]",
-							$"Invitation at index {index} must be an object"
-						);
-						continue;
-					}
-
-					// Validate email
-					if (!item.TryGetProperty("email", out var emailElement)) {
-						context.AddFailure(
-							$"invitations[{index}].email",
-							"Email is required"
-						);
-					} else {
-						if (emailElement.ValueKind != JsonValueKind.String) {
-							context.AddFailure(
-								$"invitations[{index}].email",
-								"Email must be a string"
-							);
-						} else {
-							var email = emailElement.GetString();
-							if (string.IsNullOrWhiteSpace(email)) {
-								context.AddFailure(
-									$"invitations[{index}].email",
-									"Email is required"
-								);
-							} else if (!BulkCreateStaffInvitationsBodyValidator._BeValidEmail(email)) {
-								context.AddFailure(
-									$"invitations[{index}].email",
-									"Invalid email format"
-								);
-							} else {
-								// Track email occurrences for duplicate check
-								if (!emailOccurrences.TryGetValue(email, out var indices)) {
-									indices = new List<int>();
-									emailOccurrences[email] = indices;
-								}
-								indices.Add(index);
-							}
-						}
-					}
-
-					// Validate roleIds
-					if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
-						context.AddFailure(
-							$"invitations[{index}].roleIds",
-							"RoleIds is required"
-						);
-					} else {
-						if (roleIdsElement.ValueKind != JsonValueKind.Array) {
-							context.AddFailure(
-								$"invitations[{index}].roleIds",
-								"RoleIds must be an array"
-							);
-						} else {
-							var roleIdsArray = roleIdsElement.EnumerateArray().ToList();
-							if (roleIdsArray.Count == 0) {
-								context.AddFailure(
-									$"invitations[{index}].roleIds",
-									"At least one role ID is required"
-								);
-							} else {
-								for (var j = 0; j < roleIdsArray.Count; j++) {
-									var roleIdElement = roleIdsArray[j];
-									if (roleIdElement.ValueKind != JsonValueKind.String) {
-										context.AddFailure(
-											$"invitations[{index}].roleIds[{j}]",
-											"RoleId must be a string"
-										);
-									} else {
-										var roleIdStr = roleIdElement.GetString();
-										if (!Guid.TryParse(roleIdStr, out _)) {
-											context.AddFailure(
-												$"invitations[{index}].roleIds[{j}]",
-												"RoleId must be a valid GUID"
-											);
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-
-				// Check for duplicate emails after iterating through all items
-				var duplicateEmails = emailOccurrences
-					.Where(kvp => kvp.Value.Count > 1)
-					.Select(kvp => kvp.Key)
-					.ToList();
-
-				if (duplicateEmails.Count > 0) {
-					var emailList = string.Join(", ", duplicateEmails);
-					context.AddFailure(
-						"Invitations",
-						$"Duplicate email(s) found: {emailList}"
+					BulkCreateStaffInvitationsBodyValidator._ValidateInvitation(
+						context,
+						array[i],
+						i,
+						emailOccurrences
 					);
 				}
+
+				BulkCreateStaffInvitationsBodyValidator._ValidateDuplicateEmails(
+					context,
+					emailOccurrences
+				);
 			});
 	}
 
-	private static bool _BeValidEmail(string email) {
-		if (string.IsNullOrWhiteSpace(email)) {
-			return false;
+	private static void _ValidateInvitation(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		JsonElement item,
+		int index,
+		Dictionary<string, List<int>> emailOccurrences
+	) {
+		if (item.ValueKind != JsonValueKind.Object) {
+			context.AddFailure(
+				$"invitations[{index}]",
+				$"Invitation at index {index} must be an object"
+			);
+			return;
 		}
 
-		try {
-			return System.Net.Mail.MailAddress.TryCreate(email, out _);
-		} catch {
-			return false;
+		BulkCreateStaffInvitationsBodyValidator._ValidateInvitationEmail(
+			context,
+			item,
+			index,
+			emailOccurrences
+		);
+		BulkCreateStaffInvitationsBodyValidator._ValidateInvitationRoleIds(
+			context,
+			item,
+			index
+		);
+	}
+
+	private static void _ValidateInvitationEmail(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		JsonElement item,
+		int index,
+		Dictionary<string, List<int>> emailOccurrences
+	) {
+		if (!item.TryGetProperty("email", out var emailElement)) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Email is required"
+			);
+			return;
+		}
+
+		if (emailElement.ValueKind != JsonValueKind.String) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Email must be a string"
+			);
+			return;
+		}
+
+		var email = emailElement.GetString();
+		if (string.IsNullOrWhiteSpace(email)) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Email is required"
+			);
+			return;
+		}
+
+		if (!email.IsValidEmailAddress()) {
+			context.AddFailure(
+				$"invitations[{index}].email",
+				"Invalid email format"
+			);
+			return;
+		}
+
+		if (!emailOccurrences.TryGetValue(email, out var indices)) {
+			indices = [];
+			emailOccurrences[email] = indices;
+		}
+		indices.Add(index);
+	}
+
+	private static void _ValidateInvitationRoleIds(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		JsonElement item,
+		int index
+	) {
+		if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"RoleIds is required"
+			);
+			return;
+		}
+
+		if (roleIdsElement.ValueKind != JsonValueKind.Array) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"RoleIds must be an array"
+			);
+			return;
+		}
+
+		var roleIds = roleIdsElement.EnumerateArray().ToList();
+		if (roleIds.Count == 0) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"At least one role ID is required"
+			);
+			return;
+		}
+
+		for (var j = 0; j < roleIds.Count; j++) {
+			var roleIdElement = roleIds[j];
+			if (roleIdElement.ValueKind != JsonValueKind.String) {
+				context.AddFailure(
+					$"invitations[{index}].roleIds[{j}]",
+					"RoleId must be a string"
+				);
+				continue;
+			}
+
+			if (!Guid.TryParse(roleIdElement.GetString(), out _)) {
+				context.AddFailure(
+					$"invitations[{index}].roleIds[{j}]",
+					"RoleId must be a valid GUID"
+				);
+			}
+		}
+	}
+
+	private static void _ValidateDuplicateEmails(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		Dictionary<string, List<int>> emailOccurrences
+	) {
+		var duplicateEmails = emailOccurrences
+			.Where(kvp => kvp.Value.Count > 1)
+			.Select(kvp => kvp.Key)
+			.ToList();
+
+		if (duplicateEmails.Count > 0) {
+			var emailList = string.Join(", ", duplicateEmails);
+			context.AddFailure(
+				"Invitations",
+				$"Duplicate email(s) found: {emailList}"
+			);
 		}
 	}
 }

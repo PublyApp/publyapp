@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -49,17 +47,14 @@ public sealed class BulkAssignStaffRoleUsersBody {
 }
 
 public sealed class BulkAssignStaffRoleUsersBodyValidator
-	: AbstractValidator<BulkAssignStaffRoleUsersBody> {
-	public BulkAssignStaffRoleUsersBodyValidator() {
-		this.RuleFor(x => x.UserIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "userIds",
-				itemName: "userId",
-				// Must stay in sync with shared BULK_ACTION_MAX_COUNT
-				// (packages/shared-ts/src/lib/constants.ts) used by frontend selection UIs.
-				maxCount: 100,
-				nameInvalidItems: true
-			);
+	: BulkGuidIdsValidator<BulkAssignStaffRoleUsersBody> {
+	public BulkAssignStaffRoleUsersBodyValidator()
+		: base(
+			x => x.UserIds,
+			"userIds",
+			"userId",
+			nameInvalidItems: true
+		) {
 	}
 }
 

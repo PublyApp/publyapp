@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -17,11 +18,6 @@ namespace PublyApp.Api.Modules.SocialAccounts.Handlers.Tenant;
 
 public record SetSocialAccountProjectsBody {
 	public required JsonElement ProjectIds { get; init; }
-
-	/// <summary>Empty array is valid: the account becomes visible everywhere.</summary>
-	public IReadOnlyList<Guid> GetProjectIds() {
-		return [.. this.ProjectIds.EnumerateArray().Select(e => e.GetGuid())];
-	}
 }
 
 public class SetSocialAccountProjectsBodyValidator
@@ -63,7 +59,7 @@ public sealed class SetSocialAccountProjectsForTenant {
 			);
 		}
 
-		var projectIds = body.GetProjectIds();
+		var projectIds = body.ProjectIds.ToGuidArray();
 
 		var serviceResult = await socialAccountService.SetProjectsForTenantAsync(
 			accountId, projectIds, cancellationToken

@@ -25,19 +25,6 @@ public record CreateInvitationForTenantAsStaffBody {
 	// reach FluentValidation so clients receive the repo-standard 422 validation problem.
 	public JsonElement Email { get; init; }
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		if (this.RoleIds.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) {
-			return [];
-		}
-
-		var roleIds = new List<Guid>();
-		foreach (var roleId in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleId.GetGuid());
-		}
-
-		return roleIds;
-	}
 }
 
 public record InvitationCreatedForTenant {
@@ -114,7 +101,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 
 		// Extract values after validation
 		var email = body.Email.GetValueAsString();
-		var roleIds = body.GetRoleIds();
+		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 
 		// Privilege escalation guard (#2289): inviting someone with the tenant's full-access
 		// role delivers that role on acceptance, so only a full-access actor may issue it.

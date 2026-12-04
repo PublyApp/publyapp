@@ -321,7 +321,7 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 		var email = emailElement.GetString();
 		if (string.IsNullOrWhiteSpace(email)) {
 			context.AddFailure($"initialUsers[{index}].email", "Email is required");
-		} else if (!CreateTenantAsStaffBodyValidator._IsValidEmail(email)) {
+		} else if (!email.IsValidEmailAddress()) {
 			context.AddFailure($"initialUsers[{index}].email", "Invalid email format");
 		} else {
 			if (!emailOccurrences.TryGetValue(email, out var indices)) {
@@ -329,18 +329,6 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 				emailOccurrences[email] = indices;
 			}
 			indices.Add(index);
-		}
-	}
-
-	private static bool _IsValidEmail(string email) {
-		if (string.IsNullOrWhiteSpace(email)) {
-			return false;
-		}
-
-		try {
-			return System.Net.Mail.MailAddress.TryCreate(email, out _);
-		} catch {
-			return false;
 		}
 	}
 }
