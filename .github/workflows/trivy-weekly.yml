@@ -2,8 +2,9 @@ name: weekly image scan
 
 # New vulnerabilities are disclosed against software that did not change, so
 # the per-PR scan in ci.yml is not enough (owner decision, 04/12/2026). This
-# workflow rebuilds develop's images and scans them on a schedule: a fixable
-# HIGH/CRITICAL finding fails the run. It opens no PR and no issue.
+# workflow rebuilds the selected ref's runtime images locally and scans them on
+# a schedule: a fixable HIGH/CRITICAL finding fails the run. It opens no PR and
+# no issue, pushes no image and needs no registry credentials.
 on:
   schedule:
     - cron: '0 3 * * 1'
@@ -13,12 +14,13 @@ permissions: {}
 
 jobs:
   scan:
-    name: Scan develop images with Trivy
+    name: Scan the runtime images with Trivy
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-      actions: read
+    env:
+      E2E_IMAGE_NS: publyapp-weekly
+      E2E_IMAGE_TAG: weekly-${{ github.run_id }}
     steps:
       - name: Checkout
         id: checkout
@@ -29,35 +31,22 @@ jobs:
       - name: Setup GitHub Actions runtime
         id: setup-runtime
         uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
-      - name: Login to GHCR
-        id: login
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - name: Resolve image tag
-        id: image-tag
-        run: echo "tag=tree-$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
-      - name: Resolve image root
-        id: image-root
-        run: echo "root=ghcr.io/$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/publyapp-e2e" >> "$GITHUB_OUTPUT"
-      # Same script as ci.yml::e2e-build: the build definition lives in the
-      # compose file, never in a second YAML copy.
-      - name: Build the e2e images
+      # Same compose definitions as ci.yml::e2e-build: the build definition
+      # lives in the compose file, never in a second YAML copy. Only the three
+      # runtime services are built, and nothing is pushed: the scans read the
+      # local images tagged weekly-<run_id>, so a stale GHCR tag can never be
+      # scanned in place of this run's build.
+      - name: Build the runtime images locally
         id: images
-        continue-on-error: true
         env:
           COMPOSE_BAKE: 'true'
-          E2E_IMAGE_NS: ${{ steps.image-root.outputs.root }}
-          E2E_IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
-        run: node packages/scripts-ts/src/ci-e2e-images.ts
+        run: docker compose -f apps/front/docker-compose.test.yml build api migrate front
       - name: Scan api image with Trivy
         id: trivy-api
-        if: always()
+        if: always() && steps.images.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}
+          image-ref: ${{ env.E2E_IMAGE_NS }}-api:${{ env.E2E_IMAGE_TAG }}
           format: sarif
           output: trivy-api.sarif
           severity: HIGH,CRITICAL
@@ -68,10 +57,10 @@ jobs:
           hide-progress: true
       - name: Scan migrate image with Trivy
         id: trivy-migrate
-        if: always()
+        if: always() && steps.images.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}
+          image-ref: ${{ env.E2E_IMAGE_NS }}-migrate:${{ env.E2E_IMAGE_TAG }}
           format: sarif
           output: trivy-migrate.sarif
           severity: HIGH,CRITICAL
@@ -82,10 +71,10 @@ jobs:
           hide-progress: true
       - name: Scan front image with Trivy
         id: trivy-front
-        if: always()
+        if: always() && steps.images.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}
+          image-ref: ${{ env.E2E_IMAGE_NS }}-front:${{ env.E2E_IMAGE_TAG }}
           format: sarif
           output: trivy-front.sarif
           severity: HIGH,CRITICAL
@@ -96,7 +85,7 @@ jobs:
           hide-progress: true
       - name: Upload Trivy image scan reports
         id: trivy-report
-        if: always()
+        if: always() && steps.images.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-weekly-image-scan-${{ github.run_attempt }}
