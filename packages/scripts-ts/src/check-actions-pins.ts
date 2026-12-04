@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import {
@@ -12,6 +11,7 @@ import {
 } from './actions-scan-shared.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { toPosixPath } from './path-utils.ts';
+import { repoRoot } from './repo-root.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -453,10 +453,7 @@ const resolveLocalActionTarget = async (
  * the real `gh api` resolver runs with a per-run cache.
  */
 export const findPinMismatches = async ({
-	rootDir = path.resolve(
-		path.dirname(fileURLToPath(import.meta.url)),
-		'../../..',
-	),
+	rootDir = repoRoot(),
 	resolveTag,
 	scanStats,
 }: {
