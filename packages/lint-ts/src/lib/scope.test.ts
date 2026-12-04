@@ -4,7 +4,7 @@ import type { ESTree, Variable } from '@oxlint/plugins';
 import { describe, it } from 'vitest';
 
 import type { ScopeChain, ScopeSource } from './scope.ts';
-import { resolveVariable, resolveVariableByName } from './scope.ts';
+import { resolveVariableByName } from './scope.ts';
 
 const variable = (name: string): Variable => ({ name }) as Variable;
 
@@ -20,18 +20,16 @@ const sourceResolvingTo = (resolved: ScopeChain): ScopeSource => ({
 	getScope: () => resolved,
 });
 
-const identifier = (name: string): ESTree.IdentifierReference =>
-	({ type: 'Identifier', name }) as ESTree.IdentifierReference;
-
 const identifierNode = (): ESTree.Node =>
 	({ type: 'Identifier', name: 'ignored' }) as ESTree.IdentifierReference;
 
-describe('resolveVariable', () => {
+describe('resolveVariableByName', () => {
 	it('resolves an identifier declared in its own scope', () => {
 		const declared = variable('clamped');
-		const resolved = resolveVariable(
+		const resolved = resolveVariableByName(
 			sourceResolvingTo(scope([declared])),
-			identifier('clamped'),
+			identifierNode(),
+			'clamped',
 		);
 
 		assert.strictEqual(resolved, declared);
@@ -39,9 +37,10 @@ describe('resolveVariable', () => {
 
 	it('walks up to a parent scope when the name is not local', () => {
 		const declared = variable('clamped');
-		const resolved = resolveVariable(
+		const resolved = resolveVariableByName(
 			sourceResolvingTo(scope([], scope([declared]))),
-			identifier('clamped'),
+			identifierNode(),
+			'clamped',
 		);
 
 		assert.strictEqual(resolved, declared);
@@ -50,9 +49,10 @@ describe('resolveVariable', () => {
 	it('walks several ancestors and keeps the nearest declaration', () => {
 		const outer = variable('clamped');
 		const middle = variable('clamped');
-		const resolved = resolveVariable(
+		const resolved = resolveVariableByName(
 			sourceResolvingTo(scope([], scope([middle], scope([outer])))),
-			identifier('clamped'),
+			identifierNode(),
+			'clamped',
 		);
 
 		assert.strictEqual(resolved, middle);
@@ -70,18 +70,20 @@ describe('resolveVariable', () => {
 	});
 
 	it('returns null when no scope in the chain declares the name', () => {
-		const resolved = resolveVariable(
+		const resolved = resolveVariableByName(
 			sourceResolvingTo(scope([], scope([variable('other')]))),
-			identifier('clamped'),
+			identifierNode(),
+			'clamped',
 		);
 
 		assert.strictEqual(resolved, null);
 	});
 
 	it('returns null for an empty scope chain', () => {
-		const resolved = resolveVariable(
+		const resolved = resolveVariableByName(
 			sourceResolvingTo(scope()),
-			identifier('clamped'),
+			identifierNode(),
+			'clamped',
 		);
 
 		assert.strictEqual(resolved, null);

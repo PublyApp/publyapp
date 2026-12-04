@@ -33,10 +33,3 @@ export const resolveVariableByName = (
 	}
 	return null;
 };
-
-/** Resolve an identifier to its variable by walking the scope chain upward. */
-export const resolveVariable = (
-	sourceCode: ScopeSource,
-	identifier: ESTree.IdentifierReference,
-): Variable | null =>
-	resolveVariableByName(sourceCode, identifier, identifier.name);
