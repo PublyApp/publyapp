@@ -21,8 +21,9 @@ namespace PublyApp.Api.Lib;
 /// hand-copied list, so adding a required variable without teaching the build surfaces
 /// about it fails here first. It asserts each required variable appears in:
 /// - <c>apps/api/Dockerfile</c> — in EVERY <c>ASPNETCORE_ENVIRONMENT=Production</c>
-///   block (today both the publish/doc-gen stage and the migrations-bundle stage boot
-///   the app under Production). Since #1294 this is asserted PER BLOCK, not by a
+///   block. Since #2575 one ENV block in the <c>build</c> stage serves both stages that
+///   boot the app under Production (publish/doc-gen, and the migrations bundle, which is
+///   <c>FROM build</c> and inherits it). Since #1294 this is asserted PER BLOCK, not by a
 ///   file-wide occurrence count: “appears ≥ 2 times” stayed green even when a new
 ///   third Production block omitted the variable entirely — exactly the defect class
 ///   this guard exists for;
@@ -214,15 +215,20 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 	) {
 		var dockerfile = AppEnvironmentBuildEnvCompletenessSpec._FindRepoFileText("apps", "api", "Dockerfile");
 
-		// Both the publish stage (OpenAPI doc-gen boots the app) and the migrations
-		// stage (dotnet ef migrations bundle) run under Production with APP_ROLE=api,
-		// so EACH carries its own inline env block — and any FUTURE Production block
-		// must carry the full required set too. Assert per block, never by file-wide
-		// occurrence count: a count passes even when a new block omits the variable.
-		AppEnvironmentBuildEnvCompletenessSpec.SplitProductionBlocks(dockerfile).Count.Should().BeGreaterThanOrEqualTo(2,
-			"because the publish/doc-gen and migrations stages both boot under "
-				+ "ASPNETCORE_ENVIRONMENT=Production; fewer blocks means a stage moved "
-				+ "or was renamed and this guard must be re-taught");
+		// The publish stage (OpenAPI doc-gen boots the app) and the migrations stage
+		// (dotnet ef migrations bundle) both run under Production with APP_ROLE=api.
+		// Since #2575 they share ONE env block declared in the build stage: the
+		// migrations stage is FROM build and inherits it. Pin that inheritance, so a
+		// migrations stage rebased onto another image cannot lose the block silently,
+		// and keep asserting per block: any FUTURE Production block must carry the full
+		// required set too (a file-wide occurrence count would pass even when it does not).
+		AppEnvironmentBuildEnvCompletenessSpec.SplitProductionBlocks(dockerfile).Count.Should().BeGreaterThanOrEqualTo(1,
+			"because the build stage declares the Production env the publish/doc-gen and "
+				+ "migrations stages boot with; no block means the env moved and this guard "
+				+ "must be re-taught");
+		dockerfile.Should().Contain("FROM build AS migrations",
+			"because the migrations bundle boots the app under Production and gets its env "
+				+ "only by inheriting the build stage");
 
 		AppEnvironmentBuildEnvCompletenessSpec.CollectMissingVariablesPerProductionBlock(dockerfile, [variableName])
 			.Should().BeEmpty(
@@ -234,7 +240,7 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 
 	[Fact]
 	public void ItShouldGoRedOnAScratchThirdProductionBlockWithoutTheMasterKey() {
-		// Paired proof for #1294: take the REAL Dockerfile and append a scratch THIRD
+		// Paired proof for #1294: take the REAL Dockerfile and append a scratch EXTRA
 		// ASPNETCORE_ENVIRONMENT=Production block carrying every required variable EXCEPT
 		// SOCIAL_ACCOUNTS_MASTER_KEY (generated from the extractor so it cannot drift).
 		// Under the retired file-wide “appears at least twice” rule this defect passed
@@ -249,7 +255,7 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 		);
 
 		violations.Should().BeEquivalentTo(
-			[$"block 3 is missing SOCIAL_ACCOUNTS_MASTER_KEY"],
+			[$"block {AppEnvironmentBuildEnvCompletenessSpec.SplitProductionBlocks(real).Count + 1} is missing SOCIAL_ACCOUNTS_MASTER_KEY"],
 			"a Production block without the master key must turn the guard red — "
 				+ "and ONLY that omission, proving the other blocks stay satisfied"
 		);
