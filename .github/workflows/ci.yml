@@ -1357,48 +1357,27 @@ jobs:
           E2E_IMAGE_NS: ${{ steps.image-root.outputs.root }}
           E2E_IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
         run: node packages/scripts-ts/src/ci-e2e-images.ts
+      # Trivy runs from its digest-pinned official image, not from the Trivy
+      # GitHub Action: the aquasecurity org's IP allow list makes the
+      # actions-pins guard's tag lookup return 403 from GitHub runners.
       - name: Scan api image with Trivy
         id: trivy-api
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}
-          format: sarif
-          output: trivy-api.sarif
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-          vuln-type: os,library
-          limit-severities-for-sarif: true
-          hide-progress: true
+        env:
+          TRIVY_IMAGE_REF: ${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}
+        run: node packages/scripts-ts/src/scan-images-with-trivy.ts api "$TRIVY_IMAGE_REF"
       - name: Scan migrate image with Trivy
         id: trivy-migrate
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}
-          format: sarif
-          output: trivy-migrate.sarif
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-          vuln-type: os,library
-          limit-severities-for-sarif: true
-          hide-progress: true
+        env:
+          TRIVY_IMAGE_REF: ${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}
+        run: node packages/scripts-ts/src/scan-images-with-trivy.ts migrate "$TRIVY_IMAGE_REF"
       - name: Scan front image with Trivy
         id: trivy-front
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}
-          format: sarif
-          output: trivy-front.sarif
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-          vuln-type: os,library
-          limit-severities-for-sarif: true
-          hide-progress: true
+        env:
+          TRIVY_IMAGE_REF: ${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}
+        run: node packages/scripts-ts/src/scan-images-with-trivy.ts front "$TRIVY_IMAGE_REF"
       - name: Upload Trivy image scan reports
         id: trivy-report
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'

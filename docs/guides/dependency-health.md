@@ -91,17 +91,21 @@ that note.
 ## Container images
 
 The three runtime images — the api runtime, the api migrate target and the front runtime —
-are scanned with Trivy (`aquasecurity/trivy-action`, OS and library vulnerabilities,
-`HIGH,CRITICAL`, unfixed ignored) right after `ci.yml::e2e-build` builds them; any fixable
-finding fails the build through `exit-code: 1`, and the SARIF evidence is uploaded as the
-`trivy-image-scan-<run_attempt>` artifact. (That job also builds the request-counter e2e
-sidecar, which is not a runtime image and is not scanned.) To clear a finding, bump the
-offending base image digest (or the dependency that pulls it) in the Dockerfile and re-run;
-routine image bumps are not done on a schedule, the same security-only policy as Dependabot
-above. The same scan also runs in `trivy-weekly.yml` every Monday at 03:00 UTC (and on
-demand) against the three runtime images rebuilt locally from the selected ref — `develop`
-for the scheduled run, whichever ref a manual dispatch selects — so an advisory disclosed
-against unchanged software turns that run red without opening a PR or an issue.
+are scanned with Trivy, run from its official image pinned by digest
+(`aquasec/trivy:0.76.2`, the digest being the script's single pinned constant) through
+[`packages/scripts-ts/src/scan-images-with-trivy.ts`](../../packages/scripts-ts/src/scan-images-with-trivy.ts)
+(OS and library vulnerabilities, `HIGH,CRITICAL`, unfixed ignored) right after
+`ci.yml::e2e-build` builds them; any fixable finding fails the build through `exit-code 1`,
+the SARIF evidence is uploaded as the `trivy-image-scan-<run_attempt>` artifact, and the
+same scan prints a readable table in the job log. (That job also builds the
+request-counter e2e sidecar, which is not a runtime image and is not scanned.) To clear a
+finding, bump the offending base image digest (or the dependency that pulls it) in the
+Dockerfile and re-run; routine image bumps are not done on a schedule, the same
+security-only policy as Dependabot above. The same scan also runs in `trivy-weekly.yml`
+every Monday at 03:00 UTC (and on demand) against the three runtime images rebuilt locally
+from the selected ref — `develop` for the scheduled run, whichever ref a manual dispatch
+selects — so an advisory disclosed against unchanged software turns that run red without
+opening a PR or an issue.
 
 ## How to handle an alert
 
