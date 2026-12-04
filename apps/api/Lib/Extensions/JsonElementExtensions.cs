@@ -209,6 +209,29 @@ public static class JsonElementExtensions {
 		return ids;
 	}
 
+	/// Non-throwing sibling of <see cref="ToGuidArray"/> for handlers that answer a 422.
+	public static bool TryGetGuidArray(
+		this JsonElement element,
+		out List<Guid> ids,
+		out List<string> invalidValues
+	) {
+		ids = [];
+		invalidValues = [];
+		if (element.ValueKind != JsonValueKind.Array) {
+			invalidValues.Add(element.GetRawText());
+			return false;
+		}
+		foreach (var item in element.EnumerateArray()) {
+			var raw = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+			if (raw is not null && Guid.TryParse(raw, out var id)) {
+				ids.Add(id);
+			} else {
+				invalidValues.Add(raw ?? item.GetRawText());
+			}
+		}
+		return invalidValues.Count == 0;
+	}
+
 	/// <summary>
 	/// Like <see cref="ToGuidArray"/>, but an omitted or null property means "no ids"
 	/// — the optional role-selection shape, where absent is valid and empty.

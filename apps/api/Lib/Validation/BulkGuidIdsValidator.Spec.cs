@@ -14,18 +14,13 @@ public sealed class BulkGuidIdsValidatorSpec {
 	}
 
 	private sealed class IdsValidator : BulkGuidIdsValidator<IdsBody> {
-		public IdsValidator(
-			CascadeMode cascadeMode = CascadeMode.Continue,
-			bool nameInvalidItems = false
-		)
-			: base(
-				x => x.Ids,
-				"ids",
-				"id",
-				maxCount: 2,
-				cascadeMode: cascadeMode,
-				nameInvalidItems: nameInvalidItems
-			) {
+		public IdsValidator(CascadeMode cascadeMode = CascadeMode.Continue)
+			: base(x => x.Ids, "ids", "id", cascadeMode) {
+		}
+	}
+
+	private sealed class NamedIdsValidator : BulkNamedGuidIdsValidator<IdsBody> {
+		public NamedIdsValidator() : base(x => x.Ids, "ids", "id") {
 		}
 	}
 
@@ -66,10 +61,13 @@ public sealed class BulkGuidIdsValidatorSpec {
 
 	[Fact]
 	public void ItShouldEnforceTheMaximum() {
-		var json = $"[\"{Guid.NewGuid()}\",\"{Guid.NewGuid()}\",\"{Guid.NewGuid()}\"]";
-		var result = new IdsValidator().Validate(BulkGuidIdsValidatorSpec._Body(json));
+		var ids = Enumerable.Range(0, BulkGuidIdsValidator<IdsBody>.MaxCount + 1)
+			.Select(_ => $"\"{Guid.NewGuid()}\"");
+		var result = new IdsValidator().Validate(
+			BulkGuidIdsValidatorSpec._Body($"[{string.Join(",", ids)}]")
+		);
 		_ = result.Errors.Should().ContainSingle().Which.ErrorMessage
-			.Should().Be("Maximum 2 ids allowed");
+			.Should().Be("Maximum 100 ids allowed");
 	}
 
 	[Fact]
@@ -80,8 +78,8 @@ public sealed class BulkGuidIdsValidatorSpec {
 	}
 
 	[Fact]
-	public void ItShouldNameTheOffendingValueWhenAsked() {
-		var result = new IdsValidator(nameInvalidItems: true)
+	public void ItShouldNameTheOffendingValueThroughTheNamedSibling() {
+		var result = new NamedIdsValidator()
 			.Validate(BulkGuidIdsValidatorSpec._Body("[\"not-a-guid\"]"));
 		_ = result.Errors.Should().ContainSingle().Which.ErrorMessage
 			.Should().Be("'not-a-guid' is not a valid id");

@@ -258,7 +258,7 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 			return;
 		}
 
-		var emailOccurrences = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+		var emailOccurrences = BulkEmailValidation.NewOccurrences();
 		var hasOwner = false;
 
 		for (var i = 0; i < array.Count; i++) {
@@ -269,13 +269,10 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 				continue;
 			}
 
-			if (!item.TryGetProperty("email", out var emailElement)) {
-				context.AddFailure($"initialUsers[{i}].email", "Email is required");
-			} else if (emailElement.ValueKind != JsonValueKind.String) {
-				context.AddFailure($"initialUsers[{i}].email", "Must be a string");
-			} else {
-				CreateTenantAsStaffBodyValidator._ValidateInitialUserEmail(context, emailOccurrences, i, emailElement);
-			}
+			BulkEmailValidation.ValidateItemEmail(
+				context, item, $"initialUsers[{i}].email",
+				"Email is required", "Must be a string", emailOccurrences
+			);
 
 			if (!item.TryGetProperty("role", out var roleElement)) {
 				context.AddFailure($"initialUsers[{i}].role", "Role is required");
@@ -296,39 +293,15 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 			}
 		}
 
-		var duplicates = emailOccurrences
-			.Where(kvp => kvp.Value.Count > 1)
-			.Select(kvp => kvp.Key)
-			.ToList();
-		if (duplicates.Count > 0) {
-			context.AddFailure("InitialUsers", $"Duplicate emails: {string.Join(", ", duplicates)}");
-		}
+		BulkEmailValidation.ValidateNoDuplicateEmails(
+			context, "InitialUsers", "Duplicate emails: ", emailOccurrences
+		);
 
 		if (!hasOwner) {
 			context.AddFailure(
 				"InitialUsers",
 				"At least one user with role 'owner' is required"
 			);
-		}
-	}
-
-	private static void _ValidateInitialUserEmail(
-		ValidationContext<CreateTenantAsStaffBody> context,
-		Dictionary<string, List<int>> emailOccurrences,
-		int index,
-		JsonElement emailElement
-	) {
-		var email = emailElement.GetString();
-		if (string.IsNullOrWhiteSpace(email)) {
-			context.AddFailure($"initialUsers[{index}].email", "Email is required");
-		} else if (!email.IsValidEmailAddress()) {
-			context.AddFailure($"initialUsers[{index}].email", "Invalid email format");
-		} else {
-			if (!emailOccurrences.TryGetValue(email, out var indices)) {
-				indices = [];
-				emailOccurrences[email] = indices;
-			}
-			indices.Add(index);
 		}
 	}
 }

@@ -364,4 +364,61 @@ public sealed class JsonElementExtensionsSpec {
 			.Throw<InvalidOperationException>()
 			.WithMessage("RoleId is null after validation");
 	}
+
+	[Fact]
+	public void ItShouldThrowWhenAValidatedGuidArrayItemIsNotAString() {
+		var element = JsonDocument.Parse("[42]").RootElement;
+		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
+		_ = act.Should().Throw<InvalidOperationException>();
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenAValidatedGuidArrayItemIsNotAGuid() {
+		var element = JsonDocument.Parse("[\"not-a-guid\"]").RootElement;
+		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
+		_ = act.Should().Throw<FormatException>();
+	}
+
+	// ==================== TryGetGuidArray ====================
+
+	[Fact]
+	public void ItShouldReadATryGuidArrayInOrder() {
+		var first = Guid.NewGuid();
+		var second = Guid.NewGuid();
+		var element = JsonSerializer.SerializeToElement(
+			new[] { first.ToString(), second.ToString() }
+		);
+		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
+		_ = ok.Should().BeTrue();
+		_ = ids.Should().Equal(first, second);
+		_ = invalidValues.Should().BeEmpty();
+	}
+
+	[Fact]
+	public void ItShouldReportANonArrayAsInvalid() {
+		var element = JsonDocument.Parse("{}").RootElement;
+		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
+		_ = ok.Should().BeFalse();
+		_ = ids.Should().BeEmpty();
+		_ = invalidValues.Should().ContainSingle().Which.Should().Be("{}");
+	}
+
+	[Fact]
+	public void ItShouldReportEveryMalformedItemWithoutThrowing() {
+		var element = JsonDocument.Parse("[\"not-a-guid\",42]").RootElement;
+		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
+		_ = ok.Should().BeFalse();
+		_ = ids.Should().BeEmpty();
+		_ = invalidValues.Should().Equal("not-a-guid", "42");
+	}
+
+	[Fact]
+	public void ItShouldKeepTheValidItemsBesideTheMalformedOnes() {
+		var id = Guid.NewGuid();
+		var element = JsonDocument.Parse($"[42,\"{id}\"]").RootElement;
+		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
+		_ = ok.Should().BeFalse();
+		_ = ids.Should().Equal(id);
+		_ = invalidValues.Should().ContainSingle().Which.Should().Be("42");
+	}
 }

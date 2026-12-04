@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -17,44 +18,12 @@ namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 public sealed class BulkAssignStaffRoleUsersBody {
 	[Required]
 	public JsonElement UserIds { get; init; }
-
-	// Non-throwing per-element parse: a malformed element surfaces as a 422 that
-	// names the offending value, never a 500 (same contract as the unassign route).
-	public bool TryGetUserIds(out List<Guid> userIds, out List<string> invalidValues) {
-		userIds = [];
-		invalidValues = [];
-
-		if (this.UserIds.ValueKind != JsonValueKind.Array) {
-			invalidValues.Add(this.UserIds.GetRawText());
-			return false;
-		}
-
-		foreach (var userIdElement in this.UserIds.EnumerateArray()) {
-			var raw = userIdElement.ValueKind == JsonValueKind.String
-				? userIdElement.GetString()
-				: null;
-
-			if (raw is not null && Guid.TryParse(raw, out var userId)) {
-				userIds.Add(userId);
-				continue;
-			}
-
-			invalidValues.Add(raw ?? userIdElement.GetRawText());
-		}
-
-		return invalidValues.Count == 0;
-	}
 }
 
 public sealed class BulkAssignStaffRoleUsersBodyValidator
-	: BulkGuidIdsValidator<BulkAssignStaffRoleUsersBody> {
+	: BulkNamedGuidIdsValidator<BulkAssignStaffRoleUsersBody> {
 	public BulkAssignStaffRoleUsersBodyValidator()
-		: base(
-			x => x.UserIds,
-			"userIds",
-			"userId",
-			nameInvalidItems: true
-		) {
+		: base(x => x.UserIds, "userIds", "userId") {
 	}
 }
 
@@ -83,18 +52,8 @@ public sealed class BulkAssignStaffRoleUsers {
 
 		var actor = authContext.GetRequiredStaffAccount();
 
-		if (!body.TryGetUserIds(out var parsedUserIds, out var invalidUserIds)) {
-			// Defense in depth behind the shared validator.
-			var errors = invalidUserIds.ToDictionary(
-				value => "userIds",
-				value => new[] { $"userIds contains '{value}', which is not a valid user id" }
-			);
-
-			return TypedProblems.ValidationProblem(
-				"One or more userIds are malformed",
-				ResponseKeys.RequestBodyValidationFailed,
-				errors
-			);
+		if (!body.UserIds.TryGetGuidArray(out var parsedUserIds, out var invalidUserIds)) {
+			return BulkStaffRoleUserIds.Malformed(invalidUserIds);
 		}
 
 		// A route permission alone must not let a non-full-access actor hand out the

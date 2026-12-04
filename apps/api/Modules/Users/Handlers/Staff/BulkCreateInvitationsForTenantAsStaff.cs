@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -27,8 +28,9 @@ public record BulkCreateInvitationsForTenantAsStaffItem {
 public record BulkCreateTenantInvitationsForTenantAsStaffBody {
 	public JsonElement Invitations { get; init; }
 
-	private List<BulkCreateInvitationsForTenantAsStaffItem> _Invitations = [];
-	private bool _InvitationsParsed;
+	public List<BulkCreateInvitationsForTenantAsStaffItem> GetInvitations() {
+		return this._ParseInvitations();
+	}
 
 	private List<BulkCreateInvitationsForTenantAsStaffItem> _ParseInvitations() {
 		var invitations = new List<BulkCreateInvitationsForTenantAsStaffItem>();
@@ -46,16 +48,6 @@ public record BulkCreateTenantInvitationsForTenantAsStaffBody {
 		}
 
 		return invitations;
-	}
-
-	public List<BulkCreateInvitationsForTenantAsStaffItem> GetInvitations() {
-		if (this._InvitationsParsed) {
-			return this._Invitations;
-		}
-
-		this._Invitations = this._ParseInvitations();
-		this._InvitationsParsed = true;
-		return this._Invitations;
 	}
 }
 
@@ -116,10 +108,10 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 			return;
 		}
 
-		BulkCreateInvitationsForTenantAsStaffBodyValidator._ValidateInvitationEmail(
-			context,
-			item,
-			index
+		BulkEmailValidation.ValidateItemEmail(
+			context, item, $"invitations[{index}].email",
+			"Invalid email format", "Email must be a string",
+			BulkEmailValidation.NewOccurrences()
 		);
 
 		if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
@@ -127,36 +119,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 		}
 
 		this._ValidateInvitationRoleIds(context, roleIdsElement, index);
-	}
-
-	private static void _ValidateInvitationEmail(
-		ValidationContext<BulkCreateTenantInvitationsForTenantAsStaffBody> context,
-		JsonElement item,
-		int index
-	) {
-		if (!item.TryGetProperty("email", out var emailElement)) {
-			context.AddFailure(
-				$"invitations[{index}].email",
-				"Email is required"
-			);
-			return;
-		}
-
-		if (emailElement.ValueKind != JsonValueKind.String) {
-			context.AddFailure(
-				$"invitations[{index}].email",
-				"Email must be a string"
-			);
-			return;
-		}
-
-		var email = emailElement.GetString() ?? string.Empty;
-		if (!email.IsValidEmailAddress()) {
-			context.AddFailure(
-				$"invitations[{index}].email",
-				"Invalid email format"
-			);
-		}
 	}
 
 	private void _ValidateInvitationRoleIds(

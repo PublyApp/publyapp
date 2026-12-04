@@ -5,35 +5,38 @@ using FluentValidation;
 
 namespace PublyApp.Api.Lib.Validation;
 
-/// <summary>
-/// Template Method for the bulk endpoints' request validators: the skeleton is one
-/// "required GUID array" rule, and the only varying step is the JSON property that
-/// carries the ids. Each validator declares that selector once.
-/// </summary>
+/// Template Method: one required-GUID-array rule, the JSON property varies per body.
 public abstract class BulkGuidIdsValidator<TBody> : AbstractValidator<TBody> {
-	/// <param name="selector">The body property holding the GUID array.</param>
-	/// <param name="fieldName">Wire field name used in the messages.</param>
-	/// <param name="itemName">Wire item name used in the messages.</param>
-	/// <param name="maxCount">
-	/// Bound shared with the frontend's BULK_ACTION_MAX_COUNT (packages/shared-ts).
-	/// </param>
-	/// <param name="cascadeMode">Stop on the first failing rule where the endpoint needs one message.</param>
-	/// <param name="nameInvalidItems">Name the offending value per malformed item.</param>
+	internal const int MaxCount = 100;
+
 	protected BulkGuidIdsValidator(
 		Expression<Func<TBody, JsonElement>> selector,
 		string fieldName,
 		string itemName,
-		int maxCount = 100,
-		CascadeMode cascadeMode = CascadeMode.Continue,
-		bool nameInvalidItems = false
+		CascadeMode cascadeMode = CascadeMode.Continue
 	) {
 		this.RuleFor(selector)
 			.Cascade(cascadeMode)
 			.MustBeRequiredGuidArray(
 				fieldName,
 				itemName,
-				maxCount,
-				nameInvalidItems
+				BulkGuidIdsValidator<TBody>.MaxCount
 			);
+	}
+}
+
+/// Sibling that names each malformed item, free of a boolean option.
+public abstract class BulkNamedGuidIdsValidator<TBody> : AbstractValidator<TBody> {
+	protected BulkNamedGuidIdsValidator(
+		Expression<Func<TBody, JsonElement>> selector,
+		string fieldName,
+		string itemName
+	) {
+		this.RuleFor(selector).MustBeRequiredGuidArray(
+			fieldName,
+			itemName,
+			BulkGuidIdsValidator<TBody>.MaxCount,
+			nameInvalidItems: true
+		);
 	}
 }
