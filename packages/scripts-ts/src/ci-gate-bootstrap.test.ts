@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -57,17 +57,24 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 	);
 
 	try {
-		const baseClassifier = execFileSync(
-			'git',
-			['show', 'origin/develop:packages/scripts-ts/src/ci-changed-paths.ts'],
-			{ cwd: repoRoot(), encoding: 'utf8' },
-		);
-		const basePath = path.join(
-			cwd,
-			'base-ref/packages/scripts-ts/src/ci-changed-paths.ts',
-		);
-		mkdirSync(path.dirname(basePath), { recursive: true });
-		writeFileSync(basePath, baseClassifier);
+		// Mirrors the sparse base checkout in ci.yml::classify: the classifier
+		// and its one local import, each only when the base commit has it.
+		for (const relativePath of [
+			'packages/scripts-ts/src/ci-changed-paths.ts',
+			'packages/scripts-ts/src/is-direct-run.ts',
+		]) {
+			const baseFile = spawnSync(
+				'git',
+				['show', `origin/develop:${relativePath}`],
+				{ cwd: repoRoot(), encoding: 'utf8' },
+			);
+			if (baseFile.status !== 0) {
+				continue;
+			}
+			const basePath = path.join(cwd, 'base-ref', relativePath);
+			mkdirSync(path.dirname(basePath), { recursive: true });
+			writeFileSync(basePath, baseFile.stdout);
+		}
 
 		// #2306: the step is one line calling this script, so the fixture tree
 		// needs the real script at the same relative path.
