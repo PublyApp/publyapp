@@ -15,13 +15,11 @@ import { BrandTile } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { cn } from '~/lib/utils';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
 export {
-	MALFORMED_ID_TRANSLATION_KEY,
 	formatTenantStatusLabel,
 	formatTenantUserStatusLabel,
 	tenantUserAccessChipClassName,
@@ -32,27 +30,7 @@ export {
 	getRelativeTimeParts,
 } from './_tenant-display';
 
-import {
-	MALFORMED_ID_TRANSLATION_KEY,
-	formatMonthYear,
-	formatTenantStatusLabel,
-} from './_tenant-display';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind !== 'problem' || failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
+import { formatMonthYear, formatTenantStatusLabel } from './_tenant-display';
 
 export const DetailItem = ({
 	label,
@@ -158,14 +136,12 @@ export const TenantDetailsError = ({
 }) => {
 	const { t } = useTranslation('common');
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, MALFORMED_ID_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <MissingTenantView />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return <View403 embedded />;
 	}
 

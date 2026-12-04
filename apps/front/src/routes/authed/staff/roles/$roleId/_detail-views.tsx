@@ -3,29 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { View403 } from '~/components/error-views/View403';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 
 // Extracted from the details route so the route file declares a single
 // component (react-doctor `no-multi-component-file`).
-
-const MALFORMED_ID_TRANSLATION_KEY = 'malformed-id';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind !== 'problem' || failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
 
 export const RoleDetailsLoading = () => {
 	const { t } = useTranslation('common');
@@ -66,14 +47,12 @@ export const RoleDetailsError = ({
 }) => {
 	const { t } = useTranslation('common');
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, MALFORMED_ID_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <MissingRoleView />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return <View403 />;
 	}
 

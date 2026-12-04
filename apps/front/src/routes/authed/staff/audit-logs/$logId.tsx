@@ -10,6 +10,7 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { View403 } from '~/components/error-views/View403';
 import QueryDisplay from '~/components/query-display';
 import { Skeleton } from '~/components/ui/skeleton';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffAuditLogCrumbName,
@@ -18,7 +19,6 @@ import {
 	useStaffAuditLogDetailsQuery,
 } from '~/lib/query/staff-audit-logs';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -38,27 +38,7 @@ const auditLogDetailsQueries = ({ logId }: { logId: string }) => ({
 	},
 });
 
-const NOT_FOUND_TRANSLATION_KEY = 'malformed-id';
 const AUDIT_LOGS_LIST_PATH = '/staff/audit-logs';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-	if (failure.kind !== 'problem') {
-		return false;
-	}
-
-	if (failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
 
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const AuditLogDetailsLoading = () => (
@@ -100,14 +80,12 @@ const AuditLogDetailsError = ({
 }) => {
 	const { t } = useTranslation(['staff-audit-logs', 'common']);
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, NOT_FOUND_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <AuditLogDetailsEmpty />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return <View403 />;
 	}
 

@@ -1,10 +1,8 @@
 /**
- * Pure display formatters and constants for the tenant-details surfaces.
- * Kept out of `_tenant-details-shell.tsx` so that file stays component-only
+ * Pure display formatters for the tenant-details surfaces. Kept out of
+ * `_tenant-details-shell.tsx` so that file stays component-only
  * (react-doctor `only-export-components`); sibling routes import from here.
  */
-
-export const MALFORMED_ID_TRANSLATION_KEY = 'malformed-id';
 
 /** Formats the raw backend tenant status (e.g. `"Active"`) for display — the
  * identity header must not render the unlocalized backend string directly. */

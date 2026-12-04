@@ -13,6 +13,7 @@ import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserDetailsQuery,
@@ -37,14 +38,9 @@ const renderDetailsError = (
 	t: (key: string) => string,
 ): ReactNode => {
 	const failure = toApiFailure(error);
-	const problemStatus = failure.kind === 'problem' ? failure.status : undefined;
-	const isNotFound =
-		problemStatus === 404 ||
-		(problemStatus === 400 &&
-			failure.kind === 'problem' &&
-			failure.translationKey === 'malformed-id');
+	const failureSurface = classifyRouteFailure(error);
 
-	if (isNotFound) {
+	if (failureSurface === 'not-found') {
 		return (
 			<AppErrorView
 				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
@@ -58,7 +54,7 @@ const renderDetailsError = (
 		);
 	}
 
-	if (problemStatus === 403) {
+	if (failureSurface === 'forbidden') {
 		return <View403 />;
 	}
 
