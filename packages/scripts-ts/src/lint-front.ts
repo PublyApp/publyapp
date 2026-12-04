@@ -9,14 +9,13 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { createGitIgnoreChecker } from './git-check-ignore.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { compareStrings, toPosixPath } from './path-utils.ts';
+import { repoRoot } from './repo-root.ts';
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const repositoryDirectory = path.resolve(scriptDirectory, '../../..');
+const repositoryDirectory = repoRoot();
 const ignoredDirectories = new Set([
 	'.git',
 	'.output',

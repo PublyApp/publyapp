@@ -68,7 +68,14 @@ test('central ci: exact base-pinned classifier ABI falls back closed without inv
 				['show', `origin/develop:${relativePath}`],
 				{ cwd: repoRoot(), encoding: 'utf8' },
 			);
+			// Only is-direct-run.ts may be absent (a base older than it); any
+			// other git failure must fail the test, not fake a fail-closed run.
 			if (baseFile.status !== 0) {
+				assert.ok(
+					relativePath.endsWith('is-direct-run.ts') &&
+						/does not exist|exists on disk, but not in/.test(baseFile.stderr),
+					`git show origin/develop:${relativePath} failed: ${baseFile.stderr}`,
+				);
 				continue;
 			}
 			const basePath = path.join(cwd, 'base-ref', relativePath);

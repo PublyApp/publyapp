@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // #1798: fails when a production-required env var is undocumented in the deploy runbook.
 //
@@ -41,9 +41,7 @@ import { isDirectRun } from './is-direct-run.ts';
 // the call and its line. A list we cannot close must signal itself, not announce
 // itself complete.
 
-const rootDir = path.resolve(
-	fileURLToPath(new URL('../../..', import.meta.url)),
-);
+const rootDir = repoRoot();
 
 // ---------------------------------------------------------------------------
 // Front-side extraction

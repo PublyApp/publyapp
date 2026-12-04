@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Sync the shared architecture rules from the installed
 // @radandevist/conventions package into docs/conventions/.
@@ -105,7 +105,7 @@ export const syncConventions = ({
 const main = (): void => {
 	const check = process.argv.includes('--check');
 	const { version, written, mismatched } = syncConventions({
-		rootDir: fileURLToPath(new URL('../../..', import.meta.url)),
+		rootDir: repoRoot(),
 		check,
 	});
 
