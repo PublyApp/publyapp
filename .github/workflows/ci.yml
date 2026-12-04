@@ -1357,6 +1357,57 @@ jobs:
           E2E_IMAGE_NS: ${{ steps.image-root.outputs.root }}
           E2E_IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
         run: node packages/scripts-ts/src/ci-e2e-images.ts
+      - name: Scan api image with Trivy
+        id: trivy-api
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-api.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Scan migrate image with Trivy
+        id: trivy-migrate
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-migrate.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Scan front image with Trivy
+        id: trivy-front
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-front.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Upload Trivy image scan reports
+        id: trivy-report
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-scan-${{ github.run_attempt }}
+          path: trivy-*.sarif
+          retention-days: 7
+          if-no-files-found: error
       - name: Attest migrate image
         id: attest-migrate
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'
@@ -1414,9 +1465,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"e2e":["e2e-build.checkout","e2e-build.plan_install_pnpm","e2e-build.plan_setup_node","e2e-build.plan_install_deps","e2e-build.plan","e2e-build.plan_upload","e2e-build.image_tag","e2e-build.image_root","e2e-build.image_fork","e2e-build.setup_buildx","e2e-build.setup_runtime","e2e-build.login","e2e-build.image_reuse","e2e-build.images","e2e-build.runtime_guard","e2e-build.upload_images","e2e-build.not-applicable"]}'
+          CI_LANE_SPECS: '{"e2e":["e2e-build.checkout","e2e-build.plan_install_pnpm","e2e-build.plan_setup_node","e2e-build.plan_install_deps","e2e-build.plan","e2e-build.plan_upload","e2e-build.image_tag","e2e-build.image_root","e2e-build.image_fork","e2e-build.setup_buildx","e2e-build.setup_runtime","e2e-build.login","e2e-build.image_reuse","e2e-build.images","e2e-build.trivy_api","e2e-build.trivy_migrate","e2e-build.trivy_front","e2e-build.trivy_report","e2e-build.runtime_guard","e2e-build.upload_images","e2e-build.not-applicable"]}'
           CI_CLASSIFIER_OUTPUTS: '{"e2e":"${{ needs.classify.outputs.e2e }}"}'
-          CI_STEP_RESULTS: '{"e2e-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-build.plan_install_pnpm":{"outcome":"${{ steps.plan-install-pnpm.outcome }}"},"e2e-build.plan_setup_node":{"outcome":"${{ steps.plan-setup-node.outcome }}"},"e2e-build.plan_install_deps":{"outcome":"${{ steps.plan-install-deps.outcome }}"},"e2e-build.plan":{"outcome":"${{ steps.plan.outcome }}"},"e2e-build.plan_upload":{"outcome":"${{ steps.plan-upload.outcome }}"},"e2e-build.image_tag":{"outcome":"${{ steps.image-tag.outcome }}"},"e2e-build.image_root":{"outcome":"${{ steps.image-root.outcome }}"},"e2e-build.image_fork":{"outcome":"${{ steps.image-fork.outcome }}"},"e2e-build.setup_buildx":{"outcome":"${{ steps.setup-buildx.outcome }}"},"e2e-build.setup_runtime":{"outcome":"${{ steps.setup-runtime.outcome }}"},"e2e-build.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-build.image_reuse":{"outcome":"${{ steps.image-reuse.outcome }}"},"e2e-build.images":{"outcome":"${{ steps.images.outcome }}"},"e2e-build.runtime_guard":{"outcome":"${{ steps.runtime-guard.outcome }}"},"e2e-build.upload_images":{"outcome":"${{ steps.upload-images.outcome }}"},"e2e-build.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"e2e-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-build.plan_install_pnpm":{"outcome":"${{ steps.plan-install-pnpm.outcome }}"},"e2e-build.plan_setup_node":{"outcome":"${{ steps.plan-setup-node.outcome }}"},"e2e-build.plan_install_deps":{"outcome":"${{ steps.plan-install-deps.outcome }}"},"e2e-build.plan":{"outcome":"${{ steps.plan.outcome }}"},"e2e-build.plan_upload":{"outcome":"${{ steps.plan-upload.outcome }}"},"e2e-build.image_tag":{"outcome":"${{ steps.image-tag.outcome }}"},"e2e-build.image_root":{"outcome":"${{ steps.image-root.outcome }}"},"e2e-build.image_fork":{"outcome":"${{ steps.image-fork.outcome }}"},"e2e-build.setup_buildx":{"outcome":"${{ steps.setup-buildx.outcome }}"},"e2e-build.setup_runtime":{"outcome":"${{ steps.setup-runtime.outcome }}"},"e2e-build.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-build.image_reuse":{"outcome":"${{ steps.image-reuse.outcome }}"},"e2e-build.images":{"outcome":"${{ steps.images.outcome }}"},"e2e-build.trivy_api":{"outcome":"${{ steps.trivy-api.outcome }}"},"e2e-build.trivy_migrate":{"outcome":"${{ steps.trivy-migrate.outcome }}"},"e2e-build.trivy_front":{"outcome":"${{ steps.trivy-front.outcome }}"},"e2e-build.trivy_report":{"outcome":"${{ steps.trivy-report.outcome }}"},"e2e-build.runtime_guard":{"outcome":"${{ steps.runtime-guard.outcome }}"},"e2e-build.upload_images":{"outcome":"${{ steps.upload-images.outcome }}"},"e2e-build.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()

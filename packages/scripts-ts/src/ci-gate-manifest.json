@@ -357,7 +357,7 @@
 			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E image build is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-build::Collect ci-lane-result": {
-			"hash": "ae3a9d1cadbaad64",
+			"hash": "afb18a94f0558c05",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -381,6 +381,21 @@
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Resolve image tag\"; normalized workflow command(s): [\"echo \\\"tag=tree-$(git rev-parse HEAD^{tree})\\\" >> \\\"$GITHUB_OUTPUT\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
+		"ci.yml::e2e-build::Scan api image with Trivy": {
+			"hash": "b16d3c4ca5a98b95",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan api image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-api.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Scan front image with Trivy": {
+			"hash": "7e04aa0b3f098039",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan front image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-front.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Scan migrate image with Trivy": {
+			"hash": "8c3a66ace341f7cb",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan migrate image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-migrate.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
 		"ci.yml::e2e-build::Setup Docker Buildx": {
 			"hash": "bec12b28535ce54e",
 			"mirror": null,
@@ -400,6 +415,11 @@
 			"hash": "9937b4f0230dc85c",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Upload fork e2e images\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork == 'true' && steps.images.outcome == 'success'\",\"with\":{\"name\":\"e2e-stack-images-${{ steps.image-tag.outputs.tag }}\",\"path\":\"/tmp/e2e-images/*.tar.gz\",\"retention-days\":1,\"compression-level\":0,\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Upload Trivy image scan reports": {
+			"hash": "377a8716fa82b95e",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Upload Trivy image scan reports\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"name\":\"trivy-image-scan-${{ github.run_attempt }}\",\"path\":\"trivy-*.sarif\",\"retention-days\":7,\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Verify built front image": {
 			"hash": "08bd7789e0348e2b",

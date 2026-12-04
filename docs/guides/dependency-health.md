@@ -88,6 +88,16 @@ pin in the `TransitiveSecurityPins` group of `Directory.Packages.props`, with
 documented here with the alert ID, impact, and expiry — never silenced without
 that note.
 
+## Container images
+
+The three images built by `ci.yml::e2e-build` — the api runtime, the api migrate target and
+the front runtime — are scanned with Trivy (`aquasecurity/trivy-action`, OS and library
+vulnerabilities, `HIGH,CRITICAL`, unfixed ignored) right after they are built; any fixable
+finding fails the build through `exit-code: 1`, and the SARIF evidence is uploaded as the
+`trivy-image-scan-<run_attempt>` artifact. To clear a finding, bump the offending base image
+digest (or the dependency that pulls it) in the Dockerfile and re-run; routine image bumps are
+not done on a schedule, the same security-only policy as Dependabot above.
+
 ## How to handle an alert
 
 1. **Bump** the direct dependency (or its parent) so the vulnerable range is no longer pulled.
