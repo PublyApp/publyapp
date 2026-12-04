@@ -103,6 +103,10 @@ Is this an UPDATE/PATCH endpoint?
 - `Null` -> field explicitly sent as `null`
 - `String` -> field sent with a value
 
+For a clearable nullable **string** field, do not hand-write the switch: call the shared
+`ToPatchString` reader (`apps/api/Lib/Extensions/JsonElementExtensions.cs`) instead. The
+`DateTime?` example below stays the template for non-string clearable types.
+
 ```csharp
 public record UpdateSystemNoticeBody {
     // Non-clearable optional fields: JsonElement? is fine
@@ -202,25 +206,23 @@ notice.ExpiresAt = args.ExpiresAt.Value;  // Throws if absent!
 
 ## Applying PatchField to Other Types
 
-The same pattern works for any clearable nullable field. Always use non-nullable `JsonElement` + `ValueKind` switch:
+The same pattern works for any clearable nullable field. Always use non-nullable `JsonElement`. Strings
+have one shared reader; every other type uses the `ValueKind` switch:
 
 ```csharp
 // Clearable nullable string (e.g., description can be cleared)
 // DTO property: public JsonElement Description { get; init; }
 public PatchField<string?> GetDescription() =>
-    this.Description.ValueKind switch {
-        JsonValueKind.Undefined =>
-            PatchField<string?>.Absent(),
-        JsonValueKind.Null =>
-            PatchField<string?>.Set(null),
-        JsonValueKind.String =>
-            PatchField<string?>.Set(
-                this.Description.GetString()
-            ),
-        _ => throw new InvalidOperationException(
-            "Description must be a string, null, or omitted"
-        ),
-    };
+    this.Description.ToPatchString(nameof(this.Description));
+
+// Trim variant: trims the value and maps blank/whitespace-only input to null, so
+// {"description": "   "} clears the field instead of persisting whitespace.
+// The first argument is used verbatim in the InvalidOperationException message:
+// nameof(...) yields "Description must be a string, null, or omitted", while a
+// call site that wants the generic wording passes the literal "Field" and gets
+// "Field must be a string, null, or omitted".
+public PatchField<string?> GetLegalName() =>
+    this.LegalName.ToPatchString(nameof(this.LegalName), trim: true);
 
 // Clearable nullable Guid (e.g., assignee can be unassigned)
 // DTO property: public JsonElement AssigneeId { get; init; }
@@ -275,5 +277,7 @@ private bool _BeValidDateTimeOrUndefined(JsonElement element) {
 ## Reference Implementation
 
 - `PatchField<T>` struct: `apps/api/Lib/PatchField.cs`
+- Shared clearable-string reader (`ToPatchString`, `trim` variant): `apps/api/Lib/Extensions/JsonElementExtensions.cs`
+- Trim-to-null helper (`ToTrimmedOrNull`): `apps/api/Lib/Extensions/StringExtensions.cs`
 - Real usage (DateTime): `apps/api/Modules/SystemNotices/Handlers/Staff/UpdateSystemNotice.cs`
 - Service with args record: `apps/api/Modules/SystemNotices/Services/SystemNoticeService.cs`
