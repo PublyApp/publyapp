@@ -55,6 +55,7 @@ const ACCOUNT = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	credentialType: 'app_password',
 } satisfies SocialAccountRow;
 
 afterEach(() => {

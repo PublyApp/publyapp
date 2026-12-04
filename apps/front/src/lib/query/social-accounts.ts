@@ -39,8 +39,31 @@ const LABEL_KEYS = {
 export const SOCIAL_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
 export type SocialVisibility = (typeof SOCIAL_VISIBILITIES)[number];
 
+/** Wire credential kinds of the account list (#2343). Fail-closed `unknown`:
+ * a value this front does not know must never read as a native credential. */
+export type SocialCredentialType =
+	| 'oauth'
+	| 'app_password'
+	| 'webhook'
+	| 'aggregated'
+	| 'unknown';
+
+/** The API wire word differs for the webhook credential (`webhook_url`,
+ * `SocialAccountWire.FormatCredentialType`); this row member is normalised. */
+const WIRE_CREDENTIAL_TYPES = new Map<string, SocialCredentialType>([
+	['oauth', 'oauth'],
+	['app_password', 'app_password'],
+	['webhook_url', 'webhook'],
+	['aggregated', 'aggregated'],
+]);
+
 const toVisibility = (value: string | null | undefined): SocialVisibility =>
 	SOCIAL_VISIBILITIES.find((visibility) => visibility === value) ?? 'public';
+
+const toCredentialType = (
+	value: string | null | undefined,
+): SocialCredentialType =>
+	(value ? WIRE_CREDENTIAL_TYPES.get(value) : undefined) ?? 'unknown';
 
 export type SocialAccountRow = {
 	id: string;
@@ -56,6 +79,8 @@ export type SocialAccountRow = {
 	deliveryRoute: 'native' | 'aggregator';
 	/** The aggregator wire kind for an imported account, else null. */
 	aggregatorKind: string | null;
+	/** Distinguishes an aggregated credential from a retained link. */
+	credentialType: SocialCredentialType;
 };
 
 /**
@@ -139,6 +164,7 @@ export const toSocialAccountRows = (
 			deliveryRoute:
 				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',
 			aggregatorKind: toNonEmptyString(item.aggregatorKind) || null,
+			credentialType: toCredentialType(item.credentialType),
 		});
 	}
 

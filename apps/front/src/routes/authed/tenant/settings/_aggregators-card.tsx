@@ -15,24 +15,85 @@ import {
 	useTestAggregatorKeyMutation,
 } from '~/lib/query/aggregators';
 
+import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 import { AggregatorKeyDrawer } from './_aggregator-key-drawer';
 import { RemoveAggregatorKeyDialog } from './_remove-aggregator-key-dialog';
 
-const AggregatorRowView = ({
+/** The row's action cluster. Its own component keeps the row shell free of the
+ * permission and connection branches that used to crowd one function. */
+const AggregatorRowActions = ({
 	row,
 	canManage,
 	tenantId,
 	onSetKey,
+	onImport,
 	onRemoveKey,
 }: {
 	row: AggregatorRow;
 	canManage: boolean;
 	tenantId: string;
 	onSetKey: (row: AggregatorRow) => void;
+	onImport: (row: AggregatorRow) => void;
 	onRemoveKey: (row: AggregatorRow) => void;
 }) => {
 	const { t } = useTranslation(['settings']);
 	const testMutation = useTestAggregatorKeyMutation();
+	const { connection } = row;
+
+	if (!canManage) {
+		return null;
+	}
+
+	return (
+		<div className="flex flex-wrap gap-2">
+			<Button
+				variant={connection ? 'outline' : 'default'}
+				onClick={() => onSetKey(row)}
+			>
+				<IconPlugConnected aria-hidden="true" className="size-4" />
+				{connection
+					? t('aggregator-update-key')
+					: t('aggregator-connect', { name: row.displayName })}
+			</Button>
+			{connection?.isActive ? (
+				<Button variant="outline" onClick={() => onImport(row)}>
+					{t('aggregator-import', { name: row.displayName })}
+				</Button>
+			) : null}
+			{connection ? (
+				<>
+					<Button
+						variant="outline"
+						disabled={testMutation.isPending}
+						onClick={() => testMutation.mutate({ tenantId, kind: row.kind })}
+					>
+						{t('aggregator-test-key')}
+					</Button>
+					<Button variant="outline" onClick={() => onRemoveKey(row)}>
+						{t('aggregator-remove-key')}
+					</Button>
+				</>
+			) : null}
+		</div>
+	);
+};
+
+const AggregatorRowView = ({
+	row,
+	canManage,
+	tenantId,
+	onSetKey,
+	onImport,
+	onRemoveKey,
+}: {
+	row: AggregatorRow;
+	canManage: boolean;
+	tenantId: string;
+	onSetKey: (row: AggregatorRow) => void;
+	onImport: (row: AggregatorRow) => void;
+	onRemoveKey: (row: AggregatorRow) => void;
+}) => {
+	const { t } = useTranslation(['settings']);
 	const { connection } = row;
 
 	return (
@@ -66,35 +127,14 @@ const AggregatorRowView = ({
 					</p>
 				)}
 			</div>
-			{canManage ? (
-				<div className="flex flex-wrap gap-2">
-					<Button
-						variant={connection ? 'outline' : 'default'}
-						onClick={() => onSetKey(row)}
-					>
-						<IconPlugConnected aria-hidden="true" className="size-4" />
-						{connection
-							? t('aggregator-update-key')
-							: t('aggregator-connect', { name: row.displayName })}
-					</Button>
-					{connection ? (
-						<>
-							<Button
-								variant="outline"
-								disabled={testMutation.isPending}
-								onClick={() =>
-									testMutation.mutate({ tenantId, kind: row.kind })
-								}
-							>
-								{t('aggregator-test-key')}
-							</Button>
-							<Button variant="outline" onClick={() => onRemoveKey(row)}>
-								{t('aggregator-remove-key')}
-							</Button>
-						</>
-					) : null}
-				</div>
-			) : null}
+			<AggregatorRowActions
+				row={row}
+				canManage={canManage}
+				tenantId={tenantId}
+				onSetKey={onSetKey}
+				onImport={onImport}
+				onRemoveKey={onRemoveKey}
+			/>
 		</li>
 	);
 };
@@ -139,6 +179,7 @@ export const AggregatorsCard = ({
 }) => {
 	const query = useAggregatorsQuery({ tenantId });
 	const [editing, setEditing] = useState<AggregatorRow | null>(null);
+	const [importing, setImporting] = useState<AggregatorRow | null>(null);
 	const [removing, setRemoving] = useState<AggregatorRow | null>(null);
 
 	return (
@@ -161,6 +202,7 @@ export const AggregatorsCard = ({
 								canManage={canManage}
 								tenantId={tenantId}
 								onSetKey={setEditing}
+								onImport={setImporting}
 								onRemoveKey={setRemoving}
 							/>
 						))}
@@ -171,6 +213,15 @@ export const AggregatorsCard = ({
 						onOpenChange={(open) => {
 							if (!open) {
 								setEditing(null);
+							}
+						}}
+					/>
+					<AggregatorImportDrawer
+						aggregator={importing}
+						tenantId={tenantId}
+						onOpenChange={(open) => {
+							if (!open) {
+								setImporting(null);
 							}
 						}}
 					/>

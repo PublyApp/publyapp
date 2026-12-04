@@ -59,6 +59,7 @@ const account: SocialAccountRow = {
 	defaultVisibility: 'unlisted',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	credentialType: 'app_password',
 };
 
 afterEach(() => {

@@ -591,7 +591,17 @@ const REGISTRY = {
 					mod.aggregatorsQueryOptions.queryKey({ tenantId: TENANT_ID }),
 				],
 			]);
-			// One list, no per-aggregator detail query: the list family IS the line.
+			// The line: the accounts listing is a child of the list family, so
+			// the same list prefix must reach it too.
+			expectLineCovered('aggregators', 'invalidateAggregators', invalidated, [
+				[
+					'aggregator accounts listing (the line)',
+					mod.aggregatorAccountsQueryOptions.queryKey({
+						tenantId: TENANT_ID,
+						kind: 'partner',
+					}),
+				],
+			]);
 		},
 	},
 	'social-accounts.ts': {

@@ -8,7 +8,10 @@ import {
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
-import type { FindAggregatorsForTenantResponse } from '@org/client-ts/models/index';
+import type {
+	FindAggregatorsForTenantResponse,
+	ListAggregatorAccountsForTenantResponse,
+} from '@org/client-ts/models/index';
 import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
@@ -80,6 +83,86 @@ export const invalidateAggregators = (
 		queryKey: aggregatorsQueryOptions.queryKey({ tenantId }),
 	});
 };
+
+/** One platform account an aggregator lists for import. `supported` is the
+ * API's fail-closed answer: an unsupported row is shown disabled, never
+ * importable. */
+export type AggregatorAccountRow = {
+	id: string;
+	provider: string;
+	handle: string;
+	supported: boolean;
+	alreadyImported: boolean;
+};
+
+/** Fail-closed mapper: a row without an aggregator id is dropped rather than
+ * rendered as an unimportable account. */
+export const toAggregatorAccountRows = (
+	response: ListAggregatorAccountsForTenantResponse | null | undefined,
+): AggregatorAccountRow[] => {
+	const rows: AggregatorAccountRow[] = [];
+
+	for (const item of response?.accounts ?? []) {
+		const id = item.aggregatorAccountId;
+		if (!id) {
+			continue;
+		}
+
+		rows.push({
+			id,
+			provider: item.provider ?? '',
+			handle: item.handle ?? '',
+			supported: item.supported === true,
+			alreadyImported: item.alreadyImported === true,
+		});
+	}
+
+	return rows;
+};
+
+/** The accounts listing is a child of the list family: the factory appends the
+ * tenant to `queryKeyFn`, so sharing the aggregators root puts `{ kind }` under
+ * `['tenant', 'tenant-aggregators', tenantId]` and `invalidateAggregators`
+ * reaches it with one prefix. */
+export const aggregatorAccountsQueryOptions = buildTenantQueryOptions<
+	ApiClient,
+	ListAggregatorAccountsForTenantResponse,
+	{ kind: string }
+>(
+	{
+		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
+		fetcher: async (client, variables) => {
+			const result = await client.aggregators
+				.byKind(variables.kind)
+				.accounts.get();
+			if (!result) {
+				throw new Error('aggregator accounts result was empty');
+			}
+
+			return result;
+		},
+	},
+	{ clientAccessor: getClientManager() },
+);
+
+export const useAggregatorAccountsQuery = (variables: {
+	tenantId: string;
+	kind: string;
+	enabled: boolean;
+}) =>
+	useQuery({
+		...aggregatorAccountsQueryOptions,
+		queryKey: aggregatorAccountsQueryOptions.queryKey({
+			tenantId: variables.tenantId,
+			kind: variables.kind,
+		}),
+		queryFn: () =>
+			aggregatorAccountsQueryOptions.fetcher({
+				tenantId: variables.tenantId,
+				kind: variables.kind,
+			}),
+		enabled: variables.enabled,
+	});
 
 type KeyInput = { tenantId: string; kind: string };
 
