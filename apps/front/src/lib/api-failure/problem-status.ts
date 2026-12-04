@@ -1,3 +1,4 @@
+import { isProblemFailure } from '@org/shared-ts/lib/api-failure/types';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 /**
@@ -16,6 +17,6 @@ export const isProblemStatus = (
 	status: number,
 	translationKey?: string,
 ): boolean =>
-	failure.kind === 'problem' &&
+	isProblemFailure(failure) &&
 	failure.status === status &&
 	(translationKey === undefined || failure.translationKey === translationKey);

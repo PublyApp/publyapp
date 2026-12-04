@@ -101,8 +101,8 @@ const STRING_LITERAL_PATTERN = /(['"])([a-zA-Z0-9_.:-]+)\1/g;
 // next to `t(`, so KEY_PATTERNS misses it too. Requires the declaration
 // itself starts with `const` (so a re-export or a mid-object property named
 // similarly isn't misread as a fresh declaration). A `_KEY`-suffixed name
-// isn't always an i18n key though (e.g. a `NOT_FOUND_TRANSLATION_KEY =
-// 'malformed-id'` problem-status discriminant, never passed to `t()`) — reuses
+// isn't always an i18n key though (e.g. `MALFORMED_ID_TRANSLATION_KEY =
+// 'malformed-id'` in lib/api-failure/problem-status.ts, never passed to `t()`) — reuses
 // the same KEBAB_I18N_KEY_CANDIDATE multi-segment heuristic as the object-literal
 // extractor above to keep short, ambiguous values like that out.
 const SCALAR_KEY_DECLARATION_PATTERN =

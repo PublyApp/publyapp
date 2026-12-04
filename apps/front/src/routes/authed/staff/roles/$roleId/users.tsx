@@ -36,7 +36,6 @@ import type {
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -47,7 +46,11 @@ import { useStaffTeamOverview } from '../../_staff-list-team';
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 import { buildColumns } from './_users-columns';
 import { StaffRoleUsersList } from './_users-list';
-import { RoleDetailsError, RoleDetailsLoading } from './_users-page-states';
+import {
+	RoleDetailsError,
+	RoleDetailsLoading,
+	RoleUsersErrorContent,
+} from './_users-page-states';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DASH = '—';
@@ -147,7 +150,10 @@ const StaffRoleUsersPage = () => {
 		setPageIndex(clampedPageIndex);
 	}
 
-	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
+	const onSessionExpired = useCallback(
+		() => setShouldLogout(true),
+		[setShouldLogout],
+	);
 	const navigateToTeam = useCallback(
 		(
 			toBe:
@@ -189,14 +195,6 @@ const StaffRoleUsersPage = () => {
 	const hasPreviousPage = pageIndex > 0;
 	const hasNextPage =
 		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
-	const usersFailure = usersError !== null ? toApiFailure(usersError) : null;
-	const usersErrorContent =
-		usersFailure?.kind === 'problem' && usersFailure.status === 403 ? (
-			<p className="text-sm text-muted-foreground">
-				{t('no-permission-to-view-assigned-users')}
-			</p>
-		) : undefined;
-
 	return (
 		<QueryDisplay
 			query={detailQuery}
@@ -274,7 +272,7 @@ const StaffRoleUsersPage = () => {
 									hasPreviousPage={hasPreviousPage}
 									hasNextPage={hasNextPage}
 									query={usersQuery}
-									errorContent={usersErrorContent}
+									errorContent={<RoleUsersErrorContent error={usersError} />}
 									q={search.q ?? ''}
 									sorting={[
 										{

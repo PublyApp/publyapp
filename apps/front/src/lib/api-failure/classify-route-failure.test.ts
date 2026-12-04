@@ -1,39 +1,30 @@
 import { describe, expect, test } from 'vitest';
-
-import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
+import { problemFailure } from '~/lib/testing/problem-failure';
 
 import { classifyRouteFailure } from './classify-route-failure';
 
-const problem = (status: number, translationKey?: string): ApiFailure => ({
-	kind: 'problem',
-	status,
-	translationKey,
-	detail: undefined,
-	title: undefined,
-});
-
 describe('classifyRouteFailure', () => {
 	test('maps a 404 problem to not-found', () => {
-		expect(classifyRouteFailure(problem(404))).toBe('not-found');
+		expect(classifyRouteFailure(problemFailure(404))).toBe('not-found');
 	});
 
 	test('maps a 400 carrying the malformed-id key to not-found', () => {
-		expect(classifyRouteFailure(problem(400, 'malformed-id'))).toBe(
+		expect(classifyRouteFailure(problemFailure(400, 'malformed-id'))).toBe(
 			'not-found',
 		);
 	});
 
 	test('does not treat another 400 as not-found', () => {
-		expect(classifyRouteFailure(problem(400, 'other'))).toBe('failed');
-		expect(classifyRouteFailure(problem(400))).toBe('failed');
+		expect(classifyRouteFailure(problemFailure(400, 'other'))).toBe('failed');
+		expect(classifyRouteFailure(problemFailure(400))).toBe('failed');
 	});
 
 	test('maps a 403 problem to forbidden', () => {
-		expect(classifyRouteFailure(problem(403))).toBe('forbidden');
+		expect(classifyRouteFailure(problemFailure(403))).toBe('forbidden');
 	});
 
 	test('maps a remaining problem, validation or network failure to failed', () => {
-		expect(classifyRouteFailure(problem(500))).toBe('failed');
+		expect(classifyRouteFailure(problemFailure(500))).toBe('failed');
 		expect(
 			classifyRouteFailure({
 				kind: 'validation',
