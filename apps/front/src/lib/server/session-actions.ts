@@ -11,6 +11,7 @@ import {
 	selectToken,
 	formatSessionCookie,
 } from '@org/shared-ts/lib/session/parse';
+import { getEmailFieldSchema } from '@org/shared-ts/validations/auth.validations';
 
 import { createClient } from '../api-client/client-manager';
 import { determineServerSessionAction } from '../session/session-scope';
@@ -63,7 +64,7 @@ const resolveRedirectSessionCookieValue = (
 };
 
 const LoginInputSchema = z.object({
-	email: z.email().min(1).max(120),
+	email: getEmailFieldSchema(z),
 	password: z.string().min(1),
 });
 

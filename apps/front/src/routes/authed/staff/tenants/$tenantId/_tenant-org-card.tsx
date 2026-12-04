@@ -4,15 +4,13 @@ import { CopyButton } from '~/components/ui/copy-button';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 import {
 	formatShortDate,
 	formatTenantStatusLabel,
 	getRelativeTimeParts,
 } from '~/routes/authed/staff/tenants/$tenantId/_tenant-details-shell';
-import {
-	getWebsiteHostname,
-	isAbsoluteHttpUrl,
-} from '~/routes/authed/staff/tenants/tenant-organization-profile-fields';
+import { getWebsiteHostname } from '~/routes/authed/staff/tenants/tenant-organization-profile-fields';
 
 const OrgField = ({
 	label,

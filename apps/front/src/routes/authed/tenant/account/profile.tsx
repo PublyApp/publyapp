@@ -35,6 +35,7 @@ import {
 	tenantsForPickerQueryOptions,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
 import {
 	getFailureMessage,
@@ -358,8 +359,6 @@ export const Route = createFileRoute('/_authed-layout/tenant/account/')({
 	component: AccountProfilePage,
 });
 
-const ALLOWED_AVATAR_URL_PROTOCOLS = ['http:', 'https:'];
-
 const getAccountProfileSchema = (t: (key: string) => string) =>
 	z.object({
 		firstName: z.string().trim().max(128).or(z.literal('')),
@@ -368,17 +367,10 @@ const getAccountProfileSchema = (t: (key: string) => string) =>
 			.string()
 			.trim()
 			.max(1024)
-			.refine((value) => {
-				if (!value) {
-					return true;
-				}
-
-				try {
-					return ALLOWED_AVATAR_URL_PROTOCOLS.includes(new URL(value).protocol);
-				} catch {
-					return false;
-				}
-			}, t('invalid-avatar-url')),
+			.refine(
+				(value) => !value || isAbsoluteHttpUrl(value),
+				t('invalid-avatar-url'),
+			),
 		// Read-only display field; never submitted to the PATCH endpoint.
 		email: z.string().trim().pipe(z.email()).or(z.literal('')),
 	});

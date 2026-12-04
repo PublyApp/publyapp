@@ -48,6 +48,7 @@ import {
 	isAllowedRedirectPath,
 	resolveRouteRedirect,
 } from '@org/shared-ts/lib/safe-redirect-path';
+import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type LoginFormValues = {
 	email: string;
@@ -58,10 +59,7 @@ type Translate = (key: string) => string;
 
 const getLoginFormSchema = (t: Translate) =>
 	z.object({
-		email: z
-			.string()
-			.max(120)
-			.pipe(z.email(t('enter-valid-email-address'))),
+		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
 		password: z.string().min(1, t('password-is-required')),
 	});
 

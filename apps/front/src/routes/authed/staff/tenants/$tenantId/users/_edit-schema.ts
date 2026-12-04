@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { StaffTenantUserUpdateInput } from '~/lib/query/staff-tenant-users';
-
-import { isAbsoluteHttpUrl } from '../../tenant-organization-profile-fields';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
 export const normalizeOptionalUpdateString = (
 	value: string | undefined,

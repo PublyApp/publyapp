@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
 import {
 	SEAT_OPTIONS,
@@ -7,10 +8,7 @@ import {
 	type NewTenantRole,
 } from './_tenants-new-types';
 import { isValidTenantCode } from './tenants-new-helpers';
-import {
-	isAbsoluteHttpUrl,
-	isValidEmailAddress,
-} from './tenants/tenant-organization-profile-fields';
+import { isValidEmailAddress } from './tenants/tenant-organization-profile-fields';
 
 export const getUserRole = (value: string | undefined): NewTenantRole =>
 	value === USER_ROLE_OPTIONS[1] ? USER_ROLE_OPTIONS[1] : USER_ROLE_OPTIONS[0];

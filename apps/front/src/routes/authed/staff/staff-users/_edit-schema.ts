@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
 const STATUS_OPTIONS = ['Active', 'Suspended'] as const;
-const ALLOWED_AVATAR_URL_PROTOCOLS = ['http:', 'https:'];
 
 export { STATUS_OPTIONS };
 
@@ -13,17 +13,10 @@ export const getStaffUserEditSchema = (t: (key: string) => string) =>
 			.string()
 			.trim()
 			.max(1024)
-			.refine((value) => {
-				if (!value) {
-					return true;
-				}
-
-				try {
-					return ALLOWED_AVATAR_URL_PROTOCOLS.includes(new URL(value).protocol);
-				} catch {
-					return false;
-				}
-			}, t('staff-users:invalid-url')),
+			.refine(
+				(value) => !value || isAbsoluteHttpUrl(value),
+				t('staff-users:invalid-url'),
+			),
 		email: z.string().trim().pipe(z.email()).or(z.literal('')),
 		status: z.enum(STATUS_OPTIONS),
 		roleIds: z.array(z.string()),

@@ -22,6 +22,7 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
+import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type SignUpFormValues = {
 	firstName: string;
@@ -36,10 +37,7 @@ const getSignUpFormSchema = (t: Translate) =>
 	z.object({
 		firstName: z.string().trim().min(1, t('first-name-required')),
 		lastName: z.string().trim().min(1, t('last-name-required')),
-		email: z
-			.string()
-			.max(120)
-			.pipe(z.email(t('enter-valid-email-address'))),
+		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
 		password: z
 			.string()
 			.min(

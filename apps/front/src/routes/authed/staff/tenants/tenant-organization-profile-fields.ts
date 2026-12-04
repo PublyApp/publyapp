@@ -1,16 +1,5 @@
 import { z } from 'zod';
 
-/** Mirrors the server's `MustBePatchFieldUrl`/create-body URL check: an
- * absolute http(s) URL, not a bare hostname or relative path. */
-export const isAbsoluteHttpUrl = (value: string): boolean => {
-	try {
-		const url = new URL(value);
-		return url.protocol === 'http:' || url.protocol === 'https:';
-	} catch {
-		return false;
-	}
-};
-
 /** Hoisted to module scope: every email-bearing schema calls this once per
  * validation pass, and rebuilding the schema per call cost ~26x the parse it
  * enables. Deliberately NOT `z.compile()`d: this module is in the client

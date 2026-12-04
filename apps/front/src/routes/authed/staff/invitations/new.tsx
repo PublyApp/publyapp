@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
-import type { i18n as I18nInstance } from 'i18next';
 import {
 	startTransition,
 	useDeferredValue,
@@ -23,6 +22,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffInvitations,
@@ -38,12 +38,7 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import {
-	FALLBACK_LANGUAGE,
-	isSupportedLanguage,
-} from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-import { createZodI18n } from '@org/shared-ts/lib/zod/zod-i18n';
 import { getBulkCreateInvitationsSchema } from '@org/shared-ts/validations/invitation.validations';
 
 import {
@@ -69,20 +64,6 @@ const STAFF_INVITATIONS_INDEX_PATH = '/staff/invitations';
 
 // Success-toast dwell time before redirecting to the invitations index.
 const REDIRECT_DELAY_MS = 600;
-
-const getZodForI18n = (instance: I18nInstance) => {
-	const locale = isSupportedLanguage(instance.language)
-		? instance.language
-		: FALLBACK_LANGUAGE;
-
-	return createZodI18n({
-		i18n: {
-			getFixedT: instance.getFixedT.bind(instance),
-			t: instance.t.bind(instance),
-		},
-		locale,
-	});
-};
 
 const InvitationRoleField = ({
 	index,

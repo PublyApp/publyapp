@@ -8,7 +8,10 @@ import {
 	createZodI18n,
 	type ZodTranslator,
 } from '@org/shared-ts/lib/zod/zod-i18n';
-import { getRegisterSchema } from '@org/shared-ts/validations/auth.validations';
+import {
+	getEmailFieldSchema,
+	getRegisterSchema,
+} from '@org/shared-ts/validations/auth.validations';
 
 import { createClient } from '../api-client/client-manager';
 import { classifyPrecheckFailure } from './precheck-outcome';
@@ -90,7 +93,7 @@ type EmailInput = {
 };
 
 const EmailInputSchema = z.object({
-	email: z.email().min(1).max(120),
+	email: getEmailFieldSchema(structuralZod),
 });
 
 const requestEmailVerificationWithClient = async (
