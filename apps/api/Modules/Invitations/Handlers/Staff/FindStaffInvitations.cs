@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -52,15 +53,6 @@ public class FindStaffInvitationsQuery : CursorPaginatedQuery {
 		}
 
 		return ids.Count > 0 ? ids : null;
-	}
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
 	}
 
 	// Returns null (not throws) on unparseable tokens because the validator is
@@ -169,7 +161,7 @@ public sealed class FindStaffInvitations {
 			SortOrder = sortOrder,
 			Statuses = statuses,
 			RoleIds = findStaffInvitationsQuery.GetRoleIdsOrNull(),
-			Search = findStaffInvitationsQuery.GetSearchNormalized(),
+			Search = findStaffInvitationsQuery.Search.ToTrimmedOrNull(),
 		};
 
 		var serviceResult = await invitationQueryService.FindStaffInvitationsAsync(

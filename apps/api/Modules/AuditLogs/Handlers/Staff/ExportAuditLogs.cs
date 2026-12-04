@@ -6,6 +6,7 @@ using FluentValidation;
 
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -72,15 +73,6 @@ public class ExportAuditLogsQuery {
 		return QueryPredicates.ParseNullableDate(
 			this.EndDate
 		);
-	}
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
 	}
 
 	public bool? GetUnknownActor() {
@@ -199,7 +191,7 @@ public sealed class ExportAuditLogs {
 			TargetId: query.GetTargetId(),
 			StartDate: query.GetStartDate(),
 			EndDate: query.GetEndDate(),
-			Search: query.GetSearchNormalized(),
+			Search: query.Search.ToTrimmedOrNull(),
 			UnknownActor: query.GetUnknownActor()
 		);
 

@@ -44,6 +44,41 @@ public static class JsonElementExtensions {
 			: element.Value.GetValueAsStringOrNull(propertyName);
 	}
 
+	/// <summary>
+	/// Reads a clearable nullable string PATCH field out of a JSON object payload.
+	/// Undefined means absent, Null means clear, a string means set. When
+	/// <paramref name="trim"/> is true the value goes through
+	/// <see cref="StringExtensions.ToTrimmedOrNull"/> first, so blank input clears
+	/// the field instead of storing whitespace.
+	/// </summary>
+	public static PatchField<string?> ToPatchString(
+		this JsonElement element,
+		string fieldName,
+		bool trim = false
+	) {
+		return element.ValueKind switch {
+			JsonValueKind.Undefined => PatchField<string?>.Absent(),
+			JsonValueKind.Null => PatchField<string?>.Set(null),
+			JsonValueKind.String => PatchField<string?>.Set(
+				trim
+					? element.GetValueAsString().ToTrimmedOrNull()
+					: element.GetValueAsString()
+			),
+			JsonValueKind.Object
+				or JsonValueKind.Array
+				or JsonValueKind.Number
+				or JsonValueKind.True
+				or JsonValueKind.False => throw new InvalidOperationException(
+				$"{fieldName} must be a string, null, or omitted"
+			),
+			_ => throw new ArgumentOutOfRangeException(
+				nameof(element),
+				element.ValueKind,
+				$"Unhandled JsonValueKind: {element.ValueKind}"
+			),
+		};
+	}
+
 	public static string? GetValueAsStringOrNull(this JsonElement element, [CallerArgumentExpression(nameof(element))] string? propertyName = null) {
 		return element.ValueKind switch {
 			JsonValueKind.Null => null,

@@ -23,69 +23,15 @@ public class UpdateTenantUserIdentityForStaffBody {
 	public JsonElement AvatarUrl { get; init; }
 
 	public PatchField<string?> GetFirstName() {
-		return this.FirstName.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.String => PatchField<string?>.Set(
-				this.FirstName.GetValueAsString()
-			),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"FirstName must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.FirstName),
-				this.FirstName.ValueKind,
-				$"Unhandled JsonValueKind: {this.FirstName.ValueKind}"
-			),
-		};
+		return this.FirstName.ToPatchString(nameof(this.FirstName));
 	}
 
 	public PatchField<string?> GetLastName() {
-		return this.LastName.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.String => PatchField<string?>.Set(
-				this.LastName.GetValueAsString()
-			),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"LastName must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.LastName),
-				this.LastName.ValueKind,
-				$"Unhandled JsonValueKind: {this.LastName.ValueKind}"
-			),
-		};
+		return this.LastName.ToPatchString(nameof(this.LastName));
 	}
 
 	public PatchField<string?> GetAvatarUrl() {
-		return this.AvatarUrl.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.String => PatchField<string?>.Set(
-				this.AvatarUrl.GetValueAsString()
-			),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"AvatarUrl must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.AvatarUrl),
-				this.AvatarUrl.ValueKind,
-				$"Unhandled JsonValueKind: {this.AvatarUrl.ValueKind}"
-			),
-		};
+		return this.AvatarUrl.ToPatchString(nameof(this.AvatarUrl));
 	}
 }
 

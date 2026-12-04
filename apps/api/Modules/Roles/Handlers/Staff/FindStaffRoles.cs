@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -42,14 +43,6 @@ public class FindStaffRolesQuery : CursorPaginatedQuery {
 			: null;
 	}
 
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 }
 
 public class FindStaffRolesQueryValidator : CursorPaginatedQueryValidator<FindStaffRolesQuery> {
@@ -88,7 +81,7 @@ public sealed class FindStaffRoles {
 			Limit: limit,
 			SortId: sortId,
 			SortOrder: sortOrder,
-			Search: findStaffRolesQuery.GetSearchNormalized(),
+			Search: findStaffRolesQuery.Search.ToTrimmedOrNull(),
 			Type: findStaffRolesQuery.GetTypeOrNull()
 		);
 

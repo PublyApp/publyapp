@@ -53,28 +53,7 @@ public record UpdateTenantAsStaffBody {
 	}
 
 	public PatchField<string?> GetLogoUrl() {
-		return this.LogoUrl.ValueKind switch {
-			JsonValueKind.Undefined =>
-				PatchField<string?>.Absent(),
-			JsonValueKind.Null =>
-				PatchField<string?>.Set(null),
-			JsonValueKind.String =>
-				PatchField<string?>.Set(
-					UpdateTenantAsStaffBody._NormalizeClearableString(this.LogoUrl.GetValueAsString())
-				),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"LogoUrl must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.LogoUrl),
-				this.LogoUrl.ValueKind,
-				$"Unhandled JsonValueKind: {this.LogoUrl.ValueKind}"
-			),
-		};
+		return this.LogoUrl.ToPatchString(nameof(this.LogoUrl), trim: true);
 	}
 
 	public int? GetMaxUsers() {
@@ -82,66 +61,35 @@ public record UpdateTenantAsStaffBody {
 	}
 
 	public PatchField<string?> GetLegalName() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.LegalName);
+		return this.LegalName.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetDescription() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.Description);
+		return this.Description.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetWebsiteUrl() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.WebsiteUrl);
+		return this.WebsiteUrl.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetBillingEmail() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.BillingEmail);
+		return this.BillingEmail.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetSupportEmail() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.SupportEmail);
+		return this.SupportEmail.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetDefaultLocale() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.DefaultLocale);
+		return this.DefaultLocale.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetTimezone() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.Timezone);
+		return this.Timezone.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetNotes() {
-		return UpdateTenantAsStaffBody._GetPatchFieldString(this.Notes);
-	}
-
-	private static PatchField<string?> _GetPatchFieldString(JsonElement element) {
-		return element.ValueKind switch {
-			JsonValueKind.Undefined =>
-				PatchField<string?>.Absent(),
-			JsonValueKind.Null =>
-				PatchField<string?>.Set(null),
-			// Trims and maps whitespace-only input to null so "cleared" has a single
-			// representation — otherwise {"legalName": "  "} would persist a non-null
-			// value the UI has to separately treat as empty alongside actual null.
-			JsonValueKind.String =>
-				PatchField<string?>.Set(UpdateTenantAsStaffBody._NormalizeClearableString(element.GetValueAsString())),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"Field must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(element),
-				element.ValueKind,
-				$"Unhandled JsonValueKind: {element.ValueKind}"
-			),
-		};
-	}
-
-	private static string? _NormalizeClearableString(string value) {
-		var trimmed = value.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
+		return this.Notes.ToPatchString("Field", trim: true);
 	}
 }
 

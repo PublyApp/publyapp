@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -84,15 +85,6 @@ public class FindStaffUsersQuery : CursorPaginatedQuery {
 		}
 
 		return parts.Contains("full_access");
-	}
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
 	}
 
 	public IReadOnlySet<UserStatus>? GetStatusesOrNull() {
@@ -185,7 +177,7 @@ public sealed class FindStaffUsers {
 		var limit = findStaffUsersQuery.GetLimit();
 		var sortId = findStaffUsersQuery.GetSortId();
 		var sortOrder = findStaffUsersQuery.GetSortOrder();
-		var search = findStaffUsersQuery.GetSearchNormalized();
+		var search = findStaffUsersQuery.Search.ToTrimmedOrNull();
 
 		var serviceResult = await userService.FindStaffUsersAsync(
 			new FindStaffUsersArgs(

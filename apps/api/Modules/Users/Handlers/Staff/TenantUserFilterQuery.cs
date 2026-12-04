@@ -38,15 +38,6 @@ public static partial class TenantUserFilterQuery {
 	public static readonly string AllowedStatusesDisplay =
 		string.Join(", ", TenantUserFilterQuery._AllowedStatuses.Select(TenantUserFilterQuery._ToSnakeCase).Order());
 
-	public static string? NormalizeSearch(string? search) {
-		if (search is null) {
-			return null;
-		}
-
-		var trimmed = search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
-
 	public static IReadOnlySet<TenantUserStatus>? ParseStatuses(string? status) {
 		if (status is null) {
 			return null;

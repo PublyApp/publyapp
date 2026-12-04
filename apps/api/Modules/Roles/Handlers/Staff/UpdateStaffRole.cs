@@ -52,62 +52,17 @@ public record UpdateStaffRoleBody {
 	}
 
 	public PatchField<string?> GetDescription() {
-		return this.Description.ValueKind switch {
-			JsonValueKind.Undefined =>
-				PatchField<string?>.Absent(),
-			JsonValueKind.String =>
-				PatchField<string?>.Set(
-					this.Description.GetValueAsString()
-				),
-			JsonValueKind.Null =>
-				PatchField<string?>.Set(null),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"Description must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.Description),
-				this.Description.ValueKind,
-				$"Unhandled JsonValueKind: {this.Description.ValueKind}"
-			),
-		};
+		return this.Description.ToPatchString(nameof(this.Description));
 	}
 
 	public PatchField<string?> GetIcon() {
-		return UpdateStaffRoleBody._GetClearableString(this.Icon, nameof(this.Icon));
+		return this.Icon.ToPatchString(nameof(this.Icon));
 	}
 
 	public PatchField<string?> GetTone() {
-		return UpdateStaffRoleBody._GetClearableString(this.Tone, nameof(this.Tone));
+		return this.Tone.ToPatchString(nameof(this.Tone));
 	}
 
-	private static PatchField<string?> _GetClearableString(
-		JsonElement element,
-		string fieldName
-	) {
-		return element.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			JsonValueKind.String => PatchField<string?>.Set(
-				element.GetValueAsString()
-			),
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				$"{fieldName} must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(element),
-				element.ValueKind,
-				$"Unhandled JsonValueKind: {element.ValueKind}"
-			),
-		};
-	}
 }
 
 public class UpdateStaffRoleBodyValidator
