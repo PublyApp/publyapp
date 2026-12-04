@@ -244,35 +244,13 @@ public PatchField<Guid?> GetAssigneeId() =>
 
 ## Validator Pattern for Clearable Fields
 
-Clearable fields use non-nullable `JsonElement`, so validators need to handle `Undefined`/`Null`/`String`:
+Clearable fields use non-nullable `JsonElement`. Do not hand-write the `Undefined`/`Null`/`String` checks (analyzer PUBLY0005 rejects inline `.Must(...)` chains): use the shared rules in `apps/api/Lib/Validation/JsonElementRules.cs`.
 
 ```csharp
-this.RuleFor(x => x.ExpiresAt)
-    .Must(e =>
-        e.ValueKind == JsonValueKind.Undefined
-        || e.ValueKind == JsonValueKind.Null
-        || e.ValueKind == JsonValueKind.String)
-    .WithMessage(
-        "ExpiresAt must be a string, null, or omitted"
-    )
-    .Must(this._BeValidDateTimeOrUndefined)
-    .WithMessage(
-        "ExpiresAt must be a valid ISO 8601 date"
-    );
-
-private bool _BeValidDateTimeOrUndefined(JsonElement element) {
-    if (element.ValueKind == JsonValueKind.Undefined
-        || element.ValueKind == JsonValueKind.Null) {
-        return true;
-    }
-    if (element.ValueKind != JsonValueKind.String) {
-        return false;
-    }
-    return DateUtils.TryParseIsoUtc(
-        element.GetString(), out _
-    );
-}
+this.RuleFor(x => x.ExpiresAt).MustBePatchFieldIsoDateTime("ExpiresAt");
 ```
+
+Real use: `apps/api/Modules/SystemNotices/Handlers/Staff/UpdateSystemNotice.cs`.
 
 ## Reference Implementation
 
