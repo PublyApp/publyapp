@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
-const codeownersPath = new URL('../../../.github/CODEOWNERS', import.meta.url);
-const justfilePath = new URL('../../../justfile', import.meta.url);
-const centralWorkflowPath = new URL(
-	'../../../.github/workflows/ci.yml',
-	import.meta.url,
-);
+import { repoRoot } from './repo-root.ts';
+
+const codeownersPath = path.join(repoRoot(), '.github/CODEOWNERS');
+const justfilePath = path.join(repoRoot(), 'justfile');
+const centralWorkflowPath = path.join(repoRoot(), '.github/workflows/ci.yml');
 const requiredPatterns = [
 	'/.github/workflows/**',
 	'/packages/scripts-ts/src/ci-*.ts',

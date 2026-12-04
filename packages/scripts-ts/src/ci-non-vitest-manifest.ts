@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
 import type { JsonValue } from './json-value.ts';
+import { repoRoot } from './repo-root.ts';
 
 export type NonVitestCommand = {
 	id: number;
@@ -20,10 +22,7 @@ type FrontPackage = {
 };
 
 const frontPackage = JSON.parse(
-	readFileSync(
-		new URL('../../../apps/front/package.json', import.meta.url),
-		'utf8',
-	),
+	readFileSync(path.join(repoRoot(), 'apps/front/package.json'), 'utf8'),
 ) as FrontPackage;
 
 if (!Array.isArray(frontPackage.ciNonVitestCommandInventory)) {

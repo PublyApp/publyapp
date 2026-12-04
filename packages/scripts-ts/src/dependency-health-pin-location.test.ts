@@ -21,17 +21,11 @@ import { repoRoot } from './repo-root.ts';
 // restoring the doc makes the whole file GREEN again. Reverting either
 // manifest's pin makes the first test RED.
 
-const docPath = new URL(
-	'../../../docs/guides/dependency-health.md',
-	import.meta.url,
-);
-const frontManifestPath = new URL(
-	'../../../apps/front/package.json',
-	import.meta.url,
-);
-const clientTsManifestPath = new URL(
-	'../../../packages/client-ts/package.json',
-	import.meta.url,
+const docPath = path.join(repoRoot(), 'docs/guides/dependency-health.md');
+const frontManifestPath = path.join(repoRoot(), 'apps/front/package.json');
+const clientTsManifestPath = path.join(
+	repoRoot(),
+	'packages/client-ts/package.json',
 );
 
 const fetchLibrary = '@microsoft/kiota-http-fetchlibrary';

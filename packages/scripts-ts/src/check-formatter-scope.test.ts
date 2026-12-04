@@ -68,14 +68,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-const REPO_ROOT = dirname(
-	dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
-);
+import { repoRoot } from './repo-root.ts';
+
+const REPO_ROOT = repoRoot();
 
 // oxfmt is a JS shim (node_modules/oxfmt/bin/oxfmt) that spawns the platform
 // binary, so spawning it through process.execPath is cross-platform.
