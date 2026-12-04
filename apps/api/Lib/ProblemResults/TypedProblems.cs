@@ -24,12 +24,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Bad Request"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status400BadRequest,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status400BadRequest,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -43,12 +43,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Unauthorized"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status401Unauthorized,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status401Unauthorized,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -62,12 +62,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Forbidden"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status403Forbidden,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status403Forbidden,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -81,12 +81,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Not Found"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status404NotFound,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status404NotFound,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -100,12 +100,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Conflict"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status409Conflict,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status409Conflict,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -119,12 +119,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Internal Server Error"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status500InternalServerError,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status500InternalServerError,
+			title,
+			detail,
+			translationKey
+		));
 	}
 
 	/// <summary>
@@ -140,19 +140,13 @@ public static class TypedProblems {
 		string title = "Payload Too Large",
 		IReadOnlyDictionary<string, object?>? extensions = null
 	) {
-		var details = AppProblemDetails.Create(
+		return new(TypedProblems._Create(
 			StatusCodes.Status413PayloadTooLarge,
 			title,
 			detail,
-			translationKey
-		);
-		if (extensions is not null) {
-			foreach (var (name, value) in extensions) {
-				details.Extensions[name] = value;
-			}
-		}
-
-		return new(details);
+			translationKey,
+			extensions
+		));
 	}
 
 	/// <summary>
@@ -166,12 +160,12 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Too Many Requests"
 	) {
-		return new(AppProblemDetails.Create(
+		return new(TypedProblems._Create(
 			StatusCodes.Status429TooManyRequests,
 			title,
 			detail,
 			translationKey
-	));
+		));
 	}
 
 	/// <summary>
@@ -187,14 +181,10 @@ public static class TypedProblems {
 		IDictionary<string, string[]> errors,
 		IReadOnlyDictionary<string, object?>? extensions = null
 	) {
-		var details = ValidationProblemDetails.Create(detail, translationKey, errors);
-		if (extensions is not null) {
-			foreach (var (name, value) in extensions) {
-				details.Extensions[name] = value;
-			}
-		}
-
-		return new(details);
+		return new(TypedProblems._ApplyExtensions(
+			ValidationProblemDetails.Create(detail, translationKey, errors),
+			extensions
+		));
 	}
 
 	/// <summary>
@@ -207,11 +197,37 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		string title = "Provider Unavailable"
 	) {
-		return new(AppProblemDetails.Create(
-		StatusCodes.Status503ServiceUnavailable,
-		title,
-		detail,
-		translationKey
-	));
+		return new(TypedProblems._Create(
+			StatusCodes.Status503ServiceUnavailable,
+			title,
+			detail,
+			translationKey
+		));
+	}
+
+	private static AppProblemDetails _Create(
+		int statusCode,
+		string title,
+		string detail,
+		TranslationKey translationKey,
+		IReadOnlyDictionary<string, object?>? extensions = null
+	) {
+		return TypedProblems._ApplyExtensions(
+			AppProblemDetails.Create(statusCode, title, detail, translationKey),
+			extensions
+		);
+	}
+
+	private static T _ApplyExtensions<T>(
+		T problemDetails,
+		IReadOnlyDictionary<string, object?>? extensions
+	) where T : AppProblemDetails {
+		if (extensions is not null) {
+			foreach (var (name, value) in extensions) {
+				problemDetails.Extensions[name] = value;
+			}
+		}
+
+		return problemDetails;
 	}
 }

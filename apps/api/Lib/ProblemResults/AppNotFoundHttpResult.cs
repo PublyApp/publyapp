@@ -8,25 +8,9 @@ namespace PublyApp.Api.Lib.ProblemResults;
 /// A 404 Not Found result with AppProblemDetails body.
 /// Auto-documents in OpenAPI via IEndpointMetadataProvider.
 /// </summary>
-public sealed class AppNotFoundHttpResult : IResult, IEndpointMetadataProvider {
-	private readonly AppProblemDetails _ProblemDetails;
-
-	internal AppNotFoundHttpResult(AppProblemDetails problemDetails) {
-		this._ProblemDetails = problemDetails;
-	}
-
-	public async Task ExecuteAsync(HttpContext httpContext) {
-		this._ProblemDetails.Instance ??= httpContext.Request.Path.Value;
-		this._ProblemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
-
-		httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
-		httpContext.Response.ContentType = "application/problem+json";
-		await httpContext.Response.WriteAsJsonAsync(
-			this._ProblemDetails,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: httpContext.RequestAborted
-		);
+public sealed class AppNotFoundHttpResult : AppProblemHttpResult, IEndpointMetadataProvider {
+	internal AppNotFoundHttpResult(AppProblemDetails problemDetails)
+		: base(problemDetails, StatusCodes.Status404NotFound) {
 	}
 
 	/// <summary>

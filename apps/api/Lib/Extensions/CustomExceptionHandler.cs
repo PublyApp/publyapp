@@ -189,28 +189,16 @@ public static partial class CustomExceptionHandler {
 	}
 
 	private static async Task _WriteProblemAsync(HttpContext context, ExceptionMapping mapped) {
-		context.Response.StatusCode = mapped.StatusCode;
-
 		AppProblemDetails response = mapped.Errors is not null
 			? ValidationProblemDetails.Create(mapped.Detail, mapped.Key, mapped.Errors)
 			: AppProblemDetails.Create(mapped.StatusCode, mapped.Title, mapped.Detail, mapped.Key);
-		response.Instance = context.Request.Path.Value;
-		response.Extensions["traceId"] = context.TraceIdentifier;
 		if (mapped.Extensions is not null) {
 			foreach (var (name, value) in mapped.Extensions) {
 				response.Extensions[name] = value;
 			}
 		}
 
-		// Serialize the RUNTIME type: WriteAsJsonAsync<T> would use the
-		// AppProblemDetails static type and drop ValidationProblemDetails'
-		// `errors` object, leaving a 422 with no field errors on the wire.
-		await context.Response.WriteAsJsonAsync(
-			(object)response,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: context.RequestAborted
-		);
+		await AppProblemHttpResult.WriteAsync(context, response, mapped.StatusCode);
 	}
 
 	/// <summary>

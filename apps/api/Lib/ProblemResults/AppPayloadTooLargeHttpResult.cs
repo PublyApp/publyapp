@@ -8,25 +8,9 @@ namespace PublyApp.Api.Lib.ProblemResults;
 /// A 413 Payload Too Large result with AppProblemDetails body.
 /// Auto-documents in OpenAPI via IEndpointMetadataProvider.
 /// </summary>
-public sealed class AppPayloadTooLargeHttpResult : IResult, IEndpointMetadataProvider {
-	private readonly AppProblemDetails _ProblemDetails;
-
-	internal AppPayloadTooLargeHttpResult(AppProblemDetails problemDetails) {
-		this._ProblemDetails = problemDetails;
-	}
-
-	public async Task ExecuteAsync(HttpContext httpContext) {
-		this._ProblemDetails.Instance ??= httpContext.Request.Path.Value;
-		this._ProblemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
-
-		httpContext.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-		httpContext.Response.ContentType = "application/problem+json";
-		await httpContext.Response.WriteAsJsonAsync(
-			this._ProblemDetails,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: httpContext.RequestAborted
-		);
+public sealed class AppPayloadTooLargeHttpResult : AppProblemHttpResult, IEndpointMetadataProvider {
+	internal AppPayloadTooLargeHttpResult(AppProblemDetails problemDetails)
+		: base(problemDetails, StatusCodes.Status413PayloadTooLarge) {
 	}
 
 	/// <summary>

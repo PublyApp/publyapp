@@ -8,25 +8,9 @@ namespace PublyApp.Api.Lib.ProblemResults;
 /// A 400 Bad Request result with AppProblemDetails body.
 /// Auto-documents in OpenAPI via IEndpointMetadataProvider.
 /// </summary>
-public sealed class AppBadRequestHttpResult : IResult, IEndpointMetadataProvider {
-	private readonly AppProblemDetails _ProblemDetails;
-
-	internal AppBadRequestHttpResult(AppProblemDetails problemDetails) {
-		this._ProblemDetails = problemDetails;
-	}
-
-	public async Task ExecuteAsync(HttpContext httpContext) {
-		this._ProblemDetails.Instance ??= httpContext.Request.Path.Value;
-		this._ProblemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
-
-		httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
-		httpContext.Response.ContentType = "application/problem+json";
-		await httpContext.Response.WriteAsJsonAsync(
-			this._ProblemDetails,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: httpContext.RequestAborted
-		);
+public sealed class AppBadRequestHttpResult : AppProblemHttpResult, IEndpointMetadataProvider {
+	internal AppBadRequestHttpResult(AppProblemDetails problemDetails)
+		: base(problemDetails, StatusCodes.Status400BadRequest) {
 	}
 
 	/// <summary>
