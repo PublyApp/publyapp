@@ -15,41 +15,6 @@ namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 public sealed class ResolveTenantRoleNamesAsStaffBody {
 	public JsonElement Names { get; init; }
-
-	private bool _Parsed;
-	private List<string> _Names = [];
-
-	private List<string> _ParseNames() {
-		if (this.Names.ValueKind != JsonValueKind.Array) {
-			throw new InvalidOperationException("Names must be an array");
-		}
-
-		var names = new List<string>();
-		foreach (var element in this.Names.EnumerateArray()) {
-			var value = element.GetString();
-
-			// Post-validation invariant: the endpoint uses FluentValidation to ensure every
-			// `names[i]` is a bounded non-empty string before parsing. If this trips, it means
-			// validation was bypassed or the validator/parsing logic got out of sync.
-			if (value is null) {
-				throw new InvalidOperationException("Every name must be a string after validation");
-			}
-
-			names.Add(value);
-		}
-
-		return names;
-	}
-
-	public List<string> GetNames() {
-		if (this._Parsed) {
-			return this._Names;
-		}
-
-		this._Names = this._ParseNames();
-		this._Parsed = true;
-		return this._Names;
-	}
 }
 
 public sealed class ResolveTenantRoleNamesAsStaffBodyValidator
@@ -132,10 +97,24 @@ public sealed class ResolveTenantRoleNamesAsStaff {
 			);
 		}
 
+		var names = new List<string>();
+		foreach (var element in body.Names.EnumerateArray()) {
+			var value = element.GetString();
+			// Post-validation invariant: the validator guarantees every names[i] is a
+			// bounded non-empty string; a null here means validation was bypassed.
+			if (value is null) {
+				throw new InvalidOperationException(
+					"Every name must be a string after validation"
+				);
+			}
+
+			names.Add(value);
+		}
+
 		var serviceResult = await tenantRoleQueryService.ResolveTenantRoleNamesAsync(
 			new ResolveTenantRoleNamesArgs(
 				TenantId: tenantIdGuid,
-				Names: body.GetNames()
+				Names: names
 			),
 			cancellationToken
 		);

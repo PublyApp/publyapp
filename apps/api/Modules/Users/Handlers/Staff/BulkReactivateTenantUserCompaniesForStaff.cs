@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -45,7 +46,7 @@ public sealed class BulkReactivateTenantUserCompaniesForStaff {
 			);
 		}
 
-		var tenantIds = body.GetTenantIds();
+		var tenantIds = body.TenantIds.ToGuidArray();
 		var result = await tenantUserCompanyMembershipService.BulkReactivateTenantUserCompaniesForStaffAsync(
 			new TenantUserCompanyIdsArgs(
 				UserId: userIdGuid,

@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,27 +16,12 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 public sealed class BulkSuspendStaffUsersBody {
 	[Required]
 	public JsonElement UserIds { get; init; }
-
-	public List<Guid> GetUserIds() {
-		var userIds = new List<Guid>();
-
-		foreach (var userIdElement in this.UserIds.EnumerateArray()) {
-			userIds.Add(userIdElement.GetValueAsGuid());
-		}
-
-		return userIds;
-	}
 }
 
 public sealed class BulkSuspendStaffUsersBodyValidator
-	: AbstractValidator<BulkSuspendStaffUsersBody> {
-	public BulkSuspendStaffUsersBodyValidator() {
-		this.RuleFor(x => x.UserIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "userIds",
-				itemName: "userId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkSuspendStaffUsersBody> {
+	public BulkSuspendStaffUsersBodyValidator()
+		: base(x => x.UserIds, "userIds", "userId") {
 	}
 }
 
@@ -54,7 +37,7 @@ public sealed class BulkSuspendStaffUsers {
 	) {
 		var account = authContext.GetRequiredStaffAccount();
 
-		var userIds = body.GetUserIds();
+		var userIds = body.UserIds.ToGuidArray();
 		var result = await userService.BulkSuspendStaffUsersAsync(
 			userIds,
 			cancellationToken

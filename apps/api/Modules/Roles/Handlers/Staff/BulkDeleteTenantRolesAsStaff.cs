@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,25 +20,12 @@ public sealed class BulkDeleteTenantRolesBody {
 	// enforce JSON shape and max-count constraints uniformly.
 	[Required]
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		var roleIds = new List<Guid>();
-		foreach (var roleIdElement in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleIdElement.GetValueAsGuid());
-		}
-		return roleIds;
-	}
 }
 
 public sealed class BulkDeleteTenantRolesBodyValidator
-	: AbstractValidator<BulkDeleteTenantRolesBody> {
-	public BulkDeleteTenantRolesBodyValidator() {
-		this.RuleFor(x => x.RoleIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "roleIds",
-				itemName: "roleId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkDeleteTenantRolesBody> {
+	public BulkDeleteTenantRolesBodyValidator()
+		: base(x => x.RoleIds, "roleIds", "roleId") {
 	}
 }
 
@@ -68,7 +53,7 @@ public sealed class BulkDeleteTenantRolesAsStaff {
 			);
 		}
 
-		var distinctRoleIds = body.GetRoleIds().Distinct().ToList();
+		var distinctRoleIds = body.RoleIds.ToGuidArray().Distinct().ToList();
 		var result = await tenantRoleService.BulkDeleteTenantRolesAsync(
 			new BulkDeleteTenantRolesArgs(
 				TenantId: tenantIdGuid,

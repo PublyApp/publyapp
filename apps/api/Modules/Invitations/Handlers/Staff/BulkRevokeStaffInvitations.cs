@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,29 +16,12 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
 public sealed class BulkRevokeStaffInvitationsBody {
 	[Required]
 	public JsonElement InvitationIds { get; init; }
-
-	public List<Guid> GetInvitationIds() {
-		var invitationIds = new List<Guid>();
-
-		foreach (var invitationIdElement in this.InvitationIds.EnumerateArray()) {
-			invitationIds.Add(invitationIdElement.GetValueAsGuid());
-		}
-
-		return invitationIds;
-	}
 }
 
 public sealed class BulkRevokeStaffInvitationsBodyValidator
-	: AbstractValidator<BulkRevokeStaffInvitationsBody> {
-	public BulkRevokeStaffInvitationsBodyValidator() {
-		this.RuleFor(x => x.InvitationIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "invitationIds",
-				itemName: "invitationId",
-				// Must stay in sync with shared BULK_ACTION_MAX_COUNT
-				// (packages/shared-ts/src/lib/constants.ts) used by frontend selection UIs.
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkRevokeStaffInvitationsBody> {
+	public BulkRevokeStaffInvitationsBodyValidator()
+		: base(x => x.InvitationIds, "invitationIds", "invitationId") {
 	}
 }
 
@@ -56,7 +37,7 @@ public sealed class BulkRevokeStaffInvitations {
 	) {
 		var account = authContext.GetRequiredStaffAccount();
 
-		var requestedInvitationIds = body.GetInvitationIds().Distinct().ToList();
+		var requestedInvitationIds = body.InvitationIds.ToGuidArray().Distinct().ToList();
 		var result = await invitationRevokeService.BulkRevokeStaffInvitationsAsync(
 			requestedInvitationIds,
 			cancellationToken

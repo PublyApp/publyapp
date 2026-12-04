@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using FluentValidation;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Utils;
 
 namespace PublyApp.Api.Lib.Validation;
@@ -87,12 +88,7 @@ public static class JsonElementRules {
 				if (e.ValueKind != JsonValueKind.String) {
 					return false;
 				}
-				var email = e.GetString();
-				if (string.IsNullOrWhiteSpace(email)) {
-					return false;
-				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return e.GetString().IsValidEmailAddress();
 			})
 			.WithMessage("Invalid email address");
 	}
@@ -512,12 +508,7 @@ public static class JsonElementRules {
 				if (kind != JsonValueKind.String) {
 					return false;
 				}
-				var email = e.Value.GetString();
-				if (string.IsNullOrWhiteSpace(email)) {
-					return false;
-				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return e.Value.GetString().IsValidEmailAddress();
 			})
 			.WithMessage(
 				"Email must be a valid email address"
@@ -553,8 +544,7 @@ public static class JsonElementRules {
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address"
@@ -596,8 +586,7 @@ public static class JsonElementRules {
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address, null, or omitted"

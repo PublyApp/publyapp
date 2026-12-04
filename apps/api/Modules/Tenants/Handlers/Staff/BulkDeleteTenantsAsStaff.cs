@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -29,11 +30,15 @@ public record BulkDeleteFailedItem {
 	public required string Error { get; init; }
 }
 
-public class BulkDeleteTenantsAsStaffBodyValidator : AbstractValidator<BulkDeleteTenantsAsStaffBody> {
-	public BulkDeleteTenantsAsStaffBodyValidator() {
-		this.RuleFor(x => x.TenantIds)
-			.Cascade(CascadeMode.Stop)
-			.MustBeRequiredGuidArray("TenantIds", "tenant ID", 100);
+public class BulkDeleteTenantsAsStaffBodyValidator
+	: BulkGuidIdsValidator<BulkDeleteTenantsAsStaffBody> {
+	public BulkDeleteTenantsAsStaffBodyValidator()
+		: base(
+			x => x.TenantIds,
+			"TenantIds",
+			"tenant ID",
+			cascadeMode: CascadeMode.Stop
+		) {
 	}
 }
 
@@ -51,8 +56,7 @@ public sealed class BulkDeleteTenantsAsStaff {
 	) {
 #pragma warning disable CA1873 // Logging arguments are evaluated before checking if logging is enabled
 		// Parse tenant IDs (validated to be GUIDs by the validator)
-		var validIds = body.TenantIds.EnumerateArray()
-			.Select(id => id.GetGuid())
+		var validIds = body.TenantIds.ToGuidArray()
 			.Distinct()
 			.ToList();
 

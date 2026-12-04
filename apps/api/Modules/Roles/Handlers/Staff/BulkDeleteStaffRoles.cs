@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,25 +18,12 @@ public sealed class BulkDeleteStaffRolesBody {
 	// untyped array for compatibility with current bulk request patterns.
 	[Required]
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		var roleIds = new List<Guid>();
-		foreach (var roleIdElement in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleIdElement.GetValueAsGuid());
-		}
-		return roleIds;
-	}
 }
 
 public sealed class BulkDeleteStaffRolesBodyValidator
-	: AbstractValidator<BulkDeleteStaffRolesBody> {
-	public BulkDeleteStaffRolesBodyValidator() {
-		this.RuleFor(x => x.RoleIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "roleIds",
-				itemName: "roleId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkDeleteStaffRolesBody> {
+	public BulkDeleteStaffRolesBodyValidator()
+		: base(x => x.RoleIds, "roleIds", "roleId") {
 	}
 }
 
@@ -58,7 +43,7 @@ public sealed class BulkDeleteStaffRoles {
 		var account = authContext.GetRequiredStaffAccount();
 
 		// Normalize incoming IDs once; backend service enforces max batch size via validation.
-		var distinctRoleIds = body.GetRoleIds().Distinct().ToList();
+		var distinctRoleIds = body.RoleIds.ToGuidArray().Distinct().ToList();
 		var result = await roleAsStaffService.BulkDeleteStaffRolesAsync(
 			new BulkDeleteStaffRolesArgs(RoleIds: distinctRoleIds),
 			cancellationToken

@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,27 +16,12 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 public sealed class BulkDeleteStaffUsersBody {
 	[Required]
 	public JsonElement UserIds { get; init; }
-
-	public List<Guid> GetUserIds() {
-		var userIds = new List<Guid>();
-
-		foreach (var userIdElement in this.UserIds.EnumerateArray()) {
-			userIds.Add(userIdElement.GetValueAsGuid());
-		}
-
-		return userIds;
-	}
 }
 
 public sealed class BulkDeleteStaffUsersBodyValidator
-	: AbstractValidator<BulkDeleteStaffUsersBody> {
-	public BulkDeleteStaffUsersBodyValidator() {
-		this.RuleFor(x => x.UserIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "userIds",
-				itemName: "userId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkDeleteStaffUsersBody> {
+	public BulkDeleteStaffUsersBodyValidator()
+		: base(x => x.UserIds, "userIds", "userId") {
 	}
 }
 
@@ -54,7 +37,7 @@ public sealed class BulkDeleteStaffUsers {
 	) {
 		var account = authContext.GetRequiredStaffAccount();
 
-		var requestedUserIds = body.GetUserIds().Distinct().ToList();
+		var requestedUserIds = body.UserIds.ToGuidArray().Distinct().ToList();
 		var result = await userService.BulkDeleteStaffUsersAsync(
 			requestedUserIds,
 			cancellationToken

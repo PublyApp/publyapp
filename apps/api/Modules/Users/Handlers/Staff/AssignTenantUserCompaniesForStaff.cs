@@ -1,9 +1,8 @@
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -18,14 +17,9 @@ public sealed class AssignTenantUserCompaniesForStaffBody
 }
 
 public sealed class AssignTenantUserCompaniesForStaffBodyValidator
-	: AbstractValidator<AssignTenantUserCompaniesForStaffBody> {
-	public AssignTenantUserCompaniesForStaffBodyValidator() {
-		this.RuleFor(x => x.TenantIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "tenantIds",
-				itemName: "tenantId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<AssignTenantUserCompaniesForStaffBody> {
+	public AssignTenantUserCompaniesForStaffBodyValidator()
+		: base(x => x.TenantIds, "tenantIds", "tenantId") {
 	}
 }
 
@@ -64,7 +58,7 @@ public sealed class AssignTenantUserCompaniesForStaff {
 			);
 		}
 
-		var tenantIds = body.GetTenantIds();
+		var tenantIds = body.TenantIds.ToGuidArray();
 		var result = await tenantUserCompanyMembershipService.AssignTenantUserCompaniesForStaffAsync(
 			new AssignTenantUserCompaniesArgs(
 				UserId: userIdGuid,

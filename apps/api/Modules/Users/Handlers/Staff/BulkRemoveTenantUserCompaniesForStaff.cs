@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,30 +18,12 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 public class TenantUserCompanyIdsForStaffBody {
 	[Required]
 	public JsonElement TenantIds { get; init; }
-
-	public List<Guid> GetTenantIds() {
-		var tenantIds = new List<Guid>();
-
-		foreach (var tenantIdElement in this.TenantIds.EnumerateArray()) {
-			tenantIds.Add(tenantIdElement.GetValueAsGuid());
-		}
-
-		return tenantIds;
-	}
 }
 
 public sealed class TenantUserCompanyIdsForStaffBodyValidator
-	: AbstractValidator<TenantUserCompanyIdsForStaffBody> {
-	public TenantUserCompanyIdsForStaffBodyValidator() {
-		// Bulk actions are intentionally bounded even though the UI submits the
-		// current table selection; this endpoint should not become an unbounded
-		// assignment/removal surface.
-		this.RuleFor(x => x.TenantIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "tenantIds",
-				itemName: "tenantId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<TenantUserCompanyIdsForStaffBody> {
+	public TenantUserCompanyIdsForStaffBodyValidator()
+		: base(x => x.TenantIds, "tenantIds", "tenantId") {
 	}
 }
 
@@ -82,7 +62,7 @@ public sealed class BulkRemoveTenantUserCompaniesForStaff {
 			);
 		}
 
-		var tenantIds = body.GetTenantIds();
+		var tenantIds = body.TenantIds.ToGuidArray();
 		var result = await tenantUserCompanyMembershipService.BulkRemoveTenantUserCompaniesForStaffAsync(
 			new TenantUserCompanyIdsArgs(
 				UserId: userIdGuid,

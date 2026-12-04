@@ -35,13 +35,7 @@ public sealed class PublishNowBody {
 			return this._ParseDestinations().Select(item => item.SocialAccountId).Distinct().ToList();
 		}
 
-		var accountIds = new List<Guid>();
-
-		foreach (var accountIdElement in this.AccountIds.EnumerateArray()) {
-			accountIds.Add(accountIdElement.GetValueAsGuid());
-		}
-
-		return accountIds;
+		return this.AccountIds.ToGuidArray();
 	}
 
 	public IReadOnlyDictionary<Guid, RenditionOverrides> GetOverrides() {
