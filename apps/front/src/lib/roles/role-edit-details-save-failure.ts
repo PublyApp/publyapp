@@ -1,3 +1,5 @@
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
+
 import {
 	getFailureMessage,
 	toApiFailure,
@@ -64,7 +66,7 @@ export const resolveRoleSaveFailure = <Field extends string>({
 	// A bare 422 problem (`errors` map empty or absent): nothing to map, but
 	// the API still rejected this save — surface the problem's own message
 	// (or the fallback) in the root banner instead of staying silent (#1342).
-	if (failure.kind === 'problem' && failure.status === 422) {
+	if (isProblemStatus(failure, 422)) {
 		return {
 			kind: 'root-message',
 			message: getFailureMessage(failure, { fallback: fallbackMessage }),

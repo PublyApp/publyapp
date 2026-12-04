@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import {
 	useRemovePostImageMutation,
 	useReorderPostImagesMutation,
@@ -20,10 +21,18 @@ import type { DeferredImageSelection } from './_post-image-picker';
 import type { SegmentDraft } from './_segment-draft';
 import type { PreparedPost } from './_use-publish-submit';
 
-const isNotFound = (error: unknown): boolean => {
-	const failure = toApiFailure(error);
-	return failure.kind === 'problem' && failure.status === 404;
-};
+/** The image deletions that failed for a reason other than "already gone":
+ * only those are retried. */
+const failedDeletions = (
+	deletions: ReadonlyArray<PromiseSettledResult<unknown>>,
+	pending: readonly RemovedImage[],
+): Array<{ image: RemovedImage | undefined; reason: unknown }> =>
+	deletions.flatMap((deletion, index) =>
+		deletion.status === 'rejected' &&
+		!isProblemStatus(toApiFailure(deletion.reason), 404)
+			? [{ image: pending[index], reason: deletion.reason }]
+			: [],
+	);
 
 /** The group of images that are the post's own (a follow-up's is its key). */
 const POST_GROUP = '';
@@ -255,11 +264,7 @@ export const usePreparePublish = ({
 		}
 		// Each image leaves the list as soon as its delete went through; a 404
 		// means it is already gone. Only the failed ones are tried again.
-		const failed = deletions.flatMap((deletion, index) =>
-			deletion.status === 'rejected' && !isNotFound(deletion.reason)
-				? [{ image: pending[index], reason: deletion.reason }]
-				: [],
-		);
+		const failed = failedDeletions(deletions, pending);
 		setRemoved(failed.flatMap(({ image }) => (image ? [image] : [])));
 		if (failed[0] !== undefined) {
 			throw failed[0].reason;

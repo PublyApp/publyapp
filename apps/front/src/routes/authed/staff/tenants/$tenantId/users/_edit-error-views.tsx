@@ -2,26 +2,7 @@ import { IconAlertCircle, IconLock, IconSearchOff } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-import { MALFORMED_ID_TRANSLATION_KEY } from '../_tenant-details-shell';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind !== 'problem' || failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 
 export const TenantUserEditLoading = () => {
 	const { t } = useTranslation('common');
@@ -62,14 +43,12 @@ export const TenantUserEditError = ({
 }) => {
 	const { t } = useTranslation('common');
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, MALFORMED_ID_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <MissingTenantUserView />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return (
 			<AppErrorView
 				icon={<IconLock aria-hidden="true" className="size-7" />}

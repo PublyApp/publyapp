@@ -3,6 +3,7 @@ import QueryDisplay, {
 } from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { PersonAvatar } from '~/components/ui/person-avatar';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import type { useStaffRoleUsersQuery } from '~/lib/query/staff-role-users';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
@@ -34,7 +35,6 @@ export const renderStaffRoleMembersCard = ({
 	userRows: MemberRow[];
 }) => {
 	const failure = query.error === null ? null : toApiFailure(query.error);
-	const failureStatus = failure?.kind === 'problem' ? failure.status : null;
 	const onRetry = () => void query.refetch();
 
 	// `QueryDisplay` reads emptiness from `data`; the API returns a page object,
@@ -50,7 +50,7 @@ export const renderStaffRoleMembersCard = ({
 	};
 
 	const errorSlot =
-		failureStatus === 403 ? (
+		failure !== null && isProblemStatus(failure, 403) ? (
 			<div className="px-[18px] py-8 text-center text-[13px] text-muted-foreground">
 				{t('no-permission-to-view-assigned-users')}
 			</div>

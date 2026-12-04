@@ -28,6 +28,7 @@ import { View404 } from '~/components/error-views/View404';
 import { Button } from '~/components/ui/button';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { Input } from '~/components/ui/input';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useOnline } from '~/lib/hooks/use-online';
@@ -158,7 +159,7 @@ const LoginRoute = () => {
 		} catch (error) {
 			const failure = toApiFailure(error);
 
-			if (failure.kind === 'problem' && failure.status === 401) {
+			if (isProblemStatus(failure, 401)) {
 				setInvalidCredentialsMessage(
 					getFailureMessage(failure, {
 						fallback: t('invalid-credentials-description'),
@@ -167,7 +168,7 @@ const LoginRoute = () => {
 				return;
 			}
 
-			if (failure.kind === 'problem' && failure.status === 403) {
+			if (isProblemStatus(failure, 403)) {
 				setShowForbidden(true);
 				return;
 			}

@@ -15,6 +15,7 @@ import { EmailSentConfirmation } from '~/components/auth/email-sent-confirmation
 import { PasswordField } from '~/components/auth/password-field';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { requestPasswordReset, resetPassword } from '~/lib/server/auth-actions';
 
@@ -206,7 +207,7 @@ export const SetNewPasswordForm = ({
 			setSuccess(true);
 		} catch (error) {
 			const failure = toApiFailure(error);
-			if (failure.kind === 'problem' && failure.status === 400) {
+			if (isProblemStatus(failure, 400)) {
 				onInvalidToken();
 				return;
 			}

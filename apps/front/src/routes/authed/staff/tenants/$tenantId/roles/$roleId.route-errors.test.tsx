@@ -56,6 +56,7 @@ import {
 import type { JSX } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AppShell } from '~/components/app-shell/app-shell';
+import { problemFailure } from '~/lib/testing/problem-failure';
 import { Route as RoleDetailsRoute } from '~/routes/authed/staff/tenants/$tenantId/roles/$roleId';
 
 const widenOptions = <T,>(value: unknown): T => {
@@ -161,20 +162,12 @@ const ROLE_PAYLOAD = {
 };
 
 /** The wire shape the Kiota problem pipeline throws for an API problem. */
-const problemFor = (status: number, translationKey?: string) => {
-	const problem = {
-		status,
-		title: `HTTP ${status}`,
-		detail: `problem-${status}`,
-		responseStatusCode: status,
-	};
-
-	if (translationKey !== undefined) {
-		return { ...problem, translationKey };
-	}
-
-	return problem;
-};
+const problemFor = (status: number, translationKey?: string) => ({
+	...problemFailure(status, translationKey),
+	title: `HTTP ${status}`,
+	detail: `problem-${status}`,
+	responseStatusCode: status,
+});
 
 const AppShellHost = (): JSX.Element => (
 	<AppShell mode="authed" pathname={DETAILS_URL}>

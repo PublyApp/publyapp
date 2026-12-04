@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { InvalidLinkView } from '~/components/auth/invalid-link-view';
 import { PrecheckUnavailableView } from '~/components/auth/precheck-unavailable-view';
 import type { AuthBrand } from '~/layouts/auth-layout';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { useSetAuthBrand } from '~/lib/auth/auth-brand-context';
 import { hasBrowserSessionCookie } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
@@ -125,7 +126,7 @@ const useInvitationAuthState = (): AuthState => {
 
 	if (currentUserQuery.isError) {
 		const failure = toApiFailure(currentUserQuery.error);
-		if (failure.kind === 'problem' && failure.status === 401) {
+		if (isProblemStatus(failure, 401)) {
 			return { status: 'anonymous' };
 		}
 

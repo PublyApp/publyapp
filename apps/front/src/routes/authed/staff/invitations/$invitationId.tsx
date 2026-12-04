@@ -17,6 +17,7 @@ import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -36,7 +37,6 @@ import { copyToClipboard } from '~/utils/clipboard';
 import { formatDateTime } from '~/utils/format-time';
 
 import type { StaffInvitationDetails } from '@org/client-ts/models/index';
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -51,27 +51,7 @@ type InvitationDetailsCardProps = {
 	onAuthFailure: () => void;
 };
 
-const NOT_FOUND_TRANSLATION_KEY = 'malformed-id';
 const STAFF_INVITATIONS_LIST_PATH = '/staff/invitations';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-	if (failure.kind !== 'problem') {
-		return false;
-	}
-
-	if (failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
 
 const InvitationDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-invitation-details-loading">
@@ -110,14 +90,12 @@ const InvitationDetailsError = ({
 }) => {
 	const { t } = useTranslation(['staff-invitations', 'common']);
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, NOT_FOUND_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <InvitationDetailsEmpty />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return <View403 />;
 	}
 
