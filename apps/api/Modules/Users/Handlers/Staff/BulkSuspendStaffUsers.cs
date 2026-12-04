@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -33,20 +34,23 @@ public sealed class BulkSuspendStaffUsers {
 		[FromServices] ILogger<BulkSuspendStaffUsers> logger,
 		CancellationToken cancellationToken = default
 	) {
-		return StaffUserBulkActionRunner.RunAsync(
+		return BulkActionRunner.RunAsync(
 			body.UserIds,
-			new StaffUserBulkActionOptions(
+			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
 				Operation: userService.BulkSuspendStaffUsersAsync,
 				CompletedLogTemplate:
 					"Bulk suspend staff users completed: {Succeeded} succeeded, {Failed} failed",
-				AuditAction: AuditActions.StaffUserBulkSuspended,
-				SelectSucceededUserIds: (_, requestedUserIds) => requestedUserIds,
-				BuildAuditDetails: (result, requestedUserIds, _) => new {
-					RequestedCount = requestedUserIds.Count,
-					SucceededCount = result.SucceededCount,
-					FailedCount = result.FailedCount,
-					UserIds = requestedUserIds
-				}
+				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,
+				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
+					AuditActions.StaffUserBulkSuspended,
+					(result, requestedUserIds, _) => new {
+						RequestedCount = requestedUserIds.Count,
+						SucceededCount = result.SucceededCount,
+						FailedCount = result.FailedCount,
+						UserIds = requestedUserIds
+					}
+				),
+				BuildResponse: result => result
 			),
 			auditLogService,
 			authContext,

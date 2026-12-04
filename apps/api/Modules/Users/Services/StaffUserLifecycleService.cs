@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -313,25 +314,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			cancellationToken
 		);
 
-		var failedItems = new List<BulkStaffUserFailedItem>();
-		var candidateUserIds = new List<Guid>();
-
-		foreach (var userId in requestedIds) {
-			if (!liveUserStatuses.TryGetValue(userId, out var status)) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
-				continue;
-			}
-
-			var error = invalidStatusError(status);
-			if (error is not null) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, error));
-				continue;
-			}
-
-			candidateUserIds.Add(userId);
-		}
-
-		return (failedItems, candidateUserIds);
+		return BulkCandidatePartition.Partition(
+			requestedIds,
+			liveUserStatuses,
+			"User not found",
+			invalidStatusError,
+			(id, error) => new BulkStaffUserFailedItem(id, error)
+		);
 	}
 
 	public async Task<BulkStaffUserActionResult> BulkDeleteStaffUsersAsync(

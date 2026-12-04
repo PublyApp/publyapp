@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -34,7 +35,7 @@ public class BulkSuspendTenantsAsStaffBodyValidator
 }
 
 public sealed class BulkSuspendTenantsAsStaff {
-	public static Task<Results<
+	public static async Task<Results<
 		Ok<BulkTenantActionResult>,
 		AppBadRequestHttpResult
 	>> Handle(
@@ -49,16 +50,14 @@ public sealed class BulkSuspendTenantsAsStaff {
 			? body.Reason.Value.GetString()
 			: null;
 
-		return TenantBulkActionRunner.RunAsync(
+		return await BulkActionRunner.RunAsync(
 			body.TenantIds,
-			new TenantBulkActionOptions(
-				Operation: tenantService.BulkSuspendAsync,
-				CompletedLogTemplate:
-					"Bulk suspend completed: {Succeeded} succeeded, {Failed} failed",
-				AuditAction: AuditActions.TenantBulkSuspended,
-				AuditFailureLogTemplate:
-					"Failed to write audit logs for tenant bulk suspend by staff user {UserId}",
-				BuildAuditDetails: result => new {
+			TenantBulkActionOptions.Create(
+				tenantService.BulkSuspendAsync,
+				"Bulk suspend completed: {Succeeded} succeeded, {Failed} failed",
+				AuditActions.TenantBulkSuspended,
+				"Failed to write audit logs for tenant bulk suspend by staff user {UserId}",
+				result => new {
 					Count = result.SucceededCount,
 					FailedCount = result.FailedCount,
 					Reason = reason

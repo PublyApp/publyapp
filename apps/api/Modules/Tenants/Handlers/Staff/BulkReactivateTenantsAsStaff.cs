@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -31,7 +32,7 @@ public class BulkReactivateTenantsAsStaffBodyValidator
 }
 
 public sealed class BulkReactivateTenantsAsStaff {
-	public static Task<Results<
+	public static async Task<Results<
 		Ok<BulkTenantActionResult>,
 		AppBadRequestHttpResult
 	>> Handle(
@@ -42,16 +43,14 @@ public sealed class BulkReactivateTenantsAsStaff {
 		[FromServices] ILogger<BulkReactivateTenantsAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
-		return TenantBulkActionRunner.RunAsync(
+		return await BulkActionRunner.RunAsync(
 			body.TenantIds,
-			new TenantBulkActionOptions(
-				Operation: tenantService.BulkReactivateAsync,
-				CompletedLogTemplate:
-					"Bulk reactivate completed: {Succeeded} succeeded, {Failed} failed",
-				AuditAction: AuditActions.TenantBulkReactivated,
-				AuditFailureLogTemplate:
-					"Failed to write audit logs for tenant bulk reactivate by staff user {UserId}",
-				BuildAuditDetails: result => new {
+			TenantBulkActionOptions.Create(
+				tenantService.BulkReactivateAsync,
+				"Bulk reactivate completed: {Succeeded} succeeded, {Failed} failed",
+				AuditActions.TenantBulkReactivated,
+				"Failed to write audit logs for tenant bulk reactivate by staff user {UserId}",
+				result => new {
 					Count = result.SucceededCount,
 					FailedCount = result.FailedCount
 				}

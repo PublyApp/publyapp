@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -33,48 +34,32 @@ public sealed class BulkDeleteStaffUsers {
 		[FromServices] ILogger<BulkDeleteStaffUsers> logger,
 		CancellationToken cancellationToken = default
 	) {
-		return StaffUserBulkActionRunner.RunAsync(
+		return BulkActionRunner.RunAsync(
 			body.UserIds,
-			new StaffUserBulkActionOptions(
+			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
 				Operation: userService.BulkDeleteStaffUsersAsync,
 				CompletedLogTemplate:
 					"Bulk delete staff users completed: {Succeeded} succeeded, {Failed} failed",
-				AuditAction: AuditActions.StaffUserBulkDeleted,
-				SelectSucceededUserIds: BulkDeleteStaffUsers._SelectSucceededUserIds,
-				BuildAuditDetails: BulkDeleteStaffUsers._BuildAuditDetails
+				SelectSucceededIds: (result, requestedUserIds) => requestedUserIds
+					.Where(id => !result.FailedItems.Any(f => f.UserId == id))
+					.ToList(),
+				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
+					AuditActions.StaffUserBulkDeleted,
+					(result, requestedUserIds, succeededUserIds) => new {
+						RequestedCount = requestedUserIds.Count,
+						SucceededCount = result.SucceededCount,
+						FailedCount = result.FailedCount,
+						RequestedUserIds = requestedUserIds,
+						SucceededUserIds = succeededUserIds,
+						FailedItems = result.FailedItems
+					}
+				),
+				BuildResponse: result => result
 			),
 			auditLogService,
 			authContext,
 			logger,
 			cancellationToken
 		);
-	}
-
-	private static IReadOnlyList<Guid> _SelectSucceededUserIds(
-		BulkStaffUserActionResult result,
-		IReadOnlyList<Guid> requestedUserIds
-	) {
-		var failedUserIds = result.FailedItems
-			.Select(item => item.UserId)
-			.ToHashSet();
-
-		return requestedUserIds
-			.Where(userId => !failedUserIds.Contains(userId))
-			.ToList();
-	}
-
-	private static object _BuildAuditDetails(
-		BulkStaffUserActionResult result,
-		IReadOnlyList<Guid> requestedUserIds,
-		IReadOnlyList<Guid> succeededUserIds
-	) {
-		return new {
-			RequestedCount = requestedUserIds.Count,
-			SucceededCount = result.SucceededCount,
-			FailedCount = result.FailedCount,
-			RequestedUserIds = requestedUserIds,
-			SucceededUserIds = succeededUserIds,
-			FailedItems = result.FailedItems
-		};
 	}
 }

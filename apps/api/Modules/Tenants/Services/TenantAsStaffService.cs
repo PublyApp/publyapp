@@ -4,6 +4,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
@@ -84,7 +85,7 @@ public record BulkTenantActionResult(
 	int FailedCount,
 	List<BulkTenantActionFailedItem> FailedItems,
 	IReadOnlyList<Guid> SucceededIds
-);
+) : IBulkActionResult;
 
 // Result types for update/delete operations
 public abstract record UpdateTenantResult {
@@ -1325,23 +1326,13 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			requestedIds,
 			cancellationToken
 		);
-		var failedItems = new List<BulkTenantActionFailedItem>();
-		var candidateIds = new List<Guid>();
-
-		foreach (var tenantId in requestedIds) {
-			if (!tenantStatuses.TryGetValue(tenantId, out var status)) {
-				failedItems.Add(new(tenantId, "Tenant not found"));
-				continue;
-			}
-
-			var candidateErrorText = candidateError(status);
-			if (candidateErrorText is not null) {
-				failedItems.Add(new(tenantId, candidateErrorText));
-				continue;
-			}
-
-			candidateIds.Add(tenantId);
-		}
+		var (failedItems, candidateIds) = BulkCandidatePartition.Partition(
+			requestedIds,
+			tenantStatuses,
+			"Tenant not found",
+			candidateError,
+			(id, error) => new BulkTenantActionFailedItem(id, error)
+		);
 
 		var succeededIds = await updateRows(
 			candidateIds,

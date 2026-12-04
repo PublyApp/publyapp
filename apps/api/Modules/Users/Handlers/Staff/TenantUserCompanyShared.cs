@@ -23,19 +23,15 @@ internal static class TenantUserCompanyShared {
 		string userId,
 		TenantUserCompanyIdsForStaffBody body,
 		string auditAction,
-		Func<Guid, IReadOnlyCollection<Guid>, CancellationToken, Task<
-			TenantUserCompanyBulkActionResult
-		>> operation,
+		Func<Guid, IReadOnlyCollection<Guid>, CancellationToken,
+			Task<TenantUserCompanyBulkActionResult>> operation,
 		ITenantUserCompanyQueryService companyQueryService,
 		IAuditLogService auditLogService,
 		IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(userId, out var userIdGuid)) {
-			return TypedProblems.BadRequest(
-				"Invalid userId",
-				ResponseKeys.MalformedId
-			);
+			return TypedProblems.BadRequest("Invalid userId", ResponseKeys.MalformedId);
 		}
 
 		var tenantUserExists = await companyQueryService
@@ -44,10 +40,7 @@ internal static class TenantUserCompanyShared {
 				cancellationToken
 			);
 		if (!tenantUserExists) {
-			return TypedProblems.NotFound(
-				"Tenant user not found",
-				ResponseKeys.NotFound
-			);
+			return TypedProblems.NotFound("Tenant user not found", ResponseKeys.NotFound);
 		}
 
 		var tenantIds = body.TenantIds.ToGuidArray();

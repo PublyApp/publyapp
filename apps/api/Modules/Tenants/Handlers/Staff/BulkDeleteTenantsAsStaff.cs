@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -31,7 +32,7 @@ public class BulkDeleteTenantsAsStaffBodyValidator
 }
 
 public sealed class BulkDeleteTenantsAsStaff {
-	public static Task<Results<
+	public static async Task<Results<
 		Ok<BulkTenantActionResult>,
 		AppBadRequestHttpResult
 	>> Handle(
@@ -42,16 +43,14 @@ public sealed class BulkDeleteTenantsAsStaff {
 		[FromServices] ILogger<BulkDeleteTenantsAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
-		return TenantBulkActionRunner.RunAsync(
+		return await BulkActionRunner.RunAsync(
 			body.TenantIds,
-			new TenantBulkActionOptions(
-				Operation: tenantService.BulkDeleteAsync,
-				CompletedLogTemplate:
-					"Bulk delete completed: {Succeeded} succeeded, {Failed} failed",
-				AuditAction: AuditActions.TenantBulkDeleted,
-				AuditFailureLogTemplate:
-					"Failed to write audit logs for tenant bulk delete by staff user {UserId}",
-				BuildAuditDetails: result => new {
+			TenantBulkActionOptions.Create(
+				tenantService.BulkDeleteAsync,
+				"Bulk delete completed: {Succeeded} succeeded, {Failed} failed",
+				AuditActions.TenantBulkDeleted,
+				"Failed to write audit logs for tenant bulk delete by staff user {UserId}",
+				result => new {
 					Count = result.SucceededCount,
 					FailedCount = result.FailedCount
 				}
