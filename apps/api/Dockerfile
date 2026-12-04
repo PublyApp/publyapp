@@ -6,7 +6,7 @@ WORKDIR /src
 # the tool manifest and each per-project Directory.Build.props that chooses the .artifacts
 # output root) is copied first, sources second. Editing a .cs file then invalidates only
 # the source copy and the publish, not the tool/package restore.
-COPY Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY .config ./.config
 COPY apps/api/Directory.Build.props apps/api/PublyApp.Api.csproj ./apps/api/
 COPY packages/lint-cs/Directory.Build.props packages/lint-cs/PublyApp.Analyzers.csproj ./packages/lint-cs/
@@ -87,7 +87,9 @@ RUN set -eu; \
 COPY --from=migrations /publish/efbundle /app/efbundle
 
 # The migrator has no reason to be root: efbundle is built executable (mode 0755) and
-# only reads its env at run time. Assert the mode as the user that will run it.
+# only reads its env at run time. The app configures its file log sinks under
+# .artifacts for every role, so pre-create it for the non-root user (same as runtime).
+RUN mkdir -p .artifacts && chown -R $APP_UID:$APP_UID .artifacts
 USER $APP_UID
 RUN test -x /app/efbundle
 
