@@ -27,12 +27,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 
 import plugin from '../index.ts';
+import {
+	OXLINT_BIN,
+	OXLINTRC_PATH,
+	WORKSPACE_ROOT,
+} from '../lib/run-oxlint.ts';
 import { preferQueryDisplay } from './prefer-query-display.ts';
 
 RuleTester.describe = describe;
@@ -929,10 +933,6 @@ runCases(plugin.rules[RULE_NAME], 'via plugin index export');
 // feature; the RuleTester executes the rule object only).
 // ---------------------------------------------------------------------------
 
-const WORKSPACE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const OXLINT_BIN = join(WORKSPACE_ROOT, 'node_modules/.bin/oxlint');
-const OXLINTRC = join(WORKSPACE_ROOT, '.oxlintrc.json');
-
 const tmpFixtures: string[] = [];
 
 after(() => {
@@ -952,7 +952,7 @@ const runCliOnProbe = (source: string): string => {
 	try {
 		return execFileSync(
 			OXLINT_BIN,
-			['--config', OXLINTRC, '--format', 'json', file],
+			['--config', OXLINTRC_PATH, '--format', 'json', file],
 			{
 				encoding: 'utf8',
 				cwd: WORKSPACE_ROOT,
@@ -961,7 +961,7 @@ const runCliOnProbe = (source: string): string => {
 		);
 	} catch (error) {
 		if (typeof error === 'object' && error !== null && 'stdout' in error) {
-			return String((error as { stdout?: string | Buffer }).stdout ?? '');
+			return String((error as { stdout?: string }).stdout ?? '');
 		}
 		throw error;
 	}

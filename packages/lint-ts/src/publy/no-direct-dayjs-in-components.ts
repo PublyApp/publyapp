@@ -1,5 +1,6 @@
 import type { Context, Visitor } from '@oxlint/plugins';
 
+import { getContextFilename } from '../lib/ast.ts';
 import {
 	FRONT_SOURCE_PREFIXES,
 	isFrontComponentTsxFile,
@@ -29,13 +30,6 @@ const isFormatTimeUtility = (filename: string): boolean =>
 	FORMAT_TIME_LIB_PREFIXES.some((prefix) => filename.includes(prefix)) &&
 	basename(filename).startsWith('format-time') &&
 	filename.endsWith('.ts');
-
-const getContextFilename = (context: Context): string => {
-	if (typeof context.filename === 'string') {
-		return context.filename;
-	}
-	return '';
-};
 
 const isComponentTsxFile = (filename: string): boolean =>
 	isFrontComponentTsxFile(filename) && !isFormatTimeUtility(filename);

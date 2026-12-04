@@ -13,15 +13,19 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WORKSPACE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const OXLINTRC_PATH = fileURLToPath(
+/** Repository workspace root, shared by every oxlint integration test. */
+export const WORKSPACE_ROOT = fileURLToPath(
+	new URL('../../../../', import.meta.url),
+);
+/** Root oxlint configuration file, shared by every oxlint integration test. */
+export const OXLINTRC_PATH = fileURLToPath(
 	new URL('../../../../.oxlintrc.json', import.meta.url),
 );
 // In a git worktree the workspace root sits inside the main repo, but in
 // CI (flat checkout) the workspace root IS the repo root.  Both environments
 // always have node_modules at the workspace root, so resolve the binary
 // there instead of two levels above (which escapes the checkout in CI).
-const OXLINT_BIN = join(WORKSPACE_ROOT, 'node_modules/.bin/oxlint');
+export const OXLINT_BIN = join(WORKSPACE_ROOT, 'node_modules/.bin/oxlint');
 
 /**
  * Minimal contract `runOxlint` needs from `execFileSync`. Declaring the

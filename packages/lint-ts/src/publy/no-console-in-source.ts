@@ -1,7 +1,7 @@
 import type { Context, Fix, Fixer, Visitor } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 
-import { isImportDeclaration } from '../lib/ast.ts';
+import { getContextFilename, isImportDeclaration } from '../lib/ast.ts';
 import { isFrontSourceFile, normalizeFilename } from './path-scopes.ts';
 
 /**
@@ -22,13 +22,6 @@ const CONSOLE_METHODS: ReadonlySet<string> = new Set([
 	'debug',
 	'trace',
 ]);
-
-const getContextFilename = (context: Context): string => {
-	if (typeof context.filename === 'string') {
-		return context.filename;
-	}
-	return '';
-};
 
 const isTestFile = (filename: string): boolean =>
 	/(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
