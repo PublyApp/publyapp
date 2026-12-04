@@ -83,26 +83,7 @@ public record UpdatePostBody {
 	}
 
 	public PatchField<string?> GetImageAltText() {
-		return this.ImageAltText.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			// Explicit null clears the stored alt text.
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.String => PatchField<string?>.Set(
-				this.ImageAltText.GetValueAsString()
-			),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-					"ImageAltText must be a string, null, or omitted"
-				),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.ImageAltText),
-				this.ImageAltText.ValueKind,
-				$"Unhandled JsonValueKind: {this.ImageAltText.ValueKind}"
-			),
-		};
+		return this.ImageAltText.ToPatchString(nameof(this.ImageAltText));
 	}
 }
 

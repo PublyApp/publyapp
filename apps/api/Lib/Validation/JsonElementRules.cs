@@ -250,7 +250,7 @@ public static class JsonElementRules {
 	/// <summary>
 	/// Validates a nullable JsonElement? URL field where blank/whitespace-only
 	/// input is treated as a clear (valid), for fields whose handler getter
-	/// normalizes blank to null before persisting (e.g. NormalizeClearableString).
+	/// normalizes blank to null before persisting (e.g. ToTrimmedOrNull).
 	/// Do not use this for fields whose getter does no such normalization —
 	/// use <see cref="MustBeNullableUrl{T}"/> there instead.
 	/// </summary>
@@ -354,7 +354,7 @@ public static class JsonElementRules {
 	/// Validates a non-nullable JsonElement URL field for PatchField pattern where
 	/// blank/whitespace-only input is treated as a clear (valid), for fields whose
 	/// handler getter normalizes blank to null before persisting (e.g.
-	/// NormalizeClearableString). Do not use this for fields whose getter does no
+	/// ToTrimmedOrNull). Do not use this for fields whose getter does no
 	/// such normalization — use <see cref="MustBePatchFieldUrl{T}"/> there instead.
 	/// </summary>
 	public static IRuleBuilderOptions<T, JsonElement>
@@ -549,7 +549,7 @@ public static class JsonElementRules {
 				}
 				var email = e.Value.GetString();
 				// Whitespace-only is treated as a clear, matching the handler's
-				// NormalizeClearableString mapping to null — not a validation failure.
+				// ToTrimmedOrNull mapping to null — not a validation failure.
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
@@ -592,7 +592,7 @@ public static class JsonElementRules {
 				}
 				var email = e.GetString();
 				// Whitespace-only is treated as a clear, matching the handler's
-				// NormalizeClearableString mapping to null — not a validation failure.
+				// ToTrimmedOrNull mapping to null — not a validation failure.
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}

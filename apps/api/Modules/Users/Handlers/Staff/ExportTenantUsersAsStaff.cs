@@ -6,6 +6,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -24,10 +25,6 @@ public class ExportTenantUsersAsStaffQuery {
 
 	[FromQuery(Name = "ids")]
 	public string? Ids { get; set; }
-
-	public string? GetSearchNormalized() {
-		return TenantUserFilterQuery.NormalizeSearch(this.Search);
-	}
 
 	public IReadOnlySet<TenantUserStatus>? GetStatusesOrNull() {
 		return TenantUserFilterQuery.ParseStatuses(this.Status);
@@ -119,7 +116,7 @@ public sealed class ExportTenantUsersAsStaff {
 
 		var maxRows = AppEnvironment.Instance.TENANT_USER_EXPORT_MAX_ROWS;
 		var exportArgs = new ExportTenantUsersArgs(
-			Search: query.GetSearchNormalized(),
+			Search: query.Search.ToTrimmedOrNull(),
 			Status: query.GetStatusesOrNull(),
 			Ids: query.GetIdsOrNull(),
 			Limit: maxRows + 1

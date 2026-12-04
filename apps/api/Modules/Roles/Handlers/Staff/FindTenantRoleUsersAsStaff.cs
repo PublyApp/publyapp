@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -44,15 +45,6 @@ public class FindTenantRoleUsersAsStaffQuery : OffsetPaginatedQuery {
 	[FromQuery(Name = "q")]
 	public string? Search { get; set; }
 
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		// Keep "blank" searches out of the DB query for consistency with other list endpoints.
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 }
 
 public class FindTenantRoleUsersAsStaffQueryValidator
@@ -111,7 +103,7 @@ public sealed class FindTenantRoleUsersAsStaff {
 			Limit: limit,
 			SortId: sortId,
 			SortOrder: sortOrder,
-			Search: query.GetSearchNormalized()
+			Search: query.Search.ToTrimmedOrNull()
 		);
 
 		var serviceResult = await tenantRoleQueryService.FindTenantRoleUsersAsync(

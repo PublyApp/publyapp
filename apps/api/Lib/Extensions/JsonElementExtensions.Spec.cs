@@ -176,4 +176,92 @@ public sealed class JsonElementExtensionsSpec {
 		var result = payload.GetStringPropertyOrNull("id");
 		_ = result.Should().BeNull();
 	}
+
+	// ==================== ToPatchString ====================
+
+	[Fact]
+	public void ItShouldReturnAbsentPatchStringWhenUndefined() {
+		var element = default(JsonElement);
+		var result = element.ToPatchString("FirstName");
+		_ = result.IsPresent.Should().BeFalse();
+	}
+
+	[Fact]
+	public void ItShouldReturnPresentNullPatchStringWhenJsonNull() {
+		var element = JsonDocument.Parse("null").RootElement;
+		var result = element.ToPatchString("FirstName");
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().BeNull();
+	}
+
+	[Fact]
+	public void ItShouldReturnPresentNullPatchStringWhenJsonNullAndTrim() {
+		var element = JsonDocument.Parse("null").RootElement;
+		var result = element.ToPatchString("Field", trim: true);
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().BeNull();
+	}
+
+	[Fact]
+	public void ItShouldPreserveWhitespaceWhenNotTrimming() {
+		var element = JsonSerializer.SerializeToElement("  Jane  ");
+		var result = element.ToPatchString("FirstName");
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().Be("  Jane  ");
+	}
+
+	[Fact]
+	public void ItShouldPreserveEmptyStringWhenNotTrimming() {
+		var element = JsonSerializer.SerializeToElement(string.Empty);
+		var result = element.ToPatchString("FirstName");
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().Be(string.Empty);
+	}
+
+	[Fact]
+	public void ItShouldTrimWhenTrimming() {
+		var element = JsonSerializer.SerializeToElement("  Jane  ");
+		var result = element.ToPatchString("Field", trim: true);
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().Be("Jane");
+	}
+
+	[Fact]
+	public void ItShouldMapEmptyStringToNullWhenTrimming() {
+		var element = JsonSerializer.SerializeToElement(string.Empty);
+		var result = element.ToPatchString("Field", trim: true);
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().BeNull();
+	}
+
+	[Fact]
+	public void ItShouldMapWhitespaceOnlyToNullWhenTrimming() {
+		var element = JsonSerializer.SerializeToElement(" \t\n ");
+		var result = element.ToPatchString("Field", trim: true);
+		_ = result.IsPresent.Should().BeTrue();
+		_ = result.Value.Should().BeNull();
+	}
+
+	[Theory]
+	[InlineData("{}")]
+	[InlineData("[]")]
+	[InlineData("42")]
+	[InlineData("true")]
+	[InlineData("false")]
+	public void ItShouldThrowWhenTheValueIsNotAStringOrNull(string json) {
+		var element = JsonDocument.Parse(json).RootElement;
+		Action act = () => { _ = element.ToPatchString("FirstName"); };
+		_ = act.Should()
+			.Throw<InvalidOperationException>()
+			.WithMessage("FirstName must be a string, null, or omitted");
+	}
+
+	[Fact]
+	public void ItShouldNameTheFieldInTheTrimmedVariantMessage() {
+		var element = JsonDocument.Parse("42").RootElement;
+		Action act = () => { _ = element.ToPatchString("Field", trim: true); };
+		_ = act.Should()
+			.Throw<InvalidOperationException>()
+			.WithMessage("Field must be a string, null, or omitted");
+	}
 }

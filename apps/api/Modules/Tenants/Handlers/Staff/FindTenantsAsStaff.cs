@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -34,15 +35,6 @@ public class FindTenantsAsStaffQuery : CursorPaginatedQuery {
 
 	[FromQuery(Name = "status")]
 	public string? Status { get; set; }
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 
 	public IReadOnlySet<TenantStatus>? GetStatusesOrNull() {
 		if (this.Status is null) {
@@ -190,7 +182,7 @@ public sealed class FindTenantsAsStaff {
 			SortId: sortId,
 			SortOrder: sortOrder,
 			Filters: new FindTenantsAsStaffFilters(
-				Search: findTenantsAsStaffQuery.GetSearchNormalized(),
+				Search: findTenantsAsStaffQuery.Search.ToTrimmedOrNull(),
 				Status: findTenantsAsStaffQuery.GetStatusesOrNull()
 			)
 		);

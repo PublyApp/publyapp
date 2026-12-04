@@ -49,50 +49,39 @@ public class CreateTenantAsStaffBody {
 	}
 
 	public string? GetLogoUrl() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.LogoUrl.GetValueAsStringOrNull());
+		return this.LogoUrl.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetLegalName() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.LegalName.GetValueAsStringOrNull());
+		return this.LegalName.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetDescription() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Description.GetValueAsStringOrNull());
+		return this.Description.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetWebsiteUrl() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.WebsiteUrl.GetValueAsStringOrNull());
+		return this.WebsiteUrl.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetBillingEmail() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.BillingEmail.GetValueAsStringOrNull());
+		return this.BillingEmail.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetSupportEmail() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.SupportEmail.GetValueAsStringOrNull());
+		return this.SupportEmail.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetDefaultLocale() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.DefaultLocale.GetValueAsStringOrNull());
+		return this.DefaultLocale.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetTimezone() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Timezone.GetValueAsStringOrNull());
+		return this.Timezone.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetNotes() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Notes.GetValueAsStringOrNull());
-	}
-
-	// Trims and maps whitespace-only input to null so "cleared"/"omitted" has a
-	// single representation — otherwise {"legalName": "  "} would persist a
-	// non-null value the UI has to separately treat as empty alongside actual null.
-	private static string? _NormalizeClearableString(string? value) {
-		if (value is null) {
-			return null;
-		}
-		var trimmed = value.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
+		return this.Notes.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public bool GetSeedDefaultRole() {

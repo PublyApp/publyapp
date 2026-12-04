@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -19,14 +20,6 @@ public class FindPostsForTenantQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "q")]
 	public string? Search { get; set; }
 
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 }
 
 public class FindPostsForTenantQueryValidator
@@ -75,7 +68,7 @@ public sealed class FindPostsForTenant {
 		var limit = query.GetLimit();
 		var sortId = query.GetSortId();
 		var sortOrder = query.GetSortOrder();
-		var search = query.GetSearchNormalized();
+		var search = query.Search.ToTrimmedOrNull();
 
 		var args = new FindPostsArgs(
 			Cursor: cursorGuid,

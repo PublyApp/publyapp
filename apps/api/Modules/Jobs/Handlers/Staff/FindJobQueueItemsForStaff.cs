@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -36,15 +37,6 @@ public class FindJobQueueItemsQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "status")] public string? Status { get; set; }
 	[FromQuery(Name = "job_type")] public string? JobType { get; set; }
 	[FromQuery(Name = "q")] public string? Search { get; set; }
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 
 	public Guid? GetTenantId() {
 		return QueryPredicates.ParseNullableGuid(this.TenantId);
@@ -146,7 +138,7 @@ public sealed class FindJobQueueItemsForStaff {
 				TenantId: query.GetTenantId(),
 				StatusCsv: query.Status,
 				JobType: query.GetJobType(),
-				Search: query.GetSearchNormalized()
+				Search: query.Search.ToTrimmedOrNull()
 			),
 			cancellationToken
 		);
