@@ -181,7 +181,7 @@ public static class TypedProblems {
 		IDictionary<string, string[]> errors,
 		IReadOnlyDictionary<string, object?>? extensions = null
 	) {
-		return new(TypedProblems._ApplyExtensions(
+		return new(AppProblemDetails.WithExtensions(
 			ValidationProblemDetails.Create(detail, translationKey, errors),
 			extensions
 		));
@@ -212,22 +212,9 @@ public static class TypedProblems {
 		TranslationKey translationKey,
 		IReadOnlyDictionary<string, object?>? extensions = null
 	) {
-		return TypedProblems._ApplyExtensions(
+		return AppProblemDetails.WithExtensions(
 			AppProblemDetails.Create(statusCode, title, detail, translationKey),
 			extensions
 		);
-	}
-
-	private static T _ApplyExtensions<T>(
-		T problemDetails,
-		IReadOnlyDictionary<string, object?>? extensions
-	) where T : AppProblemDetails {
-		if (extensions is not null) {
-			foreach (var (name, value) in extensions) {
-				problemDetails.Extensions[name] = value;
-			}
-		}
-
-		return problemDetails;
 	}
 }

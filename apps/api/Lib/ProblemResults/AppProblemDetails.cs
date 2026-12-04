@@ -44,4 +44,21 @@ public class AppProblemDetails : ProblemDetails {
 			Instance = instance
 		};
 	}
+
+	/// <summary>
+	/// Copies every entry of <paramref name="extensions"/> into the problem's
+	/// <c>Extensions</c> and returns the same instance; a null map changes nothing.
+	/// </summary>
+	public static T WithExtensions<T>(
+		T problemDetails,
+		IReadOnlyDictionary<string, object?>? extensions
+	) where T : AppProblemDetails {
+		if (extensions is not null) {
+			foreach (var (name, value) in extensions) {
+				problemDetails.Extensions[name] = value;
+			}
+		}
+
+		return problemDetails;
+	}
 }

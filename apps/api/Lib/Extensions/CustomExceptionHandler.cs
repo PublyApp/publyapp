@@ -189,14 +189,12 @@ public static partial class CustomExceptionHandler {
 	}
 
 	private static async Task _WriteProblemAsync(HttpContext context, ExceptionMapping mapped) {
-		AppProblemDetails response = mapped.Errors is not null
-			? ValidationProblemDetails.Create(mapped.Detail, mapped.Key, mapped.Errors)
-			: AppProblemDetails.Create(mapped.StatusCode, mapped.Title, mapped.Detail, mapped.Key);
-		if (mapped.Extensions is not null) {
-			foreach (var (name, value) in mapped.Extensions) {
-				response.Extensions[name] = value;
-			}
-		}
+		AppProblemDetails response = AppProblemDetails.WithExtensions(
+			mapped.Errors is not null
+				? ValidationProblemDetails.Create(mapped.Detail, mapped.Key, mapped.Errors)
+				: AppProblemDetails.Create(mapped.StatusCode, mapped.Title, mapped.Detail, mapped.Key),
+			mapped.Extensions
+		);
 
 		await AppProblemHttpResult.WriteAsync(context, response, mapped.StatusCode);
 	}

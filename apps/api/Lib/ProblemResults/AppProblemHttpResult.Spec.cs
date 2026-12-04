@@ -53,6 +53,25 @@ public sealed class AppProblemHttpResultSpec {
 	}
 
 	[Fact]
+	public void ItShouldCopyEveryExtensionAndIgnoreANullMap() {
+		var problem = AppProblemDetails.Create(
+			StatusCodes.Status400BadRequest,
+			"Bad request",
+			AppProblemHttpResultSpec._Detail,
+			new TranslationKey(AppProblemHttpResultSpec._TranslationKey)
+		);
+
+		AppProblemDetails.WithExtensions(problem, null).Should().BeSameAs(problem);
+		problem.Extensions.Should().BeEmpty();
+
+		AppProblemDetails.WithExtensions(
+			problem,
+			new Dictionary<string, object?> { ["a"] = 1, ["b"] = null }
+		).Should().BeSameAs(problem);
+		problem.Extensions.Should().Contain("a", 1).And.ContainKey("b");
+	}
+
+	[Fact]
 	public async Task ItShouldApplyStructuredExtensionsOnPayloadTooLarge() {
 		var result = TypedProblems.PayloadTooLarge(
 			AppProblemHttpResultSpec._Detail,
