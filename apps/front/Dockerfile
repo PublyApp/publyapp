@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine@sha256:156b55f92e98ccd5ef49578a8cea0df4679826564bad1c9d4ef04462b9f0ded6 AS prune
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS prune
 
 WORKDIR /workspace
 
@@ -11,7 +11,7 @@ COPY . .
 # It is pinned to turbo@2.9.12 to keep this bootstrapping step reproducible.
 RUN pnpm dlx turbo@2.9.12 prune front --docker
 
-FROM node:24-alpine@sha256:156b55f92e98ccd5ef49578a8cea0df4679826564bad1c9d4ef04462b9f0ded6 AS install
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS install
 
 WORKDIR /workspace
 
@@ -35,7 +35,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 # underneath it via workspaces; this is a pure file-system copy.
 COPY packages/_tsconfig ./packages/_tsconfig
 
-FROM node:24-alpine@sha256:156b55f92e98ccd5ef49578a8cea0df4679826564bad1c9d4ef04462b9f0ded6 AS build
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
 
 WORKDIR /workspace
 
@@ -76,7 +76,16 @@ RUN pnpm --filter=front deploy --legacy --prod /workspace/deploy
 # of source maps Vite emits. See scripts/ci/prune-runtime-deps.ts.
 RUN node apps/front/scripts/ci/prune-runtime-deps.ts /workspace/deploy
 
-FROM node:24-alpine@sha256:156b55f92e98ccd5ef49578a8cea0df4679826564bad1c9d4ef04462b9f0ded6 AS runtime
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
+# The runtime only runs `node server.ts`; the npm/corepack/yarn toolchain
+# bundled with the base image is dead weight and its transitive deps (tar,
+# undici, brace-expansion) are the image's remaining fixable CVEs.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+  /opt/yarn* /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+  /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# The pinned node digest predates the current Alpine security updates: upgrade
+# the base packages so the HIGH gate (busybox, openssl) stays green.
+RUN apk upgrade --no-cache
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp front web"
 
