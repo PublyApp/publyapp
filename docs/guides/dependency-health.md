@@ -96,7 +96,10 @@ vulnerabilities, `HIGH,CRITICAL`, unfixed ignored) right after they are built; a
 finding fails the build through `exit-code: 1`, and the SARIF evidence is uploaded as the
 `trivy-image-scan-<run_attempt>` artifact. To clear a finding, bump the offending base image
 digest (or the dependency that pulls it) in the Dockerfile and re-run; routine image bumps are
-not done on a schedule, the same security-only policy as Dependabot above.
+not done on a schedule, the same security-only policy as Dependabot above. The same scan also
+runs in `trivy-weekly.yml` every Monday at 03:00 UTC (and on demand) against images rebuilt from
+`develop`, so an advisory disclosed against unchanged software turns that run red without
+opening a PR or an issue.
 
 ## How to handle an alert
 

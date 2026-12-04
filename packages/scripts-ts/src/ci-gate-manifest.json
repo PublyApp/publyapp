@@ -1460,6 +1460,61 @@
 			"hash": "4b83f088f26cbf0b",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Checkout": {
+			"hash": "11ee605b2ca0dfd4",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Setup Docker Buildx": {
+			"hash": "0c3cb7cf41c4d15f",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Docker Buildx\" uses docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Setup GitHub Actions runtime": {
+			"hash": "9f45d38e012780e4",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup GitHub Actions runtime\" uses crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Login to GHCR": {
+			"hash": "b17b4feb0e96aae6",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Login to GHCR\" uses docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6; exact hosted fields: {\"if\":null,\"with\":{\"registry\":\"ghcr.io\",\"username\":\"${{ github.actor }}\",\"password\":\"${{ github.token }}\"},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Resolve image tag": {
+			"hash": "a25c4c5d8c33f5d9",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Resolve image tag\"; normalized workflow command(s): [\"echo \\\"tag=tree-$(git rev-parse HEAD^{tree})\\\" >> \\\"$GITHUB_OUTPUT\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"trivy-weekly.yml::scan::Resolve image root": {
+			"hash": "508ca383e94e495d",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Resolve image root\"; normalized workflow command(s): [\"echo \\\"root=ghcr.io/$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/publyapp-e2e\\\" >> \\\"$GITHUB_OUTPUT\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"trivy-weekly.yml::scan::Build the e2e images": {
+			"hash": "42f2cf05474b4da8",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Build the e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-images.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"trivy-weekly.yml::scan::Scan api image with Trivy": {
+			"hash": "af18ac9c1771f94c",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan api image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always()\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-api.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Scan migrate image with Trivy": {
+			"hash": "d045b9f885050ff2",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan migrate image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always()\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-migrate.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Scan front image with Trivy": {
+			"hash": "fbd2e0368569f7bb",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Scan front image with Trivy\" uses aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25; exact hosted fields: {\"if\":\"always()\",\"with\":{\"image-ref\":\"${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}\",\"format\":\"sarif\",\"output\":\"trivy-front.sarif\",\"severity\":\"HIGH,CRITICAL\",\"ignore-unfixed\":true,\"exit-code\":\"1\",\"vuln-type\":\"os,library\",\"limit-severities-for-sarif\":true,\"hide-progress\":true},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Upload Trivy image scan reports": {
+			"hash": "c8d55a565b245a43",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Upload Trivy image scan reports\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"trivy-weekly-image-scan-${{ github.run_attempt }}\",\"path\":\"trivy-*.sarif\",\"retention-days\":7,\"if-no-files-found\":\"error\"},\"env\":null}."
 		}
 	}
 }

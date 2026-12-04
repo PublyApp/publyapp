@@ -1,0 +1,105 @@
+name: weekly image scan
+
+# New vulnerabilities are disclosed against software that did not change, so
+# the per-PR scan in ci.yml is not enough (owner decision, 04/12/2026). This
+# workflow rebuilds develop's images and scans them on a schedule: a fixable
+# HIGH/CRITICAL finding fails the run. It opens no PR and no issue.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Scan develop images with Trivy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Docker Buildx
+        id: setup-buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup GitHub Actions runtime
+        id: setup-runtime
+        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - name: Login to GHCR
+        id: login
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Resolve image tag
+        id: image-tag
+        run: echo "tag=tree-$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+      - name: Resolve image root
+        id: image-root
+        run: echo "root=ghcr.io/$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/publyapp-e2e" >> "$GITHUB_OUTPUT"
+      # Same script as ci.yml::e2e-build: the build definition lives in the
+      # compose file, never in a second YAML copy.
+      - name: Build the e2e images
+        id: images
+        continue-on-error: true
+        env:
+          COMPOSE_BAKE: 'true'
+          E2E_IMAGE_NS: ${{ steps.image-root.outputs.root }}
+          E2E_IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+        run: node packages/scripts-ts/src/ci-e2e-images.ts
+      - name: Scan api image with Trivy
+        id: trivy-api
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-api:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-api.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Scan migrate image with Trivy
+        id: trivy-migrate
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-migrate:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-migrate.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Scan front image with Trivy
+        id: trivy-front
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image-root.outputs.root }}-front:${{ steps.image-tag.outputs.tag }}
+          format: sarif
+          output: trivy-front.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library
+          limit-severities-for-sarif: true
+          hide-progress: true
+      - name: Upload Trivy image scan reports
+        id: trivy-report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-weekly-image-scan-${{ github.run_attempt }}
+          path: trivy-*.sarif
+          retention-days: 7
+          if-no-files-found: error
