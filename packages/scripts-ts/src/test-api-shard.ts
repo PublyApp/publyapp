@@ -1,9 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { resolveApiModules } from './api-test-selection.ts';
+import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 // Runs one CI shard of the API integration suite (#1947) and proves it executed
@@ -173,6 +173,6 @@ const run = async () => {
 	process.exit(code);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

@@ -19,6 +19,8 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
+import { toPosixPath } from './path-utils.ts';
+
 export type GitIgnoreChecker = (absolutePaths: string[]) => Set<string>;
 
 const isInsideWorkTree = (repositoryRoot: string): boolean => {
@@ -43,7 +45,7 @@ export const createGitIgnoreChecker = (
 		}
 
 		const relativePaths = absolutePaths.map((absolutePath) =>
-			path.relative(repositoryRoot, absolutePath).split(path.sep).join('/'),
+			toPosixPath(path.relative(repositoryRoot, absolutePath)),
 		);
 		const result = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
 			cwd: repositoryRoot,

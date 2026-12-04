@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Runs the API shard-partition proof on ONE shard of the matrix, never on the
 // other three.
@@ -29,6 +30,6 @@ const run = () => {
 	process.exit(result.status ?? 1);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

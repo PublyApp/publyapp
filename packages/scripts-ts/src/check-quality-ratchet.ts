@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
+import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 export const ZONES = [
@@ -977,9 +978,6 @@ const main = (): number => {
 	return errors.length === 0 ? 0 : 1;
 };
 
-if (
-	process.argv[1] &&
-	import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (isDirectRun(import.meta.url)) {
 	process.exit(main());
 }

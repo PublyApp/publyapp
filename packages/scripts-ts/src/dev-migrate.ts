@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 export const ERROR_FILE = path.join('.artifacts', 'dev-migrate-error.txt');
 
@@ -63,9 +64,6 @@ const main = () => {
 	process.exit(1);
 };
 
-if (
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isDirectRun(import.meta.url)) {
 	main();
 }

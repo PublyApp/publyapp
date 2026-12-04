@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createGitIgnoreChecker } from './git-check-ignore.ts';
 import { isDirectRun } from './is-direct-run.ts';
-import { compareStrings } from './path-utils.ts';
+import { compareStrings, toPosixPath } from './path-utils.ts';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryDirectory = path.resolve(scriptDirectory, '../../..');
@@ -193,14 +193,13 @@ const formatFiles = (rootDirectory, files) => {
 
 	return files.map(
 		// @ts-expect-error rung-0: add proper type in later rung
-		(file) =>
-			`  ${path.relative(rootDirectory, file).split(path.sep).join('/')}`,
+		(file) => `  ${toPosixPath(path.relative(rootDirectory, file))}`,
 	);
 };
 
 // @ts-expect-error rung-0: add proper type in later rung
 export const normalizeRelativePath = (relativePath) =>
-	relativePath.split('\\').join('/').split(path.sep).join('/');
+	toPosixPath(relativePath.split('\\').join('/'));
 
 // @ts-expect-error rung-0: add proper type in later rung
 const classifyFiles = (rootDirectory, files, projectRules) => {

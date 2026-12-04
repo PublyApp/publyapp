@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { compareStrings } from './path-utils.ts';
+import { compareStrings, toPosixPath } from './path-utils.ts';
 
 // Shared scan core of the two GitHub-Actions supply-chain guards:
 //   - check-actions-pinned.ts  every `uses:` must carry an immutable ref,
@@ -101,7 +101,7 @@ const listYamlFiles = async (
 				continue;
 			}
 
-			files.push(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+			files.push(toPosixPath(path.relative(rootDir, fullPath)));
 		}
 	};
 

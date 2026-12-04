@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
+import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
 
 // Time-balanced Playwright shards planned ONCE per queue entry.
@@ -575,7 +576,7 @@ export const runShard = () => {
 	}
 };
 
-if (process.argv[1]?.endsWith('ci-e2e-shard.ts')) {
+if (isDirectRun(import.meta.url)) {
 	const command = process.argv[2];
 	if (command === 'plan') {
 		plan();

@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Resolves the commit the React Doctor diff is taken against, per event, and
 // proves it resolves before the step spends time running the doctor.
@@ -70,6 +71,6 @@ const run = () => {
 	appendFileSync(githubOutput, `base=${base}\n`);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

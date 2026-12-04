@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
 
+import { isDirectRun } from './is-direct-run.ts';
 import { compareStrings } from './path-utils.ts';
 import { repoRoot } from './repo-root.ts';
 
@@ -624,6 +624,6 @@ const run = () => {
 	);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

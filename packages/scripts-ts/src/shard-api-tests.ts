@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
+import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 // Splits the API integration suite into shards for the central CI `api` lane
@@ -192,7 +192,7 @@ export const planShard = (
 	return { classes, tests, filter };
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	const shard = Number(process.argv[2]);
 	const total = Number(process.argv[3]);
 	const modulesArg = process.argv[4];

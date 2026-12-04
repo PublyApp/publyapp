@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 const killGraceMs = 2_000;
 const taskkillOptions = { stdio: 'ignore' as const, windowsHide: true };
@@ -160,9 +160,6 @@ const main = async (): Promise<void> => {
 	process.exitCode = result.status === 'clean' ? 0 : auditExitCode;
 };
 
-if (
-	process.argv[1] !== undefined &&
-	import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (isDirectRun(import.meta.url)) {
 	void main();
 }

@@ -10,6 +10,8 @@ import {
 	parseUsesLine,
 	workflowsDir,
 } from './actions-scan-shared.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { toPosixPath } from './path-utils.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -422,7 +424,7 @@ const resolveLocalActionTarget = async (
 		};
 	}
 
-	const relBase = rel.split(path.sep).join('/');
+	const relBase = toPosixPath(rel);
 
 	for (const manifest of ['action.yml', 'action.yaml']) {
 		const candidate = `${relBase}/${manifest}`;
@@ -616,7 +618,7 @@ export const findPinMismatches = async ({
 };
 
 // --- CLI entry point ---
-if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	// Network-dependent guard: the LOCAL just recipe may skip it explicitly
 	// (--offline, e.g. air-gapped work). CI never passes --offline.
 	if (process.argv.includes('--offline')) {

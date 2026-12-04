@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Runs the changed-path classifier from the PR's BASE commit, and fails closed
 // to every lane when that base copy is missing or speaks an ABI this run does
@@ -61,6 +62,6 @@ const run = () => {
 	writeFailClosedOutputs();
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

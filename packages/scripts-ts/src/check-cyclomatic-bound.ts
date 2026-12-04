@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
 
+import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 // Cyclomatic complexity bound guard.
@@ -16,11 +16,6 @@ import { repoRoot } from './repo-root.ts';
 //
 // CRITICAL: This guard must be executed by CI — a guard that CI doesn't run
 // provides no protection against "cliquet drift".
-
-/**
- * The repository root, resolved relative to this file's location.
- * Used to default the .oxlintrc.json and cyclomatic-bound-ref.json paths.
- */
 
 // @ts-expect-error rung-0: add proper type in later rung
 const readJsonFile = (filePath) => {
@@ -209,6 +204,6 @@ const main = () => {
 	process.exit(0);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
 	main();
 }

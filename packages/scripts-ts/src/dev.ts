@@ -17,7 +17,8 @@ import { connect } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 const PORTS = [5454, 5000, 5050];
 const ENV_FILE = '.env.development';
@@ -528,9 +529,6 @@ const main = async () => {
 	}
 };
 
-if (
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isDirectRun(import.meta.url)) {
 	await main();
 }
