@@ -133,7 +133,11 @@ const main = (run: Run): void => {
 		);
 	}
 
-	process.exit(scanImage({ service, imageRef, workspace: repoRoot() }, run));
+	// exitCode, not exit(): exit() can cut the table still flushing to the pipe.
+	process.exitCode = scanImage(
+		{ service, imageRef, workspace: repoRoot() },
+		run,
+	);
 };
 
 if (isDirectRun(import.meta.url)) {
