@@ -1,7 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
+using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 
@@ -14,5 +22,37 @@ public sealed class TenantUserCompanyIdsForStaffBodyValidator
 	: BulkGuidIdsValidator<TenantUserCompanyIdsForStaffBody> {
 	public TenantUserCompanyIdsForStaffBodyValidator()
 		: base(x => x.TenantIds, "tenantIds", "tenantId") {
+	}
+}
+
+/// <summary>
+/// Removes one or more company memberships from a tenant user as a staff admin.
+/// </summary>
+public sealed class BulkRemoveTenantUserCompaniesForStaff {
+	public static Task<Results<
+		Ok<TenantUserCompanyBulkActionResult>,
+		AppBadRequestHttpResult,
+		AppNotFoundHttpResult
+	>> Handle(
+		[FromRoute] string userId,
+		[FromBody] TenantUserCompanyIdsForStaffBody body,
+		[FromServices] ITenantUserCompanyMembershipService tenantUserCompanyMembershipService,
+		[FromServices] ITenantUserCompanyQueryService companyQueryService,
+		[FromServices] IAuditLogService auditLogService,
+		[FromServices] IRequestAuthContext authContext,
+		CancellationToken cancellationToken = default
+	) {
+		return TenantUserCompanyShared.RunAsync(
+			userId,
+			body,
+			AuditActions.TenantUserCompaniesBulkRemoved,
+			(id, ids, token) =>
+				tenantUserCompanyMembershipService
+					.BulkRemoveTenantUserCompaniesForStaffAsync(new(id, ids), token),
+			companyQueryService,
+			auditLogService,
+			authContext,
+			cancellationToken
+		);
 	}
 }

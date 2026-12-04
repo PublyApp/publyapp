@@ -86,7 +86,7 @@ public static class UserEndpointsForStaff {
 
 		group.MapPost(
 				Routes.Users.ForStaff.BulkSuspend,
-				StaffUserBulkActionHandler.HandleSuspend
+				BulkSuspendStaffUsers.Handle
 			)
 			.WithName("BulkSuspendStaffUsers")
 			.RequireRateLimiting(
@@ -98,7 +98,7 @@ public static class UserEndpointsForStaff {
 
 		group.MapPost(
 				Routes.Users.ForStaff.BulkReactivate,
-				StaffUserBulkActionHandler.HandleReactivate
+				BulkReactivateStaffUsers.Handle
 			)
 			.WithName("BulkReactivateStaffUsers")
 			.RequireRateLimiting(

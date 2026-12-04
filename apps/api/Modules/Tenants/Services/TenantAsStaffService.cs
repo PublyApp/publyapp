@@ -76,13 +76,14 @@ public abstract record ReactivateTenantResult {
 	public sealed record NotSuspended : ReactivateTenantResult;
 }
 
-// Result type shared by the three bulk lifecycle actions.
+// Result type shared by the three bulk lifecycle actions; service-facing only,
+// the HTTP wire contract is the handler-layer BulkTenantActionResult.
 public sealed record BulkTenantActionFailedItem(Guid TenantId, string Error);
 public record BulkTenantActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkTenantActionFailedItem> FailedItems,
-	[property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<Guid> SucceededIds
+	IReadOnlyList<Guid> SucceededIds
 );
 
 // Result types for update/delete operations
