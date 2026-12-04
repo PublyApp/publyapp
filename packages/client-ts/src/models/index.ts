@@ -374,16 +374,6 @@ export interface BulkCreateTenantInvitationsForTenantAsStaffCreated extends Addi
      */
     succeededCount?: number | null;
 }
-export interface BulkDeleteFailedItem extends AdditionalDataHolder, Parsable {
-    /**
-     * The error property
-     */
-    errorEscaped?: string | null;
-    /**
-     * The tenantId property
-     */
-    tenantId?: Guid | null;
-}
 export interface BulkDeleteStaffRolesBody extends AdditionalDataHolder, Parsable {
     /**
      * The roleIds property
@@ -408,30 +398,6 @@ export interface BulkDeleteTenantsAsStaffBody extends AdditionalDataHolder, Pars
      */
     tenantIds?: UntypedNode | null;
 }
-export interface BulkDeleteTenantsResult extends AdditionalDataHolder, Parsable {
-    /**
-     * The failedCount property
-     */
-    failedCount?: number | null;
-    /**
-     * The failedItems property
-     */
-    failedItems?: BulkDeleteFailedItem[] | null;
-    /**
-     * The succeededCount property
-     */
-    succeededCount?: number | null;
-}
-export interface BulkReactivateFailedItem extends AdditionalDataHolder, Parsable {
-    /**
-     * The error property
-     */
-    errorEscaped?: string | null;
-    /**
-     * The tenantId property
-     */
-    tenantId?: Guid | null;
-}
 export interface BulkReactivateStaffUsersBody extends AdditionalDataHolder, Parsable {
     /**
      * The userIds property
@@ -443,20 +409,6 @@ export interface BulkReactivateTenantsAsStaffBody extends AdditionalDataHolder, 
      * The tenantIds property
      */
     tenantIds?: UntypedNode | null;
-}
-export interface BulkReactivateTenantsResult extends AdditionalDataHolder, Parsable {
-    /**
-     * The failedCount property
-     */
-    failedCount?: number | null;
-    /**
-     * The failedItems property
-     */
-    failedItems?: BulkReactivateFailedItem[] | null;
-    /**
-     * The succeededCount property
-     */
-    succeededCount?: number | null;
 }
 export interface BulkRemoveTenantUsersBody extends AdditionalDataHolder, Parsable {
     /**
@@ -620,16 +572,6 @@ export interface BulkStaffUserFailedItem extends AdditionalDataHolder, Parsable 
      */
     userId?: Guid | null;
 }
-export interface BulkSuspendFailedItem extends AdditionalDataHolder, Parsable {
-    /**
-     * The error property
-     */
-    errorEscaped?: string | null;
-    /**
-     * The tenantId property
-     */
-    tenantId?: Guid | null;
-}
 export interface BulkSuspendStaffUsersBody extends AdditionalDataHolder, Parsable {
     /**
      * The userIds property
@@ -646,7 +588,17 @@ export interface BulkSuspendTenantsAsStaffBody extends AdditionalDataHolder, Par
      */
     tenantIds?: UntypedNode | null;
 }
-export interface BulkSuspendTenantsResult extends AdditionalDataHolder, Parsable {
+export interface BulkTenantActionFailedItem extends AdditionalDataHolder, Parsable {
+    /**
+     * The error property
+     */
+    errorEscaped?: string | null;
+    /**
+     * The tenantId property
+     */
+    tenantId?: Guid | null;
+}
+export interface BulkTenantActionResult extends AdditionalDataHolder, Parsable {
     /**
      * The failedCount property
      */
@@ -654,7 +606,7 @@ export interface BulkSuspendTenantsResult extends AdditionalDataHolder, Parsable
     /**
      * The failedItems property
      */
-    failedItems?: BulkSuspendFailedItem[] | null;
+    failedItems?: BulkTenantActionFailedItem[] | null;
     /**
      * The succeededCount property
      */
@@ -916,15 +868,6 @@ export function createBulkCreateTenantInvitationsForTenantAsStaffCreatedFromDisc
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkDeleteFailedItem}
- */
-// @ts-ignore
-export function createBulkDeleteFailedItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkDeleteFailedItem;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {BulkDeleteStaffRolesBody}
  */
 // @ts-ignore
@@ -961,24 +904,6 @@ export function createBulkDeleteTenantsAsStaffBodyFromDiscriminatorValue(parseNo
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkDeleteTenantsResult}
- */
-// @ts-ignore
-export function createBulkDeleteTenantsResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkDeleteTenantsResult;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkReactivateFailedItem}
- */
-// @ts-ignore
-export function createBulkReactivateFailedItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkReactivateFailedItem;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {BulkReactivateStaffUsersBody}
  */
 // @ts-ignore
@@ -993,15 +918,6 @@ export function createBulkReactivateStaffUsersBodyFromDiscriminatorValue(parseNo
 // @ts-ignore
 export function createBulkReactivateTenantsAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkReactivateTenantsAsStaffBody;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkReactivateTenantsResult}
- */
-// @ts-ignore
-export function createBulkReactivateTenantsResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkReactivateTenantsResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1141,15 +1057,6 @@ export function createBulkStaffUserFailedItemFromDiscriminatorValue(parseNode: P
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkSuspendFailedItem}
- */
-// @ts-ignore
-export function createBulkSuspendFailedItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkSuspendFailedItem;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {BulkSuspendStaffUsersBody}
  */
 // @ts-ignore
@@ -1168,11 +1075,20 @@ export function createBulkSuspendTenantsAsStaffBodyFromDiscriminatorValue(parseN
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {BulkSuspendTenantsResult}
+ * @returns {BulkTenantActionFailedItem}
  */
 // @ts-ignore
-export function createBulkSuspendTenantsResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoBulkSuspendTenantsResult;
+export function createBulkTenantActionFailedItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkTenantActionFailedItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkTenantActionResult}
+ */
+// @ts-ignore
+export function createBulkTenantActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkTenantActionResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3816,18 +3732,6 @@ export function deserializeIntoBulkCreateTenantInvitationsForTenantAsStaffCreate
 }
 /**
  * The deserialization information for the current model
- * @param BulkDeleteFailedItem The instance to deserialize into.
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoBulkDeleteFailedItem(bulkDeleteFailedItem: Partial<BulkDeleteFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "error": n => { bulkDeleteFailedItem.errorEscaped = n.getStringValue(); },
-        "tenantId": n => { bulkDeleteFailedItem.tenantId = n.getGuidValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
  * @param BulkDeleteStaffRolesBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -3872,31 +3776,6 @@ export function deserializeIntoBulkDeleteTenantsAsStaffBody(bulkDeleteTenantsAsS
 }
 /**
  * The deserialization information for the current model
- * @param BulkDeleteTenantsResult The instance to deserialize into.
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoBulkDeleteTenantsResult(bulkDeleteTenantsResult: Partial<BulkDeleteTenantsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "failedCount": n => { bulkDeleteTenantsResult.failedCount = n.getNumberValue(); },
-        "failedItems": n => { bulkDeleteTenantsResult.failedItems = n.getCollectionOfObjectValues<BulkDeleteFailedItem>(createBulkDeleteFailedItemFromDiscriminatorValue); },
-        "succeededCount": n => { bulkDeleteTenantsResult.succeededCount = n.getNumberValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @param BulkReactivateFailedItem The instance to deserialize into.
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoBulkReactivateFailedItem(bulkReactivateFailedItem: Partial<BulkReactivateFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "error": n => { bulkReactivateFailedItem.errorEscaped = n.getStringValue(); },
-        "tenantId": n => { bulkReactivateFailedItem.tenantId = n.getGuidValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
  * @param BulkReactivateStaffUsersBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -3915,19 +3794,6 @@ export function deserializeIntoBulkReactivateStaffUsersBody(bulkReactivateStaffU
 export function deserializeIntoBulkReactivateTenantsAsStaffBody(bulkReactivateTenantsAsStaffBody: Partial<BulkReactivateTenantsAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "tenantIds": n => { bulkReactivateTenantsAsStaffBody.tenantIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @param BulkReactivateTenantsResult The instance to deserialize into.
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoBulkReactivateTenantsResult(bulkReactivateTenantsResult: Partial<BulkReactivateTenantsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "failedCount": n => { bulkReactivateTenantsResult.failedCount = n.getNumberValue(); },
-        "failedItems": n => { bulkReactivateTenantsResult.failedItems = n.getCollectionOfObjectValues<BulkReactivateFailedItem>(createBulkReactivateFailedItemFromDiscriminatorValue); },
-        "succeededCount": n => { bulkReactivateTenantsResult.succeededCount = n.getNumberValue(); },
     }
 }
 /**
@@ -4115,18 +3981,6 @@ export function deserializeIntoBulkStaffUserFailedItem(bulkStaffUserFailedItem: 
 }
 /**
  * The deserialization information for the current model
- * @param BulkSuspendFailedItem The instance to deserialize into.
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoBulkSuspendFailedItem(bulkSuspendFailedItem: Partial<BulkSuspendFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "error": n => { bulkSuspendFailedItem.errorEscaped = n.getStringValue(); },
-        "tenantId": n => { bulkSuspendFailedItem.tenantId = n.getGuidValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
  * @param BulkSuspendStaffUsersBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -4150,15 +4004,27 @@ export function deserializeIntoBulkSuspendTenantsAsStaffBody(bulkSuspendTenantsA
 }
 /**
  * The deserialization information for the current model
- * @param BulkSuspendTenantsResult The instance to deserialize into.
+ * @param BulkTenantActionFailedItem The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
-export function deserializeIntoBulkSuspendTenantsResult(bulkSuspendTenantsResult: Partial<BulkSuspendTenantsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+export function deserializeIntoBulkTenantActionFailedItem(bulkTenantActionFailedItem: Partial<BulkTenantActionFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
-        "failedCount": n => { bulkSuspendTenantsResult.failedCount = n.getNumberValue(); },
-        "failedItems": n => { bulkSuspendTenantsResult.failedItems = n.getCollectionOfObjectValues<BulkSuspendFailedItem>(createBulkSuspendFailedItemFromDiscriminatorValue); },
-        "succeededCount": n => { bulkSuspendTenantsResult.succeededCount = n.getNumberValue(); },
+        "error": n => { bulkTenantActionFailedItem.errorEscaped = n.getStringValue(); },
+        "tenantId": n => { bulkTenantActionFailedItem.tenantId = n.getGuidValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param BulkTenantActionResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkTenantActionResult(bulkTenantActionResult: Partial<BulkTenantActionResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "failedCount": n => { bulkTenantActionResult.failedCount = n.getNumberValue(); },
+        "failedItems": n => { bulkTenantActionResult.failedItems = n.getCollectionOfObjectValues<BulkTenantActionFailedItem>(createBulkTenantActionFailedItemFromDiscriminatorValue); },
+        "succeededCount": n => { bulkTenantActionResult.succeededCount = n.getNumberValue(); },
     }
 }
 /**
@@ -9429,19 +9295,6 @@ export function serializeBulkCreateTenantInvitationsForTenantAsStaffCreated(writ
 }
 /**
  * Serializes information the current object
- * @param BulkDeleteFailedItem The instance to serialize from.
- * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeBulkDeleteFailedItem(writer: SerializationWriter, bulkDeleteFailedItem: Partial<BulkDeleteFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkDeleteFailedItem || isSerializingDerivedType) { return; }
-    writer.writeStringValue("error", bulkDeleteFailedItem.errorEscaped);
-    writer.writeGuidValue("tenantId", bulkDeleteFailedItem.tenantId);
-    writer.writeAdditionalData(bulkDeleteFailedItem.additionalData);
-}
-/**
- * Serializes information the current object
  * @param BulkDeleteStaffRolesBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -9490,33 +9343,6 @@ export function serializeBulkDeleteTenantsAsStaffBody(writer: SerializationWrite
 }
 /**
  * Serializes information the current object
- * @param BulkDeleteTenantsResult The instance to serialize from.
- * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeBulkDeleteTenantsResult(writer: SerializationWriter, bulkDeleteTenantsResult: Partial<BulkDeleteTenantsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkDeleteTenantsResult || isSerializingDerivedType) { return; }
-    writer.writeNumberValue("failedCount", bulkDeleteTenantsResult.failedCount);
-    writer.writeCollectionOfObjectValues<BulkDeleteFailedItem>("failedItems", bulkDeleteTenantsResult.failedItems, serializeBulkDeleteFailedItem);
-    writer.writeNumberValue("succeededCount", bulkDeleteTenantsResult.succeededCount);
-    writer.writeAdditionalData(bulkDeleteTenantsResult.additionalData);
-}
-/**
- * Serializes information the current object
- * @param BulkReactivateFailedItem The instance to serialize from.
- * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeBulkReactivateFailedItem(writer: SerializationWriter, bulkReactivateFailedItem: Partial<BulkReactivateFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkReactivateFailedItem || isSerializingDerivedType) { return; }
-    writer.writeStringValue("error", bulkReactivateFailedItem.errorEscaped);
-    writer.writeGuidValue("tenantId", bulkReactivateFailedItem.tenantId);
-    writer.writeAdditionalData(bulkReactivateFailedItem.additionalData);
-}
-/**
- * Serializes information the current object
  * @param BulkReactivateStaffUsersBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -9538,20 +9364,6 @@ export function serializeBulkReactivateTenantsAsStaffBody(writer: SerializationW
     if (!bulkReactivateTenantsAsStaffBody || isSerializingDerivedType) { return; }
     writer.writeObjectValue("tenantIds", bulkReactivateTenantsAsStaffBody.tenantIds);
     writer.writeAdditionalData(bulkReactivateTenantsAsStaffBody.additionalData);
-}
-/**
- * Serializes information the current object
- * @param BulkReactivateTenantsResult The instance to serialize from.
- * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeBulkReactivateTenantsResult(writer: SerializationWriter, bulkReactivateTenantsResult: Partial<BulkReactivateTenantsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkReactivateTenantsResult || isSerializingDerivedType) { return; }
-    writer.writeNumberValue("failedCount", bulkReactivateTenantsResult.failedCount);
-    writer.writeCollectionOfObjectValues<BulkReactivateFailedItem>("failedItems", bulkReactivateTenantsResult.failedItems, serializeBulkReactivateFailedItem);
-    writer.writeNumberValue("succeededCount", bulkReactivateTenantsResult.succeededCount);
-    writer.writeAdditionalData(bulkReactivateTenantsResult.additionalData);
 }
 /**
  * Serializes information the current object
@@ -9753,19 +9565,6 @@ export function serializeBulkStaffUserFailedItem(writer: SerializationWriter, bu
 }
 /**
  * Serializes information the current object
- * @param BulkSuspendFailedItem The instance to serialize from.
- * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeBulkSuspendFailedItem(writer: SerializationWriter, bulkSuspendFailedItem: Partial<BulkSuspendFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkSuspendFailedItem || isSerializingDerivedType) { return; }
-    writer.writeStringValue("error", bulkSuspendFailedItem.errorEscaped);
-    writer.writeGuidValue("tenantId", bulkSuspendFailedItem.tenantId);
-    writer.writeAdditionalData(bulkSuspendFailedItem.additionalData);
-}
-/**
- * Serializes information the current object
  * @param BulkSuspendStaffUsersBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -9791,17 +9590,30 @@ export function serializeBulkSuspendTenantsAsStaffBody(writer: SerializationWrit
 }
 /**
  * Serializes information the current object
- * @param BulkSuspendTenantsResult The instance to serialize from.
+ * @param BulkTenantActionFailedItem The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
-export function serializeBulkSuspendTenantsResult(writer: SerializationWriter, bulkSuspendTenantsResult: Partial<BulkSuspendTenantsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
-    if (!bulkSuspendTenantsResult || isSerializingDerivedType) { return; }
-    writer.writeNumberValue("failedCount", bulkSuspendTenantsResult.failedCount);
-    writer.writeCollectionOfObjectValues<BulkSuspendFailedItem>("failedItems", bulkSuspendTenantsResult.failedItems, serializeBulkSuspendFailedItem);
-    writer.writeNumberValue("succeededCount", bulkSuspendTenantsResult.succeededCount);
-    writer.writeAdditionalData(bulkSuspendTenantsResult.additionalData);
+export function serializeBulkTenantActionFailedItem(writer: SerializationWriter, bulkTenantActionFailedItem: Partial<BulkTenantActionFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkTenantActionFailedItem || isSerializingDerivedType) { return; }
+    writer.writeStringValue("error", bulkTenantActionFailedItem.errorEscaped);
+    writer.writeGuidValue("tenantId", bulkTenantActionFailedItem.tenantId);
+    writer.writeAdditionalData(bulkTenantActionFailedItem.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param BulkTenantActionResult The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkTenantActionResult(writer: SerializationWriter, bulkTenantActionResult: Partial<BulkTenantActionResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkTenantActionResult || isSerializingDerivedType) { return; }
+    writer.writeNumberValue("failedCount", bulkTenantActionResult.failedCount);
+    writer.writeCollectionOfObjectValues<BulkTenantActionFailedItem>("failedItems", bulkTenantActionResult.failedItems, serializeBulkTenantActionFailedItem);
+    writer.writeNumberValue("succeededCount", bulkTenantActionResult.succeededCount);
+    writer.writeAdditionalData(bulkTenantActionResult.additionalData);
 }
 /**
  * Serializes information the current object

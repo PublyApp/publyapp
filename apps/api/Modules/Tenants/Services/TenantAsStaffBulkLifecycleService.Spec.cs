@@ -221,6 +221,53 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		(await this._GetTenantAsync(raceTenantId)).IsDeleted.Should().BeFalse();
 	}
 
+	[Fact]
+	public async Task ItShouldReturnEmptyResultsForAllBulkActionsWithoutTenantIds() {
+		var setup = await this._CreateServiceAsync();
+		await using var serviceDbContext = setup.DbContext;
+
+		var suspendResult = await setup.Service.BulkSuspendAsync([]);
+		var reactivateResult = await setup.Service.BulkReactivateAsync([]);
+		var deleteResult = await setup.Service.BulkDeleteAsync([]);
+
+		suspendResult.SucceededCount.Should().Be(0);
+		suspendResult.FailedCount.Should().Be(0);
+		suspendResult.FailedItems.Should().BeEmpty();
+		suspendResult.SucceededIds.Should().BeEmpty();
+		reactivateResult.SucceededCount.Should().Be(0);
+		reactivateResult.FailedCount.Should().Be(0);
+		reactivateResult.FailedItems.Should().BeEmpty();
+		reactivateResult.SucceededIds.Should().BeEmpty();
+		deleteResult.SucceededCount.Should().Be(0);
+		deleteResult.FailedCount.Should().Be(0);
+		deleteResult.FailedItems.Should().BeEmpty();
+		deleteResult.SucceededIds.Should().BeEmpty();
+		setup.Interceptor.TenantSelectCount.Should().Be(0);
+		setup.Interceptor.TenantUpdateCount.Should().Be(0);
+	}
+
+	[Fact]
+	public async Task ItShouldReportPendingTenantAsNotActiveForBulkSuspend() {
+		var pendingTenantId = await this._SeedTenantAsync(TenantStatus.Pending);
+		var setup = await this._CreateServiceAsync();
+
+		await using var serviceDbContext = setup.DbContext;
+		var result = await setup.Service.BulkSuspendAsync([pendingTenantId]);
+
+		result.SucceededCount.Should().Be(0);
+		result.FailedCount.Should().Be(1);
+		result.FailedItems.Should().ContainSingle(item =>
+			item.TenantId == pendingTenantId
+			&& item.Error == "Tenant is not active"
+		);
+		result.SucceededIds.Should().BeEmpty();
+		setup.Interceptor.TenantSelectCount.Should().Be(1);
+		setup.Interceptor.TenantUpdateCount.Should().Be(0);
+
+		(await this._GetTenantAsync(pendingTenantId)).Status
+			.Should().Be(TenantStatus.Pending);
+	}
+
 	private async Task<Guid> _SeedTenantAsync(TenantStatus status) {
 		await using var db = this._Fixture.OpenDb();
 		var tenant = new Tenant {

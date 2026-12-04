@@ -76,24 +76,13 @@ public abstract record ReactivateTenantResult {
 	public sealed record NotSuspended : ReactivateTenantResult;
 }
 
-// Result types for bulk operations
-public record BulkSuspendResult(
+// Result type shared by the three bulk lifecycle actions.
+public sealed record BulkTenantActionFailedItem(Guid TenantId, string Error);
+public record BulkTenantActionResult(
 	int SucceededCount,
 	int FailedCount,
-	List<(Guid TenantId, string Error)> FailedItems,
-	IReadOnlyList<Guid> SucceededIds
-);
-public record BulkReactivateResult(
-	int SucceededCount,
-	int FailedCount,
-	List<(Guid TenantId, string Error)> FailedItems,
-	IReadOnlyList<Guid> SucceededIds
-);
-public record BulkDeleteResult(
-	int SucceededCount,
-	int FailedCount,
-	List<(Guid TenantId, string Error)> FailedItems,
-	IReadOnlyList<Guid> SucceededIds
+	List<BulkTenantActionFailedItem> FailedItems,
+	[property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<Guid> SucceededIds
 );
 
 // Result types for update/delete operations
@@ -272,17 +261,17 @@ public interface ITenantAsStaffService {
 	);
 
 	// Bulk operations
-	Task<BulkSuspendResult> BulkSuspendAsync(
+	Task<BulkTenantActionResult> BulkSuspendAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	);
 
-	Task<BulkReactivateResult> BulkReactivateAsync(
+	Task<BulkTenantActionResult> BulkReactivateAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	);
 
-	Task<BulkDeleteResult> BulkDeleteAsync(
+	Task<BulkTenantActionResult> BulkDeleteAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	);
@@ -1263,142 +1252,97 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return new DeleteTenantResult.Success(tenant);
 	}
 
-	public async Task<BulkSuspendResult> BulkSuspendAsync(
+	public Task<BulkTenantActionResult> BulkSuspendAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		var requestedIds = tenantIds.Distinct().ToList();
-		if (requestedIds.Count == 0) {
-			return new BulkSuspendResult(0, 0, [], []);
-		}
-
-		var tenantStatuses = await this._FindBulkTenantStatusesAsync(
-			requestedIds,
-			cancellationToken
-		);
-		var failedItems = new List<(Guid TenantId, string Error)>();
-		var candidateIds = new List<Guid>();
-
-		foreach (var tenantId in requestedIds) {
-			if (!tenantStatuses.TryGetValue(tenantId, out var status)) {
-				failedItems.Add((tenantId, "Tenant not found"));
-				continue;
-			}
-
-			if (status == TenantStatus.Suspended) {
-				failedItems.Add((tenantId, "Already suspended"));
-				continue;
-			}
-
-			if (status != TenantStatus.Active) {
-				failedItems.Add((tenantId, "Tenant is not active"));
-				continue;
-			}
-
-			candidateIds.Add(tenantId);
-		}
-
-		var succeededIds = await this._BulkSuspendTenantRowsAsync(
-			candidateIds,
-			cancellationToken
-		);
-		var succeededIdSet = succeededIds.ToHashSet();
-
-		foreach (var candidateId in candidateIds) {
-			if (!succeededIdSet.Contains(candidateId)) {
-				failedItems.Add((candidateId, "Already suspended"));
-			}
-		}
-
-		return new BulkSuspendResult(
-			SucceededCount: succeededIds.Count,
-			FailedCount: failedItems.Count,
-			FailedItems: failedItems,
-			SucceededIds: succeededIds
+		return this._BulkLifecycleAsync(
+			tenantIds,
+			candidateError: TenantAsStaffService._SuspendStatusError,
+			missedError: "Already suspended",
+			updateRows: this._BulkSuspendTenantRowsAsync,
+			cancellationToken: cancellationToken
 		);
 	}
 
-	public async Task<BulkReactivateResult> BulkReactivateAsync(
+	public Task<BulkTenantActionResult> BulkReactivateAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		var requestedIds = tenantIds.Distinct().ToList();
-		if (requestedIds.Count == 0) {
-			return new BulkReactivateResult(0, 0, [], []);
-		}
-
-		var tenantStatuses = await this._FindBulkTenantStatusesAsync(
-			requestedIds,
-			cancellationToken
-		);
-		var failedItems = new List<(Guid TenantId, string Error)>();
-		var candidateIds = new List<Guid>();
-
-		foreach (var tenantId in requestedIds) {
-			if (!tenantStatuses.TryGetValue(tenantId, out var status)) {
-				failedItems.Add((tenantId, "Tenant not found"));
-				continue;
-			}
-
-			if (status != TenantStatus.Suspended) {
-				failedItems.Add((tenantId, "Tenant is not suspended"));
-				continue;
-			}
-
-			candidateIds.Add(tenantId);
-		}
-
-		var succeededIds = await this._BulkReactivateTenantRowsAsync(
-			candidateIds,
-			cancellationToken
-		);
-		var succeededIdSet = succeededIds.ToHashSet();
-
-		foreach (var candidateId in candidateIds) {
-			if (!succeededIdSet.Contains(candidateId)) {
-				failedItems.Add((candidateId, "Tenant is not suspended"));
-			}
-		}
-
-		return new BulkReactivateResult(
-			SucceededCount: succeededIds.Count,
-			FailedCount: failedItems.Count,
-			FailedItems: failedItems,
-			SucceededIds: succeededIds
+		return this._BulkLifecycleAsync(
+			tenantIds,
+			candidateError: TenantAsStaffService._RequireSuspendedStatus,
+			missedError: "Tenant is not suspended",
+			updateRows: this._BulkReactivateTenantRowsAsync,
+			cancellationToken: cancellationToken
 		);
 	}
 
-	public async Task<BulkDeleteResult> BulkDeleteAsync(
+	public Task<BulkTenantActionResult> BulkDeleteAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
+		return this._BulkLifecycleAsync(
+			tenantIds,
+			candidateError: TenantAsStaffService._RequireSuspendedStatus,
+			missedError: "Tenant is not suspended",
+			updateRows: this._BulkDeleteTenantRowsAsync,
+			cancellationToken: cancellationToken
+		);
+	}
+
+	private static string? _SuspendStatusError(TenantStatus status) {
+		if (status == TenantStatus.Suspended) {
+			return "Already suspended";
+		}
+
+		return status == TenantStatus.Active
+			? null
+			: "Tenant is not active";
+	}
+
+	private static string? _RequireSuspendedStatus(TenantStatus status) {
+		return status == TenantStatus.Suspended
+			? null
+			: "Tenant is not suspended";
+	}
+
+	private async Task<BulkTenantActionResult> _BulkLifecycleAsync(
+		IReadOnlyList<Guid> tenantIds,
+		Func<TenantStatus, string?> candidateError,
+		string missedError,
+		Func<IReadOnlyCollection<Guid>, CancellationToken, Task<List<Guid>>>
+			updateRows,
+		CancellationToken cancellationToken
+	) {
 		var requestedIds = tenantIds.Distinct().ToList();
 		if (requestedIds.Count == 0) {
-			return new BulkDeleteResult(0, 0, [], []);
+			return new BulkTenantActionResult(0, 0, [], []);
 		}
 
 		var tenantStatuses = await this._FindBulkTenantStatusesAsync(
 			requestedIds,
 			cancellationToken
 		);
-		var failedItems = new List<(Guid TenantId, string Error)>();
+		var failedItems = new List<BulkTenantActionFailedItem>();
 		var candidateIds = new List<Guid>();
 
 		foreach (var tenantId in requestedIds) {
 			if (!tenantStatuses.TryGetValue(tenantId, out var status)) {
-				failedItems.Add((tenantId, "Tenant not found"));
+				failedItems.Add(new(tenantId, "Tenant not found"));
 				continue;
 			}
 
-			if (status != TenantStatus.Suspended) {
-				failedItems.Add((tenantId, "Tenant is not suspended"));
+			var candidateErrorText = candidateError(status);
+			if (candidateErrorText is not null) {
+				failedItems.Add(new(tenantId, candidateErrorText));
 				continue;
 			}
 
 			candidateIds.Add(tenantId);
 		}
 
-		var succeededIds = await this._BulkDeleteTenantRowsAsync(
+		var succeededIds = await updateRows(
 			candidateIds,
 			cancellationToken
 		);
@@ -1406,11 +1350,11 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		foreach (var candidateId in candidateIds) {
 			if (!succeededIdSet.Contains(candidateId)) {
-				failedItems.Add((candidateId, "Tenant is not suspended"));
+				failedItems.Add(new(candidateId, missedError));
 			}
 		}
 
-		return new BulkDeleteResult(
+		return new BulkTenantActionResult(
 			SucceededCount: succeededIds.Count,
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems,

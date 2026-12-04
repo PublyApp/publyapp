@@ -133,7 +133,7 @@ public static class TenantEndpointsForStaff {
 
 		group.MapPost(
 			Routes.Tenants.ForStaff.BulkSuspend,
-			BulkSuspendTenantsAsStaff.Handle
+			TenantBulkActionHandler.HandleSuspend
 		)
 			.WithName("BulkSuspendTenants")
 			.RequireRateLimiting(
@@ -145,7 +145,7 @@ public static class TenantEndpointsForStaff {
 
 		group.MapPost(
 			Routes.Tenants.ForStaff.BulkReactivate,
-			BulkReactivateTenantsAsStaff.Handle
+			TenantBulkActionHandler.HandleReactivate
 		)
 			.WithName("BulkReactivateTenants")
 			.RequireRateLimiting(
@@ -157,7 +157,7 @@ public static class TenantEndpointsForStaff {
 
 		group.MapPost(
 			Routes.Tenants.ForStaff.BulkDelete,
-			BulkDeleteTenantsAsStaff.Handle
+			TenantBulkActionHandler.HandleDelete
 		)
 			.WithName("BulkDeleteTenants")
 			.RequireRateLimiting(

@@ -9608,7 +9608,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkSuspendTenantsResult"
+                  "$ref": "#/components/schemas/BulkTenantActionResult"
                 }
               }
             }
@@ -9699,7 +9699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkReactivateTenantsResult"
+                  "$ref": "#/components/schemas/BulkTenantActionResult"
                 }
               }
             }
@@ -9790,7 +9790,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkDeleteTenantsResult"
+                  "$ref": "#/components/schemas/BulkTenantActionResult"
                 }
               }
             }
@@ -17725,22 +17725,6 @@
           }
         }
       },
-      "BulkDeleteFailedItem": {
-        "required": [
-          "tenantId",
-          "error"
-        ],
-        "type": "object",
-        "properties": {
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "error": {
-            "type": "string"
-          }
-        }
-      },
       "BulkDeleteStaffRolesBody": {
         "required": [
           "roleIds"
@@ -17782,48 +17766,6 @@
           }
         }
       },
-      "BulkDeleteTenantsResult": {
-        "required": [
-          "succeededCount",
-          "failedCount",
-          "failedItems"
-        ],
-        "type": "object",
-        "properties": {
-          "succeededCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": "integer",
-            "format": "int32"
-          },
-          "failedCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": "integer",
-            "format": "int32"
-          },
-          "failedItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BulkDeleteFailedItem"
-            }
-          }
-        }
-      },
-      "BulkReactivateFailedItem": {
-        "required": [
-          "tenantId",
-          "error"
-        ],
-        "type": "object",
-        "properties": {
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "error": {
-            "type": "string"
-          }
-        }
-      },
       "BulkReactivateStaffUsersBody": {
         "required": [
           "userIds"
@@ -17840,32 +17782,6 @@
         "properties": {
           "tenantIds": {
             "$ref": "#/components/schemas/JsonElement"
-          }
-        }
-      },
-      "BulkReactivateTenantsResult": {
-        "required": [
-          "succeededCount",
-          "failedCount",
-          "failedItems"
-        ],
-        "type": "object",
-        "properties": {
-          "succeededCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": "integer",
-            "format": "int32"
-          },
-          "failedCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": "integer",
-            "format": "int32"
-          },
-          "failedItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BulkReactivateFailedItem"
-            }
           }
         }
       },
@@ -18156,22 +18072,6 @@
           }
         }
       },
-      "BulkSuspendFailedItem": {
-        "required": [
-          "tenantId",
-          "error"
-        ],
-        "type": "object",
-        "properties": {
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "error": {
-            "type": "string"
-          }
-        }
-      },
       "BulkSuspendStaffUsersBody": {
         "required": [
           "userIds"
@@ -18198,7 +18098,23 @@
           }
         }
       },
-      "BulkSuspendTenantsResult": {
+      "BulkTenantActionFailedItem": {
+        "required": [
+          "tenantId",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "BulkTenantActionResult": {
         "required": [
           "succeededCount",
           "failedCount",
@@ -18219,7 +18135,7 @@
           "failedItems": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BulkSuspendFailedItem"
+              "$ref": "#/components/schemas/BulkTenantActionFailedItem"
             }
           }
         }

@@ -42,8 +42,7 @@ public static class UserEndpointsForTenantUsersAsStaff {
 
 		group.MapPost(
 			Routes.Users.ForTenantUsersAsStaff.AssignCompanies,
-			AssignTenantUserCompaniesForStaff
-				.Handle
+			TenantUserCompanyBulkHandler.HandleAssign
 		)
 			.WithName("AssignTenantUserCompaniesForStaff")
 			.WithSummary("Assign companies to a tenant user")
@@ -52,8 +51,7 @@ public static class UserEndpointsForTenantUsersAsStaff {
 
 		group.MapPost(
 			Routes.Users.ForTenantUsersAsStaff.BulkRemoveCompanies,
-			BulkRemoveTenantUserCompaniesForStaff
-				.Handle
+			TenantUserCompanyBulkHandler.HandleRemove
 		)
 			.WithName("BulkRemoveTenantUserCompaniesForStaff")
 			.RequireRateLimiting(
@@ -65,8 +63,7 @@ public static class UserEndpointsForTenantUsersAsStaff {
 
 		group.MapPost(
 			Routes.Users.ForTenantUsersAsStaff.BulkSuspendCompanies,
-			BulkSuspendTenantUserCompaniesForStaff
-				.Handle
+			TenantUserCompanyBulkHandler.HandleSuspend
 		)
 			.WithName("BulkSuspendTenantUserCompaniesForStaff")
 			.RequireRateLimiting(
@@ -78,8 +75,7 @@ public static class UserEndpointsForTenantUsersAsStaff {
 
 		group.MapPost(
 			Routes.Users.ForTenantUsersAsStaff.BulkReactivateCompanies,
-			BulkReactivateTenantUserCompaniesForStaff
-				.Handle
+			TenantUserCompanyBulkHandler.HandleReactivate
 		)
 			.WithName("BulkReactivateTenantUserCompaniesForStaff")
 			.RequireRateLimiting(

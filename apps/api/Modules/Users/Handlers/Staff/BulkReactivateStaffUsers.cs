@@ -1,15 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-
-using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.AuditLogs.Services;
-using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 
@@ -22,50 +14,5 @@ public sealed class BulkReactivateStaffUsersBodyValidator
 	: BulkGuidIdsValidator<BulkReactivateStaffUsersBody> {
 	public BulkReactivateStaffUsersBodyValidator()
 		: base(x => x.UserIds, "userIds", "userId") {
-	}
-}
-
-public sealed class BulkReactivateStaffUsers {
-	public static async Task<Ok<BulkStaffUserActionResult>>
-		Handle(
-			[FromBody] BulkReactivateStaffUsersBody body,
-			[FromServices] IStaffUserLifecycleService userService,
-			[FromServices] IAuditLogService auditLogService,
-			[FromServices] IRequestAuthContext authContext,
-			[FromServices] ILogger<BulkReactivateStaffUsers> logger,
-			CancellationToken cancellationToken = default
-	) {
-		var account = authContext.GetRequiredStaffAccount();
-
-		var userIds = body.UserIds.ToGuidArray();
-		var result = await userService.BulkReactivateStaffUsersAsync(
-			userIds,
-			cancellationToken
-		);
-
-		if (logger.IsEnabled(LogLevel.Information)) {
-			logger.LogInformation(
-				"Bulk reactivate staff users completed: {Succeeded} succeeded, {Failed} failed",
-				result.SucceededCount,
-				result.FailedCount
-			);
-		}
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: AuditActions.StaffUserBulkReactivated,
-				TargetId: null,
-				Details: new {
-					RequestedCount = userIds.Distinct().Count(),
-					SucceededCount = result.SucceededCount,
-					FailedCount = result.FailedCount,
-					UserIds = userIds.Distinct().ToList()
-				}
-			),
-			cancellationToken
-		);
-
-		return TypedResults.Ok(result);
 	}
 }
