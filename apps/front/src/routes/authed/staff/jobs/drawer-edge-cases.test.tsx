@@ -7,9 +7,9 @@
  * 3. The formatFailureCause helper handles edge cases (spaces, special characters)
  * 4. The column and drawer display the same formatted value for the same cause
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -352,10 +352,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 const t = (key: string): string =>
 	key === 'common:no-cause' ? 'No cause recorded' : key;
@@ -433,14 +430,14 @@ describe('column: truncation and title attribute', () => {
 	});
 
 	test('the column cell has the truncate class', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const cell = screen.getByTestId('cell-last-error-dl-1');
 		expect(cell.className).toContain('truncate');
 	});
 
 	test('the column cell has a title attribute with the full cause', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const cell = screen.getByTestId('cell-last-error-dl-1');
 		expect(cell.getAttribute('title')).toBe(LONG_CAUSE);
@@ -458,7 +455,7 @@ describe('column: truncation and title attribute', () => {
 			error: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const cell = screen.getByTestId('cell-last-error-dl-1');
 		expect(cell.getAttribute('title')).toBeNull();
@@ -495,7 +492,7 @@ describe('drawer: uses detail query lastError when available', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
 		await user.click(actionTrigger);
@@ -526,7 +523,7 @@ describe('drawer: uses detail query lastError when available', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
 		await user.click(actionTrigger);
@@ -550,7 +547,7 @@ describe('drawer: uses detail query lastError when available', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
 		await user.click(actionTrigger);
@@ -597,7 +594,7 @@ describe('column and drawer: parity check', () => {
 
 	test('column and drawer show the same formatted value for the same cause', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Get the column value
 		const columnCell = screen.getByTestId('cell-last-error-dl-1');
@@ -637,7 +634,7 @@ describe('column and drawer: parity check', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Get the column value
 		const columnCell = screen.getByTestId('cell-last-error-dl-1');

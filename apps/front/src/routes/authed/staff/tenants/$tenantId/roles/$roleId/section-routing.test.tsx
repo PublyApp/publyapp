@@ -52,6 +52,10 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
@@ -100,15 +104,7 @@ const mocks = vi.hoisted(() => ({
 	updateRole: vi.fn().mockResolvedValue(undefined),
 }));
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: vi.fn().mockResolvedValue(undefined),
-});
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 const settledMutation = (mutateAsync: unknown) => ({
 	isPending: false,
@@ -232,13 +228,10 @@ const mountRealRoute = <TRoute,>(
  * creation; leaking one into a later test would let a stale blocker answer
  * that test's event. Every harness registers here and is destroyed on
  * teardown. */
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 /**
  * Memory history is what every navigation test below wants — but it never
@@ -319,13 +312,6 @@ const buildRouter = (
 	// `.addChildren` exists at runtime on every route but is absent from the
 	// exported `options` union; the helper is the one widening point and each
 	// call names its shape once.
-	const widenOptions = <T,>(value: unknown): T => {
-		return value as T;
-	};
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([
 			addChildrenOf(detailsRoute)([
@@ -372,7 +358,7 @@ const renderAt = async (
 	options: { history?: 'memory' | 'browser' } = {},
 ) => {
 	const harness = buildRouter(initialUrl, options);
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

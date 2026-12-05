@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import { SELECTED_TENANT_STORAGE_KEY } from '~/lib/session/selected-tenant-storage';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -203,7 +204,7 @@ import { RoutedShell } from '../__root';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './tenant';
 
-const TenantPortalRoute = Route.options.component as ComponentType;
+const TenantPortalRoute = routeComponent(Route);
 
 const resolveSingleActiveTenant = () => {
 	setQuery({

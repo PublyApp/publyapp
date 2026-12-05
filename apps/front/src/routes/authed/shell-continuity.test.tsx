@@ -4,6 +4,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 type ShellTestMatch = {
 	_notFound?: boolean;
@@ -453,7 +454,7 @@ describe('authenticated shell continuity', () => {
 	});
 
 	test('keeps the staff index redirect target while rendering continuous content', async () => {
-		const StaffIndexRedirect = StaffIndexRoute.options.component;
+		const StaffIndexRedirect = routeComponent(StaffIndexRoute);
 		if (!StaffIndexRedirect) {
 			throw new Error('Staff index route must have a component');
 		}

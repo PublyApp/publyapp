@@ -36,14 +36,14 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
  */
 import type { JSX } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+	pathEndsWith,
+	widenOptions,
+	type FakeClientCall,
+} from '~/__tests__/support/preload-harness';
 import { AppShell } from '~/components/app-shell/app-shell';
 import { Route as RoleDetailsRoute } from '~/routes/authed/staff/tenants/$tenantId/roles/$roleId';
 
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
-
-type FakeClientCall = { path: readonly string[]; args: readonly unknown[] };
 type FakeResponse = Record<string, unknown>;
 
 interface FakeApiClient {
@@ -115,11 +115,6 @@ vi.mock('react-i18next', async (importOriginal) => {
 		}),
 	};
 });
-
-const pathEndsWith = (call: FakeClientCall, ...suffix: string[]): boolean => {
-	const tail = call.path.slice(-suffix.length);
-	return suffix.every((segment, index) => tail[index] === segment);
-};
 
 const TENANT_PAYLOAD = {
 	tenantId: 't1',

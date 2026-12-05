@@ -64,15 +64,7 @@ const mocks = vi.hoisted(() => ({
 	permissionKeys: ['staff.users.read'],
 }));
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: vi.fn().mockResolvedValue(undefined),
-});
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 	const actual =
@@ -141,13 +133,10 @@ const mountRealRoute = <TRoute,>(
 /** Memory histories created here never register a window-level listener,
  * but the router holds them until GC — track and destroy explicitly so a
  * stale history cannot answer a later test's navigation. */
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildRouter = (initialUrl: string) => {
 	const rootRoute = createRootRoute({
@@ -187,7 +176,7 @@ const buildRouter = (initialUrl: string) => {
 
 const renderAt = async (initialUrl: string) => {
 	const harness = buildRouter(initialUrl);
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

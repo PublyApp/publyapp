@@ -17,9 +17,9 @@
  *    That is the artefact the bug report named ("le tiroir ne s'ouvrait
  *    jamais") and the only meaningful surface to assert.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -306,10 +306,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815 ronde 3)', () => {
 	beforeEach(() => {
@@ -380,7 +377,7 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 	});
 
 	test('the column cell shows the truncated cause with a title attribute for mouse users', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const cell = screen.getByTestId('cell-last-error-dl-1');
 		// The full cause is shown (truncated visually via CSS)
@@ -395,7 +392,7 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 		const user = userEvent.setup();
 		// The drawer is controlled by `inspected` state. When a row is inspected,
 		// the drawer opens and shows the full cause via formatFailureCause.
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The drawer is not open yet (inspected is null) — no role=dialog
 		expect(screen.queryByRole('dialog')).toBeNull();
@@ -436,7 +433,7 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The drawer is not open yet (inspected is null) — no role=dialog
 		expect(screen.queryByRole('dialog')).toBeNull();

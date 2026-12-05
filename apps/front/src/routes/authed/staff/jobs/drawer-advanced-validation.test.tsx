@@ -7,9 +7,9 @@
  * 3. The queue drawer shows all fields (status, attempts/max, etc.)
  * 4. Opening a different row updates the drawer content
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
@@ -390,15 +390,7 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 	},
 ];
 
-const renderDeadLetterPage = () => {
-	const PageComponent = DeadLetterRoute.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
-
-const renderQueuePage = () => {
-	const PageComponent = QueueRoute.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('dead-letter drawer: advanced validation', () => {
 	beforeEach(() => {
@@ -428,7 +420,7 @@ describe('dead-letter drawer: advanced validation', () => {
 
 	test('opening a different row updates drawer content', async () => {
 		const user = userEvent.setup();
-		renderDeadLetterPage();
+		renderRouteComponent(DeadLetterRoute);
 
 		// Open first row
 		const actionTrigger1 = screen.getAllByTestId('dropdown-trigger')[0];
@@ -463,7 +455,7 @@ describe('dead-letter drawer: advanced validation', () => {
 
 	test('the drawer shows a long cause that is not truncated', async () => {
 		const user = userEvent.setup();
-		renderDeadLetterPage();
+		renderRouteComponent(DeadLetterRoute);
 
 		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
 		await user.click(actionTrigger);
@@ -501,7 +493,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the status field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -521,7 +513,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the attempts/maxAttempts field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -539,7 +531,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the full cause in the Last error field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -560,7 +552,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the Next attempt field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -578,7 +570,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the Created at field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);

@@ -1,10 +1,4 @@
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
@@ -211,33 +205,27 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayMutationFeedback: mocks.displayMutationFeedback,
 }));
 
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { buildStaffRoleOptions } from '../_staff-role-options';
 import { Route } from './new';
 
 const ADMIN_ROLE_ID = '11111111-1111-1111-8111-111111111111';
 
-const buildRolesQuery = (overrides: Record<string, unknown> = {}) => ({
-	data: {
-		data: [
-			{
-				id: ADMIN_ROLE_ID,
-				name: 'Admin',
-			},
-		],
-	},
-	isPending: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	...overrides,
-});
+const buildRolesQuery = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: {
+			data: [
+				{
+					id: ADMIN_ROLE_ID,
+					name: 'Admin',
+				},
+			],
+		},
+		...overrides,
+	});
 
-const renderPage = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff invitation create route', () => {
 	beforeEach(() => {
@@ -281,7 +269,7 @@ describe('staff invitation create route', () => {
 	});
 
 	test('links back to the staff invitations list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -298,7 +286,7 @@ describe('staff invitation create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
@@ -338,7 +326,7 @@ describe('staff invitation create route', () => {
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
 		});
@@ -365,7 +353,7 @@ describe('staff invitation create route', () => {
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
 		});
@@ -387,7 +375,7 @@ describe('staff invitation create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
@@ -413,7 +401,7 @@ describe('staff invitation create route', () => {
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -438,7 +426,7 @@ describe('staff invitation create route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));

@@ -9,8 +9,8 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 type ReportSearch = { period?: string };
@@ -224,7 +224,7 @@ import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './reports';
 
-const Reports = Route.options.component as ComponentType;
+const Reports = routeComponent(Route);
 
 const withData = () => {
 	mocks.audit.data = {

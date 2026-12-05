@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 	toStaffTenantRoleDetails: vi.fn(),
 	useStaffTenantRoleMembersQuery: vi.fn(),
 	toStaffTenantRoleMemberRows: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
+	shouldLogoutForFailure: vi.fn(() => false),
 	drawerIsOpen: false,
 	drawerOnOpenChange: (_isOpen: boolean) => {},
 }));
@@ -181,17 +181,17 @@ vi.mock('./_assign-members-drawer', () => ({
 }));
 
 import {
+	renderRouteComponent,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
+import {
 	makeRoleMemberColumns,
 	parseRoleMembersSearchParams,
 	serializeRoleMembersSearchParams,
 	Route,
 } from './users';
-
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const ROLE_ID = '22222222-2222-2222-2222-222222222222';
@@ -252,14 +252,11 @@ const MEMBER_ROWS = [
 	},
 ];
 
-const buildMembersQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn(),
-	...overrides,
-});
+const buildMembersQueryResult = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
+		...overrides,
+	});
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -363,7 +360,7 @@ describe('StaffTenantRoleMembersPage', () => {
 	});
 
 	test('renders the role identity, member count, and tabs', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-role-members-page')).toBeTruthy();
 		expect(screen.getByText('Approvers')).toBeTruthy();
@@ -373,7 +370,7 @@ describe('StaffTenantRoleMembersPage', () => {
 	});
 
 	test('opens the assign-members drawer via the URL-backed ?assign=1 flag', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.drawerIsOpen).toBe(false);
 
@@ -390,7 +387,7 @@ describe('StaffTenantRoleMembersPage', () => {
 
 	test('renders the drawer open when the URL already carries ?assign=1', () => {
 		mocks.search = { assign: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.drawerIsOpen).toBe(true);
 		expect(screen.getByTestId('assign-drawer-open')).toBeTruthy();
@@ -404,7 +401,7 @@ describe('StaffTenantRoleMembersPage', () => {
 			refetch: vi.fn(),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-loading')).toBeTruthy();
 	});
@@ -412,7 +409,7 @@ describe('StaffTenantRoleMembersPage', () => {
 	test('renders the not-found view when the role payload is empty', () => {
 		mocks.toStaffTenantRoleDetails.mockReturnValue(null);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-members-not-found'),
@@ -429,13 +426,13 @@ describe('StaffTenantRoleMembersPage', () => {
 		});
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
 
 	test('fetches members scoped to the tenant and role once the role is loaded', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.useStaffTenantRoleMembersQuery).toHaveBeenCalled();
 		const [variables, options] =
@@ -453,7 +450,7 @@ describe('StaffTenantRoleMembersPage', () => {
 // wiring, not just that a mock was invoked (step4b-review MAJOR 7).
 describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	test('renders a real members roster table instead of the removed placeholder', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-role-members-table')).toBeTruthy();
 		expect(
@@ -462,7 +459,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	});
 
 	test('renders each member row with name, email, access, and status', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
@@ -479,7 +476,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	// name link must resolve the GLOBAL user id — a regression back to `id`
 	// would 404 in production.
 	test('links each row name to the global-user-id detail route, not the user_account_id', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const adaLink = screen.getByText('Ada Lovelace').closest('a');
 		expect(adaLink?.getAttribute('href')).toBe(
@@ -498,7 +495,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 		);
 		mocks.toStaffTenantRoleMemberRows.mockReturnValue([]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-members-table-empty'),
@@ -516,7 +513,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 		);
 		mocks.toStaffTenantRoleMemberRows.mockReturnValue([]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-members-table-no-match'),
@@ -536,7 +533,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 		);
 		mocks.toStaffTenantRoleMemberRows.mockReturnValue([]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-members-table-error'),
@@ -548,7 +545,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 
 	test('typing in the search box calls navigate with the committed q after debounce', async () => {
 		vi.useFakeTimers();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const searchInput = screen.getByPlaceholderText(
 			'Search members by name or email…',
@@ -569,7 +566,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	// (`sort_id=is_full_access`) — clicking its header must emit it, and the
 	// query must actually be called with it.
 	test('clicking the role column header navigates with sort_id=is_full_access', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('columnheader', { name: 'Role' }));
 
@@ -585,7 +582,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 
 	test('requests sort_id=is_full_access from the members query when the URL already carries it', () => {
 		mocks.search = { sortId: 'is_full_access', sortOrder: 'asc' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		const lastCall =
 			mocks.useStaffTenantRoleMembersQuery.mock.calls[
@@ -602,7 +599,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 			buildMembersQueryResult({ data: { users: MEMBER_ROWS, count: 50 } }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-role-members-table-next-page'),
@@ -616,7 +613,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	});
 
 	test('does not advance beyond the last page when no more results exist', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const nextPageButton = screen.getByTestId(
 			'staff-tenant-role-members-table-next-page',
@@ -641,7 +638,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 					: buildMembersQueryResult({ data: undefined, isFetching: true }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-role-members-table-next-page'),
@@ -684,8 +681,8 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 				}),
 		);
 
-		const { rerender } = renderPage();
-		const Component = Route.options.component as () => JSX.Element;
+		const { rerender } = renderRouteComponent(Route);
+		const Component = routeComponent(Route);
 
 		const nextButton = screen.getByTestId(
 			'staff-tenant-role-members-table-next-page',
@@ -717,7 +714,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 // staff/roles/$roleId/users.test.tsx.
 describe('StaffTenantRoleMembersPage — contained scroll layout', () => {
 	test('gives the shell a bounded h-full/min-h-0 flex chain down to the DataTable', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const shell = screen.getByTestId('staff-tenant-role-members-page');
 		expect(shell.getAttribute('data-body-scroll')).toBe('contained');
@@ -739,7 +736,7 @@ describe('StaffTenantRoleMembersPage — contained scroll layout', () => {
 	// route must render the table directly on the tab body, matching the
 	// convention on staff/tenants.tsx and its siblings.
 	test('#978: renders the table directly on the tab body, with no wrapping Card', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const table = screen.getByTestId('staff-tenant-role-members-table');
 		expect(table.closest('[data-slot="card"]')).toBeNull();

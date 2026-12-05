@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -104,18 +98,16 @@ vi.mock('react-i18next', () => ({
 	},
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+	routeLoader,
+} from '~/__tests__/support/render-route';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 
 import { buildSafeResetPasswordHref } from '@org/shared-ts/lib/build-safe-reset-password-href';
 
 import { Route } from './verify-email';
-
-const renderVerifyEmailRoute = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
 
 describe('verify-email route', () => {
 	test('declares the auth i18n namespace', () => {
@@ -138,7 +130,7 @@ describe('verify-email route', () => {
 	});
 
 	test('renders the request form by default', () => {
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('heading', { level: 1, name: 'Verify your email' }),
@@ -153,7 +145,7 @@ describe('verify-email route', () => {
 	test('submits the request form and flips to the sent confirmation', async () => {
 		mocks.requestEmailVerification.mockResolvedValue({ status: 'sent' });
 
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('Email address'), {
 			target: { value: 'alex@brightwave.io' },
 		});
@@ -179,7 +171,7 @@ describe('verify-email route', () => {
 			deliveryFailure: { cause: 'Mail provider unavailable' },
 		};
 
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByLabelText('Email address')).toHaveProperty(
 			'value',
@@ -200,7 +192,7 @@ describe('verify-email route', () => {
 		};
 		mocks.requestEmailVerification.mockResolvedValue({ status: 'sent' });
 
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
 
 		await waitFor(() =>
@@ -217,7 +209,7 @@ describe('verify-email route', () => {
 	test('renders the sent state directly when loader data arrives from a signup redirect', () => {
 		mocks.loaderData = { view: 'sent', email: 'mara@northwind.co' };
 
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('verify-email-sent')).toBeTruthy();
 		expect(screen.getByText(/mara@northwind\.co/)).toBeTruthy();
@@ -226,16 +218,13 @@ describe('verify-email route', () => {
 	test('a same-route navigation away from a loader-derived sent view reaches the request form', async () => {
 		mocks.loaderData = { view: 'sent', email: 'mara@northwind.co' };
 
-		const { rerender } = renderVerifyEmailRoute();
+		const { rerender } = renderRouteComponent(Route);
 		expect(screen.getByTestId('verify-email-sent')).toBeTruthy();
 
 		// Simulate navigating back to bare /verify-email: the loader re-runs
 		// and returns the request view, replacing the confirmation with the form.
 		mocks.loaderData = { view: 'request' };
-		const Component = Route.options.component as () => ReturnType<
-			typeof createElement
-		>;
-		rerender(createElement(Component));
+		rerender(createElement(routeComponent(Route)));
 
 		await waitFor(() =>
 			expect(screen.getByRole('button', { name: 'Verify email' })).toBeTruthy(),
@@ -246,7 +235,7 @@ describe('verify-email route', () => {
 	test('renders the shared invalid-link view when the token is invalid', () => {
 		mocks.loaderData = { view: 'invalid' };
 
-		renderVerifyEmailRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('verify-email-invalid-link-view')).toBeTruthy();
 		expect(
@@ -268,13 +257,7 @@ describe('verify-email loader', () => {
 				deliveryFailure?: { cause?: string };
 		  };
 
-	const loader = (
-		Route.options as {
-			loader: (args: {
-				location: { searchStr: string };
-			}) => Promise<VerifyEmailLoaderResult>;
-		}
-	).loader;
+	const loader = routeLoader<VerifyEmailLoaderResult>(Route);
 
 	beforeEach(() => {
 		vi.clearAllMocks();

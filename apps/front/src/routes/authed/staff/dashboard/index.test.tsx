@@ -8,8 +8,8 @@ import {
 	screen,
 	within,
 } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 type DashboardSearch = { period?: string; scope?: string };
@@ -269,7 +269,7 @@ import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './index';
 
-const Overview = Route.options.component as ComponentType;
+const Overview = routeComponent(Route);
 
 const tenantCounts = {
 	total: 38,

@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -49,7 +50,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './account';
 
-const TenantAccountLayout = Route.options.component as ComponentType;
+const TenantAccountLayout = routeComponent(Route);
 
 // #818 F8: Security and Notifications are hidden from navigation until
 // their APIs exist. Only the built Profile tab renders; the hidden

@@ -1,9 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -24,28 +22,23 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 }));
 
 import {
+	clearActiveQueryClient,
+	createWrapper,
+	getActiveQueryClient,
+} from '~/test-helpers/create-query-wrapper';
+
+import {
 	useCanManageSocialAccounts,
 	useHasTenantPermission,
 } from './use-has-tenant-permission';
 
-let activeQueryClient: QueryClient | undefined;
-
-const createWrapper = () => {
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	activeQueryClient = queryClient;
-	return ({ children }: { children: ReactNode }) =>
-		createElement(QueryClientProvider, { client: queryClient }, children);
-};
-
-const renderWithQueryClient = <TProps, TResult>(
+const renderHookWithQueryClient = <TProps, TResult>(
 	hook: (props: TProps) => TResult,
 ) => renderHook(hook, { wrapper: createWrapper() });
 
 afterEach(async () => {
-	await activeQueryClient?.cancelQueries();
-	const queries = activeQueryClient?.getQueryCache().getAll() ?? [];
+	await getActiveQueryClient()?.cancelQueries();
+	const queries = getActiveQueryClient()?.getQueryCache().getAll() ?? [];
 
 	// useQuery registers a query object in the cache even when disabled
 	// (enabled: false → state=pending, fetchStatus=idle). The hook always
@@ -59,8 +52,8 @@ afterEach(async () => {
 		expect(query.state.fetchStatus).not.toBe('fetching');
 	}
 
-	await cleanup();
-	activeQueryClient = undefined;
+	cleanup();
+	clearActiveQueryClient();
 });
 
 beforeEach(() => {
@@ -73,7 +66,7 @@ beforeEach(() => {
 
 describe('useHasTenantPermission', () => {
 	test('ItShouldFetchAuthDataScopedToTheWorkspaceTenant', async () => {
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.socialaccounts.manage'),
 		);
 
@@ -87,7 +80,7 @@ describe('useHasTenantPermission', () => {
 	test('ItShouldReturnFalseWhileTheKeysLoad', () => {
 		mocks.userAuthDataGet.mockReturnValue(new Promise(() => {}));
 
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.posts.view'),
 		);
 
@@ -100,7 +93,7 @@ describe('useHasTenantPermission', () => {
 			tenantPermissionKeys: ['tenant.posts.view'],
 		});
 
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.socialaccounts.manage'),
 		);
 
@@ -113,7 +106,7 @@ describe('useHasTenantPermission', () => {
 			tenantPermissionKeys: ['tenant.socialaccounts.manage'],
 		});
 
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.socialaccounts.manage'),
 		);
 
@@ -123,7 +116,7 @@ describe('useHasTenantPermission', () => {
 	test('ItShouldStayIdleWithoutAWorkspaceTenant', () => {
 		mocks.workspaceTenantId = null;
 
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.socialaccounts.manage'),
 		);
 
@@ -134,7 +127,7 @@ describe('useHasTenantPermission', () => {
 	test('ItShouldReturnFalseForEmptyKeySet', async () => {
 		mocks.userAuthDataGet.mockResolvedValue({ tenantPermissionKeys: [] });
 
-		const { result } = renderWithQueryClient(() =>
+		const { result } = renderHookWithQueryClient(() =>
 			useHasTenantPermission('tenant.socialaccounts.view'),
 		);
 
@@ -148,13 +141,17 @@ describe('social slice convenience wrappers', () => {
 		mocks.userAuthDataGet.mockResolvedValue({
 			tenantPermissionKeys: ['tenant.socialaccounts.manage'],
 		});
-		const manage = renderWithQueryClient(() => useCanManageSocialAccounts());
+		const manage = renderHookWithQueryClient(() =>
+			useCanManageSocialAccounts(),
+		);
 		await waitFor(() => expect(manage.result.current).toBe(true));
 
 		mocks.userAuthDataGet.mockResolvedValue({
 			tenantPermissionKeys: ['tenant.socialaccounts.view'],
 		});
-		const viewOnly = renderWithQueryClient(() => useCanManageSocialAccounts());
+		const viewOnly = renderHookWithQueryClient(() =>
+			useCanManageSocialAccounts(),
+		);
 		await waitFor(() => expect(viewOnly.result.current).toBe(false));
 	});
 });

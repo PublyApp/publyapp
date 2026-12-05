@@ -5,9 +5,9 @@
  * content by mocking portals so they render inline (without portal).
  * This verifies that the drawer shows the full cause after click.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -334,10 +334,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('dead-letter drawer: full content with inline portal mocks', () => {
 	beforeEach(() => {
@@ -367,7 +364,7 @@ describe('dead-letter drawer: full content with inline portal mocks', () => {
 
 	test('clicking Inspect opens the drawer and shows the full cause', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The drawer is not open initially
 		expect(screen.queryByTestId('staff-jobs-dead-letter-drawer')).toBeNull();
@@ -407,7 +404,7 @@ describe('dead-letter drawer: full content with inline portal mocks', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Click the action trigger button (⋯)
 		const actionTrigger = screen.getByTestId('dropdown-trigger');

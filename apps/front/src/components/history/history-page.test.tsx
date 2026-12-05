@@ -27,8 +27,6 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import type { QueryDisplayQuery } from '~/components/query-display';
-
 import { HistoryPage } from './history-page';
 import type { HistoryEvent } from './history-types';
 
@@ -51,19 +49,7 @@ const event = (overrides: Partial<HistoryEvent>): HistoryEvent => ({
 	...overrides,
 });
 
-/** The `query` prop: the page only reads its state flags, `error` and `refetch`. */
-const fakeQuery = (
-	overrides: Partial<QueryDisplayQuery> = {},
-): QueryDisplayQuery => ({
-	isPending: false,
-	isLoading: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	data: undefined,
-	refetch: vi.fn(),
-	...overrides,
-});
+import { fakeQuery } from '~/test-helpers/fake-query';
 
 const renderPage = (
 	overrides: Partial<Parameters<typeof HistoryPage>[0]> = {},

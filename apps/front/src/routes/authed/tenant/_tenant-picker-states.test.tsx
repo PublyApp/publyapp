@@ -15,11 +15,10 @@
  * only the presentational case that the route test does not cover: the
  * generic empty state shown to a user who was never invited anywhere.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { renderWithQueryClient } from '~/test-helpers/create-query-wrapper';
 
 const EN_LABELS: TestLabelMap = {
 	'no-organizations-found': 'No organizations found',
@@ -35,13 +34,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { TenantPortalEmptyState } from './_tenant-picker-states';
-
-const renderWithQueryClient = (ui: ReactNode) => {
-	const queryClient = new QueryClient();
-	return render(
-		<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
-	);
-};
 
 describe('TenantPortalEmptyState (#258) — generic empty arm', () => {
 	afterEach(() => {

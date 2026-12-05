@@ -4,13 +4,12 @@
 import {
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
 } from '@testing-library/react';
 import * as React from 'react';
-import { createElement, type JSX, type ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -89,16 +88,7 @@ type QueryState = {
 	refetch: ReturnType<typeof vi.fn>;
 };
 
-const buildQueryResult = (overrides: Partial<QueryState> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isSuccess: true,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { buildSettledQueryResult } from '~/test-helpers/build-query-result';
 
 const queryState = {
 	activeUserId: USER_A,
@@ -111,20 +101,23 @@ const setActiveUser = (userId: string) => {
 };
 
 const setDetailState = (userId: string, overrides: Partial<QueryState>) => {
-	queryState.details.set(userId, { ...buildQueryResult(), ...overrides });
+	queryState.details.set(userId, {
+		...buildSettledQueryResult(),
+		...overrides,
+	});
 };
 
 const setRoleState = (userId: string, overrides: Partial<QueryState>) => {
-	queryState.roles.set(userId, { ...buildQueryResult(), ...overrides });
+	queryState.roles.set(userId, { ...buildSettledQueryResult(), ...overrides });
 };
 
 const getDetailState = (userId: string): QueryState =>
 	queryState.details.get(userId) ??
-	buildQueryResult({ isSuccess: false, isPending: true });
+	buildSettledQueryResult({ isSuccess: false, isPending: true });
 
 const getRoleState = (userId: string): QueryState =>
 	queryState.roles.get(userId) ??
-	buildQueryResult({ isSuccess: false, isPending: true });
+	buildSettledQueryResult({ isSuccess: false, isPending: true });
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
@@ -408,11 +401,14 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+
 import { Route } from './$userId-edit';
 
-const Component = Route.options.component as () => JSX.Element;
-
-const renderPage = () => render(<Component />);
+const Component = routeComponent(Route);
 
 describe('staff user edit route', () => {
 	test('declares the staff-users i18n namespace', () => {
@@ -486,7 +482,7 @@ describe('staff user edit route', () => {
 			isSuccess: true,
 		});
 		mocks.useStaffRolesQuery.mockReturnValue(
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data: [
 						{ id: 'role-1', name: 'Publishing', description: null },
@@ -514,7 +510,7 @@ describe('staff user edit route', () => {
 			isSuccess: true,
 		});
 
-		const rendered = renderPage();
+		const rendered = renderRouteComponent(Route);
 		expect(screen.getByTestId('staff-user-edit-loading')).toBeTruthy();
 
 		setDetailState(USER_A, {
@@ -566,7 +562,7 @@ describe('staff user edit route', () => {
 			isSuccess: true,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await waitFor(() => {
 			expect(
@@ -584,7 +580,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('re-hydrates when the route param changes to a new user', async () => {
-		const rendered = renderPage();
+		const rendered = renderRouteComponent(Route);
 		const findCheckbox = (name: string): HTMLInputElement =>
 			rendered.getByRole('checkbox', { name }) as HTMLInputElement;
 
@@ -613,7 +609,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('discards user A dirty edits when the route param transitions to user B', async () => {
-		const rendered = renderPage();
+		const rendered = renderRouteComponent(Route);
 		const findCheckbox = (name: string): HTMLInputElement =>
 			rendered.getByRole('checkbox', { name }) as HTMLInputElement;
 
@@ -646,7 +642,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('renders loaded identity, access, and disabled contract fields', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-user-edit-page')).toBeTruthy();
 		expect(
@@ -674,7 +670,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('names the role search control with its visible label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const search = screen.getByRole('textbox', { name: 'Search roles…' });
 		const label = document.querySelector('label[for="staff-user-role-search"]');
@@ -692,7 +688,7 @@ describe('staff user edit route', () => {
 		mocks.toAssignedStaffRoles.mockReturnValue([]);
 		mocks.toStaffRoleRows.mockReturnValue([]);
 		mocks.useStaffRolesQuery.mockImplementation(() =>
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data: [],
 					nextCursor: null,
@@ -700,7 +696,7 @@ describe('staff user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByTestId('staff-user-role-search'), {
 			target: { value: 'Missing' },
@@ -717,7 +713,7 @@ describe('staff user edit route', () => {
 
 	test('shows the no-match message alongside a preserved selected role when the server search returns no rows', async () => {
 		mocks.useStaffRolesQuery.mockImplementation(({ q }: { q?: string }) =>
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data:
 						q === 'Missing'
@@ -734,7 +730,7 @@ describe('staff user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByTestId('staff-user-role-search'), {
 			target: { value: 'Missing' },
@@ -761,7 +757,7 @@ describe('staff user edit route', () => {
 		});
 		mocks.toAssignedStaffRoles.mockReturnValue([]);
 		mocks.useStaffRolesQuery.mockReturnValue(
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data: [],
 					nextCursor: null,
@@ -769,7 +765,7 @@ describe('staff user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByTestId('staff-user-role-search'), {
 			target: { value: '   ' },
@@ -791,7 +787,7 @@ describe('staff user edit route', () => {
 		mocks.toAssignedStaffRoles.mockReturnValue([]);
 		mocks.deferredRoleSearch = '';
 		mocks.useStaffRolesQuery.mockReturnValue(
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data: [],
 					nextCursor: null,
@@ -799,7 +795,7 @@ describe('staff user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
 
 		fireEvent.change(screen.getByTestId('staff-user-role-search'), {
@@ -822,7 +818,7 @@ describe('staff user edit route', () => {
 		mocks.toAssignedStaffRoles.mockReturnValue([]);
 		mocks.toStaffRoleRows.mockReturnValue([]);
 		mocks.useStaffRolesQuery.mockReturnValue(
-			buildQueryResult({
+			buildSettledQueryResult({
 				data: {
 					data: [],
 					nextCursor: null,
@@ -830,7 +826,7 @@ describe('staff user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
 		expect(screen.queryByText('No results match your search.')).toBeNull();
@@ -841,7 +837,7 @@ describe('staff user edit route', () => {
 	test('the Change email button opens a dialog that updates the email via the dedicated mutation', async () => {
 		mocks.updateStaffUserEmail.mockResolvedValue({ id: USER_A });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
 
@@ -871,7 +867,7 @@ describe('staff user edit route', () => {
 		mocks.useStaffRolesQuery.mockImplementation(
 			({ cursor }: { cursor?: string }) =>
 				cursor === 'cursor-2'
-					? buildQueryResult({
+					? buildSettledQueryResult({
 							data: {
 								data: [
 									{
@@ -883,7 +879,7 @@ describe('staff user edit route', () => {
 								nextCursor: null,
 							},
 						})
-					: buildQueryResult({
+					: buildSettledQueryResult({
 							data: {
 								data: [
 									{
@@ -897,7 +893,7 @@ describe('staff user edit route', () => {
 						}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
 		await waitFor(() =>
@@ -922,7 +918,7 @@ describe('staff user edit route', () => {
 	test('searches the server-side role catalogue beyond the current page', async () => {
 		mocks.useStaffRolesQuery.mockImplementation(({ q }: { q?: string }) =>
 			q === 'Archive'
-				? buildQueryResult({
+				? buildSettledQueryResult({
 						data: {
 							data: [
 								{
@@ -934,7 +930,7 @@ describe('staff user edit route', () => {
 							nextCursor: null,
 						},
 					})
-				: buildQueryResult({
+				: buildSettledQueryResult({
 						data: {
 							data: [
 								{
@@ -948,7 +944,7 @@ describe('staff user edit route', () => {
 					}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Search roles…' }), {
 			target: { value: 'Archive' },
@@ -976,7 +972,7 @@ describe('staff user edit route', () => {
 			{ id: 'role-101', name: 'Archive', description: null },
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const archive = await screen.findByRole('checkbox', { name: 'Archive' });
 		fireEvent.click(archive);
@@ -992,7 +988,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('does not return to the loading view once roles have loaded, even if the query goes transient', async () => {
-		const rendered = renderPage();
+		const rendered = renderRouteComponent(Route);
 		await screen.findByDisplayValue('Alex');
 
 		let catalogueCallCount = 0;
@@ -1006,13 +1002,13 @@ describe('staff user edit route', () => {
 		mocks.useStaffRolesQuery.mockImplementation(() => {
 			catalogueCallCount += 1;
 			if (catalogueCallCount === 1) {
-				return buildQueryResult({
+				return buildSettledQueryResult({
 					data: loadedCatalogue,
 					isFetching: true,
 				});
 			}
 
-			return buildQueryResult({
+			return buildSettledQueryResult({
 				isPending: true,
 				isSuccess: false,
 				isFetching: true,
@@ -1043,7 +1039,7 @@ describe('staff user edit route', () => {
 			assignedRoles: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await waitFor(() =>
 			expect(
@@ -1080,7 +1076,7 @@ describe('staff user edit route', () => {
 			assignedRoles: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const archive = await screen.findByRole('checkbox', { name: 'Archive' });
 		fireEvent.click(archive);
@@ -1113,7 +1109,7 @@ describe('staff user edit route', () => {
 			assignedRoles: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await waitFor(() =>
 			expect(
@@ -1137,7 +1133,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('blocks submit when a field fails validation', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'not-a-url' },
@@ -1156,7 +1152,7 @@ describe('staff user edit route', () => {
 		mocks.updateStaffUserRoles.mockResolvedValue({
 			assignedRoles: [],
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: '  Alex Updated  ' },
@@ -1207,7 +1203,7 @@ describe('staff user edit route', () => {
 			status: 422,
 			errors: { RoleIds: ['maxRolesPerUser exceeded'] },
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Alex Updated' },
@@ -1257,7 +1253,7 @@ describe('staff user edit route', () => {
 
 	test('toasts a failed save once and stays on the edit route', async () => {
 		mocks.updateStaffUser.mockRejectedValue(new Error('save failed'));
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Updated' },
@@ -1280,7 +1276,7 @@ describe('staff user edit route', () => {
 	// with no confirmation.
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
 		mocks.updateStaffUser.mockResolvedValue({ id: USER_A });
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -1302,7 +1298,7 @@ describe('staff user edit route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -1317,7 +1313,7 @@ describe('staff user edit route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const dialog = screen.getByRole('alertdialog');
 		fireEvent.click(
@@ -1328,7 +1324,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('a dirty change-email dialog blocks Escape/backdrop/Cancel close and discards only after confirming', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
 		const dialog = within(screen.getByTestId('change-staff-user-email-dialog'));
@@ -1348,7 +1344,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('a pristine change-email dialog closes immediately on Cancel with no confirmation', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

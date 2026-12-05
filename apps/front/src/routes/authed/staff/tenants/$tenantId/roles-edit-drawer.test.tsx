@@ -242,15 +242,13 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { Route as RolesRoute } from './roles';
-
 /** Re-parents the REAL list route onto a throwaway root, exactly as
  * `routeTree.gen.ts` re-parents it onto the authed layout. Sibling stubs stand
  * in for the routes the page's own links point at, so a click that DID leave
  * the list would land somewhere observable instead of erroring. */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
+import { widenOptions } from '~/__tests__/support/preload-harness';
+
+import { Route as RolesRoute } from './roles';
 
 const buildRouter = (initialUrl: string) => {
 	const rootRoute = createRootRoute({

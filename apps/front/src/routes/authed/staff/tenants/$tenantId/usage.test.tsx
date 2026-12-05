@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import { cleanup, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -119,17 +119,9 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: vi.fn(() => false),
 }));
 
-import { Route } from './usage';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { Route } from './usage';
 
 const TENANT = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -153,11 +145,7 @@ const USAGE = {
 	computedAt: new Date('2026-08-26T09:30:00Z'),
 };
 
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff tenant usage route', () => {
 	beforeEach(() => {
@@ -181,7 +169,7 @@ describe('staff tenant usage route', () => {
 	});
 
 	test('renders the usage stat cards and the computed-at freshness line (#168 trap 3)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-usage-page')).toBeTruthy();
 
@@ -211,7 +199,7 @@ describe('staff tenant usage route', () => {
 			lastActivityAt: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('No activity recorded yet')).toBeTruthy();
 	});
@@ -229,7 +217,7 @@ describe('staff tenant usage route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Transparent failure: the error view replaces the cards, the shell
 		// (identity + tabs) still renders so the user keeps their bearings.

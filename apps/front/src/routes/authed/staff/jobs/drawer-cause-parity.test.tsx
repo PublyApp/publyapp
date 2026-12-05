@@ -29,9 +29,9 @@
  * keep the inspect click deterministic; the real drawer is the artefact
  * under test — opening it is verified via `role="dialog"`.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -321,10 +321,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 const openDrawer = async (): Promise<HTMLElement> => {
 	const user = userEvent.setup();
@@ -417,7 +414,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -447,7 +444,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -478,7 +475,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -509,7 +506,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -541,7 +538,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The column cell shows the marker
 		const cell = screen.getByTestId('cell-last-error-dl-1');
@@ -571,7 +568,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The column cell shows the marker
 		const cell = screen.getByTestId('cell-last-error-dl-1');
@@ -643,7 +640,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -665,7 +662,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// test asserts useQuery is called with the inspected row's ID in the
 	// queryKey and enabled: true, so disabling the fetch turns this red.
 	test('the detail query is enabled and keyed to the inspected dead-letter row', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');

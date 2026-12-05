@@ -24,6 +24,10 @@ import {
  */
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+// Every harness below reuses the exact production `validateSearch` function
+// object off the route module's own `Route.options` — never a re-typed
+// copy — so a change to the real validation logic is exercised here too.
+import { routeValidateSearch } from '~/__tests__/support/render-route';
 import {
 	parseInvitationListSearchParams,
 	type InvitationListSearchParamInput,
@@ -50,14 +54,6 @@ import {
 	type RoleOverviewSearchParamInput,
 } from '~/routes/authed/staff/tenants/$tenantId/roles/_role-details-search';
 import { Route as TenantUsersRoute } from '~/routes/authed/staff/tenants/$tenantId/users';
-
-// Every harness below reuses the exact production `validateSearch` function
-// object off the route module's own `Route.options` — never a re-typed
-// copy — so a change to the real validation logic is exercised here too.
-const asValidateSearch = <TInput extends Record<string, unknown>>(route: {
-	options: { validateSearch?: unknown };
-}): ((search: TInput) => Record<string, unknown>) =>
-	route.options.validateSearch as (search: TInput) => Record<string, unknown>;
 
 /** Same idea for `beforeLoad`: reuse the production function object off the
  * route module's own `Route.options`, widened so mounting it on a throwaway
@@ -117,7 +113,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenants: mixed, duplicate, and partly invalid statuses rewrite canonically', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants',
-			asValidateSearch(TenantsRoute),
+			routeValidateSearch(TenantsRoute),
 			(search) => ({
 				status: parseTenantListSearchParams(search).status.join(','),
 			}),
@@ -140,10 +136,10 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('staff roles: table sorting remains snake_case after validation', async () => {
 		const { router, history } = buildHarness(
 			'/staff/roles',
-			asValidateSearch(StaffRolesRoute),
+			routeValidateSearch(StaffRolesRoute),
 			(search) => ({
-				sort_id: String(search.sort_id ?? ''),
-				sort_order: String(search.sort_order ?? ''),
+				sort_id: String((search.sort_id as string | undefined) ?? ''),
+				sort_order: String((search.sort_order as string | undefined) ?? ''),
 			}),
 			'/staff/roles?size=25&sort_id=name&sort_order=asc',
 		);
@@ -163,7 +159,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenants: wholly invalid statuses are omitted', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants',
-			asValidateSearch(TenantsRoute),
+			routeValidateSearch(TenantsRoute),
 			(search) => ({
 				status: parseTenantListSearchParams(search).status.join(',') || 'all',
 			}),
@@ -182,7 +178,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant users: an unrecognized status/role and a non-1 invite value are dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/users',
-			asValidateSearch(TenantUsersRoute),
+			routeValidateSearch(TenantUsersRoute),
 			(search) => {
 				const parsed = parseTenantUsersListSearchParams(
 					search as TenantUsersListSearchParamInput,
@@ -210,7 +206,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant roles: unrecognized is_full_access/view/new values are dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles',
-			asValidateSearch(TenantRolesRoute),
+			routeValidateSearch(TenantRolesRoute),
 			(search) => {
 				const parsed = parseStaffTenantRolesSearchParams(
 					search as StaffTenantRolesSearchParamInput,
@@ -246,7 +242,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 		const roleId = '0198c0de-2222-7000-8000-bbbbbbbbbbbb';
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles',
-			asValidateSearch(TenantRolesRoute),
+			routeValidateSearch(TenantRolesRoute),
 			(search) => ({
 				edit:
 					parseStaffTenantRolesSearchParams(
@@ -274,7 +270,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 		const roleId = '0198c0de-2222-7000-8000-bbbbbbbbbbbb';
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles',
-			asValidateSearch(TenantRolesRoute),
+			routeValidateSearch(TenantRolesRoute),
 			(search) => {
 				const parsed = parseStaffTenantRolesSearchParams(
 					search as StaffTenantRolesSearchParamInput,
@@ -301,7 +297,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant roles list: a numeric or boolean edit value is dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles',
-			asValidateSearch(TenantRolesRoute),
+			routeValidateSearch(TenantRolesRoute),
 			(search) => ({
 				edit:
 					parseStaffTenantRolesSearchParams(
@@ -321,7 +317,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant role details: a non-1 edit value is dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles/$roleId',
-			asValidateSearch(TenantRoleDetailsRoute),
+			routeValidateSearch(TenantRoleDetailsRoute),
 			(search) => {
 				const parsed = parseRoleDetailsSearchParams(
 					search as RoleDetailsSearchParamInput,
@@ -341,7 +337,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant role details: a "yes" edit value is dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles/$roleId',
-			asValidateSearch(TenantRoleDetailsRoute),
+			routeValidateSearch(TenantRoleDetailsRoute),
 			(search) => {
 				const parsed = parseRoleDetailsSearchParams(
 					search as RoleDetailsSearchParamInput,
@@ -364,7 +360,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant role overview: an invalid tab resolves to no tab without persisting a default', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/roles/$roleId',
-			asValidateSearch(TenantRoleOverviewRoute),
+			routeValidateSearch(TenantRoleOverviewRoute),
 			(search) => {
 				const parsed = parseRoleOverviewSearchParams(
 					search as RoleOverviewSearchParamInput,
@@ -406,7 +402,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 			getParentRoute: () => rootRoute,
 			path: '/staff/tenants/$tenantId/roles/$roleId',
 			staticData: { crumbs: 'shell' },
-			validateSearch: asValidateSearch(TenantRoleOverviewRoute),
+			validateSearch: routeValidateSearch(TenantRoleOverviewRoute),
 			beforeLoad: asBeforeLoad(TenantRoleOverviewRoute),
 			component: () => <div data-testid="section-overview" />,
 		});
@@ -414,14 +410,14 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 			getParentRoute: () => rootRoute,
 			path: '/staff/tenants/$tenantId/roles/$roleId/permissions',
 			staticData: { crumbs: 'shell' },
-			validateSearch: asValidateSearch(TenantRoleDetailsRoute),
+			validateSearch: routeValidateSearch(TenantRoleDetailsRoute),
 			component: () => <div data-testid="section-permissions" />,
 		});
 		const membersRoute = createRoute({
 			getParentRoute: () => rootRoute,
 			path: '/staff/tenants/$tenantId/roles/$roleId/members',
 			staticData: { crumbs: 'shell' },
-			validateSearch: asValidateSearch(TenantRoleDetailsRoute),
+			validateSearch: routeValidateSearch(TenantRoleDetailsRoute),
 			component: () => <div data-testid="section-members" />,
 		});
 		const routeTree = rootRoute.addChildren([
@@ -483,7 +479,7 @@ describe('malformed deep links are canonicalized at the router boundary (r4-tena
 	test('tenant invitations: an unrecognized status key is dropped from the URL', async () => {
 		const { router, history } = buildHarness(
 			'/staff/tenants/$tenantId/invitations',
-			asValidateSearch(TenantInvitationsRoute),
+			routeValidateSearch(TenantInvitationsRoute),
 			(search) => {
 				const parsed = parseInvitationListSearchParams(
 					search as InvitationListSearchParamInput,

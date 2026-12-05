@@ -10,6 +10,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { widenOptions } from '~/__tests__/support/preload-harness';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -129,15 +130,12 @@ const t = (key: string, options?: Record<string, unknown>): string => {
 };
 
 // Partial query/controller fakes are intentional: the table only reads the
-// members below. The helper is the ONE widening point (a single assert
-// through a named shape), matching the repo's other real-route suites
-// (see $userId-edit.blocker.test.tsx).
-const widenFake = <T,>(value: unknown): T => {
-	return value as T;
-};
+// members below. The shared widening helper is the ONE widening point (a
+// single assert through a named shape), matching the repo's other real-route
+// suites (see $userId-edit.blocker.test.tsx).
 
 const buildController = () =>
-	widenFake<ReturnType<typeof useTableController>>({
+	widenOptions<ReturnType<typeof useTableController>>({
 		apiVariables: {},
 		search: { committed: null, draft: '', onDraftChange: () => {} },
 		sort: { id: 'created_at', order: 'desc' },
@@ -153,7 +151,7 @@ const buildController = () =>
 	});
 
 const buildUsersQuery = () =>
-	widenFake<ReturnType<typeof useStaffTenantUsersQuery>>({
+	widenOptions<ReturnType<typeof useStaffTenantUsersQuery>>({
 		isPending: false,
 		isError: false,
 		isFetching: false,
@@ -162,7 +160,7 @@ const buildUsersQuery = () =>
 	});
 
 const buildResolutionQuery = () =>
-	widenFake<
+	widenOptions<
 		ReturnType<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>
 	>({
 		isError: false,

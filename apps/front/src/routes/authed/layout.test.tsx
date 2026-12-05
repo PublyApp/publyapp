@@ -94,9 +94,7 @@ type MockMatch = {
 // `Route.options` types its members against the real route tree, so
 // `component`/`pendingComponent`/`beforeLoad` resolve through generics the
 // test can't name. The helper is the single widening point.
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
+import { widenOptions } from '~/__tests__/support/preload-harness';
 const routeOptions = widenOptions<{
 	component: ComponentType;
 	pendingComponent: ComponentType;

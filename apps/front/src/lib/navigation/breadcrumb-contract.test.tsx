@@ -241,9 +241,11 @@ const ENTITY_QUERY_REGISTRY: readonly EntityRegistryEntry[] = [
 	},
 ];
 
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
+import {
+	pathEndsWith,
+	widenOptions,
+	type FakeClientCall,
+} from '~/__tests__/support/preload-harness';
 
 // `fullPath` is populated by the router's own tree-processing pass
 // (`RouterCore.buildRouteTree`, run from `createRouter`), not eagerly by
@@ -547,7 +549,6 @@ describe('breadcrumb contract — route-tree walk (#973 Tier 2, guard A)', () =>
  * query hook) — `staffTenantDetailsQueryOptions.fetcher` still runs for
  * real, it just calls a fake client instead of making an HTTP request.
  */
-type FakeClientCall = { path: readonly string[]; args: readonly unknown[] };
 
 /** Whatever the fake Kiota chain resolves to — tests read it back through
  * `respond` mock assertions, never by consuming the value itself. */
@@ -617,11 +618,6 @@ vi.mock('~/lib/api-client/client-manager', async () => {
 		}),
 	};
 });
-
-const pathEndsWith = (call: FakeClientCall, ...suffix: string[]): boolean => {
-	const tail = call.path.slice(-suffix.length);
-	return suffix.every((segment, index) => tail[index] === segment);
-};
 
 const AppShellHost = () => {
 	const location = useLocation();

@@ -9,7 +9,6 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
@@ -274,8 +273,14 @@ vi.mock('./_invite-user-drawer-host', () => ({
 	},
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+	routeValidateSearch,
+} from '~/__tests__/support/render-route';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import {
 	formatTenantUserAccessLabel,
@@ -288,22 +293,6 @@ import {
 	parseTenantUserStatusFilter,
 	Route,
 } from './users';
-
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
 
 const identityT = (key: string) => TRANSLATIONS[key] ?? key;
 
@@ -392,7 +381,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('renders the shared tenant shell with users active, the members title, and the default list query state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-users-page')).toBeTruthy();
 		expect(screen.getByText('Acme Corporation')).toBeTruthy();
@@ -429,7 +418,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('invite people button navigates to open the invite drawer via search state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
 
@@ -443,7 +432,7 @@ describe('staff tenant users route', () => {
 
 	test('renders the invite drawer open when the invite search param is set', () => {
 		mocks.search = { invite: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('invite-drawer-open')).toBeTruthy();
 	});
@@ -455,7 +444,7 @@ describe('staff tenant users route', () => {
 			status: 'active',
 			role: 'full_access',
 		};
-		renderPage();
+		renderRouteComponent(Route);
 
 		mocks.navigate.mockClear();
 		mocks.inviteHostOnOpenChange(false);
@@ -477,7 +466,7 @@ describe('staff tenant users route', () => {
 	test('a debounced search commit does not close a drawer opened within the debounce window (F1, deterministic timers)', async () => {
 		vi.useFakeTimers();
 		try {
-			const Component = Route.options.component as () => JSX.Element;
+			const Component = routeComponent(Route);
 			const renderResult = render(<Component />);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-users-table-search'), {
@@ -507,7 +496,7 @@ describe('staff tenant users route', () => {
 		vi.useFakeTimers();
 		try {
 			mocks.search = { invite: 1 };
-			const Component = Route.options.component as () => JSX.Element;
+			const Component = routeComponent(Route);
 			const renderResult = render(<Component />);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-users-table-search'), {
@@ -543,7 +532,7 @@ describe('staff tenant users route', () => {
 	test('selecting a row while a search commit is pending cancels the pending debounce (tenants-r6-F2, deterministic timers)', async () => {
 		vi.useFakeTimers();
 		try {
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-users-table-search'), {
 				target: { value: 'an' },
@@ -565,7 +554,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('disables the role and status filter triggers while a row is selected (tenants-r6-F2)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 
@@ -586,14 +575,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('renders default filter controls when handed an already-canonicalized search (URL-level proof: deep-link-canonicalization.test.tsx)', () => {
-		const validateSearch = (
-			Route.options as {
-				validateSearch: (
-					search: Record<string, unknown>,
-				) => Record<string, unknown>;
-			}
-		).validateSearch;
-		const canonicalSearch = validateSearch({
+		const canonicalSearch = routeValidateSearch(Route)({
 			status: 'bogus',
 			role: 'bogus',
 			invite: 'bogus',
@@ -615,7 +597,7 @@ describe('staff tenant users route', () => {
 		});
 
 		mocks.search = canonicalSearch;
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-users-role-filter-trigger').textContent,
@@ -635,7 +617,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('renders a checkbox selection column but no Last active column', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByLabelText('Select all rows')).toBeTruthy();
 		expect(screen.queryByText('Last active')).toBeNull();
@@ -653,7 +635,7 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-users-table-no-match'),
@@ -688,7 +670,7 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
 
@@ -705,7 +687,7 @@ describe('staff tenant users route', () => {
 	// #1400 (WCAG 2.5.3 label-in-name): the bulk trigger's accessible name
 	// must EQUAL its visible "Bulk actions" label — both from one i18n key.
 	test('the bulk trigger accessible name equals its visible Bulk actions label', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
 
@@ -743,7 +725,7 @@ describe('staff tenant users route', () => {
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
 		await user.click(triggers[0]);
@@ -764,7 +746,7 @@ describe('staff tenant users route', () => {
 		const user = userEvent.setup();
 		mocks.suspendMutation.mockResolvedValue({});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await user.click(screen.getByRole('button', { name: /^Actions for/ }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Suspend' }));
@@ -797,7 +779,7 @@ describe('staff tenant users route', () => {
 			detail: 'Invalid tenant user',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await user.click(screen.getByRole('button', { name: /^Actions for/ }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Suspend' }));
@@ -819,7 +801,7 @@ describe('staff tenant users route', () => {
 		const user = userEvent.setup();
 		mocks.removeMutation.mockResolvedValue({});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		await user.click(screen.getByRole('button', { name: /^Actions for/ }));
 		await user.click(
@@ -859,7 +841,7 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -879,7 +861,7 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-users-table-error')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -899,7 +881,7 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-users-table-error')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -918,13 +900,13 @@ describe('staff tenant users route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
 
 	test('selecting a row reveals the floating selection bar; the role/status filters stay visible', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByText('Bulk actions')).toBeNull();
 		expect(screen.getByText('All roles')).toBeTruthy();
@@ -940,7 +922,7 @@ describe('staff tenant users route', () => {
 
 	test('the role filter offers an "All roles" entry that clears the filter and closes the menu', async () => {
 		mocks.search = { role: 'full_access' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-users-role-filter-trigger'),
@@ -970,7 +952,7 @@ describe('staff tenant users route', () => {
 
 	test('the status filter offers an "All statuses" entry that clears the filter and closes the menu', async () => {
 		mocks.search = { status: 'active' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-users-status-filter-trigger'),
@@ -999,7 +981,7 @@ describe('staff tenant users route', () => {
 	});
 
 	test('toggling an individual role keeps the menu open (multi-select)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-users-role-filter-trigger'),
@@ -1024,7 +1006,7 @@ describe('staff tenant users route', () => {
 		const buffer = new ArrayBuffer(4);
 		mocks.exportMutation.mockResolvedValue(buffer);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Export selected users', 'Bulk actions');
@@ -1056,7 +1038,7 @@ describe('staff tenant users route', () => {
 		const error = new Error('request failed');
 		mocks.exportMutation.mockRejectedValue(error);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Export selected users', 'Bulk actions');
@@ -1075,7 +1057,7 @@ describe('staff tenant users route', () => {
 	test('shows one export failure when the response has no data', async () => {
 		mocks.exportMutation.mockResolvedValue(undefined);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Export selected users', 'Bulk actions');
@@ -1092,7 +1074,7 @@ describe('staff tenant users route', () => {
 			throw new Error('download failed');
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Export selected users', 'Bulk actions');
@@ -1110,7 +1092,7 @@ describe('staff tenant users route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1146,7 +1128,7 @@ describe('staff tenant users route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1173,7 +1155,7 @@ describe('staff tenant users route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1209,7 +1191,7 @@ describe('staff tenant users route', () => {
 			detail: 'Session expired',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1239,7 +1221,7 @@ describe('staff tenant users route', () => {
 		};
 		mocks.bulkRemoveMutation.mockRejectedValue(error);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1261,7 +1243,7 @@ describe('staff tenant users route', () => {
 	test('displays one local failure when bulk removal rejects', async () => {
 		const error = new Error('bulk request failed');
 		mocks.bulkRemoveMutation.mockRejectedValue(error);
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByLabelText('Select Alex Johnson'));
 		await chooseBulkAction('Remove selected from tenant', 'Bulk actions');
@@ -1399,7 +1381,7 @@ describe('role filter wiring on the users list', () => {
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Maya Chen')).toBeTruthy();
 		expect(screen.queryByText('Sam Lee')).toBeNull();

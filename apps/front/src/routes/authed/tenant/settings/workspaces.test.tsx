@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -89,7 +89,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './workspaces';
 
-const TenantSettingsWorkspacesPage = Route.options.component as ComponentType;
+const TenantSettingsWorkspacesPage = routeComponent(Route);
 
 afterEach(() => {
 	cleanup();

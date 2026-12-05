@@ -1,3 +1,24 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import type { i18n as I18nInstance } from 'i18next';
+import { createElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1400 round-1 review (MAJOR finding): the fourth bulk-bar page,
@@ -26,27 +47,10 @@
  * (`~/lib/query/staff-global-tenant-users` hooks + row mappers), the link
  * drawer host, mutation toasts, and logout routing.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { i18n as I18nInstance } from 'i18next';
-import { createElement } from 'react';
-import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 
 vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
@@ -165,13 +169,6 @@ const companyRows = [
 	},
 ];
 
-/**
- * `createFileRoute(...)(options)` does not attach id/path/parent — the
- * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
- * Same harness precedent as `staff-users-bulk-routing.test.tsx`.
- */
-const widen = <T,>(value: unknown): T => value as T;
-
 /** Row-checkbox accessible name derived FROM THE REAL BUNDLE of that
  * language (`select-row-named`: "Select {{name}}" / "Sélectionner {{name}}")
  * — never hardcoded English. */
@@ -222,18 +219,15 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		// The PARAMETERIZED path, exactly as `routeTree.gen.ts` declares it —
 		// a literal path here would drop `$userId` from `useParams`.
 		const ROUTE_PATH = '/staff/tenant-users/details/$userId/organizations';
-		const tabRoute = widen<{
+		const tabRoute = widenOptions<{
 			update: (options: Record<string, unknown>) => void;
 		}>(Route).update({
 			id: `/_authed-layout${ROUTE_PATH}`,
 			path: ROUTE_PATH,
 			getParentRoute: () => layoutRoute,
 		});
-		const addChildrenOf = widen<{
-			addChildren: (children: unknown[]) => void;
-		}>;
-		const routeTree = addChildrenOf(rootRoute).addChildren([
-			addChildrenOf(layoutRoute).addChildren([tabRoute]),
+		const routeTree = addChildrenOf(rootRoute)([
+			addChildrenOf(layoutRoute)([tabRoute]),
 		]);
 
 		const LIST_URL = `/staff/tenant-users/details/${USER_ID}/organizations`;
@@ -242,7 +236,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		});
 		const queryClient = new QueryClient();
 		const router: AnyRouter = createRouter(
-			widen<Parameters<typeof createRouter>[0]>({
+			widenOptions<Parameters<typeof createRouter>[0]>({
 				routeTree,
 				history,
 				context: { queryClient },

@@ -24,8 +24,6 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import type { QueryDisplayQuery } from '~/components/query-display';
-
 import { ListPage } from './list-page';
 import type { ListColumn, ListFilter } from './list-types';
 
@@ -36,19 +34,7 @@ afterEach(() => {
 
 type Row = { id: string; name: string; members: number; status: string };
 
-/** The `query` prop: `ListPage` only reads its state flags and `refetch`. */
-const fakeQuery = (
-	overrides: Partial<QueryDisplayQuery> = {},
-): QueryDisplayQuery => ({
-	isPending: false,
-	isLoading: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	data: undefined,
-	refetch: vi.fn(),
-	...overrides,
-});
+import { fakeQuery } from '~/test-helpers/fake-query';
 
 const rows: Row[] = [
 	{ id: 'a', name: 'Acme', members: 12, status: 'active' },

@@ -10,9 +10,8 @@
  * - The trigger has an aria-label
  * - Items have text labels
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -361,10 +360,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('dead-letter: keyboard accessibility guarantees', () => {
 	beforeEach(() => {
@@ -393,7 +389,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the action trigger is a focusable button with an aria-label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		expect(trigger.tagName).toBe('BUTTON');
@@ -404,7 +400,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the Inspect menu item is a focusable button with a text label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const _trigger = screen.getByTestId('dropdown-trigger');
 		// Open the dropdown
@@ -417,7 +413,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the Requeue menu item is a focusable button with a text label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		fireEvent.click(trigger);
@@ -430,7 +426,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 
 	test('the trigger can be activated with Enter key (button default behavior)', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		// Focus the trigger
@@ -446,7 +442,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 
 	test('the Inspect item can be activated with Enter key to open the drawer', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		await user.tab();
 		await user.keyboard('{Enter}');

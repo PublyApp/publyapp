@@ -1,14 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	within,
-} from '@testing-library/react';
-import type { JSX } from 'react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -230,15 +223,7 @@ import { Route } from './$userId';
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const BASE_PATH = `/staff/staff-users/${USER_ID}`;
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 const buildMutationResult = (overrides: Record<string, unknown> = {}) => ({
 	mutate: vi.fn(),
@@ -249,11 +234,7 @@ const buildMutationResult = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff user details route shell', () => {
 	test('declares the staff-users i18n namespace', () => {
@@ -321,14 +302,14 @@ describe('staff user details route shell', () => {
 			displayName: 'Owner User',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const matches = screen.getAllByText('No email address');
 		expect(matches).toHaveLength(1);
 	});
 
 	test('renders the detail page shell with identity, tab strip, and an outlet for the active tab', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-user-details-page')).toBeTruthy();
 
@@ -354,7 +335,7 @@ describe('staff user details route shell', () => {
 			buildQueryResult({ data: undefined, isPending: true }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-user-details-page')).toBeTruthy();
 		expect(
@@ -363,7 +344,7 @@ describe('staff user details route shell', () => {
 	});
 
 	test('surfaces roles resolved (non-pending) through context once the query succeeds', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-user-details-outlet-roles-pending').textContent,
@@ -379,14 +360,14 @@ describe('staff user details route shell', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByText('Retry roles'));
 
 		expect(rolesRefetch).toHaveBeenCalledTimes(1);
 	});
 
 	test('each tab trigger renders as a real anchor with the deep-linkable href', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			(
@@ -413,7 +394,7 @@ describe('staff user details route shell', () => {
 	test('the Overview trigger is active on the bare detail route', () => {
 		mocks.pathname = `${BASE_PATH}/`;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('tab', { name: 'Overview' }).hasAttribute('data-active'),
@@ -428,7 +409,7 @@ describe('staff user details route shell', () => {
 	test('the Permissions trigger is active when mounted at the permissions route, not Overview', () => {
 		mocks.pathname = `${BASE_PATH}/permissions`;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -443,7 +424,7 @@ describe('staff user details route shell', () => {
 	test('the Settings trigger is active when mounted at the settings route', () => {
 		mocks.pathname = `${BASE_PATH}/settings`;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('tab', { name: 'Settings' }).hasAttribute('data-active'),
@@ -467,7 +448,7 @@ describe('staff user details route shell', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-user-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -486,7 +467,7 @@ describe('staff user details route shell', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -505,7 +486,7 @@ describe('staff user details route shell', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-user-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -527,7 +508,7 @@ describe('staff user details route shell', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -548,7 +529,7 @@ describe('staff user details route shell', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -563,7 +544,7 @@ describe('staff user details route shell', () => {
 			buildMutationResult({ mutateAsync: suspendMutateAsync }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const suspendButtons = screen.getAllByText('Suspend');
 		fireEvent.click(suspendButtons[0]);
@@ -610,7 +591,7 @@ describe('staff user details route shell', () => {
 			buildMutationResult({ mutateAsync: reactivateMutateAsync }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const reactivateButtons = screen.getAllByText('Reactivate');
 		fireEvent.click(reactivateButtons[0]);
@@ -638,7 +619,7 @@ describe('staff user details route shell', () => {
 			buildMutationResult({ mutateAsync: deleteMutateAsync }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
@@ -685,7 +666,7 @@ describe('staff user details route shell', () => {
 	test('ItShouldNotNavigateOrTouchCacheWhenDeleteFails', async () => {
 		mocks.deleteMutateAsync.mockRejectedValue({ status: 500 });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 

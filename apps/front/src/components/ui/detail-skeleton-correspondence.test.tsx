@@ -25,11 +25,12 @@
  * asserts the two fingerprints correspond. A surface that cannot render
  * in one of the two states is a permanent blind spot and fails loud.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { renderWithQueryClient } from '~/test-helpers/create-query-wrapper';
 
 // ---- Surface 1: TenantSettingsGeneralPage ----------------------------------
 
@@ -125,7 +126,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as GeneralRoute } from '~/routes/authed/tenant/settings/general';
 
-const GeneralSettingsPage = GeneralRoute.options.component as ComponentType;
+const GeneralSettingsPage = routeComponent(GeneralRoute);
 
 const markGeneralQueryLoaded = () => {
 	generalMocks.settingsQuery = {
@@ -227,8 +228,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as AccountProfileRoute } from '~/routes/authed/tenant/account/profile';
 
-const AccountProfilePage = AccountProfileRoute.options
-	.component as ComponentType;
+const AccountProfilePage = routeComponent(AccountProfileRoute);
 
 const markRoleQueryLoaded = () => {
 	profileMocks.profileQuery = {
@@ -257,13 +257,6 @@ const markRoleQueryPending = () => {
 };
 
 // ---- Render helpers --------------------------------------------------------
-
-const renderWithQueryClient = (ui: React.ReactElement) => {
-	const queryClient = new QueryClient();
-	return render(
-		<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
-	);
-};
 
 // Capture the loading-state structural fingerprint: total row count across
 // every FieldRowsSkeleton, and the line count + orientation of every
