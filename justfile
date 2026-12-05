@@ -550,7 +550,7 @@ ci-spec-drift:
 
 # API shard partition (#1947): every test class of the real suite belongs to exactly one
 # CI shard and the shards' union is the whole suite. Builds the `Test` configuration if stale.
-# Mirrors ci.yml::api::Verify API shard partition.
+# Mirrors ci.yml::api-contract::Verify API shard partition.
 ci-api-shard-partition:
   @echo "=== [gate] API shard partition ==="
   dotnet restore {{api_dir}}/Tests/PublyApp.Api.Tests.csproj

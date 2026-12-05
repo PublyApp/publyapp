@@ -6,9 +6,9 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. It creates the stable 28 visible checks:
+merge groups, and pushes to `develop`. It creates the stable 29 visible checks:
 one classifier (`CI classifier`), seven parallel verification jobs, two audit jobs,
-four API suite shards, four front Vitest shards, one e2e image build, one E2E
+four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
 smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
 `develop`). The classifier emits the six lane decisions once; irrelevant lanes run
