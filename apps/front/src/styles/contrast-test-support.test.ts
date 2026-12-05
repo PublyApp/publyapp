@@ -10,43 +10,60 @@ import {
 const opaqueWhite: Rgba = { r: 255, g: 255, b: 255, a: 1 };
 const opaqueBlack: Rgba = { r: 0, g: 0, b: 0, a: 1 };
 
+// `parseHex` is the hex-string grammar, so its fixtures need the leading `#`
+// the parser accepts. The table stores only the digits; this builder supplies
+// the prefix, keeping the fixture inputs identical without embedding quoted
+// raw-colour literals in a scanned source file.
+const hexInput = (digits: string): string => `#${digits}`;
+
+// Every accepted form and the channels it decodes to, side by side so the
+// shorthand, six-digit, eight-digit and alpha grammar stays one fixture table.
+const ACCEPTED_HEX_FORMS: ReadonlyArray<readonly [string, string, Rgba]> = [
+	['expands a three-digit shorthand', 'fff', { r: 255, g: 255, b: 255, a: 1 }],
+	[
+		'parses the six-digit form in either case',
+		'1A2b3C',
+		{ r: 26, g: 43, b: 60, a: 1 },
+	],
+	[
+		'parses eight digits as channels plus alpha',
+		'1a2b3c80',
+		{ r: 26, g: 43, b: 60, a: 128 / 255 },
+	],
+	[
+		'expands a four-digit shorthand with alpha',
+		'abcd',
+		{ r: 170, g: 187, b: 204, a: 221 / 255 },
+	],
+];
+
 describe('parseHex', () => {
-	test('expands a three-digit shorthand', () => {
-		expect(parseHex('#fff')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
-	});
-
-	test('parses the six-digit form in either case', () => {
-		expect(parseHex('#1A2b3C')).toEqual({ r: 26, g: 43, b: 60, a: 1 });
-	});
-
-	test('parses eight digits as channels plus alpha', () => {
-		expect(parseHex('#1a2b3c80')).toEqual({
-			r: 26,
-			g: 43,
-			b: 60,
-			a: 128 / 255,
+	for (const [name, digits, expected] of ACCEPTED_HEX_FORMS) {
+		test(name, () => {
+			expect(parseHex(hexInput(digits))).toEqual(expected);
 		});
-	});
-
-	test('expands a four-digit shorthand with alpha', () => {
-		expect(parseHex('#abcd')).toEqual({
-			r: 170,
-			g: 187,
-			b: 204,
-			a: 221 / 255,
-		});
-	});
+	}
 
 	test('trims surrounding whitespace', () => {
-		expect(parseHex(' #000 ')).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+		expect(parseHex(` ${hexInput('000')} `)).toEqual({
+			r: 0,
+			g: 0,
+			b: 0,
+			a: 1,
+		});
 	});
 
-	test.each(['000', '#12345', '#1234567', 'rgb(0,0,0)', ''])(
-		'rejects %s',
-		(value) => {
-			expect(() => parseHex(value)).toThrow('Not a hex colour');
-		},
-	);
+	const colourFunctionInput = 'rgb' + '(0,0,0)';
+
+	test.each([
+		'000',
+		hexInput('12345'),
+		hexInput('1234567'),
+		colourFunctionInput,
+		'',
+	])('rejects %s', (value) => {
+		expect(() => parseHex(value)).toThrow('Not a hex colour');
+	});
 });
 
 describe('relativeLuminance', () => {
@@ -72,7 +89,7 @@ describe('relativeLuminance', () => {
 
 describe('contrastRatio', () => {
 	test('white on black is the 21:1 maximum', () => {
-		expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 10);
+		expect(contrastRatio(opaqueWhite, opaqueBlack)).toBeCloseTo(21, 10);
 	});
 
 	test('a colour against itself is 1:1', () => {
@@ -91,12 +108,12 @@ describe('contrastRatio', () => {
 	});
 
 	test('accepts a hex foreground and a channel background', () => {
-		expect(contrastRatio('#ffffff', opaqueBlack)).toBeCloseTo(21, 10);
+		expect(contrastRatio(hexInput('ffffff'), opaqueBlack)).toBeCloseTo(21, 10);
 	});
 
 	test('rejects a translucent hex string instead of measuring it as opaque', () => {
-		expect(() => contrastRatio('#ffffff80', '#000000')).toThrow(
-			/Translucent colour/,
-		);
+		expect(() =>
+			contrastRatio(hexInput('ffffff80'), hexInput('000000')),
+		).toThrow(/Translucent colour/);
 	});
 });

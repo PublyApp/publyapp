@@ -14,9 +14,6 @@ import {
 	SCREENSHOT_DATA_URL_PREFIX,
 } from './helpers/toast-contrast-shared';
 
-// oxlint-disable typescript/no-implied-eval -- the shared browser snippets are
-// evaluated inside page.evaluate, which cannot import a Node module.
-
 // The pixel reading measures the composited glyphs; at the default 1x render
 // scale the fixture's 12px close glyph antialiases away its core colour and
 // measures 2.7:1 while the product's computed fill is 4.05:1. Pin the render
@@ -253,6 +250,7 @@ test('every product toast variant is contrast-measured', () => {
 	);
 });
 
+// oxlint-disable typescript/no-implied-eval -- the shared browser snippet is evaluated inside page.evaluate, which cannot import a Node module.
 const readBrowserPaint = async (
 	target: Locator,
 	kind: TargetKind,
@@ -1386,6 +1384,7 @@ const readBrowserPaint = async (
 			targetKind: kind,
 		},
 	);
+// oxlint-enable typescript/no-implied-eval
 
 const measureContrast = async (
 	target: Locator,
@@ -1471,6 +1470,7 @@ const rgbaLabel = ({ r, g, b, a }: Rgba): string =>
  *   this bound even though the surviving ink still measures 15.6:1);
  * - the measured contrast must stay above the target's legibility floor.
  */
+// oxlint-disable typescript/no-implied-eval -- the shared browser decoder is evaluated inside page.evaluate, which cannot import a Node module.
 const measurePaintedContrast = async (
 	target: Locator,
 	kind: TargetKind,
@@ -2310,6 +2310,7 @@ const measurePaintedContrast = async (
 	);
 	return report;
 };
+// oxlint-enable typescript/no-implied-eval
 
 const measureToastTarget = async ({
 	floor,
@@ -2351,7 +2352,7 @@ const assertPaintsPixels = async (
 	const count = await target.evaluate(
 		async (_element, { dataUrl, decoderSnippet, rgb }) => {
 			// Shared browser decoder via BROWSER_SCREENSHOT_DECODER_SNIPPET (Node passes snippet as string).
-			// eslint-disable-next-line no-new-func
+			// oxlint-disable-next-line typescript/no-implied-eval -- the shared browser snippet is evaluated inside page.evaluate, which cannot import a Node module.
 			const __publyDecodeScreenshot = new Function(
 				decoderSnippet + '\nreturn __publyDecodeScreenshot;',
 			)() as (d: string) => Promise<ImageData>;

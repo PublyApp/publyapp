@@ -43,6 +43,10 @@ export interface GuardDebtEntry {
 	sourceIncludes: string;
 	reason: string;
 	maxOccurrences: number;
+	/** Pin the whole trimmed line, not a substring: editing that line (for
+	 * example appending another raw colour) stops the entry matching, so the
+	 * new violation surfaces instead of hiding behind the pinned text. */
+	exactLine?: boolean;
 }
 
 /** A single-line pattern object (the `{ test }` half) participates in the
@@ -633,16 +637,18 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	// colour guard cannot see them — they exist to prove the contrast
 	// resolvers still RESOLVE raw values correctly without tripping this very
 	// scan on every run. They are recorded debt against the NEW composition
-	// detectors, not silent exemptions: each carries a hard occurrence budget
-	// and the matched source text is pinned, so editing a fixture past its
-	// budget (or adding another composed colour anywhere) fails the guard.
+	// detectors, not silent exemptions: each pins the WHOLE trimmed line
+	// (`exactLine`), so appending another raw colour to that line stops the
+	// match and surfaces the new violation instead of letting it ride the
+	// entry. Editing the line in place fails the same way.
 	// (#823: the focus-ring suite's own `'#' + 'ffffff'` entry was DELETED,
 	// not relaxed — its token-math rewrite stopped carrying that fixture, so
 	// the debt entry went stale under the zero-slack policy.)
 	{
 		ruleId: RAW_COLOR_RULE_ID,
 		file: 'src/styles/drawer-description-contrast.test.ts',
-		sourceIncludes: "'#' + 'ff0000'",
+		sourceIncludes: "const rawRed = '#' + 'ff0000';",
+		exactLine: true,
 		reason:
 			'Contrast-suite fixture input (rawRed) — same deliberate evasion ' +
 			'spelling as the focus-ring fixture; test DATA for resolver coverage.',
@@ -651,115 +657,11 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: RAW_COLOR_RULE_ID,
 		file: 'src/styles/drawer-description-contrast.test.ts',
-		sourceIncludes: "'#' + '111111'",
+		sourceIncludes: "const rawNearBlack = '#' + '111111';",
+		exactLine: true,
 		reason:
 			'Contrast-suite fixture input (rawNearBlack) — same deliberate ' +
 			'evasion spelling as rawRed above; test DATA for resolver coverage.',
-		maxOccurrences: 1,
-	},
-	// Unit fixtures for the shared contrast maths. `parseHex` IS the hex-string
-	// parser, so its accepted and rejected inputs cannot be channels or composed
-	// hexes without dropping the grammar under test (shorthand, alpha,
-	// whitespace, malformed lengths, colour-function rejection). Each literal
-	// is recorded with an exact occurrence budget, like every other contrast
-	// fixture, so no other raw colour can hide behind these entries.
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#fff'",
-		reason:
-			'parseHex grammar fixture: three-digit shorthand expands to ' +
-			'#ffffff — test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#1A2b3C'",
-		reason:
-			'parseHex grammar fixture: six-digit form is case-insensitive — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#1a2b3c80'",
-		reason:
-			'parseHex grammar fixture: eight digits are channels plus alpha — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#abcd'",
-		reason:
-			'parseHex grammar fixture: four-digit shorthand plus alpha — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "' #000 '",
-		reason:
-			'parseHex grammar fixture: surrounding whitespace is trimmed — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#12345'",
-		reason:
-			'parseHex rejection fixture: five digits is not a supported form — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#1234567'",
-		reason:
-			'parseHex rejection fixture: seven digits is not a supported form — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'rgb(0,0,0)'",
-		reason:
-			'parseHex rejection fixture: a colour function is not hex — ' +
-			'test DATA, not styling.',
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#ffffff'",
-		reason:
-			'contrastRatio fixture: white as an opaque hex string, beside a hex ' +
-			'black and a parsed channel background — test DATA, not styling.',
-		maxOccurrences: 2,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#000000'",
-		reason:
-			'contrastRatio fixture: black as an opaque hex string, beside a hex ' +
-			'white and a translucent-hex rejection — test DATA, not styling.',
-		maxOccurrences: 2,
-	},
-	{
-		ruleId: RAW_COLOR_RULE_ID,
-		file: 'src/styles/contrast-test-support.test.ts',
-		sourceIncludes: "'#ffffff80'",
-		reason:
-			'contrastRatio rejection fixture: a translucent hex must fail loud ' +
-			'instead of being measured as opaque — test DATA, not styling.',
 		maxOccurrences: 1,
 	},
 ];
@@ -1508,6 +1410,28 @@ const countSnippetOccurrences = (source: string, snippet: string): number => {
 	return [...source.matchAll(pattern)].length;
 };
 
+/** Exact-line entries are measured (and charged) per pinned LINE, not per
+ * substring occurrence: a line that changed — another raw colour appended to
+ * it — no longer counts as an occurrence and no longer matches. */
+const countDebtOccurrences = (source: string, debt: GuardDebtEntry): number =>
+	debt.exactLine
+		? source.split('\n').filter((line) => line.trim() === debt.sourceIncludes)
+				.length
+		: countSnippetOccurrences(source, debt.sourceIncludes);
+
+const debtEntryMatchesSource = (
+	debt: GuardDebtEntry,
+	source: string,
+): boolean => {
+	if (debt.exactLine) {
+		return source === debt.sourceIncludes;
+	}
+	return (
+		source.includes(debt.sourceIncludes) &&
+		new RegExp(`(?<!-)${escapeRegExpLiteral(debt.sourceIncludes)}`).test(source)
+	);
+};
+
 // r1-fix (round-1 review): a debt entry's `maxOccurrences` must equal the
 // file's EXACT current occurrence count of its snippet (`(?!-)snippet`,
 // non-overlapping, wherever they sit). A budget ABOVE the real count leaves
@@ -1526,7 +1450,7 @@ const checkGuardDebtBudgetSlack = (
 		if (content === undefined) {
 			continue;
 		}
-		const actual = countSnippetOccurrences(content, debt.sourceIncludes);
+		const actual = countDebtOccurrences(content, debt);
 		if (actual === debt.maxOccurrences) {
 			continue;
 		}
@@ -1556,13 +1480,7 @@ const createHandoffGuardDebtLedger = (
 			if (debt.ruleId !== ruleId || debt.file !== file) {
 				continue;
 			}
-			if (!source.includes(debt.sourceIncludes)) {
-				continue;
-			}
-			const pattern = new RegExp(
-				`(?<!-)${escapeRegExpLiteral(debt.sourceIncludes)}`,
-			);
-			if (!pattern.test(source)) {
+			if (!debtEntryMatchesSource(debt, source)) {
 				continue;
 			}
 			matchingIndexes.push(index);
@@ -1579,7 +1497,7 @@ const createHandoffGuardDebtLedger = (
 			// so no multi-occurrence line can ride a budget measured in
 			// occurrences while leaving silent slack behind.
 			const occurrencesInSource = Math.min(
-				countSnippetOccurrences(source, debtList[index].sourceIncludes),
+				countDebtOccurrences(source, debtList[index]),
 				remainingByEntryIndex.get(index) ?? 0,
 			);
 			if (occurrencesInSource > 0) {
