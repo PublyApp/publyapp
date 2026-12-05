@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { isDirectRun } from './is-direct-run.ts';
 
@@ -271,14 +272,65 @@ const ghJson = <T>(args: string[]): T =>
 
 const LIVE_PR_MERGE_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid potentialMergeCommit{oid tree{oid} parents(first:3){nodes{oid}}}}}}`;
 
+/**
+ * GitHub computes the potential merge commit asynchronously after the base
+ * branch moves, so a missing value right after a merge is pending, not wrong.
+ * The bound is one place: six reads with a fixed delay between them.
+ */
+export const LIVE_MERGE_COMPUTATION_ATTEMPTS = 6;
+export const LIVE_MERGE_COMPUTATION_DELAY_MS = 5000;
+
+export type LiveMergeState = {
+	headRefOid?: string;
+	potentialMergeCommit?: LivePotentialMergeCommit | null;
+};
+
+export type LiveMergeReads = {
+	read: () => LiveMergeState;
+	sleep: (milliseconds: number) => Promise<void>;
+	log: (message: string) => void;
+};
+
+/**
+ * Re-reads the live PR until GitHub has computed its potential merge commit,
+ * logging every wait, and fails after the fixed bound with a rerun message.
+ * The reader, sleep and log are injected so tests run instantly.
+ */
+export const readLiveMergeStateWhenComputed = async ({
+	read,
+	sleep,
+	log,
+}: LiveMergeReads): Promise<{ state: LiveMergeState; mergeOid: string }> => {
+	for (
+		let attempt = 1;
+		attempt <= LIVE_MERGE_COMPUTATION_ATTEMPTS;
+		attempt += 1
+	) {
+		const state = read();
+		const mergeOid = state.potentialMergeCommit?.oid;
+		if (mergeOid) {
+			return { state, mergeOid };
+		}
+		if (attempt < LIVE_MERGE_COMPUTATION_ATTEMPTS) {
+			log(
+				`live PR has no potential merge commit yet (read ${attempt}/${LIVE_MERGE_COMPUTATION_ATTEMPTS}); waiting ${LIVE_MERGE_COMPUTATION_DELAY_MS / 1000}s before re-reading`,
+			);
+			await sleep(LIVE_MERGE_COMPUTATION_DELAY_MS);
+		}
+	}
+	const waitedSeconds =
+		((LIVE_MERGE_COMPUTATION_ATTEMPTS - 1) * LIVE_MERGE_COMPUTATION_DELAY_MS) /
+		1000;
+	throw new Error(
+		`GitHub has not computed the potential merge commit for this PR yet after ${LIVE_MERGE_COMPUTATION_ATTEMPTS} reads over ${waitedSeconds}s; rerun this job once GitHub has computed it`,
+	);
+};
+
 // One GraphQL read so the head, oid, tree and parents describe the same state.
 const readLivePrMergeState = (
 	repo: string,
 	prNumber: string,
-): {
-	headRefOid?: string;
-	potentialMergeCommit?: LivePotentialMergeCommit | null;
-} => {
+): LiveMergeState => {
 	const [owner = '', name = ''] = repo.split('/');
 	const response = ghJson<{
 		data?: {
@@ -314,6 +366,20 @@ export type EventMergeCommitReaders = {
 	git: (args: string[]) => string;
 	ghJson: <T>(args: string[]) => T;
 };
+
+export type LivePrRecordReaders = EventMergeCommitReaders & {
+	readMergeState: (repo: string, prNumber: string) => LiveMergeState;
+	sleep: (milliseconds: number) => Promise<void>;
+	log: (message: string) => void;
+};
+
+const defaultLivePrRecordReaders = (): LivePrRecordReaders => ({
+	git,
+	ghJson,
+	readMergeState: readLivePrMergeState,
+	sleep: delay,
+	log: (message) => console.log(message),
+});
 
 /**
  * Parses the header of a raw commit object into its tree and parents.
@@ -388,15 +454,16 @@ type LivePrRecordEnvelope = {
 	event_merge_commit?: MergeCommitContent;
 };
 
-const readLivePrRecord = (
+export const readLivePrRecord = async (
 	repo: string,
 	prNumber: string,
 	runId: number,
 	runAttempt: number,
 	eventSha: string,
 	eventName: string,
-): LivePrRecordEnvelope => {
-	const pr = ghJson<LivePrApiResponse>([
+	readers: LivePrRecordReaders = defaultLivePrRecordReaders(),
+): Promise<LivePrRecordEnvelope> => {
+	const pr = readers.ghJson<LivePrApiResponse>([
 		'pr',
 		'view',
 		prNumber,
@@ -405,20 +472,22 @@ const readLivePrRecord = (
 		'--json',
 		'baseRefName,body,isDraft,author',
 	]);
-	const mergeState = readLivePrMergeState(repo, prNumber);
+	const { state: mergeState, mergeOid } = await readLiveMergeStateWhenComputed({
+		read: () => readers.readMergeState(repo, prNumber),
+		sleep: readers.sleep,
+		log: readers.log,
+	});
 	pr.headRefOid = mergeState.headRefOid ?? '';
 	pr.potentialMergeCommit = mergeState.potentialMergeCommit;
-	const run = ghJson<LivePrSnapshotBinding['run']>([
+	const run = readers.ghJson<LivePrSnapshotBinding['run']>([
 		'api',
 		`repos/${repo}/actions/runs/${runId}`,
 	]);
-	const mergeOid = pr.potentialMergeCommit?.oid;
-	if (!mergeOid) {
-		throw new Error('live PR has no potential merge commit');
-	}
 	const liveContent = liveMergeCommitContent(pr.potentialMergeCommit);
 	const eventMergeCommit =
-		eventSha === mergeOid ? liveContent : readEventMergeCommit(repo, eventSha);
+		eventSha === mergeOid
+			? liveContent
+			: readEventMergeCommit(repo, eventSha, readers);
 	validatePrSnapshotBinding({
 		pr,
 		run,
@@ -495,7 +564,7 @@ if (isDirectRun(import.meta.url)) {
 					await readFile(liveRecordPath, 'utf8'),
 				) as LivePrRecordEnvelope)
 			: undefined;
-	const live = readLivePrRecord(
+	const live = await readLivePrRecord(
 		repo,
 		prNumber,
 		runId,
