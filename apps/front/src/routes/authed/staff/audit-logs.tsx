@@ -340,23 +340,17 @@ const StaffAuditLogsPage = () => {
 
 	const applyFilters = (next: ListFiltersValue): void => {
 		const nextPeriod = (next.period ?? []).at(-1);
-		const preset =
-			nextPeriod === 'today' || nextPeriod === 'week' || nextPeriod === 'month'
-				? nextPeriod
-				: undefined;
-		const keepCustom = nextPeriod === 'custom';
 		void navigate({
 			search: serializeAuditLogsListSearchParams({
 				...search,
 				category: serializeAuditLogCategories(
 					(next.category ?? []) as HistoryCategory[],
 				),
-				period: preset,
+				period: toAuditLogPeriodPreset(nextPeriod),
 				sensitivity: (next.sensitivity ?? []).includes('sensitive')
 					? 'sensitive'
 					: undefined,
-				startDate: keepCustom ? search.startDate : undefined,
-				endDate: keepCustom ? search.endDate : undefined,
+				...customAuditLogDateRange(search, nextPeriod === 'custom'),
 				cursor: undefined,
 			}),
 			replace: true,
@@ -539,6 +533,23 @@ const StaffAuditLogsPage = () => {
 		</>
 	);
 };
+
+/** The period preset a filter value maps to; `custom` keeps its own dates. */
+const toAuditLogPeriodPreset = (
+	value: string | undefined,
+): 'today' | 'week' | 'month' | undefined =>
+	value === 'today' || value === 'week' || value === 'month'
+		? value
+		: undefined;
+
+/** A custom typed range replaces the period preset (same filter, dates win). */
+const customAuditLogDateRange = (
+	search: AuditLogsListSearchParams,
+	keepCustom: boolean,
+): Pick<AuditLogsListSearchParams, 'startDate' | 'endDate'> =>
+	keepCustom
+		? { startDate: search.startDate, endDate: search.endDate }
+		: { startDate: undefined, endDate: undefined };
 
 export const Route = createFileRoute('/_authed-layout/staff/audit-logs')({
 	staticData: {

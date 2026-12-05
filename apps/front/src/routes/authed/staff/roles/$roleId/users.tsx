@@ -1,11 +1,16 @@
 import { IconArrowLeft, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import type { SortingState } from '@tanstack/react-table';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -133,10 +138,14 @@ const StaffRoleUsersPage = () => {
 		controller.search.resetDraftToCommitted,
 	);
 	const selectedIds = selectedListIds(rows, selection);
-
-	const clampedPageIndex = useOffsetPageClamp({
+	const table = useRoleUsersTableState({
+		controller,
+		search,
+		onSearchChange,
+		rows,
+		selection,
 		pageIndex,
-		size: controller.size,
+		setPageIndex,
 		count: usersQuery.data?.count,
 		resetKeys: [
 			roleId,
@@ -146,9 +155,6 @@ const StaffRoleUsersPage = () => {
 			controller.size,
 		],
 	});
-	if (clampedPageIndex !== pageIndex) {
-		setPageIndex(clampedPageIndex);
-	}
 
 	const onSessionExpired = useCallback(
 		() => setShouldLogout(true),
@@ -191,10 +197,7 @@ const StaffRoleUsersPage = () => {
 		/>
 	);
 
-	const totalCount = usersQuery.data?.count ?? null;
-	const hasPreviousPage = pageIndex > 0;
-	const hasNextPage =
-		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
+	const totalCount = table.totalCount;
 	return (
 		<QueryDisplay
 			query={detailQuery}
@@ -267,61 +270,26 @@ const StaffRoleUsersPage = () => {
 									rows={rows}
 									columns={columns}
 									totalCount={totalCount}
-									pageIndex={pageIndex}
+									pageIndex={table.pageIndex}
 									size={controller.size}
-									hasPreviousPage={hasPreviousPage}
-									hasNextPage={hasNextPage}
+									hasPreviousPage={table.hasPreviousPage}
+									hasNextPage={table.hasNextPage}
 									query={usersQuery}
 									errorContent={<RoleUsersErrorContent error={usersError} />}
 									q={search.q ?? ''}
-									sorting={[
-										{
-											id: controller.sort.id,
-											desc: controller.sort.order === 'desc',
-										},
-									]}
+									sorting={table.sorting}
 									selection={listSelection}
 									rowSelection={selection}
 									selectedIds={selectedIds}
 									counts={team.counts}
-									onSearch={(next) => {
-										if (selection.selectedCount > 0) {
-											return;
-										}
-										onSearchChange({ ...search, q: next, cursor: undefined });
-										setPageIndex(0);
-									}}
-									onSortingChange={(next) =>
-										controller.onSortChange(
-											next[0]
-												? {
-														id: next[0].id,
-														order: next[0].desc ? 'desc' : 'asc',
-													}
-												: undefined,
-										)
-									}
+									onSearch={table.onSearch}
+									onSortingChange={table.onSortingChange}
 									onClearSelection={selection.clearSelection}
-									onSelectAllVisible={() =>
-										selection.onSelectionChange(
-											new Set(rows.map((row) => row.id)),
-										)
-									}
+									onSelectAllVisible={table.onSelectAllVisible}
 									onSessionExpired={onSessionExpired}
-									onPageSizeChange={(nextSize) => {
-										setPageIndex(0);
-										controller.onSizeChange(nextSize);
-									}}
-									onNextPage={() => {
-										if (hasNextPage) {
-											setPageIndex((current) => current + 1);
-										}
-									}}
-									onPreviousPage={() => {
-										if (hasPreviousPage) {
-											setPageIndex((current) => Math.max(current - 1, 0));
-										}
-									}}
+									onPageSizeChange={table.onPageSizeChange}
+									onNextPage={table.onNextPage}
+									onPreviousPage={table.onPreviousPage}
 									onOpen={(row) =>
 										void navigate({
 											to: '/staff/staff-users/$userId',
@@ -339,6 +307,77 @@ const StaffRoleUsersPage = () => {
 			}
 		</QueryDisplay>
 	);
+};
+
+/** The list's table wiring: local offset page, sort and selection-safe search. */
+const useRoleUsersTableState = ({
+	controller,
+	search,
+	onSearchChange,
+	rows,
+	selection,
+	pageIndex,
+	setPageIndex,
+	count,
+	resetKeys,
+}: {
+	controller: ReturnType<typeof useTableController>;
+	search: TableSearchParams;
+	onSearchChange: (next: Partial<TableSearchParams>) => void;
+	rows: ReturnType<typeof toStaffRoleUserRows>;
+	selection: ReturnType<typeof useRowSelection>;
+	pageIndex: number;
+	setPageIndex: (next: number | ((current: number) => number)) => void;
+	count: number | null | undefined;
+	resetKeys: readonly unknown[];
+}) => {
+	const clampedPageIndex = useOffsetPageClamp({
+		pageIndex,
+		size: controller.size,
+		count,
+		resetKeys,
+	});
+	if (clampedPageIndex !== pageIndex) {
+		setPageIndex(clampedPageIndex);
+	}
+
+	const totalCount = count ?? null;
+	const hasPreviousPage = pageIndex > 0;
+	const hasNextPage =
+		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
+
+	return {
+		pageIndex,
+		totalCount,
+		hasPreviousPage,
+		hasNextPage,
+		sorting: toSortingState(controller.sort),
+		onSortingChange: (next: SortingState) =>
+			controller.onSortChange(fromSortingState(next)),
+		onSearch: (next: string | undefined): void => {
+			if (selection.selectedCount > 0) {
+				return;
+			}
+			onSearchChange({ ...search, q: next, cursor: undefined });
+			setPageIndex(0);
+		},
+		onPageSizeChange: (nextSize: number): void => {
+			setPageIndex(0);
+			controller.onSizeChange(nextSize);
+		},
+		onNextPage: (): void => {
+			if (hasNextPage) {
+				setPageIndex((current) => current + 1);
+			}
+		},
+		onPreviousPage: (): void => {
+			if (hasPreviousPage) {
+				setPageIndex((current) => Math.max(current - 1, 0));
+			}
+		},
+		onSelectAllVisible: (): void =>
+			selection.onSelectionChange(new Set(rows.map((row) => row.id))),
+	};
 };
 
 export const Route = createFileRoute(

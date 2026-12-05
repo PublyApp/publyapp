@@ -4,11 +4,7 @@ import {
 	type SortOrder,
 } from '~/lib/url-state/table-search-params';
 
-/**
- * A list is paginated one of two ways — keyset (`cursor`) or offset
- * (`pageIndex`, 0-based in URL/page state, 1-based on the wire). A named
- * variant instead of a boolean option, so a caller cannot pass both.
- */
+/** Keyset (`cursor`) or offset (`pageIndex`, 0-based locally, 1-based on the wire). */
 export type ListPagination =
 	| { kind: 'cursor'; cursor?: string | null }
 	| { kind: 'page'; pageIndex?: number };
@@ -36,9 +32,8 @@ const normalizePageIndex = (value: number | undefined): number =>
 		: 0;
 
 /**
- * The wire query parameters every server-side list shares: `q`/`sort`/`cursor`
- * trimmed, the page size as `limit`, and either the cursor or the 1-based
- * page. Resource builders spread this and add their own filters.
+ * The wire query parameters every server-side list shares: trimmed
+ * `q`/`sort`/`cursor`, `limit`, and the page or cursor.
  */
 export const toListQueryParameters = ({
 	q,

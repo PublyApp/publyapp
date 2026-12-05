@@ -1,6 +1,6 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -9,6 +9,7 @@ import { FloatingSelectionBar } from '~/components/table/floating-selection-bar'
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
+	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
 import {
@@ -171,11 +172,7 @@ const StaffTenantUsersPage = () => {
 	// invitations/index.tsx, staff-users.tsx, roles.tsx); the role/status
 	// filter triggers above are disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// Plain function: the React Compiler caches the columns per value, so a
 	// stable handler identity is not needed — and the empty-deps useCallback
@@ -226,63 +223,31 @@ const StaffTenantUsersPage = () => {
 					return renderTenantMissingSlot;
 				}
 
-				const setStatuses = (nextStatuses: KnownTenantUserStatus[]): void => {
-					void navigate({
-						search: serializeTenantUsersListSearchParams({
-							...search,
-							status: serializeTenantUserStatusFilter(nextStatuses),
-							cursor: undefined,
-						}),
-						replace: true,
+				const setStatuses = (next: KnownTenantUserStatus[]): void =>
+					onSearchChange({
+						status: serializeTenantUserStatusFilter(next),
+						cursor: undefined,
 					});
-				};
-
-				const toggleStatus = (status: KnownTenantUserStatus): void => {
-					if (selectedStatuses.includes(status)) {
-						setStatuses(selectedStatuses.filter((value) => value !== status));
-						return;
-					}
-
-					setStatuses([...selectedStatuses, status]);
-				};
-
-				const statusFilterLabel =
-					selectedStatuses.length === 0
-						? t('all-statuses')
-						: selectedStatuses
-								.map((status) => formatTenantUserStatusLabel(status, t))
-								.join(', ');
-
-				const setRoles = (nextRoles: KnownTenantUserRole[]): void => {
-					void navigate({
-						search: serializeTenantUsersListSearchParams({
-							...search,
-							role: serializeTenantUserRoleFilter(nextRoles),
-							cursor: undefined,
-						}),
-						replace: true,
+				const setRoles = (next: KnownTenantUserRole[]): void =>
+					onSearchChange({
+						role: serializeTenantUserRoleFilter(next),
+						cursor: undefined,
 					});
-				};
-
-				const toggleRole = (role: KnownTenantUserRole): void => {
-					if (selectedRoles.includes(role)) {
-						setRoles(selectedRoles.filter((value) => value !== role));
-						return;
-					}
-
-					setRoles([...selectedRoles, role]);
-				};
-
-				const roleFilterLabel =
-					selectedRoles.length === 0
-						? t('all-roles')
-						: selectedRoles
-								.map((role) =>
-									role === 'full_access'
-										? t('full-access')
-										: t('standard-access'),
-								)
-								.join(', ');
+				const toggleStatus = (status: KnownTenantUserStatus): void =>
+					setStatuses(toggleFilterValue(selectedStatuses, status));
+				const toggleRole = (role: KnownTenantUserRole): void =>
+					setRoles(toggleFilterValue(selectedRoles, role));
+				const statusFilterLabel = labelOrAll(
+					selectedStatuses,
+					t('all-statuses'),
+					(status) => formatTenantUserStatusLabel(status, t),
+				);
+				const roleFilterLabel = labelOrAll(
+					selectedRoles,
+					t('all-roles'),
+					(role) =>
+						role === 'full_access' ? t('full-access') : t('standard-access'),
+				);
 
 				return (
 					<TenantDetailsPageShell
@@ -356,6 +321,17 @@ const StaffTenantUsersPage = () => {
 		</QueryDisplay>
 	);
 };
+
+const toggleFilterValue = <T,>(values: T[], value: T): T[] =>
+	values.includes(value)
+		? values.filter((item) => item !== value)
+		: [...values, value];
+
+const labelOrAll = <T,>(
+	values: T[],
+	allLabel: string,
+	format: (value: T) => string,
+): string => (values.length === 0 ? allLabel : values.map(format).join(', '));
 
 export const Route = createFileRoute(
 	'/_authed-layout/staff/tenants/$tenantId/users',
