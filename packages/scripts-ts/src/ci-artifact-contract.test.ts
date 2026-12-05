@@ -6,10 +6,12 @@ import path from 'node:path';
 import { test } from 'vitest';
 
 import {
+	CENTRAL_PARENT_KEYS,
 	FRONT_REPORT_JOB_ID,
 	aggregateCiGate,
 	expectedUpstreamJobKeys,
 	getExpectedJobLanes,
+	parentIsExpected,
 	readRecords,
 	selectLatestAttemptArtifacts,
 	validateCiLaneResult,
@@ -77,30 +79,8 @@ const ALL_LANES_RELEVANT = Object.fromEntries(
 	]),
 );
 
-const PARENT_KEYS = [
-	'quality-js',
-	'quality-dotnet',
-	'guards',
-	'docs-react',
-	'front-build',
-	'front-guards',
-	'front-quality',
-	'audit-development',
-	'audit-production',
-	'api',
-	'api-contract',
-	'front-vitest',
-	'e2e-build',
-	'e2e-smoke',
-	'e2e-test',
-	'e2e-cleanup',
-] as const;
-
 const expectedKeysFor = (eventName: string): readonly string[] =>
 	expectedUpstreamJobKeys(ALL_LANES_RELEVANT, eventName);
-
-const parentExpected = (parent: string, expectedKeys: readonly string[]) =>
-	expectedKeys.some((key) => key === parent || key.startsWith(`${parent}/`));
 
 const makeCompleteRecords = (
 	runAttempt: number = context.runAttempt,
@@ -183,9 +163,9 @@ const completeAggregateInput = (eventName: string = context.eventName) => {
 		records,
 		artifact_filenames: records.map((record) => record.artifact_filename),
 		central_results: Object.fromEntries(
-			PARENT_KEYS.map((job) => [
+			CENTRAL_PARENT_KEYS.map((job) => [
 				job,
-				parentExpected(job, expectedKeys) ? 'success' : 'skipped',
+				parentIsExpected(job, expectedKeys) ? 'success' : 'skipped',
 			]),
 		),
 	};
@@ -568,7 +548,7 @@ test('aggregation accepts a merge_group run: the full e2e lane is relevant and t
 	);
 });
 
-test('aggregation rejects a relevant lane skipped at job level', () => {
+test('aggregation rejects a relevant lane missing from the artifact set', () => {
 	const input = completeAggregateInput('pull_request');
 	const records = input.records.filter(
 		(record) => !record.job.key.startsWith('api/'),
@@ -579,13 +559,24 @@ test('aggregation rejects a relevant lane skipped at job level', () => {
 		records,
 		artifact_filenames: records.map((record) => record.artifact_filename),
 		observed_artifacts: records.map(observe),
+	} satisfies AggregateInput);
+
+	assert.equal(result.ok, false);
+	assert.match(result.failures.join('\n'), /missing upstream result api\/1/);
+});
+
+test('aggregation rejects a relevant parent reported as skipped', () => {
+	const input = completeAggregateInput('pull_request');
+	const result = aggregateCiGate({
+		...input,
+		observed_artifacts: observedArtifactsFor(input),
 		central_results: { ...input.central_results, api: 'skipped' },
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
 	assert.match(
 		result.failures.join('\n'),
-		/missing upstream result api\/1|central parent api must be success/,
+		/central parent api must be success \(found skipped\)/,
 	);
 });
 
@@ -878,7 +869,10 @@ test('partial re-run: a lane absent from every attempt is still missing', () => 
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
-	assert.match(result.failures.join('\n'), /e2e-cleanup|exactly 21/);
+	assert.match(
+		result.failures.join('\n'),
+		/missing upstream result e2e-cleanup/,
+	);
 });
 
 test('partial re-run: an artifact from a future attempt is rejected, not preferred', () => {

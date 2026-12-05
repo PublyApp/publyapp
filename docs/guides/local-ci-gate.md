@@ -11,11 +11,15 @@ one classifier (`CI classifier`), seven parallel verification jobs, two audit jo
 four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
 smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
-`develop`). The classifier emits the six lane decisions once; a lane the classifier marks
-irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`), so it never
-takes a runner. The two e2e test lanes are event-scoped on top of the classifier: a lane that
-does not belong to the current event is skipped the same way, so the aggregate gate sees one
-consistent shape on `pull_request`, `merge_group` and `push`.
+`develop`). The classifier emits the six lane decisions once. A single-lane job whose lane the
+classifier marks irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`),
+so it never takes a runner, uploads no artifact, and reports `skipped`. The two multi-lane jobs
+are the exception: `guards` always runs because it owns always-applicable lanes, and `docs-react`
+runs when any of its quality, docs, or react lanes applies; each uploads one per-job artifact in
+which an inapplicable lane is `not_applicable` and records its sentinel step, and its `needs.*`
+parent result is `success` whenever the job runs. The two e2e test lanes are event-scoped on top
+of the classifier: a lane that does not belong to the current event is skipped the same way, so
+the aggregate gate sees one consistent shape on `pull_request`, `merge_group` and `push`.
 
 The single serial `verification` job was split into seven parallel jobs so no job sits
 behind a meta-check it does not need: `CI quality (JS)`, `CI quality (.NET)`, `CI
@@ -30,10 +34,13 @@ now requires only `ci-final-gate`; `deploy-images.yml` remains an independent
 push-only release workflow.
 
 The central reducer derives the expected upstream artifact set from the same classifier
-outputs and event. A relevant lane must supply its run-scoped `ci-lane-result` artifact and a
-successful `needs.*` result; an inapplicable lane must supply neither and must report
-`skipped`. The gate rejects missing, duplicate, stale, failed, or malformed evidence, and it
-also rejects an artifact or a success result from a lane the classifier made inapplicable.
+outputs and event, per job. A job selected by the classifier must supply its run-scoped
+`ci-lane-result` artifact and a successful `needs.*` result; a skipped single-lane job supplies
+neither and reports `skipped`. Inside that artifact each lane is either `relevant` with its
+executed step evidence or `not_applicable` with its sentinel step, which is why a multi-lane job
+can run while one of its lanes is inapplicable. The gate rejects missing, duplicate, stale,
+failed, or malformed evidence, and it also rejects an artifact or a success result from a lane
+the classifier made inapplicable.
 Focused central checks are available with:
 
 ```bash

@@ -6,10 +6,13 @@ import { test } from 'vitest';
 import { parse } from 'yaml';
 
 import {
+	CENTRAL_CI_EVENTS,
+	CENTRAL_PARENT_KEYS,
 	EXPECTED_UPSTREAM_JOB_KEYS,
 	aggregateCiGate,
 	expectedJobIfExpression,
 	expectedUpstreamJobKeys,
+	parentIsExpected,
 	validateCiLaneResult,
 } from './check-ci-gate-aggregation.ts';
 import { createCiLaneResult } from './ci-lane-result.ts';
@@ -95,6 +98,55 @@ test('a docs-only run keeps the always-applicable guards job and docs-react', ()
 	);
 
 	assert.deepEqual(keys, ['classify', 'guards', 'docs-react']);
+});
+
+test('a push run expects the e2e image build and cleanup but not either test lane', () => {
+	const keys = expectedUpstreamJobKeys(laneOutputs({ e2e: 'true' }), 'push');
+
+	assert.deepEqual(keys, ['classify', 'guards', 'e2e-build', 'e2e-cleanup']);
+
+	const centralResults = Object.fromEntries(
+		CENTRAL_PARENT_KEYS.map((parent) => [
+			parent,
+			parentIsExpected(parent, keys) ? 'success' : 'skipped',
+		]),
+	);
+	const result = aggregateCiGate({
+		run_id: 42,
+		run_attempt: 1,
+		event_sha: 'event-sha',
+		event_name: 'push',
+		workflow_path: '.github/workflows/ci.yml',
+		workflow_ref:
+			'PublyApp/publyapp/.github/workflows/ci.yml@refs/heads/develop',
+		classifier: { result: 'success', outputs: laneOutputs({ e2e: 'true' }) },
+		records: [],
+		central_results: centralResults,
+	});
+
+	assert.deepEqual(result.expected_keys, [
+		'classify',
+		'guards',
+		'e2e-build',
+		'e2e-cleanup',
+	]);
+	assert.ok(
+		!result.failures.some((failure) =>
+			/central parent e2e-(build|cleanup|smoke|test)/.test(failure),
+		),
+		result.failures.join('\n'),
+	);
+});
+
+test('the canonical event set drives the known-event derivation', () => {
+	assert.deepEqual(CENTRAL_CI_EVENTS, ['pull_request', 'merge_group', 'push']);
+	for (const eventName of CENTRAL_CI_EVENTS) {
+		assert.deepEqual(
+			expectedUpstreamJobKeys(laneOutputs(), eventName),
+			['classify', 'guards'],
+			`${eventName} must be known, not the fail-closed fallback`,
+		);
+	}
 });
 
 test('a job owning an always-applicable lane is never skipped or dropped', () => {

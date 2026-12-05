@@ -6,6 +6,7 @@ import process from 'node:process';
 import { parse } from 'yaml';
 
 import {
+	CENTRAL_CI_EVENTS,
 	CENTRAL_EVENT_SCOPED_LANES,
 	EXPECTED_JOB_LANES,
 	EXPECTED_UPSTREAM_JOB_KEYS,
@@ -120,10 +121,9 @@ const REQUIRED_CONTEXT_EVENTS = ['pull_request', 'merge_group'];
  * to be present and unconditional; `push` is optional for direct-push/post-merge
  * validation. Any other event is rejected outright.
  */
-const ALLOWED_GATE_TRIGGER_EVENTS = new Set([
-	...REQUIRED_CONTEXT_EVENTS,
-	'push',
-]);
+const ALLOWED_GATE_TRIGGER_EVENTS: ReadonlySet<string> = new Set(
+	CENTRAL_CI_EVENTS,
+);
 
 /**
  * The exact `name:` expression a gate job must carry: the required check
@@ -1479,6 +1479,23 @@ const readLaneSpecs = (
 	}
 };
 
+/**
+ * The central workflow may subscribe only to the canonical CI events, in the
+ * exact order the gate pins.
+ */
+const checkCentralTriggerKeys = (
+	trigger: JsonObject | undefined,
+	findings: string[],
+): void => {
+	const triggerKeys =
+		trigger && typeof trigger === 'object' ? Object.keys(trigger) : [];
+	if (!deepEqualJson(triggerKeys, [...CENTRAL_CI_EVENTS])) {
+		findings.push(
+			`ci.yml: triggers must be exactly ${CENTRAL_CI_EVENTS.join(', ')}`,
+		);
+	}
+};
+
 const checkCentralHeaderInvariants = (
 	document: CentralDocument,
 	findings: string[],
@@ -1496,13 +1513,7 @@ const checkCentralHeaderInvariants = (
 		findings.push('ci.yml: workflow permissions must be exactly {}');
 	}
 	const trigger = document.on;
-	const triggerKeys =
-		trigger && typeof trigger === 'object' ? Object.keys(trigger) : [];
-	if (!deepEqualJson(triggerKeys, ['pull_request', 'merge_group', 'push'])) {
-		findings.push(
-			'ci.yml: triggers must be exactly pull_request, merge_group, push',
-		);
-	}
+	checkCentralTriggerKeys(trigger, findings);
 	const pullRequest = trigger?.pull_request;
 	const pullRequestKeys =
 		pullRequest !== null &&

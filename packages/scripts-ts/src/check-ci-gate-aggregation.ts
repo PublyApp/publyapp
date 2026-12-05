@@ -24,6 +24,21 @@ export const CLASSIFIER_LANES = [
 export type ClassifierLane = (typeof CLASSIFIER_LANES)[number];
 
 /**
+ * The complete set of events the central workflow may subscribe to: the two
+ * required-check events and the optional post-merge `push`. This is the single
+ * source of truth for the gate's known-event set, the structure guard's
+ * trigger allow-list, and the exact `on:` check, so adding or renaming a
+ * trigger cannot update one of them and leave another stale.
+ */
+export const CENTRAL_CI_EVENTS = [
+	'pull_request',
+	'merge_group',
+	'push',
+] as const;
+
+export type CentralCiEvent = (typeof CENTRAL_CI_EVENTS)[number];
+
+/**
  * The parallel jobs that replace the retired serial `verification` job
  * (#ci-slim). Every entry is a real workflow job that owns its own
  * `ci-lane-result` artifact, its own lane contracts below, and its own parent
@@ -141,7 +156,7 @@ export type CiLaneResultContext = {
 	workflowRef: string;
 };
 
-const CENTRAL_PARENT_KEYS = [
+export const CENTRAL_PARENT_KEYS = [
 	...EXPECTED_VERIFICATION_JOB_KEYS,
 	'audit-development',
 	'audit-production',
@@ -154,6 +169,16 @@ const CENTRAL_PARENT_KEYS = [
 	'e2e-cleanup',
 ] as const;
 
+/**
+ * A parent job owns its own key or any `<parent>/<shard>` key, so a sharded
+ * lane makes its parent expected without listing every shard here.
+ */
+export const parentIsExpected = (
+	parent: string,
+	expectedKeys: readonly string[],
+): boolean =>
+	expectedKeys.some((key) => key === parent || key.startsWith(`${parent}/`));
+
 export type AggregateResult = {
 	ok: boolean;
 	expected_keys: string[];
@@ -161,7 +186,7 @@ export type AggregateResult = {
 	failures: string[];
 };
 
-export type ClassifierEvent = 'pull_request' | 'merge_group';
+export type ClassifierEvent = Exclude<CentralCiEvent, 'push'>;
 
 /**
  * The two e2e lanes are event-scoped (#2260): the twelve-spec smoke lane runs
@@ -769,7 +794,7 @@ export const expectedJobIfExpression = (jobId: string): string => {
 	return classifierCondition(jobId, gate.lanes);
 };
 
-const KNOWN_EVENTS = new Set(['pull_request', 'merge_group', 'push']);
+const KNOWN_EVENTS: ReadonlySet<string> = new Set(CENTRAL_CI_EVENTS);
 
 /**
  * The single relevance rule shared by the gate's expected-key set and the
@@ -1528,9 +1553,7 @@ const validateCentralParentResults = (
 	failures: string[],
 ): void => {
 	for (const key of CENTRAL_PARENT_KEYS) {
-		const expected = expectedKeys.some(
-			(upstreamKey) => upstreamKey === key || upstreamKey.startsWith(`${key}/`),
-		);
+		const expected = parentIsExpected(key, expectedKeys);
 		const actual = centralResults[key];
 		if (expected && actual !== 'success') {
 			push(

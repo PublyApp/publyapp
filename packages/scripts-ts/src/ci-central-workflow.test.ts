@@ -8,7 +8,10 @@ import path from 'node:path';
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
-import { getExpectedJobLanes } from './check-ci-gate-aggregation.ts';
+import {
+	CENTRAL_CI_EVENTS,
+	getExpectedJobLanes,
+} from './check-ci-gate-aggregation.ts';
 import {
 	CENTRAL_VISIBLE_CHECKS,
 	findCentralCiStructureProblems,
@@ -101,6 +104,14 @@ test('central workflow pins concurrency and API timeout contracts', async () => 
 		groupFor({ prNumber: 2109, ref: 'refs/pull/2109/merge', runAttempt: 2 }),
 		'run_attempt must not alter the concurrency group',
 	);
+});
+
+test('central workflow triggers are exactly the canonical CI events', async () => {
+	const workflow = parse(await readFile(workflowPath, 'utf8')) as {
+		on?: Record<string, unknown>;
+	};
+
+	assert.deepEqual(Object.keys(workflow.on ?? {}), [...CENTRAL_CI_EVENTS]);
 });
 
 test('central workflow structure rejects concurrency and API timeout mutations', async () => {
@@ -1313,6 +1324,16 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			'e2e smoke lane removed from the merge-queue gate',
 			jobBlock('gate', (block) => block.replace('        e2e-smoke,\n', '')),
 			/needs/i,
+		],
+		[
+			'sentinel step injected into a single-lane job',
+			jobBlock('api', (block) =>
+				block.replace(
+					'    steps:\n',
+					"    steps:\n      - name: CI lane not applicable (api)\n        id: api-sentinel\n        if: always()\n        run: echo 'api suite is not applicable'\n",
+				),
+			),
+			/sentinel can never run/i,
 		],
 		[
 			'matrix exclude added',
