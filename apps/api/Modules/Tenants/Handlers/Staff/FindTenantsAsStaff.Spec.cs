@@ -522,15 +522,28 @@ public sealed class FindTenantsAsStaffSpec
 		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in order.
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
@@ -591,15 +604,28 @@ public sealed class FindTenantsAsStaffSpec
 		// green. After the swap, the tiebreaker is actually exercised.
 		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "updated_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in order.
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
@@ -655,12 +681,25 @@ public sealed class FindTenantsAsStaffSpec
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "name"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once.
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -696,9 +735,22 @@ public sealed class FindTenantsAsStaffSpec
 			seededIds.Add(id);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "status"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once.
 		var expectedOrder = seededIds
@@ -707,29 +759,10 @@ public sealed class FindTenantsAsStaffSpec
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
-		);
-	}
-
-	private async Task<List<TenantListItem>> _WalkAllPagesAsync(
-		string token, string sortId
-	) {
-		return await StaffListWalkTestHelper.WalkAllPagesAsync<TenantListItem>(
-			async cursor => {
-				var page = await this._Http.GetOkAsync<FindResponse>(
-					TenantTestHelper.GetFindUrl(
-						cursor: cursor,
-						limit: 1,
-						sortId: sortId,
-						sortOrder: "asc"
-					),
-					token
-				);
-				return (page.Data, page.NextCursor);
-			}
 		);
 	}
 

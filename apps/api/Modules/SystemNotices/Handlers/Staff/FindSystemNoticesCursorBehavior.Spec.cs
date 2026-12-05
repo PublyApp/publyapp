@@ -79,46 +79,40 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 		await this._SwapSystemNoticeIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		var visitedCreatedAtOrder = new List<DateTime>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindSystemNoticesCursorBehaviorSpec._FindUrl
-				+ "?limit=1&sort_id=created_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
-
-			var page = await this._Http.GetOkAsync<FindSystemNoticesResponse>(url, token);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(notice => notice.Id));
-			visitedCreatedAtOrder.AddRange(page.Data.Select(notice => notice.CreatedAt));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindSystemNoticesResponse,
+			SystemNoticeItem
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindSystemNoticesCursorBehaviorSpec._FindUrl
+					+ "?limit=1&sort_id=created_at&sort_order=asc",
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers the whole list: no row may repeat and ours must
 		// all be visited exactly once, in CreatedAt ascending order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedSeededOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedSeededOrder.Should().Equal(
+		var visitedSeededOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(notice => notice.Id),
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Assert the OBSERVED CreatedAt order: ascending and equal to the
 		// seeded-but-sorted order, NOT the insertion order.
+		var createdAtByNoticeId = items.ToDictionary(
+			notice => notice.Id,
+			notice => notice.CreatedAt
+		);
 		var visitedSeededCreatedAt = visitedSeededOrder
-			.Select(id => visitedCreatedAtOrder[visitedIds.IndexOf(id)])
+			.Select(id => createdAtByNoticeId[id])
 			.ToList();
 		visitedSeededCreatedAt.Should().Equal(seededOrder.OrderBy(x => x).ToList());
 		visitedSeededCreatedAt.Should().NotEqual(seededOrder);
@@ -160,41 +154,36 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 		// green. After the swap, the tiebreaker is actually exercised.
 		await this._SwapSystemNoticeIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = new List<Guid>();
-		var visitedStartsAtOrder = new List<DateTime>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindSystemNoticesCursorBehaviorSpec._FindUrl
-				+ "?limit=1&sort_id=starts_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindSystemNoticesResponse,
+			SystemNoticeItem
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindSystemNoticesCursorBehaviorSpec._FindUrl
+					+ "?limit=1&sort_id=starts_at&sort_order=asc",
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			var page = await this._Http.GetOkAsync<FindSystemNoticesResponse>(url, token);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(notice => notice.Id));
-			visitedStartsAtOrder.AddRange(page.Data.Select(notice => notice.StartsAt));
-			cursor = page.NextCursor;
-
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var startsAtById = seededIds
 			.Zip(seededOrder, (id, s) => (id, s))
 			.ToDictionary(x => x.id, x => x.s);
-		visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(notice => notice.Id),
+			seededIds,
 			seededIds.OrderBy(id => startsAtById[id]).ThenBy(id => id).ToList()
 		);
 
+		var startsAtByNoticeId = items.ToDictionary(
+			notice => notice.Id,
+			notice => notice.StartsAt
+		);
 		var visitedSeededStartsAt = visitedOrder
-			.Select(id => visitedStartsAtOrder[visitedIds.IndexOf(id)])
+			.Select(id => startsAtByNoticeId[id])
 			.ToList();
 		visitedSeededStartsAt.Should().Equal(seededOrder.OrderBy(x => x).ToList());
 		visitedSeededStartsAt.Should().NotEqual(seededOrder);
@@ -228,24 +217,22 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 			seededOrder.Add(severity);
 		}
 
-		var visitedIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindSystemNoticesCursorBehaviorSpec._FindUrl
-				+ "?limit=1&sort_id=severity&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindSystemNoticesResponse,
+			SystemNoticeItem
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindSystemNoticesCursorBehaviorSpec._FindUrl
+					+ "?limit=1&sort_id=severity&sort_order=asc",
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			var page = await this._Http.GetOkAsync<FindSystemNoticesResponse>(url, token);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(notice => notice.Id));
-			cursor = page.NextCursor;
-
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
+		var visitedIds = items.Select(notice => notice.Id).ToList();
 		visitedIds.Should().OnlyHaveUniqueItems();
 		visitedIds.Should().Contain(seededIds);
 

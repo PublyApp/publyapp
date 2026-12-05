@@ -57,31 +57,24 @@ public sealed class FindTenantRolesCursorBehaviorSpec
 		}
 		seededNames.Sort(StringComparer.OrdinalIgnoreCase);
 
-		var visitedIds = new List<Guid>();
-		var visitedNamesById = new Dictionary<Guid, string>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var query = "limit=1&sort_id=NAME&sort_order=asc";
-			if (cursor is not null) {
-				query += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindTenantRolesResponse,
+			TenantRoleItemResponse
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindTenantRolesCursorBehaviorSpec._GetUrl(
+					tenantId.ToString(),
+					"limit=1&sort_id=NAME&sort_order=asc"
+				),
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			var page = await this._Http.GetOkAsync<FindTenantRolesResponse>(
-				FindTenantRolesCursorBehaviorSpec._GetUrl(tenantId.ToString(), query),
-				token
-			);
-			pages++;
-			foreach (var item in page.Data) {
-				visitedIds.Add(item.Id);
-				visitedNamesById[item.Id] = item.Name;
-			}
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
+		var visitedIds = items.Select(item => item.Id).ToList();
 		// The walk covers the whole list (any seeded default role
 		// included): no row may repeat and ours must all be visited.
 		visitedIds.Should().OnlyHaveUniqueItems();
@@ -89,9 +82,9 @@ public sealed class FindTenantRolesCursorBehaviorSpec
 
 		// Assert the OBSERVED Name order from the wire item matches the lexical
 		// sort, not the insertion order.
-		var visitedNames = visitedIds
-			.Where(seededIds.Contains)
-			.Select(id => visitedNamesById[id])
+		var visitedNames = items
+			.Where(item => seededIds.Contains(item.Id))
+			.Select(item => item.Name)
 			.ToList();
 		visitedNames.Should().Equal(seededNames);
 	}
@@ -110,36 +103,28 @@ public sealed class FindTenantRolesCursorBehaviorSpec
 			seededIds.Add(await RoleTestHelper.SeedTenantRoleWithNameAsync(this._Fixture, tenantId, name));
 		}
 
-		var visitedIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var query = "limit=1&sort_id=id&sort_order=asc";
-			if (cursor is not null) {
-				query += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindTenantRolesResponse,
+			TenantRoleItemResponse
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindTenantRolesCursorBehaviorSpec._GetUrl(
+					tenantId.ToString(),
+					"limit=1&sort_id=id&sort_order=asc"
+				),
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			var page = await this._Http.GetOkAsync<FindTenantRolesResponse>(
-				FindTenantRolesCursorBehaviorSpec._GetUrl(tenantId.ToString(), query),
-				token
-			);
-			pages++;
-			foreach (var item in page.Data) {
-				visitedIds.Add(item.Id);
-			}
-			cursor = page.NextCursor;
-
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
-		var expectedOrder = seededIds.OrderBy(id => id).ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(item => item.Id),
+			seededIds,
+			seededIds.OrderBy(id => id).ToList()
+		);
 	}
 
 	[Fact]
@@ -173,38 +158,29 @@ public sealed class FindTenantRolesCursorBehaviorSpec
 		await this._SwapTenantRoleIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var query = "limit=1&sort_id=created_at&sort_order=asc";
-			if (cursor is not null) {
-				query += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindTenantRolesResponse,
+			TenantRoleItemResponse
+		>(
+			this._Http,
+			token,
+			cursor => CursorWalkAssertions.AppendCursor(
+				FindTenantRolesCursorBehaviorSpec._GetUrl(
+					tenantId.ToString(),
+					"limit=1&sort_id=created_at&sort_order=asc"
+				),
+				cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			var page = await this._Http.GetOkAsync<FindTenantRolesResponse>(
-				FindTenantRolesCursorBehaviorSpec._GetUrl(tenantId.ToString(), query),
-				token
-			);
-			pages++;
-			foreach (var item in page.Data) {
-				visitedIds.Add(item.Id);
-			}
-			cursor = page.NextCursor;
-
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(item => item.Id),
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 	}

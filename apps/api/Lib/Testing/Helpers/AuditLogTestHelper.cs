@@ -163,9 +163,6 @@ internal static class AuditLogTestHelper {
 	) {
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={cursor}");
-		}
 		if (limit.HasValue) {
 			queryParams.Add($"limit={limit.Value}");
 		}
@@ -204,13 +201,10 @@ internal static class AuditLogTestHelper {
 			);
 		}
 
-		if (queryParams.Count == 0) {
-			return AuditLogTestHelper._FindUrl;
-		}
-
-		return AuditLogTestHelper._FindUrl
-			+ "?"
-			+ string.Join("&", queryParams);
+		var url = queryParams.Count == 0
+			? AuditLogTestHelper._FindUrl
+			: AuditLogTestHelper._FindUrl + "?" + string.Join("&", queryParams);
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	public static string GetDetailUrl(Guid logId) {

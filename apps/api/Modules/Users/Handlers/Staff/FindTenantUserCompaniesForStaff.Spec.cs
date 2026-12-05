@@ -50,42 +50,31 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "created_at",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers exactly our memberships, each once, in CreatedAt
 		// ascending order (NOT insertion order).
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		var createdAtByTenantId = seededTenantIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
 			seededTenantIds.OrderBy(id => createdAtByTenantId[id]).ToList()
 		);
 
@@ -128,35 +117,23 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "tenant_name",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "tenant_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		// Production orders by TenantName ascending, then by Id ascending (tiebreaker).
 		// Query the actual tenant names to build the expected order.
 		await using var db = this._Fixture.OpenDb();
@@ -170,7 +147,11 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.OrderBy(id => tenantNames[id])
 			.ThenBy(id => id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -195,35 +176,23 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "status",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		// Production orders by Status ascending, then by Id ascending (tiebreaker).
 		// All three memberships are seeded with the default Status=Active, so the
 		// tiebreaker (Id ascending) determines the order.
@@ -231,7 +200,11 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.OrderBy(id => AccountStatus.Active)
 			.ThenBy(id => id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -578,9 +551,6 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		);
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -594,11 +564,10 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
 
-		if (queryParams.Count == 0) {
-			return basePath;
-		}
-
-		return $"{basePath}?{string.Join("&", queryParams)}";
+		var url = queryParams.Count == 0
+			? basePath
+			: $"{basePath}?{string.Join("&", queryParams)}";
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	private static string _GetRemoveUrl(

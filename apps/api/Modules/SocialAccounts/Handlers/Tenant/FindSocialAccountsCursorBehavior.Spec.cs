@@ -65,47 +65,31 @@ public sealed class FindSocialAccountsCursorBehaviorSpec
 		await this._SwapSocialAccountIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = "/social-accounts/?limit=1&sort_id=created_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
-
-			using var request = new HttpRequestMessage(
-				HttpMethod.Get, url
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindSocialAccountsForTenantResponse,
+			SocialAccountItem
+		>(
+			this._Http,
+			cursor => new HttpRequestMessage(
+				HttpMethod.Get,
+				CursorWalkAssertions.AppendCursor(
+					"/social-accounts/?limit=1&sort_id=created_at&sort_order=asc",
+					cursor
+				)
 			)
 				.WithSessionToken(token)
-				.WithTenantId(tenantId);
-
-			using var response = await this._Http.SendAsync(request);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			var page = await response.Content
-				.ReadFromJsonAsync<FindSocialAccountsForTenantResponse>();
-			page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(a => a.Id));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+				.WithTenantId(tenantId),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers exactly our rows, each once, in order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(a => a.Id),
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
@@ -159,47 +143,31 @@ public sealed class FindSocialAccountsCursorBehaviorSpec
 		// green. After the swap, the tiebreaker is actually exercised.
 		await this._SwapSocialAccountIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = "/social-accounts/?limit=1&sort_id=updated_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
-
-			using var request = new HttpRequestMessage(
-				HttpMethod.Get, url
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindSocialAccountsForTenantResponse,
+			SocialAccountItem
+		>(
+			this._Http,
+			cursor => new HttpRequestMessage(
+				HttpMethod.Get,
+				CursorWalkAssertions.AppendCursor(
+					"/social-accounts/?limit=1&sort_id=updated_at&sort_order=asc",
+					cursor
+				)
 			)
 				.WithSessionToken(token)
-				.WithTenantId(tenantId);
-
-			using var response = await this._Http.SendAsync(request);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			var page = await response.Content
-				.ReadFromJsonAsync<FindSocialAccountsForTenantResponse>();
-			page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(a => a.Id));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+				.WithTenantId(tenantId),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers exactly our rows, each once, in order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(a => a.Id),
+			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
 		);
 

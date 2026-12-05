@@ -74,49 +74,39 @@ public sealed class FindAuditLogsCursorBehaviorSpec
 		await this._SwapAuditLogIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		var visitedCreatedAtOrder = new List<DateTime>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = AuditLogTestHelper.GetFindUrl(
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindAuditLogsResponse,
+			AuditLogItem
+		>(
+			this._Http,
+			token,
+			cursor => AuditLogTestHelper.GetFindUrl(
 				limit: 1,
 				sortId: "created_at",
 				sortOrder: "asc",
 				cursor: cursor
-			);
-			var page = await this._Http.GetOkAsync<FindAuditLogsResponse>(url, token);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(log => log.Id));
-			visitedCreatedAtOrder.AddRange(page.Data.Select(log => log.CreatedAt));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers the whole list: no row may repeat and ours must
 		// all be visited exactly once, in CreatedAt ascending order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		// Assert the OBSERVED order of the sorted field: the walk must return
-		// our rows in ascending CreatedAt, which is NOT the insertion order.
-		var visitedSeededOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedSeededOrder.Should().Equal(
+		var visitedSeededOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(log => log.Id),
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Capture the CreatedAt the API actually returned, in visit order, and
 		// assert it is strictly ascending and equal to the seeded-but-sorted
 		// order — pinning the sort to CreatedAt (not UpdatedAt/in(insertion)).
+		var createdAtByLogId = items.ToDictionary(log => log.Id, log => log.CreatedAt);
 		var visitedSeededCreatedAt = visitedSeededOrder
-			.Select(id => visitedCreatedAtOrder[visitedIds.IndexOf(id)])
+			.Select(id => createdAtByLogId[id])
 			.ToList();
 		visitedSeededCreatedAt.Should().Equal(
 			seededOrder.OrderBy(x => x).ToList()

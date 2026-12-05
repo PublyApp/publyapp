@@ -357,7 +357,23 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		}
 		emails.Sort(StringComparer.OrdinalIgnoreCase);
 
-		var visitedEmails = (await this._WalkAllPagesAsync(token, "email"))
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "email",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+
+		var visitedEmails = users
 			.Select(user => user.Email)
 			.ToList();
 
@@ -402,15 +418,28 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in CreatedAt order.
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
@@ -468,14 +497,27 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// green. After the swap, the tiebreaker is actually exercised.
 		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "updated_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
@@ -527,11 +569,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "first_name"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "first_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -568,11 +623,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "last_name"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "last_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -599,9 +667,22 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			seededIds.Add(userId);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "status"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		var expectedOrder = seededIds
 			.Zip(statuses, (id, s) => (id, s))
@@ -609,7 +690,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -779,28 +860,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			);
 		}
 
-		var seen = new List<Guid>();
-		string? cursor = null;
-		do {
-			using var response = await this._Http.SendWithSessionAsync(
-				HttpMethod.Get,
-				StaffUserTestHelper.GetFindUrl(
-					cursor: cursor,
-					limit: 2,
-					q: marker,
-					access: "full_access"
-				),
-				token
-			);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-			var result = await response.Content.ReadFromJsonAsync<FindResponse>();
-			Assert.NotNull(result);
-			result.Data.Should().OnlyContain(user => user.IsFullAccess);
-			seen.AddRange(result.Data.Select(user => user.Id));
-			cursor = result.NextCursor;
-		} while (cursor is not null);
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 2,
+				q: marker,
+				access: "full_access"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-		seen.Should().HaveCount(3).And.OnlyHaveUniqueItems();
+		users.Should().OnlyContain(user => user.IsFullAccess);
+		users.Select(user => user.Id).Should().HaveCount(3).And.OnlyHaveUniqueItems();
 	}
 
 	[Fact]
@@ -1168,30 +1245,23 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		Guid excludeRoleId,
 		int limit
 	) {
-		var ids = new List<Guid>();
-		string? cursor = null;
-		for (var page = 0; page < 20; page++) {
-			using var response = await this._Http.SendWithSessionAsync(
-				HttpMethod.Get,
-				StaffUserTestHelper.GetFindUrl(
-					cursor: cursor,
-					limit: limit,
-					q: marker,
-					excludeRoleId: excludeRoleId.ToString()
-				),
-				token
-			);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-			var result = await response.Content.ReadFromJsonAsync<FindResponse>();
-			Assert.NotNull(result);
-			ids.AddRange(result.Data.Select(user => user.Id));
-			if (result.NextCursor is null) {
-				break;
-			}
-			cursor = result.NextCursor;
-		}
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: limit,
+				q: marker,
+				excludeRoleId: excludeRoleId.ToString()
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-		return ids;
+		return users.Select(user => user.Id).ToList();
 	}
 
 	private async Task<FindResponse> _FindAsync(string token, string marker, int limit = 50) {
@@ -1200,25 +1270,6 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			token
 		);
 		return result;
-	}
-
-	private async Task<List<StaffUserItemDto>> _WalkAllPagesAsync(
-		string token, string sortId
-	) {
-		return await StaffListWalkTestHelper.WalkAllPagesAsync<StaffUserItemDto>(
-			async cursor => {
-				var page = await this._Http.GetOkAsync<FindResponse>(
-					StaffUserTestHelper.GetFindUrl(
-						cursor: cursor,
-						limit: 1,
-						sortId: sortId,
-						sortOrder: "asc"
-					),
-					token
-				);
-				return (page.Data, page.NextCursor);
-			}
-		);
 	}
 
 	private async Task _AddStaffSessionAsync(

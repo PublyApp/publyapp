@@ -1134,15 +1134,29 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "accepted_at"))
-				.Select(i => i.Id)
-				.ToList();
+			var items = await CursorWalkAssertions.WalkAllPagesAsync<
+				FindResponse,
+				InvitationListItemDto
+			>(
+				this._Http,
+				staffToken,
+				cursor => InvitationTestHelper.GetTenantFindUrl(
+					acmeTenantId,
+					cursor: cursor,
+					limit: 1,
+					sortId: "accepted_at",
+					sortOrder: "asc"
+				),
+				page => page.Data,
+				page => page.NextCursor
+			);
+			var visitedIds = items.Select(i => i.Id).ToList();
 
 			// The walk covers exactly our rows, each once, in order.
 			var acceptedAtById = seededIds
 				.Zip(seededAcceptedAt, (id, c) => (id, c))
 				.ToDictionary(x => x.id, x => x.c);
-			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 				visitedIds,
 				seededIds,
 				seededIds.OrderBy(id => acceptedAtById[id]).ThenBy(id => id).ToList()
@@ -1185,14 +1199,28 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			// green. After the swap, the tiebreaker is actually exercised.
 			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "created_at"))
-				.Select(i => i.Id)
-				.ToList();
+			var items = await CursorWalkAssertions.WalkAllPagesAsync<
+				FindResponse,
+				InvitationListItemDto
+			>(
+				this._Http,
+				staffToken,
+				cursor => InvitationTestHelper.GetTenantFindUrl(
+					acmeTenantId,
+					cursor: cursor,
+					limit: 1,
+					sortId: "created_at",
+					sortOrder: "asc"
+				),
+				page => page.Data,
+				page => page.NextCursor
+			);
+			var visitedIds = items.Select(i => i.Id).ToList();
 
 			var createdAtById = seededIds
 				.Zip(seededCreatedAt, (id, c) => (id, c))
 				.ToDictionary(x => x.id, x => x.c);
-			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 				visitedIds,
 				seededIds,
 				seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
@@ -1235,14 +1263,28 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			// green. After the swap, the tiebreaker is actually exercised.
 			await InvitationTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 			(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-			var visitedIds = (await this._WalkAllPagesAsync(acmeTenantId, staffToken, "expires_at"))
-				.Select(i => i.Id)
-				.ToList();
+			var items = await CursorWalkAssertions.WalkAllPagesAsync<
+				FindResponse,
+				InvitationListItemDto
+			>(
+				this._Http,
+				staffToken,
+				cursor => InvitationTestHelper.GetTenantFindUrl(
+					acmeTenantId,
+					cursor: cursor,
+					limit: 1,
+					sortId: "expires_at",
+					sortOrder: "asc"
+				),
+				page => page.Data,
+				page => page.NextCursor
+			);
+			var visitedIds = items.Select(i => i.Id).ToList();
 
 			var expiresAtById = seededIds
 				.Zip(seededExpiresAt, (id, e) => (id, e))
 				.ToDictionary(x => x.id, x => x.e);
-			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 				visitedIds,
 				seededIds,
 				seededIds.OrderBy(id => expiresAtById[id]).ThenBy(id => id).ToList()
@@ -1276,20 +1318,31 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				seededEmails.Add(email);
 			}
 
-			var visited = await this._WalkAllPagesAsync(
-				acmeTenantId,
+			var items = await CursorWalkAssertions.WalkAllPagesAsync<
+				FindResponse,
+				InvitationListItemDto
+			>(
+				this._Http,
 				staffToken,
-				"email"
+				cursor => InvitationTestHelper.GetTenantFindUrl(
+					acmeTenantId,
+					cursor: cursor,
+					limit: 1,
+					sortId: "email",
+					sortOrder: "asc"
+				),
+				page => page.Data,
+				page => page.NextCursor
 			);
-			var visitedIds = visited.Select(i => i.Id).ToList();
-			var visitedEmails = visited.Select(i => i.Email).ToList();
+			var visitedIds = items.Select(i => i.Id).ToList();
+			var visitedEmails = items.Select(i => i.Email).ToList();
 
 			var expectedOrder = seededIds
 				.Zip(seededEmails, (id, email) => (id, email))
 				.OrderBy(x => x.email, StringComparer.OrdinalIgnoreCase)
 				.Select(x => x.id)
 				.ToList();
-			StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+			CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 				visitedIds,
 				seededIds,
 				expectedOrder
@@ -1302,27 +1355,6 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 				.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)
 				.ToList();
 			visitedOrder.Should().Equal(expectedEmailOrder);
-		}
-
-		private async Task<List<InvitationListItemDto>> _WalkAllPagesAsync(
-			Guid tenantId, string staffToken, string sortId
-		) {
-			return await StaffListWalkTestHelper
-				.WalkAllPagesAsync<InvitationListItemDto>(
-					async cursor => {
-						var page = await this._Http.GetOkAsync<FindResponse>(
-							InvitationTestHelper.GetTenantFindUrl(
-								tenantId,
-								cursor: cursor,
-								limit: 1,
-								sortId: sortId,
-								sortOrder: "asc"
-							),
-							staffToken
-						);
-						return (page.Data, page.NextCursor);
-					}
-				);
 		}
 
 		private async Task<Guid> _CreateTenantInvitationAsync(

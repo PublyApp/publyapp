@@ -68,58 +68,41 @@ public sealed class FindPostsCursorBehaviorSpec : IClassFixture<ApiFixture> {
 		await this._SwapPostIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		var visitedCreatedAtOrder = new List<DateTime>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindPostsCursorBehaviorSpec._PostsUrl
-				+ "?limit=1&sort_id=created_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
-
-			using var request = new HttpRequestMessage(
-				HttpMethod.Get, url
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindPostsResponse,
+			PostItem
+		>(
+			this._Http,
+			cursor => new HttpRequestMessage(
+				HttpMethod.Get,
+				CursorWalkAssertions.AppendCursor(
+					FindPostsCursorBehaviorSpec._PostsUrl
+						+ "?limit=1&sort_id=created_at&sort_order=asc",
+					cursor
+				)
 			)
 				.WithSessionToken(token)
-				.WithTenantId(tenantId);
-
-			using var response = await this._Http.SendAsync(request);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			var page = await response.Content
-				.ReadFromJsonAsync<FindPostsResponse>();
-			page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(post => post.Id));
-			visitedCreatedAtOrder.AddRange(page.Data.Select(post => post.CreatedAt));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+				.WithTenantId(tenantId),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers the whole list: no row may repeat and ours must
 		// all be visited exactly once, in CreatedAt ascending order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedSeededOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedSeededOrder.Should().Equal(
+		var visitedSeededOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(post => post.Id),
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Assert the OBSERVED CreatedAt order: ascending and equal to the
 		// seeded-but-sorted order, NOT the insertion order.
+		var createdAtByPostId = items.ToDictionary(post => post.Id, post => post.CreatedAt);
 		var visitedSeededCreatedAt = visitedSeededOrder
-			.Select(id => visitedCreatedAtOrder[visitedIds.IndexOf(id)])
+			.Select(id => createdAtByPostId[id])
 			.ToList();
 		visitedSeededCreatedAt.Should().Equal(seededOrder.OrderBy(x => x).ToList());
 		visitedSeededCreatedAt.Should().NotEqual(seededOrder);
@@ -160,58 +143,41 @@ public sealed class FindPostsCursorBehaviorSpec : IClassFixture<ApiFixture> {
 		await this._SwapPostIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = new List<Guid>();
-		var visitedUpdatedAtOrder = new List<DateTime>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var url = FindPostsCursorBehaviorSpec._PostsUrl
-					+ "?limit=1&sort_id=updated_at&sort_order=asc";
-			if (cursor is not null) {
-				url += $"&cursor={Uri.EscapeDataString(cursor)}";
-			}
-
-			using var request = new HttpRequestMessage(
-				HttpMethod.Get, url
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindPostsResponse,
+			PostItem
+		>(
+			this._Http,
+			cursor => new HttpRequestMessage(
+				HttpMethod.Get,
+				CursorWalkAssertions.AppendCursor(
+					FindPostsCursorBehaviorSpec._PostsUrl
+						+ "?limit=1&sort_id=updated_at&sort_order=asc",
+					cursor
+				)
 			)
 				.WithSessionToken(token)
-				.WithTenantId(tenantId);
-
-			using var response = await this._Http.SendAsync(request);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			var page = await response.Content
-				.ReadFromJsonAsync<FindPostsResponse>();
-			page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(post => post.Id));
-			visitedUpdatedAtOrder.AddRange(page.Data.Select(post => post.UpdatedAt));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+				.WithTenantId(tenantId),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers the whole list: no row may repeat and ours must
 		// all be visited exactly once, in UpdatedAt ascending order.
-		visitedIds.Should().OnlyHaveUniqueItems();
-		visitedIds.Should().Contain(seededIds);
-
-		var visitedSeededOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedSeededOrder.Should().Equal(
+		var visitedSeededOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(post => post.Id),
+			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Assert the OBSERVED UpdatedAt order: ascending and equal to the
 		// seeded-but-sorted order, NOT the insertion order.
+		var updatedAtByPostId = items.ToDictionary(post => post.Id, post => post.UpdatedAt);
 		var visitedSeededUpdatedAt = visitedSeededOrder
-			.Select(id => visitedUpdatedAtOrder[visitedIds.IndexOf(id)])
+			.Select(id => updatedAtByPostId[id])
 			.ToList();
 		visitedSeededUpdatedAt.Should().Equal(seededOrder.OrderBy(x => x).ToList());
 		visitedSeededUpdatedAt.Should().NotEqual(seededOrder);

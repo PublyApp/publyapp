@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -6,6 +5,7 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
@@ -43,14 +43,8 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 		);
 	}
 
-	private static HttpResponseMessage _Json(int status, string json) {
-		return new HttpResponseMessage((HttpStatusCode)status) {
-			Content = new StringContent(json, Encoding.UTF8, "application/json"),
-		};
-	}
-
 	private static HttpResponseMessage _Message() {
-		return DiscordWebhookSocialAdapterSpec._Json(200, """{"id":"555","channel_id":"666","content":"x"}""");
+		return JsonHttpResponse.Create(200, """{"id":"555","channel_id":"666","content":"x"}""");
 	}
 
 	private static PublishMedia _Media(string? alt) {
@@ -155,7 +149,7 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 	[InlineData(403)]
 	[InlineData(404)]
 	public async Task ItShouldMapAGoneWebhookToAnAccountFailureWithoutTheUrl(int status) {
-		var handler = new RecordingHandler(_ => DiscordWebhookSocialAdapterSpec._Json(status, """{"message":"Unknown Webhook","code":10015}"""));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(status, """{"message":"Unknown Webhook","code":10015}"""));
 
 		var result = await DiscordWebhookSocialAdapterSpec._Provider(handler)
 			.PublishAsync(DiscordWebhookSocialAdapterSpec._Request(), CancellationToken.None);
@@ -166,7 +160,7 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldMapABadRequestToAContentFailure() {
-		var handler = new RecordingHandler(_ => DiscordWebhookSocialAdapterSpec._Json(400, """{"message":"Cannot send an empty message","code":50006}"""));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(400, """{"message":"Cannot send an empty message","code":50006}"""));
 
 		var result = await DiscordWebhookSocialAdapterSpec._Provider(handler)
 			.PublishAsync(DiscordWebhookSocialAdapterSpec._Request(), CancellationToken.None);
@@ -177,11 +171,11 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldRetryLaterHonoringTheRetryAfterHeaderThenTheBody() {
 		var withHeader = new RecordingHandler(_ => {
-			var response = DiscordWebhookSocialAdapterSpec._Json(429, """{"message":"You are being rate limited.","retry_after":9.0}""");
+			var response = JsonHttpResponse.Create(429, """{"message":"You are being rate limited.","retry_after":9.0}""");
 			response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(45));
 			return response;
 		});
-		var bodyOnly = new RecordingHandler(_ => DiscordWebhookSocialAdapterSpec._Json(429, """{"message":"You are being rate limited.","retry_after":2.5,"global":false}"""));
+		var bodyOnly = new RecordingHandler(_ => JsonHttpResponse.Create(429, """{"message":"You are being rate limited.","retry_after":2.5,"global":false}"""));
 
 		var first = await DiscordWebhookSocialAdapterSpec._Provider(withHeader)
 			.PublishAsync(DiscordWebhookSocialAdapterSpec._Request(), CancellationToken.None);
@@ -194,7 +188,7 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldTreatServerAndTransportErrorsOnTheWriteAsAmbiguous() {
-		var server = new RecordingHandler(_ => DiscordWebhookSocialAdapterSpec._Json(502, "{}"));
+		var server = new RecordingHandler(_ => JsonHttpResponse.Create(502, "{}"));
 		var transport = new RecordingHandler(_ => throw new HttpRequestException($"reset {DiscordWebhookSocialAdapterSpec._Url}"));
 
 		var first = await DiscordWebhookSocialAdapterSpec._Provider(server)

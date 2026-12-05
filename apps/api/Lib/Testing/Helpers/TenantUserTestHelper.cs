@@ -50,9 +50,6 @@ internal static class TenantUserTestHelper {
 
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={cursor}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -69,9 +66,10 @@ internal static class TenantUserTestHelper {
 			queryParams.Add($"q={Uri.EscapeDataString(search)}");
 		}
 
-		return queryParams.Count > 0
+		var url = queryParams.Count > 0
 			? $"{basePath}?{string.Join("&", queryParams)}"
 			: basePath;
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	/// <summary>

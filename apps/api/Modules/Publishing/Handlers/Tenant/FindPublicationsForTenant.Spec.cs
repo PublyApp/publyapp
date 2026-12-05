@@ -144,29 +144,23 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 		var seeded = await this._SeedScheduledRowsAsync(3);
 		var (acmeId, acmeToken) = await this._LoginAsAcmeAdminAsync();
 
-		var seenIds = new List<Guid>();
-		string? cursor = null;
-		for (var page = 0; page < 10; page++) {
-			var url = FindPublicationsForTenantSpec._PublicationsUrl
-				+ "?status=scheduled&limit=2"
-				+ (cursor is null ? "" : "&cursor=" + cursor);
-			using var request = new HttpRequestMessage(HttpMethod.Get, url)
-				.WithSessionToken(acmeToken).WithTenantId(acmeId);
-			using var response = await this._Http.SendAsync(request);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindPublicationsForTenantResponse,
+			PublicationListItem
+		>(
+			this._Http,
+			cursor => new HttpRequestMessage(
+				HttpMethod.Get,
+				CursorWalkAssertions.AppendCursor(
+					FindPublicationsForTenantSpec._PublicationsUrl + "?status=scheduled&limit=2",
+					cursor
+				)
+			).WithSessionToken(acmeToken).WithTenantId(acmeId),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-			var payload = await response.Content
-				.ReadFromJsonAsync<FindPublicationsForTenantResponse>();
-			Assert.NotNull(payload);
-
-			seenIds.AddRange(payload.Data.Select(item => item.Id));
-			if (payload.NextCursor is null) {
-				break;
-			}
-			cursor = payload.NextCursor;
-		}
-
-		seenIds.Should().BeEquivalentTo(seeded);
+		items.Select(item => item.Id).Should().BeEquivalentTo(seeded);
 	}
 
 	[Fact]
