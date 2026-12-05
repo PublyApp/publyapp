@@ -21,8 +21,8 @@ import type {
 	StaffInvitationDetails,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -117,11 +117,12 @@ const buildBulkCreateStaffInvitationsBody = (
 	),
 });
 
-const bulkCreateStaffInvitationsMutationOptions = buildStaffMutationOptions<
+const bulkCreateStaffInvitationsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffInvitationsCreated | undefined,
 	BulkCreateStaffInvitationsInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-invitations', 'bulk-create'],
 		mutationFn: async (client, variables) =>
@@ -153,11 +154,12 @@ export const buildBulkRevokeStaffInvitationsBody = (
 	),
 });
 
-const bulkRevokeStaffInvitationsMutationOptions = buildStaffMutationOptions<
+const bulkRevokeStaffInvitationsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffInvitationActionResult | undefined,
 	BulkRevokeStaffInvitationsInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-invitations', 'bulk-revoke'],
 		mutationFn: (client, variables) =>
@@ -169,11 +171,12 @@ const bulkRevokeStaffInvitationsMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffInvitationsQueryOptions = buildStaffQueryOptions<
+export const staffInvitationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffInvitationsResult,
 	StaffInvitationsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-invitations'],
 		fetcher: async (client, variables) => {
@@ -191,11 +194,12 @@ export const staffInvitationsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffInvitationDetailsQueryOptions = buildStaffQueryOptions<
+export const staffInvitationDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	StaffInvitationDetails,
 	StaffInvitationDetailsVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-invitations', 'details'],
 		fetcher: async (client, variables) => {
@@ -213,11 +217,12 @@ export const staffInvitationDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const staffInvitationLinkMutationOptions = buildStaffMutationOptions<
+const staffInvitationLinkMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffInvitationLinkResult,
 	StaffInvitationActionVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-invitations', 'link'],
 		mutationFn: async (client, variables) => {
@@ -236,11 +241,12 @@ const staffInvitationLinkMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const resendStaffInvitationMutationOptions = buildStaffMutationOptions<
+const resendStaffInvitationMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffInvitationActionVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-invitations', 'resend'],
 		mutationFn: (client, variables) =>
@@ -252,11 +258,12 @@ const resendStaffInvitationMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const revokeStaffInvitationMutationOptions = buildStaffMutationOptions<
+const revokeStaffInvitationMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffInvitationActionVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-invitations', 'revoke'],
 		mutationFn: (client, variables) =>

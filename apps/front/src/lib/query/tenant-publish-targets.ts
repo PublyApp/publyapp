@@ -13,7 +13,7 @@ import type {
 	PublishTargetLimits,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -175,11 +175,12 @@ export type TenantPublishTargetsQueryVariables = {
 	projectId?: string | null;
 };
 
-export const tenantPublishTargetsQueryOptions = buildTenantQueryOptions<
+export const tenantPublishTargetsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetPublishTargetsForTenantResponse,
 	TenantPublishTargetsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PUBLISH_TARGETS_QUERY_KEY],
 		fetcher: async (client, variables) => {

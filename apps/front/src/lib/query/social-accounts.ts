@@ -8,7 +8,7 @@ import {
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 /** Wire statuses come from C2's `SocialAccountWire.FormatStatus`:
  * `active | needs_reconnect | revoked`. Tones follow Epic C §3 exactly —
@@ -148,11 +148,12 @@ export const toSocialAccountRows = (
 /** The list has no filters of its own; only the tenant the factory scopes it to. */
 type SocialAccountsQueryVariables = { tenantId: string };
 
-export const socialAccountsQueryOptions = buildTenantQueryOptions<
+export const socialAccountsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	SocialAccountsWireResponse,
 	SocialAccountsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...SOCIAL_ACCOUNTS_QUERY_KEY],
 		fetcher: async (client) => {

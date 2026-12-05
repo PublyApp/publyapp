@@ -8,7 +8,7 @@ import type {
 
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 
-/** A `lib/query/*` factory (`buildStaffQueryOptions` shape): key builder + fetcher.
+/** A `lib/query/*` factory (`buildScopedQueryOptions` shape): key builder + fetcher.
  *
  * `TVariables = never` is the ERASED form: a concrete factory's parameter is
  * only assignable to `never` under `strictFunctionTypes`, so a spec entry

@@ -4,7 +4,7 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { StaffUploadCreated } from '@org/client-ts/models/index';
-import { buildStaffMutationOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedMutationOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 export type UploadStaffImageInput = {
 	file: File;
@@ -24,11 +24,12 @@ const buildUploadImageBody = async (file: File): Promise<MultipartBody> => {
 	return body;
 };
 
-const uploadStaffImageMutationOptions = buildStaffMutationOptions<
+const uploadStaffImageMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	StaffUploadCreated | undefined,
 	UploadStaffImageInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-uploads', 'create'],
 		mutationFn: async (client, variables) =>

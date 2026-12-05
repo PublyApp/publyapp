@@ -7,7 +7,7 @@ import type {
 	AuditLogListItem,
 	FindTenantActivityForStaffResponse,
 } from '@org/client-ts/models/index';
-import { buildStaffQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 export type TenantActivityQueryVariables = {
 	tenantId: string;
@@ -110,11 +110,12 @@ export const toTenantActivityRows = (
 	return rows;
 };
 
-export const tenantActivityQueryOptions = buildStaffQueryOptions<
+export const tenantActivityQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantActivityForStaffResponse,
 	TenantActivityQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_ACTIVITY_QUERY_KEY],
 		fetcher: async (client, variables) => {

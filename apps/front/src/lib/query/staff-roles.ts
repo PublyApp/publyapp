@@ -23,8 +23,8 @@ import type {
 } from '@org/client-ts/models/index';
 import type { StaffGetResponse } from '@org/client-ts/staff/permissions/scopes/staff/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -429,11 +429,12 @@ export const buildUpdateStaffRoleBody = (
 	return body;
 };
 
-export const staffRolesQueryOptions = buildStaffQueryOptions<
+export const staffRolesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffRolesResult,
 	StaffRolesQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_ROLES_QUERY_KEY],
 		fetcher: async (client, vars) => {
@@ -458,11 +459,12 @@ export const staffRolesQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const createStaffRoleMutationOptions = buildStaffMutationOptions<
+const createStaffRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	StaffRoleCreated | undefined,
 	CreateStaffRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'create'],
 		mutationFn: (client, variables) =>
@@ -475,11 +477,12 @@ const createStaffRoleMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffRoleDetailsQueryOptions = buildStaffQueryOptions<
+export const staffRoleDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetStaffRoleByIdResult,
 	StaffRoleDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-roles', 'details'],
 		fetcher: async (client, variables) => {
@@ -495,11 +498,12 @@ export const staffRoleDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffRolePermissionKeysQueryOptions = buildStaffQueryOptions<
+export const staffRolePermissionKeysQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffRolePermissionsResult,
 	StaffRolePermissionKeysQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-roles', 'permission-keys'],
 		fetcher: async (client, variables) => {
@@ -517,11 +521,12 @@ export const staffRolePermissionKeysQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffPermissionCatalogQueryOptions = buildStaffQueryOptions<
+export const staffPermissionCatalogQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	StaffGetResponse,
 	StaffPermissionCatalogQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-permissions', 'catalog'],
 		fetcher: async (client, variables) => {
@@ -550,11 +555,12 @@ export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
 export const useCreateStaffRoleMutation = () =>
 	useMutation(createStaffRoleMutationOptions);
 
-const updateStaffRoleMutationOptions = buildStaffMutationOptions<
+const updateStaffRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffRoleByIdResult | undefined,
 	UpdateStaffRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'update'],
 		mutationFn: (client, variables) =>
@@ -636,11 +642,12 @@ const buildBulkDeleteStaffRolesBody = (
 	),
 });
 
-const bulkDeleteStaffRolesMutationOptions = buildStaffMutationOptions<
+const bulkDeleteStaffRolesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkRoleActionResult | undefined,
 	BulkStaffRoleActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_ROLES_QUERY_KEY, 'bulk-delete'],
 		mutationFn: (client, variables) =>

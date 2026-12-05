@@ -12,7 +12,7 @@ import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-schedu
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { RenditionResponse } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -67,11 +67,12 @@ export const toTenantPublicationRendition = (
 	};
 };
 
-export const tenantPublicationRenditionQueryOptions = buildTenantQueryOptions<
+export const tenantPublicationRenditionQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	RenditionResponse,
 	{ publicationId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PUBLICATION_RENDITION_QUERY_KEY],
 		fetcher: async (client, variables) => {

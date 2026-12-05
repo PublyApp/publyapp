@@ -19,8 +19,8 @@ import type {
 	StaffRoleUserItem,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -110,11 +110,12 @@ export const buildStaffRoleUsersRequestQuery = (
 	};
 };
 
-export const staffRoleUsersQueryOptions = buildStaffQueryOptions<
+export const staffRoleUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffRoleUsersResult,
 	StaffRoleUsersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-roles', 'users'],
 		fetcher: async (client, variables) => {
@@ -161,11 +162,12 @@ export type BulkUnassignStaffRoleUsersInput = {
 	userIds: string[];
 };
 
-const bulkUnassignStaffRoleUsersMutationOptions = buildStaffMutationOptions<
+const bulkUnassignStaffRoleUsersMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffRoleUserUnassignActionResult | undefined,
 	BulkUnassignStaffRoleUsersInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'bulk-unassign-users'],
 		mutationFn: (client, variables) =>
@@ -192,11 +194,12 @@ export const useBulkUnassignStaffRoleUsersMutation = () => {
 
 export type BulkAssignStaffRoleUsersInput = BulkUnassignStaffRoleUsersInput;
 
-const bulkAssignStaffRoleUsersMutationOptions = buildStaffMutationOptions<
+const bulkAssignStaffRoleUsersMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffRoleUserAssignActionResult | undefined,
 	BulkAssignStaffRoleUsersInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'bulk-assign-users'],
 		mutationFn: (client, variables) =>
