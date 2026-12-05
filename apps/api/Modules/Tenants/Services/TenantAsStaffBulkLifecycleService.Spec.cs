@@ -269,18 +269,11 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 	}
 
 	private async Task<Guid> _SeedTenantAsync(TenantStatus status) {
-		await using var db = this._Fixture.OpenDb();
-		var tenant = new Tenant {
-			Name = $"Bulk Lifecycle Service {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-
-		db.Context.Tenant.Add(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"Bulk Lifecycle Service {Guid.NewGuid():N}",
+			status: status
+		);
 	}
 
 	private async Task<Tenant> _GetTenantAsync(Guid tenantId) {

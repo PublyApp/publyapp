@@ -98,21 +98,24 @@ internal static class StaffUserTestHelper {
 	}
 
 	/// <summary>
-	/// Seeds a staff user with no roles and returns its session token.
+	/// Seeds a staff user with no roles and returns its session token and id.
 	/// </summary>
-	public static async Task<string> CreateUnprivilegedStaffUserTokenAsync(
+	public static async Task<(string Token, Guid UserId)> CreateUnprivilegedStaffUserAsync(
 		ApiFixture fixture,
-		TestAuthClient authClient
+		TestAuthClient authClient,
+		string emailPrefix = "no-perms",
+		string firstName = "NoPerm",
+		string lastName = "User"
 	) {
-		var email = $"no-perms-{Guid.NewGuid():N}@example.com";
+		var email = $"{emailPrefix}-{Guid.NewGuid():N}@example.com";
 
 		await using var db = fixture.OpenDb();
 
 		var user = new User {
 			Email = email,
 			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "User",
+			FirstName = firstName,
+			LastName = lastName,
 			IsVerified = true,
 			Status = UserStatus.Active,
 		};
@@ -126,7 +129,53 @@ internal static class StaffUserTestHelper {
 		_ = db.Context.UserAccount.Add(staffAccount);
 		_ = await db.Context.SaveChangesAsync();
 
-		return await authClient.LoginAsync(email, TestConstants.SeedPassword);
+		var token = await authClient.LoginAsync(email, TestConstants.SeedPassword);
+		return (token, userId);
+	}
+
+	/// <summary>
+	/// Seeds a staff user with no roles and returns its session token.
+	/// </summary>
+	public static async Task<string> CreateUnprivilegedStaffUserTokenAsync(
+		ApiFixture fixture,
+		TestAuthClient authClient,
+		string emailPrefix = "no-perms",
+		string firstName = "NoPerm",
+		string lastName = "User"
+	) {
+		var (token, _) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			fixture,
+			authClient,
+			emailPrefix,
+			firstName,
+			lastName
+		);
+		return token;
+	}
+
+	/// <summary>
+	/// Resolves a staff user id by email through the staff list endpoint. Pass
+	/// <paramref name="search"/> to let the API narrow the list first.
+	/// </summary>
+	public static async Task<string> GetStaffUserIdByEmailAsync(
+		HttpClient http,
+		string staffToken,
+		string email,
+		string? search = null
+	) {
+		return await http.GetListedIdByEmailAsync<StaffUserListItem>(
+			StaffUserTestHelper.GetFindUrl(limit: 50, q: search),
+			staffToken,
+			email,
+			$"Staff user with email '{email}' not found",
+			candidate => candidate.Email,
+			candidate => candidate.Id.ToString()
+		);
+	}
+
+	private sealed record StaffUserListItem {
+		public Guid Id { get; init; }
+		public string Email { get; init; } = string.Empty;
 	}
 
 	/// <summary>Sets a staff user's status directly, bypassing the API.</summary>

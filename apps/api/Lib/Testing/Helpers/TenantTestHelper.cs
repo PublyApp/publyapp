@@ -3,10 +3,12 @@ using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Entities;
 
 using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 
@@ -411,7 +413,170 @@ internal static class TenantTestHelper {
 		return tenantId;
 	}
 
-	/// <summary>Pins a tenant's UpdatedAt, bypassing the audit interceptor.</summary>
+	/// <summary>
+	/// Seeds an active tenant directly into <paramref name="db"/> and returns its
+	/// id. The name is <paramref name="namePrefix"/> plus a unique suffix.
+	/// </summary>
+	public static async Task<Guid> SeedTenantAsync(
+		AppDbContext db,
+		string namePrefix
+	) {
+		var tenant = new Tenant {
+			Name = $"{namePrefix} {Guid.NewGuid():N}",
+			Code = Guid.NewGuid().ToString("N")[..10],
+			Status = TenantStatus.Active,
+			MaxUsers = 10,
+		};
+		_ = db.Tenant.Add(tenant);
+		_ = await db.SaveChangesAsync();
+		return tenant.GetRequiredId();
+	}
+
+	/// <summary>
+	/// Seeds a tenant plus an active admin holding the tenant full-access role.
+	/// </summary>
+	public static async Task<(Guid TenantId, Guid AdminUserId)>
+	SeedTenantWithFullAccessAdminAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string adminFirstName = "Tenant",
+		string adminLastName = "Admin"
+	) {
+		var (tenantId, adminUserId, _) = await TenantTestHelper._SeedTenantAdminAsync(
+			fixture,
+			tenantNamePrefix,
+			adminEmailPrefix,
+			adminFirstName,
+			adminLastName,
+			tenantFirst: true
+		);
+
+		return (tenantId, adminUserId);
+	}
+
+	/// <summary>
+	/// Seeds a tenant with an active admin and a suspended peer, both holding the
+	/// tenant full-access role.
+	/// </summary>
+	public static async Task<(Guid UserId, Guid TenantId)>
+	SeedTenantAdminWithSuspendedPeerAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string peerEmailPrefix
+	) {
+		var (tenantId, adminUserId, _) = await TenantTestHelper._SeedTenantAdminAsync(
+			fixture,
+			tenantNamePrefix,
+			adminEmailPrefix,
+			"Tenant",
+			"Admin",
+			tenantFirst: false,
+			peerEmailPrefix
+		);
+
+		return (adminUserId, tenantId);
+	}
+
+	private static async Task<(Guid TenantId, Guid AdminUserId, string Unique)>
+	_SeedTenantAdminAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string adminFirstName,
+		string adminLastName,
+		bool tenantFirst,
+		string? peerEmailPrefix = null
+	) {
+		var unique = Guid.NewGuid().ToString("N");
+		var adminEmail = $"{adminEmailPrefix}-{unique}@example.com";
+		var peerEmail = peerEmailPrefix is null
+			? null
+			: $"{peerEmailPrefix}-{unique}@example.com";
+
+		if (tenantFirst) {
+			var tenantId = await TenantTestHelper._SeedUniqueTenantAsync(
+				fixture,
+				tenantNamePrefix,
+				unique
+			);
+			var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
+				fixture,
+				tenantId,
+				adminEmail,
+				adminFirstName,
+				adminLastName,
+				fullAccess: true
+			);
+			if (peerEmail is not null) {
+				_ = await TenantUserTestHelper.SeedTenantUserAsync(
+					fixture,
+					tenantId,
+					peerEmail,
+					"Suspended",
+					"Peer",
+					status: UserStatus.Suspended,
+					fullAccess: true
+				);
+			}
+
+			return (tenantId, adminUserId, unique);
+		}
+
+		var adminRowUserId = await TenantUserTestHelper.SeedTenantUserRowAsync(
+			fixture,
+			adminEmail,
+			adminFirstName,
+			adminLastName
+		);
+		Guid? peerRowUserId = null;
+		if (peerEmail is not null) {
+			peerRowUserId = await TenantUserTestHelper.SeedTenantUserRowAsync(
+				fixture,
+				peerEmail,
+				"Suspended",
+				"Peer",
+				UserStatus.Suspended
+			);
+		}
+
+		var memberFirstTenantId = await TenantTestHelper._SeedUniqueTenantAsync(
+			fixture,
+			tenantNamePrefix,
+			unique
+		);
+		await TenantUserTestHelper.AttachTenantAccountAsync(
+			fixture,
+			memberFirstTenantId,
+			adminRowUserId,
+			fullAccess: true
+		);
+		if (peerRowUserId is not null) {
+			await TenantUserTestHelper.AttachTenantAccountAsync(
+				fixture,
+				memberFirstTenantId,
+				peerRowUserId.Value,
+				fullAccess: true
+			);
+		}
+
+		return (memberFirstTenantId, adminRowUserId, unique);
+	}
+
+	private static Task<Guid> _SeedUniqueTenantAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string unique
+	) {
+		return TenantTestHelper.SeedTenantAsync(
+			fixture,
+			$"{tenantNamePrefix} {unique}",
+			Guid.NewGuid().ToString("N")[..12],
+			maxUsers: 100
+		);
+	}
+
 	public static async Task SetUpdatedAtAsync(
 		ApiFixture fixture,
 		Guid tenantId,
@@ -427,29 +592,12 @@ internal static class TenantTestHelper {
 	}
 
 	/// <summary>Swaps two tenant ids so the UUID v7 tiebreaker is exercised.</summary>
-	public static async Task SwapIdsAsync(
+	public static Task SwapIdsAsync(
 		ApiFixture fixture,
 		Guid idA,
 		Guid idB
 	) {
-		await using var db = fixture.OpenDb();
-		var temp = Guid.NewGuid();
-
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			temp,
-			idA
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idA,
-			idB
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idB,
-			temp
-		);
+		return SpecDbHelper.SwapIdsAsync<Tenant>(fixture, idA, idB);
 	}
 
 	// Response DTOs for tenant list deserialization

@@ -9,9 +9,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Tenants.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -57,18 +54,11 @@ public sealed class FindTenantActivityForStaffSpec
 	private async Task<Guid> _SeedTenantAsync(
 		string namePrefix
 	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 20,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{namePrefix} {Guid.NewGuid():N}",
+			maxUsers: 20
+		);
 	}
 
 	private async Task<Guid> _SeedTenantMemberAsync(
@@ -76,28 +66,13 @@ public sealed class FindTenantActivityForStaffSpec
 		string firstName = "Member",
 		string lastName = "Fixture"
 	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = $"tenant-activity-{Guid.NewGuid():N}@example.com",
-			Password = PasswordUtils.HashPassword(
-				TestConstants.SeedPassword
-			),
-			FirstName = firstName,
-			LastName = lastName,
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(), tenantId
+		return await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			$"tenant-activity-{Guid.NewGuid():N}@example.com",
+			firstName,
+			lastName
 		);
-		await db.Context.UserAccount.AddAsync(account);
-		await db.Context.SaveChangesAsync();
-
-		return user.GetRequiredId();
 	}
 
 	private async Task<Guid> _SeedEntryAsync(

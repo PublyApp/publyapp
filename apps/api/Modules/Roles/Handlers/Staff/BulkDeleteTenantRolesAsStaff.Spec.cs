@@ -8,7 +8,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
@@ -498,16 +497,11 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 	}
 
 	private async Task<Guid> _SeedTenantRoleAsync(Guid tenantId) {
-		await using var db = this._Fixture.OpenDb();
-		var role = Role.CreateTenantRole(
+		return await RoleTestHelper.SeedTenantRoleWithNameAsync(
+			this._Fixture,
 			tenantId,
 			"Cross Tenant Bulk Delete " + Guid.NewGuid().ToString("N")[..8]
 		);
-
-		await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		return role.GetRequiredId();
 	}
 
 	private async Task _AttachTenantRoleRelationsAsync(
@@ -515,10 +509,11 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		Guid roleId
 	) {
 		await using var db = this._Fixture.OpenDb();
-		var userAccountId = await BulkDeleteTenantRolesAsStaffSpec._GetTenantAccountIdByEmailAsync(
-			db.Context,
+		var userAccountId = await RoleTestHelper.GetTenantUserAccountIdByEmailAsync(
+			this._Fixture,
 			tenantId,
-			TestConstants.AcmeAdminEmail
+			TestConstants.AcmeAdminEmail,
+			"Seeded tenant account was not found."
 		);
 
 		// Add both relation types so the successful bulk-delete path proves it cleans
@@ -706,26 +701,6 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		}
 	}
 
-	private static async Task<Guid> _GetTenantAccountIdByEmailAsync(
-		AppDbContext dbContext,
-		Guid tenantId,
-		string email
-	) {
-		var accountId = await (
-			from account in dbContext.UserAccount
-			where account.User.Email == email
-				&& account.TenantId == tenantId
-				&& account.Scope == AccountScope.Tenant
-				&& !account.IsDeleted
-			select account.Id
-		).FirstOrDefaultAsync();
-
-		if (accountId is null) {
-			throw new InvalidOperationException("Seeded tenant account was not found.");
-		}
-
-		return accountId.Value;
-	}
 
 
 	// Keep large body-shape cases generated locally so invalid/edge tests do not

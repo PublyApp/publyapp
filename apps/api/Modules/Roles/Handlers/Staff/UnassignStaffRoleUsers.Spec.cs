@@ -14,7 +14,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -421,25 +420,12 @@ public sealed class UnassignStaffRoleUsersSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _SeedActiveStaffUserAsync(string email) {
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "Bulk",
-			LastName = "Unassign",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var staffAccount = UserAccount.CreateStaffAccount(user.GetRequiredId());
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		return user.GetRequiredId();
+		return await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
+			email,
+			"Bulk",
+			"Unassign"
+		);
 	}
 
 	private async Task _AttachStaffUserToRoleAsync(Guid roleId, Guid userId) {

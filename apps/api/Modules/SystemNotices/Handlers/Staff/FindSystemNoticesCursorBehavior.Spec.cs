@@ -76,7 +76,7 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapSystemNoticeIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<SystemNotice>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -152,7 +152,7 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(StartsAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapSystemNoticeIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<SystemNotice>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
 			FindSystemNoticesResponse,
@@ -358,19 +358,5 @@ public sealed class FindSystemNoticesCursorBehaviorSpec
 		public Guid Id { get; init; }
 		public DateTime CreatedAt { get; init; }
 		public DateTime StartsAt { get; init; }
-	}
-
-	private async Task _SwapSystemNoticeIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE system_notices SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE system_notices SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE system_notices SET id = {0} WHERE id = {1}",
-			idB, temp);
 	}
 }

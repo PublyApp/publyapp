@@ -10,7 +10,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -64,7 +63,7 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await TenantUserIdentityDangerZoneForStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -116,7 +115,7 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await TenantUserIdentityDangerZoneForStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -162,7 +161,7 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await TenantUserIdentityDangerZoneForStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -292,11 +291,11 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 	ItShouldReturnConflictWhenGloballySuspendingAlreadySuspendedTenantUser() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();
-		var seeded = await this._SeedTenantUserIdentityAsync(UserStatus.Suspended);
+		var userId = await this._SeedTenantUserIdentityAsync(UserStatus.Suspended);
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Post,
-			TenantUserIdentityDangerZoneForStaffSpec._GetSuspendUrl(seeded.UserId.ToString()),
+			TenantUserIdentityDangerZoneForStaffSpec._GetSuspendUrl(userId.ToString()),
 			staffToken
 		);
 
@@ -309,11 +308,16 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 	ItShouldReturnBadRequestWhenGloballySuspendingLastActiveTenantAdmin() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();
-		var seeded = await this._SeedTenantAdminIdentityWithSuspendedAdminPeerAsync();
+		var (adminUserId, _) = await TenantTestHelper.SeedTenantAdminWithSuspendedPeerAsync(
+			this._Fixture,
+			"Danger Zone Admin Tenant",
+			"tenant-user-admin-danger-zone",
+			"tenant-user-suspended-admin-peer"
+		);
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Post,
-			TenantUserIdentityDangerZoneForStaffSpec._GetSuspendUrl(seeded.UserId.ToString()),
+			TenantUserIdentityDangerZoneForStaffSpec._GetSuspendUrl(adminUserId.ToString()),
 			staffToken
 		);
 
@@ -326,11 +330,11 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 	ItShouldReturnConflictWhenReactivatingActiveTenantUser() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();
-		var seeded = await this._SeedTenantUserIdentityAsync(UserStatus.Active);
+		var userId = await this._SeedTenantUserIdentityAsync(UserStatus.Active);
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Post,
-			TenantUserIdentityDangerZoneForStaffSpec._GetReactivateUrl(seeded.UserId.ToString()),
+			TenantUserIdentityDangerZoneForStaffSpec._GetReactivateUrl(userId.ToString()),
 			staffToken
 		);
 
@@ -338,98 +342,21 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 		await response.ShouldBeProblemAsync(ResponseKeys.UserNotSuspended);
 	}
 
-	private async Task<SeededTenantUserIdentity>
-	_SeedTenantUserIdentityAsync(UserStatus status) {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var user = new User {
-			Email = $"tenant-user-danger-zone-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Tenant",
-			LastName = "Danger Zone",
-			Status = status,
-			IsVerified = true,
-		};
-		var tenant = new Tenant {
-			Name = $"Danger Zone Tenant {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
-
-		await db.Context.User.AddAsync(user);
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		await db.Context.UserAccount.AddAsync(
-			UserAccount.CreateTenantAccount(
-				user.GetRequiredId(),
-				tenant.GetRequiredId()
-			)
+	private async Task<Guid> _SeedTenantUserIdentityAsync(UserStatus status) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"Danger Zone Tenant {Guid.NewGuid():N}",
+			code: Guid.NewGuid().ToString("N")[..12],
+			maxUsers: 100
 		);
-		await db.Context.SaveChangesAsync();
 
-		return new SeededTenantUserIdentity(
-			user.GetRequiredId(),
-			tenant.GetRequiredId(),
-			user.Email
-		);
-	}
-
-	private async Task<SeededTenantUserIdentity>
-	_SeedTenantAdminIdentityWithSuspendedAdminPeerAsync() {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var user = new User {
-			Email = $"tenant-user-admin-danger-zone-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Tenant",
-			LastName = "Admin",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		var suspendedPeer = new User {
-			Email = $"tenant-user-suspended-admin-peer-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Suspended",
-			LastName = "Peer",
-			Status = UserStatus.Suspended,
-			IsVerified = true,
-		};
-		var tenant = new Tenant {
-			Name = $"Danger Zone Admin Tenant {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
-
-		await db.Context.User.AddRangeAsync(user, suspendedPeer);
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		var tenantId = tenant.GetRequiredId();
-		var accounts = new[] {
-			UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId),
-			UserAccount.CreateTenantAccount(suspendedPeer.GetRequiredId(), tenantId),
-		};
-
-		await db.Context.UserAccount.AddRangeAsync(accounts);
-		await db.Context.SaveChangesAsync();
-
-		foreach (var account in accounts) {
-			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-				db.Context,
-				tenantId,
-				account.GetRequiredId()
-			);
-		}
-
-		return new SeededTenantUserIdentity(
-			user.GetRequiredId(),
+		return await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
 			tenantId,
-			user.Email
+			$"tenant-user-danger-zone-{Guid.NewGuid():N}@example.com",
+			"Tenant",
+			"Danger Zone",
+			status
 		);
 	}
 
@@ -448,73 +375,9 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 			$"Unsupported identity action '{action}'."
 		);
 	}
-
-	private static async Task<string> _GetUserIdByEmailAsync(
-		HttpClient http,
-		string staffToken,
-		Guid tenantId,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForTenantAsStaff.RootFn(
-				tenantId.ToString()
-			),
-			Routes.Users.ForTenantAsStaff.Find
-		) + "?limit=50";
-
-		using var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			url
-		).WithSessionToken(staffToken);
-
-		using var response = await http.SendAsync(request);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content
-			.ReadFromJsonAsync<FindUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize tenant user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"User with email '{email}' not found in tenant"
-			);
-		}
-
-		return user.Id;
-	}
-
-	private sealed record FindUsersResponse {
-		public List<TenantUserItem> Data { get; init; } = [];
-		public string? NextCursor { get; init; }
-	}
-
-	private sealed record TenantUserItem {
-		public string Id { get; init; } = string.Empty;
-		public string Email { get; init; } = string.Empty;
-	}
-
 	private sealed record TenantUserDetailsResponse {
 		public Guid Id { get; init; }
 		public string Email { get; init; } = string.Empty;
 		public string Status { get; init; } = string.Empty;
 	}
-
-	private sealed record SeededTenantUserIdentity(
-		Guid UserId,
-		Guid TenantId,
-		string Email
-	);
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Uploads.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -221,12 +222,7 @@ public sealed class UploadAssetReferenceServiceSpec : IClassFixture<ApiFixture> 
 	}
 
 	private AppDbContext _CreateDbContext() {
-		var connectionString = this._GetConnectionString();
-		var dbContext = new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
+		var dbContext = SpecDbHelper.CreateDbContext(this._Fixture);
 		dbContext.Database.SetCommandTimeout(60);
 		return dbContext;
 	}
@@ -263,17 +259,5 @@ public sealed class UploadAssetReferenceServiceSpec : IClassFixture<ApiFixture> 
 		var asset = await db.UploadAsset.AsNoTracking()
 			.SingleAsync(a => a.RelativePath == path);
 		return asset;
-	}
-
-	private string _GetConnectionString() {
-		using var scope = this._Fixture.Factory.Services.CreateScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>().Database.GetConnectionString();
-		if (string.IsNullOrEmpty(connectionString)) {
-			throw new InvalidOperationException(
-				"Test database connection string was unexpectedly null."
-			);
-		}
-		return connectionString;
 	}
 }

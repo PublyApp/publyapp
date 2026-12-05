@@ -2,7 +2,6 @@ using System.Net;
 
 using FluentAssertions;
 
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -84,7 +83,7 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var existingUserId = await StaffUserDangerZonePermissionsSpec._GetStaffUserIdByEmailAsync(
+		var existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			adminToken,
 			TestConstants.StaffAdminEmail
@@ -103,7 +102,7 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var existingUserId = await StaffUserDangerZonePermissionsSpec._GetStaffUserIdByEmailAsync(
+		var existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			adminToken,
 			TestConstants.StaffAdminEmail
@@ -173,7 +172,7 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var existingUserId = await StaffUserDangerZonePermissionsSpec._GetStaffUserIdByEmailAsync(
+		var existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			adminToken,
 			TestConstants.StaffAdminEmail
@@ -196,7 +195,7 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 	public async Task ItShouldReturnForbiddenForStaffWithoutDeletePermission() {
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var existingUserId = await StaffUserDangerZonePermissionsSpec._GetStaffUserIdByEmailAsync(
+		var existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			adminToken,
 			TestConstants.StaffAdminEmail
@@ -211,57 +210,6 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 	}
 
 	// -- Helpers --
-
-	private static async Task<string> _GetStaffUserIdByEmailAsync(
-		HttpClient http,
-		string staffToken,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
-		) + "?limit=50";
-
-		using var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			url
-		).WithSessionToken(staffToken);
-
-		using var response = await http.SendAsync(request);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content.ReadFromJsonAsync<FindStaffUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize staff user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"Staff user with email '{email}' not found"
-			);
-		}
-
-		return user.Id.ToString();
-	}
-
-
 	// -- Response DTOs --
 
-	private class FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem> { }
-
-	private record StaffUserItem {
-		public Guid Id { get; init; }
-		public string Email { get; init; } = string.Empty;
-	}
 }

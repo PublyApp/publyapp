@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
 
@@ -80,7 +80,7 @@ public sealed class BlueskySessionAdapterSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldMapAnUnusableStoredCredentialToAccountFailure() {
 		await using var scope = this._CreateScope();
 		var db = BlueskySessionAdapterSpec._ResolveDb(scope);
-		var tenantId = await BlueskySessionAdapterSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Session Provider");
 		db.SocialAccount.Add(new SocialAccount {
 			TenantId = tenantId,
 			Provider = SocialProvider.Bluesky,
@@ -170,22 +170,9 @@ public sealed class BlueskySessionAdapterSpec : IClassFixture<ApiFixture> {
 				.Options
 		);
 	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Session Provider {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
-
 	private static async Task<Guid> _SeedConnectedAccountAsync(AsyncServiceScope scope) {
 		var db = BlueskySessionAdapterSpec._ResolveDb(scope);
-		var tenantId = await BlueskySessionAdapterSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Session Provider");
 		var protector = scope.ServiceProvider
 			.GetRequiredService<ICredentialProtector>();
 		var account = new SocialAccount {

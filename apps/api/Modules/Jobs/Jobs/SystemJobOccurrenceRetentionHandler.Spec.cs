@@ -27,7 +27,7 @@ public sealed class SystemJobOccurrenceRetentionHandlerSpec : IClassFixture<ApiF
 		var oldKey = $"{marker}.old";
 		var exactKey = $"{marker}.exact";
 		var recentKey = $"{marker}.recent";
-		await using var dbContext = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
 		try {

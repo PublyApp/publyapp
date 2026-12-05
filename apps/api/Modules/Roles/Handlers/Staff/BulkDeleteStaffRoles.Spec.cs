@@ -540,16 +540,11 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _SeedTenantRoleAsync(Guid tenantId) {
-		await using var db = this._Fixture.OpenDb();
-		var role = Role.CreateTenantRole(
+		return await RoleTestHelper.SeedTenantRoleWithNameAsync(
+			this._Fixture,
 			tenantId,
 			"Wrong Scope Bulk Delete " + Guid.NewGuid().ToString("N")[..8]
 		);
-
-		await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		return role.GetRequiredId();
 	}
 
 	private async Task _AttachStaffRoleUserLinkAsync(Guid roleId) {

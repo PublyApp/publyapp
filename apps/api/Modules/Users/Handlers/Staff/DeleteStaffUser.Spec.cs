@@ -36,14 +36,6 @@ public sealed class DeleteStaffUserSpec : IClassFixture<ApiFixture> {
 		);
 	}
 
-	private static string _GetFindUrl() {
-		return PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
-		) + "?limit=100";
-	}
-
 	private static string _GetByIdUrl(string userId) {
 		return PathUtils.Join(
 			Routes.Staff.Root,
@@ -269,7 +261,7 @@ public sealed class DeleteStaffUserSpec : IClassFixture<ApiFixture> {
 
 	private async Task _AssertFindStaffUsersDoesNotContainAsync(string staffToken, string userId) {
 		var result = await this._Http.GetOkAsync<FindStaffUsersResponse>(
-			DeleteStaffUserSpec._GetFindUrl(),
+			StaffUserTestHelper.GetFindUrl(limit: 100),
 			staffToken
 		);
 		result.Data.Should().NotContain(x => x.Id == Guid.Parse(userId));

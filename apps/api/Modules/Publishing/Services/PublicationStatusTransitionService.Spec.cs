@@ -81,7 +81,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldMoveScheduledToInProgressAndCountTheAttempt() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -98,7 +98,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldClearThePauseCauseWhenResumingToInProgress() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Paused);
 		seeded.LastError = "account disconnected";
 		await db.SaveChangesAsync();
@@ -117,7 +117,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldPublishWithRecordIdentityAndClearTheCause() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		seeded.LastError = "older transient cause";
 		await db.SaveChangesAsync();
@@ -146,7 +146,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 	[InlineData("   ")]
 	[InlineData("\u200B\u2800\u0007")]
 	public async Task ItShouldNeverStoreABlankCauseAndFallBackToTheCategorySentence(string cause) {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -164,7 +164,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldRetryFromFailedKeepingTheKeyResettingAttemptsAndClearingTheCauseOnlyWhenTheNextAttemptStarts() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 		var key = seeded.IdempotencyKey;
@@ -203,7 +203,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldFailWithASanitisedCause() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 		var cause = "Bluesky refused the record: 'super-secret-token-value' is invalid";
@@ -226,7 +226,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldPauseWithACause() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -246,7 +246,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldRescheduleKeepingTheKeyStable() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Failed);
 		seeded.ExternalRecordId = "stale-record";
 		await db.SaveChangesAsync();
@@ -268,7 +268,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldRefuseAnIllegalTransition() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -289,7 +289,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldHideForeignTenantRowsWithoutThrowing() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -305,7 +305,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldTruncateAnOversizedRawCause() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 		var oversized = new string('x', 5000);
@@ -326,7 +326,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldKeepAttemptsMonotonicAcrossCycles() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Failed);
 		var firstAttemptCount = seeded.Attempts;
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
@@ -348,7 +348,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldPauseAScheduledPublicationAndPreserveItsInstant() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -373,7 +373,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldResumeAPausedPublicationKeepingItsOriginalInstant() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Paused);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 
@@ -394,7 +394,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldThrowWhenMarkScheduledIsCalledOnAnAlreadyScheduledRow() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
 

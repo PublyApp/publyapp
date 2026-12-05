@@ -676,7 +676,11 @@ public sealed class FindTenantUsersAsStaffSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapTenantUserIdsAsync(seededIds[0], seededIds[2]);
+		await StaffUserTestHelper.SwapIdsAsync(
+			this._Fixture,
+			Guid.Parse(seededIds[0]),
+			Guid.Parse(seededIds[2])
+		);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -998,13 +1002,5 @@ public sealed class FindTenantUsersAsStaffSpec
 			= string.Empty;
 		public bool IsFullAccess { get; init; }
 		public List<string> Roles { get; init; } = [];
-	}
-
-	private Task _SwapTenantUserIdsAsync(string idA, string idB) {
-		return StaffUserTestHelper.SwapIdsAsync(
-			this._Fixture,
-			Guid.Parse(idA),
-			Guid.Parse(idB)
-		);
 	}
 }

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.SocialAccounts.Entities;
 
 using Xunit;
 
@@ -62,7 +63,7 @@ public sealed class FindSocialAccountsCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapSocialAccountIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<SocialAccount>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -141,7 +142,7 @@ public sealed class FindSocialAccountsCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(UpdatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapSocialAccountIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<SocialAccount>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
 			FindSocialAccountsForTenantResponse,
@@ -260,19 +261,5 @@ public sealed class FindSocialAccountsCursorBehaviorSpec
 
 	private sealed record SocialAccountItem {
 		public Guid Id { get; init; }
-	}
-
-	private async Task _SwapSocialAccountIdsAsync(Guid idA, Guid idB) {
-		await using var dbContext = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE social_accounts SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE social_accounts SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE social_accounts SET id = {0} WHERE id = {1}",
-			idB, temp);
 	}
 }

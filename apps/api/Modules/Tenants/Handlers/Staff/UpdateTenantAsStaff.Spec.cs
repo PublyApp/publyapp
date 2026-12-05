@@ -1217,23 +1217,21 @@ public sealed class UpdateTenantAsStaffSpec
 		TenantStatus status = TenantStatus.Active,
 		int maxUsers = 10
 	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = maxUsers,
-		};
-
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
+		var name = $"{namePrefix} {Guid.NewGuid():N}";
+		var code = Guid.NewGuid().ToString("N")[..10];
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			code: code,
+			status: status,
+			maxUsers: maxUsers
+		);
 
 		return new SeededTenantSnapshot(
-			TenantId: tenant.GetRequiredId(),
-			Name: tenant.Name,
-			Code: tenant.Code,
-			MaxUsers: tenant.MaxUsers
+			TenantId: tenantId,
+			Name: name,
+			Code: code,
+			MaxUsers: maxUsers
 		);
 	}
 

@@ -11,7 +11,6 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -932,7 +931,13 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var token = await this._CreateUnprivilegedStaffTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-invitations",
+			"NoPerm",
+			"Invitations"
+		);
 
 		using var response = await this._Http.SendAsync(
 			FindStaffInvitationsSpec._CreateFindRequest(token)
@@ -1109,30 +1114,6 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		_ = await dbContext.SaveChangesAsync();
 	}
 
-
-	private async Task<string> _CreateUnprivilegedStaffTokenAsync() {
-		var email = $"no-perms-invitations-{Guid.NewGuid():N}@example.com";
-
-		await using var dbContext = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Invitations",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-		_ = dbContext.Context.User.Add(user);
-		_ = await dbContext.Context.SaveChangesAsync();
-
-		var staffAccount = UserAccount.CreateStaffAccount(user.GetRequiredId());
-		staffAccount.ValidateAccountType();
-		_ = dbContext.Context.UserAccount.Add(staffAccount);
-		_ = await dbContext.Context.SaveChangesAsync();
-
-		return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-	}
 
 	private sealed record FindResponse {
 		public List<InvitationListItemDto> Data { get; init; } = [];
