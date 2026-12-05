@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
 using PublyApp.Api.Infrastructure.Jobs;
@@ -21,8 +22,6 @@ public static class OpenApiDocumentCli {
 	// loudly instead of producing a clean-looking no-host exit. Only the
 	// `pnpm openapi:generate` script sets it.
 	public const string GenerateFlagName = "PUBLYAPP_OPENAPI_GENERATE";
-	// Same refused-boot code as the #1319 probe: 78 = EX_CONFIG (sysexits.h).
-	public const int RejectedExitCode = 78;
 
 	private const string _DocumentName = "v1";
 	private const string _DefaultOutputPath = "apps/api/openapi.json";
@@ -59,10 +58,7 @@ public static class OpenApiDocumentCli {
 	// composing anything, unless the dedicated flag is set by the package script.
 	private static void _EnforceExplicitOptIn() {
 		var rawValue = Environment.GetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName);
-		if (
-			string.Equals(rawValue, "1", StringComparison.Ordinal)
-			|| string.Equals(rawValue, "true", StringComparison.OrdinalIgnoreCase)
-		) {
+		if (ExplicitOptIn.IsAccepted(rawValue)) {
 			return;
 		}
 
@@ -72,7 +68,7 @@ public static class OpenApiDocumentCli {
 				+ "OpenAPI generation is an explicit command, never a boot path; run "
 				+ "`pnpm openapi:generate` from the repository root."
 		);
-		Environment.Exit(OpenApiDocumentCli.RejectedExitCode);
+		Environment.Exit(ExplicitOptIn.RejectedExitCode);
 	}
 
 	/// <summary>
@@ -110,7 +106,19 @@ public static class OpenApiDocumentCli {
 			OpenApiDocumentCli._DocumentName
 		);
 		var document = await provider.GetOpenApiDocumentAsync(cancellationToken);
-		await OpenApiDocumentCli._WriteAsync(document, outputPath, cancellationToken);
+		// Same named options the runtime endpoint serialises with: reading the version
+		// from AddAppOpenApi's registration (never a literal here) keeps the committed
+		// document and /openapi/v1.json on one specification version.
+		var openApiVersion = app.Services
+			.GetRequiredService<IOptionsMonitor<OpenApiOptions>>()
+			.Get(OpenApiDocumentCli._DocumentName)
+			.OpenApiVersion;
+		await OpenApiDocumentCli._WriteAsync(
+			document,
+			outputPath,
+			openApiVersion,
+			cancellationToken
+		);
 	}
 
 	/// <summary>
@@ -141,6 +149,7 @@ public static class OpenApiDocumentCli {
 	private static async Task _WriteAsync(
 		OpenApiDocument document,
 		string outputPath,
+		OpenApiSpecVersion openApiVersion,
 		CancellationToken cancellationToken
 	) {
 		// Same writer and specification version as the runtime /openapi/v1.json endpoint,
@@ -148,7 +157,7 @@ public static class OpenApiDocumentCli {
 		using var textWriter = new StringWriter(CultureInfo.InvariantCulture);
 		await document.SerializeAsync(
 			new OpenApiJsonWriter(textWriter),
-			OpenApiSpecVersion.OpenApi3_1,
+			openApiVersion,
 			cancellationToken
 		);
 

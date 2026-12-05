@@ -15,13 +15,14 @@
  * `just generate-client` and the CI drift gate fail exactly as before.
  */
 import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+import { repoRoot } from './repo-root.ts';
+
+const root = repoRoot();
 const apiProject = 'apps/api/PublyApp.Api.csproj';
-const documentPath = join(repoRoot, 'apps', 'api', 'openapi.json');
+const documentPath = join(root, 'apps', 'api', 'openapi.json');
 
 const run = (
 	command: string,
@@ -29,7 +30,7 @@ const run = (
 	env: NodeJS.ProcessEnv = {},
 ): void => {
 	const result = spawnSync(command, args, {
-		cwd: repoRoot,
+		cwd: root,
 		env: { ...process.env, ...env },
 		stdio: 'inherit',
 	});
@@ -50,7 +51,7 @@ run('dotnet', ['build', apiProject, '-property:PublyAppGenerateOpenApi=false']);
 const targetPath = spawnSync(
 	'dotnet',
 	['msbuild', apiProject, '-getProperty:TargetPath'],
-	{ cwd: repoRoot, encoding: 'utf8' },
+	{ cwd: root, encoding: 'utf8' },
 );
 
 if (targetPath.error !== undefined) {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 using FluentAssertions;
@@ -26,7 +27,9 @@ namespace PublyApp.Api.Lib.Architecture;
 /// Also pins the build-time regeneration added by the owner change: an incremental
 /// MSBuild target runs the just-built assembly's own command after Build (never in
 /// <c>Configuration=Test</c>), so the committed document follows the API surface without
-/// the old ApiDescription.Server generator, a host boot or runtime configuration.
+/// the old ApiDescription.Server generator, a host boot or runtime configuration. The
+/// target itself is EXECUTED here, and its document compared with the committed one, so a
+/// clause that silently skips it reddens the suite instead of leaving it green.
 /// </para>
 /// </summary>
 public sealed class OpenApiDriftGateGuardSpec {
@@ -103,7 +106,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 			);
 
 			exitCode.Should().Be(
-				OpenApiDocumentCli.RejectedExitCode,
+				ExplicitOptIn.RejectedExitCode,
 				"a deployed container that accidentally carries the argument must die "
 					+ "loudly instead of writing a file and exiting 0 with no host; "
 					+ $"stdout:\n{stdout}\nstderr:\n{stderr}"
@@ -177,7 +180,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 	}
 
 	[Fact]
-	public void ItShouldRegenerateTheDocumentAfterBuildThroughTheBuiltAssembly() {
+	public void ItShouldPinThePostBuildTargetContractInTheCsproj() {
 		var csproj = OpenApiDriftGateGuardSpec._ReadApiCsproj();
 
 		csproj.Should().NotContain(
@@ -225,6 +228,83 @@ public sealed class OpenApiDriftGateGuardSpec {
 		csproj.Should().Contain(
 			"PublyAppGenerateOpenApi=false",
 			"contexts that must not write the file need a single documented opt-out"
+		);
+	}
+
+	[Fact]
+	public void ItShouldRegenerateTheDocumentThroughThePostBuildTarget() {
+		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
+
+		try {
+			// Point the target's input at the API assembly this test host already loaded
+			// (the suite builds it in Configuration=Test), so the assertion does not
+			// depend on a separate Debug build existing on the machine. Everything the
+			// target does — name, condition, incremental Inputs/Outputs, Exec command and
+			// the opt-in it injects — runs exactly as a normal build runs it.
+			var (exitCode, output) = OpenApiDriftGateGuardSpec._RunDotnet(
+				repoRoot,
+				[
+					"msbuild",
+					OpenApiDriftGateGuardSpec._ApiCsprojRelativePath,
+					"-t:GenerateOpenApiDocument",
+					"-nologo",
+					"-nodeReuse:false",
+					"-p:Configuration=Debug",
+					$"-p:OpenApiDocumentFile={generatedPath}",
+					$"-p:TargetPath={typeof(Program).Assembly.Location}",
+				]
+			);
+
+			exitCode.Should().Be(
+				0,
+				"the post-build target must run the just-built assembly and write the "
+					+ $"document; output:\n{output}"
+			);
+			File.Exists(generatedPath).Should().BeTrue(
+				"the target's Exec must write the document it declares as Outputs; a "
+					+ $"clause that silently skips the target must redden this test; output:\n{output}"
+			);
+			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+		} finally {
+			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
+		}
+	}
+
+	private static (int ExitCode, string Output) _RunDotnet(
+		string repoRoot,
+		string[] arguments
+	) {
+		var startInfo = new ProcessStartInfo {
+			FileName = "dotnet",
+			WorkingDirectory = repoRoot,
+			UseShellExecute = false,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
+		foreach (var argument in arguments) {
+			startInfo.ArgumentList.Add(argument);
+		}
+		// A test-owned node: never attach to the long-lived MSBuild/compiler servers the
+		// surrounding build already runs (same stance as the AppHost guard).
+		startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+
+		using var process = Process.Start(startInfo);
+		if (process is null) {
+			throw new InvalidOperationException("Failed to spawn dotnet msbuild.");
+		}
+		var stdout = process.StandardOutput.ReadToEndAsync();
+		var stderr = process.StandardError.ReadToEndAsync();
+		if (!process.WaitForExit(milliseconds: 300_000)) {
+			process.Kill(entireProcessTree: true);
+			throw new TimeoutException(
+				$"dotnet {string.Join(' ', arguments)} did not finish within 300s."
+			);
+		}
+
+		return (
+			process.ExitCode,
+			stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult()
 		);
 	}
 
