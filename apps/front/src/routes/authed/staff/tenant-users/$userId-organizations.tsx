@@ -41,6 +41,7 @@ import type {
 	TableSearchParamInput,
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -188,12 +189,12 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const navigate = Route.useNavigate();
 	const rawSearch = Route.useSearch() as TableSearchParamInput;
-
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({ search: serializeTableSearchParams(next), replace: true });
-	};
-
 	const search = parseTableSearchParams(rawSearch);
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTableSearchParams,
+	);
 	const controller = useTableController({
 		search,
 		onSearchChange,

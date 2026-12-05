@@ -16,7 +16,10 @@ export type TableSearchParamInput = {
 	size?: unknown;
 };
 
-const trimStringOrUndefined = (value: unknown): string | undefined => {
+/** Trim a wire value; absent, non-string and blank all mean "no value".
+ * Exported so the list query-parameter builders reuse this one trim instead
+ * of carrying their own copy. */
+export const trimStringOrUndefined = (value: unknown): string | undefined => {
 	if (typeof value !== 'string') {
 		return undefined;
 	}
@@ -38,8 +41,10 @@ const parseSortOrder = (value: unknown): SortOrder | undefined => {
 	return undefined;
 };
 
-const isPositiveSafeInteger = (value: number): boolean =>
-	Number.isSafeInteger(value) && value > 0;
+/** Wire-safe page size: positive, integral, present. Shared with the list
+ * query-parameter builders (`limit` is that number as a string). */
+export const isPositiveSafeInteger = (value: number | undefined): boolean =>
+	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /**
  * Every table's page-size control (`~/components/table/data-table.tsx`)

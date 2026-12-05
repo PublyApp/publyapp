@@ -20,7 +20,7 @@ import {
 	toStaffRoleRows,
 	useStaffRolesQuery,
 } from '~/lib/query/staff-roles';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -87,12 +87,11 @@ const StaffRolesPage = () => {
 		Route.useSearch() as StaffRoleListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffRoleListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffRoleListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,

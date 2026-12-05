@@ -32,6 +32,7 @@ import {
 	useAuditLogActionsQuery,
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import type {
 	AuditLogListCounts,
@@ -260,12 +261,11 @@ const StaffAuditLogsPage = () => {
 	const [isExportOpen, setIsExportOpen] = useState(false);
 	const [shouldLogout, setShouldLogout] = useState(false);
 
-	const onSearchChange = (next: AuditLogsListSearchParams): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeAuditLogsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,

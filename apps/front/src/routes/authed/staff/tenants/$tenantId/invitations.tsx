@@ -29,6 +29,7 @@ import {
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -103,15 +104,15 @@ const StaffTenantInvitationsPage = () => {
 	);
 	const isInviteDrawerOpen = search.invite === 1;
 
-	const onSearchChange = (next: typeof search): void => {
-		void navigate({
-			search: serializeInvitationRouteSearchParams({
-				...next,
-				invite: search.invite,
-			}),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		(navigateOptions: {
+			search: ReturnType<typeof serializeInvitationRouteSearchParams>;
+			replace: boolean;
+		}) => void navigate(navigateOptions),
+		search,
+		(next) =>
+			serializeInvitationRouteSearchParams({ ...next, invite: search.invite }),
+	);
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
 		void navigate({

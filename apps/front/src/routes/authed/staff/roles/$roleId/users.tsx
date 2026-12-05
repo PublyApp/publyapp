@@ -35,6 +35,7 @@ import type {
 	TableSearchParamInput,
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -99,12 +100,11 @@ const StaffRoleUsersPage = () => {
 	const [pageIndex, setPageIndex] = useState(0);
 	const [shouldLogout, setShouldLogout] = useState(false);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeTableSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTableSearchParams,
+	);
 	const controller = useTableController({
 		search,
 		onSearchChange,

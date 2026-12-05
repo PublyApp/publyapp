@@ -19,7 +19,7 @@ import {
 	toStaffTenantRows,
 	useStaffTenantsQuery,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -45,6 +45,7 @@ import {
 	serializeTenantStatusFilter,
 	type TenantListSearchParamInput,
 	type TenantListSearchParams,
+	type TenantListWireParams,
 } from './tenants-list-helpers';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
@@ -86,14 +87,13 @@ const StaffTenantsPage = () => {
 		Route.useSearch() as TenantListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeTenantListSearchParams(
-				parseTenantListSearchParams({ ...search, ...next }),
-			),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		(navigateOptions: { search: TenantListWireParams; replace: boolean }) =>
+			void navigate(navigateOptions),
+		search,
+		(next) =>
+			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
+	);
 
 	const controller = useTableController({
 		search,

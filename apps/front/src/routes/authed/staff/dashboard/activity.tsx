@@ -33,7 +33,7 @@ import {
 	useStaffTenantsQuery,
 	type StaffTenantsQueryVariables,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import type { GetAuditLogActionsResponse } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -168,12 +168,11 @@ const Activity = () => {
 		Route.useSearch() as AuditLogsListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeAuditLogsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,

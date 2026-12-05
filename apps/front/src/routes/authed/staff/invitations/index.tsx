@@ -15,6 +15,7 @@ import {
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
 import { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 import { formatDateTime } from '~/utils/format-time';
 
@@ -102,17 +103,19 @@ const StaffInvitationsPage = () => {
 	const { rolesLookup, latchedFacet, idsCsv: roleIdsCsv } = roleFilter;
 	const selectedRoles = roleFilter.ids;
 
-	const onSearchChange = (next: InvitationListSearchParams): void => {
-		void navigate({
-			search: serializeInvitationListSearchParams({
-				...search,
+	const onSearchChange = useTableSearchNavigate(
+		(navigateOptions: {
+			search: ReturnType<typeof serializeInvitationListSearchParams>;
+			replace: boolean;
+		}) => void navigate(navigateOptions),
+		search,
+		(next) =>
+			serializeInvitationListSearchParams({
 				...next,
 				status: search.status,
 				role: search.role,
 			}) as InvitationListSearchParams,
-			replace: true,
-		});
-	};
+	);
 
 	const controller = useTableController({
 		search,
