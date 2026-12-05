@@ -357,7 +357,23 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		}
 		emails.Sort(StringComparer.OrdinalIgnoreCase);
 
-		var visitedEmails = (await this._WalkAllPagesAsync(token, "email"))
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "email",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+
+		var visitedEmails = users
 			.Select(user => user.Email)
 			.ToList();
 
@@ -402,15 +418,28 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in CreatedAt order.
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
@@ -468,14 +497,27 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		// green. After the swap, the tiebreaker is actually exercised.
 		await StaffUserTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "updated_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
@@ -527,11 +569,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "first_name"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "first_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -568,11 +623,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "last_name"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "last_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -599,9 +667,22 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			seededIds.Add(userId);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "status"))
-			.Select(u => u.Id)
-			.ToList();
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = users.Select(u => u.Id).ToList();
 
 		var expectedOrder = seededIds
 			.Zip(statuses, (id, s) => (id, s))
@@ -609,7 +690,7 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -1200,25 +1281,6 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			token
 		);
 		return result;
-	}
-
-	private async Task<List<StaffUserItemDto>> _WalkAllPagesAsync(
-		string token, string sortId
-	) {
-		return await StaffListWalkTestHelper.WalkAllPagesAsync<StaffUserItemDto>(
-			async cursor => {
-				var page = await this._Http.GetOkAsync<FindResponse>(
-					StaffUserTestHelper.GetFindUrl(
-						cursor: cursor,
-						limit: 1,
-						sortId: sortId,
-						sortOrder: "asc"
-					),
-					token
-				);
-				return (page.Data, page.NextCursor);
-			}
-		);
 	}
 
 	private async Task _AddStaffSessionAsync(

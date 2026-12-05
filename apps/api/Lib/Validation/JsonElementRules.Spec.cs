@@ -4,6 +4,8 @@ using FluentAssertions;
 
 using FluentValidation;
 
+using FluentValidation.Results;
+
 using Xunit;
 
 namespace PublyApp.Api.Lib.Validation;
@@ -508,36 +510,6 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldPassPatchFieldUrlWhenValidHttp() {
-		var model = new PatchFieldUrlModel {
-			PatchFieldUrl = JsonSerializer.SerializeToElement("https://example.com"),
-		};
-		var result = new PatchFieldUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldUrlWhenInvalid() {
-		var model = new PatchFieldUrlModel {
-			PatchFieldUrl = JsonSerializer.SerializeToElement("not a url"),
-		};
-		var result = new PatchFieldUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldUrlWhenEmptyString() {
-		var model = new PatchFieldUrlModel {
-			PatchFieldUrl = JsonSerializer.SerializeToElement(""),
-		};
-		var result = new PatchFieldUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldPassPatchFieldUrlExactlyAtMaxBoundary() {
 		var model = new PatchFieldUrlModel {
 			PatchFieldUrl = JsonSerializer.SerializeToElement(
@@ -561,47 +533,7 @@ public sealed class JsonElementRulesSpec {
 		_ = result.IsValid.Should().BeFalse();
 	}
 
-	[Fact]
-	public void ItShouldFailPatchFieldUrlWithMaxLengthWhenWhitespaceOnly() {
-		var model = new PatchFieldUrlModel {
-			PatchFieldUrl = JsonSerializer.SerializeToElement("   "),
-		};
-		var result = new PatchFieldUrlMaxLengthValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
 	// ==================== NullableClearableUrl ====================
-
-	[Fact]
-	public void ItShouldPassNullableClearableUrlWhenValidHttp() {
-		var model = new NullableClearableUrlModel {
-			NullableClearableUrl = JsonSerializer.SerializeToElement("https://example.com"),
-		};
-		var result = new NullableClearableUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailNullableClearableUrlWhenInvalid() {
-		var model = new NullableClearableUrlModel {
-			NullableClearableUrl = JsonSerializer.SerializeToElement("not a url"),
-		};
-		var result = new NullableClearableUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldPassNullableClearableUrlWhenEmptyString() {
-		var model = new NullableClearableUrlModel {
-			NullableClearableUrl = JsonSerializer.SerializeToElement(""),
-		};
-		var result = new NullableClearableUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
 
 	[Fact]
 	public void ItShouldPassNullableClearableUrlWhenNull() {
@@ -621,26 +553,6 @@ public sealed class JsonElementRulesSpec {
 		var result = new PatchFieldClearableUrlValidator()
 			.Validate(model);
 		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldPassPatchFieldClearableUrlWhenEmptyString() {
-		var model = new PatchFieldClearableUrlModel {
-			PatchFieldClearableUrl = JsonSerializer.SerializeToElement(""),
-		};
-		var result = new PatchFieldClearableUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldClearableUrlWhenInvalid() {
-		var model = new PatchFieldClearableUrlModel {
-			PatchFieldClearableUrl = JsonSerializer.SerializeToElement("not a url"),
-		};
-		var result = new PatchFieldClearableUrlValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
 	}
 
 	// ==================== NullableBoolean ====================
@@ -776,17 +688,6 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldFailRequiredGuidArrayWhenNotAnArray() {
-		var model = new GuidArrayModel {
-			RequiredGuidArray = JsonSerializer
-				.SerializeToElement("not-an-array"),
-		};
-		var result = new GuidArrayValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldFailRequiredGuidArrayWhenEmpty() {
 		var model = new GuidArrayModel {
 			RequiredGuidArray = JsonSerializer
@@ -877,17 +778,6 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldFailGuidArrayAllowingEmptyWhenNotAnArray() {
-		var model = new GuidArrayAllowingEmptyModel {
-			GuidArrayAllowingEmpty = JsonSerializer
-				.SerializeToElement("not-an-array"),
-		};
-		var result = new GuidArrayAllowingEmptyValidator()
-			.Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldFailGuidArrayAllowingEmptyWhenOverMaxCount() {
 		var ids = Enumerable.Range(0, 101)
 			.Select(_ => Guid.NewGuid())
@@ -966,33 +856,6 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldPassRequiredStringWithLengthWhenValid() {
-		var model = new RequiredStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("hello"),
-		};
-		var result = new RequiredStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredStringWithLengthWhenTooShort() {
-		var model = new RequiredStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("a"),
-		};
-		var result = new RequiredStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredStringWithLengthWhenTooLong() {
-		var model = new RequiredStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("12345678901"),
-		};
-		var result = new RequiredStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldFailRequiredStringWithLengthWhenEmpty() {
 		var model = new RequiredStringLengthModel {
 			Value = default,
@@ -1022,33 +885,6 @@ public sealed class JsonElementRulesSpec {
 		};
 		var result = new PatchStringLengthValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldPassPatchFieldStringWithLengthWhenValid() {
-		var model = new PatchStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("hello"),
-		};
-		var result = new PatchStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldStringWithLengthWhenTooShort() {
-		var model = new PatchStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("a"),
-		};
-		var result = new PatchStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldStringWithLengthWhenTooLong() {
-		var model = new PatchStringLengthModel {
-			Value = JsonSerializer.SerializeToElement("12345678901"),
-		};
-		var result = new PatchStringLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
 	}
 
 	// ============= MustBeNullableStringWithMaxLength =============
@@ -1081,24 +917,6 @@ public sealed class JsonElementRulesSpec {
 		_ = result.IsValid.Should().BeTrue();
 	}
 
-	[Fact]
-	public void ItShouldPassNullableStringWithMaxLengthWhenWithinLimit() {
-		var model = new NullableStringMaxLengthModel {
-			Value = JsonSerializer.SerializeToElement("hello"),
-		};
-		var result = new NullableStringMaxLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailNullableStringWithMaxLengthWhenTooLong() {
-		var model = new NullableStringMaxLengthModel {
-			Value = JsonSerializer.SerializeToElement("12345678901"),
-		};
-		var result = new NullableStringMaxLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
 	// ============= MustBePatchFieldStringWithMaxLength =============
 
 	private class PatchStringMaxLengthModel {
@@ -1129,24 +947,6 @@ public sealed class JsonElementRulesSpec {
 		_ = result.IsValid.Should().BeTrue();
 	}
 
-	[Fact]
-	public void ItShouldPassPatchFieldStringWithMaxLengthWhenWithinLimit() {
-		var model = new PatchStringMaxLengthModel {
-			Value = JsonSerializer.SerializeToElement("hello"),
-		};
-		var result = new PatchStringMaxLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldStringWithMaxLengthWhenTooLong() {
-		var model = new PatchStringMaxLengthModel {
-			Value = JsonSerializer.SerializeToElement("12345678901"),
-		};
-		var result = new PatchStringMaxLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
 	private class PatchStringMaxLengthNoTrimValidator
 		: AbstractValidator<PatchStringMaxLengthModel> {
 		public PatchStringMaxLengthNoTrimValidator() {
@@ -1163,15 +963,6 @@ public sealed class JsonElementRulesSpec {
 				.MustBePatchFieldStringWithMaxLength(
 					"Value", 128, trim: true);
 		}
-	}
-
-	[Fact]
-	public void ItShouldPassPatchFieldStringWithMaxLengthWhenEmptyString() {
-		var model = new PatchStringMaxLengthModel {
-			Value = JsonSerializer.SerializeToElement(""),
-		};
-		var result = new PatchStringMaxLengthValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
 	}
 
 	[Fact]
@@ -1246,28 +1037,8 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldPassRequiredIsoDateTimeWhenValid() {
-		var model = new RequiredIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement(
-				"2024-01-15T10:30:00Z"
-			),
-		};
-		var result = new RequiredIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
 	public void ItShouldFailRequiredIsoDateTimeWhenEmpty() {
 		var model = new RequiredIsoDateTimeModel { Value = default };
-		var result = new RequiredIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredIsoDateTimeWhenInvalidFormat() {
-		var model = new RequiredIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement("not-a-date"),
-		};
 		var result = new RequiredIsoDateTimeValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
 	}
@@ -1302,26 +1073,6 @@ public sealed class JsonElementRulesSpec {
 		_ = result.IsValid.Should().BeTrue();
 	}
 
-	[Fact]
-	public void ItShouldPassNullableIsoDateTimeWhenValid() {
-		var model = new NullableIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement(
-				"2024-01-15T10:30:00Z"
-			),
-		};
-		var result = new NullableIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailNullableIsoDateTimeWhenInvalidFormat() {
-		var model = new NullableIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement("not-a-date"),
-		};
-		var result = new NullableIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
 	// ============= MustBeRequiredTimezone =============
 
 	private class RequiredTimezoneModel {
@@ -1334,28 +1085,6 @@ public sealed class JsonElementRulesSpec {
 			this.RuleFor(x => x.Value)
 				.MustBeRequiredTimezone("Value");
 		}
-	}
-
-	[Fact]
-	public void ItShouldPassRequiredTimezoneWhenValidIanaId() {
-		var model = new RequiredTimezoneModel {
-			Value = JsonSerializer.SerializeToElement(
-				"Europe/Paris"
-			),
-		};
-		var result = new RequiredTimezoneValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldPassRequiredTimezoneWhenMultiSegmentId() {
-		var model = new RequiredTimezoneModel {
-			Value = JsonSerializer.SerializeToElement(
-				"America/Argentina/Buenos_Aires"
-			),
-		};
-		var result = new RequiredTimezoneValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
 	}
 
 	[Fact]
@@ -1387,41 +1116,10 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldFailRequiredTimezoneWhenBlankString() {
-		var model = new RequiredTimezoneModel {
-			Value = JsonSerializer.SerializeToElement("   "),
-		};
-		var result = new RequiredTimezoneValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredTimezoneWhenUnknownZone() {
-		var model = new RequiredTimezoneModel {
-			Value = JsonSerializer.SerializeToElement(
-				"Mars/Olympus_Mons"
-			),
-		};
-		var result = new RequiredTimezoneValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldFailRequiredTimezoneWhenOverMaxLength() {
 		var longZone = "Europe/" + new string('a', 64);
 		var model = new RequiredTimezoneModel {
 			Value = JsonSerializer.SerializeToElement(longZone),
-		};
-		var result = new RequiredTimezoneValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredTimezoneWhenIllegalCharacters() {
-		var model = new RequiredTimezoneModel {
-			Value = JsonSerializer.SerializeToElement(
-				"Europe/../etc"
-			),
 		};
 		var result = new RequiredTimezoneValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1454,37 +1152,6 @@ public sealed class JsonElementRulesSpec {
 		}
 	}
 
-	[Fact]
-	public void ItShouldPassRequiredStringWithLengthTrimWhenTrimmedMeetsMin() {
-		// "  abc  " → trimmed = "abc" (length 3) → passes with trim:true, min=3
-		var model = new RequiredStringLengthTrimModel {
-			Value = JsonSerializer.SerializeToElement("  abc  "),
-		};
-		var result = new RequiredStringLengthTrimValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailRequiredStringWithLengthTrimWhenTrimmedBelowMin() {
-		// "  ab  " → trimmed = "ab" (length 2) → fails with trim:true, min=3
-		var model = new RequiredStringLengthTrimModel {
-			Value = JsonSerializer.SerializeToElement("  ab  "),
-		};
-		var result = new RequiredStringLengthTrimValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldPassRequiredStringWithLengthRawWhenRawMeetsMinEvenIfTrimWouldFail() {
-		// "  a  " → raw length 5 → passes with trim:false (default), min=3
-		// but would fail if trim=true because "a".Length = 1 < 3
-		var model = new RequiredStringLengthTrimModel {
-			Value = JsonSerializer.SerializeToElement("  a  "),
-		};
-		var result = new RequiredStringLengthRawValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
 	private class NullableStringMaxLengthTrimModel {
 		public JsonElement? Value { get; set; }
 	}
@@ -1496,26 +1163,6 @@ public sealed class JsonElementRulesSpec {
 			this.RuleFor(x => x.Value)
 				.MustBeNullableStringWithMaxLength("Value", 5, trim: true);
 		}
-	}
-
-	[Fact]
-	public void ItShouldPassNullableStringMaxLengthTrimWhenTrimmedAtMax() {
-		// "hello  " → trimmed = "hello" (length 5) → passes with trim:true, max=5
-		var model = new NullableStringMaxLengthTrimModel {
-			Value = JsonSerializer.SerializeToElement("hello  "),
-		};
-		var result = new NullableStringMaxLengthTrimValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailNullableStringMaxLengthTrimWhenTrimmedExceedsMax() {
-		// "hello!  " → trimmed = "hello!" (length 6) → fails with trim:true, max=5
-		var model = new NullableStringMaxLengthTrimModel {
-			Value = JsonSerializer.SerializeToElement("hello!  "),
-		};
-		var result = new NullableStringMaxLengthTrimValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
 	}
 
 	[Fact]
@@ -1565,26 +1212,6 @@ public sealed class JsonElementRulesSpec {
 		};
 		var result = new PatchIsoDateTimeValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldPassPatchFieldIsoDateTimeWhenValid() {
-		var model = new PatchIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement(
-				"2024-01-15T10:30:00Z"
-			),
-		};
-		var result = new PatchIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeTrue();
-	}
-
-	[Fact]
-	public void ItShouldFailPatchFieldIsoDateTimeWhenInvalidFormat() {
-		var model = new PatchIsoDateTimeModel {
-			Value = JsonSerializer.SerializeToElement("not-a-date"),
-		};
-		var result = new PatchIsoDateTimeValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
 	}
 
 	// ============= MustBeNullableNonEmptyGuid =============
@@ -1639,15 +1266,6 @@ public sealed class JsonElementRulesSpec {
 	public void ItShouldFailNullableNonEmptyGuidWhenEmptyGuid() {
 		var model = new NullableNonEmptyGuidModel {
 			Value = JsonSerializer.SerializeToElement(Guid.Empty.ToString()),
-		};
-		var result = new NullableNonEmptyGuidValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
-	public void ItShouldFailNullableNonEmptyGuidWhenGarbageString() {
-		var model = new NullableNonEmptyGuidModel {
-			Value = JsonSerializer.SerializeToElement("not-a-guid"),
 		};
 		var result = new NullableNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1729,15 +1347,6 @@ public sealed class JsonElementRulesSpec {
 	}
 
 	[Fact]
-	public void ItShouldFailPatchFieldNonEmptyGuidWhenGarbageString() {
-		var model = new PatchFieldNonEmptyGuidModel {
-			Value = JsonSerializer.SerializeToElement("not-a-guid"),
-		};
-		var result = new PatchFieldNonEmptyGuidValidator().Validate(model);
-		_ = result.IsValid.Should().BeFalse();
-	}
-
-	[Fact]
 	public void ItShouldFailPatchFieldNonEmptyGuidWhenEmptyString() {
 		var model = new PatchFieldNonEmptyGuidModel {
 			Value = JsonSerializer.SerializeToElement(string.Empty),
@@ -1810,5 +1419,129 @@ public sealed class JsonElementRulesSpec {
 		JsonElementRulesSpec._AlignedIdsValid(
 			2, $"[\"{id:D}\",\"{id:N}\"]"
 		).Should().BeFalse();
+	}
+
+	/// <summary>
+	/// The value rules in one serializable table: a rule name selects the
+	/// validator/model pair, and every row is one literal/expected pair.
+	/// </summary>
+	public static TheoryData<string, string, bool> ValueRuleCases {
+		get {
+			return new() {
+				{ "patch-field-url", "https://example.com", true },
+				{ "patch-field-url", "not a url", false },
+				{ "patch-field-url", "", false },
+				{ "patch-field-url-max-length", "   ", false },
+				{ "nullable-clearable-url", "https://example.com", true },
+				{ "nullable-clearable-url", "not a url", false },
+				{ "nullable-clearable-url", "", true },
+				{ "patch-field-clearable-url", "", true },
+				{ "patch-field-clearable-url", "not a url", false },
+				{ "required-guid-array", "not-an-array", false },
+				{ "guid-array-allowing-empty", "not-an-array", false },
+				{ "required-string-length", "hello", true },
+				{ "required-string-length", "a", false },
+				{ "required-string-length", "12345678901", false },
+				{ "patch-field-string-length", "hello", true },
+				{ "patch-field-string-length", "a", false },
+				{ "patch-field-string-length", "12345678901", false },
+				{ "nullable-string-max-length", "hello", true },
+				{ "nullable-string-max-length", "12345678901", false },
+				{ "patch-field-string-max-length", "hello", true },
+				{ "patch-field-string-max-length", "12345678901", false },
+				{ "patch-field-string-max-length", "", true },
+				{ "required-iso-datetime", "2024-01-15T10:30:00Z", true },
+				{ "required-iso-datetime", "not-a-date", false },
+				{ "nullable-iso-datetime", "2024-01-15T10:30:00Z", true },
+				{ "nullable-iso-datetime", "not-a-date", false },
+				{ "required-timezone", "Europe/Paris", true },
+				{ "required-timezone", "America/Argentina/Buenos_Aires", true },
+				{ "required-timezone", "   ", false },
+				{ "required-timezone", "Mars/Olympus_Mons", false },
+				{ "required-timezone", "Europe/../etc", false },
+				{ "required-string-length-trim", "  abc  ", true },
+				{ "required-string-length-trim", "  ab  ", false },
+				{ "required-string-length-raw", "  a  ", true },
+				{ "nullable-string-max-length-trim", "hello  ", true },
+				{ "nullable-string-max-length-trim", "hello!  ", false },
+				{ "patch-field-iso-datetime", "2024-01-15T10:30:00Z", true },
+				{ "patch-field-iso-datetime", "not-a-date", false },
+				{ "nullable-non-empty-guid", "not-a-guid", false },
+				{ "patch-field-non-empty-guid", "not-a-guid", false },
+			};
+		}
+	}
+
+	private static readonly Dictionary<
+		string,
+		Func<JsonElement, ValidationResult>
+	> _ValueRules = new() {
+		["patch-field-url"] = element => new PatchFieldUrlValidator().Validate(
+			new PatchFieldUrlModel { PatchFieldUrl = element }
+		),
+		["patch-field-url-max-length"] = element => new PatchFieldUrlMaxLengthValidator().Validate(
+			new PatchFieldUrlModel { PatchFieldUrl = element }
+		),
+		["nullable-clearable-url"] = element => new NullableClearableUrlValidator().Validate(
+			new NullableClearableUrlModel { NullableClearableUrl = element }
+		),
+		["patch-field-clearable-url"] = element => new PatchFieldClearableUrlValidator().Validate(
+			new PatchFieldClearableUrlModel { PatchFieldClearableUrl = element }
+		),
+		["required-guid-array"] = element => new GuidArrayValidator().Validate(
+			new GuidArrayModel { RequiredGuidArray = element }
+		),
+		["guid-array-allowing-empty"] = element => new GuidArrayAllowingEmptyValidator().Validate(
+			new GuidArrayAllowingEmptyModel { GuidArrayAllowingEmpty = element }
+		),
+		["required-string-length"] = element => new RequiredStringLengthValidator().Validate(
+			new RequiredStringLengthModel { Value = element }
+		),
+		["patch-field-string-length"] = element => new PatchStringLengthValidator().Validate(
+			new PatchStringLengthModel { Value = element }
+		),
+		["nullable-string-max-length"] = element => new NullableStringMaxLengthValidator().Validate(
+			new NullableStringMaxLengthModel { Value = element }
+		),
+		["patch-field-string-max-length"] = element => new PatchStringMaxLengthValidator().Validate(
+			new PatchStringMaxLengthModel { Value = element }
+		),
+		["required-iso-datetime"] = element => new RequiredIsoDateTimeValidator().Validate(
+			new RequiredIsoDateTimeModel { Value = element }
+		),
+		["nullable-iso-datetime"] = element => new NullableIsoDateTimeValidator().Validate(
+			new NullableIsoDateTimeModel { Value = element }
+		),
+		["required-timezone"] = element => new RequiredTimezoneValidator().Validate(
+			new RequiredTimezoneModel { Value = element }
+		),
+		["required-string-length-trim"] = element => new RequiredStringLengthTrimValidator().Validate(
+			new RequiredStringLengthTrimModel { Value = element }
+		),
+		["required-string-length-raw"] = element => new RequiredStringLengthRawValidator().Validate(
+			new RequiredStringLengthTrimModel { Value = element }
+		),
+		["nullable-string-max-length-trim"] = element =>
+			new NullableStringMaxLengthTrimValidator().Validate(
+				new NullableStringMaxLengthTrimModel { Value = element }
+			),
+		["patch-field-iso-datetime"] = element => new PatchIsoDateTimeValidator().Validate(
+			new PatchIsoDateTimeModel { Value = element }
+		),
+		["nullable-non-empty-guid"] = element => new NullableNonEmptyGuidValidator().Validate(
+			new NullableNonEmptyGuidModel { Value = element }
+		),
+		["patch-field-non-empty-guid"] = element => new PatchFieldNonEmptyGuidValidator().Validate(
+			new PatchFieldNonEmptyGuidModel { Value = element }
+		),
+	};
+
+	[Theory]
+	[MemberData(nameof(JsonElementRulesSpec.ValueRuleCases))]
+	public void ItShouldApplyTheValueRule(string rule, string value, bool expected) {
+		var result = JsonElementRulesSpec._ValueRules[rule](
+			JsonSerializer.SerializeToElement(value)
+		);
+		_ = result.IsValid.Should().Be(expected);
 	}
 }
