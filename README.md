@@ -71,7 +71,7 @@ as complete.
 
 - Node.js 24 or newer
 - pnpm 10.13.1
-- .NET SDK 10
+- .NET SDK 11
 - Docker
 - [`just`](https://github.com/casey/just)
 

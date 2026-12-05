@@ -274,12 +274,13 @@ public sealed partial class PublicationArchitectureSpec {
 	// The two framework directories are taken from the assemblies the host ACTUALLY
 	// LOADED, never from a version guess. A machine can keep several ASP.NET Core
 	// runtimes side by side under shared/Microsoft.AspNetCore.App (the GitHub runner
-	// ships 8.0.x next to 10.0.x), and ordinal comparison ranks "8.0.x" above
-	// "10.0.x", so the old `OrderBy(path).Last()` compiled the API sources against a
-	// framework the app never runs on. Scalar.AspNetCore, OpenTelemetry.Instrumentation.Http
-	// and Microsoft.AspNetCore.OpenApi all ship lib/net10.0 assets: referenced against
-	// ASP.NET Core 8/9 they raise CS1705, their members stop binding, and the
-	// fail-closed branch reports the five legal `options.X = ...` / `schema.Type = ...`
+	// ships 8.0.x next to 11.0.x), and ordinal comparison ranks "8.0.x" above
+	// "11.0.x", so the old `OrderBy(path).Last()` compiled the API sources against a
+	// framework the app never runs on. Scalar.AspNetCore and
+	// OpenTelemetry.Instrumentation.Http ship lib/net10.0 assets
+	// (Microsoft.AspNetCore.OpenApi ships lib/net11.0): referenced against ASP.NET
+	// Core 8/9 they raise CS1705, their members stop binding, and the fail-closed
+	// branch reports the five legal `options.X = ...` / `schema.Type = ...`
 	// assignments as rogue. The running framework's own directory is the only
 	// reference set the compiled app uses.
 	private static IEnumerable<(string Name, string Path)> _SharedFrameworkAssemblies() {

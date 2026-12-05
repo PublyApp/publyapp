@@ -7115,11 +7115,11 @@ export interface FindAuditLogsResponse extends AdditionalDataHolder, Parsable {
      */
     counts?: AuditLogListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: AuditLogListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7133,11 +7133,11 @@ export interface FindDeadLettersResponse extends AdditionalDataHolder, Parsable 
      */
     counts?: DeadLetterListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: DeadLetterListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7147,11 +7147,11 @@ export interface FindDeadLettersResponse extends AdditionalDataHolder, Parsable 
 }
 export interface FindInvitationsForTenantAsStaffResult extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: StaffTenantInvitationListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
@@ -7161,11 +7161,11 @@ export interface FindJobQueueItemsResponse extends AdditionalDataHolder, Parsabl
      */
     counts?: JobQueueListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: JobQueueListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7187,11 +7187,11 @@ export interface FindPostPublicationsResponse extends AdditionalDataHolder, Pars
 }
 export interface FindPostsForTenantResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: PostListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
@@ -7203,31 +7203,31 @@ export interface FindProjectsForTenantResponse extends AdditionalDataHolder, Par
 }
 export interface FindPublicationsForTenantResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: PublicationListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
 export interface FindScheduledPublicationsResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: ScheduledPublicationItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
 export interface FindSocialAccountsForTenantResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: SocialAccountListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
@@ -7237,11 +7237,11 @@ export interface FindStaffInvitationsResult extends AdditionalDataHolder, Parsab
      */
     counts?: StaffInvitationListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: InvitationListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7261,11 +7261,11 @@ export interface FindStaffRolesResult extends AdditionalDataHolder, Parsable {
      */
     counts?: StaffRoleListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: StaffRoleItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7293,11 +7293,11 @@ export interface FindStaffUsersResponse extends AdditionalDataHolder, Parsable {
      */
     counts?: StaffUserListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: StaffUserItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7311,11 +7311,11 @@ export interface FindSystemJobDefinitionsResponse extends AdditionalDataHolder, 
      */
     counts?: SystemJobListCounts | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: SystemJobDefinitionListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7325,21 +7325,21 @@ export interface FindSystemJobDefinitionsResponse extends AdditionalDataHolder, 
 }
 export interface FindSystemNoticesResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: SystemNoticeListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
 export interface FindTenantActivityForStaffResponse extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: AuditLogListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
@@ -7351,11 +7351,11 @@ export interface FindTenantRolePermissionsAsStaffResult extends AdditionalDataHo
 }
 export interface FindTenantRolesAsStaffResult extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: TenantRoleItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
@@ -7375,11 +7375,11 @@ export interface FindTenantsAsStaffResponse extends AdditionalDataHolder, Parsab
      */
     counts?: TenantListCountsResponse | null;
     /**
-     * The data property
+     * The data items.
      */
     data?: TenantAsStaffListItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
     /**
@@ -7393,21 +7393,21 @@ export interface FindTenantsAsStaffResponse extends AdditionalDataHolder, Parsab
 }
 export interface FindTenantUserCompaniesForStaffResult extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: TenantUserCompanyForStaffResult[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
 export interface FindTenantUsersAsStaffResult extends AdditionalDataHolder, Parsable {
     /**
-     * The data property
+     * The data items.
      */
     data?: TenantUserItem[] | null;
     /**
-     * The nextCursor property
+     * The cursor for the next page, when one exists.
      */
     nextCursor?: string | null;
 }
