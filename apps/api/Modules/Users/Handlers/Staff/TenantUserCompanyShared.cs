@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
@@ -68,20 +67,21 @@ internal static class TenantUserCompanyShared {
 
 		// Audit logs deduplicate requested tenant IDs to align counts with bulk-result accounting.
 		var requestedTenantIds = tenantIds.Distinct().ToList();
-		return BulkActionAudits.WriteSingleAsync(
-			auditLogService,
-			account.UserId,
-			action,
-			tenantUserId,
-			new {
-				TenantUserId = tenantUserId,
-				RequestedCount = requestedTenantIds.Count,
-				SucceededCount = result.SucceededCount,
-				FailedCount = result.FailedCount,
-				RequestedTenantIds = requestedTenantIds,
-				FailedItems = result.FailedItems,
-				PerformedByUserId = account.UserId
-			},
+		return auditLogService.LogAsync(
+			new CreateAuditLogArgs(
+				account.UserId,
+				action,
+				tenantUserId,
+				new {
+					TenantUserId = tenantUserId,
+					RequestedCount = requestedTenantIds.Count,
+					SucceededCount = result.SucceededCount,
+					FailedCount = result.FailedCount,
+					RequestedTenantIds = requestedTenantIds,
+					FailedItems = result.FailedItems,
+					PerformedByUserId = account.UserId
+				}
+			),
 			cancellationToken
 		);
 	}

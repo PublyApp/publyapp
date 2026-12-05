@@ -78,30 +78,25 @@ public sealed class UnassignStaffRoleUsers {
 
 		// One audit row per successfully unassigned user; skipped ids are already
 		// reported in the response and must not pollute the audit trail.
-		try {
-			await auditLogService.LogManyAsync(
-				BulkSucceededIds.ExceptFailed(
-					requestedUserIds,
-					success.Result.FailedItems,
-					item => item.UserId
-				)
-					.Select(userId => new CreateAuditLogArgs(
-						UserId: account.UserId,
-						Action: AuditActions.StaffRoleUserUnassigned,
-						TargetId: userId
-					))
-					.ToList(),
-				cancellationToken
-			);
-		} catch (Exception ex) {
-			// Audit logging is observability — don't fail the bulk response over it.
-			// Log centrally and let the user see their bulk action succeed.
-			logger.LogError(
-				ex,
-				"Failed to write audit logs for bulk staff role user unassign; {Count} entries lost.",
-				success.Result.SucceededCount
-			);
-		}
+		await BulkActionAudits.WriteManyBestEffortAsync(
+			auditLogService,
+			account.UserId,
+			AuditActions.StaffRoleUserUnassigned,
+			BulkSucceededIds.ExceptFailed(
+				requestedUserIds,
+				success.Result.FailedItems,
+				item => item.UserId
+			),
+			_ => null,
+			(log, exception, _, succeededCount) => log.LogError(
+				exception,
+				"Failed to write audit logs for bulk staff role user unassign; "
+					+ "{Count} entries lost.",
+				succeededCount
+			),
+			logger,
+			cancellationToken
+		);
 
 		return TypedResults.Ok(success.Result);
 	}

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -633,37 +634,16 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		).ToListAsync(cancellationToken);
 
 		var roleById = roles.ToDictionary(p => p.GetRequiredId());
-		var failedItems = new List<BulkRoleActionFailedItem>();
-
-		foreach (var requestedRoleId in requestedRoleIds) {
-			if (!roleById.TryGetValue(requestedRoleId, out var role)) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						"Role not found"
-					)
-				);
-				continue;
-			}
-
-			if (role.IsDefault || role.IsFullAccess) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						role.IsFullAccess
-							? "Full-access system role cannot be deleted"
-							: "Default tenant role cannot be deleted"
-					)
-				);
-			}
-		}
-
-		// Exclude default roles from bulk operations to preserve the existing
-		// platform rule that defaults are not deletable.
-		var deletableRoleIds = roles
-			.Where(role => !role.IsDefault && !role.IsFullAccess)
-			.Select(role => role.GetRequiredId())
-			.ToList();
+		// Default and full-access tenant roles are never deleted here, so they must
+		// appear in FailedItems with their reason — dropping them silently would make
+		// "requested - failed" account them as succeeded.
+		var (failedItems, deletableRoleIds) = BulkCandidatePartition.Partition(
+			requestedRoleIds,
+			roleById,
+			"Role not found",
+			TenantRoleAsStaffService._DeletionError,
+			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
+		);
 
 		if (deletableRoleIds.Count == 0) {
 			return new BulkRoleActionResult(
@@ -694,10 +674,9 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			this._DbContext.ForceHardDeleteRange(permissions);
 		}
 
-		// Keep a single pass over non-default roles for the actual soft-delete.
-		var rolesToDelete = roleById
-			.Values
-			.Where(role => !role.IsDefault && !role.IsFullAccess)
+		// Soft-delete the partition's candidates in-memory and persist once.
+		var rolesToDelete = deletableRoleIds
+			.Select(roleId => roleById[roleId])
 			.ToList();
 
 		foreach (var role in rolesToDelete) {
@@ -708,19 +687,19 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 
-		var failedItemsById = new HashSet<Guid>(
-			failedItems.Select(item => item.RoleId)
-		);
-
-		var succeededRoleIds = requestedRoleIds
-			.Where(id => !failedItemsById.Contains(id))
-			.ToList();
-
 		return new BulkRoleActionResult(
-			SucceededCount: succeededRoleIds.Count,
+			SucceededCount: deletableRoleIds.Count,
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
+	}
+
+	private static string? _DeletionError(Role role) {
+		if (role.IsFullAccess) {
+			return "Full-access system role cannot be deleted";
+		}
+
+		return role.IsDefault ? "Default tenant role cannot be deleted" : null;
 	}
 
 	public async Task<SetTenantRolePermissionResult>
