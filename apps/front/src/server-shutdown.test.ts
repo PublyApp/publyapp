@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Agent, request as httpRequest } from 'node:http';
 import type { Socket } from 'node:net';
 
@@ -182,7 +183,9 @@ describe('front server shutdown (#2580)', () => {
 			const startedAt = Date.now();
 			await drainServer(server, { timeoutMs: 100, log: () => {} });
 
-			expect(Date.now() - startedAt).toBeLessThan(SHUTDOWN_TIMEOUT_MS);
+			// Pin the 100 ms bound: a regression that force-closes at the 5 s
+			// default still passes against `SHUTDOWN_TIMEOUT_MS`.
+			expect(Date.now() - startedAt).toBeLessThan(1_000);
 			await expect(pending).rejects.toThrow();
 		} finally {
 			agent.destroy();
@@ -208,5 +211,17 @@ describe('front server shutdown (#2580)', () => {
 			dispose();
 			agent.destroy();
 		}
+	});
+
+	it('wires the drain into the production server entry', () => {
+		// srvx's own `gracefulShutdown` only calls `close()`, which waits on
+		// keep-alive sockets (#2580); `server.ts` must opt out and install this
+		// drain. Without this pin, deleting either line leaves the suite green.
+		const source = readFileSync(
+			new URL('../server.ts', import.meta.url),
+			'utf8',
+		);
+		expect(source).toMatch(/gracefulShutdown:\s*false/);
+		expect(source).toMatch(/installGracefulShutdown\(\s*server\b/);
 	});
 });

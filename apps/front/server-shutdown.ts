@@ -46,14 +46,20 @@ const closesWithin = async (
 	timeoutMs: number,
 ): Promise<boolean> => {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const timedOut = await Promise.race([
-		closed.then(() => false),
-		new Promise<boolean>((resolve) => {
-			timer = setTimeout(() => resolve(true), timeoutMs);
-		}),
-	]);
-	clearTimeout(timer);
-	return timedOut;
+
+	try {
+		return await Promise.race([
+			closed.then(() => false),
+			new Promise<boolean>((resolve) => {
+				timer = setTimeout(() => resolve(true), timeoutMs);
+			}),
+		]);
+	} finally {
+		// `finally`, not after the race: when `closed` rejects the race rejects
+		// too, and an uncleared timer keeps the event loop alive until it fires
+		// (the 35 s exit `run-e2e-front.signal.test.ts` documents).
+		clearTimeout(timer);
+	}
 };
 
 /**
