@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -82,7 +83,7 @@ public sealed record BulkStaffUserActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkStaffUserFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public abstract record CreateUserResult {
 	public sealed record Success(User User) : CreateUserResult;

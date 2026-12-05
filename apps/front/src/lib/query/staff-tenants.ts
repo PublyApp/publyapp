@@ -20,9 +20,7 @@ import type {
 	CreateTenantAsStaffBody,
 	CreateTenantAsStaffResult,
 	ApiResponse,
-	BulkDeleteTenantsResult,
-	BulkReactivateTenantsResult,
-	BulkSuspendTenantsResult,
+	BulkTenantActionResult,
 	FindTenantsAsStaffResponse,
 	GetTenantAsStaffResult,
 	GetTenantUsageAsStaffResult,
@@ -759,7 +757,7 @@ const buildBulkTenantIdsBody = (tenantIds: string[]) => ({
 
 const bulkSuspendStaffTenantsMutationOptions = buildStaffMutationOptions<
 	ApiClient,
-	BulkSuspendTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
 	{
@@ -775,7 +773,7 @@ const bulkSuspendStaffTenantsMutationOptions = buildStaffMutationOptions<
 
 const bulkReactivateStaffTenantsMutationOptions = buildStaffMutationOptions<
 	ApiClient,
-	BulkReactivateTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
 	{
@@ -791,7 +789,7 @@ const bulkReactivateStaffTenantsMutationOptions = buildStaffMutationOptions<
 
 const bulkDeleteStaffTenantsMutationOptions = buildStaffMutationOptions<
 	ApiClient,
-	BulkDeleteTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
 	{

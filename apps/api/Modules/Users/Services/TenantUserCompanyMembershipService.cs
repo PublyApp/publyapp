@@ -194,104 +194,107 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		);
 	}
 
-	public async Task<TenantUserCompanyBulkActionResult>
+	public Task<TenantUserCompanyBulkActionResult>
 	BulkRemoveTenantUserCompaniesForStaffAsync(
 		TenantUserCompanyIdsArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var failedItems = new List<TenantUserCompanyBulkActionFailedItem>();
-		var succeededCount = 0;
+		return TenantUserCompanyMembershipService.BulkOverTenantsAsync(
+			args.UserId,
+			args.TenantIds,
+			operation: async (tenantId, userId, token) => {
+				var result =
+					await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
+						this._DbContext,
+						tenantId,
+						userId,
+						token
+					);
 
-		foreach (var tenantId in args.TenantIds.Distinct()) {
-			var result = await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
-				this._DbContext,
-				tenantId,
-				args.UserId,
-				cancellationToken
-			);
-
-			if (result is RemoveUserFromTenantResult.Success) {
-				succeededCount++;
-				continue;
-			}
-
-			failedItems.Add(
-				new TenantUserCompanyBulkActionFailedItem(
-					tenantId,
-					TenantUserCompanyMembershipService._GetRemoveTenantUserCompanyError(result)
-				)
-			);
-		}
-
-		return new TenantUserCompanyBulkActionResult(
-			SucceededCount: succeededCount,
-			FailedCount: failedItems.Count,
-			FailedItems: failedItems
+				return result is RemoveUserFromTenantResult.Success
+					? null
+					: TenantUserCompanyMembershipService
+						._GetRemoveTenantUserCompanyError(result);
+			},
+			cancellationToken: cancellationToken
 		);
 	}
 
-	public async Task<TenantUserCompanyBulkActionResult>
+	public Task<TenantUserCompanyBulkActionResult>
 	BulkSuspendTenantUserCompaniesForStaffAsync(
 		TenantUserCompanyIdsArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var failedItems = new List<TenantUserCompanyBulkActionFailedItem>();
-		var succeededCount = 0;
+		return TenantUserCompanyMembershipService.BulkOverTenantsAsync(
+			args.UserId,
+			args.TenantIds,
+			operation: async (tenantId, userId, token) => {
+				var result =
+					await TenantUserMembershipOperations.SuspendTenantUserAsync(
+						this._DbContext,
+						tenantId,
+						userId,
+						token
+					);
 
-		foreach (var tenantId in args.TenantIds.Distinct()) {
-			var result = await TenantUserMembershipOperations.SuspendTenantUserAsync(
-				this._DbContext,
-				tenantId,
-				args.UserId,
-				cancellationToken
-			);
-
-			if (result is SuspendTenantUserResult.Success) {
-				succeededCount++;
-				continue;
-			}
-
-			failedItems.Add(
-				new TenantUserCompanyBulkActionFailedItem(
-					tenantId,
-					TenantUserCompanyMembershipService._GetSuspendTenantUserCompanyError(result)
-				)
-			);
-		}
-
-		return new TenantUserCompanyBulkActionResult(
-			SucceededCount: succeededCount,
-			FailedCount: failedItems.Count,
-			FailedItems: failedItems
+				return result is SuspendTenantUserResult.Success
+					? null
+					: TenantUserCompanyMembershipService
+						._GetSuspendTenantUserCompanyError(result);
+			},
+			cancellationToken: cancellationToken
 		);
 	}
 
-	public async Task<TenantUserCompanyBulkActionResult>
+	public Task<TenantUserCompanyBulkActionResult>
 	BulkReactivateTenantUserCompaniesForStaffAsync(
 		TenantUserCompanyIdsArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		return TenantUserCompanyMembershipService.BulkOverTenantsAsync(
+			args.UserId,
+			args.TenantIds,
+			operation: async (tenantId, userId, token) => {
+				var result =
+					await TenantUserMembershipOperations.ReactivateTenantUserAsync(
+						this._DbContext,
+						tenantId,
+						userId,
+						token
+					);
+
+				return result is ReactivateTenantUserResult.Success
+					? null
+					: TenantUserCompanyMembershipService
+						._GetReactivateTenantUserCompanyError(result);
+			},
+			cancellationToken: cancellationToken
+		);
+	}
+
+	internal static async Task<TenantUserCompanyBulkActionResult> BulkOverTenantsAsync(
+		Guid userId,
+		IReadOnlyCollection<Guid> tenantIds,
+		Func<Guid, Guid, CancellationToken, Task<string?>> operation,
+		CancellationToken cancellationToken
+	) {
 		var failedItems = new List<TenantUserCompanyBulkActionFailedItem>();
 		var succeededCount = 0;
 
-		foreach (var tenantId in args.TenantIds.Distinct()) {
-			var result = await TenantUserMembershipOperations.ReactivateTenantUserAsync(
-				this._DbContext,
+		foreach (var tenantId in tenantIds.Distinct()) {
+			var error = await operation(
 				tenantId,
-				args.UserId,
+				userId,
 				cancellationToken
 			);
 
-			if (result is ReactivateTenantUserResult.Success) {
+			if (error is null) {
 				succeededCount++;
 				continue;
 			}
 
 			failedItems.Add(
-				new TenantUserCompanyBulkActionFailedItem(
-					tenantId,
-					TenantUserCompanyMembershipService._GetReactivateTenantUserCompanyError(result)
-				)
+				new TenantUserCompanyBulkActionFailedItem(tenantId, error)
 			);
 		}
 

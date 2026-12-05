@@ -2,9 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Users.Services;
@@ -15,7 +13,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 /// Reactivates one or more suspended company memberships for a tenant user as a staff admin.
 /// </summary>
 public sealed class BulkReactivateTenantUserCompaniesForStaff {
-	public static async Task<Results<
+	public static Task<Results<
 		Ok<TenantUserCompanyBulkActionResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult
@@ -28,43 +26,20 @@ public sealed class BulkReactivateTenantUserCompaniesForStaff {
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
-		if (!Guid.TryParse(userId, out var userIdGuid)) {
-			return TypedProblems.BadRequest(
-				"Invalid userId",
-				ResponseKeys.MalformedId
-			);
-		}
-
-		var tenantUserExists = await companyQueryService.TenantUserExistsForCompanyActionsForStaffAsync(
-			userIdGuid,
-			cancellationToken
-		);
-		if (!tenantUserExists) {
-			return TypedProblems.NotFound(
-				"Tenant user not found",
-				ResponseKeys.NotFound
-			);
-		}
-
-		var tenantIds = body.TenantIds.ToGuidArray();
-		var result = await tenantUserCompanyMembershipService.BulkReactivateTenantUserCompaniesForStaffAsync(
-			new TenantUserCompanyIdsArgs(
-				UserId: userIdGuid,
-				TenantIds: tenantIds
-			),
-			cancellationToken
-		);
-
-		await TenantUserCompanyShared.LogBulkActionAsync(
+		return TenantUserCompanyShared.RunAsync(
+			userId,
+			body,
+			AuditActions.TenantUserCompaniesBulkReactivated,
+			(id, ids, token) =>
+				tenantUserCompanyMembershipService
+					.BulkReactivateTenantUserCompaniesForStaffAsync(
+						new(id, ids),
+						token
+					),
+			companyQueryService,
 			auditLogService,
 			authContext,
-			AuditActions.TenantUserCompaniesBulkReactivated,
-			userIdGuid,
-			tenantIds,
-			result,
 			cancellationToken
 		);
-
-		return TypedResults.Ok(result);
 	}
 }

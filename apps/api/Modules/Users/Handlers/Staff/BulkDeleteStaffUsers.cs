@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -26,54 +26,40 @@ public sealed class BulkDeleteStaffUsersBodyValidator
 }
 
 public sealed class BulkDeleteStaffUsers {
-	public static async Task<Ok<BulkStaffUserActionResult>>
-		Handle(
-			[FromBody] BulkDeleteStaffUsersBody body,
-			[FromServices] IStaffUserLifecycleService userService,
-			[FromServices] IAuditLogService auditLogService,
-			[FromServices] IRequestAuthContext authContext,
-			[FromServices] ILogger<BulkDeleteStaffUsers> logger,
-			CancellationToken cancellationToken = default
+	public static Task<Ok<BulkStaffUserActionResult>> Handle(
+		[FromBody] BulkDeleteStaffUsersBody body,
+		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IAuditLogService auditLogService,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<BulkDeleteStaffUsers> logger,
+		CancellationToken cancellationToken = default
 	) {
-		var account = authContext.GetRequiredStaffAccount();
-
-		var requestedUserIds = body.UserIds.ToGuidArray().Distinct().ToList();
-		var result = await userService.BulkDeleteStaffUsersAsync(
-			requestedUserIds,
-			cancellationToken
-		);
-		var failedUserIds = result.FailedItems
-			.Select(item => item.UserId)
-			.ToHashSet();
-		var succeededUserIds = requestedUserIds
-			.Where(userId => !failedUserIds.Contains(userId))
-			.ToList();
-
-		if (logger.IsEnabled(LogLevel.Information)) {
-			logger.LogInformation(
-				"Bulk delete staff users completed: {Succeeded} succeeded, {Failed} failed",
-				result.SucceededCount,
-				result.FailedCount
-			);
-		}
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: AuditActions.StaffUserBulkDeleted,
-				TargetId: null,
-				Details: new {
-					RequestedCount = requestedUserIds.Count,
-					SucceededCount = result.SucceededCount,
-					FailedCount = result.FailedCount,
-					RequestedUserIds = requestedUserIds,
-					SucceededUserIds = succeededUserIds,
-					FailedItems = result.FailedItems
-				}
+		return BulkActionRunner.RunAsync(
+			body.UserIds,
+			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
+				Operation: userService.BulkDeleteStaffUsersAsync,
+				CompletedLogTemplate:
+					"Bulk delete staff users completed: {Succeeded} succeeded, {Failed} failed",
+				SelectSucceededIds: (result, requestedUserIds) => requestedUserIds
+					.Where(id => !result.FailedItems.Any(f => f.UserId == id))
+					.ToList(),
+				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
+					AuditActions.StaffUserBulkDeleted,
+					(result, requestedUserIds, succeededUserIds) => new {
+						RequestedCount = requestedUserIds.Count,
+						SucceededCount = result.SucceededCount,
+						FailedCount = result.FailedCount,
+						RequestedUserIds = requestedUserIds,
+						SucceededUserIds = succeededUserIds,
+						FailedItems = result.FailedItems
+					}
+				),
+				BuildResponse: result => result
 			),
+			auditLogService,
+			authContext,
+			logger,
 			cancellationToken
 		);
-
-		return TypedResults.Ok(result);
 	}
 }
