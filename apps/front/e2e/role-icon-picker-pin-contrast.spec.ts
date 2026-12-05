@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { contrastRatio } from '../src/styles/contrast-test-support';
+import { contrastRatio, type Rgb } from '../src/styles/contrast-test-support';
 import { API_BASE_URL } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
@@ -36,8 +36,6 @@ import { loginAsStaffAdmin } from './helpers/login';
 
 const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
 const NON_TEXT_CONTRAST_FLOOR = 3.0;
-
-type Rgb = { r: number; g: number; b: number };
 
 const parseRgbString = (value: string): Rgb => {
 	const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value);

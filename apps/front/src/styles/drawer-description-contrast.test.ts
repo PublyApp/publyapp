@@ -55,7 +55,12 @@ import type {
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Drawer, DrawerDescription } from '~/components/ui/drawer';
 
-import { contrastRatio, type Rgba } from './contrast-test-support';
+import {
+	contrastRatio,
+	isHexColor,
+	parseHex,
+	type Rgba,
+} from './contrast-test-support';
 import { resolveEffectiveDeclarations } from './css-cascade-test-support';
 import {
 	DESCRIPTION_SELECTORS,
@@ -215,33 +220,8 @@ const CONTEXTUAL_DECLARATIONS = readFirstContextualDeclarations();
 const parseColorValue = (raw: string, name: string): Rgba => {
 	const trimmed = raw.trim();
 
-	const hexMatch =
-		/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(
-			trimmed,
-		);
-	if (hexMatch) {
-		const hex = hexMatch[1];
-		if (hex.length === 3 || hex.length === 4) {
-			const expanded = hex
-				.split('')
-				.map((digit) => digit + digit)
-				.join('');
-			return {
-				r: Number.parseInt(expanded.slice(0, 2), 16),
-				g: Number.parseInt(expanded.slice(2, 4), 16),
-				b: Number.parseInt(expanded.slice(4, 6), 16),
-				a:
-					hex.length === 4
-						? Number.parseInt(expanded.slice(6, 8), 16) / 255
-						: 1,
-			};
-		}
-		return {
-			r: Number.parseInt(hex.slice(0, 2), 16),
-			g: Number.parseInt(hex.slice(2, 4), 16),
-			b: Number.parseInt(hex.slice(4, 6), 16),
-			a: hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
-		};
+	if (isHexColor(trimmed)) {
+		return parseHex(trimmed);
 	}
 
 	// Comma-separated functional colour syntax with an optional alpha.

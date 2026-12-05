@@ -28,11 +28,20 @@ describe('parseHex', () => {
 		});
 	});
 
+	test('expands a four-digit shorthand with alpha', () => {
+		expect(parseHex('#abcd')).toEqual({
+			r: 170,
+			g: 187,
+			b: 204,
+			a: 221 / 255,
+		});
+	});
+
 	test('trims surrounding whitespace', () => {
 		expect(parseHex(' #000 ')).toEqual({ r: 0, g: 0, b: 0, a: 1 });
 	});
 
-	test.each(['000', '#abcd', '#12345', '#1234567', 'rgb(0,0,0)', ''])(
+	test.each(['000', '#12345', '#1234567', 'rgb(0,0,0)', ''])(
 		'rejects %s',
 		(value) => {
 			expect(() => parseHex(value)).toThrow('Not a hex colour');
@@ -82,5 +91,11 @@ describe('contrastRatio', () => {
 
 	test('accepts a hex foreground and a channel background', () => {
 		expect(contrastRatio('#ffffff', opaqueBlack)).toBeCloseTo(21, 10);
+	});
+
+	test('rejects a translucent hex string instead of measuring it as opaque', () => {
+		expect(() => contrastRatio('#ffffff80', '#000000')).toThrow(
+			/Translucent colour/,
+		);
 	});
 });

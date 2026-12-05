@@ -7,11 +7,15 @@ import {
 } from '@playwright/test';
 
 import { toastVariantClassNames } from '../src/components/ui/toast-variants';
+import type { Rgba } from '../src/styles/contrast-test-support';
 import {
 	BROWSER_SCREENSHOT_DECODER_SNIPPET,
 	BROWSER_TEXT_PAINT_CLASSIFIER_SNIPPET,
 	SCREENSHOT_DATA_URL_PREFIX,
 } from './helpers/toast-contrast-shared';
+
+// oxlint-disable typescript/no-implied-eval -- the shared browser snippets are
+// evaluated inside page.evaluate, which cannot import a Node module.
 
 // The pixel reading measures the composited glyphs; at the default 1x render
 // scale the fixture's 12px close glyph antialiases away its core colour and
@@ -194,7 +198,6 @@ type Theme = (typeof THEMES)[number];
 type Variant = (typeof VARIANTS)[number];
 type ViewportPreset = (typeof VIEWPORTS)[number];
 type TargetKind = 'glyph' | 'text';
-type Rgba = { r: number; g: number; b: number; a: number };
 type BoxRect = { bottom: number; left: number; right: number; top: number };
 type ContrastMeasurement = {
 	background: Rgba;

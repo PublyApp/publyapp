@@ -34,7 +34,7 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { contrastRatio, parseHex } from '~/styles/contrast-test-support';
+import { contrastRatio } from '~/styles/contrast-test-support';
 import { resolveThemeToken } from '~/styles/theme-token-test-support';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -106,7 +106,7 @@ describe('tenant picker row focus indicator', () => {
 			const ringHex = resolveThemeToken('--publy-focus-ring', theme.name);
 			const surfaceHex = resolveThemeToken('--publy-surface', theme.name);
 
-			const ratio = contrastRatio(parseHex(ringHex), parseHex(surfaceHex));
+			const ratio = contrastRatio(ringHex, surfaceHex);
 
 			expect(ratio).toBeGreaterThanOrEqual(CONTRAST_FLOOR);
 		});

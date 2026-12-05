@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterAll, test } from 'vitest';
+
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // Executes the REAL check-doc-links.ts against throwaway git repositories,
 // the same way ci-gate-aggregation.test.ts executes real workflow shells:
@@ -24,13 +26,11 @@ const scriptPath = path.join(
 
 const roots: string[] = [];
 
-const makeRepo = (files: Record<string, string>): string => {
+const makeRepo = async (files: Record<string, string>): Promise<string> => {
 	const root = mkdtempSync(path.join(tmpdir(), 'check-doc-links-'));
 	roots.push(root);
 	for (const [relative, content] of Object.entries(files)) {
-		const absolute = path.join(root, relative);
-		mkdirSync(path.dirname(absolute), { recursive: true });
-		writeFileSync(absolute, content);
+		await writeFixtureFile(root, relative, content);
 	}
 	const git = (...args: string[]) =>
 		execFileSync('git', args, {
@@ -47,11 +47,12 @@ const makeRepo = (files: Record<string, string>): string => {
 
 // Writes files into an already-created fixture repo WITHOUT staging them, so
 // they are visible to the working tree but invisible to `git ls-files`.
-const plantUntracked = (root: string, files: Record<string, string>): void => {
+const plantUntracked = async (
+	root: string,
+	files: Record<string, string>,
+): Promise<void> => {
 	for (const [relative, content] of Object.entries(files)) {
-		const absolute = path.join(root, relative);
-		mkdirSync(path.dirname(absolute), { recursive: true });
-		writeFileSync(absolute, content);
+		await writeFixtureFile(root, relative, content);
 	}
 };
 
@@ -64,8 +65,8 @@ afterAll(() => {
 const runGuard = (root: string) =>
 	spawnSync('node', [scriptPath], { cwd: root, encoding: 'utf8' });
 
-test('passes when every relative link resolves', () => {
-	const root = makeRepo({
+test('passes when every relative link resolves', async () => {
+	const root = await makeRepo({
 		'docs/guides/a.md': 'See [index](../README.md) and [b](b.md).\n',
 		'docs/guides/b.md': 'content\n',
 		'docs/README.md': '[guides](guides)\n',
@@ -75,8 +76,8 @@ test('passes when every relative link resolves', () => {
 	assert.match(result.stdout, /doc links OK/);
 });
 
-test('fails naming file and line for a broken relative link', () => {
-	const root = makeRepo({
+test('fails naming file and line for a broken relative link', async () => {
+	const root = await makeRepo({
 		'docs/guides/a.md':
 			'first line\n\nthird line links [gone](../deleted.md).\n',
 	});
@@ -86,8 +87,8 @@ test('fails naming file and line for a broken relative link', () => {
 	assert.match(result.stderr, /docs\/guides\/a\.md:3: -> docs\/deleted\.md/);
 });
 
-test('ignores absolute URLs, pure anchors, and mailto-style schemes', () => {
-	const root = makeRepo({
+test('ignores absolute URLs, pure anchors, and mailto-style schemes', async () => {
+	const root = await makeRepo({
 		'README.md':
 			'[site](https://example.com/x) [anchor](#section) [mail](mailto:a@b.c) [image](https://example.com/i.png)\n',
 	});
@@ -95,8 +96,8 @@ test('ignores absolute URLs, pure anchors, and mailto-style schemes', () => {
 	assert.equal(result.status, 0, result.stderr);
 });
 
-test('docs/records bodies are exempt; other files still fail in the same repo', () => {
-	const root = makeRepo({
+test('docs/records bodies are exempt; other files still fail in the same repo', async () => {
+	const root = await makeRepo({
 		'docs/records/2026-01-01-analysis-frozen.md':
 			'History moved on: [old home](../gone-dir/old-file.md) stands as evidence.\n',
 		'docs/guides/live.md': '[gone](../also-deleted.md)\n',
@@ -107,8 +108,8 @@ test('docs/records bodies are exempt; other files still fail in the same repo', 
 	assert.doesNotMatch(result.stderr, /2026-01-01-analysis-frozen\.md/);
 });
 
-test('fenced code blocks are not scanned', () => {
-	const root = makeRepo({
+test('fenced code blocks are not scanned', async () => {
+	const root = await makeRepo({
 		'docs/guides/example.md': [
 			'Real prose.',
 			'',
@@ -126,8 +127,8 @@ test('fenced code blocks are not scanned', () => {
 	assert.equal(result.status, 0, result.stderr);
 });
 
-test('directory links resolve only when something is tracked beneath them', () => {
-	const root = makeRepo({
+test('directory links resolve only when something is tracked beneath them', async () => {
+	const root = await makeRepo({
 		'README.md': '[ok](docs) [bad](missing-dir)\n',
 		'docs/guides/page.md': 'content\n',
 	});
@@ -137,8 +138,8 @@ test('directory links resolve only when something is tracked beneath them', () =
 	assert.doesNotMatch(result.stderr, /-> docs\b/);
 });
 
-test('reference-style definitions are checked like inline links', () => {
-	const root = makeRepo({
+test('reference-style definitions are checked like inline links', async () => {
+	const root = await makeRepo({
 		'README.md': '[ref]: ./nowhere/target.md\nUse [a reference][ref].\n',
 	});
 	const result = runGuard(root);
@@ -150,11 +151,11 @@ test('reference-style definitions are checked like inline links', () => {
 // UNTRACKED file and the guard — scanning `git ls-files` only — stayed green.
 // A local run must catch an unstaged broken link too: the guard now scans
 // tracked files PLUS untracked non-ignored working-tree files.
-test('a broken link in an untracked non-ignored file fails the guard', () => {
-	const root = makeRepo({
+test('a broken link in an untracked non-ignored file fails the guard', async () => {
+	const root = await makeRepo({
 		'docs/guides/a.md': 'content\n',
 	});
-	plantUntracked(root, {
+	await plantUntracked(root, {
 		'docs/guides/unstaged.md': 'broken [link](./no-such-target.md) here.\n',
 	});
 	const result = runGuard(root);
@@ -166,12 +167,12 @@ test('a broken link in an untracked non-ignored file fails the guard', () => {
 	);
 });
 
-test('untracked files are scanned but ignored files stay out of scope', () => {
-	const root = makeRepo({
+test('untracked files are scanned but ignored files stay out of scope', async () => {
+	const root = await makeRepo({
 		'.gitignore': 'ignored-dir/\n',
 		'docs/guides/a.md': 'content\n',
 	});
-	plantUntracked(root, {
+	await plantUntracked(root, {
 		'ignored-dir/skip-me.md': 'broken [link](../nope.md)\n',
 		'docs/guides/unstaged-ok.md': '[resolves](a.md) fine.\n',
 	});
@@ -185,8 +186,8 @@ test('untracked files are scanned but ignored files stay out of scope', () => {
 // referencing a deleted docs path went unguarded. The guard now scans the
 // code surfaces (apps/, packages/, .github/, justfile, AGENTS.md, DESIGN.md)
 // for docs/ path literals that do not exist.
-test('existing docs/ literals in code surfaces pass', () => {
-	const root = makeRepo({
+test('existing docs/ literals in code surfaces pass', async () => {
+	const root = await makeRepo({
 		'docs/guides/real.md': 'content\n',
 		'docs/records/2026-01-01-analysis-x.md': 'frozen\n',
 		'apps/pkg/constants.ts':
@@ -198,8 +199,8 @@ test('existing docs/ literals in code surfaces pass', () => {
 	assert.match(result.stdout, /doc links OK/);
 });
 
-test('a broken docs/ literal in code fails naming file and line', () => {
-	const root = makeRepo({
+test('a broken docs/ literal in code fails naming file and line', async () => {
+	const root = await makeRepo({
 		'docs/guides/other.md': 'content\n',
 		'apps/pkg/constants.ts': 'export const GUIDE = "docs/guides/missing.md";\n',
 	});
@@ -212,8 +213,8 @@ test('a broken docs/ literal in code fails naming file and line', () => {
 	);
 });
 
-test('URLs, branch names, and test files stay out of the literal scan', () => {
-	const root = makeRepo({
+test('URLs, branch names, and test files stay out of the literal scan', async () => {
+	const root = await makeRepo({
 		'packages/lint/src/rule.ts':
 			'// See https://oxc.rs/docs/guide/usage/linter/js-plugins.html\n',
 		'DESIGN.md':
@@ -225,8 +226,8 @@ test('URLs, branch names, and test files stay out of the literal scan', () => {
 	assert.match(result.stdout, /doc links OK/);
 });
 
-test('the audit decision table is exempt: it maps the pre-prune tree', () => {
-	const root = makeRepo({
+test('the audit decision table is exempt: it maps the pre-prune tree', async () => {
+	const root = await makeRepo({
 		'packages/scripts-ts/src/audit-docs-prune.ts':
 			"const MOVES = {\n\t'docs/superpowers/specs/2026-08-01-x-design.md': { action: 'move' },\n};\n",
 	});
@@ -234,8 +235,8 @@ test('the audit decision table is exempt: it maps the pre-prune tree', () => {
 	assert.equal(result.status, 0, result.stderr);
 });
 
-test('test fixtures are exempt: preserved historical artifacts', () => {
-	const root = makeRepo({
+test('test fixtures are exempt: preserved historical artifacts', async () => {
+	const root = await makeRepo({
 		'packages/scripts-ts/src/fixtures/historical-runbook.md':
 			'Companion: [design](../production-deployment-design.md) and [runbook](../production-deploy-runbook.md).\n',
 		'docs/guides/live.md': 'content\n',

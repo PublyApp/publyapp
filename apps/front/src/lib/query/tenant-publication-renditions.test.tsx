@@ -281,9 +281,13 @@ describe('useSavePublicationRenditionMutation', () => {
 			assetIds: ['asset-1'],
 			altTexts: [],
 		});
-		const families = invalidate.mock.calls.map(
-			(call) => (call[0]?.queryKey as string[] | undefined)?.[1],
-		);
+		const families = invalidate.mock.calls.map((call) => {
+			const key = call[0]?.queryKey;
+			if (!Array.isArray(key)) {
+				throw new Error('invalidateQueries was called without a queryKey');
+			}
+			return key[1];
+		});
 		expect(families).toEqual(
 			expect.arrayContaining([
 				'tenant-publication-rendition',
