@@ -66,10 +66,19 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		var catalog = PermissionCatalogWalker.Enumerate(new TenantScopePermissions())
 			.ToList();
 
+		// The scope declares exactly 15 slices and every one of them yields at
+		// least one permission: an empty or mistyped slice must fail here.
+		var declaredSlices = typeof(TenantScopePermissions)
+			.GetProperties()
+			.Where(property => typeof(ISlicePermissions).IsAssignableFrom(property.PropertyType))
+			.Select(property => property.PropertyType)
+			.ToList();
+		declaredSlices.Should()
+			.HaveCount(15);
 		catalog.Select(entry => entry.Slice.GetType())
 			.Distinct()
 			.Should()
-			.HaveCount(15);
+			.BeEquivalentTo(declaredSlices);
 		catalog.Should()
 			.HaveCount(47);
 
