@@ -109,15 +109,9 @@ services:
       # (its own non-routing surface, 503 + cause when the worker stops draining) never
       # influences routing, so a stalled queue — including one that goes stale inside this
       # start window when the api starts before the worker — can never take the api offline.
-      test:
-        [
-          'CMD',
-          'wget',
-          '--no-verbose',
-          '--tries=1',
-          '--spider',
-          'http://localhost:5000/health/ready',
-        ]
+      # Exec form, no shell: the image is chiseled and ships no wget/curl. The assembly's
+      # own --http-health probe GETs the local readiness endpoint and exits 0/1.
+      test: ['CMD', 'dotnet', 'PublyApp.Api.dll', '--http-health']
       interval: 10s
       timeout: 5s
       retries: 3

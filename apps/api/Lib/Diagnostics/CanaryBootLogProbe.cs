@@ -27,7 +27,7 @@ public static class CanaryBootLogProbe {
 	public const string LinePrefix = "CANARY_LOG:";
 	public const string BeginMarker = "CANARY_BOOT_LOG_BEGIN";
 	public const string EndMarker = "CANARY_BOOT_LOG_END";
-	public const int SuccessExitCode = 0;
+	public const int SuccessExitCode = CliExitCodes.Success;
 	// #1319: the probe arg is rejected unless this exact test-only environment flag is
 	// also set (value "1" or "true"); see IsTestOnlyFlagSatisfied in this file.
 	public const string TestOnlyFlagName = "PUBLYAPP_TEST_BOOT_PROBE";
@@ -90,9 +90,9 @@ public static class CanaryBootLogProbe {
 			return;
 		}
 
-		Console.Error.WriteLine(
-			$"{CanaryBootLogProbe.EmitArg} was refused: {CanaryBootLogProbe._DescribeRefusalCause(rawValue)}.");
-		Environment.Exit(CanaryBootLogProbe.RejectedExitCode);
+		var cause = $"{CanaryBootLogProbe.EmitArg} was refused: "
+			+ $"{CanaryBootLogProbe._DescribeRefusalCause(rawValue)}.";
+		CliFailure.Exit(cause, CanaryBootLogProbe.RejectedExitCode);
 	}
 
 	// Transparent-failure rule (owner product policy): the refusal names BOTH the probe

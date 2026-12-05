@@ -74,6 +74,13 @@ public class Program {
 			return;
 		}
 
+		// API readiness probe for the container healthcheck: a chiseled runtime image has
+		// no shell, curl or wget, so the probe is this same assembly. Exits 0/1 off a GET
+		// on the local readiness endpoint, no host build, no database.
+		if (HttpHealthCli.TryRun(args)) {
+			return;
+		}
+
 		// APP_ROLE decides composition (design §3.2). It defaults to All ONLY when the host
 		// environment is Development/Testing (§3.1). Under any other host environment —
 		// including an UNSET one, which resolves to Production — APP_ROLE is required and a

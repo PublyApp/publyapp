@@ -30,15 +30,14 @@ public static class HostedServiceManifestCli {
 	public const string LinePrefix = "HOSTED_SERVICE:";
 	public const string EndMarker = "HOSTED_SERVICES_END";
 
-	public const int SuccessExitCode = 0;
+	public const int SuccessExitCode = CliExitCodes.Success;
 
 	/// <summary>
 	/// Returns true iff the args request the probe (command handled). On handling, prints
 	/// the resolved hosted-service manifest and sets <see cref="Environment.ExitCode"/>.
 	/// </summary>
 	public static bool TryRun(string[] args, AppRole role) {
-		if (args.Length == 0
-			|| !args[0].Equals(HostedServiceManifestCli.PrintArg, StringComparison.Ordinal)) {
+		if (!CliArguments.IsRequested(args, HostedServiceManifestCli.PrintArg)) {
 			return false;
 		}
 

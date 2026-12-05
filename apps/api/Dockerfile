@@ -58,72 +58,58 @@ RUN cd apps/api \
 		-p:DebugType=None \
 		-p:DebugSymbols=false
 
+# The chiseled runtime and migrate stages have no shell, so the writable tree the
+# non-root app needs at boot (.artifacts/logs, .artifacts/storage) is created here,
+# in the build stage, and copied into those stages with its owner already set.
+RUN mkdir -p /writable-artifacts/storage /writable-artifacts/logs
+
 FROM build AS migrations
 WORKDIR /src/apps/api
 
 # Build-time configuration is inherited from `build` (single ENV block above).
 RUN dotnet tool run dotnet-ef migrations bundle --configuration Release --verbose --output /publish/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS migrate
+# Chiseled ASP.NET runtime: no shell, no package manager, no curl/wget, no ICU/tzdata in
+# the plain variant. `-extra` is required, not optional: the app resolves IANA time zones
+# (TimeZoneInfo.FindSystemTimeZoneById for tenant/publication scheduling), which the plain
+# chiseled image cannot do (it sets DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true and ships no
+# /usr/share/zoneinfo). Npgsql's Kerberos support (libgssapi-krb5-2) is NOT installed and
+# not needed: every connection string uses password auth, never Integrated Security.
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:7155f29d8f7a7e45497d1b47ff8ea880919f1a8879d02368cd63bec71ef8d5f0 AS migrate
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API migrator"
 
 WORKDIR /app
 
-RUN set -eu; \
-	for attempt in 1 2 3; do \
-		if apt-get update \
-			&& apt-get install -y --no-install-recommends libgssapi-krb5-2; then \
-			rm -rf /var/lib/apt/lists/*; \
-			break; \
-		fi; \
-		rm -rf /var/lib/apt/lists/*; \
-		if [ "$attempt" -eq 3 ]; then \
-			exit 1; \
-		fi; \
-		sleep 5; \
-	done
+# --chmod replaces the old `RUN test -x`: the bundle is executable in the image, and the
+# chiseled stage could not run a shell to check it anyway.
+COPY --from=migrations --chmod=0755 /publish/efbundle /app/efbundle
 
-COPY --from=migrations /publish/efbundle /app/efbundle
+# The app configures its file log sinks under .artifacts for every role. The tree comes
+# pre-owned by $APP_UID (built in the `build` stage) because this stage has no shell to
+# mkdir/chown it.
+COPY --from=build --chown=$APP_UID:$APP_UID /writable-artifacts /app/.artifacts
 
-# The migrator has no reason to be root: efbundle is built executable (mode 0755) and
-# only reads its env at run time. The app configures its file log sinks under
-# .artifacts for every role, so pre-create it for the non-root user (same as runtime).
-RUN mkdir -p .artifacts && chown -R $APP_UID:$APP_UID .artifacts
 USER $APP_UID
-RUN test -x /app/efbundle
 
 ENTRYPOINT ["./efbundle"]
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:7155f29d8f7a7e45497d1b47ff8ea880919f1a8879d02368cd63bec71ef8d5f0 AS runtime
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API runtime"
 
 WORKDIR /app
-
-RUN set -eu; \
-	for attempt in 1 2 3; do \
-		if apt-get update \
-			&& apt-get install -y --no-install-recommends libgssapi-krb5-2 wget; then \
-			rm -rf /var/lib/apt/lists/*; \
-			break; \
-		fi; \
-		rm -rf /var/lib/apt/lists/*; \
-		if [ "$attempt" -eq 3 ]; then \
-			exit 1; \
-		fi; \
-		sleep 5; \
-	done
 
 COPY --from=build /publish ./
 
 # FILE_STORAGE_ROOT defaults to ".artifacts/storage" (relative to CWD, same
 # convention as the Serilog file sink's ".artifacts/logs"). /app is root-owned
 # after COPY, so the non-root $APP_UID below cannot create it at runtime —
-# pre-create and chown it here. In production, mount a persistent volume at
+# pre-create and chown it here, from the tree built in the `build` stage (the
+# chiseled stage has no shell). In production, mount a persistent volume at
 # this same path (or point FILE_STORAGE_ROOT at the mount) so uploads survive
 # container replacement.
-RUN mkdir -p .artifacts/storage && chown -R $APP_UID:$APP_UID .artifacts
+COPY --from=build --chown=$APP_UID:$APP_UID /writable-artifacts /app/.artifacts
 
 EXPOSE 5000
 ENV ASPNETCORE_URLS=http://+:5000
