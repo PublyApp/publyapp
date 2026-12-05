@@ -38,6 +38,10 @@ import { isDirectRun } from './is-direct-run.ts';
 // - A cleanup that cannot delete is a broken check, not a green one (#1018):
 //   every refusal — including a 403 from a token lacking package admin — is
 //   failed LOUDLY with GitHub's exact message. No suppression anywhere.
+// - The ONE exception (#2538): GitHub permanently refuses to delete a version
+//   of a publicly visible package past 5000 downloads. That exact refusal is
+//   a warning naming the package and version, and the prune continues; every
+//   other delete failure still fails the job.
 //
 // The `gh api` runner is injectable so tests drive every branch in-process;
 // the direct-run CLI boundary is exercised against a fake `gh` binary the
@@ -45,6 +49,15 @@ import { isDirectRun } from './is-direct-run.ts';
 
 export const LAST_TAGGED_VERSION_400_MESSAGE =
 	'You cannot delete the last tagged version of a package';
+
+/**
+ * GitHub's permanent refusal for a version of a publicly visible package that
+ * passed 5000 downloads: no retry, token grant or retag can ever delete it
+ * (#2538). Matched on the exact message, never on "HTTP 400" alone, so every
+ * other 400 still fails the job.
+ */
+export const UNDELETABLE_DOWNLOADS_400_MESSAGE =
+	'Publicly visible package versions with more than 5000 downloads cannot be deleted';
 
 export const E2E_PACKAGES = [
 	'publyapp-e2e-migrate',
@@ -112,6 +125,15 @@ export const execFileGhApi: GhApiRunner = (args) => {
 export const isLastTaggedVersionRejection = (result: GhApiResult): boolean =>
 	result.status !== 0 &&
 	result.stderr.includes(LAST_TAGGED_VERSION_400_MESSAGE);
+
+/**
+ * True only for the permanent 5000-download refusal (#2538). The process exit
+ * status of `gh` is 1 for an HTTP 400, so the exact message is the only
+ * reliable discriminator — never the status, never "HTTP 400" alone.
+ */
+export const isUndeletableDownloadsRejection = (result: GhApiResult): boolean =>
+	result.status !== 0 &&
+	result.stderr.includes(UNDELETABLE_DOWNLOADS_400_MESSAGE);
 
 /**
  * Strictly parses the paginated versions listing into ContainerVersion[]
@@ -403,6 +425,13 @@ const pruneExpired = (
 			response.status === 0 ||
 			(isLastTaggedVersionRejection(response) &&
 				ghApi(['--method', 'DELETE', versionsPath]).status === 0);
+		if (!removed && isUndeletableDownloadsRejection(response)) {
+			messages.push({
+				level: 'warning',
+				text: `Skipping ${name} version ${version.id}: GitHub permanently refuses to delete a publicly visible package version with more than 5000 downloads (HTTP 400).`,
+			});
+			continue;
+		}
 		messages.push({
 			level: removed ? 'notice' : 'error',
 			text: removed

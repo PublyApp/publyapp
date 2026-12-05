@@ -12,12 +12,13 @@ import {
 	decidePrune,
 	decideVersionDeletion,
 	E2E_PACKAGES,
-	execFileGhApi,
 	isLastTaggedVersionRejection,
+	isUndeletableDownloadsRejection,
 	LAST_TAGGED_VERSION_400_MESSAGE,
 	parseVersionJson,
 	parseVersionsJson,
 	runE2ECleanup,
+	UNDELETABLE_DOWNLOADS_400_MESSAGE,
 	type CleanupMessage,
 	type CleanupOutcome,
 	type ContainerVersion,
@@ -39,7 +40,7 @@ const RUN_TAG = '999-1';
 const PKG = 'publyapp-e2e-front';
 const BASE = `/orgs/${ORG}/packages/container/${PKG}`;
 
-const rawVersion = (id: string | number, tags: string[]) => ({
+const rawVersion = (id: string | number, tags: (string | number)[]) => ({
 	id,
 	metadata: { container: { tags } },
 });
@@ -61,6 +62,9 @@ const lastTaggedRejection = (): GhApiResult =>
 		400,
 		`gh: HTTP 400: ${LAST_TAGGED_VERSION_400_MESSAGE}. You must delete the package instead.`,
 	);
+
+const downloadsLimitRejection = (): GhApiResult =>
+	httpFail(1, `gh: ${UNDELETABLE_DOWNLOADS_400_MESSAGE}. (HTTP 400)`);
 
 type Call = { args: string[] };
 
@@ -747,6 +751,32 @@ test('isLastTaggedVersionRejection matches ONLY the exact documented refusal', (
 	assert.equal(isLastTaggedVersionRejection(httpFail(404, 'Not Found')), false);
 });
 
+test('isUndeletableDownloadsRejection matches ONLY the exact 5000-download refusal', () => {
+	assert.equal(
+		isUndeletableDownloadsRejection(downloadsLimitRejection()),
+		true,
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(
+			httpFail(400, `gh: ${UNDELETABLE_DOWNLOADS_400_MESSAGE}. (HTTP 400)`),
+		),
+		true,
+		'the message alone identifies the refusal, whatever exit status gh reported',
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(
+			httpFail(400, `gh: HTTP 400: ${LAST_TAGGED_VERSION_400_MESSAGE}`),
+		),
+		false,
+		'a different 400 is never mistaken for the downloads refusal',
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(httpFail(403, 'Resource not accessible')),
+		false,
+	);
+	assert.equal(isUndeletableDownloadsRejection(ok()), false);
+});
+
 test('parseVersionsJson accepts the documented shapes and rejects everything else', () => {
 	const parsed = parseVersionsJson(
 		JSON.stringify([rawVersion('42', ['a']), rawVersion(7, [1, 'b', 2])]),
@@ -1178,6 +1208,64 @@ test('a push cleanup deletes the run tag and prunes expired versions past page o
 		'/orgs/publyapp/packages/container/publyapp-e2e-front/versions/500',
 		'/orgs/publyapp/packages/container/publyapp-e2e-front/versions/42',
 	]);
+});
+
+const oldTreeVersion = (id: number) => ({
+	id,
+	created_at: new Date(Date.now() - 8 * DAY).toISOString(),
+	metadata: { container: { tags: [`tree-${'a'.repeat(40)}`] } },
+});
+
+const pruneRoute = (id: number, respond: () => GhApiResult): Route[] => [
+	ownerRoute('Organization'),
+	{
+		pattern: new RegExp(`/versions\\?per_page=100$`),
+		respond: () => ok([oldTreeVersion(id)]),
+	},
+	{
+		method: 'DELETE',
+		pattern: new RegExp(`/versions/${id}$`),
+		respond,
+	},
+];
+
+test('a prune refused for more than 5000 downloads warns and does not fail the job', () => {
+	const { ghApi } = makeGhApi(pruneRoute(1606281984, downloadsLimitRejection));
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, false, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'error'), []);
+	const warnings = textsAtLevel(outcome, 'warning');
+
+	assert.equal(warnings.length, 1, allText(outcome));
+	assert.match(warnings[0]!, /publyapp-e2e-front/);
+	assert.match(warnings[0]!, /1606281984/);
+});
+
+test('any other prune refusal still fails the job', () => {
+	const { ghApi } = makeGhApi(
+		pruneRoute(7, () => httpFail(400, 'gh: HTTP 400: some other refusal')),
+	);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, true, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'warning'), []);
+	const errors = textsAtLevel(outcome, 'error');
+
+	assert.equal(errors.length, 1, allText(outcome));
+	assert.match(errors[0]!, /version 7/);
 });
 
 test('a cleanup parse failure is reported apart from an HTTP failure', () => {
