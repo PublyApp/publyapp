@@ -107,11 +107,13 @@ const StaffInvitationsPage = () => {
 	const { rolesLookup, latchedFacet, idsCsv: roleIdsCsv } = roleFilter;
 	const selectedRoles = roleFilter.ids;
 
+	const navigateListSearch = (navigateOptions: {
+		search: ReturnType<typeof serializeInvitationListSearchParams>;
+		replace: boolean;
+	}) => void navigate(navigateOptions);
+
 	const onSearchChange = useTableSearchNavigate(
-		(navigateOptions: {
-			search: ReturnType<typeof serializeInvitationListSearchParams>;
-			replace: boolean;
-		}) => void navigate(navigateOptions),
+		navigateListSearch,
 		search,
 		(next) =>
 			serializeInvitationListSearchParams({
@@ -119,6 +121,13 @@ const StaffInvitationsPage = () => {
 				status: search.status,
 				role: search.role,
 			}) as InvitationListSearchParams,
+	);
+	// A filter commit carries its own status/role; it must not be pinned.
+	const onFiltersChange = useTableSearchNavigate(
+		navigateListSearch,
+		search,
+		(next) =>
+			serializeInvitationListSearchParams(next) as InvitationListSearchParams,
 	);
 
 	const controller = useTableController({
@@ -207,16 +216,12 @@ const StaffInvitationsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeInvitationListSearchParams({
-				...search,
-				status: serializeInvitationStatusFilter(
-					(next.status ?? []) as KnownInvitationStatus[],
-				),
-				role: serializeInvitationRoleFilter(next.role ?? []),
-				cursor: undefined,
-			}) as InvitationListSearchParams,
-			replace: true,
+		onFiltersChange({
+			status: serializeInvitationStatusFilter(
+				(next.status ?? []) as KnownInvitationStatus[],
+			),
+			role: serializeInvitationRoleFilter(next.role ?? []),
+			cursor: undefined,
 		});
 	};
 

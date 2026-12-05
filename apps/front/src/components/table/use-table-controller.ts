@@ -108,16 +108,6 @@ export type UseTableControllerResult = {
 	apiVariables: ApiVariables;
 };
 
-/**
- * Composes URL-backed sort/size/search state with a client-only cursor
- * history stack into `apiVariables` for the list query.
- *
- * Selection is intentionally a SEPARATE hook (`useRowSelection`), not owned
- * here: it is derived from the query's row ids, which are themselves derived
- * from `apiVariables` — fusing them into one hook would be circular. Compose
- * both at the call site (see the staff-users route), the same split the
- * current-app contract uses (`useTableState` + `useTableRowSelection`).
- */
 /** Selection mode freezes the committed search: a pending commit is cancelled. */
 export const useFreezeSearchOnSelection = (
 	isSelectionMode: boolean,
@@ -130,6 +120,16 @@ export const useFreezeSearchOnSelection = (
 	}, [isSelectionMode, resetDraftToCommitted]);
 };
 
+/**
+ * Composes URL-backed sort/size/search state with a client-only cursor
+ * history stack into `apiVariables` for the list query.
+ *
+ * Selection is intentionally a SEPARATE hook (`useRowSelection`), not owned
+ * here: it is derived from the query's row ids, which are themselves derived
+ * from `apiVariables` — fusing them into one hook would be circular. Compose
+ * both at the call site (see the staff-users route), the same split the
+ * current-app contract uses (`useTableState` + `useTableRowSelection`).
+ */
 export const useTableController = (
 	options: UseTableControllerOptions,
 ): UseTableControllerResult => {

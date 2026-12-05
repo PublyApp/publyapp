@@ -4,6 +4,10 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import {
+	filterLabelOrAll,
+	toggleFilterValue,
+} from '~/components/list/list-types';
 import QueryDisplay from '~/components/query-display';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -237,12 +241,12 @@ const StaffTenantUsersPage = () => {
 					setStatuses(toggleFilterValue(selectedStatuses, status));
 				const toggleRole = (role: KnownTenantUserRole): void =>
 					setRoles(toggleFilterValue(selectedRoles, role));
-				const statusFilterLabel = labelOrAll(
+				const statusFilterLabel = filterLabelOrAll(
 					selectedStatuses,
 					t('all-statuses'),
 					(status) => formatTenantUserStatusLabel(status, t),
 				);
-				const roleFilterLabel = labelOrAll(
+				const roleFilterLabel = filterLabelOrAll(
 					selectedRoles,
 					t('all-roles'),
 					(role) =>
@@ -321,17 +325,6 @@ const StaffTenantUsersPage = () => {
 		</QueryDisplay>
 	);
 };
-
-const toggleFilterValue = <T,>(values: T[], value: T): T[] =>
-	values.includes(value)
-		? values.filter((item) => item !== value)
-		: [...values, value];
-
-const labelOrAll = <T,>(
-	values: T[],
-	allLabel: string,
-	format: (value: T) => string,
-): string => (values.length === 0 ? allLabel : values.map(format).join(', '));
 
 export const Route = createFileRoute(
 	'/_authed-layout/staff/tenants/$tenantId/users',

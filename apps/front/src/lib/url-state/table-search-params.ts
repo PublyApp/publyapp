@@ -43,7 +43,9 @@ const parseSortOrder = (value: unknown): SortOrder | undefined => {
 
 /** Wire-safe page size: positive, integral, present. Shared with the list
  * query-parameter builders (`limit` is that number as a string). */
-export const isPositiveSafeInteger = (value: number | undefined): boolean =>
+export const isPositiveSafeInteger = (
+	value: number | undefined,
+): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /**

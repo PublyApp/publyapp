@@ -8,6 +8,7 @@ import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
+import { fromSortingState } from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -144,14 +145,10 @@ const StaffRolesPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeStaffRoleListSearchParams({
-				...search,
-				members: (next.members ?? []) as StaffRoleListSearchParams['members'],
-				type: (next.type ?? []) as StaffRoleListSearchParams['type'],
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			members: (next.members ?? []) as StaffRoleListSearchParams['members'],
+			type: (next.type ?? []) as StaffRoleListSearchParams['type'],
+			cursor: undefined,
 		});
 	};
 
@@ -178,11 +175,7 @@ const StaffRolesPage = () => {
 				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
 			]}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) => {
