@@ -13,6 +13,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -232,14 +233,14 @@ export const invalidateAllStaffTenantScopes = (
 export const buildFindStaffTenantsQueryParameters = (
 	variables: StaffTenantsQueryVariables,
 ) => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	status: normalizeString(variables.status),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
 });
 
 export const toStaffTenantRows = (

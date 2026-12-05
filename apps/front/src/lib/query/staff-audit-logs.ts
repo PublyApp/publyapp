@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -94,9 +95,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 const END_OF_DAY_SUFFIX = 'T23:59:59';
 
 /** The API parses `end_date` with `DateTime.TryParse` (RoundtripKind), so a
@@ -162,7 +160,13 @@ export const buildFindStaffAuditLogsQueryParameters = (
 	const actions = normalizeActions(variables.actions);
 
 	return {
-		q: normalizeString(variables.q),
+		...toListQueryParameters({
+			q: variables.q,
+			sortId: variables.sortId,
+			sortOrder: variables.sortOrder,
+			size: variables.size,
+			pagination: { kind: 'cursor', cursor: variables.cursor },
+		}),
 		unknownActor: variables.unknownActor === true ? 'true' : undefined,
 		// The backend binds multi-value action filters as a single CSV string
 		// (Kiota exposes the param as a primitive — see the FindAuditLogs
@@ -170,12 +174,6 @@ export const buildFindStaffAuditLogsQueryParameters = (
 		actions: actions?.join(','),
 		startDate: normalizeString(variables.startDate),
 		endDate: normalizeEndDate(variables.endDate),
-		sortId: normalizeString(variables.sortId),
-		sortOrder: variables.sortOrder,
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.size)
-			? String(variables.size)
-			: undefined,
 	};
 };
 

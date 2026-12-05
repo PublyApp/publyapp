@@ -27,6 +27,7 @@ import {
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -115,12 +116,11 @@ const StaffTenantUsersPage = () => {
 	const selectedRoles = parseTenantUserRoleFilter(search.role);
 	const isInviteDrawerOpen = search.invite === 1;
 
-	const onSearchChange = (next: TenantUsersListSearchParams): void => {
-		void navigate({
-			search: serializeTenantUsersListSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTenantUsersListSearchParams,
+	);
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
 		void navigate({

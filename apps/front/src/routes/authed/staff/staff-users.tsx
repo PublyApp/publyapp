@@ -21,7 +21,7 @@ import {
 	toStaffUserRows,
 	useStaffUsersQuery,
 } from '~/lib/query/staff-users';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -79,12 +79,11 @@ const StaffUsersPage = () => {
 		Route.useSearch() as StaffUserListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffUserListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffUserListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,

@@ -5,6 +5,7 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -203,12 +204,6 @@ const normalizeNullableDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const normalizeLimit = (size: number | undefined): string | undefined =>
-	isPositiveSafeInteger(size) ? String(size) : undefined;
-
 type StaffJobQueueQueryParameters = {
 	q?: string;
 	status?: string;
@@ -223,14 +218,16 @@ type StaffJobQueueQueryParameters = {
 export const buildFindStaffJobQueueQueryParameters = (
 	variables: StaffJobQueueQueryVariables,
 ): StaffJobQueueQueryParameters => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	status: normalizeString(variables.status),
 	jobType: normalizeString(variables.jobType),
 	tenantId: normalizeString(variables.tenantId),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: normalizeLimit(variables.size),
 });
 
 type StaffDeadLettersQueryParameters = {
@@ -247,14 +244,16 @@ type StaffDeadLettersQueryParameters = {
 export const buildFindStaffDeadLettersQueryParameters = (
 	variables: StaffDeadLettersQueryVariables,
 ): StaffDeadLettersQueryParameters => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	externalStateStatus: normalizeString(variables.externalStateStatus),
 	jobType: normalizeString(variables.jobType),
 	tenantId: normalizeString(variables.tenantId),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: normalizeLimit(variables.size),
 });
 
 type StaffSystemJobDefinitionsQueryParameters = {
@@ -269,12 +268,14 @@ type StaffSystemJobDefinitionsQueryParameters = {
 export const buildFindStaffSystemJobDefinitionsQueryParameters = (
 	variables: StaffSystemJobDefinitionsQueryVariables,
 ): StaffSystemJobDefinitionsQueryParameters => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	isEnabled: normalizeString(variables.isEnabled),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: normalizeLimit(variables.size),
 });
 
 const requireListResult = <T>(result: T | undefined, what: string): T => {
