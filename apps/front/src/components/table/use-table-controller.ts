@@ -108,7 +108,6 @@ export type UseTableControllerResult = {
 	apiVariables: ApiVariables;
 };
 
-/** Selection mode freezes the committed search: a pending commit is cancelled. */
 export const useFreezeSearchOnSelection = (
 	isSelectionMode: boolean,
 	resetDraftToCommitted: () => void,

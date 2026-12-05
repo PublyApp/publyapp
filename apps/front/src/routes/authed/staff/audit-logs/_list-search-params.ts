@@ -92,23 +92,12 @@ export const serializeAuditLogCategories = (
 	return unique.length > 0 ? unique.join(',') : undefined;
 };
 
-const parseAuditLogPeriod = (value: unknown): AuditLogPeriod | undefined => {
+export const parseAuditLogPeriod = (
+	value: unknown,
+): AuditLogPeriod | undefined => {
 	const normalized = normalizeString(value);
-	if (
-		normalized === 'today' ||
-		normalized === 'week' ||
-		normalized === 'month'
-	) {
-		return normalized;
-	}
-	return undefined;
+	return AUDIT_LOG_PERIODS.find((period) => period === normalized);
 };
-
-/** The period preset a filter value maps to; `custom` keeps its own dates. */
-export const toAuditLogPeriodPreset = (
-	value: string | undefined,
-): AuditLogPeriod | undefined =>
-	AUDIT_LOG_PERIODS.find((period) => period === value);
 
 const isDateQueryValue = (value: string): boolean => {
 	if (!DATE_QUERY_PATTERN.test(value)) {
