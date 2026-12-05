@@ -17,10 +17,9 @@ namespace PublyApp.Api.Lib;
 /// </summary>
 public static class OpenApiDocumentCli {
 	public const string CommandName = "openapi:generate";
-	// Explicit opt-in for a mode that exits 0 without serving or booting. Mirrors the
-	// #1319 probe gate: an accidental argument in a deployed container must refuse
-	// loudly instead of producing a clean-looking no-host exit. Only the
-	// `pnpm openapi:generate` script sets it.
+	// Explicit opt-in for a mode that exits 0 without serving or booting (#1319 precedent):
+	// an accidental argument in a deployed container must refuse loudly, not exit 0 clean.
+	// Set by the package script and by the API project's GenerateOpenApiDocument target.
 	public const string GenerateFlagName = "PUBLYAPP_OPENAPI_GENERATE";
 
 	private const string _DocumentName = "v1";
@@ -47,7 +46,7 @@ public static class OpenApiDocumentCli {
 			args.Length > 1
 				? args[1]
 				: OpenApiDocumentCli._ResolveDefaultOutputPath();
-		await OpenApiDocumentCli.GenerateAsync(outputPath, cancellationToken);
+		await OpenApiDocumentCli._GenerateAsync(outputPath, cancellationToken);
 		Console.WriteLine($"OpenAPI document written to {outputPath}");
 		return true;
 	}
@@ -55,7 +54,7 @@ public static class OpenApiDocumentCli {
 	// Hard gate (#2561 review): the argument alone must never be enough. A deployed
 	// container that accidentally carries `openapi:generate` would otherwise write a file
 	// and exit 0 — a clean-looking no-host outage. Refuse with a plain-words cause before
-	// composing anything, unless the dedicated flag is set by the package script.
+	// composing anything, unless the package script or the build target set the flag.
 	private static void _EnforceExplicitOptIn() {
 		var rawValue = Environment.GetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName);
 		if (ExplicitOptIn.IsAccepted(rawValue)) {
@@ -75,7 +74,7 @@ public static class OpenApiDocumentCli {
 	/// Composes only what the OpenAPI generator reads — the endpoint graph and the shared
 	/// document options — then serialises the document to <paramref name="outputPath"/>.
 	/// </summary>
-	public static async Task GenerateAsync(
+	private static async Task _GenerateAsync(
 		string outputPath,
 		CancellationToken cancellationToken = default
 	) {

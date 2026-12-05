@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentAssertions;
 
 using PublyApp.Api.Lib.Testing.Diagnostics;
+using PublyApp.Api.Lib.Testing.Helpers;
 
 using Xunit;
 
@@ -34,7 +35,6 @@ namespace PublyApp.Api.Lib.Architecture;
 /// </summary>
 public sealed class OpenApiDriftGateGuardSpec {
 	private const string _ApiCsprojRelativePath = "apps/api/PublyApp.Api.csproj";
-	private const string _CommittedDocumentRelativePath = "apps/api/openapi.json";
 	private const string _PackageJsonRelativePath = "package.json";
 	private const string _OpenApiGenerateScriptRelativePath =
 		"packages/scripts-ts/src/openapi-generate.ts";
@@ -49,7 +49,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 
 			await Program.Main([OpenApiDocumentCli.CommandName, generatedPath]);
 
-			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+			await OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
 		} finally {
 			Environment.SetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName, previous);
 			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
@@ -57,7 +57,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 	}
 
 	[Fact]
-	public void ItShouldGenerateWithNoRuntimeEnvironmentAndNoDatabase() {
+	public async Task ItShouldGenerateWithNoRuntimeEnvironmentAndNoDatabase() {
 		// "No environment" means the child sees no AppEnvironment variable at all (no
 		// connection string, no master key, no ASPNETCORE_ENVIRONMENT, no .env.development
 		// load); the only deliberate entry is the command's own opt-in. Postgres is absent
@@ -87,7 +87,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 				"generation must not need any runtime configuration, a database or the key "
 					+ $"ring; stdout:\n{stdout}\nstderr:\n{stderr}"
 			);
-			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+			await OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
 		} finally {
 			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
 			Directory.Delete(workingDirectory, recursive: true);
@@ -126,7 +126,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 
 	[Fact]
 	public void ItShouldKeepThePackageScriptOnTheGatedEntryPoint() {
-		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+		var repoRoot = OpenApiDocumentHelper.FindRepoRoot();
 		var packageJsonPath = Path.Combine(
 			repoRoot,
 			OpenApiDriftGateGuardSpec._PackageJsonRelativePath
@@ -232,8 +232,8 @@ public sealed class OpenApiDriftGateGuardSpec {
 	}
 
 	[Fact]
-	public void ItShouldRegenerateTheDocumentThroughThePostBuildTarget() {
-		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+	public async Task ItShouldRegenerateTheDocumentThroughThePostBuildTarget() {
+		var repoRoot = OpenApiDocumentHelper.FindRepoRoot();
 		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
 
 		try {
@@ -265,7 +265,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 				"the target's Exec must write the document it declares as Outputs; a "
 					+ $"clause that silently skips the target must redden this test; output:\n{output}"
 			);
-			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+			await OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
 		} finally {
 			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
 		}
@@ -308,15 +308,9 @@ public sealed class OpenApiDriftGateGuardSpec {
 		);
 	}
 
-	private static void _AssertMatchesCommitted(string generatedPath) {
-		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
-		var committedPath = Path.Combine(
-			repoRoot,
-			OpenApiDriftGateGuardSpec._CommittedDocumentRelativePath
-		);
-
-		File.ReadAllBytes(generatedPath).Should().Equal(
-			File.ReadAllBytes(committedPath),
+	private static async Task _AssertMatchesCommitted(string generatedPath) {
+		(await File.ReadAllBytesAsync(generatedPath)).Should().Equal(
+			await OpenApiDocumentHelper.ReadCommittedBytesAsync(),
 			"`pnpm openapi:generate` is the drift gate's writer: it must reproduce the "
 				+ "committed document byte for byte, including key order, indentation, LF "
 				+ "line endings and the absence of a trailing newline"
@@ -337,7 +331,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 	}
 
 	private static string _ReadApiCsproj() {
-		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+		var repoRoot = OpenApiDocumentHelper.FindRepoRoot();
 		var path = Path.Combine(repoRoot, OpenApiDriftGateGuardSpec._ApiCsprojRelativePath);
 
 		File.Exists(path).Should().BeTrue(
@@ -346,22 +340,5 @@ public sealed class OpenApiDriftGateGuardSpec {
 		);
 
 		return File.ReadAllText(path);
-	}
-
-	private static string _FindRepoRoot() {
-		var current = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (current is not null) {
-			if (File.Exists(Path.Combine(current.FullName, "justfile"))) {
-				return current.FullName;
-			}
-
-			current = current.Parent;
-		}
-
-		throw new InvalidOperationException(
-			"Could not locate the repo root (justfile) above "
-				+ AppContext.BaseDirectory
-		);
 	}
 }

@@ -53,8 +53,8 @@ public class Program {
 		// apps/api/openapi.json without starting the host, so it needs no database, no
 		// key ring and no runtime configuration. Must run before AppEnvironment.Initialize().
 		// Hard-gated like the probe below: the arg alone is refused (exit 78) unless
-		// PUBLYAPP_OPENAPI_GENERATE is set by `pnpm openapi:generate`, so a deployed
-		// container can never get the clean-looking exit-0 no-host outage.
+		// PUBLYAPP_OPENAPI_GENERATE is set by the package script or the build target, so
+		// a deployed container can never get the clean-looking exit-0 no-host outage.
 		if (await OpenApiDocumentCli.TryRunAsync(args)) {
 			return;
 		}
