@@ -278,29 +278,12 @@ internal static class InvitationTestHelper {
 	}
 
 	/// <summary>Swaps two invitation ids so the UUID v7 tiebreaker is exercised.</summary>
-	public static async Task SwapIdsAsync(
+	public static Task SwapIdsAsync(
 		ApiFixture fixture,
 		Guid idA,
 		Guid idB
 	) {
-		await using var db = fixture.OpenDb();
-		var temp = Guid.NewGuid();
-
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE invitations SET id = {0} WHERE id = {1}",
-			temp,
-			idA
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE invitations SET id = {0} WHERE id = {1}",
-			idA,
-			idB
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE invitations SET id = {0} WHERE id = {1}",
-			idB,
-			temp
-		);
+		return SpecDbHelper.SwapIdsAsync<Invitation>(fixture, idA, idB);
 	}
 
 	/// <summary>Builds the per-tenant staff invitation list URL.</summary>

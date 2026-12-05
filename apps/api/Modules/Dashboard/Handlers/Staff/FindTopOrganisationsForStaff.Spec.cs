@@ -2,17 +2,11 @@ using System.Net;
 
 using FluentAssertions;
 
-using Microsoft.Extensions.DependencyInjection;
-
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Tenants.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -56,54 +50,23 @@ public sealed class FindTopOrganisationsForStaffSpec
 	private async Task<Guid> _SeedTenantAsync(
 		string namePrefix
 	) {
-		await using var scope =
-			this._Fixture.Factory.Services
-				.CreateAsyncScope();
-		var dbContext = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 20,
-		};
-		await dbContext.Tenant.AddAsync(tenant);
-		await dbContext.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{namePrefix} {Guid.NewGuid():N}",
+			maxUsers: 20
+		);
 	}
 
 	private async Task<Guid> _SeedTenantMemberAsync(
 		Guid tenantId
 	) {
-		await using var scope =
-			this._Fixture.Factory.Services
-				.CreateAsyncScope();
-		var dbContext = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>();
-
-		var user = new User {
-			Email = $"top-orgs-{Guid.NewGuid():N}@example.com",
-			Password = PasswordUtils.HashPassword(
-				TestConstants.SeedPassword
-			),
-			FirstName = "Top",
-			LastName = "Orgs",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		await dbContext.User.AddAsync(user);
-		await dbContext.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(),
-			tenantId
+		return await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			$"top-orgs-{Guid.NewGuid():N}@example.com",
+			"Top",
+			"Orgs"
 		);
-		await dbContext.UserAccount.AddAsync(account);
-		await dbContext.SaveChangesAsync();
-
-		return user.GetRequiredId();
 	}
 
 	private async Task<Guid> _StaffUserIdAsync() {

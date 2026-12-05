@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
 
 using Xunit;
@@ -40,12 +41,12 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldClaimDisjointFullBatchesWhileAnotherClaimTransactionIsStillOpen() {
 		var jobType = JobQueueProcessorSpec._UniqueType("contention");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 40);
 
 		try {
-			await using var dbContextA = await this._CreateDbContextAsync();
-			await using var dbContextB = await this._CreateDbContextAsync();
+			await using var dbContextA = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+			await using var dbContextB = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 			await using var transactionA =
 				await dbContextA.Database.BeginTransactionAsync();
@@ -77,7 +78,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			var tokenB = claimedByB[0].LockToken;
 			tokenA.Should().NotBe(tokenB);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var rows = await verifyContext.JobQueue
 				.Where(j => j.JobType == jobType)
 				.ToListAsync();
@@ -96,7 +97,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldExecuteAClaimedBatchHighestPriorityFirst() {
 		var jobType = JobQueueProcessorSpec._UniqueType("exec-order");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var ids = new Dictionary<int, Guid>();
 
 		try {
@@ -125,7 +126,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldResetAndReclaimAProcessingRowOnlyAfterItsLeaseExpiresWithANewToken() {
 		var jobType = JobQueueProcessorSpec._UniqueType("reclaim");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "dead-worker");
@@ -158,7 +159,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRejectAStaleOwnersSuccessDeleteAfterAReclaim() {
 		var jobType = JobQueueProcessorSpec._UniqueType("stale-success");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimedByA = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -178,7 +179,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			);
 			staleDelete.Should().BeFalse();
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue
 				.SingleAsync(j => j.Id == claimedByA.Id);
 			row.LockToken.Should().Be(tokenB);
@@ -199,7 +200,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRejectAStaleOwnersRetryRequeueAfterAReclaim() {
 		var jobType = JobQueueProcessorSpec._UniqueType("stale-retry");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimedByA = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -219,7 +220,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			// B's row is untouched by the stale attempt: still Processing under B's
 			// token, no attempt burned, no error written.
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue
 				.SingleAsync(j => j.Id == claimedByA.Id);
 			row.Status.Should().Be(JobQueueStatus.Processing);
@@ -246,7 +247,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldKeepASlowSerialBatchLeasedViaRestampAndRenewal() {
 		var jobType = JobQueueProcessorSpec._UniqueType("slow-batch");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 3);
 
 		try {
@@ -262,7 +263,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			handler.Handled.Should().BeEquivalentTo(seededIds);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var remaining = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == jobType);
 			remaining.Should().Be(0, "every slow job completed under a renewed lease");
@@ -283,7 +284,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldKeepARunningJobsLeaseAliveAgainstAConcurrentReclaimAdversary() {
 		var jobType = JobQueueProcessorSpec._UniqueType("adversary");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 1);
 		var jobId = seededIds.Single();
 
@@ -312,7 +313,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			using var adversaryStop = new CancellationTokenSource();
 			var stolen = new List<Guid>();
 			var adversary = Task.Run(async () => {
-				await using var adversaryContext = await this._CreateDbContextAsync();
+				await using var adversaryContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 				while (!adversaryStop.IsCancellationRequested) {
 					await JobQueueProcessor.ResetExpiredLeasesAsync(
@@ -338,7 +339,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			stolen.Should().BeEmpty("renewal must keep the running job's lease alive");
 			handler.Handled.Should().Equal(jobId);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var remaining = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == jobType);
 			remaining.Should().Be(
@@ -357,7 +358,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDiscardTheOriginalOwnersOutcomeWhenItsLeaseExpiredMidRun() {
 		var jobType = JobQueueProcessorSpec._UniqueType("fence");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 1);
 		var jobId = seededIds.Single();
 
@@ -405,7 +406,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			// While the original owner is paused inside the handler, its lease
 			// expires and a second worker reclaims AND completes the job.
-			await using var thiefContext = await this._CreateDbContextAsync();
+			await using var thiefContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			await JobQueueProcessorSpec._ExpireLeaseAsync(thiefContext, jobId);
 			await JobQueueProcessor.ResetExpiredLeasesAsync(
 				thiefContext, CancellationToken.None
@@ -433,7 +434,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			);
 			Interlocked.Read(ref leaseLostCount).Should().BeGreaterThan(0);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueCount = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == jobType);
 			var dlqCount = await verifyContext.JobDeadLetter
@@ -450,7 +451,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRequeueAsPendingWithSqlComputedBackoffWhenAHandlerFails() {
 		var jobType = JobQueueProcessorSpec._UniqueType("backoff");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -464,7 +465,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(item, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue.SingleAsync(j => j.Id == claimed.Id);
 
 			// The #810-class contract: Pending again, fence + lease cleared, error
@@ -505,7 +506,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRetryAForeignCancellationAndStillProcessItsBatchmate() {
 		var jobType = JobQueueProcessorSpec._UniqueType("foreign-oce");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			// Higher priority → the throwing job runs first, proving the loop
@@ -535,7 +536,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			result.Completed.Should().Be(2, "a retry IS an applied outcome");
 			handler.Handled.Should().Equal(cancellingId, batchmateId);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var requeued = await verifyContext.JobQueue
 				.SingleAsync(j => j.Id == cancellingId);
 			requeued.Status.Should().Be(JobQueueStatus.Pending);
@@ -562,7 +563,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReleaseInFlightAndRemainingJobsOnHostCancellationMidBatch() {
 		var jobType = JobQueueProcessorSpec._UniqueType("host-cancel");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var first = JobQueueProcessorSpec._NewJob(jobType, priority: 10);
@@ -591,7 +592,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			result.Completed.Should().Be(0, "an abandoned run applies no outcome");
 			handler.Handled.Should().Equal(firstId);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var rows = await verifyContext.JobQueue
 				.Where(j => j.JobType == jobType)
 				.ToListAsync();
@@ -618,7 +619,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldApplyACompletedHandlersOutcomeWhenTheHostCancelsAfterItReturns() {
 		var jobType = JobQueueProcessorSpec._UniqueType("cancel-after-return");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var first = JobQueueProcessorSpec._NewJob(jobType, priority: 10);
@@ -645,7 +646,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			result.Dispatched.Should().Be(1);
 			result.Completed.Should().Be(1, "the returned outcome is applied despite shutdown");
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var firstRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == firstId);
 			firstRow.Should().BeNull("the completed job's Success outcome was applied");
@@ -665,7 +666,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDeadLetterImmediatelyOnPermanentFailureRegardlessOfRemainingAttempts() {
 		var jobType = JobQueueProcessorSpec._UniqueType("permanent");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -678,7 +679,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(item, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == claimed.Id);
 			queueRow.Should().BeNull("PermanentFailure skips retries entirely");
@@ -697,7 +698,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDeadLetterImmediatelyForAnUnknownJobType() {
 		var jobType = JobQueueProcessorSpec._UniqueType("unknown");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -708,7 +709,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(item, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == claimed.Id);
 			queueRow.Should().BeNull();
@@ -728,7 +729,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDeadLetterImmediatelyOnRegistrationJobTypeDrift() {
 		var jobType = JobQueueProcessorSpec._UniqueType("drift");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -759,7 +760,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				"nor should its terminal hook run for a job that was never its own"
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == claimed.Id);
 			queueRow.Should().BeNull("configuration drift skips retries entirely");
@@ -776,7 +777,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDeadLetterImmediatelyWhenThePayloadIsMalformed() {
 		var jobType = JobQueueProcessorSpec._UniqueType("malformed");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var row = JobQueueProcessorSpec._NewJob(jobType);
@@ -797,7 +798,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(row, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == row.Id);
 			queueRow.Should().BeNull(
@@ -827,7 +828,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldSkipTheTerminalHookAndDeadLetterWhenThePayloadCannotParse() {
 		var jobType = JobQueueProcessorSpec._UniqueType("invalid-payload-hook");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var row = JobQueueProcessorSpec._NewJob(jobType);
@@ -860,7 +861,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				"no handler was legitimately reached, so step 3 never fires"
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == row.Id);
 			queueRow.Should().BeNull(
@@ -878,7 +879,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDeleteWithoutDeadLetterWhenAHandlerReportsCancelled() {
 		var jobType = JobQueueProcessorSpec._UniqueType("cancelled");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -891,7 +892,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(item, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == claimed.Id);
 			queueRow.Should().BeNull();
@@ -909,7 +910,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRunTheTerminalHookAndPreserveTheFullEnvelopeInTheDeadLetter() {
 		var jobType = JobQueueProcessorSpec._UniqueType("terminal");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var tenantId = Guid.NewGuid();
@@ -936,7 +937,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				c => c.JobId == row.Id && c.LastError == "still failing"
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == row.Id);
 			queueRow.Should().BeNull();
@@ -963,7 +964,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldRollBackTheWholeTerminalStepWhenTheHookThrows() {
 		var jobType = JobQueueProcessorSpec._UniqueType("hook-throw");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var row = JobQueueProcessorSpec._NewJob(jobType);
@@ -986,7 +987,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			// Faulted, never Completed.
 			result.Should().Be(JobQueueProcessor.JobExecutionResult.Faulted);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleAsync(j => j.Id == row.Id);
 			queueRow.Status.Should().Be(
@@ -1022,7 +1023,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldHardDeleteTheRowWhenTheHandlerSucceeds() {
 		var jobType = JobQueueProcessorSpec._UniqueType("success");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1038,7 +1039,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			result.Should().Be(JobQueueProcessor.JobExecutionResult.Completed);
 			handler.Handled.Should().Contain(claimed.Id);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var queueRow = await verifyContext.JobQueue
 				.SingleOrDefaultAsync(j => j.Id == claimed.Id);
 			queueRow.Should().BeNull("success is a hard delete, never a soft delete");
@@ -1059,7 +1060,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldEmitClaimCountsAndPerOutcomeHandlerDurations() {
 		var jobType = JobQueueProcessorSpec._UniqueType("metrics");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var succeeding = JobQueueProcessorSpec._NewJob(jobType, priority: 10);
@@ -1130,7 +1131,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturnTheDatabaseComputedDeadlineAndClockFromALeaseRenewal() {
 		var jobType = JobQueueProcessorSpec._UniqueType("renew-stamp");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1147,7 +1148,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				+ "window is exactly the lease — measured entirely in database time"
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue.SingleAsync(j => j.Id == claimed.Id);
 			row.LockedUntil.Should().Be(
 				stamp.LockedUntil, "the returned deadline is the one the row carries"
@@ -1176,7 +1177,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldCancelTheHandlerBeforeTheRowIsReclaimableWhenTheLeaseLeavesNoSafetyMargin() {
 		var jobType = JobQueueProcessorSpec._UniqueType("no-margin");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1200,7 +1201,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				"a lease with no safe interval left is abandoned, not assumed"
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await JobQueueProcessorSpec._IsStillLeasedAsync(verifyContext, claimed.Id)).Should().BeTrue(
 				"the handler must be cancelled while the row is still ours — a margin "
 				+ "that expires after the row is reclaimable is not a margin"
@@ -1243,7 +1244,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldNotReExtendAnAbandonedLeaseWhenARenewalCompletesAfterTheDeadline() {
 		var jobType = JobQueueProcessorSpec._UniqueType("late-renewal");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1328,7 +1329,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldCarryRequeueLineageForwardWhenARequeuedJobDeadLettersAgain() {
 		var jobType = JobQueueProcessorSpec._UniqueType("lineage");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var ancestorDeadLetterId = Guid.NewGuid();
@@ -1346,7 +1347,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(row, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var deadLetter = await verifyContext.JobDeadLetter
 				.SingleAsync(d => d.OriginalJobId == row.Id);
 
@@ -1372,7 +1373,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldTagEveryInstrumentWithTheSameInstanceIdItWritesToLockedBy() {
 		var jobType = JobQueueProcessorSpec._UniqueType("instance-tag");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 1);
 		var jobId = seededIds.Single();
 
@@ -1382,7 +1383,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 				OnHandle = async context => {
 					// Read the claim's own locked_by while the lease is still held —
 					// success hard-deletes the row moments later.
-					await using var probe = await this._CreateDbContextAsync();
+					await using var probe = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 					lockedByDuringRun = await probe.JobQueue
 						.Where(j => j.Id == context.JobId)
 						.Select(j => j.LockedBy)
@@ -1463,7 +1464,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldDrainABacklogLargerThanOneBatchInASingleWake() {
 		var jobType = JobQueueProcessorSpec._UniqueType("drain");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 15);
 
 		try {
@@ -1482,7 +1483,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			result.Reason.Should().Be(JobQueueProcessor.DrainExitReason.Drained);
 			handler.Handled.Should().BeEquivalentTo(seededIds);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var remaining = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == jobType);
 			remaining.Should().Be(0);
@@ -1498,7 +1499,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReportBudgetExpiryWhileBacklogRemainsAndFinishOnResume() {
 		var jobType = JobQueueProcessorSpec._UniqueType("budget-plumbing");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 15);
 
 		try {
@@ -1541,7 +1542,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldResumeDrainingImmediatelyAfterBudgetExpiryWithoutWaitingForThePoll() {
 		var jobType = JobQueueProcessorSpec._UniqueType("budget-resume");
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobQueueProcessorSpec._SeedDueJobsAsync(seedContext, jobType, count: 15);
 
 		try {
@@ -1585,7 +1586,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldClassifyAnUnknownTypeDeadLetterAsUnclassified() {
 		var jobType = JobQueueProcessorSpec._UniqueType("unclassified-producer");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1600,7 +1601,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			result.Should().Be(JobQueueProcessor.JobExecutionResult.Completed);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var deadLetter = await verifyContext.JobDeadLetter
 				.SingleAsync(d => d.OriginalJobId == claimed.Id);
 			deadLetter.ExternalStateStatus.Should().Be(
@@ -1625,7 +1626,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldLeaveAHandlerReachedDeadLetterAtStatusNone() {
 		var jobType = JobQueueProcessorSpec._UniqueType("handler-reached-none");
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 		try {
 			var claimed = await JobQueueProcessorSpec._SeedAndClaimOneAsync(dbContext, jobType, "worker-a");
@@ -1638,7 +1639,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessOneAsync(item, claimed.LockToken, CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var deadLetter = await verifyContext.JobDeadLetter
 				.SingleAsync(d => d.OriginalJobId == claimed.Id);
 			deadLetter.ExternalStateStatus.Should().Be(
@@ -1749,7 +1750,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 	// so it never blocks on a concurrent FOR UPDATE (F11): a plain SELECT is an MVCC
 	// reader and sees the last committed value.
 	private async Task<DateTime> _ReadLockedUntilAsync(Guid jobId) {
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var values = await dbContext.Database.SqlQuery<DateTime>(
 			$"""SELECT locked_until AS "Value" FROM job_queue WHERE id = {jobId}"""
 		).ToListAsync();
@@ -1777,7 +1778,7 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 
 	// Targeted cleanup: only this test's unique job type, both tables.
 	private async Task _DeleteJobsByTypeAsync(string jobType) {
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"DELETE FROM job_queue WHERE job_type = {jobType}"
 		);
@@ -1817,25 +1818,6 @@ public sealed class JobQueueProcessorSpec : IClassFixture<ApiFixture> {
 			NullLogger<JobQueueProcessor>.Instance,
 			null,
 			options
-		);
-	}
-
-	private async Task<AppDbContext> _CreateDbContextAsync() {
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException(
-				"Test database connection string was unexpectedly null."
-			);
-		}
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
 		);
 	}
 

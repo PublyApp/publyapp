@@ -554,12 +554,7 @@ public sealed class TenantUsageServiceSpec
 	}
 
 	private async Task<AppDbContext> _CreateServiceDbContext() {
-		var connectionString = await SpecDbHelper.GetConnectionStringAsync(this._Fixture);
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
+		return await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 	}
 
 
@@ -637,18 +632,10 @@ public sealed class TenantUsageServiceSpec
 	}
 
 	private async Task<Guid> _SeedBareTenantAsync(string namePrefix) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{namePrefix} {Guid.NewGuid():N}"
+		);
 	}
 
 	private async Task<Guid> _SeedSoftDeletedTenantAsync() {
@@ -699,24 +686,11 @@ public sealed class TenantUsageServiceSpec
 	}
 
 	private async Task<Guid> _SeedLiveTenantWithStatusAsync(TenantStatus status) {
-		// Mirror of _SeedSoftDeletedTenantAsync for the non-deleted half of the
-		// #1818 r2 pin: a tenant that exists and is not soft-deleted, with an
-		// explicit Status so the spec is decoupled from the entity default
-		// (Tenant.Status defaults to Pending — Pending and Suspended are
-		// covered by the two callers, and a future Active caller is one
-		// parameter away).
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"usage-live-{status} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"usage-live-{status} {Guid.NewGuid():N}",
+			status: status
+		);
 	}
 
 	private async Task<Guid> _SeedTenantWithLastActivityAsync(

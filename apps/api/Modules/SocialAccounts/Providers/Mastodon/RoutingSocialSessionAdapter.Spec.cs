@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
 
@@ -35,7 +35,7 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 		// A provider value outside the four known networks is what a corrupted row looks
 		// like; the database stores the enum as an int, so it can exist.
 		var account = new SocialAccount {
-			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			TenantId = await TenantTestHelper.SeedTenantAsync(db, "Routing Provider"),
 			Provider = (SocialProvider)99,
 			ExternalAccountId = $"did:plc:{Guid.NewGuid():N}",
 			DisplayHandle = "@corrupt.example",
@@ -60,7 +60,7 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 		var services = scope.ServiceProvider;
 		var db = services.GetRequiredService<AppDbContext>();
 		var account = new SocialAccount {
-			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			TenantId = await TenantTestHelper.SeedTenantAsync(db, "Routing Provider"),
 			Provider = SocialProvider.Facebook,
 			DeliveryRoute = DeliveryRoute.Aggregator,
 			AggregatorKind = Modules.Aggregators.Ports.AggregatorKind.Zernio,
@@ -91,7 +91,7 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 		// Moved back to Native: the retained aggregator link still answers a
 		// reconcile that follows an aggregated snapshot.
 		var account = new SocialAccount {
-			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			TenantId = await TenantTestHelper.SeedTenantAsync(db, "Routing Provider"),
 			Provider = SocialProvider.Facebook,
 			DeliveryRoute = DeliveryRoute.Native,
 			AggregatorKind = Modules.Aggregators.Ports.AggregatorKind.Zernio,
@@ -119,7 +119,7 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 		var services = scope.ServiceProvider;
 		var db = services.GetRequiredService<AppDbContext>();
 		var account = new SocialAccount {
-			TenantId = await RoutingSocialSessionAdapterSpec._SeedTenantAsync(db),
+			TenantId = await TenantTestHelper.SeedTenantAsync(db, "Routing Provider"),
 			Provider = SocialProvider.Instagram,
 			ExternalAccountId = "ig-1",
 			DisplayHandle = "an-instagram-account",
@@ -133,17 +133,5 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 			.Should().BeOfType<SocialSessionResult.AccountFailure>().Subject;
 
 		failure.Cause.Should().Contain("no native integration for Instagram");
-	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Routing Provider {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
 	}
 }

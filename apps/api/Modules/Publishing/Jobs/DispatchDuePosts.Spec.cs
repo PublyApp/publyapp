@@ -137,7 +137,7 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldClaimOnlyPastDueScheduledRowsAndTransitionThem() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var pastDue = await DispatchDuePostsSpec._SeedPublicationAsync(
 			db,
 			PublicationStatus.Scheduled,
@@ -206,7 +206,7 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldSucceedWithoutWorkWhenNoRowIsPastDue() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		_ = await DispatchDuePostsSpec._SeedPublicationAsync(
 			db,
 			PublicationStatus.Scheduled,

@@ -12,13 +12,10 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
-using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -131,9 +128,10 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn404ForAnotherTenantsPostAndWriteNothing() {
-		var (acmeId, publisherEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.Posts.PUBLISH.Key,
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var publisherEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.Posts.PUBLISH.Key, AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			publisherEmail, TestConstants.SeedPassword
@@ -160,9 +158,10 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn422UnderStableKeyAccountIdsForUnknownAccounts() {
-		var (acmeId, publisherEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.Posts.PUBLISH.Key,
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var publisherEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.Posts.PUBLISH.Key, AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			publisherEmail, TestConstants.SeedPassword
@@ -186,8 +185,10 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403WithoutPostsPublishEvenWithSocialAccountsPublish() {
-		var (acmeId, publisherEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var publisherEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			publisherEmail, TestConstants.SeedPassword
@@ -209,8 +210,10 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403WithoutSocialAccountsPublishEvenWithPostsPublish() {
-		var (acmeId, publisherEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.Posts.PUBLISH.Key
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var publisherEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.Posts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			publisherEmail, TestConstants.SeedPassword
@@ -252,10 +255,14 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 	// its own fixtures so it does not depend on demo seeding running.
 	[Fact]
 	public async Task ItShouldPublishNowForASeededNonAdminMemberAgainstTheDemoAccount() {
-		var (acmeId, memberEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.Posts.VIEW.Key,
-			AppPermissions.Tenant.Posts.PUBLISH.Key,
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[
+				AppPermissions.Tenant.Posts.VIEW.Key,
+				AppPermissions.Tenant.Posts.PUBLISH.Key,
+				AppPermissions.Tenant.SocialAccounts.PUBLISH.Key,
+			]
 		);
 		var token = await this._AuthClient.LoginAsync(memberEmail, TestConstants.SeedPassword);
 		var postId = await this._SeedAcmePostAsync();
@@ -421,55 +428,6 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 	// Creates a non-admin tenant member of Acme holding EXACTLY the given
 	// permission keys through a fresh role, and returns the email to log
 	// in with (seed password).
-	private async Task<(Guid TenantId, string Email)> _CreatePermittedUserAsync(
-		params string[] permissionKeys
-	) {
-		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var email = $"pub-now-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			IsVerified = true,
-			Status = UserStatus.Active,
-			FirstName = "Publish",
-			LastName = "Now",
-		};
-		db.Context.User.Add(user);
-		await db.Context.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(), acmeId
-		);
-		account.ValidateAccountType();
-		db.Context.UserAccount.Add(account);
-
-		var role = Role.CreateTenantRole(
-			acmeId,
-			"publish-now-" + Guid.NewGuid().ToString("N")[..8],
-			"spec role for publish-now permission probes"
-		);
-		role.ValidateRoleType();
-		db.Context.Role.Add(role);
-		await db.Context.SaveChangesAsync();
-
-		foreach (var key in permissionKeys) {
-			db.Context.RolePermission.Add(new RolePermission {
-				RoleId = role.GetRequiredId(),
-				PermissionKey = key,
-			});
-		}
-		db.Context.UserAccountRole.Add(new UserAccountRole {
-			UserAccountId = account.GetRequiredId(),
-			RoleId = role.GetRequiredId(),
-		});
-		await db.Context.SaveChangesAsync();
-
-		return (acmeId, email);
-	}
-
 	private async Task<string> _SeedAcmePostAsync(string? body = null) {
 		await using var db = this._Fixture.OpenDb();
 		var tenant = await db.Context.Tenant
@@ -514,6 +472,25 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 		var accountA = await PublishNowForTenantSpec._SeedAccountAsync(db.Context, tenant.GetRequiredId());
 		var accountB = await PublishNowForTenantSpec._SeedAccountAsync(db.Context, tenant.GetRequiredId());
 		return (accountA, accountB);
+	}
+
+	// Seeds the non-admin member with the same names and role labels this spec
+	// owned before the shared helper.
+	private Task<string> _SeedPermittedMemberAsync(
+		Guid tenantId,
+		params string[] permissionKeys
+	) {
+		return TenantMemberTestHelper.SeedMemberAsync(
+			this._Fixture,
+			tenantId,
+			permissionKeys,
+			"pub-now",
+			"Publish",
+			"Now",
+			"publish-now-",
+			"spec role for publish-now permission probes",
+			8
+		);
 	}
 
 	// The Active Acme Bluesky row this spec provisions (stands in for the

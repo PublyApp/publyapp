@@ -435,7 +435,13 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403ForStaffWithoutUploadPermission() {
-		var token = await this._CreateUnprivilegedStaffUserTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"upload-no-permission",
+			"Staff",
+			"User"
+		);
 
 		using var response = await this._Http.SendAsync(
 			CreateStaffUploadSpec._BuildUploadRequest(token, CreateStaffUploadSpec._PngBytes, "logo.png", "image/png")
@@ -476,11 +482,5 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		return new HttpRequestMessage(HttpMethod.Post, CreateStaffUploadSpec._UploadUrl) {
 			Content = content
 		}.WithSessionToken(token);
-	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var email = $"upload-no-permission-{Guid.NewGuid():N}@example.com";
-		await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, email);
-		return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
 	}
 }

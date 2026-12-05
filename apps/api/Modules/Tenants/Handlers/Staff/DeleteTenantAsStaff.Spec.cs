@@ -326,22 +326,14 @@ public sealed class DeleteTenantAsStaffSpec
 		string namePrefix,
 		TenantStatus status
 	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return new SeededTenantSnapshot(
-			TenantId: tenant.GetRequiredId(),
-			Name: tenant.Name
+		var name = $"{namePrefix} {Guid.NewGuid():N}";
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: status
 		);
+
+		return new SeededTenantSnapshot(TenantId: tenantId, Name: name);
 	}
 
 	private async Task<Tenant?> _GetTenantIgnoringFiltersAsync(

@@ -216,7 +216,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -284,7 +284,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -315,7 +315,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -354,7 +354,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 				staffToken,
 				SeedConstants.Tenants.GlobalName
 			);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			techStartTenantId,
 			SeedConstants.CrossTenant.BobEmail
@@ -405,7 +405,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -447,7 +447,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -475,7 +475,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -517,7 +517,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -582,48 +582,6 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			)
 		);
 	}
-
-	private async Task<string> _GetUserIdByEmailAsync(
-		string staffToken,
-		Guid tenantId,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForTenantAsStaff.RootFn(
-				tenantId.ToString()
-			),
-			Routes.Users.ForTenantAsStaff.Find
-		) + "?limit=50";
-
-		using var response = await this._Http.SendWithSessionAsync(HttpMethod.Get, url, staffToken);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content
-			.ReadFromJsonAsync<FindUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize tenant user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"User with email '{email}' not found in tenant"
-			);
-		}
-
-		return user.Id;
-	}
-
 	private async Task _RemoveTenantMembershipAsync(
 		string staffToken,
 		Guid tenantId,
@@ -719,24 +677,9 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.Where(a => a.TenantId == t && a.UserId == userId)
 			.Select(a => a.Id.HasValue ? a.Id.Value : Guid.Empty)
 			.First()).ToList();
-		await this._SwapUserAccountIdsAsync(accountIds[0], accountIds[2]);
+		await SpecDbHelper.SwapIdsAsync<UserAccount>(this._Fixture, accountIds[0], accountIds[2]);
 		return (userId.ToString(), tenantIds, order);
 	}
-
-	private async Task _SwapUserAccountIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			idB, temp);
-	}
-
 	private sealed record TenantUserCompanyResponse {
 		public Guid TenantId { get; init; }
 		public string TenantName { get; init; } = string.Empty;

@@ -73,6 +73,31 @@ internal static class TenantUserTestHelper {
 	}
 
 	/// <summary>
+	/// Resolves a tenant member's id by email through the tenant-user list
+	/// endpoint, using the first match on the first page.
+	/// </summary>
+	public static async Task<string> GetUserIdByEmailAsync(
+		HttpClient http,
+		string staffToken,
+		Guid tenantId,
+		string email
+	) {
+		return await http.GetListedIdByEmailAsync<TenantUserListItem>(
+			TenantUserTestHelper.GetFindUrl(tenantId, limit: 50),
+			staffToken,
+			email,
+			$"User with email '{email}' not found in tenant",
+			candidate => candidate.Email,
+			candidate => candidate.Id
+		);
+	}
+
+	private sealed record TenantUserListItem {
+		public string Id { get; init; } = string.Empty;
+		public string Email { get; init; } = string.Empty;
+	}
+
+	/// <summary>
 	/// Seeds a tenant member directly and returns its global user id. Every
 	/// optional knob defaults to the plain active member the walk specs need.
 	/// </summary>
@@ -87,10 +112,72 @@ internal static class TenantUserTestHelper {
 		bool fullAccess = false,
 		DateTime? createdAt = null
 	) {
+		var userId = await TenantUserTestHelper.SeedTenantUserRowAsync(
+			fixture,
+			email ?? $"tenant-user-{Guid.NewGuid():N}@example.com",
+			firstName,
+			lastName,
+			status,
+			createdAt
+		);
+
+		await TenantUserTestHelper.AttachTenantAccountAsync(
+			fixture,
+			tenantId,
+			userId,
+			isDeleted,
+			fullAccess
+		);
+
+		return userId;
+	}
+
+	/// <summary>
+	/// Seeds a tenant member with a generated unique e-mail and returns both the
+	/// global user id and the address, for specs that assert on the address.
+	/// </summary>
+	public static async Task<(Guid UserId, string Email)> SeedTenantUserWithEmailAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		string emailPrefix,
+		string firstName = "Walk",
+		string lastName = "Fixture",
+		UserStatus status = UserStatus.Active,
+		bool fullAccess = false,
+		DateTime? createdAt = null
+	) {
+		var email = $"{emailPrefix}-{Guid.NewGuid():N}@example.com";
+
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(
+			fixture,
+			tenantId,
+			email,
+			firstName,
+			lastName,
+			status,
+			fullAccess: fullAccess,
+			createdAt: createdAt
+		);
+
+		return (userId, email);
+	}
+
+	/// <summary>
+	/// Seeds the global user row only, so a caller that must control the
+	/// tenant/member insert order can attach the membership afterwards.
+	/// </summary>
+	public static async Task<Guid> SeedTenantUserRowAsync(
+		ApiFixture fixture,
+		string email,
+		string firstName,
+		string lastName,
+		UserStatus status = UserStatus.Active,
+		DateTime? createdAt = null
+	) {
 		await using var db = fixture.OpenDb();
 
 		var user = new User {
-			Email = email ?? $"tenant-user-{Guid.NewGuid():N}@example.com",
+			Email = email,
 			Password = "unused",
 			FirstName = firstName,
 			LastName = lastName,
@@ -109,6 +196,21 @@ internal static class TenantUserTestHelper {
 			await db.Context.SaveChangesAsync();
 		}
 
+		return userId;
+	}
+
+	/// <summary>Creates the tenant membership for an already-seeded user.</summary>
+	public static async Task AttachTenantAccountAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		Guid userId,
+		bool isDeleted = false,
+		bool fullAccess = false
+	) {
+		await using var db = fixture.OpenDb();
+
+		var user = await db.Context.User
+			.FirstAsync(candidate => candidate.Id == userId);
 		var account = UserAccount.CreateTenantAccount(userId, tenantId);
 		await db.Context.UserAccount.AddAsync(account);
 		if (isDeleted) {
@@ -124,8 +226,6 @@ internal static class TenantUserTestHelper {
 				account.GetRequiredId()
 			);
 		}
-
-		return userId;
 	}
 
 	/// <summary>Sets the membership and global-user states the status specs assert.</summary>

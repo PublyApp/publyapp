@@ -212,19 +212,11 @@ public sealed class GetUserTenantsSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _SeedTenantAsync(string name, TenantStatus status) {
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-		var tenant = new Tenant {
-			Name = name,
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-		await db.Tenant.AddAsync(tenant);
-		await db.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: status
+		);
 	}
 
 	private async Task _SeedMembershipAsync(

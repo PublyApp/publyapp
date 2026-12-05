@@ -13,7 +13,6 @@ using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Impersonations.Entities;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -371,30 +370,22 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<(Guid tenantId, Guid sessionUserId)> _SeedTenantUserAsync() {
-		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
-		var tenant = new Tenant {
-			Code = $"tenant-{Guid.NewGuid():N}",
-			Name = "Tenant",
-			Status = TenantStatus.Active,
-			MaxUsers = 100
-		};
-		db.Tenant.Add(tenant);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			"Tenant",
+			code: $"tenant-{Guid.NewGuid():N}",
+			maxUsers: 100
+		);
 
-		var user = new User {
-			Email = $"tenant-user-{Guid.NewGuid():N}@example.com",
-			Password = PasswordUtils.HashPassword("unused-password"),
-			FirstName = "Tenant",
-			LastName = "User",
-			Status = UserStatus.Active,
-			IsVerified = true
-		};
-		db.User.Add(user);
-		await db.SaveChangesAsync();
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			$"tenant-user-{Guid.NewGuid():N}@example.com",
+			"Tenant",
+			"User"
+		);
 
-		db.UserAccount.Add(UserAccount.CreateTenantAccount(user.GetRequiredId(), tenant.GetRequiredId()));
-		await db.SaveChangesAsync();
-
-		return (tenant.GetRequiredId(), user.GetRequiredId());
+		return (tenantId, userId);
 	}
 
 	private async Task<Guid> _SeedStaffActorAsync() {

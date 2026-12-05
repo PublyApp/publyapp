@@ -65,7 +65,7 @@ public sealed class FindPostsCursorBehaviorSpec : IClassFixture<ApiFixture> {
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the row inserted at i=2 has the smaller Id.
-		await this._SwapPostIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<Post>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -140,7 +140,7 @@ public sealed class FindPostsCursorBehaviorSpec : IClassFixture<ApiFixture> {
 		// insertion-ordered, so stable OrderBy(UpdatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the row inserted at i=2 has the smaller Id.
-		await this._SwapPostIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<Post>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -308,21 +308,6 @@ public sealed class FindPostsCursorBehaviorSpec : IClassFixture<ApiFixture> {
 			updatedAt, postId
 		);
 	}
-
-	private async Task _SwapPostIdsAsync(Guid idA, Guid idB) {
-		await using var dbContext = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE posts SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE posts SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await dbContext.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE posts SET id = {0} WHERE id = {1}",
-			idB, temp);
-	}
-
 	private sealed record FindPostsResponse {
 		public List<PostItem> Data { get; init; } = [];
 		public string? NextCursor { get; init; }
