@@ -8,7 +8,7 @@ namespace PublyApp.Api.Lib.Diagnostics;
 /// Wires the OpenTelemetry SDK for <strong>traces and metrics only</strong> (issue #255
 /// spike). Export goes to the OTLP endpoint injected by the local Aspire AppHost and is
 /// visible in its dashboard; without that endpoint the whole registration is skipped, so
-/// tests, bare `dotnet run`, doc-gen and production behave exactly as before.
+/// tests, bare `dotnet run`, tooling and production behave exactly as before.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -49,7 +49,7 @@ public static class OpenTelemetryConfigExtensions {
 		var otlpEndpoint = Environment.GetEnvironmentVariable(OpenTelemetryConfigExtensions._OtlpEndpointVariableName);
 		if (string.IsNullOrWhiteSpace(otlpEndpoint)) {
 			// No orchestrator asked for telemetry: attach nothing at all. This is what
-			// keeps Testing/doc-gen/production boots identical to pre-#255 behavior.
+			// keeps Testing/tooling/production boots identical to pre-#255 behavior.
 			return builder;
 		}
 

@@ -135,8 +135,8 @@ public class AppEnvironment {
 	// only ever an explicit local-dev or fixture choice, never a production fallback.
 	//
 	// Consequence for tooling: every non-dev entrypoint that boots the app must pin
-	// APP_ROLE explicitly — including `dotnet build` (it runs the app to emit the OpenAPI
-	// document) and the Dockerfile's migrate stage. See the enumerated list in §3.1.
+	// APP_ROLE explicitly — including a bare `dotnet run` or `dotnet ef` and the
+	// Dockerfile's migrate stage. See the enumerated list in §3.1.
 	public AppRole Role { get; }
 
 	// Rows a JobQueueProcessor tick claims (matches the shipped outbox BatchSize).
@@ -514,7 +514,7 @@ public class AppEnvironment {
 	/// <returns>The initialized AppEnvironment instance.</returns>
 	public static AppEnvironment Initialize() {
 		// Thread-safety:
-		// - `Initialize()` is called at startup (Program.cs), but some tooling (e.g. OpenAPI generation)
+		// - `Initialize()` is called at startup (Program.cs), but some tooling
 		//   and certain hosting scenarios can cause multiple entrypoints/threads to access config.
 		// - We guarantee exactly-once initialization with a lock + Volatile reads/writes so that
 		//   any thread that reads `Instance` after initialization sees a fully-constructed object.
@@ -867,8 +867,8 @@ public class AppEnvironment {
 
 	// The ONLY environments where an absent APP_ROLE may fall back to `All` (design §3.1,
 	// C6/F24). Note an unset ASPNETCORE_ENVIRONMENT resolves to Production (see
-	// _GetHostEnvironmentName), so it is correctly NOT covered here — the build-time
-	// OpenAPI path runs with the host environment unset and must pin APP_ROLE=api.
+	// _GetHostEnvironmentName), so it is correctly NOT covered here — a bare `dotnet run`
+	// or `dotnet ef` under an unset host environment still requires APP_ROLE.
 	internal static bool IsAppRoleDefaultAllowed {
 		get { return AppEnvironment.IsDevelopment || AppEnvironment.IsTesting; }
 	}
@@ -989,26 +989,23 @@ public class AppEnvironment {
 		//      we load that file so `AppEnvironment.Initialize()` can fail-fast with a useful error
 		//      if any required values are missing.
 		//
-		// 2) Build-time OpenAPI generation:
-		//    - The `Microsoft.Extensions.ApiDescription.Server` MSBuild target runs `dotnet-getdocument`,
-		//      which executes the app to discover endpoints and generate OpenAPI.
-		//    - That tool invocation frequently does NOT set `ASPNETCORE_ENVIRONMENT`/`DOTNET_ENVIRONMENT`.
-		//    - Loading `.env.development` supplies the required CONFIG values (connection string, etc.)
-		//      so the app can boot far enough to emit the document.
+		// 2) A bare `dotnet run` with an unset host environment:
+		//    - Launch profiles normally set ASPNETCORE_ENVIRONMENT=Development, but a direct
+		//      `dotnet run` (or a tool that starts the host) may leave both host-environment
+		//      variables unset.
+		//    - Loading `.env.development` supplies the required CONFIG values (connection
+		//      string, etc.) so the host can boot.
 		//
 		// IMPORTANT (APP_ROLE, design §3.1): loading `.env.development` does NOT change
 		// `_GetHostEnvironmentName()`. An unset host environment is still classified as Production,
 		// where APP_ROLE is REQUIRED and a missing value fails fast in `_GetOptionalAppRole`. So this
-		// method does NOT make bare `dotnet build` work on its own — the build additionally needs
-		// APP_ROLE=api. Repo builds must use the pinned `just` recipes (build-api, generate-client,
-		// db-*), which export APP_ROLE=api; that is the sanctioned path, not a bare `dotnet build`.
+		// method does NOT supply APP_ROLE; `just dev` and the `just db-*` recipes still export it.
 		//
 		// Design choice:
 		// - If the host environment is explicitly set (Production/Staging/etc), we DO NOT load `.env.development`.
 		// - If the host environment is explicitly "Development", we DO load `.env.development`.
 		// - If the host environment is UNSET (neither ASPNETCORE_ENVIRONMENT nor DOTNET_ENVIRONMENT is set),
-		//   we also load `.env.development` to supply config values for build-time OpenAPI generation
-		//   (which still requires APP_ROLE=api to be pinned — see above).
+		//   we also load `.env.development` to supply config values (APP_ROLE is still required — see above).
 		//
 		// Security/safety note:
 		// - We intentionally do NOT mutate `ASPNETCORE_ENVIRONMENT` here. Changing the host environment
@@ -1030,11 +1027,11 @@ public class AppEnvironment {
 			return;
 		}
 
-		var path = AppEnvironment.FindDotEnvPath(".env.development");
+		var path = AppEnvironment.FindFileUpwards(".env.development");
 		if (path is null) {
 			var reason = isDevelopment
 				? "Host environment is Development"
-				: "Host environment is unset (needed for build-time OpenAPI generation)";
+				: "Host environment is unset (bare dotnet run)";
 
 			throw new InvalidOperationException(
 				$"Could not find `.env.development` file ({reason}). " +
@@ -1053,11 +1050,12 @@ public class AppEnvironment {
 		DotNetEnv.Env.Load(path, DotNetEnv.LoadOptions.NoClobber());
 	}
 
-	public static string? FindDotEnvPath(string fileName) {
+	public static string? FindFileUpwards(string fileName) {
 		// We intentionally search parent directories because the current working directory can vary:
 		// - `dotnet run` often uses `apps/api/`
-		// - build-time OpenAPI generation can execute from `apps/api/bin/...` or another working dir
-		// Walking up ensures we can find the repo-root `.env.development` reliably.
+		// - the test host and other tooling can execute from a different working directory
+		// Walking up ensures we can find a repository-root file (`.env.development`, the
+		// `justfile` marker) reliably.
 		var directory = new DirectoryInfo(Directory.GetCurrentDirectory());
 		while (directory is not null) {
 			var candidate = Path.Combine(directory.FullName, fileName);

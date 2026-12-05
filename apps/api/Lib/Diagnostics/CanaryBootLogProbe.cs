@@ -11,7 +11,7 @@ namespace PublyApp.Api.Lib.Diagnostics;
 /// Boot-log probe (#1309): lets the integration suite observe the canary pass line a REAL
 /// boot emits, by running the shipped assembly as a child process with
 /// <see cref="EmitArg"/>. Activation is arg-gated: every normal boot (local dev, docker,
-/// deployed containers, build-time doc-gen) never passes the arg, so the capture sink is
+/// deployed containers) never passes the arg, so the capture sink is
 /// not attached and the exit ramps in Program.Main fall through instantly.
 /// <para>
 /// The witness call sites themselves stay the REAL ones in Program.Main — the probe only

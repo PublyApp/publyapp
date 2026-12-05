@@ -57,11 +57,13 @@ public record CreateUserBody {
 
 **Problem:** The OpenAPI generator can produce `["integer", "string"]` union types instead of just `"integer"` for `int` properties (present since .NET 10, still present in .NET 11, checked 2026-12-05). This causes Kiota to generate `UntypedNode` types instead of proper `number` types.
 
-**Solution:** A schema transformer in `ServiceRegistration.cs` fixes this at OpenAPI generation time:
+**Solution:** A schema transformer registered by `AddAppOpenApi`
+(`apps/api/Lib/Extensions/OpenApiExtensions.cs`) fixes this at OpenAPI generation
+time, for both the runtime document and `pnpm openapi:generate`:
 
 ```csharp
-// apps/api/Lib/ServiceRegistration.cs
-builder.Services.AddOpenApi(options => {
+// apps/api/Lib/Extensions/OpenApiExtensions.cs
+services.AddOpenApi(options => {
     options.AddSchemaTransformer((schema, context, cancellationToken) => {
         if (schema.Type.HasValue) {
             var schemaType = schema.Type.Value;
@@ -79,7 +81,9 @@ builder.Services.AddOpenApi(options => {
 });
 ```
 
-**Rule:** If you see TypeScript types like `count?: number | UntypedNode` in response DTOs, check that the schema transformer is present and that `OpenApiGenerateDocuments` is `true` in `PublyApp.Api.csproj`.
+**Rule:** If you see TypeScript types like `count?: number | UntypedNode` in response
+DTOs, check that the schema transformer is present in `AddAppOpenApi` and that the
+host calls it; then regenerate with `pnpm openapi:generate`.
 
 ## Deterministic OpenAPI Output
 
@@ -89,14 +93,15 @@ with `[AsParameters]` query DTOs. XML-comment descriptions can also preserve
 environment-specific CRLF newlines.
 
 **Solution:** `OpenApiDocumentNormalizer` is registered as an OpenAPI document
-transformer in `ServiceRegistration.cs`. It emits parameters in canonical order
+transformer by `AddAppOpenApi` (`Lib/Extensions/OpenApiExtensions.cs`). It emits
+parameters in canonical order
 (`path`, `query`, `header`, `cookie`, then name order, with route-template order
 for path parameters) and normalizes description newlines to LF before
 `apps/api/openapi.json` is written.
 
 **Rule:** Do not manually reorder `apps/api/openapi.json` parameter arrays.
 Change the transformer and the `OpenApiContractSpec` guard instead, then run
-`just build-api && just generate-client`.
+`just generate-client` (it regenerates the spec first).
 
 ## Query DTO Multi-Value Filters
 
@@ -135,15 +140,20 @@ public class FindAuditLogsQuery : CursorPaginatedQuery {
 **After ANY changes to .NET DTOs or endpoints:**
 
 ```bash
-# 1. Build API to regenerate OpenAPI spec (apps/api/openapi.json)
-just build-api
-
-# 2. Update TypeScript client from new OpenAPI spec
+# 1. Regenerate apps/api/openapi.json, then the TypeScript client from it
 just generate-client
 
-# 3. Run TypeScript check to verify no type errors
+# 2. Run TypeScript check to verify no type errors
 pnpm --filter front typecheck
 ```
+
+`pnpm openapi:generate` is an explicit, environment-gated command, never a boot path: it
+builds the API, then the `packages/scripts-ts/src/openapi-generate.ts` entry runs the built
+assembly with `PUBLYAPP_OPENAPI_GENERATE=1` in the child environment. `Program.Main` refuses
+the `openapi:generate` argument with exit 78 when the flag is absent — a deployed container
+that accidentally carries the argument dies loudly instead of exiting 0 with no host. A plain
+`dotnet build` also refreshes the document: an incremental target after Build runs the same
+verb, setting the flag for that Exec only.
 
 **Common issues after regeneration:**
 

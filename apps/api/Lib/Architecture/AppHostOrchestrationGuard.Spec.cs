@@ -65,15 +65,9 @@ namespace PublyApp.Api.Lib.Architecture;
 public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	private const int _HostPort = 5454;
 
-	// Same pin as the justfile `just dev` recipe: the implicit build must not
-	// run OpenAPI document generation, which boots the app with the ambient
-	// .env.development (APP_ROLE=all) while no Postgres is up yet. These tests
-	// exercise the AppHost model and port pre-flight, not doc-gen.
-	private const string _OpenApiSkipBuildProperty = "--property:OpenApiGenerateDocuments=false";
-
 	// This build runs INSIDE the long-lived VSTest host, next to the API project's
 	// GenerateTranslationKeys Exec (which itself starts a nested `dotnet run`) and
-	// after the CI job's own `just build-api-full`. Keep it away from every
+	// after the CI job's own `pnpm openapi:generate`. Keep it away from every
 	// long-lived MSBuild/compiler process shared with those builds: one in-proc
 	// node (nothing to attach to), node reuse off (the SDK's own `dotnet test`
 	// build invocation does the same), and no shared VBCSCompiler handshake.
@@ -91,7 +85,6 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 			TimeSpan.FromMinutes(15),
 			[
 				"build", "apps/apphost", "-c", "Debug", "--nologo",
-				AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
 				"-maxcpucount:1",
 				"-nodeReuse:false",
 			]
@@ -115,7 +108,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--dump-model"]
+			["run", "--project", "apps/apphost", "--no-build", "--dump-model"]
 		);
 
 		run.ExitedOnItsOwn.Should().BeTrue(
@@ -221,7 +214,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build",
 				"--", "--probe-bind-fault", "AccessDenied"]
 		);
 
@@ -264,7 +257,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build",
 				"--", "--probe-bind-fault", "AddressAlreadyInUse"]
 		);
 
@@ -311,7 +304,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build",
 				"--", "--probe-bind-fault-kind", "Free"]
 		);
 
@@ -352,7 +345,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build",
 				"--", "--probe-bind-fault", "AccessDenied"]
 		);
 
@@ -416,7 +409,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(2),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build",
 				"--", "--preflight-only"]
 		);
 
@@ -474,12 +467,12 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		var plainRun = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--preflight-only", "--plain-bind-preflight"]
+			["run", "--project", "apps/apphost", "--no-build", "--preflight-only", "--plain-bind-preflight"]
 		);
 		var shippedRun = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--preflight-only"]
+			["run", "--project", "apps/apphost", "--no-build", "--preflight-only"]
 		);
 
 		// RED half: the reviewer's measured kernel hazard, executed through the
@@ -532,7 +525,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 			}
 		};
 		foreach (var argument in new[] {
-			"run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--", "--hold-port-5454"
+			"run", "--project", "apps/apphost", "--no-build", "--", "--hold-port-5454"
 		}) {
 			process.StartInfo.ArgumentList.Add(argument);
 		}

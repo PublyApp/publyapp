@@ -95,7 +95,7 @@ Local mirror (same property, same commands CI runs):
 pnpm format        # oxfmt --check over the repo globs in package.json
 pnpm lint          # repo-wide oxlint + disables/barrel guards
 just ci-knip       # knip: unused files/deps/exports/types + duplicate exports (#455)
-just ci-quality    # pnpm format + pnpm lint + dotnet restore+build (PublyApp.slnx, APP_ROLE=api) + just test-analyzers
+just ci-quality    # pnpm format + pnpm lint + dotnet restore+build (PublyApp.slnx, no app environment) + just test-analyzers
 # or the two halves separately:
 just ci-quality-dotnet   # dotnet restore + build (warnings as errors)
 just test-analyzers      # Roslyn analyzer unit suite
@@ -108,10 +108,12 @@ a scoped entry with an inline reason in `knip.ts`, never a blanket ignore.
 Root `knip.ts` itself is in the workflow's push `paths:` list and in the PR
 classifier regex, so config edits always re-run the step.
 
-CI needs `APP_ROLE=api` + `TRUSTED_PROXY_CIDRS` for the build step (the build boots the
-app to emit `openapi.json`; without the pin it fails fast in Production). The recipes
-pin both (`just ci-quality-dotnet` and `.github/workflows/ci.yml::quality-dotnet::{Restore,Build} .NET solution`
-both export `APP_ROLE=api`, `TRUSTED_PROXY_CIDRS=127.0.0.1/32`). Path filter mirrors the
+Builds never boot the app: after Build, an incremental target runs the just-built assembly's
+`openapi:generate` verb, which maps the endpoint graph without a host, a database or runtime
+configuration; `pnpm openapi:generate` runs the same verb explicitly. So
+`just ci-quality-dotnet` and the CI `quality-dotnet` job restore and build with no app
+environment. The job still materializes `.env.development` as shared setup, but no step
+boots the app to emit `openapi.json`. Path filter mirrors the
 other gates' `Determine changed paths` pattern and covers: the workflow itself,
 `.oxlintrc.json`, `.oxfmtrc.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
 `turbo.json`, `.npmrc`, `Directory.Build.props`, `Directory.Build.targets`,

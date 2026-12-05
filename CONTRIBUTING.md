@@ -271,7 +271,7 @@ cases warrant a local `just ci` instead of pushing.
 3. **Keep the blast radius small** — one concern per PR. Large refactors
    must be pre-approved in an issue.
 4. **Update the OpenAPI client** if you change the API contract — run
-   `just build-api && just generate-client` so `packages/client-ts` stays
+   `just generate-client` so `packages/client-ts` stays
    in sync. Never edit the generated client by hand.
 5. **Run the local CI gate** before pushing — see §5 above for the
    full/local CI gate (`just ci`); see

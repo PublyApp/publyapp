@@ -49,11 +49,6 @@
 		<PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
 		<PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
 		<PackageReference Include="NetEscapades.AspNetCore.SecurityHeaders" />
-		<!-- for exporting openapi documents to json file at build time -->
-		<PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-			<PrivateAssets>all</PrivateAssets>
-		</PackageReference>
 		<PackageReference Include="Bogus" />
 	</ItemGroup>
 
@@ -74,31 +69,6 @@
 						  OutputItemType="Analyzer"
 						  ReferenceOutputAssembly="false" />
 	</ItemGroup>
-
-	<!-- for exporting openapi documents to json file at build time.
-	     Kept ON by default (non-Test): the openapi-spec-drift CI gate and
-	     `just ci-spec-drift` rebuild through plain `dotnet build` and diff the
-	     artifact — a default-off generation makes that gate vacuous (round-3
-	     review). Local builds that do not want the boot run pass
-	     `-property:OpenApiGenerateDocuments=false` explicitly, exactly as the
-	     dev-api/db-* recipes already do. -->
-	<PropertyGroup Condition="'$(Configuration)' != 'Test'">
-		<OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
-		<!-- .NET 11's build-time generator defaults to OpenAPI 3.2 and ignores the
-		     runtime OpenApiOptions.OpenApiVersion; this CLI switch keeps openapi.json on
-		     the 3.1 dialect so the Kiota client stays identical (#2325). -->
-		<OpenApiGenerateDocumentsOptions>--openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
-		<OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
-		<OpenApiGeneratedProjectFile>$(MSBuildProjectDirectory)\PublyApp.Api.json</OpenApiGeneratedProjectFile>
-		<OpenApiJsonFile>$(MSBuildProjectDirectory)\openapi.json</OpenApiJsonFile>
-		<!-- Prevent duplicate assembly attributes when OpenAPI doc generation runs -->
-		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-		<GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
-	</PropertyGroup>
-
-	<PropertyGroup Condition="'$(Configuration)' == 'Test'">
-		<OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
-	</PropertyGroup>
 
 	<!-- Generate translation keys before build. -->
 	<PropertyGroup>
@@ -149,12 +119,26 @@
 			  ContinueOnError="false" />
 	</Target>
 
-	<Target Name="RenameOpenApiDocument"
-			AfterTargets="GenerateOpenApiDocuments"
-			Condition="'$(Configuration)' != 'Test' And Exists('$(OpenApiGeneratedProjectFile)')">
-		<Copy SourceFiles="$(OpenApiGeneratedProjectFile)"
-			  DestinationFiles="$(OpenApiJsonFile)"
-			  SkipUnchangedFiles="true" />
-		<Delete Files="$(OpenApiGeneratedProjectFile)" />
+	<!-- The committed OpenAPI document follows the API surface on every build (#2561 owner
+	     change): the just-built assembly runs its own `openapi:generate` verb, which maps the
+	     endpoint graph without booting the host (no server, hosted service, database, key
+	     ring or runtime configuration). Incremental on the API assembly, so a build with no
+	     API change skips the target. The verb is hard-gated by PUBLYAPP_OPENAPI_GENERATE, set
+	     for this Exec only. Opt out in contexts that must not write the file with
+	     -property:PublyAppGenerateOpenApi=false. Configuration=Test is skipped because the
+	     integration suite builds this project in that configuration. -->
+	<PropertyGroup>
+		<PublyAppGenerateOpenApi Condition="'$(PublyAppGenerateOpenApi)' == ''">true</PublyAppGenerateOpenApi>
+		<OpenApiDocumentFile Condition="'$(OpenApiDocumentFile)' == ''">$(MSBuildProjectDirectory)\openapi.json</OpenApiDocumentFile>
+	</PropertyGroup>
+
+	<Target Name="GenerateOpenApiDocument"
+			AfterTargets="Build"
+			Condition="'$(Configuration)' != 'Test' and '$(PublyAppGenerateOpenApi)' == 'true'"
+			Inputs="$(TargetPath)"
+			Outputs="$(OpenApiDocumentFile)">
+		<Exec Command="dotnet &quot;$(TargetPath)&quot; openapi:generate &quot;$(OpenApiDocumentFile)&quot;"
+			  EnvironmentVariables="PUBLYAPP_OPENAPI_GENERATE=1"
+			  ContinueOnError="false" />
 	</Target>
 </Project>

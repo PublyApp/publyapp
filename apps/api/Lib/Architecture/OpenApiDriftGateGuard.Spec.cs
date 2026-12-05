@@ -1,48 +1,259 @@
+using System.Text.Json;
+
 using FluentAssertions;
+
+using PublyApp.Api.Lib.Testing.Diagnostics;
 
 using Xunit;
 
 namespace PublyApp.Api.Lib.Architecture;
 
 /// <summary>
-/// Guards the OpenAPI document-generation switch in <c>apps/api/PublyApp.Api.csproj</c>.
-///
-/// The openapi-spec-drift gate (the <c>ci.yml</c> workflow AND the local
-/// <c>just ci-spec-drift</c>) works by rebuilding with a PLAIN <c>dotnet build</c>
-/// (<c>build-api-full</c>) and diffing the resulting <c>apps/api/openapi.json</c>. That only
-/// measures drift if a plain build actually regenerates the document. If generation were
-/// gated behind an opt-in flag (default-off), the plain build would leave the tracked
-/// artifact untouched, <c>git diff</c> would be empty, and the gate would pass vacuously — a
-/// stale spec plus a client regenerated from that stale spec would both sail through.
-///
-/// Round-3 self-mutation: restoring the opt-in <c>GENERATE_OPENAPI</c> flag (default-off
-/// generation) left every test in the suite green, because no xunit test observed that a
-/// plain build regenerates the artifact — only the drift gate itself did, and the flag
-/// disables exactly that observation. This guard pins the real control (the csproj) so the
-/// regression is caught in the suite instead of only by the gate it would disarm.
+/// Pins the OpenAPI document contract: <c>openapi:generate</c> must produce, from the
+/// endpoint graph alone, exactly the committed <c>apps/api/openapi.json</c>. The drift gate
+/// (CI and <c>just ci-spec-drift</c>) runs <c>pnpm openapi:generate</c> and then
+/// <c>git diff</c>; if the command wrote a different document the gate would be red on
+/// every run, and if it silently skipped writing the gate would pass against a stale
+/// artifact.
+/// <para>
+/// The writer is exercised through the REAL entry (<see cref="Program.Main"/>) and once as
+/// a child process with no runtime environment at all, so "no database, no key ring, no
+/// fake secret" is proven rather than assumed. The package script and its cross-platform
+/// entry point are pinned too: a script that stops dispatching the command would make the
+/// CI drift step vacuous.
+/// </para>
+/// <para>
+/// Also pins the build-time regeneration added by the owner change: an incremental
+/// MSBuild target runs the just-built assembly's own command after Build (never in
+/// <c>Configuration=Test</c>), so the committed document follows the API surface without
+/// the old ApiDescription.Server generator, a host boot or runtime configuration.
+/// </para>
 /// </summary>
 public sealed class OpenApiDriftGateGuardSpec {
 	private const string _ApiCsprojRelativePath = "apps/api/PublyApp.Api.csproj";
+	private const string _CommittedDocumentRelativePath = "apps/api/openapi.json";
+	private const string _PackageJsonRelativePath = "package.json";
+	private const string _OpenApiGenerateScriptRelativePath =
+		"packages/scripts-ts/src/openapi-generate.ts";
 
 	[Fact]
-	public void ItShouldKeepOpenApiGenerationOnForTheDriftGate() {
+	public async Task ItShouldWriteTheCommittedDocumentThroughProgramMain() {
+		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
+		var previous = Environment.GetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName);
+
+		try {
+			Environment.SetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName, "1");
+
+			await Program.Main([OpenApiDocumentCli.CommandName, generatedPath]);
+
+			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+		} finally {
+			Environment.SetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName, previous);
+			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
+		}
+	}
+
+	[Fact]
+	public void ItShouldGenerateWithNoRuntimeEnvironmentAndNoDatabase() {
+		// "No environment" means the child sees no AppEnvironment variable at all (no
+		// connection string, no master key, no ASPNETCORE_ENVIRONMENT, no .env.development
+		// load); the only deliberate entry is the command's own opt-in. Postgres is absent
+		// by construction: with no connection string a stray DB read would throw instead of
+		// silently succeeding against the test container.
+		// The child also runs from a temp directory OUTSIDE the repository, because the
+		// dotenv loader walks upward from the working directory: a regression that
+		// reintroduced AppEnvironment.Initialize() must not find a developer's
+		// .env.development and pass.
+		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
+		var workingDirectory = Directory.CreateTempSubdirectory(
+			"publyapp-openapi-cwd-"
+		).FullName;
+
+		try {
+			var (exitCode, stdout, stderr) = CanaryBootLogCli.RunBootProcess(
+				[OpenApiDocumentCli.CommandName, generatedPath],
+				new Dictionary<string, string> {
+					[OpenApiDocumentCli.GenerateFlagName] = "1",
+				},
+				inheritEnvironment: false,
+				workingDirectory: workingDirectory
+			);
+
+			exitCode.Should().Be(
+				0,
+				"generation must not need any runtime configuration, a database or the key "
+					+ $"ring; stdout:\n{stdout}\nstderr:\n{stderr}"
+			);
+			OpenApiDriftGateGuardSpec._AssertMatchesCommitted(generatedPath);
+		} finally {
+			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
+			Directory.Delete(workingDirectory, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void ItShouldRefuseGenerationWithoutTheExplicitOptIn() {
+		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
+
+		try {
+			var (exitCode, stdout, stderr) = CanaryBootLogCli.RunBootProcess(
+				[OpenApiDocumentCli.CommandName, generatedPath],
+				new Dictionary<string, string>(),
+				inheritEnvironment: false
+			);
+
+			exitCode.Should().Be(
+				OpenApiDocumentCli.RejectedExitCode,
+				"a deployed container that accidentally carries the argument must die "
+					+ "loudly instead of writing a file and exiting 0 with no host; "
+					+ $"stdout:\n{stdout}\nstderr:\n{stderr}"
+			);
+			stderr.Should().Contain(
+				OpenApiDocumentCli.GenerateFlagName,
+				"the refusal must name the exact flag the entry point sets; "
+					+ $"stdout:\n{stdout}\nstderr:\n{stderr}"
+			);
+			File.Exists(generatedPath).Should().BeFalse(
+				"a refused command must not write the document"
+			);
+		} finally {
+			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
+		}
+	}
+
+	[Fact]
+	public void ItShouldKeepThePackageScriptOnTheGatedEntryPoint() {
+		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+		var packageJsonPath = Path.Combine(
+			repoRoot,
+			OpenApiDriftGateGuardSpec._PackageJsonRelativePath
+		);
+		using var packageJson = JsonDocument.Parse(File.ReadAllText(packageJsonPath));
+		var script = packageJson.RootElement
+			.GetProperty("scripts")
+			.GetProperty("openapi:generate")
+			.GetString();
+
+		script.Should().NotBeNull(
+			"`pnpm openapi:generate` is the CI drift gate's writer"
+		);
+		// pnpm runs package scripts through cmd.exe on Windows, where a POSIX
+		// `VAR=... command` prefix is an unknown command. The package script must spawn
+		// the cross-platform entry, and the entry must inject the flag itself.
+		script.Should().Contain(
+			OpenApiDriftGateGuardSpec._OpenApiGenerateScriptRelativePath,
+			"the package script must run the TypeScript entry point on every platform"
+		);
+		script.Should().NotContain(
+			$"{OpenApiDocumentCli.GenerateFlagName}=",
+			"an inline shell assignment is not portable to cmd.exe"
+		);
+
+		var entryScript = File.ReadAllText(
+			Path.Combine(
+				repoRoot,
+				OpenApiDriftGateGuardSpec._OpenApiGenerateScriptRelativePath
+			)
+		);
+		entryScript.Should().Contain(
+			OpenApiDocumentCli.CommandName,
+			"the entry point must dispatch the real command; a script that exits 0 without "
+				+ "writing makes `git diff --exit-code` vacuously clean"
+		);
+		entryScript.Should().Contain(
+			OpenApiDocumentCli.GenerateFlagName,
+			"the command is hard-gated, so the sanctioned entry point must set the flag"
+		);
+		entryScript.Should().Contain(
+			"PublyApp.Api.csproj",
+			"the entry point must run the API host that owns the endpoint graph"
+		);
+		entryScript.Should().Contain(
+			"PublyAppGenerateOpenApi=false",
+			"the explicit command builds then runs the assembly, so the build's own "
+				+ "generation target must be disabled there: both writing the same document "
+				+ "would serialize it twice"
+		);
+	}
+
+	[Fact]
+	public void ItShouldRegenerateTheDocumentAfterBuildThroughTheBuiltAssembly() {
 		var csproj = OpenApiDriftGateGuardSpec._ReadApiCsproj();
 
+		csproj.Should().NotContain(
+			"Microsoft.Extensions.ApiDescription.Server",
+			"the old build-time generator booted the app and needed its package; the "
+				+ "replacement runs the just-built assembly's own command instead"
+		);
+		csproj.Should().NotContain(
+			"OpenApiGenerateDocuments",
+			"the ApiDescription.Server property is gone; generation is a target with a "
+				+ "single opt-out property"
+		);
+		csproj.Should().NotContain(
+			"RenameOpenApiDocument",
+			"the command writes the committed path directly, so no rename step is needed"
+		);
 		csproj.Should().Contain(
-			"<OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>",
-			"OpenAPI document generation must stay ON for the non-Test build: the "
-				+ "drift gate rebuilds with a plain `dotnet build` and diffs "
-				+ "apps/api/openapi.json, so a default-off generation makes the gate "
-					+ "vacuous (a stale spec and a client generated from it both pass)."
+			"Name=\"GenerateOpenApiDocument\"",
+			"a plain `dotnet build` must keep the committed document in sync with the API "
+				+ "surface again (owner change, #2561)"
+		);
+		csproj.Should().Contain(
+			"AfterTargets=\"Build\"",
+			"the document must be regenerated after the assembly exists, not before it"
+		);
+		csproj.Should().Contain(
+			"Inputs=\"$(TargetPath)\"",
+			"the target must be incremental on the API assembly so a no-change build "
+				+ "skips it"
+		);
+		csproj.Should().Contain(
+			"Outputs=\"$(OpenApiDocumentFile)\"",
+			"the document is the target's output; without it the up-to-date check has "
+				+ "nothing to compare against"
+		);
+		csproj.Should().Contain(
+			"EnvironmentVariables=\"PUBLYAPP_OPENAPI_GENERATE=1\"",
+			"the command is hard-gated, so the build Exec must set the opt-in for itself"
+		);
+		csproj.Should().Contain(
+			"'$(Configuration)' != 'Test'",
+			"the integration suite builds this project in Test; generation must never run "
+				+ "there"
+		);
+		csproj.Should().Contain(
+			"PublyAppGenerateOpenApi=false",
+			"contexts that must not write the file need a single documented opt-out"
+		);
+	}
+
+	private static void _AssertMatchesCommitted(string generatedPath) {
+		var repoRoot = OpenApiDriftGateGuardSpec._FindRepoRoot();
+		var committedPath = Path.Combine(
+			repoRoot,
+			OpenApiDriftGateGuardSpec._CommittedDocumentRelativePath
 		);
 
-		csproj.Should().NotContain(
-			"GENERATE_OPENAPI",
-			"OpenAPI generation must NOT be gated behind an opt-in build flag. A "
-				+ "default-off flag means the drift gate's plain rebuild no longer "
-					+ "regenerates the artifact, so the gate stops measuring drift — "
-						+ "the round-3 blocker."
+		File.ReadAllBytes(generatedPath).Should().Equal(
+			File.ReadAllBytes(committedPath),
+			"`pnpm openapi:generate` is the drift gate's writer: it must reproduce the "
+				+ "committed document byte for byte, including key order, indentation, LF "
+				+ "line endings and the absence of a trailing newline"
 		);
+	}
+
+	private static string _NewTempDocumentPath() {
+		return Path.Combine(
+			Path.GetTempPath(),
+			$"publyapp-openapi-{Guid.NewGuid():N}.json"
+		);
+	}
+
+	private static void _DeleteIfPresent(string path) {
+		if (File.Exists(path)) {
+			File.Delete(path);
+		}
 	}
 
 	private static string _ReadApiCsproj() {

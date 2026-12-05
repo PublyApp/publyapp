@@ -36,21 +36,29 @@ namespace PublyApp.Api;
 
 public class Program {
 	/// <summary>
-	/// True when the current process is the OpenAPI document generator
-	/// (Microsoft.Extensions.ApiDescription.Server's dotnet-getdocument tool), which loads
-	/// this assembly and RUNS Main during `dotnet build`/`just build-api`. That process has
-	/// no database, so the witness must skip its canary round-trip there (store: null).
-	/// The entry assembly is dotnet-getdocument in that process; it is PublyApp.Api (or a
-	/// test host) otherwise.
+	/// True when the current process is the xunit test host, which loads this assembly and
+	/// invokes Main. The integration suite boots with the committed build placeholder key,
+	/// which the real canary path deliberately rejects; test hosts therefore skip the
+	/// key-ring round-trip (store: null). A deployed API or worker always runs it.
 	/// </summary>
-	public static bool IsOpenApiGenerationProcess {
+	public static bool IsTestHostProcess {
 		get {
 			return Assembly.GetEntryAssembly()?.GetName().Name
 				is not "PublyApp.Api" and not null;
 		}
 	}
 
-	public static void Main(string[] args) {
+	public static async Task Main(string[] args) {
+		// Explicit OpenAPI generation: maps the endpoint graph and writes
+		// apps/api/openapi.json without starting the host, so it needs no database, no
+		// key ring and no runtime configuration. Must run before AppEnvironment.Initialize().
+		// Hard-gated like the probe below: the arg alone is refused (exit 78) unless
+		// PUBLYAPP_OPENAPI_GENERATE is set by `pnpm openapi:generate`, so a deployed
+		// container can never get the clean-looking exit-0 no-host outage.
+		if (await OpenApiDocumentCli.TryRunAsync(args)) {
+			return;
+		}
+
 		// #1309/#1319 boot-log probe (test-only): lets the integration suite observe the
 		// canary pass line a REAL boot emits. Arg-gated AND hard-gated (#1319): the arg
 		// without PUBLYAPP_TEST_BOOT_PROBE=1|true exits 78 with a plain-words cause
@@ -85,9 +93,7 @@ public class Program {
 		// environment is Development/Testing (§3.1). Under any other host environment —
 		// including an UNSET one, which resolves to Production — APP_ROLE is required and a
 		// missing value fails fast (AppEnvironment._GetOptionalAppRole); loading
-		// .env.development does NOT change that classification. So bare `dotnet build`
-		// (OpenAPI generation runs the app) requires APP_ROLE=api: repo builds must use the
-		// pinned `just` recipes (build-api, generate-client), which export it.
+		// .env.development does NOT change that classification.
 		var role = AppEnvironment.Instance.Role;
 
 		// Out-of-process composition probe (design §3.2, finding F2): dumps the
@@ -118,13 +124,13 @@ public class Program {
 			Modules.SocialAccounts.Infrastructure.SocialAccountsMasterKeyWitness
 				.EnsureMasterKeyUsable(
 					AppEnvironment.Instance.SocialAccountsMasterKey,
-					Program.IsOpenApiGenerationProcess
-						? null // doc-gen process: no DB, key checks only
+					Program.IsTestHostProcess
+						? null // test host: committed placeholder key, no canary round-trip
 						: new Modules.SocialAccounts.Infrastructure.PostgresKeyRingCanaryAdapter(
 							workerHost.Services.GetRequiredService<IServiceScopeFactory>()
 						),
 					// #1284: one structured Information line when the canary round-trip PASSES,
-					// so operators can tell verified boots from doc-gen runs (which skip it).
+					// so operators can tell verified boots from test hosts (which skip it).
 					workerHost.Services.GetRequiredService<ILoggerFactory>().CreateLogger(
 						nameof(Modules.SocialAccounts.Infrastructure.SocialAccountsMasterKeyWitness)
 					)
@@ -150,13 +156,13 @@ public class Program {
 		Modules.SocialAccounts.Infrastructure.SocialAccountsMasterKeyWitness
 			.EnsureMasterKeyUsable(
 				AppEnvironment.Instance.SocialAccountsMasterKey,
-				Program.IsOpenApiGenerationProcess
-					? null // doc-gen process: no DB, key checks only
+				Program.IsTestHostProcess
+					? null // test host: committed placeholder key, no canary round-trip
 					: new Modules.SocialAccounts.Infrastructure.PostgresKeyRingCanaryAdapter(
 						app.Services.GetRequiredService<IServiceScopeFactory>()
 					),
 				// #1284: one structured Information line when the canary round-trip PASSES,
-				// so operators can tell verified boots from doc-gen runs (which skip it).
+				// so operators can tell verified boots from test hosts (which skip it).
 				app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(
 					nameof(Modules.SocialAccounts.Infrastructure.SocialAccountsMasterKeyWitness)
 				)
@@ -217,6 +223,70 @@ public class Program {
 		}
 
 		return builder;
+	}
+
+	/// <summary>
+	/// Maps the application's documented endpoint graph. Shared by the running host and
+	/// <see cref="OpenApiDocumentCli"/> so the committed document describes exactly the
+	/// routes the host serves.
+	/// </summary>
+	public static void MapDocumentedEndpoints(WebApplication app) {
+		app.MapAuthEndpoints();
+		app.MapInvitationEndpointsAnonymous();
+		app.MapSystemNoticeEndpointsAnonymous();
+
+		// Apply filters to route groups (in order of execution)
+		var staffGroup = app.MapGroup(Routes.Staff.Root)
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.AuthenticatedDefault
+			)
+			.ProducesAppProblem(
+				StatusCodes.Status429TooManyRequests
+			)
+			.WithCheckSessionHeader()         // 1. Check session header
+			.WithSessionAuthentication()      // 2. Authenticate session
+			.WithStaffAuthorization();        // 3. Verify staff account
+
+		var tenantGroup = app.MapGroup(Routes.Tenant.Root)
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.AuthenticatedDefault
+			)
+			.ProducesAppProblem(
+				StatusCodes.Status429TooManyRequests
+			)
+			.WithCheckSessionHeader()         // 1. Check session header
+			.WithCheckTenantHeader()          // 2. Check tenant header
+			.WithSessionAuthentication()      // 3. Authenticate session
+			.WithTenantAuthorization();       // 4. Verify tenant access (placeholder)
+
+		// Staff endpoints
+		staffGroup.MapUserEndpointsForStaff();
+		staffGroup.MapUserEndpointsForTenantAsStaff();
+		staffGroup.MapUserEndpointsForTenantUsersAsStaff();
+		staffGroup.MapInvitationEndpointsForStaff();
+		staffGroup.MapInvitationEndpointsForTenantAsStaff();
+		staffGroup.MapPermissionEndpointsForStaff();
+		staffGroup.MapRoleEndpointsForStaff();
+		staffGroup.MapTenantEndpointsForStaff();
+		staffGroup.MapSystemNoticeEndpointsForStaff();
+		staffGroup.MapAuditLogEndpointsForStaff();
+		staffGroup.MapDashboardEndpointsForStaff();
+		staffGroup.MapUploadEndpointsForStaff();
+		staffGroup.MapJobDeadLetterEndpointsForStaff();
+		staffGroup.MapJobVisibilityEndpointsForStaff();
+
+		// First real tenant-scoped surface (root `/`): the signed-in user's
+		// own account profile. Posts shipped as the first real permission-gated
+		// tenant CRUD surface (B1 #637) and replaces the former Testing-only
+		// /test-permission scaffold as the permission-filter probe.
+		tenantGroup.MapAccountEndpointsForTenant();
+		tenantGroup.MapSettingsEndpointsForTenant();
+		tenantGroup.MapPostEndpointsForTenant();
+		tenantGroup.MapProjectEndpointsForTenant();
+		tenantGroup.MapSocialAccountEndpointsForTenant();
+		tenantGroup.MapAggregatorEndpointsForTenant();
+		tenantGroup.MapPublishingEndpointsForTenant();
+		tenantGroup.MapPostPublishingEndpointsForTenant();
 	}
 
 	/// <summary>
@@ -303,62 +373,7 @@ public class Program {
 			},
 		});
 
-		app.MapAuthEndpoints();
-		app.MapInvitationEndpointsAnonymous();
-		app.MapSystemNoticeEndpointsAnonymous();
-
-		// Apply filters to route groups (in order of execution)
-		var staffGroup = app.MapGroup(Routes.Staff.Root)
-			.RequireRateLimiting(
-				ApiRateLimitPolicies.AuthenticatedDefault
-			)
-			.ProducesAppProblem(
-				StatusCodes.Status429TooManyRequests
-			)
-			.WithCheckSessionHeader()         // 1. Check session header
-			.WithSessionAuthentication()      // 2. Authenticate session
-			.WithStaffAuthorization();        // 3. Verify staff account
-
-		var tenantGroup = app.MapGroup(Routes.Tenant.Root)
-			.RequireRateLimiting(
-				ApiRateLimitPolicies.AuthenticatedDefault
-			)
-			.ProducesAppProblem(
-				StatusCodes.Status429TooManyRequests
-			)
-			.WithCheckSessionHeader()         // 1. Check session header
-			.WithCheckTenantHeader()          // 2. Check tenant header
-			.WithSessionAuthentication()      // 3. Authenticate session
-			.WithTenantAuthorization();       // 4. Verify tenant access (placeholder)
-
-		// Staff endpoints
-		staffGroup.MapUserEndpointsForStaff();
-		staffGroup.MapUserEndpointsForTenantAsStaff();
-		staffGroup.MapUserEndpointsForTenantUsersAsStaff();
-		staffGroup.MapInvitationEndpointsForStaff();
-		staffGroup.MapInvitationEndpointsForTenantAsStaff();
-		staffGroup.MapPermissionEndpointsForStaff();
-		staffGroup.MapRoleEndpointsForStaff();
-		staffGroup.MapTenantEndpointsForStaff();
-		staffGroup.MapSystemNoticeEndpointsForStaff();
-		staffGroup.MapAuditLogEndpointsForStaff();
-		staffGroup.MapDashboardEndpointsForStaff();
-		staffGroup.MapUploadEndpointsForStaff();
-		staffGroup.MapJobDeadLetterEndpointsForStaff();
-		staffGroup.MapJobVisibilityEndpointsForStaff();
-
-		// First real tenant-scoped surface (root `/`): the signed-in user's
-		// own account profile. Posts shipped as the first real permission-gated
-		// tenant CRUD surface (B1 #637) and replaces the former Testing-only
-		// /test-permission scaffold as the permission-filter probe.
-		tenantGroup.MapAccountEndpointsForTenant();
-		tenantGroup.MapSettingsEndpointsForTenant();
-		tenantGroup.MapPostEndpointsForTenant();
-		tenantGroup.MapProjectEndpointsForTenant();
-		tenantGroup.MapSocialAccountEndpointsForTenant();
-		tenantGroup.MapAggregatorEndpointsForTenant();
-		tenantGroup.MapPublishingEndpointsForTenant();
-		tenantGroup.MapPostPublishingEndpointsForTenant();
+		Program.MapDocumentedEndpoints(app);
 
 		var readinessOptions = new HealthCheckOptions {
 			Predicate = registration => registration.Tags.Contains("ready"),

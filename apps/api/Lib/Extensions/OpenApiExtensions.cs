@@ -1,3 +1,5 @@
+using Microsoft.OpenApi;
+
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.RateLimiting;
 
@@ -6,6 +8,44 @@ using Scalar.AspNetCore;
 namespace PublyApp.Api.Lib.Extensions;
 
 public static class OpenApiExtensions {
+	/// <summary>
+	/// Registers the API contract's OpenAPI document: version, schema fix and the
+	/// deterministic-output normalizer. Shared by the running host and the
+	/// <c>openapi:generate</c> command so the committed document cannot drift from the
+	/// runtime document.
+	/// </summary>
+	public static IServiceCollection AddAppOpenApi(this IServiceCollection services) {
+		services.AddOpenApi(options => {
+			// .NET 11 defaults to OpenAPI 3.2. Pin 3.1 (#2325): the Kiota client is generated
+			// from the 3.1 document, and 3.2 output would change it for no API reason.
+			options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+			// The OpenAPI generator still emits ["integer", "string"] union types for
+			// numeric properties (present since .NET 10, still present in .NET 11,
+			// checked 2026-12-05). Kiota turns those into UntypedNode.
+			options.AddSchemaTransformer((schema, context, cancellationToken) => {
+				if (schema.Type.HasValue) {
+					var schemaType = schema.Type.Value;
+
+					if (
+						schemaType.HasFlag(JsonSchemaType.Integer)
+						&& schemaType.HasFlag(JsonSchemaType.String)
+					) {
+						schema.Type = JsonSchemaType.Integer;
+					} else if (
+						schemaType.HasFlag(JsonSchemaType.Number)
+						&& schemaType.HasFlag(JsonSchemaType.String)
+					) {
+						schema.Type = JsonSchemaType.Number;
+					}
+				}
+				return Task.CompletedTask;
+			});
+			options.AddDocumentTransformer<OpenApiDocumentNormalizer>();
+		});
+
+		return services;
+	}
+
 	/// <summary>
 	/// Configures OpenAPI documentation for development environment
 	/// </summary>
