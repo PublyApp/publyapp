@@ -3746,6 +3746,51 @@ test('F824: occurrences within an explicit budget stay suppressed', async () => 
 	);
 });
 
+// r5-MAJOR: an exact-line entry pins the WHOLE trimmed line. While the rule
+// reports one violation per line with the line as its source, a substring
+// entry also absorbed a different raw colour appended to that line; the
+// pinned line no longer equals the edited one, so the violation surfaces.
+void test('r5-MAJOR: an exact-line raw-colour debt entry surfaces a colour appended to its pinned line', async () => {
+	const pinnedLine = "const existing = '#fff';";
+	const root = await makeFixture({
+		'src/styles/r5-exact.test.ts': pinnedLine,
+		'src/styles/r5-planted.test.ts':
+			"const existing = '#fff'; const planted = '#ff0000';",
+	});
+
+	const violations = await scanFront2DesignSystem({
+		baseDir: root,
+		sourceDir: path.join(root, 'src'),
+		guardDebt: [
+			{
+				ruleId: 'no-raw-visual-color',
+				file: 'src/styles/r5-exact.test.ts',
+				sourceIncludes: pinnedLine,
+				exactLine: true,
+				maxOccurrences: 1,
+				reason: 'fixture: the pinned line is unchanged',
+			},
+			{
+				ruleId: 'no-raw-visual-color',
+				file: 'src/styles/r5-planted.test.ts',
+				sourceIncludes: pinnedLine,
+				exactLine: true,
+				maxOccurrences: 1,
+				reason: 'fixture: a colour was appended to the pinned line',
+			},
+		],
+	});
+
+	const rawColorHits = violations.filter(
+		(violation) => violation.ruleId === 'no-raw-visual-color',
+	);
+	assert.deepEqual(
+		rawColorHits.map((violation) => [violation.file, violation.line]),
+		[['src/styles/r5-planted.test.ts', 1]],
+	);
+	assert.match(rawColorHits[0]?.source ?? '', /#ff0000/);
+});
+
 // r1-fix (PR #1298 round 1, CRITICAL): budgets are charged PER OCCURRENCE,
 // so occurrences stacked on ONE line each consume their unit. The old
 // per-line ledger let a line bearing N occurrences of the snippet spend a

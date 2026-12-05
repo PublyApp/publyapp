@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import {
+	contrastRatio,
+	type Rgb,
+	type Rgba,
+} from '../src/styles/contrast-test-support';
 import { readCompiledAppCss } from './helpers/compiled-app-css';
 import {
 	CHECKBOX_RING_PX,
@@ -97,11 +102,8 @@ type FocusedProbeStyles = ProbePaint & {
 	rootBackground: string;
 };
 
-/** The probe's OWN background composited over the page background — the
- * surface the focus indicator paints against. */
-type SurfaceRgb = { r: number; g: number; b: number };
-
-type Rgba = { r: number; g: number; b: number; a: number };
+// The probe's OWN background composited over the page background — the
+// surface the focus indicator paints against (`Rgb` from the shared module).
 
 /** Chromium serialises a computed colour in ITS OWN colour space (CSS
  * Color 4): legacy `rgb()/rgba()` for sRGB-declared values, but `oklab()`,
@@ -187,30 +189,11 @@ const gammaEncodeAll = ({ r, g, b }: { r: number; g: number; b: number }) => ({
 	b: gammaEncodeSrgbChannel(b),
 });
 
-const compositeOver = (fg: Rgba, bg: SurfaceRgb): SurfaceRgb => ({
+const compositeOver = (fg: Rgba, bg: Rgb): Rgb => ({
 	r: fg.r * fg.a + bg.r * (1 - fg.a),
 	g: fg.g * fg.a + bg.g * (1 - fg.a),
 	b: fg.b * fg.a + bg.b * (1 - fg.a),
 });
-
-const relativeLuminance = ({ r, g, b }: SurfaceRgb): number => {
-	const linearize = (channel: number): number => {
-		const c = channel / 255;
-		if (c <= 0.03928) {
-			return c / 12.92;
-		}
-		return ((c + 0.055) / 1.055) ** 2.4;
-	};
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (a: SurfaceRgb, b: SurfaceRgb): number => {
-	const lumA = relativeLuminance(a);
-	const lumB = relativeLuminance(b);
-	const lighter = Math.max(lumA, lumB);
-	const darker = Math.min(lumA, lumB);
-	return (lighter + 0.05) / (darker + 0.05);
-};
 
 /**
  * Parses a computed `box-shadow` into its layers. Chromium serialises each
@@ -338,8 +321,8 @@ const readProbeStyles = (
 const resolveEffectiveCanvasRgb = (pageBackgrounds: {
 	body: string;
 	root: string;
-}): SurfaceRgb => {
-	let canvas: SurfaceRgb = {
+}): Rgb => {
+	let canvas: Rgb = {
 		r: 255,
 		g: 255,
 		b: 255,
@@ -505,7 +488,7 @@ const RING_MEMBER_MIN_CHANNEL_DELTA = 8;
  * the paint-existence test for a candidate ring layer. A fully (or
  * effectively) transparent or surface-matching ring colour must not count
  * toward the ring-width pin below. */
-const layerPaintsOverSurface = (color: Rgba, surface: SurfaceRgb): boolean => {
+const layerPaintsOverSurface = (color: Rgba, surface: Rgb): boolean => {
 	const composited = compositeOver(color, surface);
 	const delta = Math.max(
 		Math.abs(composited.r - surface.r),
@@ -539,7 +522,7 @@ const assertBoxShadowRingMemberOfFocusVisible = (
 	probeId: string,
 	focused: ProbePaint,
 	rest: ProbePaint,
-	surface: SurfaceRgb,
+	surface: Rgb,
 ): void => {
 	if (!OUTLINE_TOKEN_ALLOWLIST.has(probeId)) {
 		return;

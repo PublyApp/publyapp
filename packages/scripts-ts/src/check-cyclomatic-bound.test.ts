@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,14 +7,7 @@ import { test } from 'vitest';
 
 import { verifyComplexityBounds } from './check-cyclomatic-bound.ts';
 import { repoRoot } from './repo-root.ts';
-
-// Helper to write a fixture file inside a temp root.
-// @ts-expect-error rung-0: add proper type in later rung
-const writeFixture = async (rootDir, relativePath, contents) => {
-	const absolutePath = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolutePath), { recursive: true });
-	await writeFile(absolutePath, contents);
-};
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // Builds a throwaway repo with an .oxlintrc.json and a cyclomatic-bound-ref.json.
 // @ts-expect-error rung-0: add proper type in later rung
@@ -24,14 +16,14 @@ const buildFixture = async (oxlintrcJson, refJson) => {
 		path.join(os.tmpdir(), 'publyapp-cyclomatic-bound-'),
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'.oxlintrc.json',
 		typeof oxlintrcJson === 'string'
 			? oxlintrcJson
 			: JSON.stringify(oxlintrcJson, null, '\t'),
 	);
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'cyclomatic-bound-ref.json',
 		typeof refJson === 'string' ? refJson : JSON.stringify(refJson, null, '\t'),

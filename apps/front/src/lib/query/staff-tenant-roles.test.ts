@@ -36,6 +36,7 @@ import {
 	toStaffTenantRolePermissionKeys,
 	toStaffTenantRoleRows,
 } from '~/lib/query/staff-tenant-roles';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import type {
 	FindTenantRolePermissionsAsStaffResult,
@@ -48,43 +49,6 @@ import type {
 beforeEach(() => {
 	vi.clearAllMocks();
 });
-
-/** A Kiota payload with its `getValue()` wrappers recursively stripped. */
-type Unwrapped =
-	| string
-	| number
-	| boolean
-	| null
-	| Unwrapped[]
-	| { [key: string]: Unwrapped };
-
-const unwrapUntyped = (value: unknown): Unwrapped => {
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'getValue' in value &&
-		typeof (value as { getValue?: unknown }).getValue === 'function'
-	) {
-		return unwrapUntyped((value as { value?: unknown }).value);
-	}
-
-	if (Array.isArray(value)) {
-		return value.map((item) => unwrapUntyped(item));
-	}
-
-	if (value && typeof value === 'object') {
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-				key,
-				unwrapUntyped(nested),
-			]),
-		);
-	}
-
-	// Exhaustive by construction: primitives pass through, wrappers/arrays/
-	// objects recurse. The cast documents the invariant TS cannot infer.
-	return value as Unwrapped;
-};
 
 describe('buildFindStaffTenantRolesQueryParameters', () => {
 	test('trims supported values and stringifies page size', () => {
@@ -454,8 +418,8 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			tone: '6',
 		});
 
-		expect(unwrapUntyped(body.icon)).toBe('briefcase');
-		expect(unwrapUntyped(body.tone)).toBe('6');
+		expect(untypedToJson(body.icon)).toBe('briefcase');
+		expect(untypedToJson(body.tone)).toBe('6');
 	});
 
 	test('includes a trimmed description without serializing permission keys', () => {
@@ -464,8 +428,8 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			description: '  Can review approvals  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
-		expect(unwrapUntyped(body.description)).toBe('Can review approvals');
+		expect(untypedToJson(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.description)).toBe('Can review approvals');
 		expect(body.permissionKeys).toBeUndefined();
 	});
 
@@ -475,7 +439,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			description: '   ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeUndefined();
 		expect(body.permissionKeys).toBeUndefined();
 	});
@@ -486,7 +450,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			permissionKeys: ['tenant.users.manage', 'tenant.users.read'],
 		});
 
-		expect(unwrapUntyped(body.permissionKeys)).toEqual([
+		expect(untypedToJson(body.permissionKeys)).toEqual([
 			'tenant.users.manage',
 			'tenant.users.read',
 		]);
@@ -499,7 +463,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			name: '  Approvers  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('  Approvers  ');
+		expect(untypedToJson(body.name)).toBe('  Approvers  ');
 	});
 });
 
@@ -511,8 +475,8 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			tone: '6',
 		});
 
-		expect(unwrapUntyped(body.icon)).toBe('briefcase');
-		expect(unwrapUntyped(body.tone)).toBe('6');
+		expect(untypedToJson(body.icon)).toBe('briefcase');
+		expect(untypedToJson(body.tone)).toBe('6');
 	});
 
 	test('includes a trimmed description when provided', () => {
@@ -521,8 +485,8 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '  Can review approvals  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
-		expect(unwrapUntyped(body.description)).toBe('Can review approvals');
+		expect(untypedToJson(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.description)).toBe('Can review approvals');
 	});
 
 	test('clears description with null when the value is blank', () => {
@@ -531,7 +495,7 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '   ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeNull();
 	});
 
@@ -544,7 +508,7 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeNull();
 	});
 
@@ -1167,7 +1131,7 @@ describe('buildResolveStaffTenantRoleMemberAssignmentsBody', () => {
 			'user-account-2',
 		]);
 
-		expect(unwrapUntyped(body.userAccountIds)).toEqual([
+		expect(untypedToJson(body.userAccountIds)).toEqual([
 			'user-account-1',
 			'user-account-2',
 		]);
@@ -1176,7 +1140,7 @@ describe('buildResolveStaffTenantRoleMemberAssignmentsBody', () => {
 	test('serializes an empty id list as an empty array', () => {
 		const body = buildResolveStaffTenantRoleMemberAssignmentsBody([]);
 
-		expect(unwrapUntyped(body.userAccountIds)).toEqual([]);
+		expect(untypedToJson(body.userAccountIds)).toEqual([]);
 	});
 });
 

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import { findDockerignoreShadows } from './check-dockerignore-shadow.ts';
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // Fixture helpers: plain temp trees (the guard walks the filesystem, so no
 // git repo is needed).
@@ -15,16 +16,6 @@ import { findDockerignoreShadows } from './check-dockerignore-shadow.ts';
 const cliPath = fileURLToPath(
 	new URL('./check-dockerignore-shadow.ts', import.meta.url),
 );
-
-const writeFixtureFile = async (
-	rootDir: string,
-	relativePath: string,
-	contents = '',
-): Promise<void> => {
-	const absolute = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolute), { recursive: true });
-	await writeFile(absolute, contents);
-};
 
 const buildFixtureTree = async (): Promise<string> => {
 	const rootDir = await mkdtemp(

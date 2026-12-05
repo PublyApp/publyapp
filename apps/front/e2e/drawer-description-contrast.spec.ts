@@ -6,6 +6,7 @@ import {
 	type TestInfo,
 } from '@playwright/test';
 
+import { contrastRatio, type Rgba } from '../src/styles/contrast-test-support';
 import {
 	DESCRIPTION_SELECTORS,
 	DRAWER_DESCRIPTION_CONSUMERS,
@@ -79,7 +80,6 @@ type DescriptionLiveCase = {
 };
 
 type Theme = 'light' | 'dark';
-type Rgba = { r: number; g: number; b: number; a: number };
 type BackgroundLayer = {
 	color: string;
 	element: string;
@@ -848,31 +848,6 @@ const alphaComposite = (over: Rgba, under: Rgba): Rgba => {
 		b: compositeChannel(over.b, under.b),
 		a: resultAlpha,
 	};
-};
-
-const relativeLuminance = ({ r, g, b }: Rgba): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (foreground: Rgba, background: Rgba): number => {
-	const lighter = Math.max(
-		relativeLuminance(foreground),
-		relativeLuminance(background),
-	);
-	const darker = Math.min(
-		relativeLuminance(foreground),
-		relativeLuminance(background),
-	);
-
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const readBrowserComputedColors = async (
