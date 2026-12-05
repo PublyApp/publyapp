@@ -6,11 +6,15 @@ import process from 'node:process';
 import { parse } from 'yaml';
 
 import {
+	CENTRAL_EVENT_SCOPED_LANES,
 	EXPECTED_JOB_LANES,
 	EXPECTED_UPSTREAM_JOB_KEYS,
 	EXPECTED_VERIFICATION_JOB_KEYS,
+	classifierCondition,
+	expectedJobIfExpression,
 	FRONT_REPORT_JOB_ID,
 } from './check-ci-gate-aggregation.ts';
+import type { JobContract } from './check-ci-gate-aggregation.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 import { toPosixPath } from './path-utils.ts';
@@ -1358,27 +1362,6 @@ const EXPECTED_CENTRAL_CLASSIFIER_OUTPUTS = {
 	react: '${{ steps.classifier.outputs.react }}',
 } as const;
 
-/**
- * The two e2e lanes are event-scoped (#2260): the twelve-spec smoke lane runs
- * on every pull request, the full suite runs in the merge queue. The event
- * predicate appears in each step condition AND in the collector's classifier
- * boolean below, so an off-event run reports the lane `not_applicable` through
- * the same sentinel mechanism as a classifier-irrelevant lane — one mechanism,
- * not two. `checkCentralClassifierEdges` derives both strings from this table,
- * so the workflow and the guard cannot drift into disagreeing about which
- * event a lane belongs to.
- */
-const CENTRAL_EVENT_SCOPED_LANES = {
-	'e2e-smoke': {
-		positive: "github.event_name == 'pull_request'",
-		negative: "github.event_name != 'pull_request'",
-	},
-	'e2e-test': {
-		positive: "github.event_name == 'merge_group'",
-		negative: "github.event_name != 'merge_group'",
-	},
-} satisfies Record<string, { positive: string; negative: string }>;
-
 const EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS = {
 	'quality-js': { quality: '${{ needs.classify.outputs.quality }}' },
 	'quality-dotnet': { quality: '${{ needs.classify.outputs.quality }}' },
@@ -1614,19 +1597,20 @@ const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
 		if (job === undefined) {
 			continue;
 		}
-		if (jobId !== 'classify' && jobId !== 'gate' && job.if !== 'always()') {
-			findings.push(`${jobId}: dependent central jobs must use if: always()`);
+		if (jobId === 'classify') {
+			if (job.if !== undefined) {
+				findings.push(
+					'classify: the classifier itself must stay unconditional so it can report',
+				);
+			}
+			continue;
 		}
-		if (
-			typeof job.if === 'string' &&
-			job.if.includes('needs.classify.outputs')
-		) {
+		const expectedIf =
+			jobId === 'gate' ? 'always()' : expectedJobIfExpression(jobId);
+		if (job.if !== expectedIf) {
 			findings.push(
-				`${jobId}: relevance must be a step condition, not a job condition`,
+				`${jobId}: job-level relevance must be exactly \`if: ${expectedIf}\`, found ${JSON.stringify(job.if ?? null)}`,
 			);
-		}
-		if (jobId === 'gate' && job.if !== 'always()') {
-			findings.push('gate: final gate must use if: always()');
 		}
 	}
 };
@@ -1824,25 +1808,14 @@ const checkCentralClassifierEdges = (
 	]);
 	const normalizeCondition = (condition: string): string =>
 		condition.replace(/\s+/g, ' ').trim();
-	const classifierCondition = (
-		jobId: string,
-		lane: string,
-		terms: string[] = [],
-	): string => {
-		const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
-		return [
-			'always()',
-			...(eventScope === undefined ? [] : [eventScope.positive]),
-			`needs.classify.result == 'success'`,
-			`needs.classify.outputs.${lane} == 'true'`,
-			...terms,
-		].join(' && ');
-	};
 	/** The exact complement of `classifierCondition`, for the sentinel step:
 	 * an event-scoped lane is not-applicable either when the classifier says
 	 * the lane is irrelevant OR when this event is not the lane's event. */
 	const expectedSentinelCondition = (jobId: string, lane: string): string => {
-		const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
+		const eventScope =
+			CENTRAL_EVENT_SCOPED_LANES[
+				jobId as keyof typeof CENTRAL_EVENT_SCOPED_LANES
+			];
 		if (eventScope === undefined) {
 			return `always() && needs.classify.result == 'success' && needs.classify.outputs.${lane} == 'false'`;
 		}
@@ -1978,7 +1951,9 @@ const checkCentralClassifierEdges = (
 		}
 	}
 
-	for (const [jobId, contracts] of Object.entries(EXPECTED_JOB_LANES)) {
+	for (const [jobId, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
+		[string, JobContract[]]
+	>) {
 		const actualJobId = jobId.includes('/') ? jobId.split('/')[0] : jobId;
 		const steps = jobs[actualJobId]?.steps ?? [];
 		for (const lane of contracts) {
@@ -2044,6 +2019,79 @@ const checkCentralClassifierEdges = (
 	}
 };
 
+/**
+ * Step-level evidence checks shared by every upstream job: tolerated steps
+ * keep `always()`, the collector itself is unconditional and records real
+ * outcomes, the artifact upload exists, and a `not_applicable` sentinel exists
+ * exactly when a classified lane can be inapplicable while the job still runs.
+ */
+const checkCentralStepEvidence = (
+	jobName: string,
+	jobId: string | undefined,
+	steps: CentralStep[],
+	findings: string[],
+): void => {
+	for (const step of steps) {
+		if (
+			step['continue-on-error'] === true &&
+			!String(step.if).startsWith('always()')
+		) {
+			findings.push(
+				`${jobName}: tolerated step ${String(step.name)} must retain an always() condition`,
+			);
+		}
+	}
+	if (
+		!steps.some(
+			(step) =>
+				step.if === 'always()' &&
+				String(step.name).includes('Collect ci-lane-result'),
+		)
+	) {
+		findings.push(`${jobName}: missing if: always() ci-lane-result collector`);
+	}
+	const jobContracts: JobContract[] | undefined =
+		jobId === undefined
+			? undefined
+			: EXPECTED_JOB_LANES[
+					centralJobKey(jobId) as keyof typeof EXPECTED_JOB_LANES
+				];
+	// A sentinel is only reachable when the job can run while one of its
+	// classified lanes is inapplicable (a multi-lane job). A single-lane job is
+	// skipped on exactly the sentinel's condition, so carrying one would be
+	// dead code that the gate would reject as an unknown artifact.
+	const expectsSentinel =
+		jobContracts?.some((lane) => lane.expectedSteps.includes(lane.sentinel)) ??
+		false;
+	const carriesSentinel = steps.some((step) =>
+		String(step.name).includes('CI lane not applicable'),
+	);
+	if (expectsSentinel && !carriesSentinel) {
+		findings.push(`${jobName}: missing CI lane not applicable sentinel`);
+	}
+	if (!expectsSentinel && carriesSentinel) {
+		findings.push(
+			`${jobName}: CI lane not applicable sentinel can never run because the job is skipped whenever its lane is inapplicable`,
+		);
+	}
+	if (
+		!steps.some((step) =>
+			String(step.uses).includes('actions/upload-artifact@'),
+		)
+	) {
+		findings.push(`${jobName}: missing result artifact upload`);
+	}
+	if (
+		!steps.some(
+			(step) =>
+				String(step.name).includes('Collect ci-lane-result') &&
+				step.env?.CI_STEP_RESULTS,
+		)
+	) {
+		findings.push(`${jobName}: collector must record actual CI step outcomes`);
+	}
+};
+
 const checkCentralLaneEvidence = (
 	jobs: CentralJobs,
 	findings: string[],
@@ -2051,57 +2099,8 @@ const checkCentralLaneEvidence = (
 	const upstreamJobs = Object.values(jobs).filter((job) => job !== jobs.gate);
 	for (const job of upstreamJobs) {
 		const steps = Array.isArray(job.steps) ? job.steps : [];
-		for (const step of steps) {
-			if (
-				step['continue-on-error'] === true &&
-				!String(step.if).startsWith('always()')
-			) {
-				findings.push(
-					`${String(job.name)}: tolerated step ${String(step.name)} must retain an always() condition`,
-				);
-			}
-		}
-		if (
-			!steps.some(
-				(step) =>
-					step.if === 'always()' &&
-					String(step.name).includes('Collect ci-lane-result'),
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: missing if: always() ci-lane-result collector`,
-			);
-		}
-		if (
-			job !== jobs.classify &&
-			!steps.some((step) =>
-				String(step.name).includes('CI lane not applicable'),
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: missing CI lane not applicable sentinel`,
-			);
-		}
-		if (
-			!steps.some((step) =>
-				String(step.uses).includes('actions/upload-artifact@'),
-			)
-		) {
-			findings.push(`${String(job.name)}: missing result artifact upload`);
-		}
-		if (
-			!steps.some(
-				(step) =>
-					String(step.name).includes('Collect ci-lane-result') &&
-					step.env?.CI_STEP_RESULTS,
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: collector must record actual CI step outcomes`,
-			);
-		}
-
 		const jobId = CENTRAL_JOB_IDS.find((id) => jobs[id] === job);
+		checkCentralStepEvidence(String(job.name), jobId, steps, findings);
 		if (jobId === undefined) {
 			continue;
 		}
@@ -2114,8 +2113,10 @@ const checkCentralLaneEvidence = (
 			continue;
 		}
 		const actual = readLaneSpecs(job);
+		const contractsForJob: JobContract[] =
+			EXPECTED_JOB_LANES[key as keyof typeof EXPECTED_JOB_LANES];
 		const expected = Object.fromEntries(
-			EXPECTED_JOB_LANES[key].map((lane) => [lane.lane, lane.expectedSteps]),
+			contractsForJob.map((lane) => [lane.lane, lane.expectedSteps]),
 		);
 		if (JSON.stringify(actual) !== JSON.stringify(expected)) {
 			findings.push(

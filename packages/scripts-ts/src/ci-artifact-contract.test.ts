@@ -6,9 +6,9 @@ import path from 'node:path';
 import { test } from 'vitest';
 
 import {
-	EXPECTED_UPSTREAM_JOB_KEYS,
 	FRONT_REPORT_JOB_ID,
 	aggregateCiGate,
+	expectedUpstreamJobKeys,
 	getExpectedJobLanes,
 	readRecords,
 	selectLatestAttemptArtifacts,
@@ -70,45 +70,50 @@ const makeRecord = () =>
 		},
 	});
 
-/**
- * #2267: the full e2e lane belongs to the merge queue and the smoke lane to pull
- * requests, so a complete run reports the off-event lane as not applicable.
- */
-const laneModeFor = (
-	jobKey: string,
-	eventName: string,
-): 'relevant' | 'not_applicable' => {
-	const offEvent =
-		eventName === 'merge_group'
-			? jobKey.startsWith('e2e-smoke')
-			: jobKey.startsWith('e2e-test');
-	return offEvent ? 'not_applicable' : 'relevant';
-};
+const ALL_LANES_RELEVANT = Object.fromEntries(
+	['quality', 'front', 'api', 'e2e', 'docs', 'react'].map((lane) => [
+		lane,
+		'true',
+	]),
+);
 
-const stepOutcomeFor = (
-	step: string,
-	mode: 'relevant' | 'not_applicable',
-): 'success' | 'skipped' => {
-	if (mode === 'relevant') {
-		return completeStepOutcome(step);
-	}
-	return step.endsWith('.not-applicable') ? 'success' : 'skipped';
-};
+const PARENT_KEYS = [
+	'quality-js',
+	'quality-dotnet',
+	'guards',
+	'docs-react',
+	'front-build',
+	'front-guards',
+	'front-quality',
+	'audit-development',
+	'audit-production',
+	'api',
+	'front-vitest',
+	'e2e-build',
+	'e2e-smoke',
+	'e2e-test',
+	'e2e-cleanup',
+] as const;
+
+const expectedKeysFor = (eventName: string): readonly string[] =>
+	expectedUpstreamJobKeys(ALL_LANES_RELEVANT, eventName);
+
+const parentExpected = (parent: string, expectedKeys: readonly string[]) =>
+	expectedKeys.some((key) => key === parent || key.startsWith(`${parent}/`));
 
 const makeCompleteRecords = (
 	runAttempt: number = context.runAttempt,
 	eventName: string = context.eventName,
 ) =>
-	EXPECTED_UPSTREAM_JOB_KEYS.map((jobKey) => {
+	expectedKeysFor(eventName).map((jobKey) => {
 		const contracts = getExpectedJobLanes(jobKey);
 		assert.ok(contracts);
-		const makeLane = (lane: (typeof contracts)[number]) => {
-			const mode = laneModeFor(jobKey, eventName);
-			return createCiLaneResult({
+		const makeLane = (lane: (typeof contracts)[number]) =>
+			createCiLaneResult({
 				jobKey,
 				lane: lane.lane,
 				expectedSteps: lane.expectedSteps,
-				mode,
+				mode: 'relevant',
 				runId: context.runId,
 				runAttempt,
 				eventSha: context.eventSha,
@@ -118,7 +123,7 @@ const makeCompleteRecords = (
 				stepResults: Object.fromEntries(
 					lane.expectedSteps.map((step) => [
 						step,
-						{ outcome: stepOutcomeFor(step, mode) },
+						{ outcome: completeStepOutcome(step) },
 					]),
 				),
 				report:
@@ -138,7 +143,6 @@ const makeCompleteRecords = (
 							}
 						: undefined,
 			});
-		};
 		const result = makeLane(contracts[0]);
 		for (const lane of contracts.slice(1)) {
 			result.job.lanes[lane.lane] = makeLane(lane).job.lanes[lane.lane];
@@ -163,6 +167,7 @@ const makeCompleteRecords = (
 
 const completeAggregateInput = (eventName: string = context.eventName) => {
 	const records = makeCompleteRecords(context.runAttempt, eventName);
+	const expectedKeys = expectedKeysFor(eventName);
 	return {
 		run_id: context.runId,
 		run_attempt: context.runAttempt,
@@ -172,33 +177,15 @@ const completeAggregateInput = (eventName: string = context.eventName) => {
 		workflow_ref: context.workflowRef,
 		classifier: {
 			result: 'success',
-			outputs: Object.fromEntries(
-				['quality', 'front', 'api', 'e2e', 'docs', 'react'].map((lane) => [
-					lane,
-					'true',
-				]),
-			),
+			outputs: ALL_LANES_RELEVANT,
 		},
 		records,
 		artifact_filenames: records.map((record) => record.artifact_filename),
 		central_results: Object.fromEntries(
-			[
-				'quality-js',
-				'quality-dotnet',
-				'guards',
-				'docs-react',
-				'front-build',
-				'front-guards',
-				'front-quality',
-				'audit-development',
-				'audit-production',
-				'api',
-				'front-vitest',
-				'e2e-build',
-				'e2e-smoke',
-				'e2e-test',
-				'e2e-cleanup',
-			].map((job) => [job, 'success']),
+			PARENT_KEYS.map((job) => [
+				job,
+				parentExpected(job, expectedKeys) ? 'success' : 'skipped',
+			]),
 		),
 	};
 };
@@ -306,10 +293,7 @@ test('omitted front nested report is rejected when the front lane is relevant', 
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'relevant',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -319,7 +303,6 @@ test('omitted front nested report is rejected when the front lane is relevant', 
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'success' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'skipped' },
 		},
 	});
 	const failures: string[] = [];
@@ -332,10 +315,7 @@ test('irrelevant front lane rejects an unexpected nested report', () => {
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'not_applicable',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -345,7 +325,6 @@ test('irrelevant front lane rejects an unexpected nested report', () => {
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'skipped' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'success' },
 		},
 		report: {},
 	});
@@ -359,10 +338,7 @@ test('front nested report requires the exact ordered non-Vitest command ABI', ()
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'relevant',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -372,7 +348,6 @@ test('front nested report requires the exact ordered non-Vitest command ABI', ()
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'success' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'skipped' },
 		},
 		report: {
 			front: {
@@ -554,7 +529,7 @@ test('aggregation rejects an e2e-test record with an invalid transport profile',
 	assert.match(result.failures.join('\n'), /transport profile/);
 });
 
-test('aggregation accepts a pull_request run with the full e2e lane not applicable and the smoke lane relevant', () => {
+test('aggregation accepts a pull_request run: the full e2e lane is skipped at job level and the smoke lane is relevant', () => {
 	const input = completeAggregateInput('pull_request');
 	const result = aggregateCiGate({
 		...input,
@@ -563,9 +538,8 @@ test('aggregation accepts a pull_request run with the full e2e lane not applicab
 
 	assert.equal(result.ok, true, result.failures.join('\n'));
 	assert.equal(
-		input.records.find((record) => record.job.key === 'e2e-test/1')?.job.lanes
-			.e2e.mode,
-		'not_applicable',
+		input.records.find((record) => record.job.key.startsWith('e2e-test/')),
+		undefined,
 	);
 	assert.equal(
 		input.records.find((record) => record.job.key === 'e2e-smoke')?.job.lanes
@@ -574,7 +548,7 @@ test('aggregation accepts a pull_request run with the full e2e lane not applicab
 	);
 });
 
-test('aggregation accepts a merge_group run with the full e2e lane relevant and the smoke lane not applicable', () => {
+test('aggregation accepts a merge_group run: the full e2e lane is relevant and the smoke lane is skipped at job level', () => {
 	const input = completeAggregateInput('merge_group');
 	const result = aggregateCiGate({
 		...input,
@@ -583,54 +557,125 @@ test('aggregation accepts a merge_group run with the full e2e lane relevant and 
 
 	assert.equal(result.ok, true, result.failures.join('\n'));
 	assert.equal(
+		input.records.find((record) => record.job.key === 'e2e-smoke'),
+		undefined,
+	);
+	assert.equal(
 		input.records.find((record) => record.job.key === 'e2e-test/1')?.job.lanes
 			.e2e.mode,
 		'relevant',
 	);
-	assert.equal(
-		input.records.find((record) => record.job.key === 'e2e-smoke')?.job.lanes
-			.e2e.mode,
-		'not_applicable',
-	);
 });
 
-test('aggregation rejects a pull_request run that reports the full e2e lane as relevant', () => {
+test('aggregation rejects a relevant lane skipped at job level', () => {
 	const input = completeAggregateInput('pull_request');
-	const record = input.records.find(
-		(candidate) => candidate.job.key === 'e2e-test/1',
+	const records = input.records.filter(
+		(record) => !record.job.key.startsWith('api/'),
 	);
-	assert.ok(record);
-	record.job.lanes.e2e.mode = 'relevant';
 
 	const result = aggregateCiGate({
 		...input,
-		observed_artifacts: observedArtifactsFor(input),
+		records,
+		artifact_filenames: records.map((record) => record.artifact_filename),
+		observed_artifacts: records.map(observe),
+		central_results: { ...input.central_results, api: 'skipped' },
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
 	assert.match(
 		result.failures.join('\n'),
-		/lane mode does not match classifier output/,
+		/missing upstream result api\/1|central parent api must be success/,
 	);
 });
 
-test('aggregation rejects a merge_group run that reports the full e2e lane as not applicable', () => {
-	const input = completeAggregateInput('merge_group');
-	const record = input.records.find(
-		(candidate) => candidate.job.key === 'e2e-test/1',
-	);
-	assert.ok(record);
-	record.job.lanes.e2e.mode = 'not_applicable';
-
+test('aggregation rejects a not-applicable parent reported as success', () => {
+	const input = completeAggregateInput('pull_request');
 	const result = aggregateCiGate({
 		...input,
 		observed_artifacts: observedArtifactsFor(input),
+		central_results: { ...input.central_results, 'e2e-test': 'success' },
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
 	assert.match(
 		result.failures.join('\n'),
-		/lane mode does not match classifier output/,
+		/central parent e2e-test must be skipped/,
+	);
+});
+
+test('aggregation rejects a pull_request run that starts the off-event full e2e lane', () => {
+	const input = completeAggregateInput('pull_request');
+	const record = createCiLaneResult({
+		jobKey: 'e2e-test/1',
+		lane: 'e2e',
+		expectedSteps: getExpectedJobLanes('e2e-test/1')?.[0]?.expectedSteps ?? [],
+		mode: 'not_applicable',
+		runId: context.runId,
+		runAttempt: context.runAttempt,
+		eventSha: context.eventSha,
+		workflowPath: context.workflowPath,
+		workflowRef: context.workflowRef,
+		workflowEvent: 'pull_request',
+		stepResults: Object.fromEntries(
+			(getExpectedJobLanes('e2e-test/1')?.[0]?.expectedSteps ?? []).map(
+				(step) => [
+					step,
+					{ outcome: step.endsWith('.not-applicable') ? 'success' : 'skipped' },
+				],
+			),
+		),
+	});
+	const records = [...input.records, record];
+
+	const result = aggregateCiGate({
+		...input,
+		records,
+		artifact_filenames: records.map((candidate) => candidate.artifact_filename),
+		observed_artifacts: records.map(observe),
+	} satisfies AggregateInput);
+
+	assert.equal(result.ok, false);
+	assert.ok(
+		result.failures.includes('unknown upstream result e2e-test/1'),
+		result.failures.join('\n'),
+	);
+});
+
+test('aggregation rejects a merge_group run that starts the off-event smoke lane', () => {
+	const input = completeAggregateInput('merge_group');
+	const record = createCiLaneResult({
+		jobKey: 'e2e-smoke',
+		lane: 'e2e',
+		expectedSteps: getExpectedJobLanes('e2e-smoke')?.[0]?.expectedSteps ?? [],
+		mode: 'not_applicable',
+		runId: context.runId,
+		runAttempt: context.runAttempt,
+		eventSha: context.eventSha,
+		workflowPath: context.workflowPath,
+		workflowRef: context.workflowRef,
+		workflowEvent: 'merge_group',
+		stepResults: Object.fromEntries(
+			(getExpectedJobLanes('e2e-smoke')?.[0]?.expectedSteps ?? []).map(
+				(step) => [
+					step,
+					{ outcome: step.endsWith('.not-applicable') ? 'success' : 'skipped' },
+				],
+			),
+		),
+	});
+	const records = [...input.records, record];
+
+	const result = aggregateCiGate({
+		...input,
+		records,
+		artifact_filenames: records.map((candidate) => candidate.artifact_filename),
+		observed_artifacts: records.map(observe),
+	} satisfies AggregateInput);
+
+	assert.equal(result.ok, false);
+	assert.ok(
+		result.failures.includes('unknown upstream result e2e-smoke'),
+		result.failures.join('\n'),
 	);
 });
 
@@ -747,7 +792,10 @@ test('partial re-run: lanes from attempt 1 plus a lane re-run in the current att
 	const result = aggregateCiGate(partialRerun(['front-vitest/2']));
 
 	assert.equal(result.ok, true, result.failures.join('\n'));
-	assert.equal(result.observed_keys.length, EXPECTED_UPSTREAM_JOB_KEYS.length);
+	assert.equal(
+		result.observed_keys.length,
+		expectedKeysFor('pull_request').length,
+	);
 });
 
 test('partial re-run: several lanes re-run across attempts 2 and 3 keep the highest attempt', () => {
@@ -829,7 +877,7 @@ test('partial re-run: a lane absent from every attempt is still missing', () => 
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
-	assert.match(result.failures.join('\n'), /e2e-cleanup|exactly 15/);
+	assert.match(result.failures.join('\n'), /e2e-cleanup|exactly 21/);
 });
 
 test('partial re-run: an artifact from a future attempt is rejected, not preferred', () => {

@@ -81,7 +81,7 @@ jobs:
   quality-js:
     name: CI quality (JS)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -181,10 +181,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         run: pnpm --filter @org/shared-ts test
-      - name: CI lane not applicable (quality)
-        id: quality-sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'
-        run: echo 'quality verification is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -192,10 +188,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["quality-js.checkout","quality-js.install_pnpm","quality-js.setup_node","quality-js.setup_dotnet","quality-js.setup_just","quality-js.install_workspace","quality-js.trusted_postinstall","quality-js.prepare_hooks","quality-js.materialize_env"],"quality":["quality-js.assert_pins","quality-js.format","quality-js.lint","quality-js.complexity","quality-js.lint_ts_test","quality-js.lint_ts_typecheck","quality-js.client_typecheck","quality-js.knip","quality-js.shared_typecheck","quality-js.shared_test","quality-js.quality.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["quality-js.checkout","quality-js.install_pnpm","quality-js.setup_node","quality-js.setup_dotnet","quality-js.setup_just","quality-js.install_workspace","quality-js.trusted_postinstall","quality-js.prepare_hooks","quality-js.materialize_env"],"quality":["quality-js.assert_pins","quality-js.format","quality-js.lint","quality-js.complexity","quality-js.lint_ts_test","quality-js.lint_ts_typecheck","quality-js.client_typecheck","quality-js.knip","quality-js.shared_typecheck","quality-js.shared_test"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"quality-js.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-js.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-js.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-js.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-js.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-js.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-js.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-js.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-js.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-js.assert_pins":{"outcome":"${{ steps.assert_pins.outcome }}"},"quality-js.format":{"outcome":"${{ steps.format.outcome }}"},"quality-js.lint":{"outcome":"${{ steps.lint.outcome }}"},"quality-js.complexity":{"outcome":"${{ steps.complexity.outcome }}"},"quality-js.lint_ts_test":{"outcome":"${{ steps.lint_ts_test.outcome }}"},"quality-js.lint_ts_typecheck":{"outcome":"${{ steps.lint_ts_typecheck.outcome }}"},"quality-js.client_typecheck":{"outcome":"${{ steps.client_typecheck.outcome }}"},"quality-js.knip":{"outcome":"${{ steps.knip.outcome }}"},"quality-js.shared_typecheck":{"outcome":"${{ steps.shared_typecheck.outcome }}"},"quality-js.shared_test":{"outcome":"${{ steps.shared_test.outcome }}"},"quality-js.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"quality-js.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-js.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-js.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-js.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-js.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-js.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-js.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-js.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-js.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-js.assert_pins":{"outcome":"${{ steps.assert_pins.outcome }}"},"quality-js.format":{"outcome":"${{ steps.format.outcome }}"},"quality-js.lint":{"outcome":"${{ steps.lint.outcome }}"},"quality-js.complexity":{"outcome":"${{ steps.complexity.outcome }}"},"quality-js.lint_ts_test":{"outcome":"${{ steps.lint_ts_test.outcome }}"},"quality-js.lint_ts_typecheck":{"outcome":"${{ steps.lint_ts_typecheck.outcome }}"},"quality-js.client_typecheck":{"outcome":"${{ steps.client_typecheck.outcome }}"},"quality-js.knip":{"outcome":"${{ steps.knip.outcome }}"},"quality-js.shared_typecheck":{"outcome":"${{ steps.shared_typecheck.outcome }}"},"quality-js.shared_test":{"outcome":"${{ steps.shared_test.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -208,7 +204,7 @@ jobs:
   quality-dotnet:
     name: CI quality (.NET)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -294,10 +290,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         run: pnpm exec just test-analyzers
-      - name: CI lane not applicable (quality)
-        id: quality-sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'
-        run: echo 'quality verification is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -305,10 +297,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks","quality-dotnet.materialize_env"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers","quality-dotnet.quality.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks","quality-dotnet.materialize_env"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"},"quality-dotnet.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -489,7 +481,7 @@ jobs:
   docs-react:
     name: CI docs and React Doctor
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && (needs.classify.outputs.quality == 'true' || needs.classify.outputs.docs == 'true' || needs.classify.outputs.react == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -634,7 +626,7 @@ jobs:
   front-build:
     name: CI front build
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -720,10 +712,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
         continue-on-error: true
         run: pnpm --filter front test:runtime-env-startup
-      - name: CI lane not applicable (front)
-        id: front-sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'false'
-        run: echo 'front verification is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -731,10 +719,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-build.checkout","front-build.install_pnpm","front-build.setup_node","front-build.setup_dotnet","front-build.setup_just","front-build.install_workspace","front-build.trusted_postinstall","front-build.prepare_hooks","front-build.materialize_env"],"front":["front-build.front_build","front-build.front_css","front-build.front_font","front-build.front_smoke","front-build.front_react_compiler","front-build.front_runtime_env","front-build.front.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["front-build.checkout","front-build.install_pnpm","front-build.setup_node","front-build.setup_dotnet","front-build.setup_just","front-build.install_workspace","front-build.trusted_postinstall","front-build.prepare_hooks","front-build.materialize_env"],"front":["front-build.front_build","front-build.front_css","front-build.front_font","front-build.front_smoke","front-build.front_react_compiler","front-build.front_runtime_env"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"front-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-build.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-build.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-build.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-build.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-build.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-build.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-build.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-build.front_build":{"outcome":"${{ steps.front_build.outcome }}"},"front-build.front_css":{"outcome":"${{ steps.front_css.outcome }}"},"front-build.front_font":{"outcome":"${{ steps.front_font.outcome }}"},"front-build.front_smoke":{"outcome":"${{ steps.front_smoke.outcome }}"},"front-build.front_react_compiler":{"outcome":"${{ steps.front_react_compiler.outcome }}"},"front-build.front_runtime_env":{"outcome":"${{ steps.front_runtime_env.outcome }}"},"front-build.front.not-applicable":{"outcome":"${{ steps.front-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-build.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-build.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-build.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-build.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-build.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-build.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-build.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-build.front_build":{"outcome":"${{ steps.front_build.outcome }}"},"front-build.front_css":{"outcome":"${{ steps.front_css.outcome }}"},"front-build.front_font":{"outcome":"${{ steps.front_font.outcome }}"},"front-build.front_smoke":{"outcome":"${{ steps.front_smoke.outcome }}"},"front-build.front_react_compiler":{"outcome":"${{ steps.front_react_compiler.outcome }}"},"front-build.front_runtime_env":{"outcome":"${{ steps.front_runtime_env.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -747,7 +735,7 @@ jobs:
   front-guards:
     name: CI front guards
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -805,10 +793,6 @@ jobs:
         env:
           GUARD_TIMEOUT_SECONDS: '600'
         run: node scripts/run-guarded.ts scripts/ci/run-non-vitest-report-all.ts
-      - name: CI lane not applicable (front)
-        id: front-sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'false'
-        run: echo 'front verification is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -816,11 +800,11 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-guards.checkout","front-guards.install_pnpm","front-guards.setup_node","front-guards.setup_dotnet","front-guards.setup_just","front-guards.install_workspace","front-guards.trusted_postinstall","front-guards.prepare_hooks","front-guards.materialize_env"],"front":["front-guards.front","front-guards.front.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["front-guards.checkout","front-guards.install_pnpm","front-guards.setup_node","front-guards.setup_dotnet","front-guards.setup_just","front-guards.install_workspace","front-guards.trusted_postinstall","front-guards.prepare_hooks","front-guards.materialize_env"],"front":["front-guards.front"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
           CI_NESTED_REPORT_PATH: 'apps/front/test-results/non-vitest-report.json'
-          CI_STEP_RESULTS: '{"front-guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-guards.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-guards.front":{"outcome":"${{ steps.front.outcome }}"},"front-guards.front.not-applicable":{"outcome":"${{ steps.front-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-guards.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-guards.front":{"outcome":"${{ steps.front.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -833,7 +817,7 @@ jobs:
   front-quality:
     name: CI front checks
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -922,10 +906,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
         continue-on-error: true
         run: pnpm --filter front test:vitest-shard-coverage
-      - name: CI lane not applicable (front)
-        id: front-sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'false'
-        run: echo 'front verification is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -933,10 +913,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-quality.checkout","front-quality.install_pnpm","front-quality.setup_node","front-quality.setup_dotnet","front-quality.setup_just","front-quality.install_workspace","front-quality.trusted_postinstall","front-quality.prepare_hooks","front-quality.materialize_env"],"front":["front-quality.front_typecheck","front-quality.front_lint","front-quality.front_design","front-quality.front_column","front-quality.front_static","front-quality.front_proofs","front-quality.front_vitest_coverage","front-quality.front.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["front-quality.checkout","front-quality.install_pnpm","front-quality.setup_node","front-quality.setup_dotnet","front-quality.setup_just","front-quality.install_workspace","front-quality.trusted_postinstall","front-quality.prepare_hooks","front-quality.materialize_env"],"front":["front-quality.front_typecheck","front-quality.front_lint","front-quality.front_design","front-quality.front_column","front-quality.front_static","front-quality.front_proofs","front-quality.front_vitest_coverage"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"front-quality.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-quality.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-quality.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-quality.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-quality.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-quality.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-quality.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-quality.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-quality.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-quality.front_typecheck":{"outcome":"${{ steps.front_typecheck.outcome }}"},"front-quality.front_lint":{"outcome":"${{ steps.front_lint.outcome }}"},"front-quality.front_design":{"outcome":"${{ steps.front_design.outcome }}"},"front-quality.front_column":{"outcome":"${{ steps.front_column.outcome }}"},"front-quality.front_static":{"outcome":"${{ steps.front_static.outcome }}"},"front-quality.front_proofs":{"outcome":"${{ steps.front_proofs.outcome }}"},"front-quality.front_vitest_coverage":{"outcome":"${{ steps.front_vitest_coverage.outcome }}"},"front-quality.front.not-applicable":{"outcome":"${{ steps.front-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-quality.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-quality.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-quality.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-quality.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-quality.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-quality.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-quality.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-quality.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-quality.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-quality.front_typecheck":{"outcome":"${{ steps.front_typecheck.outcome }}"},"front-quality.front_lint":{"outcome":"${{ steps.front_lint.outcome }}"},"front-quality.front_design":{"outcome":"${{ steps.front_design.outcome }}"},"front-quality.front_column":{"outcome":"${{ steps.front_column.outcome }}"},"front-quality.front_static":{"outcome":"${{ steps.front_static.outcome }}"},"front-quality.front_proofs":{"outcome":"${{ steps.front_proofs.outcome }}"},"front-quality.front_vitest_coverage":{"outcome":"${{ steps.front_vitest_coverage.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -949,7 +929,7 @@ jobs:
   audit-development:
     name: Audit development dependencies
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -982,10 +962,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'
-        run: echo 'development audit is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -993,9 +969,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"audit":["audit-development.checkout","audit-development.install_pnpm","audit-development.setup_node","audit-development.install_workspace","audit-development.audit","audit-development.fixtures","audit-development.not-applicable"]}'
+          CI_LANE_SPECS: '{"audit":["audit-development.checkout","audit-development.install_pnpm","audit-development.setup_node","audit-development.install_workspace","audit-development.audit","audit-development.fixtures"]}'
           CI_CLASSIFIER_OUTPUTS: '{"audit":"${{ needs.classify.outputs.quality }}"}'
-          CI_STEP_RESULTS: '{"audit-development.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"audit-development.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"audit-development.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"audit-development.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"audit-development.audit":{"outcome":"${{ steps.audit.outcome }}"},"audit-development.fixtures":{"outcome":"${{ steps.fixtures.outcome }}"},"audit-development.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"audit-development.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"audit-development.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"audit-development.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"audit-development.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"audit-development.audit":{"outcome":"${{ steps.audit.outcome }}"},"audit-development.fixtures":{"outcome":"${{ steps.fixtures.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1008,7 +984,7 @@ jobs:
   audit-production:
     name: Audit production dependencies
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1041,10 +1017,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'
-        run: echo 'production audit is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1052,9 +1024,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"audit":["audit-production.checkout","audit-production.install_pnpm","audit-production.setup_node","audit-production.install_workspace","audit-production.audit","audit-production.fixtures","audit-production.not-applicable"]}'
+          CI_LANE_SPECS: '{"audit":["audit-production.checkout","audit-production.install_pnpm","audit-production.setup_node","audit-production.install_workspace","audit-production.audit","audit-production.fixtures"]}'
           CI_CLASSIFIER_OUTPUTS: '{"audit":"${{ needs.classify.outputs.quality }}"}'
-          CI_STEP_RESULTS: '{"audit-production.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"audit-production.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"audit-production.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"audit-production.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"audit-production.audit":{"outcome":"${{ steps.audit.outcome }}"},"audit-production.fixtures":{"outcome":"${{ steps.fixtures.outcome }}"},"audit-production.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"audit-production.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"audit-production.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"audit-production.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"audit-production.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"audit-production.audit":{"outcome":"${{ steps.audit.outcome }}"},"audit-production.fixtures":{"outcome":"${{ steps.fixtures.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1067,7 +1039,7 @@ jobs:
   api:
     name: API contract and suite (${{ matrix.shard }}/4)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -1157,10 +1129,6 @@ jobs:
             apps/api/.artifacts/logs/
           if-no-files-found: ignore
           retention-days: 5
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'false'
-        run: echo 'API lane is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1168,9 +1136,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.install_pnpm","api.setup_node","api.setup_just","api.install_workspace","api.materialize_env","api.restore_tools","api.build_api","api.openapi_drift","api.generate_client","api.client_drift","api.shard_partition","api.suite","api.test_results","api.not-applicable"]}'
+          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.install_pnpm","api.setup_node","api.setup_just","api.install_workspace","api.materialize_env","api.restore_tools","api.build_api","api.openapi_drift","api.generate_client","api.client_drift","api.shard_partition","api.suite","api.test_results"]}'
           CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
-          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"},"api.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1183,7 +1151,7 @@ jobs:
   front-vitest:
     name: front-ci (${{ matrix.shard }}/4)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -1233,10 +1201,6 @@ jobs:
           name: front-ci-vitest-report-${{ matrix.shard }}-of-4
           path: apps/front/test-results
           if-no-files-found: ignore
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'false'
-        run: echo 'front Vitest shard is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1244,9 +1208,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"front":["front-vitest.checkout","front-vitest.install_pnpm","front-vitest.setup_node","front-vitest.install_dependencies","front-vitest.trusted_postinstall","front-vitest.prepare_hooks","front-vitest.vitest","front-vitest.report_upload","front-vitest.not-applicable"]}'
+          CI_LANE_SPECS: '{"front":["front-vitest.checkout","front-vitest.install_pnpm","front-vitest.setup_node","front-vitest.install_dependencies","front-vitest.trusted_postinstall","front-vitest.prepare_hooks","front-vitest.vitest","front-vitest.report_upload"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
-          CI_STEP_RESULTS: '{"front-vitest.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-vitest.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-vitest.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-vitest.install_dependencies":{"outcome":"${{ steps.install_dependencies.outcome }}"},"front-vitest.trusted_postinstall":{"outcome":"${{ steps.trusted-postinstall.outcome }}"},"front-vitest.prepare_hooks":{"outcome":"${{ steps.prepare-hooks.outcome }}"},"front-vitest.vitest":{"outcome":"${{ steps.vitest.outcome }}"},"front-vitest.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"},"front-vitest.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-vitest.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-vitest.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-vitest.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-vitest.install_dependencies":{"outcome":"${{ steps.install_dependencies.outcome }}"},"front-vitest.trusted_postinstall":{"outcome":"${{ steps.trusted-postinstall.outcome }}"},"front-vitest.prepare_hooks":{"outcome":"${{ steps.prepare-hooks.outcome }}"},"front-vitest.vitest":{"outcome":"${{ steps.vitest.outcome }}"},"front-vitest.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1259,7 +1223,7 @@ jobs:
   e2e-build:
     name: Build e2e images
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1433,10 +1397,6 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'false'
-        run: echo 'E2E image build is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1444,9 +1404,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"e2e":["e2e-build.checkout","e2e-build.plan_install_pnpm","e2e-build.plan_setup_node","e2e-build.plan_install_deps","e2e-build.plan","e2e-build.plan_upload","e2e-build.image_tag","e2e-build.image_root","e2e-build.image_fork","e2e-build.setup_buildx","e2e-build.setup_runtime","e2e-build.login","e2e-build.image_reuse","e2e-build.images","e2e-build.trivy_api","e2e-build.trivy_migrate","e2e-build.trivy_front","e2e-build.trivy_report","e2e-build.runtime_guard","e2e-build.upload_images","e2e-build.not-applicable"]}'
+          CI_LANE_SPECS: '{"e2e":["e2e-build.checkout","e2e-build.plan_install_pnpm","e2e-build.plan_setup_node","e2e-build.plan_install_deps","e2e-build.plan","e2e-build.plan_upload","e2e-build.image_tag","e2e-build.image_root","e2e-build.image_fork","e2e-build.setup_buildx","e2e-build.setup_runtime","e2e-build.login","e2e-build.image_reuse","e2e-build.images","e2e-build.trivy_api","e2e-build.trivy_migrate","e2e-build.trivy_front","e2e-build.trivy_report","e2e-build.runtime_guard","e2e-build.upload_images"]}'
           CI_CLASSIFIER_OUTPUTS: '{"e2e":"${{ needs.classify.outputs.e2e }}"}'
-          CI_STEP_RESULTS: '{"e2e-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-build.plan_install_pnpm":{"outcome":"${{ steps.plan-install-pnpm.outcome }}"},"e2e-build.plan_setup_node":{"outcome":"${{ steps.plan-setup-node.outcome }}"},"e2e-build.plan_install_deps":{"outcome":"${{ steps.plan-install-deps.outcome }}"},"e2e-build.plan":{"outcome":"${{ steps.plan.outcome }}"},"e2e-build.plan_upload":{"outcome":"${{ steps.plan-upload.outcome }}"},"e2e-build.image_tag":{"outcome":"${{ steps.image-tag.outcome }}"},"e2e-build.image_root":{"outcome":"${{ steps.image-root.outcome }}"},"e2e-build.image_fork":{"outcome":"${{ steps.image-fork.outcome }}"},"e2e-build.setup_buildx":{"outcome":"${{ steps.setup-buildx.outcome }}"},"e2e-build.setup_runtime":{"outcome":"${{ steps.setup-runtime.outcome }}"},"e2e-build.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-build.image_reuse":{"outcome":"${{ steps.image-reuse.outcome }}"},"e2e-build.images":{"outcome":"${{ steps.images.outcome }}"},"e2e-build.trivy_api":{"outcome":"${{ steps.trivy-api.outcome }}"},"e2e-build.trivy_migrate":{"outcome":"${{ steps.trivy-migrate.outcome }}"},"e2e-build.trivy_front":{"outcome":"${{ steps.trivy-front.outcome }}"},"e2e-build.trivy_report":{"outcome":"${{ steps.trivy-report.outcome }}"},"e2e-build.runtime_guard":{"outcome":"${{ steps.runtime-guard.outcome }}"},"e2e-build.upload_images":{"outcome":"${{ steps.upload-images.outcome }}"},"e2e-build.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"e2e-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-build.plan_install_pnpm":{"outcome":"${{ steps.plan-install-pnpm.outcome }}"},"e2e-build.plan_setup_node":{"outcome":"${{ steps.plan-setup-node.outcome }}"},"e2e-build.plan_install_deps":{"outcome":"${{ steps.plan-install-deps.outcome }}"},"e2e-build.plan":{"outcome":"${{ steps.plan.outcome }}"},"e2e-build.plan_upload":{"outcome":"${{ steps.plan-upload.outcome }}"},"e2e-build.image_tag":{"outcome":"${{ steps.image-tag.outcome }}"},"e2e-build.image_root":{"outcome":"${{ steps.image-root.outcome }}"},"e2e-build.image_fork":{"outcome":"${{ steps.image-fork.outcome }}"},"e2e-build.setup_buildx":{"outcome":"${{ steps.setup-buildx.outcome }}"},"e2e-build.setup_runtime":{"outcome":"${{ steps.setup-runtime.outcome }}"},"e2e-build.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-build.image_reuse":{"outcome":"${{ steps.image-reuse.outcome }}"},"e2e-build.images":{"outcome":"${{ steps.images.outcome }}"},"e2e-build.trivy_api":{"outcome":"${{ steps.trivy-api.outcome }}"},"e2e-build.trivy_migrate":{"outcome":"${{ steps.trivy-migrate.outcome }}"},"e2e-build.trivy_front":{"outcome":"${{ steps.trivy-front.outcome }}"},"e2e-build.trivy_report":{"outcome":"${{ steps.trivy-report.outcome }}"},"e2e-build.runtime_guard":{"outcome":"${{ steps.runtime-guard.outcome }}"},"e2e-build.upload_images":{"outcome":"${{ steps.upload-images.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1459,7 +1419,7 @@ jobs:
   e2e-smoke:
     name: front-e2e-smoke
     needs: [classify, e2e-build]
-    if: always()
+    if: always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1571,10 +1531,6 @@ jobs:
         if: always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
         continue-on-error: true
         run: docker compose -f apps/front/docker-compose.test.yml down -v
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && (needs.classify.outputs.e2e == 'false' || github.event_name != 'pull_request')
-        run: echo 'E2E smoke lane is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1582,9 +1538,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"e2e":["e2e-smoke.checkout","e2e-smoke.install_pnpm","e2e-smoke.setup_node","e2e-smoke.assert_pins","e2e-smoke.install_dependencies","e2e-smoke.login","e2e-smoke.rerun_guard","e2e-smoke.pull_stack","e2e-smoke.download_images","e2e-smoke.load_images","e2e-smoke.cache_playwright","e2e-smoke.up_stack","e2e-smoke.wait_health","e2e-smoke.playwright","e2e-smoke.report_upload","e2e-smoke.teardown","e2e-smoke.not-applicable"]}'
+          CI_LANE_SPECS: '{"e2e":["e2e-smoke.checkout","e2e-smoke.install_pnpm","e2e-smoke.setup_node","e2e-smoke.assert_pins","e2e-smoke.install_dependencies","e2e-smoke.login","e2e-smoke.rerun_guard","e2e-smoke.pull_stack","e2e-smoke.download_images","e2e-smoke.load_images","e2e-smoke.cache_playwright","e2e-smoke.up_stack","e2e-smoke.wait_health","e2e-smoke.playwright","e2e-smoke.report_upload","e2e-smoke.teardown"]}'
           CI_CLASSIFIER_OUTPUTS: '{"e2e":"${{ needs.classify.outputs.e2e == ''true'' && github.event_name == ''pull_request'' }}"}'
-          CI_STEP_RESULTS: '{"e2e-smoke.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-smoke.install_pnpm":{"outcome":"${{ steps.install-pnpm.outcome }}"},"e2e-smoke.setup_node":{"outcome":"${{ steps.setup-node.outcome }}"},"e2e-smoke.assert_pins":{"outcome":"${{ steps.assert-pins.outcome }}"},"e2e-smoke.install_dependencies":{"outcome":"${{ steps.install-dependencies.outcome }}"},"e2e-smoke.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-smoke.rerun_guard":{"outcome":"${{ steps.rerun-guard.outcome }}"},"e2e-smoke.pull_stack":{"outcome":"${{ steps.pull-stack.outcome }}"},"e2e-smoke.download_images":{"outcome":"${{ steps.download-images.outcome }}"},"e2e-smoke.load_images":{"outcome":"${{ steps.load-images.outcome }}"},"e2e-smoke.cache_playwright":{"outcome":"${{ steps.cache-playwright.outcome }}"},"e2e-smoke.up_stack":{"outcome":"${{ steps.up-stack.outcome }}"},"e2e-smoke.wait_health":{"outcome":"${{ steps.wait-health.outcome }}"},"e2e-smoke.playwright":{"outcome":"${{ steps.playwright.outcome }}"},"e2e-smoke.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"},"e2e-smoke.teardown":{"outcome":"${{ steps.teardown.outcome }}"},"e2e-smoke.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"e2e-smoke.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-smoke.install_pnpm":{"outcome":"${{ steps.install-pnpm.outcome }}"},"e2e-smoke.setup_node":{"outcome":"${{ steps.setup-node.outcome }}"},"e2e-smoke.assert_pins":{"outcome":"${{ steps.assert-pins.outcome }}"},"e2e-smoke.install_dependencies":{"outcome":"${{ steps.install-dependencies.outcome }}"},"e2e-smoke.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-smoke.rerun_guard":{"outcome":"${{ steps.rerun-guard.outcome }}"},"e2e-smoke.pull_stack":{"outcome":"${{ steps.pull-stack.outcome }}"},"e2e-smoke.download_images":{"outcome":"${{ steps.download-images.outcome }}"},"e2e-smoke.load_images":{"outcome":"${{ steps.load-images.outcome }}"},"e2e-smoke.cache_playwright":{"outcome":"${{ steps.cache-playwright.outcome }}"},"e2e-smoke.up_stack":{"outcome":"${{ steps.up-stack.outcome }}"},"e2e-smoke.wait_health":{"outcome":"${{ steps.wait-health.outcome }}"},"e2e-smoke.playwright":{"outcome":"${{ steps.playwright.outcome }}"},"e2e-smoke.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"},"e2e-smoke.teardown":{"outcome":"${{ steps.teardown.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1597,7 +1553,7 @@ jobs:
   e2e-test:
     name: front-e2e (${{ matrix.shard }}/6)
     needs: [classify, e2e-build]
-    if: always()
+    if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -1722,10 +1678,6 @@ jobs:
         if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
         continue-on-error: true
         run: docker compose -f apps/front/docker-compose.test.yml down -v
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && (needs.classify.outputs.e2e == 'false' || github.event_name != 'merge_group')
-        run: echo 'E2E shard is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1733,9 +1685,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"e2e":["e2e-test.checkout","e2e-test.install_pnpm","e2e-test.setup_node","e2e-test.assert_pins","e2e-test.install_dependencies","e2e-test.login","e2e-test.rerun_guard","e2e-test.pull_stack","e2e-test.download_images","e2e-test.load_images","e2e-test.cache_playwright","e2e-test.up_stack","e2e-test.wait_health","e2e-test.playwright","e2e-test.report_upload","e2e-test.evidence_upload","e2e-test.teardown","e2e-test.not-applicable"]}'
+          CI_LANE_SPECS: '{"e2e":["e2e-test.checkout","e2e-test.install_pnpm","e2e-test.setup_node","e2e-test.assert_pins","e2e-test.install_dependencies","e2e-test.login","e2e-test.rerun_guard","e2e-test.pull_stack","e2e-test.download_images","e2e-test.load_images","e2e-test.cache_playwright","e2e-test.up_stack","e2e-test.wait_health","e2e-test.playwright","e2e-test.report_upload","e2e-test.evidence_upload","e2e-test.teardown"]}'
           CI_CLASSIFIER_OUTPUTS: '{"e2e":"${{ needs.classify.outputs.e2e == ''true'' && github.event_name == ''merge_group'' }}"}'
-          CI_STEP_RESULTS: '{"e2e-test.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-test.install_pnpm":{"outcome":"${{ steps.install-pnpm.outcome }}"},"e2e-test.setup_node":{"outcome":"${{ steps.setup-node.outcome }}"},"e2e-test.assert_pins":{"outcome":"${{ steps.assert-pins.outcome }}"},"e2e-test.install_dependencies":{"outcome":"${{ steps.install-dependencies.outcome }}"},"e2e-test.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-test.rerun_guard":{"outcome":"${{ steps.rerun-guard.outcome }}"},"e2e-test.pull_stack":{"outcome":"${{ steps.pull-stack.outcome }}"},"e2e-test.download_images":{"outcome":"${{ steps.download-images.outcome }}"},"e2e-test.load_images":{"outcome":"${{ steps.load-images.outcome }}"},"e2e-test.cache_playwright":{"outcome":"${{ steps.cache-playwright.outcome }}"},"e2e-test.up_stack":{"outcome":"${{ steps.up-stack.outcome }}"},"e2e-test.wait_health":{"outcome":"${{ steps.wait-health.outcome }}"},"e2e-test.playwright":{"outcome":"${{ steps.playwright.outcome }}"},"e2e-test.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"},"e2e-test.evidence_upload":{"outcome":"${{ steps.evidence-upload.outcome }}"},"e2e-test.teardown":{"outcome":"${{ steps.teardown.outcome }}"},"e2e-test.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"e2e-test.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-test.install_pnpm":{"outcome":"${{ steps.install-pnpm.outcome }}"},"e2e-test.setup_node":{"outcome":"${{ steps.setup-node.outcome }}"},"e2e-test.assert_pins":{"outcome":"${{ steps.assert-pins.outcome }}"},"e2e-test.install_dependencies":{"outcome":"${{ steps.install-dependencies.outcome }}"},"e2e-test.login":{"outcome":"${{ steps.login.outcome }}"},"e2e-test.rerun_guard":{"outcome":"${{ steps.rerun-guard.outcome }}"},"e2e-test.pull_stack":{"outcome":"${{ steps.pull-stack.outcome }}"},"e2e-test.download_images":{"outcome":"${{ steps.download-images.outcome }}"},"e2e-test.load_images":{"outcome":"${{ steps.load-images.outcome }}"},"e2e-test.cache_playwright":{"outcome":"${{ steps.cache-playwright.outcome }}"},"e2e-test.up_stack":{"outcome":"${{ steps.up-stack.outcome }}"},"e2e-test.wait_health":{"outcome":"${{ steps.wait-health.outcome }}"},"e2e-test.playwright":{"outcome":"${{ steps.playwright.outcome }}"},"e2e-test.report_upload":{"outcome":"${{ steps.report-upload.outcome }}"},"e2e-test.evidence_upload":{"outcome":"${{ steps.evidence-upload.outcome }}"},"e2e-test.teardown":{"outcome":"${{ steps.teardown.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1748,7 +1700,7 @@ jobs:
   e2e-cleanup:
     name: Clean up e2e images
     needs: [classify, e2e-build, e2e-test, e2e-smoke]
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1793,10 +1745,6 @@ jobs:
           FORK_RUN: ${{ needs.e2e-build.outputs.fork }}
           E2E_RETAIN_IMAGES: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: node packages/scripts-ts/src/ci-e2e-cleanup.ts
-      - name: CI lane not applicable
-        id: sentinel
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'false'
-        run: echo 'E2E cleanup is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -1804,9 +1752,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"e2e":["e2e-cleanup.checkout","e2e-cleanup.download_shards","e2e-cleanup.coverage_proof","e2e-cleanup.record_durations","e2e-cleanup.upload_durations","e2e-cleanup.cleanup","e2e-cleanup.not-applicable"]}'
+          CI_LANE_SPECS: '{"e2e":["e2e-cleanup.checkout","e2e-cleanup.download_shards","e2e-cleanup.coverage_proof","e2e-cleanup.record_durations","e2e-cleanup.upload_durations","e2e-cleanup.cleanup"]}'
           CI_CLASSIFIER_OUTPUTS: '{"e2e":"${{ needs.classify.outputs.e2e }}"}'
-          CI_STEP_RESULTS: '{"e2e-cleanup.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-cleanup.download_shards":{"outcome":"${{ steps.download-shards.outcome }}"},"e2e-cleanup.coverage_proof":{"outcome":"${{ steps.coverage-proof.outcome }}"},"e2e-cleanup.record_durations":{"outcome":"${{ steps.record-durations.outcome }}"},"e2e-cleanup.upload_durations":{"outcome":"${{ steps.upload-durations.outcome }}"},"e2e-cleanup.cleanup":{"outcome":"${{ steps.cleanup.outcome }}"},"e2e-cleanup.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"e2e-cleanup.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"e2e-cleanup.download_shards":{"outcome":"${{ steps.download-shards.outcome }}"},"e2e-cleanup.coverage_proof":{"outcome":"${{ steps.coverage-proof.outcome }}"},"e2e-cleanup.record_durations":{"outcome":"${{ steps.record-durations.outcome }}"},"e2e-cleanup.upload_durations":{"outcome":"${{ steps.upload-durations.outcome }}"},"e2e-cleanup.cleanup":{"outcome":"${{ steps.cleanup.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()

@@ -8,6 +8,8 @@ import { parse } from 'yaml';
 import {
 	EXPECTED_UPSTREAM_JOB_KEYS,
 	aggregateCiGate,
+	expectedJobIfExpression,
+	expectedUpstreamJobKeys,
 	validateCiLaneResult,
 } from './check-ci-gate-aggregation.ts';
 import { createCiLaneResult } from './ci-lane-result.ts';
@@ -51,6 +53,125 @@ test('requires the exact 27 upstream artifact keys', () => {
 		'e2e-test/6',
 		'e2e-cleanup',
 	]);
+});
+
+const laneOutputs = (overrides: Partial<Record<string, string>> = {}) => ({
+	quality: 'false',
+	front: 'false',
+	api: 'false',
+	e2e: 'false',
+	docs: 'false',
+	react: 'false',
+	...overrides,
+});
+
+test('a C#-only pull_request expects no front or off-event e2e artifact', () => {
+	const keys = expectedUpstreamJobKeys(
+		laneOutputs({ quality: 'true', api: 'true', e2e: 'true' }),
+		'pull_request',
+	);
+
+	assert.equal(keys.length, 14);
+	for (const skipped of [
+		'front-build',
+		'front-guards',
+		'front-quality',
+		'front-vitest/1',
+		'front-vitest/4',
+		'e2e-test/1',
+		'e2e-test/6',
+	]) {
+		assert.ok(!keys.includes(skipped), `${skipped} must not be expected`);
+	}
+	assert.ok(keys.includes('e2e-smoke'));
+	assert.ok(keys.includes('docs-react'));
+});
+
+test('a docs-only run keeps the always-applicable guards job and docs-react', () => {
+	const keys = expectedUpstreamJobKeys(
+		laneOutputs({ docs: 'true' }),
+		'pull_request',
+	);
+
+	assert.deepEqual(keys, ['classify', 'guards', 'docs-react']);
+});
+
+test('a job owning an always-applicable lane is never skipped or dropped', () => {
+	// `guards` owns the tracked-file guards, api-path coverage and the quality
+	// ratchet, none of which is classifier-gated: skipping the job would drop
+	// those checks. It must stay unconditional and always be expected, whatever
+	// the classifier says.
+	assert.equal(expectedJobIfExpression('guards'), 'always()');
+	for (const eventName of ['pull_request', 'merge_group', 'push']) {
+		assert.ok(
+			expectedUpstreamJobKeys(laneOutputs(), eventName).includes('guards'),
+			`guards must be expected on ${eventName} even when every lane is false`,
+		);
+	}
+});
+
+test('expected keys and parent modes fail closed on unknown inputs', () => {
+	assert.equal(
+		expectedUpstreamJobKeys(laneOutputs({ quality: 'maybe' }), 'pull_request')
+			.length,
+		EXPECTED_UPSTREAM_JOB_KEYS.length,
+	);
+	assert.equal(
+		expectedUpstreamJobKeys(laneOutputs(), 'workflow_dispatch').length,
+		EXPECTED_UPSTREAM_JOB_KEYS.length,
+	);
+});
+
+test('job-level if binds the classifier lane and the owning event', () => {
+	assert.equal(
+		expectedJobIfExpression('front-vitest'),
+		"always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'",
+	);
+	assert.equal(
+		expectedJobIfExpression('e2e-test'),
+		"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+	);
+	assert.equal(
+		expectedJobIfExpression('docs-react'),
+		"always() && needs.classify.result == 'success' && (needs.classify.outputs.quality == 'true' || needs.classify.outputs.docs == 'true' || needs.classify.outputs.react == 'true')",
+	);
+});
+
+test('a relevant parent skipped is rejected, an inapplicable parent skipped is accepted', () => {
+	const base = {
+		run_id: 42,
+		run_attempt: 1,
+		event_sha: 'event-sha',
+		event_name: 'pull_request',
+		workflow_path: '.github/workflows/ci.yml',
+		workflow_ref:
+			'PublyApp/publyapp/.github/workflows/ci.yml@refs/pull/42/merge',
+		classifier: {
+			result: 'success',
+			outputs: laneOutputs({ quality: 'true', api: 'true', e2e: 'true' }),
+		},
+		records: [],
+	};
+
+	const relevantSkipped = aggregateCiGate({
+		...base,
+		central_results: { api: 'skipped' },
+	});
+	assert.ok(
+		relevantSkipped.failures.includes(
+			'central parent api must be success (found skipped)',
+		),
+	);
+
+	const inapplicableSkipped = aggregateCiGate({
+		...base,
+		central_results: { 'e2e-test': 'skipped' },
+	});
+	assert.ok(
+		!inapplicableSkipped.failures.some((failure) =>
+			failure.includes('central parent e2e-test'),
+		),
+	);
 });
 
 test('fails closed when a result artifact is missing or has incomplete step evidence', () => {
