@@ -1,8 +1,8 @@
 using System.Net;
-using System.Text;
 
 using FluentAssertions;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 
@@ -21,7 +21,7 @@ public sealed class CursorWalkAssertionsSpec {
 		var queries = new List<string?>();
 		var tokens = new List<string?>();
 		using var http = new HttpClient(
-			new StubHandler(request => {
+			new StubHttpMessageHandler(request => {
 				queries.Add(request.RequestUri?.Query);
 				tokens.Add(
 					request.Headers.TryGetValues(
@@ -31,7 +31,7 @@ public sealed class CursorWalkAssertionsSpec {
 						? values.SingleOrDefault()
 						: null
 				);
-				return CursorWalkAssertionsSpec._Page(pages.Dequeue());
+				return JsonHttpResponse.Create(200, pages.Dequeue());
 			})
 		) {
 			BaseAddress = new Uri("http://localhost"),
@@ -62,9 +62,9 @@ public sealed class CursorWalkAssertionsSpec {
 		]);
 		var cursors = new List<string?>();
 		using var http = new HttpClient(
-			new StubHandler(request => {
+			new StubHttpMessageHandler(request => {
 				cursors.Add(request.Headers.GetValues("X-Cursor").Single());
-				return CursorWalkAssertionsSpec._Page(pages.Dequeue());
+				return JsonHttpResponse.Create(200, pages.Dequeue());
 			})
 		) {
 			BaseAddress = new Uri("http://localhost"),
@@ -90,8 +90,13 @@ public sealed class CursorWalkAssertionsSpec {
 
 	[Fact]
 	public async Task ItShouldFailWhenAPageIsNotOk() {
+		// A valid page body on a 500 keeps JSON deserialization happy, so only the
+		// status-code guard can fail the walk.
 		using var http = new HttpClient(
-			new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))
+			new StubHttpMessageHandler(_ => JsonHttpResponse.Create(
+				(int)HttpStatusCode.InternalServerError,
+				"""{"data":["a"],"nextCursor":null}"""
+			))
 		) {
 			BaseAddress = new Uri("http://localhost"),
 		};
@@ -104,7 +109,57 @@ public sealed class CursorWalkAssertionsSpec {
 			page => page.NextCursor
 		);
 
-		await act.Should().ThrowAsync<Exception>();
+		await act.Should().ThrowAsync<Exception>().WithMessage("*OK*");
+	}
+
+	[Fact]
+	public async Task ItShouldFailWhenAPageHasNoBody() {
+		using var http = new HttpClient(
+			new StubHttpMessageHandler(_ => JsonHttpResponse.Create(200, "null"))
+		) {
+			BaseAddress = new Uri("http://localhost"),
+		};
+
+		Func<Task> act = () => CursorWalkAssertions.WalkAllPagesAsync<Page, string>(
+			http,
+			"session-token",
+			_ => "items",
+			page => page.Data,
+			page => page.NextCursor
+		);
+
+		await act.Should().ThrowAsync<Xunit.Sdk.NotNullException>();
+	}
+
+	[Fact]
+	public async Task ItShouldFailAtThePageCapWhenTheCursorNeverEnds() {
+		var calls = 0;
+		using var http = new HttpClient(
+			new StubHttpMessageHandler(_ => {
+				calls++;
+				if (calls > 150) {
+					// Fail instead of hanging if the cap assertion disappears.
+					throw new InvalidOperationException("the walk did not stop at the page cap");
+				}
+				return JsonHttpResponse.Create(
+					200,
+					"""{"data":[],"nextCursor":"same-cursor"}"""
+				);
+			})
+		) {
+			BaseAddress = new Uri("http://localhost"),
+		};
+
+		Func<Task> act = () => CursorWalkAssertions.WalkAllPagesAsync<Page, string>(
+			http,
+			"session-token",
+			_ => "items",
+			page => page.Data,
+			page => page.NextCursor
+		);
+
+		await act.Should().ThrowAsync<Exception>()
+			.WithMessage("*less than or equal to 100*");
 	}
 
 	[Theory]
@@ -139,7 +194,9 @@ public sealed class CursorWalkAssertionsSpec {
 
 	[Fact]
 	public void ItShouldFailWhenARowIsVisitedTwice() {
-		string[] visited = ["a", "a"];
+		// The extra duplicates are not seeded, so only the uniqueness guard can fail;
+		// the missing-row and order assertions still see ["a"].
+		string[] visited = ["x", "x", "a"];
 		string[] seeded = ["a"];
 		string[] expected = ["a"];
 		Action act = () => CursorWalkAssertions.ShouldVisitEachOnceInOrder(
@@ -183,31 +240,5 @@ public sealed class CursorWalkAssertionsSpec {
 		public List<string> Data { get; set; } = [];
 
 		public string? NextCursor { get; set; }
-	}
-
-	private sealed class StubHandler : HttpMessageHandler {
-		private readonly Func<HttpRequestMessage, HttpResponseMessage> _Respond;
-
-		public StubHandler(
-			Func<HttpRequestMessage, HttpResponseMessage> respond
-		) {
-			this._Respond = respond;
-		}
-
-		protected override Task<HttpResponseMessage> SendAsync(
-			HttpRequestMessage request, CancellationToken cancellationToken
-		) {
-			return Task.FromResult(this._Respond(request));
-		}
-	}
-
-	private static HttpResponseMessage _Page(string body) {
-		return new HttpResponseMessage(HttpStatusCode.OK) {
-			Content = new StringContent(
-				body,
-				Encoding.UTF8,
-				"application/json"
-			),
-		};
 	}
 }

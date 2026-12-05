@@ -6,6 +6,7 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Providers;
@@ -62,14 +63,8 @@ public sealed class MastodonSocialAdapterSpec {
 		return new MastodonSocialAdapter(factory, TimeSpan.Zero, 3);
 	}
 
-	private static HttpResponseMessage _Json(int status, string json) {
-		return new HttpResponseMessage((HttpStatusCode)status) {
-			Content = new StringContent(json, Encoding.UTF8, "application/json"),
-		};
-	}
-
 	private static HttpResponseMessage _Status(string id) {
-		return MastodonSocialAdapterSpec._Json(
+		return JsonHttpResponse.Create(
 			200, $$"""{"id":"{{id}}","url":"https://social.example/@me/{{id}}"}"""
 		);
 	}
@@ -119,7 +114,7 @@ public sealed class MastodonSocialAdapterSpec {
 		var handler = new RecordingHandler(request => {
 			if (request.RequestUri?.AbsolutePath == "/api/v2/media") {
 				uploads += 1;
-				return MastodonSocialAdapterSpec._Json(200, $$"""{"id":"m{{uploads}}","url":"https://cdn/m{{uploads}}.png"}""");
+				return JsonHttpResponse.Create(200, $$"""{"id":"m{{uploads}}","url":"https://cdn/m{{uploads}}.png"}""");
 			}
 
 			return MastodonSocialAdapterSpec._Status("111");
@@ -152,14 +147,14 @@ public sealed class MastodonSocialAdapterSpec {
 		var polls = 0;
 		var handler = new RecordingHandler(request => {
 			if (request.RequestUri?.AbsolutePath == "/api/v2/media") {
-				return MastodonSocialAdapterSpec._Json(202, """{"id":"m1","url":null}""");
+				return JsonHttpResponse.Create(202, """{"id":"m1","url":null}""");
 			}
 
 			if (request.RequestUri?.AbsolutePath == "/api/v1/media/m1") {
 				polls += 1;
 				return polls < 3
-					? MastodonSocialAdapterSpec._Json(206, """{"id":"m1","url":null}""")
-					: MastodonSocialAdapterSpec._Json(200, """{"id":"m1","url":"https://cdn/m1.png"}""");
+					? JsonHttpResponse.Create(206, """{"id":"m1","url":null}""")
+					: JsonHttpResponse.Create(200, """{"id":"m1","url":"https://cdn/m1.png"}""");
 			}
 
 			return MastodonSocialAdapterSpec._Status("111");
@@ -175,8 +170,8 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldTreatAMediaUploadThatNeverFinishesAsTransient() {
 		var handler = new RecordingHandler(request => request.RequestUri?.AbsolutePath == "/api/v2/media"
-			? MastodonSocialAdapterSpec._Json(202, """{"id":"m1","url":null}""")
-			: MastodonSocialAdapterSpec._Json(206, """{"id":"m1","url":null}"""));
+			? JsonHttpResponse.Create(202, """{"id":"m1","url":null}""")
+			: JsonHttpResponse.Create(206, """{"id":"m1","url":null}"""));
 		var request = MastodonSocialAdapterSpec._Request() with { Media = [MastodonSocialAdapterSpec._Media("a")] };
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler).PublishAsync(request, CancellationToken.None);
@@ -255,7 +250,7 @@ public sealed class MastodonSocialAdapterSpec {
 		var handler = new RecordingHandler(_ => {
 			attempt += 1;
 			return attempt == 1
-				? MastodonSocialAdapterSpec._Json(502, """{"error":"bad gateway"}""")
+				? JsonHttpResponse.Create(502, """{"error":"bad gateway"}""")
 				: MastodonSocialAdapterSpec._Status("111");
 		});
 		var provider = MastodonSocialAdapterSpec._Provider(handler);
@@ -273,7 +268,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[InlineData(401)]
 	[InlineData(403)]
 	public async Task ItShouldMapAuthRefusalsToAnAccountFailureWithoutTheToken(int status) {
-		var handler = new RecordingHandler(_ => MastodonSocialAdapterSpec._Json(status, """{"error":"The access token is invalid"}"""));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(status, """{"error":"The access token is invalid"}"""));
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler)
 			.PublishAsync(MastodonSocialAdapterSpec._Request(), CancellationToken.None);
@@ -295,7 +290,7 @@ public sealed class MastodonSocialAdapterSpec {
 	public async Task ItShouldScrubTheCredentialFromAnErrorBodyOnEveryFailureClass(int status, string template) {
 		var body = template.Replace("{token}", MastodonSocialAdapterSpec._Token, StringComparison.Ordinal);
 		var json = JsonSerializer.Serialize(new { error = body });
-		var handler = new RecordingHandler(_ => MastodonSocialAdapterSpec._Json(status, json));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(status, json));
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler)
 			.PublishAsync(MastodonSocialAdapterSpec._Request(), CancellationToken.None);
@@ -351,7 +346,7 @@ public sealed class MastodonSocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldMapAnUnprocessableStatusToAContentFailureWithTheInstancesReason() {
-		var handler = new RecordingHandler(_ => MastodonSocialAdapterSpec._Json(422, """{"error":"Validation failed: Text character limit of 500 exceeded"}"""));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(422, """{"error":"Validation failed: Text character limit of 500 exceeded"}"""));
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler)
 			.PublishAsync(MastodonSocialAdapterSpec._Request(), CancellationToken.None);
@@ -362,7 +357,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldMapRateLimitingToTransientHonoringRetryAfter() {
 		var handler = new RecordingHandler(_ => {
-			var response = MastodonSocialAdapterSpec._Json(429, """{"error":"Too many requests"}""");
+			var response = JsonHttpResponse.Create(429, """{"error":"Too many requests"}""");
 			response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(45));
 			return response;
 		});
@@ -377,7 +372,7 @@ public sealed class MastodonSocialAdapterSpec {
 	public async Task ItShouldReadTheMastodonRateLimitResetWhenThereIsNoRetryAfter() {
 		var reset = DateTimeOffset.UtcNow.AddMinutes(10).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
 		var handler = new RecordingHandler(_ => {
-			var response = MastodonSocialAdapterSpec._Json(429, """{"error":"Throttled"}""");
+			var response = JsonHttpResponse.Create(429, """{"error":"Throttled"}""");
 			response.Headers.Add("X-RateLimit-Reset", reset);
 			return response;
 		});
@@ -392,7 +387,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldCapAFarAwayRateLimitReset() {
 		var handler = new RecordingHandler(_ => {
-			var response = MastodonSocialAdapterSpec._Json(429, "{}");
+			var response = JsonHttpResponse.Create(429, "{}");
 			response.Headers.Add("X-RateLimit-Reset", DateTimeOffset.UtcNow.AddDays(2).ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 			return response;
 		});
@@ -428,7 +423,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldIgnoreTheRateLimitResetOnA5xx() {
 		var handler = new RecordingHandler(_ => {
-			var response = MastodonSocialAdapterSpec._Json(503, "{}");
+			var response = JsonHttpResponse.Create(503, "{}");
 			response.Headers.Add("X-RateLimit-Reset", DateTimeOffset.UtcNow.AddMinutes(10).ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 			return response;
 		});
@@ -443,7 +438,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldStillHonourRetryAfterOnA5xx() {
 		var handler = new RecordingHandler(_ => {
-			var response = MastodonSocialAdapterSpec._Json(503, "{}");
+			var response = JsonHttpResponse.Create(503, "{}");
 			response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30));
 			return response;
 		});
@@ -461,7 +456,7 @@ public sealed class MastodonSocialAdapterSpec {
 			order.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
 			return MastodonSocialAdapterSpec._IsStatus(request)
 				? MastodonSocialAdapterSpec._Status("1")
-				: MastodonSocialAdapterSpec._Json(200, """{"id":"m1","url":"https://x/m1"}""");
+				: JsonHttpResponse.Create(200, """{"id":"m1","url":"https://x/m1"}""");
 		});
 		var request = MastodonSocialAdapterSpec._Request() with {
 			Media = [MastodonSocialAdapterSpec._Media(null)],
@@ -525,7 +520,7 @@ public sealed class MastodonSocialAdapterSpec {
 	}
 
 	private static HttpResponseMessage _StatusWithContent(string id, string html) {
-		return MastodonSocialAdapterSpec._Json(
+		return JsonHttpResponse.Create(
 			200, JsonSerializer.Serialize(new { id, url = $"https://social.example/@me/{id}", content = html })
 		);
 	}
@@ -582,8 +577,8 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldRefuseADedupedStatusWhoseImageCountDiffersFromTheSegment() {
 		var handler = new RecordingHandler(httpRequest => httpRequest.RequestUri?.AbsolutePath == "/api/v2/media"
-			? MastodonSocialAdapterSpec._Json(200, """{"id":"m1","url":"https://social.example/m1"}""")
-			: MastodonSocialAdapterSpec._Json(
+			? JsonHttpResponse.Create(200, """{"id":"m1","url":"https://social.example/m1"}""")
+			: JsonHttpResponse.Create(
 				200,
 				"""{"id":"111","url":"https://social.example/@me/111","content":"<p>hello fediverse</p>","media_attachments":[]}"""
 			));
@@ -655,7 +650,7 @@ public sealed class MastodonSocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldPublishAPixelfedPhotoThroughTheV1MediaEndpointWithAltAndNoEmptyCaption() {
 		var handler = new RecordingHandler(request => request.RequestUri?.AbsolutePath == "/api/v1/media"
-			? MastodonSocialAdapterSpec._Json(200, """{"id":"m1","url":"https://cdn/m1.png"}""")
+			? JsonHttpResponse.Create(200, """{"id":"m1","url":"https://cdn/m1.png"}""")
 			: MastodonSocialAdapterSpec._Status("111"));
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler)
@@ -671,7 +666,7 @@ public sealed class MastodonSocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldNameTheNetworkInAPixelfedAuthFailure() {
-		var handler = new RecordingHandler(_ => MastodonSocialAdapterSpec._Json(401, """{"error":"invalid token"}"""));
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(401, """{"error":"invalid token"}"""));
 
 		var result = await MastodonSocialAdapterSpec._Provider(handler)
 			.PublishAsync(MastodonSocialAdapterSpec._PixelfedRequest(), CancellationToken.None);

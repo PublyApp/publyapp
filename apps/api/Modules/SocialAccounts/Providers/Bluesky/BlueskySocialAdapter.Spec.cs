@@ -6,6 +6,7 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
@@ -66,16 +67,10 @@ public sealed class BlueskySocialAdapterSpec {
 	}
 
 	private static HttpResponseMessage _SuccessResponse(string uri) {
-		return BlueskySocialAdapterSpec._JsonResponse(
+		return JsonHttpResponse.Create(
 			200,
 			$$"""{"uri":"{{uri}}","cid":"bafy-ci"}"""
 		);
-	}
-
-	private static HttpResponseMessage _JsonResponse(int status, string json) {
-		return new HttpResponseMessage((System.Net.HttpStatusCode)status) {
-			Content = new StringContent(json, Encoding.UTF8, "application/json"),
-		};
 	}
 
 	[Fact]
@@ -145,7 +140,7 @@ public sealed class BlueskySocialAdapterSpec {
 		var session = BlueskySocialAdapterSpec._NewSession(accessJwt: "jwt-super-secret-value");
 		var (result, handler) = await BlueskySocialAdapterSpec._PublishOnceAsync(
 			session,
-			(_) => BlueskySocialAdapterSpec._JsonResponse(
+			(_) => JsonHttpResponse.Create(
 				401,
 				"""{"error":"AuthenticationRequired","message":"invalid credentials"}"""
 			)
@@ -162,7 +157,7 @@ public sealed class BlueskySocialAdapterSpec {
 	public async Task ItShouldClassifyATooLongBodyAsContentFailure() {
 		var (result, _) = await BlueskySocialAdapterSpec._PublishOnceAsync(
 			BlueskySocialAdapterSpec._NewSession(),
-			(_) => BlueskySocialAdapterSpec._JsonResponse(
+			(_) => JsonHttpResponse.Create(
 				400,
 				"""{"error":"InvalidRequest","message":"text is too long (grapheme limit 300)"}"""
 			)
@@ -175,7 +170,7 @@ public sealed class BlueskySocialAdapterSpec {
 	public async Task ItShouldClassifyServerAndTransportErrorsOnTheWriteAsAmbiguous() {
 		var (serverResult, _) = await BlueskySocialAdapterSpec._PublishOnceAsync(
 			BlueskySocialAdapterSpec._NewSession(),
-			(_) => BlueskySocialAdapterSpec._JsonResponse(503, """{"error":"TemporarilyUnavailable"}""")
+			(_) => JsonHttpResponse.Create(503, """{"error":"TemporarilyUnavailable"}""")
 		);
 		serverResult.Should().BeOfType<PublishResult.Ambiguous>("a 5xx write may have been applied");
 
@@ -235,7 +230,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldReconcileAsFoundWhenGetRecordFindsTheDeterministicRecordAndNeverWrite() {
-		var handler = new RecordingHandler(_ => BlueskySocialAdapterSpec._JsonResponse(
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(
 			200, """{"uri":"at://did:plc:x/app.bsky.feed.post/pub-k","cid":"cid-9"}"""
 		), absentLookups: false);
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
@@ -251,7 +246,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldUseTheSegmentRkeyAndReportAbsentWhenReconcilingAThreadReply() {
-		var handler = new RecordingHandler(_ => BlueskySocialAdapterSpec._JsonResponse(
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(
 			400, """{"error":"RecordNotFound","message":"Could not locate record"}"""
 		), absentLookups: false);
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
@@ -267,7 +262,7 @@ public sealed class BlueskySocialAdapterSpec {
 	[InlineData(503)]
 	[InlineData(500)]
 	public async Task ItShouldReconcileAsUnavailableWhenTheLookupItselfFails(int status) {
-		var handler = new RecordingHandler(_ => BlueskySocialAdapterSpec._JsonResponse(
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(
 			status, """{"error":"InternalServerError"}"""
 		), absentLookups: false);
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
@@ -293,7 +288,7 @@ public sealed class BlueskySocialAdapterSpec {
 	public async Task ItShouldClassifyCreateRecord429AsTransient() {
 		var (result, _) = await BlueskySocialAdapterSpec._PublishOnceAsync(
 			BlueskySocialAdapterSpec._NewSession(),
-			(_) => BlueskySocialAdapterSpec._JsonResponse(429, """{"error":"RateLimitExceeded"}""")
+			(_) => JsonHttpResponse.Create(429, """{"error":"RateLimitExceeded"}""")
 		);
 
 		result.Should().BeOfType<PublishResult.TransientFailure>();
@@ -388,11 +383,11 @@ public sealed class BlueskySocialAdapterSpec {
 	}
 
 	private static HttpResponseMessage _RecordNotFound() {
-		return BlueskySocialAdapterSpec._JsonResponse(400, """{"error":"RecordNotFound"}""");
+		return JsonHttpResponse.Create(400, """{"error":"RecordNotFound"}""");
 	}
 
 	private static HttpResponseMessage _BlobResponse(int number, string mime = "image/png") {
-		return BlueskySocialAdapterSpec._JsonResponse(
+		return JsonHttpResponse.Create(
 			200,
 			$$$"""{"blob":{"$type":"blob","ref":{"$link":"bafkrei-{{{number}}}"},"mimeType":"{{{mime}}}","size":{{{number}}}00}}"""
 		);
@@ -543,7 +538,7 @@ public sealed class BlueskySocialAdapterSpec {
 	public async Task ItShouldClassifyABlobUpload401Or403AsAccountFailure(int status) {
 		var (result, handler) = await BlueskySocialAdapterSpec._PublishImagesAsync(
 			[BlueskySocialAdapterSpec._Media(TestImages.Png(10, 10), "image/png", null, 10, 10)],
-			(request, number) => BlueskySocialAdapterSpec._JsonResponse(
+			(request, number) => JsonHttpResponse.Create(
 				status, """{"error":"AuthenticationRequired","message":"bad token"}"""
 			)
 		);
@@ -563,7 +558,7 @@ public sealed class BlueskySocialAdapterSpec {
 			],
 			(request, number) => number == 1
 				? BlueskySocialAdapterSpec._BlobResponse(number)
-				: BlueskySocialAdapterSpec._JsonResponse(
+				: JsonHttpResponse.Create(
 					status, """{"error":"BlobTooLarge","message":"blob too large"}"""
 				)
 		);
@@ -576,7 +571,7 @@ public sealed class BlueskySocialAdapterSpec {
 	public async Task ItShouldClassifyABlobUpload503AsTransient() {
 		var (result, _) = await BlueskySocialAdapterSpec._PublishImagesAsync(
 			[BlueskySocialAdapterSpec._Media(TestImages.Png(10, 10), "image/png", null, 10, 10)],
-			(request, number) => BlueskySocialAdapterSpec._JsonResponse(
+			(request, number) => JsonHttpResponse.Create(
 				503, """{"error":"TemporarilyUnavailable"}"""
 			)
 		);
@@ -591,7 +586,7 @@ public sealed class BlueskySocialAdapterSpec {
 		var handler = new RecordingHandler(request => {
 			if (BlueskySocialAdapterSpec._IsUpload(request)) {
 				return attempt == 1
-					? BlueskySocialAdapterSpec._JsonResponse(503, """{"error":"TemporarilyUnavailable"}""")
+					? JsonHttpResponse.Create(503, """{"error":"TemporarilyUnavailable"}""")
 					: BlueskySocialAdapterSpec._BlobResponse(attempt);
 			}
 
@@ -626,7 +621,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 			if (BlueskySocialAdapterSpec._IsUpload(request)) {
 				uploads += 1;
-				return BlueskySocialAdapterSpec._JsonResponse(401, """{"error":"ExpiredToken"}""");
+				return JsonHttpResponse.Create(401, """{"error":"ExpiredToken"}""");
 			}
 
 			creates += 1;
@@ -661,7 +656,7 @@ public sealed class BlueskySocialAdapterSpec {
 			}
 
 			writes += 1;
-			return BlueskySocialAdapterSpec._JsonResponse(401, """{"error":"ExpiredToken"}""");
+			return JsonHttpResponse.Create(401, """{"error":"ExpiredToken"}""");
 		}, absentLookups: false);
 		var provider = BlueskySocialAdapterSpec._ProviderFor(handler);
 
@@ -682,14 +677,14 @@ public sealed class BlueskySocialAdapterSpec {
 		var key = BlueskySocialAdapterSpec._IdempotencyKey;
 		var handler = new RecordingHandler(request => {
 			if (BlueskySocialAdapterSpec._IsGetRecord(request)) {
-				return BlueskySocialAdapterSpec._JsonResponse(
+				return JsonHttpResponse.Create(
 					200,
 					$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/pub-{{key}}","cid":"cid-root"}"""
 				);
 			}
 
 			created += 1;
-			return BlueskySocialAdapterSpec._JsonResponse(
+			return JsonHttpResponse.Create(
 				200, $$"""{"uri":"at://did:plc:x/app.bsky.feed.post/s{{created}}","cid":"cid-{{created}}"}"""
 			);
 		}, absentLookups: false);
@@ -706,7 +701,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldNotContinueAThreadFromALiveRootWithoutACid() {
-		var handler = new RecordingHandler(request => BlueskySocialAdapterSpec._JsonResponse(
+		var handler = new RecordingHandler(request => JsonHttpResponse.Create(
 			200, """{"uri":"at://did:plc:x/app.bsky.feed.post/r0"}"""
 		), absentLookups: false);
 		var provider = BlueskySocialAdapterSpec._ProviderFor(handler);
@@ -735,10 +730,10 @@ public sealed class BlueskySocialAdapterSpec {
 		bool withImages
 	) {
 		var handler = new RecordingHandler(request => failure switch {
-			LookupFailure.ServerError => BlueskySocialAdapterSpec._JsonResponse(
+			LookupFailure.ServerError => JsonHttpResponse.Create(
 				500, """{"error":"InternalServerError"}"""
 			),
-			LookupFailure.Unauthorized => BlueskySocialAdapterSpec._JsonResponse(
+			LookupFailure.Unauthorized => JsonHttpResponse.Create(
 				401, """{"error":"AuthRequired"}"""
 			),
 			LookupFailure.Timeout => throw new TaskCanceledException("timed out"),
@@ -794,7 +789,7 @@ public sealed class BlueskySocialAdapterSpec {
 			created += 1;
 			var rkey = $"pub-{BlueskySocialAdapterSpec._IdempotencyKey}"
 				+ (created == 1 ? string.Empty : $"-s{created - 1}");
-			return BlueskySocialAdapterSpec._JsonResponse(
+			return JsonHttpResponse.Create(
 				200,
 				$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/{{rkey}}","cid":"cid-{{created}}"}"""
 			);
@@ -856,13 +851,13 @@ public sealed class BlueskySocialAdapterSpec {
 		var failThird = true;
 		var handler = new RecordingHandler(request => {
 			if (created == 2 && failThird) {
-				return BlueskySocialAdapterSpec._JsonResponse(
+				return JsonHttpResponse.Create(
 					400, """{"error":"InvalidRequest","message":"bad record"}"""
 				);
 			}
 
 			created += 1;
-			return BlueskySocialAdapterSpec._JsonResponse(
+			return JsonHttpResponse.Create(
 				200,
 				$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/r{{created}}","cid":"cid-{{created}}"}"""
 			);
@@ -948,12 +943,12 @@ public sealed class BlueskySocialAdapterSpec {
 		// read-back finds a record without a content id.
 		var lookups = 0;
 		var handler = new RecordingHandler(request => request.Method == HttpMethod.Post
-			? BlueskySocialAdapterSpec._JsonResponse(
+			? JsonHttpResponse.Create(
 				400, """{"error":"InvalidRequest","message":"record_already_exists"}"""
 			)
 			: ++lookups == 1
 				? BlueskySocialAdapterSpec._RecordNotFound()
-				: BlueskySocialAdapterSpec._JsonResponse(
+				: JsonHttpResponse.Create(
 					200, """{"uri":"at://did:plc:x/app.bsky.feed.post/r0"}"""
 				), absentLookups: false);
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
@@ -981,7 +976,7 @@ public sealed class BlueskySocialAdapterSpec {
 			}
 
 			created += 1;
-			return BlueskySocialAdapterSpec._JsonResponse(
+			return JsonHttpResponse.Create(
 				200,
 				$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/r{{created}}","cid":"cid-{{created}}"}"""
 			);
@@ -1010,8 +1005,8 @@ public sealed class BlueskySocialAdapterSpec {
 	[Fact]
 	public async Task ItShouldNameTheSegmentWhenAFollowUpImageIsRefused() {
 		var handler = new RecordingHandler(request => BlueskySocialAdapterSpec._IsUpload(request)
-			? BlueskySocialAdapterSpec._JsonResponse(400, """{"error":"InvalidRequest","message":"bad blob"}""")
-			: BlueskySocialAdapterSpec._JsonResponse(200, """{"uri":"at://did:plc:x/app.bsky.feed.post/r","cid":"c"}"""));
+			? JsonHttpResponse.Create(400, """{"error":"InvalidRequest","message":"bad blob"}""")
+			: JsonHttpResponse.Create(200, """{"uri":"at://did:plc:x/app.bsky.feed.post/r","cid":"c"}"""));
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
 		var request = BlueskySocialAdapterSpec._ThreadRequest(["two"]) with {
 			FollowUpMedia = [[BlueskySocialAdapterSpec._Media(TestImages.Png(40, 30), "image/png", null, 40, 30)]],
@@ -1025,10 +1020,10 @@ public sealed class BlueskySocialAdapterSpec {
 
 	private static RecordingHandler _AlreadyExistsHandler(string storedText) {
 		return new RecordingHandler(request => request.Method == HttpMethod.Post
-			? BlueskySocialAdapterSpec._JsonResponse(
+			? JsonHttpResponse.Create(
 				400, """{"error":"InvalidRequest","message":"record_already_exists"}"""
 			)
-			: BlueskySocialAdapterSpec._JsonResponse(
+			: JsonHttpResponse.Create(
 				200,
 				"""{"uri":"at://did:plc:x/app.bsky.feed.post/r0","cid":"cid-old","value":{"text":"""
 				+ JsonSerializer.Serialize(storedText) + "}}"
@@ -1086,7 +1081,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 	[Fact]
 	public async Task ItShouldAskForReviewWhenTheReconciledRecordHoldsOtherTextThanTheOneNowPublished() {
-		var handler = new RecordingHandler(_ => BlueskySocialAdapterSpec._JsonResponse(
+		var handler = new RecordingHandler(_ => JsonHttpResponse.Create(
 			200, """{"uri":"at://did:plc:x/app.bsky.feed.post/pub-k","cid":"cid-9","value":{"text":"old"}}"""
 		), absentLookups: false);
 		var provider = new BlueskySocialAdapter(BlueskySocialAdapterSpec._FactoryFromHandler(handler));
@@ -1171,11 +1166,11 @@ public sealed class BlueskySocialAdapterSpec {
 				var body = await request.Content.Required().ReadAsStringAsync(cancellationToken);
 				var rkey = BlueskySocialAdapterSpec.RkeyStoringFakePds._ExtractRkey(body);
 				if (this.StoredRkeys.Contains(rkey)) {
-					return _JsonResponse(400, BlueskySocialAdapterSpec.RkeyStoringFakePds._DuplicateBody);
+					return JsonHttpResponse.Create(400, BlueskySocialAdapterSpec.RkeyStoringFakePds._DuplicateBody);
 				}
 
 				this.StoredRkeys.Add(rkey);
-				return _JsonResponse(
+				return JsonHttpResponse.Create(
 					200,
 					$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/{{rkey}}","cid":"bafy-{{this.CreateAttempts}}"}"""
 				);
@@ -1184,10 +1179,10 @@ public sealed class BlueskySocialAdapterSpec {
 			var requestUri = request.RequestUri.Required();
 			var query = HttpUtility.ParseQueryString(requestUri.Query);
 			if (!this.StoredRkeys.Contains(query["rkey"] ?? string.Empty)) {
-				return _JsonResponse(400, """{"error":"RecordNotFound"}""");
+				return JsonHttpResponse.Create(400, """{"error":"RecordNotFound"}""");
 			}
 
-			return _JsonResponse(
+			return JsonHttpResponse.Create(
 				200,
 				$$"""{"uri":"at://did:plc:x/app.bsky.feed.post/{{query["rkey"]}}","cid":"bafy-existing"}"""
 			);

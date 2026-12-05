@@ -551,9 +551,6 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		);
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -567,11 +564,10 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
 
-		if (queryParams.Count == 0) {
-			return basePath;
-		}
-
-		return $"{basePath}?{string.Join("&", queryParams)}";
+		var url = queryParams.Count == 0
+			? basePath
+			: $"{basePath}?{string.Join("&", queryParams)}";
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	private static string _GetRemoveUrl(

@@ -987,9 +987,6 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			queryParams.Add($"sort_order={Uri.EscapeDataString(sortOrder)}");
 		}
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (q is not null) {
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
@@ -1000,11 +997,10 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			Routes.Invitations.ForStaff.Find
 		);
 
-		if (queryParams.Count == 0) {
-			return url;
-		}
-
-		return $"{url}?{string.Join("&", queryParams)}";
+		var finalUrl = queryParams.Count == 0
+			? url
+			: $"{url}?{string.Join("&", queryParams)}";
+		return CursorWalkAssertions.AppendCursor(finalUrl, cursor);
 	}
 
 	private async Task<Guid> _CreateStaffInvitationAsync(

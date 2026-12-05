@@ -1,9 +1,8 @@
-using System.Net;
-using System.Text;
-
 using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
+
+using PublyApp.Api.Lib.Testing.Fakes;
 
 using Xunit;
 
@@ -13,22 +12,16 @@ public sealed class MastodonSocialAdapterClientSpec {
 	private static MastodonSocialAdapter _Client(Func<HttpRequestMessage, HttpResponseMessage> responder, List<string>? seen = null) {
 		var services = new ServiceCollection();
 		services.AddHttpClient(MastodonHostGuard.HttpClientName)
-			.ConfigurePrimaryHttpMessageHandler(() => new StubHandler(request => {
+			.ConfigurePrimaryHttpMessageHandler(() => new StubHttpMessageHandler(request => {
 				seen?.Add($"{request.Method} {request.RequestUri}");
 				return responder(request);
 			}));
 		return new MastodonSocialAdapter(services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>());
 	}
 
-	private static HttpResponseMessage _Json(int status, string json) {
-		return new HttpResponseMessage((HttpStatusCode)status) {
-			Content = new StringContent(json, Encoding.UTF8, "application/json"),
-		};
-	}
-
 	[Fact]
 	public async Task ItShouldReadLimitsFromTheV2InstanceDocument() {
-		var client = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(200, """
+		var client = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(200, """
 			{"configuration":{"statuses":{"max_characters":5000,"max_media_attachments":8,"characters_reserved_per_url":23},
 			"media_attachments":{"supported_mime_types":["image/jpeg","image/png"],"image_size_limit":10485760}}}
 			"""));
@@ -42,8 +35,8 @@ public sealed class MastodonSocialAdapterClientSpec {
 	public async Task ItShouldFallBackToV1WhenV2IsMissing() {
 		var seen = new List<string>();
 		var client = MastodonSocialAdapterClientSpec._Client(request => request.RequestUri?.AbsolutePath == "/api/v2/instance"
-			? MastodonSocialAdapterClientSpec._Json(404, """{"error":"not found"}""")
-			: MastodonSocialAdapterClientSpec._Json(200, """{"max_toot_chars":1000}"""), seen);
+			? JsonHttpResponse.Create(404, """{"error":"not found"}""")
+			: JsonHttpResponse.Create(200, """{"max_toot_chars":1000}"""), seen);
 
 		var limits = await client.GetInstanceLimitsAsync("old.example", CancellationToken.None);
 
@@ -60,9 +53,9 @@ public sealed class MastodonSocialAdapterClientSpec {
 
 	[Fact]
 	public async Task ItShouldClassifyAppRegistrationOutcomes() {
-		var ok = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(200, """{"client_id":"cid","client_secret":"sec"}"""));
-		var refused = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(422, """{"error":"bad"}"""));
-		var down = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(503, "{}"));
+		var ok = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(200, """{"client_id":"cid","client_secret":"sec"}"""));
+		var refused = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(422, """{"error":"bad"}"""));
+		var down = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(503, "{}"));
 
 		(await ok.RegisterAppAsync("a.example", "https://front/x", "read", CancellationToken.None))
 			.Should().BeOfType<MastodonResult<MastodonApp>.Ok>().Which.Value.ClientId.Should().Be("cid");
@@ -75,7 +68,7 @@ public sealed class MastodonSocialAdapterClientSpec {
 	[Fact]
 	public async Task ItShouldDetectPkceWhenTheServerMetadataAdvertisesS256() {
 		var seen = new List<string>();
-		var client = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(
+		var client = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(
 			200, """{"issuer":"https://a.example","code_challenge_methods_supported":["S256"]}"""
 		), seen);
 
@@ -90,7 +83,7 @@ public sealed class MastodonSocialAdapterClientSpec {
 	[InlineData(404, """{"error":"not found"}""")]
 	[InlineData(503, "{}")]
 	public async Task ItShouldTreatMissingOrUnusableMetadataAsNoPkce(int status, string body) {
-		var client = MastodonSocialAdapterClientSpec._Client(_ => MastodonSocialAdapterClientSpec._Json(status, body));
+		var client = MastodonSocialAdapterClientSpec._Client(_ => JsonHttpResponse.Create(status, body));
 
 		(await client.SupportsPkceAsync("old.example", CancellationToken.None)).Should().BeFalse();
 	}
@@ -109,9 +102,9 @@ public sealed class MastodonSocialAdapterClientSpec {
 		string? sent = null;
 		var services = new ServiceCollection();
 		services.AddHttpClient(MastodonHostGuard.HttpClientName)
-			.ConfigurePrimaryHttpMessageHandler(() => new StubHandler(request => {
+			.ConfigurePrimaryHttpMessageHandler(() => new StubHttpMessageHandler(request => {
 				sent = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
-				return MastodonSocialAdapterClientSpec._Json(200, """{"access_token":"tok"}""");
+				return JsonHttpResponse.Create(200, """{"access_token":"tok"}""");
 			}));
 		var client = new MastodonSocialAdapter(services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>());
 
@@ -124,18 +117,6 @@ public sealed class MastodonSocialAdapterClientSpec {
 			sent.Should().NotContain("code_verifier");
 		} else {
 			sent.Should().Contain(expected);
-		}
-	}
-
-	private sealed class StubHandler : HttpMessageHandler {
-		private readonly Func<HttpRequestMessage, HttpResponseMessage> _Responder;
-
-		public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) {
-			this._Responder = responder;
-		}
-
-		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
-			return Task.FromResult(this._Responder(request));
 		}
 	}
 }

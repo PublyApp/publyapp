@@ -342,9 +342,6 @@ internal static class InvitationTestHelper {
 
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -361,8 +358,9 @@ internal static class InvitationTestHelper {
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
 
-		return queryParams.Count > 0
+		var url = queryParams.Count > 0
 			? $"{basePath}?{string.Join("&", queryParams)}"
 			: basePath;
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 }

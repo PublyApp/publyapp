@@ -860,28 +860,24 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 			);
 		}
 
-		var seen = new List<Guid>();
-		string? cursor = null;
-		do {
-			using var response = await this._Http.SendWithSessionAsync(
-				HttpMethod.Get,
-				StaffUserTestHelper.GetFindUrl(
-					cursor: cursor,
-					limit: 2,
-					q: marker,
-					access: "full_access"
-				),
-				token
-			);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-			var result = await response.Content.ReadFromJsonAsync<FindResponse>();
-			Assert.NotNull(result);
-			result.Data.Should().OnlyContain(user => user.IsFullAccess);
-			seen.AddRange(result.Data.Select(user => user.Id));
-			cursor = result.NextCursor;
-		} while (cursor is not null);
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 2,
+				q: marker,
+				access: "full_access"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-		seen.Should().HaveCount(3).And.OnlyHaveUniqueItems();
+		users.Should().OnlyContain(user => user.IsFullAccess);
+		users.Select(user => user.Id).Should().HaveCount(3).And.OnlyHaveUniqueItems();
 	}
 
 	[Fact]
@@ -1249,30 +1245,23 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		Guid excludeRoleId,
 		int limit
 	) {
-		var ids = new List<Guid>();
-		string? cursor = null;
-		for (var page = 0; page < 20; page++) {
-			using var response = await this._Http.SendWithSessionAsync(
-				HttpMethod.Get,
-				StaffUserTestHelper.GetFindUrl(
-					cursor: cursor,
-					limit: limit,
-					q: marker,
-					excludeRoleId: excludeRoleId.ToString()
-				),
-				token
-			);
-			response.StatusCode.Should().Be(HttpStatusCode.OK);
-			var result = await response.Content.ReadFromJsonAsync<FindResponse>();
-			Assert.NotNull(result);
-			ids.AddRange(result.Data.Select(user => user.Id));
-			if (result.NextCursor is null) {
-				break;
-			}
-			cursor = result.NextCursor;
-		}
+		var users = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			StaffUserItemDto
+		>(
+			this._Http,
+			token,
+			cursor => StaffUserTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: limit,
+				q: marker,
+				excludeRoleId: excludeRoleId.ToString()
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-		return ids;
+		return users.Select(user => user.Id).ToList();
 	}
 
 	private async Task<FindResponse> _FindAsync(string token, string marker, int limit = 50) {

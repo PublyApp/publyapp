@@ -177,9 +177,6 @@ internal static class StaffUserTestHelper {
 
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -202,9 +199,10 @@ internal static class StaffUserTestHelper {
 			queryParams.Add($"access={Uri.EscapeDataString(access)}");
 		}
 
-		return queryParams.Count > 0
+		var url = queryParams.Count > 0
 			? $"{basePath}?{string.Join("&", queryParams)}"
 			: basePath;
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	/// <summary>Sets a staff user's global status directly.</summary>

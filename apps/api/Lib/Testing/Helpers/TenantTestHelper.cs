@@ -34,9 +34,6 @@ internal static class TenantTestHelper {
 	) {
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={cursor}");
-		}
 		if (limit.HasValue) {
 			queryParams.Add($"limit={limit.Value}");
 		}
@@ -53,13 +50,10 @@ internal static class TenantTestHelper {
 			queryParams.Add($"status={status}");
 		}
 
-		if (queryParams.Count == 0) {
-			return TenantTestHelper._FindUrl;
-		}
-
-		return TenantTestHelper._FindUrl
-			+ "?"
-			+ string.Join("&", queryParams);
+		var url = queryParams.Count == 0
+			? TenantTestHelper._FindUrl
+			: TenantTestHelper._FindUrl + "?" + string.Join("&", queryParams);
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	/// <summary>
