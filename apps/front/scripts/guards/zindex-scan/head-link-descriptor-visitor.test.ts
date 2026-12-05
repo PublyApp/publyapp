@@ -17,18 +17,128 @@ const sourceFileFor = (source: string) =>
 		ts.ScriptKind.TSX,
 	);
 
-const contextFor = (sourceFile: ts.SourceFile): HeadDescriptorContext => ({
-	sourceFile,
-	propertyName: (name) => {
-		if (ts.isIdentifier(name)) {
-			return name.text;
+const moduleConstsFor = (
+	sourceFile: ts.SourceFile,
+): Map<string, ts.Expression> => {
+	const moduleConsts = new Map<string, ts.Expression>();
+	for (const statement of sourceFile.statements) {
+		if (!ts.isVariableStatement(statement)) {
+			continue;
 		}
-		return ts.isStringLiteral(name) ? name.text : null;
-	},
-	unwrap: (node) => node ?? null,
-	resolveModuleConstFixpoint: (node) => node ?? null,
-	nearestBinding: () => null,
-});
+		for (const declaration of statement.declarationList.declarations) {
+			if (
+				ts.isIdentifier(declaration.name) &&
+				declaration.initializer != null
+			) {
+				moduleConsts.set(declaration.name.text, declaration.initializer);
+			}
+		}
+	}
+	return moduleConsts;
+};
+
+const unwrapExpression = (node: ts.Node | null | undefined): ts.Node | null => {
+	let expression = node;
+	while (
+		expression != null &&
+		(ts.isParenthesizedExpression(expression) ||
+			ts.isAsExpression(expression) ||
+			ts.isTypeAssertionExpression(expression) ||
+			ts.isNonNullExpression(expression) ||
+			ts.isSatisfiesExpression(expression))
+	) {
+		expression = expression.expression;
+	}
+	return expression ?? null;
+};
+
+const resolveModuleConstFixpoint = (
+	node: ts.Node | null | undefined,
+	moduleConsts: ReadonlyMap<string, ts.Expression>,
+	visited: ReadonlySet<string> = new Set(),
+): ts.Node | null => {
+	const expression = unwrapExpression(node);
+	if (expression == null) {
+		return null;
+	}
+	if (!ts.isIdentifier(expression)) {
+		return expression;
+	}
+	if (visited.has(expression.text)) {
+		return null;
+	}
+	const initializer = moduleConsts.get(expression.text);
+	if (initializer == null) {
+		return null;
+	}
+	const next = new Set(visited);
+	next.add(expression.text);
+	return resolveModuleConstFixpoint(initializer, moduleConsts, next);
+};
+
+const variableDeclarationNamed = (
+	statement: ts.Node,
+	name: string,
+): ts.VariableDeclaration | null => {
+	if (!ts.isVariableStatement(statement)) {
+		return null;
+	}
+	for (const declaration of statement.declarationList.declarations) {
+		if (ts.isIdentifier(declaration.name) && declaration.name.text === name) {
+			return declaration;
+		}
+	}
+	return null;
+};
+
+const bindingInScope = (
+	scope: ts.SourceFile | ts.Block,
+	name: string,
+): ts.Node | null => {
+	for (const statement of scope.statements) {
+		const declaration = variableDeclarationNamed(statement, name);
+		if (declaration != null) {
+			return declaration;
+		}
+		if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
+			return statement;
+		}
+	}
+	return null;
+};
+
+const nearestBinding = (node: ts.Node, name: string): ts.Node | null => {
+	let scope: ts.Node | null | undefined = node.parent;
+	while (scope != null) {
+		if (ts.isSourceFile(scope) || ts.isBlock(scope)) {
+			const binding = bindingInScope(scope, name);
+			if (binding != null) {
+				return binding;
+			}
+		}
+		scope = scope.parent;
+	}
+	return null;
+};
+
+const propertyNameFor = (name: ts.Node): string | null => {
+	if (ts.isIdentifier(name)) {
+		return name.text;
+	}
+	return ts.isStringLiteral(name) ? name.text : null;
+};
+
+const contextFor = (sourceFile: ts.SourceFile): HeadDescriptorContext => {
+	const moduleConsts = moduleConstsFor(sourceFile);
+	return {
+		sourceFile,
+		propertyName: propertyNameFor,
+		unwrap: unwrapExpression,
+		resolveModuleConstFixpoint: (node) =>
+			resolveModuleConstFixpoint(node, moduleConsts),
+		nearestBinding,
+	};
+};
 
 const findLinkDescriptor = (
 	sourceFile: ts.SourceFile,
@@ -140,5 +250,61 @@ void test('head descriptors: a parenthesized head payload is recognized', () => 
 			].join('\n'),
 		),
 		true,
+	);
+});
+
+void test('head descriptors: a module-scope const alias reaches the route config', () => {
+	assert.equal(
+		isPolices(
+			[
+				'const config = {',
+				"  head: () => ({ links: [{ rel: 'stylesheet', href: '/x.css' }] }),",
+				'};',
+				'createRootRoute(config);',
+			].join('\n'),
+		),
+		true,
+	);
+});
+
+void test('head descriptors: a module-scope const arrow head value is resolved', () => {
+	assert.equal(
+		isPolices(
+			[
+				'const routeHead = () => ({',
+				"  links: [{ rel: 'stylesheet', href: '/x.css' }],",
+				'});',
+				'createRootRoute({ head: routeHead });',
+			].join('\n'),
+		),
+		true,
+	);
+});
+
+void test('head descriptors: a function declaration head value is resolved', () => {
+	assert.equal(
+		isPolices(
+			[
+				'function routeHead() {',
+				"  return { links: [{ rel: 'stylesheet', href: '/x.css' }] };",
+				'}',
+				'createRootRoute({ head: routeHead });',
+			].join('\n'),
+		),
+		true,
+	);
+});
+
+void test('head descriptors: a const arrow outside any route creator stays inert', () => {
+	assert.equal(
+		isPolices(
+			[
+				'const routeHead = () => ({',
+				"  links: [{ rel: 'stylesheet', href: '/x.css' }],",
+				'});',
+				'export const head = routeHead;',
+			].join('\n'),
+		),
+		false,
 	);
 });

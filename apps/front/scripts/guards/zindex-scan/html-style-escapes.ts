@@ -1,24 +1,27 @@
-import {
-	asciiLowerCase,
-	cssParseFailureReason,
-	KNOWN_RAW_Z_INDEX_DECLARATIONS,
-} from './shared.ts';
-import type { StaticCssChecker, ZIndexViolation } from './shared.ts';
+import { asciiLowerCase, cssParseFailureReason } from './shared.ts';
+import type { ZIndexViolation } from './shared.ts';
 
 /**
  * Static-HTML payload escapes: the `<style>` CSS and stylesheet `<link>` a
  * literal HTML string ships without going through the build graph. Split out
  * of `scanZIndexFile`; the two element kinds are separate scans composed by
- * `scanHtmlStyleEscapes`. The compiled-CSS gate is injected by the guard, so
- * this module does not import the guard.
+ * `scanHtmlStyleEscapes`. The compiled-CSS gate is injected already bound to
+ * its policy (allow-list, source name), so this walk passes only the payload
+ * and the canonical scale tokens.
  */
+
+/** The policy-bound CSS gate this walk needs. */
+export type CompiledCssChecker = (
+	css: string,
+	canonicalScaleTokens: ReadonlySet<string> | null,
+) => ZIndexViolation[];
 
 type StaticHtmlStyleEscape = ZIndexViolation;
 
 const scanHtmlStyleElements = (
 	html: string,
 	canonicalScaleTokens: ReadonlySet<string> | null,
-	checkCompiledCssZIndex: StaticCssChecker,
+	checkCompiledCss: CompiledCssChecker,
 	escapes: StaticHtmlStyleEscape[],
 ): void => {
 	const stylePattern = /<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi;
@@ -27,14 +30,7 @@ const scanHtmlStyleElements = (
 		const css = match[1];
 		let escape: ZIndexViolation;
 		try {
-			if (
-				checkCompiledCssZIndex(
-					css,
-					KNOWN_RAW_Z_INDEX_DECLARATIONS,
-					'compiled stylesheet',
-					{ canonicalScaleTokens },
-				).length === 0
-			) {
+			if (checkCompiledCss(css, canonicalScaleTokens).length === 0) {
 				continue;
 			}
 			escape = {
@@ -107,15 +103,10 @@ const scanHtmlStylesheetLinks = (
 export const scanHtmlStyleEscapes = (
 	html: string,
 	canonicalScaleTokens: ReadonlySet<string> | null,
-	checkCompiledCssZIndex: StaticCssChecker,
+	checkCompiledCss: CompiledCssChecker,
 ): StaticHtmlStyleEscape[] => {
 	const escapes: StaticHtmlStyleEscape[] = [];
-	scanHtmlStyleElements(
-		html,
-		canonicalScaleTokens,
-		checkCompiledCssZIndex,
-		escapes,
-	);
+	scanHtmlStyleElements(html, canonicalScaleTokens, checkCompiledCss, escapes);
 	scanHtmlStylesheetLinks(html, escapes);
 	return escapes;
 };
