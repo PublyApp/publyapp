@@ -134,9 +134,7 @@ export const buildFindTenantPublicationsQueryParameters = (
 		size: variables.limit,
 		pagination: { kind: 'cursor', cursor: variables.cursor },
 	}),
-	// The backend binds multi-value status filters as a single CSV string
-	// (Kiota exposes the param as a primitive — see the FindPublications
-	// handler's PublicationStatusCsv).
+	// The backend binds multi-value status filters as one CSV string.
 	status: normalizeStatuses(variables.statuses)?.join(','),
 });
 

@@ -102,8 +102,7 @@ const StaffTenantsPage = () => {
 		(next) =>
 			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
 	);
-	// A filter commit already holds typed arrays; re-parsing them would drop
-	// them (`parseChoiceFilter` only reads a CSV string).
+	// A filter commit already holds typed arrays; re-parsing would drop them.
 	const onFiltersChange = useTableSearchNavigate(
 		navigateListSearch,
 		search,

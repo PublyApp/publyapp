@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
@@ -198,7 +198,11 @@ export const useStaffTenantRolesList = ({
 		},
 	);
 
-	const rows = toStaffTenantRoleRows(rolesQuery.data?.data);
+	// Stable row identity: the drawer-open effect below re-arms on it.
+	const rows = useMemo(
+		() => toStaffTenantRoleRows(rolesQuery.data?.data),
+		[rolesQuery.data?.data],
+	);
 	const selection = useRowSelection(rows.map((row) => row.id));
 
 	// The drawer edits a row this list already carries — its whole contract is
@@ -219,9 +223,11 @@ export const useStaffTenantRolesList = ({
 	// during render makes React Compiler skip the whole component.
 	const [lastEditedRole, setLastEditedRole] =
 		useState<StaffTenantRoleRow | null>(null);
-	if (editingRole && editingRole !== lastEditedRole) {
-		setLastEditedRole(editingRole);
-	}
+	useEffect(() => {
+		if (editingRole) {
+			setLastEditedRole(editingRole);
+		}
+	}, [editingRole]);
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
 	// The open transition (no `?edit=<id>` -> one) re-arms the close guard and
