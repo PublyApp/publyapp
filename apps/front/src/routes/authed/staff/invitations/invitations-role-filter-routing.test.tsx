@@ -133,6 +133,10 @@ const payload = (nextCursor: string | null) => ({
 });
 
 import { settledQuery } from '~/test-helpers/build-query-result';
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const ALL_ROLES = [
 	{ id: ROLE_WRITER, name: 'Writer' },
@@ -144,8 +148,6 @@ const rolesLoaded = (roles = ALL_ROLES) => ({
 });
 const rolesPending = { data: undefined, status: 'pending' };
 const rolesFailed = { data: undefined, status: 'error' };
-
-const histories: { destroy: () => void }[] = [];
 
 const mount = async (initialUrl: string) => {
 	const rootRoute = createRootRoute({
@@ -169,7 +171,7 @@ const mount = async (initialUrl: string) => {
 		addChildrenOf(layoutRoute)([InvitationsListRoute]),
 	]);
 	const history = createMemoryHistory({ initialEntries: [initialUrl] });
-	histories.push(history);
+	registerOpenHistory(history);
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -199,9 +201,7 @@ const lastVariables = () =>
 
 afterEach(() => {
 	cleanup();
-	while (histories.length > 0) {
-		histories.pop()?.destroy();
-	}
+	destroyOpenHistories();
 	mocks.useStaffInvitationsQuery.mockReset();
 	mocks.useStaffRolesQuery.mockReset();
 });

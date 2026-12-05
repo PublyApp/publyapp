@@ -220,29 +220,26 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { buildStaffPermissionOptions } from './_staff-permission-options';
 import { Route } from './roles-new';
 
-const buildPermissionCatalogQuery = (
-	overrides: Record<string, unknown> = {},
-) => ({
-	data: {
-		additionalData: {
-			users: {
-				read: {
-					key: 'staff.users.read',
-					name: 'Read users',
-					description: 'Read staff users',
+const buildPermissionCatalogQuery = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: {
+			additionalData: {
+				users: {
+					read: {
+						key: 'staff.users.read',
+						name: 'Read users',
+						description: 'Read staff users',
+					},
 				},
 			},
 		},
-	},
-	isPending: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	...overrides,
-});
+		...overrides,
+	});
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 

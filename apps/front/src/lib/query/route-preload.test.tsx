@@ -25,6 +25,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { widenOptions } from '~/__tests__/support/preload-harness';
 import QueryDisplay from '~/components/query-display';
 import { handleAuthedQueryError } from '~/router';
 
@@ -72,10 +73,6 @@ vi.mock('react-i18next', async (importOriginal) => {
 });
 
 const UNAUTHORIZED = { responseStatusCode: 401, title: 'Unauthorized' };
-
-/** The throwaway routes below are not part of the generated route tree, so the
- * Register-constrained option types reject them; widen at the create call. */
-const widen = <T,>(value: unknown): T => value as T;
 
 type DeferredRejection = { reject?: (reason?: unknown) => void };
 
@@ -127,7 +124,7 @@ const renderHarness = ({
 	// the $roleId loader test does, so the Register-constrained literals do not
 	// reject it.
 	const destRoute = createRoute(
-		widen<Parameters<typeof createRoute>[0]>({
+		widenOptions<Parameters<typeof createRoute>[0]>({
 			getParentRoute: () => rootRoute,
 			path: '/staff',
 			staticData: { crumbs: 'shell' },
@@ -140,7 +137,7 @@ const renderHarness = ({
 		}),
 	);
 	const router = createRouter(
-		widen<Parameters<typeof createRouter>[0]>({
+		widenOptions<Parameters<typeof createRouter>[0]>({
 			routeTree: rootRoute.addChildren([homeRoute, destRoute]),
 			history: createMemoryHistory({ initialEntries: ['/'] }),
 			context: { queryClient },
