@@ -13,7 +13,6 @@ export const toSortingState = (sort: SortState): SortingState => [
 	{ id: sort.id, desc: sort.order === 'desc' },
 ];
 
-/** TanStack `SortingState` → our single-column `SortState` (undefined when unsorted). */
 export const fromSortingState = (
 	sorting: SortingState,
 ): SortState | undefined =>

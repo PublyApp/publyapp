@@ -81,6 +81,9 @@ export const buildFindStaffInvitationsQueryParameters = (
 		size: variables.size,
 		pagination: { kind: 'cursor', cursor: variables.cursor },
 	}),
+	// Keep the legacy numeric limit (0 and NaN included).
+	limit:
+		typeof variables.size === 'number' ? String(variables.size) : undefined,
 	status: trimStringOrUndefined(variables.status),
 	roleId: trimStringOrUndefined(variables.roleId),
 });

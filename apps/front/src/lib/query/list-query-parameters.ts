@@ -4,19 +4,15 @@ import {
 	type SortOrder,
 } from '~/lib/url-state/table-search-params';
 
-/** Keyset (`cursor`) or offset (`pageIndex`, 0-based locally, 1-based on the wire). */
 export type ListPagination =
 	| { kind: 'cursor'; cursor?: string | null }
 	| { kind: 'page'; pageIndex?: number };
 
-export type ListQueryParameters = {
-	q?: string;
-	sortId?: string;
-	sortOrder?: SortOrder;
-	cursor?: string;
-	page?: string;
-	limit?: string;
-};
+export type ListQueryParameters = Partial<
+	Record<'q' | 'sortId' | 'cursor' | 'page' | 'limit', string> & {
+		sortOrder: SortOrder;
+	}
+>;
 
 export type ListQueryParameterInput = {
 	q?: string | null;
@@ -31,10 +27,6 @@ const normalizePageIndex = (value: number | undefined): number =>
 		? value
 		: 0;
 
-/**
- * The wire query parameters every server-side list shares: trimmed
- * `q`/`sort`/`cursor`, `limit`, and the page or cursor.
- */
 export const toListQueryParameters = ({
 	q,
 	sortId,

@@ -17,7 +17,6 @@ import {
 	invalidateAllStaffTenantScopes,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -95,10 +94,6 @@ export const useStaffTenantRolesList = ({
 	// a `replace` instead.
 	const editDrawerPushedHistoryRef = useRef(false);
 	const router = useRouter();
-
-	const onSearchChange = (next: TableSearchParams): void => {
-		applySearch(next);
-	};
 
 	const setCreateDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
@@ -183,7 +178,7 @@ export const useStaffTenantRolesList = ({
 
 	const controller = useTableController({
 		search,
-		onSearchChange,
+		onSearchChange: applySearch,
 		defaultSort: ROLES_DEFAULT_SORT,
 		defaultSize: ROLES_DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.is_full_access ?? ''}`,

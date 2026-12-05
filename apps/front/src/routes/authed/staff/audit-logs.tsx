@@ -57,12 +57,12 @@ import {
 	auditLogPeriodStart,
 	buildAuditLogsCursorResetKey,
 	parseAuditLogCategories,
+	parseAuditLogPeriod,
 	parseAuditLogsListSearchParams,
 	selectAuditActorFilter,
 	selectAuditSearchFilter,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
-	toAuditLogPeriodPreset,
 	type AuditLogsListSearchParamInput,
 	type AuditLogsListSearchParams,
 } from './audit-logs/_list-search-params';
@@ -345,7 +345,7 @@ const StaffAuditLogsPage = () => {
 			category: serializeAuditLogCategories(
 				(next.category ?? []) as HistoryCategory[],
 			),
-			period: toAuditLogPeriodPreset(nextPeriod),
+			period: parseAuditLogPeriod(nextPeriod),
 			sensitivity: (next.sensitivity ?? []).includes('sensitive')
 				? 'sensitive'
 				: undefined,
