@@ -20,9 +20,17 @@ internal sealed record BulkActionContext<TResult>(
 
 internal sealed record BulkActionOptions<TResult, TResponse>(
 	Func<IReadOnlyList<Guid>, CancellationToken, Task<TResult>> Operation,
-	string CompletedLogTemplate,
+	string? CompletedLogTemplate,
 	Func<TResult, IReadOnlyList<Guid>, IReadOnlyList<Guid>> SelectSucceededIds,
 	Func<BulkActionContext<TResult>, Task> WriteAuditAsync, Func<TResult, TResponse> BuildResponse
+);
+
+/// <summary>
+/// Logs the best-effort audit-write failure of a per-target bulk audit. Injected as a
+/// strategy because each action keeps its own level and literal template.
+/// </summary>
+internal delegate void BulkAuditFailureLogAction(
+	ILogger logger, Exception exception, Guid actorUserId, int succeededCount
 );
 
 internal static class BulkActionRunner {
@@ -37,9 +45,10 @@ internal static class BulkActionRunner {
 		var requestedIds = idsElement.ToGuidArray().Distinct().ToList();
 		var result = await options.Operation(requestedIds, cancellationToken);
 
-		if (logger.IsEnabled(LogLevel.Information)) {
+		var completedLogTemplate = options.CompletedLogTemplate;
+		if (completedLogTemplate is not null && logger.IsEnabled(LogLevel.Information)) {
 			logger.LogInformation(
-				options.CompletedLogTemplate, result.SucceededCount, result.FailedCount);
+				completedLogTemplate, result.SucceededCount, result.FailedCount);
 		}
 
 		await options.WriteAuditAsync(new(
@@ -53,37 +62,71 @@ internal static class BulkActionRunner {
 internal static class BulkActionAudits {
 	public static Func<BulkActionContext<TResult>, Task> Single<TResult>(
 		string action,
-		Func<TResult, IReadOnlyList<Guid>, IReadOnlyList<Guid>, object> buildDetails
+		Func<TResult, IReadOnlyList<Guid>, IReadOnlyList<Guid>, object?> buildDetails
 	) where TResult : IBulkActionResult {
 		return async context => {
 			var account = context.AuthContext.GetRequiredStaffAccount();
-			await context.AuditLogService.LogAsync(new(
-				account.UserId, action, null,
-				buildDetails(context.Result, context.RequestedIds, context.SucceededIds)
-			), context.CancellationToken);
+			await context.AuditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					account.UserId,
+					action,
+					null,
+					buildDetails(context.Result, context.RequestedIds, context.SucceededIds)
+				),
+				context.CancellationToken
+			);
 		};
 	}
 
 	public static Func<BulkActionContext<TResult>, Task> PerTarget<TResult>(
 		string action,
-		string failureLogTemplate,
-		Func<TResult, object> buildDetails
+		BulkAuditFailureLogAction logAuditFailure,
+		Func<TResult, object?> buildDetails
 	) where TResult : IBulkActionResult {
 		return async context => {
 			var account = context.AuthContext.AccountStaff;
-			if (account is null || context.SucceededIds.Count == 0) {
+			if (account is null) {
 				return;
 			}
-			try {
-				await context.AuditLogService.LogManyAsync(
-					context.SucceededIds.Select(targetId => new CreateAuditLogArgs(
-						account.UserId, action, targetId, buildDetails(context.Result)
-					)).ToList(),
-					context.CancellationToken
-				);
-			} catch (Exception ex) {
-				context.Logger.LogWarning(ex, failureLogTemplate, account.UserId);
-			}
+			await BulkActionAudits.WriteManyBestEffortAsync(
+				context.AuditLogService,
+				account.UserId,
+				action,
+				context.SucceededIds,
+				_ => buildDetails(context.Result),
+				logAuditFailure,
+				context.Logger,
+				context.CancellationToken
+			);
 		};
+	}
+
+	/// <summary>
+	/// One audit row per succeeded target, best-effort: an audit failure is logged
+	/// through the caller's own level and literal template, never surfaced to the user.
+	/// </summary>
+	public static async Task WriteManyBestEffortAsync(
+		IAuditLogService auditLogService,
+		Guid actorUserId,
+		string action,
+		IReadOnlyList<Guid> targetIds,
+		Func<Guid, object?> buildDetails,
+		BulkAuditFailureLogAction logAuditFailure,
+		ILogger logger,
+		CancellationToken cancellationToken
+	) {
+		if (targetIds.Count == 0) {
+			return;
+		}
+		try {
+			await auditLogService.LogManyAsync(
+				targetIds.Select(targetId => new CreateAuditLogArgs(
+					actorUserId, action, targetId, buildDetails(targetId)
+				)).ToList(),
+				cancellationToken
+			);
+		} catch (Exception ex) {
+			logAuditFailure(logger, ex, actorUserId, targetIds.Count);
+		}
 	}
 }

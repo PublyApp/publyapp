@@ -666,24 +666,17 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	) {
 		await using var db = this._Fixture.OpenDb();
 
-		var auditLog = await (
-			from log in db.Context.AuditLog
-			where log.Action == AuditActions.StaffRoleBulkDeleted
-				&& log.CreatedAt >= startedAt
-			orderby log.CreatedAt descending
-			select log
-		).FirstOrDefaultAsync();
-
-		auditLog.Should().NotBeNull();
-		if (auditLog is null) {
-			throw new InvalidOperationException("Bulk delete audit log was not written.");
-		}
-
 		var expectedUserId = await StaffUserTestHelper.GetUserIdByEmailAsync(
 			db.Context,
 			TestConstants.StaffAdminEmail
 		);
-		auditLog.UserId.Should().Be(expectedUserId);
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			AuditActions.StaffRoleBulkDeleted,
+			startedAt,
+			expectedUserId
+		);
+
 		auditLog.Details.Should().NotBeNull();
 		Assert.NotNull(auditLog.Details);
 		using var document = JsonDocument.Parse(auditLog.Details);

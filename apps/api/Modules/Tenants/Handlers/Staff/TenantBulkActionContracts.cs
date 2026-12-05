@@ -35,13 +35,18 @@ internal static class TenantBulkActionOptions {
 			Func<IReadOnlyList<Guid>, CancellationToken, Task<ServiceBulkTenantActionResult>> operation,
 			string completedLogTemplate, string auditAction,
 			string auditFailureLogTemplate,
-			Func<ServiceBulkTenantActionResult, object> buildAuditDetails
+			Func<ServiceBulkTenantActionResult, object?> buildAuditDetails
 		) {
 		return new(
 			operation,
 			completedLogTemplate,
 			(result, _) => result.SucceededIds,
-			BulkActionAudits.PerTarget(auditAction, auditFailureLogTemplate, buildAuditDetails),
+			BulkActionAudits.PerTarget(
+				auditAction,
+				(logger, exception, actorUserId, _) =>
+					logger.LogWarning(exception, auditFailureLogTemplate, actorUserId),
+				buildAuditDetails
+			),
 			BulkTenantActionResult.FromService
 		);
 	}

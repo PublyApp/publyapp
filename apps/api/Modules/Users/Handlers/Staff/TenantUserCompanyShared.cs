@@ -54,7 +54,7 @@ internal static class TenantUserCompanyShared {
 		return TypedResults.Ok(result);
 	}
 
-	public static async Task LogBulkActionAsync(
+	public static Task LogBulkActionAsync(
 		IAuditLogService auditLogService,
 		IRequestAuthContext authContext,
 		string action,
@@ -67,12 +67,12 @@ internal static class TenantUserCompanyShared {
 
 		// Audit logs deduplicate requested tenant IDs to align counts with bulk-result accounting.
 		var requestedTenantIds = tenantIds.Distinct().ToList();
-		await auditLogService.LogAsync(
+		return auditLogService.LogAsync(
 			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: action,
-				TargetId: tenantUserId,
-				Details: new {
+				account.UserId,
+				action,
+				tenantUserId,
+				new {
 					TenantUserId = tenantUserId,
 					RequestedCount = requestedTenantIds.Count,
 					SucceededCount = result.SucceededCount,

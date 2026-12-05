@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
@@ -90,26 +91,21 @@ public sealed class BulkAssignStaffRoleUsers {
 
 		// One audit row per member who actually gained the role; skipped ids are
 		// already reported in the response and must not pollute the audit trail.
-		try {
-			await auditLogService.LogManyAsync(
-				success.AssignedUserIds
-					.Select(userId => new CreateAuditLogArgs(
-						UserId: actor.UserId,
-						Action: AuditActions.StaffRoleUserAssigned,
-						TargetId: userId,
-						Details: new { roleId = roleIdGuid }
-					))
-					.ToList(),
-				cancellationToken
-			);
-		} catch (Exception ex) {
-			// Audit logging is observability: don't fail the bulk response over it.
-			logger.LogError(
-				ex,
-				"Failed to write audit logs for bulk staff role user assign; {Count} entries lost.",
-				success.Result.SucceededCount
-			);
-		}
+		await BulkActionAudits.WriteManyBestEffortAsync(
+			auditLogService,
+			actor.UserId,
+			AuditActions.StaffRoleUserAssigned,
+			success.AssignedUserIds,
+			_ => new { roleId = roleIdGuid },
+			(log, exception, _, succeededCount) => log.LogError(
+				exception,
+				"Failed to write audit logs for bulk staff role user assign; "
+					+ "{Count} entries lost.",
+				succeededCount
+			),
+			logger,
+			cancellationToken
+		);
 
 		return TypedResults.Ok(success.Result);
 	}
