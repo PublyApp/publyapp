@@ -81,7 +81,7 @@ jobs:
   quality-js:
     name: CI quality (JS)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -208,7 +208,7 @@ jobs:
   quality-dotnet:
     name: CI quality (.NET)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -321,7 +321,7 @@ jobs:
   guards:
     name: CI guard battery
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -489,7 +489,7 @@ jobs:
   docs-react:
     name: CI docs and React Doctor
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && (needs.classify.outputs.quality == 'true' || needs.classify.outputs.docs == 'true' || needs.classify.outputs.react == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -634,7 +634,7 @@ jobs:
   front-build:
     name: CI front build
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -747,7 +747,7 @@ jobs:
   front-guards:
     name: CI front guards
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -833,7 +833,7 @@ jobs:
   front-quality:
     name: CI front checks
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -949,7 +949,7 @@ jobs:
   audit-development:
     name: Audit development dependencies
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1008,7 +1008,7 @@ jobs:
   audit-production:
     name: Audit production dependencies
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1067,7 +1067,7 @@ jobs:
   api:
     name: API contract and suite (${{ matrix.shard }}/4)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -1183,7 +1183,7 @@ jobs:
   front-vitest:
     name: front-ci (${{ matrix.shard }}/4)
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -1259,7 +1259,7 @@ jobs:
   e2e-build:
     name: Build e2e images
     needs: classify
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1459,7 +1459,7 @@ jobs:
   e2e-smoke:
     name: front-e2e-smoke
     needs: [classify, e2e-build]
-    if: always()
+    if: always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1597,7 +1597,7 @@ jobs:
   e2e-test:
     name: front-e2e (${{ matrix.shard }}/6)
     needs: [classify, e2e-build]
-    if: always()
+    if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -1748,7 +1748,7 @@ jobs:
   e2e-cleanup:
     name: Clean up e2e images
     needs: [classify, e2e-build, e2e-test, e2e-smoke]
-    if: always()
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

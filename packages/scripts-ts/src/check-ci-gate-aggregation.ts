@@ -640,6 +640,136 @@ export const getExpectedJobLanes = (
 ): JobContract[] | undefined =>
 	EXPECTED_JOB_LANES[jobKey as keyof typeof EXPECTED_JOB_LANES];
 
+/**
+ * The classifier lanes and event scope that decide whether a job starts at
+ * all, derived from the same per-lane contracts the gate validates. The
+ * workflow's job-level `if:` and the gate's expected-artifact set are both
+ * generated from this map, so a lane cannot be skipped while the gate still
+ * expects its evidence (or vice versa).
+ */
+type JobClassifierGate = {
+	lanes: ClassifierLane[];
+	event?: 'pull_request' | 'merge_group';
+};
+
+const buildJobClassifierGates = (): Record<string, JobClassifierGate> => {
+	const gates: Record<string, JobClassifierGate> = {};
+	for (const [key, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
+		[string, JobContract[]]
+	>) {
+		const jobId = key.split('/')[0];
+		const gate = gates[jobId] ?? { lanes: [] };
+		gates[jobId] = gate;
+		for (const contractForLane of contracts) {
+			if (
+				contractForLane.classifierLane !== undefined &&
+				!gate.lanes.includes(contractForLane.classifierLane)
+			) {
+				gate.lanes.push(contractForLane.classifierLane);
+			}
+			if (contractForLane.classifierEvent !== undefined) {
+				gate.event = contractForLane.classifierEvent;
+			}
+		}
+	}
+	return gates;
+};
+
+const JOB_CLASSIFIER_GATES = buildJobClassifierGates();
+
+/**
+ * The exact job-level `if:` a lane job must carry. The structure guard pins
+ * the workflow against this string, so moving a gate back to a step (or
+ * widening it to `always()`) fails loudly instead of quietly re-running the
+ * lane on every event.
+ */
+export const expectedJobIfExpression = (jobId: string): string => {
+	const gate = JOB_CLASSIFIER_GATES[jobId];
+	if (gate === undefined || gate.lanes.length === 0) {
+		return 'always()';
+	}
+	const terms = ['always()'];
+	if (gate.event !== undefined) {
+		terms.push(`github.event_name == '${gate.event}'`);
+	}
+	terms.push("needs.classify.result == 'success'");
+	const lanes = gate.lanes.map(
+		(lane) => `needs.classify.outputs.${lane} == 'true'`,
+	);
+	terms.push(lanes.length === 1 ? lanes.join('') : `(${lanes.join(' || ')})`);
+	return terms.join(' && ');
+};
+
+const KNOWN_EVENTS = new Set(['pull_request', 'merge_group', 'push']);
+
+type ClassifierEvent = 'pull_request' | 'merge_group';
+
+/**
+ * The single relevance rule shared by the gate's expected-key set and the
+ * per-artifact lane-mode validation. A lane pinned to one event is
+ * `not_applicable` on every other event even when the classifier says its specs
+ * are relevant, because the workflow scopes the classifier boolean the same way
+ * (#2267).
+ */
+const classifierLaneMode = (
+	lane: ClassifierLane,
+	classifierEvent: ClassifierEvent | undefined,
+	classifierOutputs: Record<string, unknown>,
+	eventName: string | undefined,
+): LaneResultMode | undefined => {
+	const output = classifierOutputs[lane];
+	if (output === undefined) {
+		return undefined;
+	}
+	// An unknown event falls back to the classifier boolean (fail closed): only a
+	// KNOWN other event may exempt a pinned lane.
+	if (
+		classifierEvent !== undefined &&
+		eventName !== undefined &&
+		eventName !== '' &&
+		eventName !== classifierEvent
+	) {
+		return 'not_applicable';
+	}
+	return output === 'true' ? 'relevant' : 'not_applicable';
+};
+
+/**
+ * The upstream job keys a run must produce evidence for. A lane whose
+ * classifier boolean is false (or whose event does not own it) is skipped at
+ * job level, so its artifact is absent by design and its parent result is
+ * `skipped`; every other key remains required. Unknown classifier outputs or
+ * an unknown event fail closed to the full key set.
+ */
+export const expectedUpstreamJobKeys = (
+	outputs: Record<string, unknown>,
+	eventName: string | undefined,
+): readonly string[] => {
+	const outputsAreLiterals = CLASSIFIER_LANES.every(
+		(lane) => outputs[lane] === 'true' || outputs[lane] === 'false',
+	);
+	if (
+		!outputsAreLiterals ||
+		eventName === undefined ||
+		!KNOWN_EVENTS.has(eventName)
+	) {
+		return [...EXPECTED_UPSTREAM_JOB_KEYS];
+	}
+	return EXPECTED_UPSTREAM_JOB_KEYS.filter((key) => {
+		const gate = JOB_CLASSIFIER_GATES[key.split('/')[0]];
+		if (gate === undefined || gate.lanes.length === 0) {
+			return true;
+		}
+		if (gate.event !== undefined && gate.event !== eventName) {
+			return false;
+		}
+		return gate.lanes.some(
+			(lane) =>
+				classifierLaneMode(lane, gate.event, outputs, eventName) === 'relevant',
+		);
+	});
+};
+
 // 13 central jobs with a fixed contract + four api shards + four front-vitest
 // shards + six full-e2e shards (the smoke lane is one of the thirteen).
 const expectedJobLaneContractCount = 13 + 4 + 4 + 6;
@@ -1139,21 +1269,12 @@ const expectedClassifierMode = (
 	if (classifierLane === undefined) {
 		return undefined;
 	}
-	const output = classifierOutputs[classifierLane];
-	if (output === undefined) {
-		return undefined;
-	}
-	// An unknown event falls back to the classifier boolean (fail closed): only a
-	// KNOWN other event may exempt a pinned lane.
-	if (
-		contractForLane.classifierEvent !== undefined &&
-		eventName !== undefined &&
-		eventName !== '' &&
-		eventName !== contractForLane.classifierEvent
-	) {
-		return 'not_applicable';
-	}
-	return output === 'true' ? 'relevant' : 'not_applicable';
+	return classifierLaneMode(
+		classifierLane,
+		contractForLane.classifierEvent,
+		classifierOutputs,
+		eventName,
+	);
 };
 
 const validateLaneMode = (
@@ -1310,9 +1431,61 @@ export const selectLatestAttemptArtifacts = (
 	return observations.filter((observation) => kept.has(observation?.container));
 };
 
+/**
+ * The artifact keys a run must supply: derived from the classifier when it is
+ * healthy, and the full key set otherwise so a broken classifier can never
+ * shrink the evidence the gate demands.
+ */
+const expectedKeysForRun = (
+	classifier: AggregateInput['classifier'],
+	eventName: string | undefined,
+): readonly string[] =>
+	classifier.result === 'success'
+		? expectedUpstreamJobKeys(classifier.outputs, eventName)
+		: EXPECTED_UPSTREAM_JOB_KEYS;
+
+/**
+ * Each parent job result must agree with the derived expectations: a relevant
+ * lane is `success`, a classifier-inapplicable lane is `skipped`. Anything
+ * else (including a skipped relevant lane) fails closed.
+ */
+const validateCentralParentResults = (
+	centralResults: Record<string, string>,
+	expectedKeys: readonly string[],
+	failures: string[],
+): void => {
+	for (const key of CENTRAL_PARENT_KEYS) {
+		const expected = expectedKeys.some(
+			(upstreamKey) => upstreamKey === key || upstreamKey.startsWith(`${key}/`),
+		);
+		const actual = centralResults[key];
+		if (expected && actual !== 'success') {
+			push(
+				failures,
+				`central parent ${key} must be success (found ${actual ?? 'missing'})`,
+			);
+		}
+		if (!expected && actual !== 'skipped') {
+			push(
+				failures,
+				`central parent ${key} must be skipped because the classifier made it not applicable (found ${actual ?? 'missing'})`,
+			);
+		}
+	}
+	for (const key of Object.keys(centralResults)) {
+		if (
+			!CENTRAL_PARENT_KEYS.includes(key as (typeof CENTRAL_PARENT_KEYS)[number])
+		) {
+			push(failures, `unknown central parent result ${key}`);
+		}
+	}
+};
+
 export const aggregateCiGate = (input: AggregateInput): AggregateResult => {
 	const failures: string[] = [];
-	const expectedKeys = [...EXPECTED_UPSTREAM_JOB_KEYS];
+	const expectedKeys = [
+		...expectedKeysForRun(input.classifier, input.event_name),
+	];
 	const records = input.records;
 	const observations =
 		input.observed_artifacts === undefined
@@ -1418,23 +1591,7 @@ export const aggregateCiGate = (input: AggregateInput): AggregateResult => {
 		);
 	}
 	if (input.central_results !== undefined) {
-		for (const key of CENTRAL_PARENT_KEYS) {
-			if (input.central_results[key] !== 'success') {
-				push(
-					failures,
-					`central parent ${key} must be success (found ${input.central_results[key] ?? 'missing'})`,
-				);
-			}
-		}
-		for (const key of Object.keys(input.central_results)) {
-			if (
-				!CENTRAL_PARENT_KEYS.includes(
-					key as (typeof CENTRAL_PARENT_KEYS)[number],
-				)
-			) {
-				push(failures, `unknown central parent result ${key}`);
-			}
-		}
+		validateCentralParentResults(input.central_results, expectedKeys, failures);
 	}
 	for (const lane of CLASSIFIER_LANES) {
 		if (
