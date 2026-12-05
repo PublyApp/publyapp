@@ -1,12 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
+	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -131,6 +132,7 @@ const StaffTenantInvitationsPage = () => {
 		defaultSize: DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.status ?? ''}`,
 	});
+	const hasActiveSearch = Boolean(controller.search.committed || search.status);
 	const queries = tenantInvitationsQueries({ tenantId, search });
 	const detailsQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
@@ -150,25 +152,14 @@ const StaffTenantInvitationsPage = () => {
 	// Plain functions + unwrapped columns: the React Compiler caches each per
 	// value, and the manual useCallback/useMemo chain triggered preserve-memo
 	// diagnostics that skipped optimizing this component.
-	const handleRevoke = async (row: StaffTenantInvitationRow) => {
-		try {
-			await revokeInvitation.mutateAsync({
-				tenantId,
-				invitationId: row.id,
-			});
-			await invalidateAllStaffTenantScopes(queryClient);
-		} catch (error) {
-			// Reset pending state on every exit path — no try/finally,
-			// which the React Compiler cannot lower yet.
-			if (shouldLogoutForFailure(error)) {
-				setShouldRedirectToLogout(true);
-				setPendingRevokeRowId(null);
-				return;
-			}
-			setPendingRevokeRowId(null);
-			return;
-		}
-		setPendingRevokeRowId(null);
+	const handleRevoke = async (row: StaffTenantInvitationRow): Promise<void> => {
+		await revokeTenantInvitation({
+			tenantId,
+			invitationId: row.id,
+			mutation: revokeInvitation,
+			queryClient,
+			onSessionExpired: () => setShouldRedirectToLogout(true),
+		}).finally(() => setPendingRevokeRowId(null));
 	};
 
 	const promptRevoke = (row: StaffTenantInvitationRow) => {
@@ -196,11 +187,7 @@ const StaffTenantInvitationsPage = () => {
 	// search commit the moment selection mode starts; the status
 	// filter triggers are disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	if (shouldRedirectToLogout) {
 		return <LogoutRedirect />;
@@ -278,9 +265,7 @@ const StaffTenantInvitationsPage = () => {
 							rows={rows}
 							query={invitationsQuery}
 							controller={controller}
-							hasActiveSearch={Boolean(
-								controller.search.committed || search.status,
-							)}
+							hasActiveSearch={hasActiveSearch}
 							filters={filters}
 							onInvite={() => setInviteDrawerOpen(true)}
 							t={t}
@@ -305,6 +290,30 @@ const StaffTenantInvitationsPage = () => {
 			}}
 		</QueryDisplay>
 	);
+};
+
+/** A revoke clears the pending row whatever the outcome; a 401 logs out. */
+const revokeTenantInvitation = async ({
+	tenantId,
+	invitationId,
+	mutation,
+	queryClient,
+	onSessionExpired,
+}: {
+	tenantId: string;
+	invitationId: string;
+	mutation: ReturnType<typeof useRevokeStaffTenantInvitationMutation>;
+	queryClient: QueryClient;
+	onSessionExpired: () => void;
+}): Promise<void> => {
+	try {
+		await mutation.mutateAsync({ tenantId, invitationId });
+		await invalidateAllStaffTenantScopes(queryClient);
+	} catch (error) {
+		if (shouldLogoutForFailure(error)) {
+			onSessionExpired();
+		}
+	}
 };
 
 export const Route = createFileRoute(

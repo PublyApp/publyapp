@@ -118,6 +118,18 @@ export type UseTableControllerResult = {
  * both at the call site (see the staff-users route), the same split the
  * current-app contract uses (`useTableState` + `useTableRowSelection`).
  */
+/** Selection mode freezes the committed search: a pending commit is cancelled. */
+export const useFreezeSearchOnSelection = (
+	isSelectionMode: boolean,
+	resetDraftToCommitted: () => void,
+): void => {
+	useEffect(() => {
+		if (isSelectionMode) {
+			resetDraftToCommitted();
+		}
+	}, [isSelectionMode, resetDraftToCommitted]);
+};
+
 export const useTableController = (
 	options: UseTableControllerOptions,
 ): UseTableControllerResult => {

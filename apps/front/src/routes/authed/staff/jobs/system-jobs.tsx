@@ -7,6 +7,10 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
+import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
@@ -19,7 +23,7 @@ import {
 	toStaffSystemJobDefinitionRows,
 	useStaffSystemJobDefinitionsQuery,
 } from '~/lib/query/staff-jobs';
-import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
+import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import { jobLabel } from './_job-catalogue';
 import {
@@ -115,11 +119,12 @@ const StaffJobsSystemJobsPage = () => {
 		Route.useSearch() as StaffJobsListSearchParamInput,
 	);
 	const navigate = Route.useNavigate();
-	const onSearchChange = useTableSearchNavigate(
-		navigate,
-		search,
-		serializeStaffJobsListSearchParams,
-	);
+	const onSearchChange = (next: TableSearchParams): void => {
+		void navigate({
+			search: serializeStaffJobsListSearchParams({ ...search, ...next }),
+			replace: true,
+		});
+	};
 
 	const controller = useTableController({
 		search,
@@ -213,15 +218,9 @@ const StaffJobsSystemJobsPage = () => {
 			columns={columns}
 			defaultColumns={['type', 'what', 'state', 'cron', 'last', 'updatedAt']}
 			lockedColumn="type"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) =>
