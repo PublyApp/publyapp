@@ -557,7 +557,9 @@ switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head
   `up --no-build` resolves the same `${E2E_IMAGE_NS}-${service}:${E2E_IMAGE_TAG}` tags. The
   images never leave GitHub's infrastructure, and nothing is written to any registry.
 - The `e2e-cleanup` job short-circuits to success on fork runs (`::notice::`, nothing pushed →
-  nothing to delete) but keeps its `if: always()` aggregation role for the gate.
+  nothing to delete) but keeps its aggregation role for the gate: it is scheduled whenever the
+  e2e lane applies (`needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'`)
+  and its condition does not require the shards to succeed, so it still runs after a failed shard.
 
 The gate aggregation (`ci-final-gate`) is untouched: `needs.e2e-build.outputs.fork` only routes
 steps inside jobs; job results, the matrix (`shard: [1, 2, 3, 4]`), and the required-check
@@ -569,9 +571,10 @@ a same-repo run performs.
 Re-running only the **failed jobs** of an `e2e-test` run ("Re-run failed jobs") can **never**
 succeed, no matter what caused the original failure — see issue #1063. The e2e images are
 per-run scratch, tagged `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`, and the workflow's `e2e-cleanup`
-job runs with `if: always()`, so it deletes them even when the shards failed (correct: nothing
-should retain scratch images, and a partial re-run must not silently test the previous attempt's
-build). A partial re-run does not re-run the `e2e-build` job, so the shards would pull the previous
+job is scheduled whenever the e2e lane applies and does not require the shards to succeed, so it
+deletes them even when the shards failed (correct: nothing should retain scratch images, and a
+partial re-run must not silently test the previous attempt's build). A partial re-run does not
+re-run the `e2e-build` job, so the shards would pull the previous
 attempt's tag, which no longer exists — the pull fails with `manifest unknown`, which looks like a
 registry problem and sends you diagnosing the wrong thing (observed on PR #1056).
 

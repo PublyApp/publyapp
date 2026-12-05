@@ -50,7 +50,6 @@
 	],
 	"pinned_step_ids": [
 		"ci.yml::api::Build API and OpenAPI document",
-		"ci.yml::api::CI lane not applicable",
 		"ci.yml::api::Check OpenAPI drift",
 		"ci.yml::api::Check generated client drift",
 		"ci.yml::api::Checkout",
@@ -68,7 +67,6 @@
 		"ci.yml::api::Upload ci-lane-result",
 		"ci.yml::api::Verify API shard partition",
 		"ci.yml::audit-development::Audit development dependencies",
-		"ci.yml::audit-development::CI lane not applicable",
 		"ci.yml::audit-development::Checkout",
 		"ci.yml::audit-development::Collect ci-lane-result",
 		"ci.yml::audit-development::Install pnpm",
@@ -77,7 +75,6 @@
 		"ci.yml::audit-development::Setup Node",
 		"ci.yml::audit-development::Upload ci-lane-result",
 		"ci.yml::audit-production::Audit production dependencies",
-		"ci.yml::audit-production::CI lane not applicable",
 		"ci.yml::audit-production::Checkout",
 		"ci.yml::audit-production::Collect ci-lane-result",
 		"ci.yml::audit-production::Install pnpm",
@@ -119,7 +116,6 @@
 		"ci.yml::e2e-build::Attest migrate image",
 		"ci.yml::e2e-build::Attest request-counter image",
 		"ci.yml::e2e-build::Build and push e2e images",
-		"ci.yml::e2e-build::CI lane not applicable",
 		"ci.yml::e2e-build::Checkout",
 		"ci.yml::e2e-build::Collect ci-lane-result",
 		"ci.yml::e2e-build::Detect reusable e2e images",
@@ -141,7 +137,6 @@
 		"ci.yml::e2e-build::Upload fork e2e images",
 		"ci.yml::e2e-build::Upload the shard plan",
 		"ci.yml::e2e-build::Verify built front image",
-		"ci.yml::e2e-cleanup::CI lane not applicable",
 		"ci.yml::e2e-cleanup::Checkout",
 		"ci.yml::e2e-cleanup::Cleanup e2e images",
 		"ci.yml::e2e-cleanup::Collect ci-lane-result",
@@ -151,7 +146,6 @@
 		"ci.yml::e2e-cleanup::Upload recorded durations",
 		"ci.yml::e2e-cleanup::Verify per-test coverage",
 		"ci.yml::e2e-smoke::Assert exact pins",
-		"ci.yml::e2e-smoke::CI lane not applicable",
 		"ci.yml::e2e-smoke::Cache Playwright browsers",
 		"ci.yml::e2e-smoke::Checkout",
 		"ci.yml::e2e-smoke::Collect ci-lane-result",
@@ -170,7 +164,6 @@
 		"ci.yml::e2e-smoke::Upload ci-lane-result",
 		"ci.yml::e2e-smoke::Wait for e2e stack health",
 		"ci.yml::e2e-test::Assert exact pins",
-		"ci.yml::e2e-test::CI lane not applicable",
 		"ci.yml::e2e-test::Cache Playwright browsers",
 		"ci.yml::e2e-test::Checkout",
 		"ci.yml::e2e-test::Collect ci-lane-result",
@@ -190,7 +183,6 @@
 		"ci.yml::e2e-test::Upload shard coverage report",
 		"ci.yml::e2e-test::Wait for e2e stack health",
 		"ci.yml::front-build::Build front",
-		"ci.yml::front-build::CI lane not applicable (front)",
 		"ci.yml::front-build::Check front React Compiler artifacts",
 		"ci.yml::front-build::Checkout",
 		"ci.yml::front-build::Collect ci-lane-result",
@@ -207,7 +199,6 @@
 		"ci.yml::front-build::Upload ci-lane-result",
 		"ci.yml::front-build::Verify front CSS asset",
 		"ci.yml::front-build::Verify front font bundle",
-		"ci.yml::front-guards::CI lane not applicable (front)",
 		"ci.yml::front-guards::Checkout",
 		"ci.yml::front-guards::Collect ci-lane-result",
 		"ci.yml::front-guards::Install Git hooks",
@@ -220,7 +211,6 @@
 		"ci.yml::front-guards::Setup just",
 		"ci.yml::front-guards::Test front (non-vitest report-all)",
 		"ci.yml::front-guards::Upload ci-lane-result",
-		"ci.yml::front-quality::CI lane not applicable (front)",
 		"ci.yml::front-quality::Check Vitest shard coverage",
 		"ci.yml::front-quality::Check front column-type imports",
 		"ci.yml::front-quality::Check front design system",
@@ -239,7 +229,6 @@
 		"ci.yml::front-quality::Typecheck front",
 		"ci.yml::front-quality::Upload ci-lane-result",
 		"ci.yml::front-quality::Verify paired red proofs",
-		"ci.yml::front-vitest::CI lane not applicable",
 		"ci.yml::front-vitest::Checkout",
 		"ci.yml::front-vitest::Collect ci-lane-result",
 		"ci.yml::front-vitest::Install Git hooks",
@@ -293,7 +282,6 @@
 		"ci.yml::guards::Verify API path-filter coverage",
 		"ci.yml::quality-dotnet::Audit .NET packages",
 		"ci.yml::quality-dotnet::Build .NET solution",
-		"ci.yml::quality-dotnet::CI lane not applicable (quality)",
 		"ci.yml::quality-dotnet::Checkout",
 		"ci.yml::quality-dotnet::Collect ci-lane-result",
 		"ci.yml::quality-dotnet::Install Git hooks",
@@ -309,7 +297,6 @@
 		"ci.yml::quality-dotnet::Test .NET audit fixtures",
 		"ci.yml::quality-dotnet::Upload ci-lane-result",
 		"ci.yml::quality-js::Assert exact pins",
-		"ci.yml::quality-js::CI lane not applicable (quality)",
 		"ci.yml::quality-js::Check complexity bounds",
 		"ci.yml::quality-js::Check formatting",
 		"ci.yml::quality-js::Check unused exports and dependencies",
@@ -363,10 +350,6 @@
 		"ci.yml::api::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"ci.yml::api::CI lane not applicable": {
-			"reason_hash": "8c5030f747022fe0",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'API lane is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -428,10 +411,6 @@
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::audit-development::CI lane not applicable": {
-			"reason_hash": "939a204f229d0c11",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'development audit is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::audit-development::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
@@ -463,10 +442,6 @@
 		"ci.yml::audit-production::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"ci.yml::audit-production::CI lane not applicable": {
-			"reason_hash": "87d338e3c9d5a135",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'production audit is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::audit-production::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -616,10 +591,6 @@
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-build::CI lane not applicable": {
-			"reason_hash": "2fd504ec08a5189a",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E image build is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-build::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
@@ -680,10 +651,6 @@
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-cleanup::CI lane not applicable": {
-			"reason_hash": "e26f93c7068b870b",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E cleanup is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-cleanup::Cleanup e2e images": {
 			"reason_hash": "0a3ad87a548de7b7",
 			"reason": "No exact local command match for run step \"Cleanup e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-cleanup.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
@@ -707,10 +674,6 @@
 		"ci.yml::e2e-smoke::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"ci.yml::e2e-smoke::CI lane not applicable": {
-			"reason_hash": "1985304fc90acd22",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E smoke lane is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -783,10 +746,6 @@
 		"ci.yml::e2e-test::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"ci.yml::e2e-test::CI lane not applicable": {
-			"reason_hash": "a2c89fbe8e8f0f3d",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E shard is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -863,10 +822,6 @@
 		"ci.yml::front-build::Checkout": {
 			"reason_hash": "51be5bfa577c7732",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
-		},
-		"ci.yml::front-build::CI lane not applicable (front)": {
-			"reason_hash": "f514562cd60a8904",
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-build::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -960,10 +915,6 @@
 			"reason_hash": "8d95ff1770bf4055",
 			"reason": "No exact local command match for run step \"Test front (non-vitest report-all)\"; normalized workflow command(s): [\"node scripts/run-guarded.ts scripts/ci/run-non-vitest-report-all.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
-		"ci.yml::front-guards::CI lane not applicable (front)": {
-			"reason_hash": "f514562cd60a8904",
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::front-guards::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
@@ -991,10 +942,6 @@
 		"ci.yml::front-quality::Checkout": {
 			"reason_hash": "51be5bfa577c7732",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
-		},
-		"ci.yml::front-quality::CI lane not applicable (front)": {
-			"reason_hash": "f514562cd60a8904",
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-quality::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -1051,10 +998,6 @@
 		"ci.yml::front-vitest::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"ci.yml::front-vitest::CI lane not applicable": {
-			"reason_hash": "3cf703c3be85f601",
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'front Vitest shard is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-vitest::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -1264,10 +1207,6 @@
 			"reason_hash": "51be5bfa577c7732",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
-		"ci.yml::quality-dotnet::CI lane not applicable (quality)": {
-			"reason_hash": "650c1d84406760a0",
-			"reason": "No exact local command match for run step \"CI lane not applicable (quality)\"; normalized workflow command(s): [\"echo 'quality verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::quality-dotnet::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
@@ -1339,10 +1278,6 @@
 		"ci.yml::quality-js::Checkout": {
 			"reason_hash": "51be5bfa577c7732",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
-		},
-		"ci.yml::quality-js::CI lane not applicable (quality)": {
-			"reason_hash": "650c1d84406760a0",
-			"reason": "No exact local command match for run step \"CI lane not applicable (quality)\"; normalized workflow command(s): [\"echo 'quality verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-js::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
