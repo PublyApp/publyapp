@@ -49,7 +49,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		fake.Attempts.Should().ContainSingle(a => a.Identifier == "alice@example.com");
 
 		// Independent context: the secret at rest is protected, never the plaintext.
-		await using var verify = SocialAccountServiceConnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.SocialAccount.SingleAsync(
 			a => a.Id == connected.Account.GetRequiredId()
 		);
@@ -74,7 +74,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		);
 
 		result.Should().BeOfType<ConnectSocialAccountResult.Refused>();
-		await using var verify = SocialAccountServiceConnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		(await verify.SocialAccount.CountAsync(a => a.TenantId == tenantId))
 			.Should().Be(0);
 	}
@@ -94,7 +94,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		);
 
 		result.Should().BeOfType<ConnectSocialAccountResult.Unreachable>();
-		await using var verify = SocialAccountServiceConnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		(await verify.SocialAccount.CountAsync(a => a.TenantId == tenantId))
 			.Should().Be(0);
 	}
@@ -118,14 +118,6 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 			.Should().Be(1);
 	}
 
-	private static AppDbContext _CreateFreshDbContext(AppDbContext reference) {
-		var connectionString = reference.Database.GetConnectionString();
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
-	}
 }
 
 public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixture> {
@@ -153,7 +145,7 @@ public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixtur
 			.BeOfType<DisconnectSocialAccountResult.Disconnected>().Subject;
 		disconnected.Account.Status.Should().Be(SocialAccountStatus.Revoked);
 
-		await using var verify = SocialAccountServiceDisconnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.SocialAccount.SingleAsync(a => a.Id == accountId);
 		row.Status.Should().Be(SocialAccountStatus.Revoked);
 		row.ProtectedCredentials.Should().BeEmpty();
@@ -176,20 +168,12 @@ public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixtur
 		var result = await service.DisconnectForTenantAsync(accountId);
 
 		result.Should().BeOfType<DisconnectSocialAccountResult.NotFound>();
-		await using var verify = SocialAccountServiceDisconnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.SocialAccount.SingleAsync(a => a.Id == accountId);
 		row.Status.Should().Be(SocialAccountStatus.Active);
 		row.ProtectedCredentials.Should().NotBeEmpty();
 	}
 
-	private static AppDbContext _CreateFreshDbContext(AppDbContext reference) {
-		var connectionString = reference.Database.GetConnectionString();
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
-	}
 }
 
 public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture> {
@@ -225,7 +209,7 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 			.BeOfType<ReconnectSocialAccountResult.Reconnected>().Subject;
 		reconnected.Account.Status.Should().Be(SocialAccountStatus.Active);
 
-		await using var verify = SocialAccountServiceReconnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var rowAfter = await verify.SocialAccount.SingleAsync(a => a.Id == accountId);
 		rowAfter.Status.Should().Be(SocialAccountStatus.Active);
 		rowAfter.LastError.Should().BeNull();
@@ -256,7 +240,7 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 		);
 
 		result.Should().BeOfType<ReconnectSocialAccountResult.Refused>();
-		await using var verify = SocialAccountServiceReconnectSpec._CreateFreshDbContext(db);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var rowAfter = await verify.SocialAccount.SingleAsync(a => a.Id == accountId);
 		rowAfter.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
 		rowAfter.ProtectedCredentials.Should().Be(rowBefore.ProtectedCredentials);
@@ -281,14 +265,6 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 		result.Should().BeOfType<ReconnectSocialAccountResult.NotFound>();
 	}
 
-	private static AppDbContext _CreateFreshDbContext(AppDbContext reference) {
-		var connectionString = reference.Database.GetConnectionString();
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
-	}
 }
 
 public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {

@@ -15,14 +15,8 @@ internal static class SpecDbHelper {
 	/// <summary>
 	/// New context built from a fresh async scope's connection string.
 	/// </summary>
-	public static async Task<AppDbContext> CreateDbContextAsync(ApiFixture fixture) {
-		var connectionString = await SpecDbHelper.GetConnectionStringFromScopeAsync(fixture);
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
+	public static Task<AppDbContext> CreateDbContextAsync(ApiFixture fixture) {
+		return SpecDbHelper.CreateDbContextWithInterceptorAsync(fixture);
 	}
 
 	/// <summary>Connection string read through the fixture's OpenDb handle.</summary>

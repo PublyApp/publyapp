@@ -33,7 +33,9 @@ internal static class TenantMemberTestHelper {
 		ApiFixture fixture,
 		Guid tenantId,
 		string[] permissionKeys,
-		string emailPrefix = "spec-tenant-member"
+		string emailPrefix = "spec-tenant-member",
+		string? firstName = null,
+		string? lastName = null
 	) {
 		await using var handle = fixture.OpenDb();
 		var db = handle.Context;
@@ -42,6 +44,8 @@ internal static class TenantMemberTestHelper {
 		var user = new User {
 			Email = email,
 			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
+			FirstName = firstName,
+			LastName = lastName,
 			IsVerified = true,
 			Status = UserStatus.Active,
 		};

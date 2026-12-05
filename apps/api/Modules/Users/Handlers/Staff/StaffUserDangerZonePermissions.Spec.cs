@@ -2,7 +2,6 @@ using System.Net;
 
 using FluentAssertions;
 
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -213,10 +212,4 @@ public sealed class StaffUserDangerZonePermissionsSpec : IClassFixture<ApiFixtur
 	// -- Helpers --
 	// -- Response DTOs --
 
-	private class FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem> { }
-
-	private record StaffUserItem {
-		public Guid Id { get; init; }
-		public string Email { get; init; } = string.Empty;
-	}
 }

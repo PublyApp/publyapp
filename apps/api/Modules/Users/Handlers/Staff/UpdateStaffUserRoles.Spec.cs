@@ -344,12 +344,6 @@ public sealed class UpdateStaffUserRolesSpec : IClassFixture<ApiFixture> {
 	}
 	// -- Response DTOs --
 
-	private class FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem> { }
-
-	private record StaffUserItem {
-		public Guid Id { get; init; }
-		public string Email { get; init; } = string.Empty;
-	}
 
 	private record StaffRoleCreatedResponse {
 		public Guid RoleId { get; init; }

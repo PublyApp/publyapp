@@ -443,42 +443,24 @@ internal static class TenantTestHelper {
 		string adminFirstName = "Tenant",
 		string adminLastName = "Admin"
 	) {
-		await using var db = fixture.OpenDb();
-
 		var unique = Guid.NewGuid().ToString("N");
-		var tenant = new Tenant {
-			Name = $"{tenantNamePrefix} {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
-		var admin = new User {
-			Email = $"{adminEmailPrefix}-{unique}@example.com",
-			Password = "unused",
-			FirstName = adminFirstName,
-			LastName = adminLastName,
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		_ = await db.Context.Tenant.AddAsync(tenant);
-		_ = await db.Context.User.AddAsync(admin);
-		_ = await db.Context.SaveChangesAsync();
-
-		var adminAccount = UserAccount.CreateTenantAccount(
-			admin.GetRequiredId(),
-			tenant.GetRequiredId()
-		);
-		_ = await db.Context.UserAccount.AddAsync(adminAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-			db.Context,
-			tenant.GetRequiredId(),
-			adminAccount.GetRequiredId()
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			fixture,
+			$"{tenantNamePrefix} {unique}",
+			Guid.NewGuid().ToString("N")[..12],
+			maxUsers: 100
 		);
 
-		return (tenant.GetRequiredId(), admin.GetRequiredId());
+		var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
+			fixture,
+			tenantId,
+			$"{adminEmailPrefix}-{unique}@example.com",
+			adminFirstName,
+			adminLastName,
+			fullAccess: true
+		);
+
+		return (tenantId, adminUserId);
 	}
 
 	/// <summary>
@@ -492,54 +474,34 @@ internal static class TenantTestHelper {
 		string adminEmailPrefix,
 		string peerEmailPrefix
 	) {
-		await using var db = fixture.OpenDb();
-
 		var unique = Guid.NewGuid().ToString("N");
-		var admin = new User {
-			Email = $"{adminEmailPrefix}-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Tenant",
-			LastName = "Admin",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		var suspendedPeer = new User {
-			Email = $"{peerEmailPrefix}-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Suspended",
-			LastName = "Peer",
-			Status = UserStatus.Suspended,
-			IsVerified = true,
-		};
-		var tenant = new Tenant {
-			Name = $"{tenantNamePrefix} {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			fixture,
+			$"{tenantNamePrefix} {unique}",
+			Guid.NewGuid().ToString("N")[..12],
+			maxUsers: 100
+		);
 
-		await db.Context.User.AddRangeAsync(admin, suspendedPeer);
-		_ = await db.Context.Tenant.AddAsync(tenant);
-		_ = await db.Context.SaveChangesAsync();
+		var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
+			fixture,
+			tenantId,
+			$"{adminEmailPrefix}-{unique}@example.com",
+			"Tenant",
+			"Admin",
+			fullAccess: true
+		);
 
-		var tenantId = tenant.GetRequiredId();
-		var accounts = new[] {
-			UserAccount.CreateTenantAccount(admin.GetRequiredId(), tenantId),
-			UserAccount.CreateTenantAccount(suspendedPeer.GetRequiredId(), tenantId),
-		};
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			fixture,
+			tenantId,
+			$"{peerEmailPrefix}-{unique}@example.com",
+			"Suspended",
+			"Peer",
+			status: UserStatus.Suspended,
+			fullAccess: true
+		);
 
-		await db.Context.UserAccount.AddRangeAsync(accounts);
-		_ = await db.Context.SaveChangesAsync();
-
-		foreach (var account in accounts) {
-			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-				db.Context,
-				tenantId,
-				account.GetRequiredId()
-			);
-		}
-
-		return (admin.GetRequiredId(), tenantId);
+		return (adminUserId, tenantId);
 	}
 
 	public static async Task SetUpdatedAtAsync(
@@ -557,29 +519,12 @@ internal static class TenantTestHelper {
 	}
 
 	/// <summary>Swaps two tenant ids so the UUID v7 tiebreaker is exercised.</summary>
-	public static async Task SwapIdsAsync(
+	public static Task SwapIdsAsync(
 		ApiFixture fixture,
 		Guid idA,
 		Guid idB
 	) {
-		await using var db = fixture.OpenDb();
-		var temp = Guid.NewGuid();
-
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			temp,
-			idA
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idA,
-			idB
-		);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE tenants SET id = {0} WHERE id = {1}",
-			idB,
-			temp
-		);
+		return SpecDbHelper.SwapIdsAsync<Tenant>(fixture, idA, idB);
 	}
 
 	// Response DTOs for tenant list deserialization

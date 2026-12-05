@@ -7,9 +7,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -28,7 +26,10 @@ public sealed class FindStaffRolesSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var token = await this._CreateUnprivilegedStaffTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient
+		);
 
 		using var response = await this._Http.SendAsync(
 			new HttpRequestMessage(HttpMethod.Get, FindStaffRolesSpec._GetUrl())
@@ -199,30 +200,6 @@ public sealed class FindStaffRolesSpec : IClassFixture<ApiFixture> {
 		).WithSessionToken(token);
 		using var badResponse = await this._Http.SendAsync(bad);
 		badResponse.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-	}
-
-	private async Task<string> _CreateUnprivilegedStaffTokenAsync() {
-		var email = $"no-perms-roles-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Roles",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var staffAccount = UserAccount.CreateStaffAccount(user.GetRequiredId());
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
 	}
 
 	private sealed record FindStaffRolesResponse {

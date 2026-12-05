@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -342,16 +341,6 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		// -- Helper methods --
 		// -- Response DTOs --
 
-		private class FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem> { }
-
-		private record StaffUserItem {
-			public Guid Id { get; init; }
-			public string Email { get; init; } = string.Empty;
-			public string? LastName { get; init; }
-			public string? FirstName { get; init; }
-			public string? AvatarUrl { get; init; }
-			public string Status { get; init; } = string.Empty;
-		}
 		private async Task<Guid> _CreateTenantOnlyUserAsync(Guid tenantId) {
 			string email = $"tenant-only-{Guid.NewGuid():N}@example.com";
 

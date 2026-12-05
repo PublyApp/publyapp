@@ -11,7 +11,6 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -86,7 +85,14 @@ public sealed class GetScopeAuthDataSpec
 
 			// The seeded Acme admin holds the full-access Owner role (wildcard), so the
 			// exact role-derived set is proven on a member with no seeded roles.
-			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
+			var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(
+				this._Fixture,
+				acmeId,
+				[],
+				"auth-data",
+				"AuthData",
+				"Member"
+			);
 
 			await RoleTestHelper.AssignRoleToTenantUserAsync(
 				this._Fixture,
@@ -184,7 +190,14 @@ public sealed class GetScopeAuthDataSpec
 
 			// The seeded Acme admin holds the full-access Owner role (wildcard), so the
 			// leak-proof set is proven on a member with no seeded roles.
-			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
+			var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(
+				this._Fixture,
+				acmeId,
+				[],
+				"auth-data",
+				"AuthData",
+				"Member"
+			);
 
 			await RoleTestHelper.AssignRoleToTenantUserAsync(
 				this._Fixture,
@@ -247,7 +260,14 @@ public sealed class GetScopeAuthDataSpec
 			// Auth data must expose the full effective role set even if historical data grows
 			// past the configurable write-time cap. A member with no seeded roles keeps the
 			// expected set exactly the created roles.
-			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
+			var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(
+				this._Fixture,
+				acmeId,
+				[],
+				"auth-data",
+				"AuthData",
+				"Member"
+			);
 
 			await RoleTestHelper.AssignRoleToTenantUserAsync(
 				this._Fixture,
@@ -525,30 +545,6 @@ public sealed class GetScopeAuthDataSpec
 				.SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
 
 		updatedCount.Should().Be(1);
-	}
-	// Seeds a tenant member with no role assignments, so a role-derived permission
-	// assertion is not polluted by the seeded admin's full-access Owner role.
-	private async Task<string> _CreateBareTenantMemberAsync(Guid tenantId) {
-		await using var db = this._Fixture.OpenDb();
-
-		var email = $"auth-data-{Guid.NewGuid():N}@example.com";
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "AuthData",
-			LastName = "Member",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		_ = await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId);
-		account.ValidateAccountType();
-		_ = await db.Context.UserAccount.AddAsync(account);
-		await db.Context.SaveChangesAsync();
-
-		return email;
 	}
 	private async Task _ConfigureTenantAuthPermissionLeakScenarioAsync(
 		Guid tenantId,
