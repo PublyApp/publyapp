@@ -28,7 +28,7 @@ import {
 	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 /**
  * Query seam for the GLOBAL (tenant-scope-free) staff tenant-user surface:
@@ -159,18 +159,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 
 const isPositiveSafeInteger = (value: number | undefined): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const getDisplayName = ({
-	firstName,
-	lastName,
-	email,
-}: Pick<
-	GlobalTenantUserDetails,
-	'firstName' | 'lastName' | 'email'
->): string => {
-	const fullName = getUserFullName({ firstName, lastName });
-	return fullName || email;
-};
 
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateGlobalTenantUsers`. */
@@ -414,7 +402,7 @@ export const toGlobalTenantUserDetails = (
 			typeof result?.companyCount === 'number' ? result.companyCount : 0,
 		createdAt: normalizeDate(result?.createdAt),
 		updatedAt: normalizeDate(result?.updatedAt),
-		displayName: getDisplayName({ firstName, lastName, email }),
+		displayName: getUserDisplayName({ firstName, lastName, email }),
 	};
 };
 

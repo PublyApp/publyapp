@@ -35,7 +35,7 @@ import {
 	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 export type StaffTenantUsersQueryVariables = {
 	tenantId: string;
@@ -221,15 +221,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 const isPositiveSafeInteger = (value: number | undefined): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-const getDisplayName = ({
-	firstName,
-	lastName,
-	email,
-}: Pick<StaffTenantUserRow, 'firstName' | 'lastName' | 'email'>): string => {
-	const fullName = getUserFullName({ firstName, lastName });
-	return fullName || email;
-};
-
 export const buildFindStaffTenantUsersQueryParameters = (
 	variables: Omit<StaffTenantUsersQueryVariables, 'tenantId'>,
 ) => ({
@@ -363,7 +354,7 @@ export const toStaffTenantUserRows = (
 	const rows: StaffTenantUserRow[] = [];
 
 	for (const item of items ?? []) {
-		// Email is the required fallback identity `getDisplayName` reads when
+		// Email is the required fallback identity `getUserDisplayName` reads when
 		// no name is set — dropped rather than shown with a `'—'` placeholder
 		// a staff admin can't distinguish from a legitimate value
 		// (shell-r5-F3). A row missing either id is equally malformed — dropped
@@ -391,7 +382,7 @@ export const toStaffTenantUserRows = (
 			),
 			status: item.status ?? null,
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
-			displayName: getDisplayName({ firstName, lastName, email }),
+			displayName: getUserDisplayName({ firstName, lastName, email }),
 		});
 	}
 
@@ -425,7 +416,7 @@ export const toStaffTenantUserDetails = (
 		tenantId: normalizeNullableString(result?.tenantId?.toString()),
 		createdAt: normalizeDate(result?.createdAt),
 		updatedAt: normalizeDate(result?.updatedAt),
-		displayName: getDisplayName({
+		displayName: getUserDisplayName({
 			firstName: normalizeNullableString(result?.firstName),
 			lastName: normalizeNullableString(result?.lastName),
 			email,

@@ -24,6 +24,7 @@ import { invalidateStaffRoles } from '~/lib/query/staff-roles';
 
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 /** Route-local bulk management action for the staff role "users" tab
  * (#1388): selection mode existed nowhere on this surface even though the API
@@ -120,10 +121,14 @@ export const RoleUsersListBulkActions = ({
 			const failureLines = (result?.failedItems ?? []).map((item) => {
 				const userId = String(item.userId ?? '');
 				const row = rows.find((candidate) => candidate.id === userId);
-				const name =
-					[row?.firstName, row?.lastName].filter(Boolean).join(' ') ||
-					row?.email ||
-					userId;
+				const name = getUserDisplayName(
+					{
+						firstName: row?.firstName,
+						lastName: row?.lastName,
+						email: row?.email,
+					},
+					userId,
+				);
 				const reason = reasonLabels.get(item.reason ?? '') ?? item.reason ?? '';
 				return [name, reason].filter(Boolean).join(': ');
 			});

@@ -30,7 +30,7 @@ import {
 	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 /** The staff users table's query variables ARE the shared table search
  * contract (`~/lib/url-state/table-search-params`) — re-declaring the five
@@ -169,22 +169,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 const isPositiveSafeInteger = (value: number | undefined): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-const getDisplayName = ({
-	firstName,
-	lastName,
-	email,
-}: {
-	firstName: string | null;
-	lastName: string | null;
-	email: string;
-}): string => {
-	const fullName = getUserFullName({
-		firstName,
-		lastName,
-	});
-	return fullName || email;
-};
-
 export const buildFindStaffUsersQueryParameters = (
 	variables: StaffUsersQueryVariables,
 ) => {
@@ -208,7 +192,7 @@ export const toStaffUserRows = (
 	const rows: StaffUserRow[] = [];
 
 	for (const item of items ?? []) {
-		// Email is the required fallback identity `getDisplayName` reads when
+		// Email is the required fallback identity `getUserDisplayName` reads when
 		// no name is set — dropped rather than shown with a `'—'` placeholder
 		// a staff admin can't distinguish from a legitimate value
 		// (shell-r5-F3).
@@ -232,7 +216,7 @@ export const toStaffUserRows = (
 				(role): role is string => typeof role === 'string',
 			),
 			status: item.status ?? null,
-			displayName: getDisplayName({ firstName, lastName, email }),
+			displayName: getUserDisplayName({ firstName, lastName, email }),
 			openSessions: item.openSessions ?? 0,
 			lastSignInAt: item.lastSignInAt ?? null,
 			invitedByName: normalizeNullableString(item.invitedByName),
@@ -272,7 +256,7 @@ export const toStaffUserDetails = (
 		status: result?.status ?? null,
 		createdAt: normalizeDate(result?.createdAt),
 		updatedAt: normalizeDate(result?.updatedAt),
-		displayName: getDisplayName({ firstName, lastName, email }),
+		displayName: getUserDisplayName({ firstName, lastName, email }),
 	};
 };
 

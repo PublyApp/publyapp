@@ -16,18 +16,14 @@ import type {
 	useStaffRoleUsersQuery,
 } from '~/lib/query/staff-role-users';
 
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
+
 import type { StaffTeamOverview } from '../../_staff-list-team';
 import { buildStaffTeamPanelGroups } from '../../_staff-list-team';
 import { AssignMembersDrawer } from './_assign-members-drawer';
 import { RoleUsersListBulkActions } from './_users-bulk-actions';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 const EMPTY_FILTERS: ListFiltersValue = {};
-
-const displayName = (row: StaffRoleUserRow, t: Translate): string =>
-	[row.firstName, row.lastName].filter(Boolean).join(' ') ||
-	row.email ||
-	t('no-email-address');
 
 type StaffRoleUsersListProps = {
 	roleId: string;
@@ -143,10 +139,14 @@ export const StaffRoleUsersList = ({
 						: undefined
 				}
 				onOpen={onOpen}
-				openLabel={(row) => t('list-open-row', { name: displayName(row, t) })}
-				rowLabel={(row) => displayName(row, t)}
+				openLabel={(row) =>
+					t('list-open-row', {
+						name: getUserDisplayName(row, t('no-email-address')),
+					})
+				}
+				rowLabel={(row) => getUserDisplayName(row, t('no-email-address'))}
 				mobileCard={(row) => ({
-					title: displayName(row, t),
+					title: getUserDisplayName(row, t('no-email-address')),
 					sub: row.email,
 				})}
 				selection={selection}

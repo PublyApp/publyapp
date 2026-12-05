@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { getActiveSection } from '~/lib/navigation/active-section';
 
 const SETTINGS_TAB_ROUTE_SUFFIXES = [
 	'members',
@@ -15,15 +16,6 @@ const SETTINGS_TAB_ROUTE_SUFFIXES = [
 	'integrations',
 	'billing',
 ] as const;
-type SettingsSection = 'general' | (typeof SETTINGS_TAB_ROUTE_SUFFIXES)[number];
-
-const getActiveSection = (pathname: string): SettingsSection => {
-	const match = SETTINGS_TAB_ROUTE_SUFFIXES.find((suffix) =>
-		pathname.endsWith(`/${suffix}`),
-	);
-
-	return match ?? 'general';
-};
 
 /**
  * The tenant settings home: section tabs over the general, members,
@@ -37,7 +29,11 @@ const TenantSettingsLayout = () => {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	const activeSection = getActiveSection(pathname);
+	const activeSection = getActiveSection(
+		pathname,
+		SETTINGS_TAB_ROUTE_SUFFIXES,
+		'general',
+	);
 
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-page">

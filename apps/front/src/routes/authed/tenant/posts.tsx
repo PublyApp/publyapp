@@ -6,17 +6,9 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { getActiveSection } from '~/lib/navigation/active-section';
 
 const POSTS_TAB_ROUTE_SUFFIXES = ['drafts', 'history', 'queue'] as const;
-type PostsSection = 'calendar' | (typeof POSTS_TAB_ROUTE_SUFFIXES)[number];
-
-const getActiveSection = (pathname: string): PostsSection => {
-	const match = POSTS_TAB_ROUTE_SUFFIXES.find((suffix) =>
-		pathname.endsWith(`/${suffix}`),
-	);
-
-	return match ?? 'calendar';
-};
 
 /**
  * The tenant posts home: section tabs over the calendar, drafts, history and
@@ -28,7 +20,11 @@ const TenantPostsLayout = () => {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	const activeSection = getActiveSection(pathname);
+	const activeSection = getActiveSection(
+		pathname,
+		POSTS_TAB_ROUTE_SUFFIXES,
+		'calendar',
+	);
 
 	return (
 		<div className="space-y-5" data-testid="tenant-posts-page">
