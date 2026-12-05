@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Messaging.Entities;
 
 namespace PublyApp.Api.Modules.Messaging.Services;
@@ -177,7 +178,7 @@ public sealed class EmailLogWriter : IEmailLogWriter {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
 		} catch (DbUpdateException ex)
 				when (ex.InnerException is Npgsql.PostgresException pgEx
-					&& pgEx.SqlState == "23505") {
+					&& PostgresErrors.IsUniqueViolation(pgEx)) {
 			await transaction.RollbackAsync(cancellationToken);
 			var constraint = string.IsNullOrEmpty(pgEx.ConstraintName)
 				? "a provider-event-id unique index"

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.Publishing.Lib;
@@ -127,10 +128,9 @@ public sealed class PublicationRetryService : IPublicationRetryService {
 				cancellationToken
 			);
 		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException {
-				SqlState: "23505",
-				ConstraintName: "ux_job_queue_type_idempotency",
-			}
+			PostgresErrors.IsUniqueViolation(
+				ex, constraintName: "ux_job_queue_type_idempotency"
+			)
 		) {
 			// The due-scan (or an earlier click) already enqueued this key: one job
 			// is in flight, which is exactly the goal.

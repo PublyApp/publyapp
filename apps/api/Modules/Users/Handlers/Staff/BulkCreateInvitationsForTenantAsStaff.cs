@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
@@ -393,34 +394,28 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		Guid tenantId,
 		CancellationToken cancellationToken
 	) {
-		if (succeededInvitations.Count == 0) {
-			return;
-		}
+		var emailByInvitationId = succeededInvitations
+			.ToDictionary(invitation => invitation.InvitationId, invitation => invitation.Email);
 
-		try {
-			await auditLogService.LogManyAsync(
-				succeededInvitations
-					.Select(invitation => new CreateAuditLogArgs(
-						UserId: actorUserId,
-						Action: AuditActions.InvitationCreated,
-						TargetId: invitation.InvitationId,
-						Details: new {
-							invitation.Email,
-							TenantId = tenantId,
-							RoleIds = invitations
-								.First(x => x.Email == invitation.Email)
-								.RoleIds.ToGuidArrayOrEmpty(),
-							Scope = "Tenant"
-						}
-					))
-					.ToList(),
-				cancellationToken
-			);
-		} catch (Exception ex) {
-			logger.LogWarning(
+		await BulkActionAudits.WriteManyBestEffortAsync(
+			auditLogService,
+			actorUserId,
+			AuditActions.InvitationCreated,
+			succeededInvitations.Select(invitation => invitation.InvitationId).ToList(),
+			invitationId => new {
+				Email = emailByInvitationId[invitationId],
+				TenantId = tenantId,
+				RoleIds = invitations
+					.First(x => x.Email == emailByInvitationId[invitationId])
+					.RoleIds.ToGuidArrayOrEmpty(),
+				Scope = "Tenant"
+			},
+			(log, ex, _, _) => log.LogWarning(
 				ex,
 				"Failed to write audit log entries for bulk tenant invitation creation"
-			);
-		}
+			),
+			logger,
+			cancellationToken
+		);
 	}
 }

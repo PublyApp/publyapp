@@ -1,4 +1,3 @@
-using System.Data;
 using System.Reflection;
 
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Seeding;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Permissions.Entities;
 
@@ -45,38 +45,24 @@ public class PermissionSeeder : IEntitySeeder {
 			return;
 		}
 
-		// Check if already in a transaction (e.g., during migrations)
-		var existingTransaction = dbContext.Database.CurrentTransaction;
-		var shouldManageTransaction = existingTransaction is null;
-
-		if (shouldManageTransaction) {
-			await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-			try {
+		await SeederInsertOrIgnore.RunAsync(
+			dbContext,
+			async () => {
 				await dbContext.Permission.AddRangeAsync(newPermissions, cancellationToken);
 				await dbContext.SaveChangesAsync(cancellationToken);
-				await transaction.CommitAsync(cancellationToken);
+			},
+			() => {
 				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation("Seeded {Count} permissions.", newPermissions.Count);
+					this._Logger.LogInformation(
+						"Seeded {Count} permissions.", newPermissions.Count
+					);
 				}
-			} catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505") {
-				await transaction.RollbackAsync(cancellationToken);
-				this._Logger.LogWarning(ex, "Duplicate permissions detected during seeding; skipping insert.");
-			} catch (Exception) {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
-			}
-		} else {
-			// Already in transaction (likely migration), just save changes
-			try {
-				await dbContext.Permission.AddRangeAsync(newPermissions, cancellationToken);
-				await dbContext.SaveChangesAsync(cancellationToken);
-				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation("Seeded {Count} permissions.", newPermissions.Count);
-				}
-			} catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505") {
-				this._Logger.LogWarning(ex, "Duplicate permissions detected during seeding; skipping insert.");
-			}
-		}
+			},
+			ex => this._Logger.LogWarning(
+				ex, "Duplicate permissions detected during seeding; skipping insert."
+			),
+			cancellationToken
+		);
 	}
 
 	/// <summary>

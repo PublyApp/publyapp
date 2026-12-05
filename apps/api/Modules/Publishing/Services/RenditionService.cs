@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 
@@ -132,10 +133,9 @@ public sealed class RenditionService : IRenditionService {
 
 			return result;
 		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException {
-				SqlState: "23505",
-				ConstraintName: "ux_renditions_publication_id",
-			}
+			PostgresErrors.IsUniqueViolation(
+				ex, constraintName: "ux_renditions_publication_id"
+			)
 		) {
 			// Defensive fallback only: every writer of a rendition row holds the publication
 			// row lock, so two first writes cannot race to the insert. If one ever does,

@@ -1,12 +1,9 @@
-using System.Data;
-
 using Microsoft.EntityFrameworkCore;
-
-using Npgsql;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Seeding;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -93,46 +90,22 @@ public class OwnerBootstrapSeeder : IEntitySeeder {
 			IsVerified = true
 		};
 
-		// Check if already in a transaction (e.g., during migrations)
-		var existingTransaction = dbContext.Database.CurrentTransaction;
-		var shouldManageTransaction = existingTransaction is null;
-
-		if (shouldManageTransaction) {
-			await using var transaction = await dbContext.Database.BeginTransactionAsync(
-				IsolationLevel.Serializable,
-				cancellationToken
-			);
-			try {
+		await SeederInsertOrIgnore.RunAsync(
+			dbContext,
+			async () => {
 				await dbContext.User.AddAsync(owner, cancellationToken);
 				await dbContext.SaveChangesAsync(cancellationToken);
-				await transaction.CommitAsync(cancellationToken);
+			},
+			() => {
 				if (this._Logger.IsEnabled(LogLevel.Information)) {
 					this._Logger.LogInformation("Seeded staff owner user.");
 				}
-			} catch (DbUpdateException ex) when (
-				ex.InnerException is PostgresException pgEx
-				&& pgEx.SqlState == "23505"
-			) {
-				await transaction.RollbackAsync(cancellationToken);
-				this._Logger.LogWarning(ex, "Duplicate owner user detected during seeding; skipping insert.");
-			} catch (Exception) {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
-			}
-		} else {
-			try {
-				await dbContext.User.AddAsync(owner, cancellationToken);
-				await dbContext.SaveChangesAsync(cancellationToken);
-				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation("Seeded staff owner user.");
-				}
-			} catch (DbUpdateException ex) when (
-				ex.InnerException is PostgresException pgEx
-				&& pgEx.SqlState == "23505"
-			) {
-				this._Logger.LogWarning(ex, "Duplicate owner user detected during seeding; skipping insert.");
-			}
-		}
+			},
+			ex => this._Logger.LogWarning(
+				ex, "Duplicate owner user detected during seeding; skipping insert."
+			),
+			cancellationToken
+		);
 
 		var reloadedOwner = await (
 			from u in dbContext.User
@@ -161,46 +134,22 @@ public class OwnerBootstrapSeeder : IEntitySeeder {
 		var ownerAccount = UserAccount.CreateStaffAccount(ownerUserId);
 		ownerAccount.ValidateAccountType();
 
-		// Check if already in a transaction (e.g., during migrations)
-		var existingTransaction = dbContext.Database.CurrentTransaction;
-		var shouldManageTransaction = existingTransaction is null;
-
-		if (shouldManageTransaction) {
-			await using var transaction = await dbContext.Database.BeginTransactionAsync(
-				IsolationLevel.Serializable,
-				cancellationToken
-			);
-			try {
+		await SeederInsertOrIgnore.RunAsync(
+			dbContext,
+			async () => {
 				await dbContext.UserAccount.AddAsync(ownerAccount, cancellationToken);
 				await dbContext.SaveChangesAsync(cancellationToken);
-				await transaction.CommitAsync(cancellationToken);
+			},
+			() => {
 				if (this._Logger.IsEnabled(LogLevel.Information)) {
 					this._Logger.LogInformation("Seeded staff owner account.");
 				}
-			} catch (DbUpdateException ex) when (
-				ex.InnerException is PostgresException pgEx
-				&& pgEx.SqlState == "23505"
-			) {
-				await transaction.RollbackAsync(cancellationToken);
-				this._Logger.LogWarning(ex, "Duplicate owner staff account detected during seeding; skipping insert.");
-			} catch (Exception) {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
-			}
-		} else {
-			try {
-				await dbContext.UserAccount.AddAsync(ownerAccount, cancellationToken);
-				await dbContext.SaveChangesAsync(cancellationToken);
-				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation("Seeded staff owner account.");
-				}
-			} catch (DbUpdateException ex) when (
-				ex.InnerException is PostgresException pgEx
-				&& pgEx.SqlState == "23505"
-			) {
-				this._Logger.LogWarning(ex, "Duplicate owner staff account detected during seeding; skipping insert.");
-			}
-		}
+			},
+			ex => this._Logger.LogWarning(
+				ex, "Duplicate owner staff account detected during seeding; skipping insert."
+			),
+			cancellationToken
+		);
 
 		var persistedOwnerAccount = await (
 			from ua in dbContext.UserAccount

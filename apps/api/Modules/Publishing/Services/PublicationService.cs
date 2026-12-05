@@ -11,6 +11,7 @@ using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Services;
 
@@ -314,7 +315,9 @@ public sealed class PublicationService : IPublicationService {
 			select account
 		).ToListAsync(cancellationToken);
 
-		await this._PopulateProjectLinksAsync(accounts, accountIds, cancellationToken);
+		await SocialAccountProjectLinkLoader.LoadAsync(
+			this._DbContext, accounts, cancellationToken
+		);
 
 		foreach (var accountId in accountIds) {
 			var failure = PublicationService._ValidateAccount(accounts, accountId, post);
@@ -676,33 +679,6 @@ public sealed class PublicationService : IPublicationService {
 		}
 
 		return null;
-	}
-
-	/// <summary>
-	/// Loads each account's SocialAccountProject rows into the unmapped Projects
-	/// navigation so <see cref="VisibleIn"/> can evaluate per-project visibility.
-	/// </summary>
-	private async Task _PopulateProjectLinksAsync(
-		List<SocialAccount> accounts,
-		List<Guid> accountIds,
-		CancellationToken cancellationToken
-	) {
-		var links = await (
-			from link in this._DbContext.Set<SocialAccountProject>()
-			where accountIds.Contains(link.SocialAccountId)
-			select new { link.SocialAccountId, link.ProjectId }
-		).ToListAsync(cancellationToken);
-
-		foreach (var account in accounts) {
-			var id = account.GetRequiredId();
-			account.Projects = links
-				.Where(link => link.SocialAccountId == id)
-				.Select(link => new SocialAccountProject {
-					SocialAccountId = id,
-					ProjectId = link.ProjectId,
-				})
-				.ToList();
-		}
 	}
 
 	private static ScheduleResult.InvalidAccounts? _ValidateAccount(

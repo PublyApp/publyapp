@@ -175,9 +175,7 @@ public class PublishingProfileSeeder : IEntitySeeder {
 			if (grantedAny) {
 				try {
 					await dbContext.SaveChangesAsync(cancellationToken);
-				} catch (DbUpdateException ex) when (
-					ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505"
-				) {
+				} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
 					this._Logger.LogWarning(
 						ex,
 						"Duplicate publishing-role rows detected during seeding; skipping insert."
