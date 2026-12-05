@@ -11,11 +11,18 @@ public abstract class PaginatedQuery {
 	[FromQuery(Name = "sort_order")] public string? SortOrder { get; set; }
 
 	public int? GetLimit() {
-		if (this.Limit is null) {
+		return PaginatedQuery.ParseLimit(this.Limit);
+	}
+
+	/// <summary>Shares the exact limit parse with DTOs that carry no sort parameters.</summary>
+	public static int? ParseLimit(string? raw) {
+		if (raw is null) {
 			return null;
 		}
-		if (!int.TryParse(this.Limit, out var limit)) {
-			throw new ArgumentException("Limit must be a valid number", nameof(this.Limit));
+		if (!int.TryParse(raw, out var limit)) {
+			throw new ArgumentException(
+				"Limit must be a valid number", nameof(PaginatedQuery.Limit)
+			);
 		}
 		return limit;
 	}

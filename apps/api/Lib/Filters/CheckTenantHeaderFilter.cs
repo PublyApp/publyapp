@@ -17,18 +17,12 @@ public class CheckTenantHeaderFilter : CheckRequiredHeaderFilter {
 		return authContext.TenantId;
 	}
 
-	protected override void WriteAuthContext(
-		IRequestAuthContext authContext,
-		string value
-	) {
+	protected override void WriteAuthContext(IRequestAuthContext authContext, string value) {
 		authContext.TenantId = value;
 	}
 
 	protected override AppProblemHttpResult MissingValueProblem() {
-		return TypedProblems.BadRequest(
-			"Tenant ID is missing",
-			ResponseKeys.TenantIdRequired
-		);
+		return TypedProblems.BadRequest("Tenant ID is missing", ResponseKeys.TenantIdRequired);
 	}
 }
 

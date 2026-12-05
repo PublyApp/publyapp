@@ -27,8 +27,9 @@ public class SessionAuthFilter : IEndpointFilter {
 		var env = AppEnvironment.Instance;
 
 		// Get session token (should be set by CheckSessionHeaderFilter)
-		var sessionToken = authContext.SessionToken
-			?? httpContext.Request.Headers[env.SESSION_TOKEN_HEADER_KEY].FirstOrDefault();
+		var sessionToken = CheckRequiredHeaderFilter.ResolveValue(
+			httpContext, authContext, env.SESSION_TOKEN_HEADER_KEY, auth => auth.SessionToken
+		);
 
 		if (string.IsNullOrEmpty(sessionToken)) {
 			this._Logger.LogDebug("Session token is missing in request");

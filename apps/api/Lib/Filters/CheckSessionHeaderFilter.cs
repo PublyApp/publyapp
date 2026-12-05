@@ -17,18 +17,12 @@ public class CheckSessionHeaderFilter : CheckRequiredHeaderFilter {
 		return authContext.SessionToken;
 	}
 
-	protected override void WriteAuthContext(
-		IRequestAuthContext authContext,
-		string value
-	) {
+	protected override void WriteAuthContext(IRequestAuthContext authContext, string value) {
 		authContext.SessionToken = value;
 	}
 
 	protected override AppProblemHttpResult MissingValueProblem() {
-		return TypedProblems.Unauthorized(
-			"Session token is missing",
-			ResponseKeys.Unauthorized
-		);
+		return TypedProblems.Unauthorized("Session token is missing", ResponseKeys.Unauthorized);
 	}
 }
 

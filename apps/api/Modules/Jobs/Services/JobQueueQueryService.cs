@@ -107,25 +107,6 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 			["processing"] = JobQueueStatus.Processing,
 		};
 
-	private static List<JobQueueStatus>? _ParseStatusCsv(string? csv, out bool isValid) {
-		isValid = true;
-		if (string.IsNullOrWhiteSpace(csv)) {
-			return null;
-		}
-
-		var statuses = new List<JobQueueStatus>();
-		foreach (var token in csv.Split(',')) {
-			if (!JobQueueQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
-				isValid = false;
-				return null;
-			}
-
-			statuses.Add(status);
-		}
-
-		return statuses;
-	}
-
 	public async Task<FindJobQueueItemsResult> FindAsync(
 		FindJobQueueItemsArgs args,
 		CancellationToken cancellationToken = default
@@ -133,9 +114,8 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 		var effectiveLimit = args.Limit
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
-		var statuses = JobQueueQueryService._ParseStatusCsv(
-			args.StatusCsv,
-			out var hasValidStatuses
+		var statuses = JobQueryFilters.ParseStatusCsv(
+			args.StatusCsv, JobQueueQueryService._StatusCsvValues, out var hasValidStatuses
 		);
 		if (!hasValidStatuses) {
 			return new FindJobQueueItemsResult.InvalidStatusCsv(args.StatusCsv ?? string.Empty);

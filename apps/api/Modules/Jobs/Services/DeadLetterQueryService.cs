@@ -153,25 +153,6 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 			["6"] = (int)ExternalStateStatus.Unclassified,
 		};
 
-	private static List<int>? _ParseStatusCsv(string? csv, out bool isValid) {
-		isValid = true;
-		if (string.IsNullOrWhiteSpace(csv)) {
-			return null;
-		}
-
-		var statuses = new List<int>();
-		foreach (var token in csv.Split(',')) {
-			if (!DeadLetterQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
-				isValid = false;
-				return null;
-			}
-
-			statuses.Add(status);
-		}
-
-		return statuses;
-	}
-
 	public async Task<FindDeadLetterItemsResult> FindAsync(
 		FindDeadLetterItemsArgs args,
 		CancellationToken cancellationToken = default
@@ -179,9 +160,8 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 		var effectiveLimit = args.Limit
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
-		var statuses = DeadLetterQueryService._ParseStatusCsv(
-			args.ExternalStateStatusCsv,
-			out var hasValidStatuses
+		var statuses = JobQueryFilters.ParseStatusCsv(
+			args.ExternalStateStatusCsv, DeadLetterQueryService._StatusCsvValues, out var hasValidStatuses
 		);
 		if (!hasValidStatuses) {
 			return new FindDeadLetterItemsResult.InvalidStatusCsv(

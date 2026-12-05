@@ -19,8 +19,9 @@ public abstract class CheckRequiredHeaderFilter : IEndpointFilter {
 		var httpContext = context.HttpContext;
 		var authContext = httpContext.RequestServices.GetRequiredService<IRequestAuthContext>();
 
-		var value = this.ReadAuthContext(authContext)
-			?? httpContext.Request.Headers[this.HeaderName].FirstOrDefault();
+		var value = CheckRequiredHeaderFilter.ResolveValue(
+			httpContext, authContext, this.HeaderName, this.ReadAuthContext
+		);
 
 		if (string.IsNullOrEmpty(value)) {
 			return this.MissingValueProblem();
@@ -29,5 +30,14 @@ public abstract class CheckRequiredHeaderFilter : IEndpointFilter {
 		this.WriteAuthContext(authContext, value);
 
 		return await next(context);
+	}
+
+	/// <summary>Auth-context value first, then the request header.</summary>
+	internal static string? ResolveValue(
+		HttpContext httpContext, IRequestAuthContext authContext, string headerName,
+		Func<IRequestAuthContext, string?> readAuthContext
+	) {
+		return readAuthContext(authContext)
+			?? httpContext.Request.Headers[headerName].FirstOrDefault();
 	}
 }
