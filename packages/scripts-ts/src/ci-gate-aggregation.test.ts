@@ -56,9 +56,7 @@ test('requires the exact 28 upstream artifact keys', () => {
 	]);
 });
 
-const laneOutputs = (
-	overrides: Partial<Record<string, string>> = {},
-): Record<string, string> => ({
+const laneOutputs = (overrides: Partial<Record<string, string>> = {}) => ({
 	quality: 'false',
 	front: 'false',
 	api: 'false',
@@ -90,13 +88,27 @@ test('a C#-only pull_request expects no front or off-event e2e artifact', () => 
 	assert.ok(keys.includes('docs-react'));
 });
 
-test('a docs-only run expects only the classifier and docs-react upstream', () => {
+test('a docs-only run keeps the always-applicable guards job and docs-react', () => {
 	const keys = expectedUpstreamJobKeys(
 		laneOutputs({ docs: 'true' }),
 		'pull_request',
 	);
 
-	assert.deepEqual(keys, ['classify', 'docs-react']);
+	assert.deepEqual(keys, ['classify', 'guards', 'docs-react']);
+});
+
+test('a job owning an always-applicable lane is never skipped or dropped', () => {
+	// `guards` owns the tracked-file guards, api-path coverage and the quality
+	// ratchet, none of which is classifier-gated: skipping the job would drop
+	// those checks. It must stay unconditional and always be expected, whatever
+	// the classifier says.
+	assert.equal(expectedJobIfExpression('guards'), 'always()');
+	for (const eventName of ['pull_request', 'merge_group', 'push']) {
+		assert.ok(
+			expectedUpstreamJobKeys(laneOutputs(), eventName).includes('guards'),
+			`guards must be expected on ${eventName} even when every lane is false`,
+		);
+	}
 });
 
 test('expected keys and parent modes fail closed on unknown inputs', () => {

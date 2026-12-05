@@ -340,7 +340,6 @@ test('central audit jobs install workspace dependencies before fixtures', async 
 			expectedInstallId,
 			`${jobId}.audit`,
 			`${jobId}.fixtures`,
-			`${jobId}.not-applicable`,
 		]);
 		assert.deepEqual(Object.keys(stepResults), laneSpecs.audit);
 		assert.ok(expectedInstallId in stepResults);
@@ -994,33 +993,38 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		}
 
 		const classifierLanes = ['quality', 'front', 'api', 'e2e', 'docs', 'react'];
-		for (const lane of classifierLanes) {
-			for (const value of ['true', 'false']) {
-				const expected = `needs.classify.outputs.${lane} == '${value}'`;
-				const replacementLane = classifierLanes.find(
-					(candidate) => candidate !== lane,
-				);
-				assert.ok(replacementLane);
-				const mutation = original.replace(
-					expected,
-					`needs.classify.outputs.${replacementLane} == '${value}'`,
-				);
-				assert.notEqual(
-					mutation,
-					original,
-					`${lane} ${value} relevance mutation must change the fixture`,
-				);
-				await writeFile(workflowFile, mutation);
-				const findings = await findCentralCiStructureProblems({ rootDir });
-				assert.ok(
-					findings.some((finding) =>
-						/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
-							finding,
-						),
+		const classifierEdges = [
+			...classifierLanes.map((lane) => [lane, 'true'] as const),
+			// Only the multi-lane jobs keep a sentinel, so only their lanes still
+			// carry a `== 'false'` predicate: a single-lane job is skipped on
+			// exactly that condition and has no reachable not-applicable step.
+			...['quality', 'docs', 'react'].map((lane) => [lane, 'false'] as const),
+		];
+		for (const [lane, value] of classifierEdges) {
+			const expected = `needs.classify.outputs.${lane} == '${value}'`;
+			const replacementLane = classifierLanes.find(
+				(candidate) => candidate !== lane,
+			);
+			assert.ok(replacementLane);
+			const mutation = original.replace(
+				expected,
+				`needs.classify.outputs.${replacementLane} == '${value}'`,
+			);
+			assert.notEqual(
+				mutation,
+				original,
+				`${lane} ${value} relevance mutation must change the fixture`,
+			);
+			await writeFile(workflowFile, mutation);
+			const findings = await findCentralCiStructureProblems({ rootDir });
+			assert.ok(
+				findings.some((finding) =>
+					/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
+						finding,
 					),
-					`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
-				);
-			}
+				),
+				`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
+			);
 		}
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
@@ -1358,6 +1362,16 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/job-level relevance|e2e-test/i,
 		],
 		[
+			'always-applicable guards job skipped by a classifier',
+			jobBlock('guards', (block) =>
+				block.replace(
+					'    if: always()\n',
+					"    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\n",
+				),
+			),
+			/job-level relevance|guards/i,
+		],
+		[
 			'forced skip added',
 			(value) =>
 				value.replace(
@@ -1588,8 +1602,8 @@ test('central structure rejects provenance, dataflow, and collector mutations', 
 			'classifier failure can run a sentinel',
 			(value) =>
 				value.replace(
-					"needs.classify.result == 'success' && needs.classify.outputs.e2e == 'false'",
-					"needs.classify.outputs.e2e == 'false'",
+					"needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'",
+					"needs.classify.outputs.quality == 'false'",
 				),
 			/classifier failure/i,
 		],

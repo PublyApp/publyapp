@@ -70,32 +70,6 @@ const makeRecord = () =>
 		},
 	});
 
-/**
- * #2267/#2606: the full e2e lane belongs to the merge queue and the smoke lane
- * to pull requests, so the off-event lane is skipped at job level and produces
- * no artifact at all.
- */
-const laneModeFor = (
-	jobKey: string,
-	eventName: string,
-): 'relevant' | 'not_applicable' => {
-	const offEvent =
-		eventName === 'merge_group'
-			? jobKey.startsWith('e2e-smoke')
-			: jobKey.startsWith('e2e-test');
-	return offEvent ? 'not_applicable' : 'relevant';
-};
-
-const stepOutcomeFor = (
-	step: string,
-	mode: 'relevant' | 'not_applicable',
-): 'success' | 'skipped' => {
-	if (mode === 'relevant') {
-		return completeStepOutcome(step);
-	}
-	return step.endsWith('.not-applicable') ? 'success' : 'skipped';
-};
-
 const ALL_LANES_RELEVANT = Object.fromEntries(
 	['quality', 'front', 'api', 'e2e', 'docs', 'react'].map((lane) => [
 		lane,
@@ -135,13 +109,12 @@ const makeCompleteRecords = (
 	expectedKeysFor(eventName).map((jobKey) => {
 		const contracts = getExpectedJobLanes(jobKey);
 		assert.ok(contracts);
-		const makeLane = (lane: (typeof contracts)[number]) => {
-			const mode = laneModeFor(jobKey, eventName);
-			return createCiLaneResult({
+		const makeLane = (lane: (typeof contracts)[number]) =>
+			createCiLaneResult({
 				jobKey,
 				lane: lane.lane,
 				expectedSteps: lane.expectedSteps,
-				mode,
+				mode: 'relevant',
 				runId: context.runId,
 				runAttempt,
 				eventSha: context.eventSha,
@@ -151,7 +124,7 @@ const makeCompleteRecords = (
 				stepResults: Object.fromEntries(
 					lane.expectedSteps.map((step) => [
 						step,
-						{ outcome: stepOutcomeFor(step, mode) },
+						{ outcome: completeStepOutcome(step) },
 					]),
 				),
 				report:
@@ -171,7 +144,6 @@ const makeCompleteRecords = (
 							}
 						: undefined,
 			});
-		};
 		const result = makeLane(contracts[0]);
 		for (const lane of contracts.slice(1)) {
 			result.job.lanes[lane.lane] = makeLane(lane).job.lanes[lane.lane];
@@ -322,10 +294,7 @@ test('omitted front nested report is rejected when the front lane is relevant', 
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'relevant',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -335,7 +304,6 @@ test('omitted front nested report is rejected when the front lane is relevant', 
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'success' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'skipped' },
 		},
 	});
 	const failures: string[] = [];
@@ -348,10 +316,7 @@ test('irrelevant front lane rejects an unexpected nested report', () => {
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'not_applicable',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -361,7 +326,6 @@ test('irrelevant front lane rejects an unexpected nested report', () => {
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'skipped' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'success' },
 		},
 		report: {},
 	});
@@ -375,10 +339,7 @@ test('front nested report requires the exact ordered non-Vitest command ABI', ()
 	const record = createCiLaneResult({
 		jobKey: FRONT_REPORT_JOB_ID,
 		lane: 'front',
-		expectedSteps: [
-			`${FRONT_REPORT_JOB_ID}.front`,
-			`${FRONT_REPORT_JOB_ID}.front.not-applicable`,
-		],
+		expectedSteps: [`${FRONT_REPORT_JOB_ID}.front`],
 		mode: 'relevant',
 		runId: context.runId,
 		runAttempt: context.runAttempt,
@@ -388,7 +349,6 @@ test('front nested report requires the exact ordered non-Vitest command ABI', ()
 		workflowEvent: context.workflowEvent,
 		stepResults: {
 			[`${FRONT_REPORT_JOB_ID}.front`]: { outcome: 'success' },
-			[`${FRONT_REPORT_JOB_ID}.front.not-applicable`]: { outcome: 'skipped' },
 		},
 		report: {
 			front: {
@@ -676,9 +636,9 @@ test('aggregation rejects a pull_request run that starts the off-event full e2e 
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
-	assert.match(
+	assert.ok(
+		result.failures.includes('unknown upstream result e2e-test/1'),
 		result.failures.join('\n'),
-		/exactly|unknown upstream result|artifact filename set/,
 	);
 });
 
@@ -714,9 +674,9 @@ test('aggregation rejects a merge_group run that starts the off-event smoke lane
 	} satisfies AggregateInput);
 
 	assert.equal(result.ok, false);
-	assert.match(
+	assert.ok(
+		result.failures.includes('unknown upstream result e2e-smoke'),
 		result.failures.join('\n'),
-		/exactly|unknown upstream result|artifact filename set/,
 	);
 });
 

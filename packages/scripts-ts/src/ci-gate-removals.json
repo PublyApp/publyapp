@@ -1414,6 +1414,76 @@
 			"step_id": "ci.yml::api::Verify API shard partition",
 			"reason": "Moved to the single api-contract job: the same partition proof runs once against the full suite and still gates the merge, while the test shards only execute their assigned tests.",
 			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::audit-development::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::audit-production::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-build::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-cleanup::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-smoke::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-test::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-build::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-guards::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-quality::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-vitest::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::quality-dotnet::CI lane not applicable (quality)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::quality-js::CI lane not applicable (quality)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api-contract::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. Removing it deletes dead evidence plumbing; the final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
 		}
 	]
 }
