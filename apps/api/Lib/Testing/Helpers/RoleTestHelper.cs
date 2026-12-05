@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -105,12 +106,61 @@ internal static class RoleTestHelper {
 		string notFoundMessage,
 		string? missingIdMessage = null
 	) {
-		var trimmedEmail = email.Trim();
-
 		await using var db = fixture.OpenDb();
 
+		var accountId = await RoleTestHelper._FindTenantUserAccountIdAsync(
+			db.Context,
+			tenantId,
+			email,
+			notFoundMessage,
+			missingIdMessage
+		);
+
+		foreach (var roleId in roleIds) {
+			_ = await db.Context.UserAccountRole.AddAsync(
+				new UserAccountRole {
+					UserAccountId = accountId,
+					RoleId = roleId
+				}
+			);
+		}
+
+		await db.Context.SaveChangesAsync();
+	}
+
+	/// <summary>
+	/// Resolves the tenant account id matching <paramref name="email"/>
+	/// (case-insensitive, trimmed), bypassing the API.
+	/// </summary>
+	public static async Task<Guid> GetTenantUserAccountIdByEmailAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		string email,
+		string notFoundMessage,
+		string? missingIdMessage = null
+	) {
+		await using var db = fixture.OpenDb();
+
+		return await RoleTestHelper._FindTenantUserAccountIdAsync(
+			db.Context,
+			tenantId,
+			email,
+			notFoundMessage,
+			missingIdMessage
+		);
+	}
+
+	private static async Task<Guid> _FindTenantUserAccountIdAsync(
+		AppDbContext context,
+		Guid tenantId,
+		string email,
+		string notFoundMessage,
+		string? missingIdMessage
+	) {
+		var trimmedEmail = email.Trim();
+
 		var tenantUserAccounts = await (
-			from account in db.Context.UserAccount
+			from account in context.UserAccount
 			where account.Scope == AccountScope.Tenant
 				&& account.TenantId == tenantId
 				&& !account.IsDeleted
@@ -137,16 +187,7 @@ internal static class RoleTestHelper {
 			throw new InvalidOperationException(missingIdMessage ?? notFoundMessage);
 		}
 
-		foreach (var roleId in roleIds) {
-			_ = await db.Context.UserAccountRole.AddAsync(
-				new UserAccountRole {
-					UserAccountId = tenantUserAccount.Id.Value,
-					RoleId = roleId
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
+		return tenantUserAccount.Id.Value;
 	}
 
 	private sealed record TenantUserAccountLookup(

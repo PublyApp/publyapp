@@ -10,13 +10,10 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
-
-using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 
 namespace PublyApp.Api.Lib.Filters;
 
@@ -281,11 +278,7 @@ public sealed class TenantPermissionFilterSpec
 		// full-access bypass cannot cross into staff-scope enforcement.
 		var acmeAdminToken = await this._AuthClient.LoginAsAcmeAdminAsync();
 
-		var url = PathUtils.Join(
-			AppRoutes.Staff.Root,
-			AppRoutes.Users.ForStaff.Root,
-			AppRoutes.Users.ForStaff.Find
-		);
+		var url = StaffUserTestHelper.GetFindUrl();
 
 		using var request = new HttpRequestMessage(
 			HttpMethod.Get,

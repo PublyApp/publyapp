@@ -669,7 +669,13 @@ public sealed class CreateTenantAsStaffSpec
 	public async Task
 	ItShouldReturnForbiddenForStaffWithoutPermission() {
 		var token =
-			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
+			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+				this._Fixture,
+				this._AuthClient,
+				"tenant-create-no-permission",
+				"Staff",
+				"User"
+			);
 
 		using var response = await this._Http.SendAsync(
 			CreateTenantAsStaffSpec._CreateTenantRequest(

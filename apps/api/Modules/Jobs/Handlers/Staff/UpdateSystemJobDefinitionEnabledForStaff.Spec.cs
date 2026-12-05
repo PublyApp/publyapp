@@ -195,7 +195,13 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenAndChangeNothingWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-sys-enabled",
+			"NoPerm",
+			"SysEnabled"
+		);
 		var (jobKey, definitionId) = await this._SeedDefinitionAsync(isEnabled: true);
 
 		try {

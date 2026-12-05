@@ -168,7 +168,13 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenAndChangeNothingWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-sys-cron",
+			"NoPerm",
+			"SysCron"
+		);
 		var (jobKey, definitionId, _) = await this._SeedDefinitionAsync();
 
 		try {

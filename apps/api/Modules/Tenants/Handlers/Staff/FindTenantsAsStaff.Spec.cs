@@ -43,7 +43,11 @@ public sealed class FindTenantsAsStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-tenants"
+		);
 
 		var url = TenantTestHelper.GetFindUrl();
 		var request = new HttpRequestMessage(
@@ -57,7 +61,11 @@ public sealed class FindTenantsAsStaffSpec
 
 	[Fact]
 	public async Task ItShouldNotGrantPermissionsFromSoftDeletedRoleAssignments() {
-		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-tenants"
+		);
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var roleId = await this._CreateStaffRoleAsync(

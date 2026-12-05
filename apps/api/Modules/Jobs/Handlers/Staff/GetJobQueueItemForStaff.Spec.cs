@@ -102,7 +102,13 @@ public sealed class GetJobQueueItemForStaffSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-queue-item",
+			"NoPerm",
+			"QueueItem"
+		);
 
 		var request = new HttpRequestMessage(
 			HttpMethod.Get,

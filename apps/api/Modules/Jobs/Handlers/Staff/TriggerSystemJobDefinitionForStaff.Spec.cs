@@ -167,7 +167,13 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldWriteNothingWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-sys-trigger",
+			"NoPerm",
+			"SysTrigger"
+		);
 		var (jobKey, definitionId) = await this._SeedDefinitionAsync(isEnabled: true);
 
 		try {

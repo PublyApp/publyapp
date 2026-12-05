@@ -567,35 +567,15 @@ public sealed class GetScopeAuthDataSpec
 		Guid wrongScopeRoleId,
 		string wrongScopePermissionKey
 	) {
-		var trimmedEmail = email.Trim();
-
-		await using var db = this._Fixture.OpenDb();
-
-		var tenantUserAccounts = await (
-			from ua in db.Context.UserAccount
-			where ua.Scope == AccountScope.Tenant
-				&& ua.TenantId == tenantId
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select new {
-				ua.Id,
-				ua.User.Email
-			}
-		).ToListAsync();
-
-		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(
-			account => string.Equals(
-				account.Email,
-				trimmedEmail,
-				StringComparison.OrdinalIgnoreCase
-			)
+		var tenantUserAccountId = await RoleTestHelper.GetTenantUserAccountIdByEmailAsync(
+			this._Fixture,
+			tenantId,
+			email,
+			"Expected tenant user account to exist for auth-data test",
+			"Expected tenant user account id to exist for auth-data test"
 		);
 
-		if (tenantUserAccount is null || tenantUserAccount.Id is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account to exist for auth-data test"
-			);
-		}
+		await using var db = this._Fixture.OpenDb();
 
 		var revokedPermission = await (
 			from pp in db.Context.RolePermission
@@ -616,7 +596,7 @@ public sealed class GetScopeAuthDataSpec
 		var softDeletedLink = await (
 			from uap in db.Context.UserAccountRole
 			where uap.RoleId == softDeletedLinkRoleId
-				&& uap.UserAccountId == tenantUserAccount.Id
+				&& uap.UserAccountId == tenantUserAccountId
 			select uap
 		).FirstOrDefaultAsync();
 

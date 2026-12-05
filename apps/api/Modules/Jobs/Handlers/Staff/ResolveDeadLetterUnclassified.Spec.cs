@@ -166,7 +166,13 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-dlq",
+			"NoPerm",
+			"Dlq"
+		);
 		var (deadLetterId, _, _) = await this._InsertDeadLetterAsync(
 			status: (int)ExternalStateStatus.Unclassified
 		);

@@ -113,7 +113,13 @@ public sealed class FindSystemJobDefinitionsForStaffSpec : IClassFixture<ApiFixt
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-sys-list",
+			"NoPerm",
+			"SysList"
+		);
 
 		var request = new HttpRequestMessage(HttpMethod.Get, FindSystemJobDefinitionsForStaffSpec._Url())
 			.WithSessionToken(unprivileged.Token);

@@ -156,7 +156,13 @@ public sealed class GetDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-dlq-detail",
+			"NoPerm",
+			"DlqDetail"
+		);
 
 		using var response = await this._SendAsync(
 			unprivileged.Token, Guid.NewGuid().ToString()

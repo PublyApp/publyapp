@@ -154,15 +154,17 @@ internal static class StaffUserTestHelper {
 	}
 
 	/// <summary>
-	/// Resolves a staff user id by email through the staff list endpoint.
+	/// Resolves a staff user id by email through the staff list endpoint. Pass
+	/// <paramref name="search"/> to let the API narrow the list first.
 	/// </summary>
 	public static async Task<string> GetStaffUserIdByEmailAsync(
 		HttpClient http,
 		string staffToken,
-		string email
+		string email,
+		string? search = null
 	) {
 		return await http.GetListedIdByEmailAsync<StaffUserListItem>(
-			StaffUserTestHelper.GetFindUrl(limit: 50),
+			StaffUserTestHelper.GetFindUrl(limit: 50, q: search),
 			staffToken,
 			email,
 			$"Staff user with email '{email}' not found",

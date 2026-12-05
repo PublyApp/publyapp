@@ -119,7 +119,13 @@ public sealed class FindDeadLettersForStaffSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-dlq-list",
+			"NoPerm",
+			"DlqList"
+		);
 
 		var request = new HttpRequestMessage(HttpMethod.Get, FindDeadLettersForStaffSpec._Url())
 			.WithSessionToken(unprivileged.Token);

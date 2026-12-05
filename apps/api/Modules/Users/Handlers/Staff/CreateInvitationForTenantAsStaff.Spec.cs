@@ -538,7 +538,13 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 		var tenantId =
 			await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var staffUserToken =
-			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
+			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+				this._Fixture,
+				this._AuthClient,
+				"tenant-invite-unprivileged",
+				"Staff",
+				"User"
+			);
 
 		using var response = await this._Http.SendAsync(
 			CreateInvitationForTenantAsStaffSpec._CreateTenantInviteRequest(

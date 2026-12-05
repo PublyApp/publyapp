@@ -435,7 +435,13 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403ForStaffWithoutUploadPermission() {
-		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"upload-no-permission",
+			"Staff",
+			"User"
+		);
 
 		using var response = await this._Http.SendAsync(
 			CreateStaffUploadSpec._BuildUploadRequest(token, CreateStaffUploadSpec._PngBytes, "logo.png", "image/png")

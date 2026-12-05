@@ -225,7 +225,13 @@ public sealed class JobVisibilityEndpointsForStaffSpec : IClassFixture<ApiFixtur
 
 			// --- unprivileged walk: the same ten routes, ten 403s -------------
 
-			var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
+			var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+				this._Fixture,
+				this._AuthClient,
+				"no-perms-group",
+				"NoPerm",
+				"Group"
+			);
 
 			using var u1 = await this._SendAsync(unprivileged.Token, () =>
 				new HttpRequestMessage(HttpMethod.Get, JobVisibilityEndpointsForStaffSpec._QueueUrl()));
