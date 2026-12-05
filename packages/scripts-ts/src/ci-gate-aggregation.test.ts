@@ -13,15 +13,15 @@ import {
 import { createCiLaneResult } from './ci-lane-result.ts';
 import { repoRoot } from './repo-root.ts';
 
-// Proves the central gate's artifact aggregation fails closed: all 23 expected
+// Proves the central gate's artifact aggregation fails closed: all 28 expected
 // lane artifacts must exist, carry the exact run identity and step set, match
 // classifier relevance, and report successful required work. It also checks
 // that ci.yml invokes this aggregator from the sole final-gate topology.
 
 const workflowsDirectory = path.join(repoRoot(), '.github/workflows');
 
-test('requires the exact 27 upstream artifact keys', () => {
-	assert.equal(EXPECTED_UPSTREAM_JOB_KEYS.length, 27);
+test('requires the exact 28 upstream artifact keys', () => {
+	assert.equal(EXPECTED_UPSTREAM_JOB_KEYS.length, 28);
 	assert.deepEqual(EXPECTED_UPSTREAM_JOB_KEYS, [
 		'classify',
 		'quality-js',
@@ -37,6 +37,7 @@ test('requires the exact 27 upstream artifact keys', () => {
 		'api/2',
 		'api/3',
 		'api/4',
+		'api-contract',
 		'front-vitest/1',
 		'front-vitest/2',
 		'front-vitest/3',
@@ -65,6 +66,9 @@ test('fails closed when a result artifact is missing or has incomplete step evid
 	assert.ok(
 		result.failures.some((failure) => /missing|exactly 22/i.test(failure)),
 	);
+	// The contract job is an upstream input of the gate exactly like the shards:
+	// a run without its artifact must fail closed, not silently skip the check.
+	assert.ok(result.failures.includes('missing upstream result api-contract'));
 });
 
 test('ci-lane-result records preserve the run identity and exact step set', () => {
