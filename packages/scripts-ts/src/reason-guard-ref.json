@@ -130,9 +130,13 @@
 		"ci.yml::e2e-build::Resolve fork state",
 		"ci.yml::e2e-build::Resolve image root",
 		"ci.yml::e2e-build::Resolve image tag",
+		"ci.yml::e2e-build::Scan api image with Trivy",
+		"ci.yml::e2e-build::Scan front image with Trivy",
+		"ci.yml::e2e-build::Scan migrate image with Trivy",
 		"ci.yml::e2e-build::Setup Docker Buildx",
 		"ci.yml::e2e-build::Setup GitHub Actions runtime",
 		"ci.yml::e2e-build::Setup Node for the shard plan",
+		"ci.yml::e2e-build::Upload Trivy image scan reports",
 		"ci.yml::e2e-build::Upload ci-lane-result",
 		"ci.yml::e2e-build::Upload fork e2e images",
 		"ci.yml::e2e-build::Upload the shard plan",
@@ -333,7 +337,15 @@
 		"deploy-images.yml::publish::Log in to GHCR",
 		"deploy-images.yml::publish::Resolve immutable release tag",
 		"deploy-images.yml::publish::Resolve lowercase image namespace",
-		"deploy-images.yml::publish::Set up Docker Buildx"
+		"deploy-images.yml::publish::Set up Docker Buildx",
+		"trivy-weekly.yml::scan::Build the runtime images locally",
+		"trivy-weekly.yml::scan::Checkout",
+		"trivy-weekly.yml::scan::Scan api image with Trivy",
+		"trivy-weekly.yml::scan::Scan front image with Trivy",
+		"trivy-weekly.yml::scan::Scan migrate image with Trivy",
+		"trivy-weekly.yml::scan::Setup Docker Buildx",
+		"trivy-weekly.yml::scan::Setup GitHub Actions runtime",
+		"trivy-weekly.yml::scan::Upload Trivy image scan reports"
 	],
 	"steps": {
 		"ci.yml::api::Build API and OpenAPI document": {
@@ -628,6 +640,18 @@
 			"reason_hash": "01af3298727fd22c",
 			"reason": "No exact local command match for run step \"Resolve image tag\"; normalized workflow command(s): [\"echo \\\"tag=tree-$(git rev-parse HEAD^{tree})\\\" >> \\\"$GITHUB_OUTPUT\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
+		"ci.yml::e2e-build::Scan api image with Trivy": {
+			"reason_hash": "a65109b342b6c06b",
+			"reason": "No exact local command match for run step \"Scan api image with Trivy\"; normalized workflow command(s): [\"node packages/scripts-ts/src/scan-images-with-trivy.ts api \\\"$TRIVY_IMAGE_REF\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::e2e-build::Scan front image with Trivy": {
+			"reason_hash": "db9a57754be2b246",
+			"reason": "No exact local command match for run step \"Scan front image with Trivy\"; normalized workflow command(s): [\"node packages/scripts-ts/src/scan-images-with-trivy.ts front \\\"$TRIVY_IMAGE_REF\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::e2e-build::Scan migrate image with Trivy": {
+			"reason_hash": "4ad1ac9aef2e74bf",
+			"reason": "No exact local command match for run step \"Scan migrate image with Trivy\"; normalized workflow command(s): [\"node packages/scripts-ts/src/scan-images-with-trivy.ts migrate \\\"$TRIVY_IMAGE_REF\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
 		"ci.yml::e2e-build::Setup Docker Buildx": {
 			"reason_hash": "c128ab19bf1f34d3",
 			"reason": "Hosted-only action step \"Setup Docker Buildx\" uses docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":null,\"env\":null}."
@@ -643,6 +667,10 @@
 		"ci.yml::e2e-build::Upload fork e2e images": {
 			"reason_hash": "193f38a577ce95b5",
 			"reason": "Hosted-only action step \"Upload fork e2e images\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork == 'true' && steps.images.outcome == 'success'\",\"with\":{\"name\":\"e2e-stack-images-${{ steps.image-tag.outputs.tag }}\",\"path\":\"/tmp/e2e-images/*.tar.gz\",\"retention-days\":1,\"compression-level\":0,\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Upload Trivy image scan reports": {
+			"reason_hash": "da3db8eccb789cac",
+			"reason": "Hosted-only action step \"Upload Trivy image scan reports\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"name\":\"trivy-image-scan-${{ github.run_attempt }}\",\"path\":\"trivy-*.sarif\",\"retention-days\":7,\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Verify built front image": {
 			"reason_hash": "0cd5eb21feae47a4",
@@ -1475,6 +1503,38 @@
 		"ci.yml::e2e-build::Attest front image": {
 			"reason_hash": "60f81c7b35f62c00",
 			"reason": "Hosted-only action step \"Attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Checkout": {
+			"reason_hash": "78cf6713208e8581",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Setup Docker Buildx": {
+			"reason_hash": "d5a60e6ff7247ee8",
+			"reason": "Hosted-only action step \"Setup Docker Buildx\" uses docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Setup GitHub Actions runtime": {
+			"reason_hash": "e4d157005c7a534d",
+			"reason": "Hosted-only action step \"Setup GitHub Actions runtime\" uses crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"trivy-weekly.yml::scan::Build the runtime images locally": {
+			"reason_hash": "22e515799eadaf89",
+			"reason": "The weekly rebuilds the same three runtime services (api, migrate, front) from apps/front/docker-compose.test.yml, the compose definitions ci.yml::e2e-build already owns, and pushes nothing. It is hosted-only: it needs Docker, Buildx and the GHA build cache, and the local gate has no image to scan."
+		},
+		"trivy-weekly.yml::scan::Scan api image with Trivy": {
+			"reason_hash": "cb122d7f07c47a9e",
+			"reason": "Hosted-only Trivy scan of the api image built earlier in this job from apps/api/Dockerfile target runtime. The local gate has no image to scan, so no mirror is claimed; the step gates on steps.images.outcome so a failed build is never reported as a scan success."
+		},
+		"trivy-weekly.yml::scan::Scan migrate image with Trivy": {
+			"reason_hash": "394cf73b9ea2f18e",
+			"reason": "Hosted-only Trivy scan of the migrate image built earlier in this job from apps/api/Dockerfile target migrate. The local gate has no image to scan, so no mirror is claimed; the step gates on steps.images.outcome so a failed build is never reported as a scan success."
+		},
+		"trivy-weekly.yml::scan::Scan front image with Trivy": {
+			"reason_hash": "e19bbfda7f02ab55",
+			"reason": "Hosted-only Trivy scan of the front image built earlier in this job from apps/front/Dockerfile. The local gate has no image to scan, so no mirror is claimed; the step gates on steps.images.outcome so a failed build is never reported as a scan success."
+		},
+		"trivy-weekly.yml::scan::Upload Trivy image scan reports": {
+			"reason_hash": "6e9c8f59247161be",
+			"reason": "Hosted-only artifact upload of the three SARIF reports. The local gate has no image scan to upload, so no mirror is claimed; the step gates on steps.images.outcome so a failed build uploads nothing."
 		}
 	}
 }

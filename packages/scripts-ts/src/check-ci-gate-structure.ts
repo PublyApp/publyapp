@@ -2439,6 +2439,19 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		},
 		{
 			jobId: 'e2e-build',
+			stepName: 'Upload Trivy image scan reports',
+			stepId: 'trivy-report',
+			condition:
+				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+			with: {
+				name: 'trivy-image-scan-\${{ github.run_attempt }}',
+				path: 'trivy-*.sarif',
+				'retention-days': 7,
+				'if-no-files-found': 'error',
+			},
+		},
+		{
+			jobId: 'e2e-build',
 			stepName: 'Upload fork e2e images',
 			stepId: 'upload-images',
 			condition:

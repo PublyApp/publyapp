@@ -1014,7 +1014,7 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 121 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 125 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
@@ -1036,12 +1036,12 @@ test('central workflow rejects six mutations for every one of its 121 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 121);
+	assert.equal(classifierTrueSteps.length, 125);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		121,
+		125,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -1118,8 +1118,8 @@ test('central workflow rejects six mutations for every one of its 121 classifier
 				rejected += 1;
 			}
 		}
-		assert.equal(mutatedWorkflows.size, 726);
-		assert.equal(rejected, 726);
+		assert.equal(mutatedWorkflows.size, 750);
+		assert.equal(rejected, 750);
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
@@ -2214,7 +2214,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 277 entries', async () => {
+test('central manifest derives honest evidence for every one of its 281 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2227,7 +2227,7 @@ test('central manifest derives honest evidence for every one of its 277 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 277);
+	assert.equal(central.length, 281);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2253,7 +2253,7 @@ test('central manifest derives honest evidence for every one of its 277 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 277);
+	assert.equal(decisions.size, 281);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,
