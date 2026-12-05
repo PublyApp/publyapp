@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -126,7 +127,7 @@ public class AccountService : IAccountService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (AccountService._IsUniqueConstraintViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
 			// Race condition: another request created the account between our check and insert
 			// Detach the failed entity and return appropriate result
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
@@ -480,7 +481,7 @@ public class AccountService : IAccountService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (AccountService._IsUniqueConstraintViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
 			// Race condition: another request created the account between our check and insert
 			// Detach the failed entity and return appropriate result
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
@@ -610,18 +611,4 @@ public class AccountService : IAccountService {
 		};
 	}
 
-	/// <summary>
-	/// Detects unique constraint violations on user_accounts table.
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// Checks table name to avoid masking unrelated unique violations.
-	/// </summary>
-	private static bool _IsUniqueConstraintViolation(DbUpdateException ex) {
-		// Check for PostgreSQL unique constraint violation (23505) on user_accounts table
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("user_accounts", StringComparison.OrdinalIgnoreCase);
-		}
-		return false;
-	}
 }

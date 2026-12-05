@@ -153,6 +153,25 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 			["6"] = (int)ExternalStateStatus.Unclassified,
 		};
 
+	private static List<int>? _ParseStatusCsv(string? csv, out bool isValid) {
+		isValid = true;
+		if (string.IsNullOrWhiteSpace(csv)) {
+			return null;
+		}
+
+		var statuses = new List<int>();
+		foreach (var token in csv.Split(',')) {
+			if (!DeadLetterQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
+				isValid = false;
+				return null;
+			}
+
+			statuses.Add(status);
+		}
+
+		return statuses;
+	}
+
 	public async Task<FindDeadLetterItemsResult> FindAsync(
 		FindDeadLetterItemsArgs args,
 		CancellationToken cancellationToken = default
@@ -160,22 +179,24 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 		var effectiveLimit = args.Limit
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
-		List<int>? statuses = null;
-		if (!string.IsNullOrWhiteSpace(args.ExternalStateStatusCsv)) {
-			statuses = [];
-			foreach (var token in args.ExternalStateStatusCsv.Split(',')) {
-				if (!DeadLetterQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
-					return new FindDeadLetterItemsResult.InvalidStatusCsv(
-						args.ExternalStateStatusCsv
-					);
-				}
-
-				statuses.Add(status);
-			}
+		var statuses = DeadLetterQueryService._ParseStatusCsv(
+			args.ExternalStateStatusCsv,
+			out var hasValidStatuses
+		);
+		if (!hasValidStatuses) {
+			return new FindDeadLetterItemsResult.InvalidStatusCsv(
+				args.ExternalStateStatusCsv ?? string.Empty
+			);
 		}
 
-		var query = DeadLetterQueryService._ApplyFilters(
-			this._BaseQuery(), args.TenantId, statuses, args.JobType
+		var query = JobQueryFilters.Apply<JobDeadLetter, int>(
+			this._BaseQuery(),
+			args.TenantId,
+			statuses,
+			args.JobType,
+			item => item.TenantId,
+			item => item.ExternalStateStatus,
+			item => item.JobType
 		);
 
 		if (args.Search is { } search) {
@@ -480,36 +501,6 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 		return
 			from item in dbContext.JobDeadLetter.AsNoTracking()
 			select item;
-	}
-
-	private static IQueryable<JobDeadLetter> _ApplyFilters(
-		IQueryable<JobDeadLetter> query,
-		Guid? tenantId,
-		List<int>? statuses,
-		string? jobType
-	) {
-		if (tenantId.HasValue) {
-			query =
-				from item in query
-				where item.TenantId == tenantId.Value
-				select item;
-		}
-
-		if (statuses is { Count: > 0 }) {
-			query =
-				from item in query
-				where statuses.Contains(item.ExternalStateStatus)
-				select item;
-		}
-
-		if (!string.IsNullOrEmpty(jobType)) {
-			query =
-				from item in query
-				where item.JobType == jobType
-				select item;
-		}
-
-		return query;
 	}
 
 	private sealed class RequeueEnvelope {

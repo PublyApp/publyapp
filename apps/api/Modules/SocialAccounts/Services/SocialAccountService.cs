@@ -296,7 +296,7 @@ public sealed class SocialAccountService {
 			// Links must be loaded BEFORE VisibleIn runs: with AsNoTracking the
 			// Projects navigation is otherwise empty and every account would look
 			// unattached (visible everywhere) — a cross-project leak.
-			await this._LoadProjectLinksAsync(candidates, cancellationToken);
+			await SocialAccountProjectLinkLoader.LoadAsync(this._Db, candidates, cancellationToken);
 			results = candidates
 				.Where(a => VisibleIn.Visible(a, projectId))
 				.Take(effectiveLimit + 1)
@@ -305,7 +305,7 @@ public sealed class SocialAccountService {
 			results = await orderedQuery
 				.Take(effectiveLimit + 1)
 				.ToListAsync(cancellationToken);
-			await this._LoadProjectLinksAsync(results, cancellationToken);
+			await SocialAccountProjectLinkLoader.LoadAsync(this._Db, results, cancellationToken);
 		}
 
 		string? nextCursor = null;
@@ -595,30 +595,6 @@ public sealed class SocialAccountService {
 	}
 
 	// ── helpers ────────────────────────────────────────────────────────────────
-
-	private async Task _LoadProjectLinksAsync(
-		List<SocialAccount> accounts,
-		CancellationToken cancellationToken
-	) {
-		if (accounts.Count == 0) {
-			return;
-		}
-
-		var ids = accounts.Select(a => a.Id).ToList();
-		var links = await (
-			from l in this._Db.SocialAccountProject.AsNoTracking()
-			where ids.Contains(l.SocialAccountId)
-			select l
-		).ToListAsync(cancellationToken);
-
-		var byAccount = links.GroupBy(l => l.SocialAccountId)
-			.ToDictionary(g => g.Key, g => g.ToList());
-		foreach (var account in accounts) {
-			account.Projects = byAccount.TryGetValue(
-				account.GetRequiredId(), out var value
-			) ? value : [];
-		}
-	}
 
 	internal static SocialAccountListItem ToListItem(SocialAccount account) {
 		return new SocialAccountListItem {

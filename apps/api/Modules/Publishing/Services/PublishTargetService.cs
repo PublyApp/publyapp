@@ -133,7 +133,7 @@ public sealed class PublishTargetService : IPublishTargetService {
 		var accounts = await query.ToListAsync(cancellationToken);
 
 		if (projectId.HasValue) {
-			await this._LoadProjectLinksAsync(accounts, cancellationToken);
+			await SocialAccountProjectLinkLoader.LoadAsync(this._Db, accounts, cancellationToken);
 			accounts = accounts
 				.Where(account => VisibleIn.Visible(account, projectId.Value))
 				.ToList();
@@ -152,29 +152,5 @@ public sealed class PublishTargetService : IPublishTargetService {
 				};
 			})
 			.ToList();
-	}
-
-	private async Task _LoadProjectLinksAsync(
-		List<SocialAccount> accounts,
-		CancellationToken cancellationToken
-	) {
-		if (accounts.Count == 0) {
-			return;
-		}
-
-		var ids = accounts.Select(a => a.Id).ToList();
-		var links = await (
-			from l in this._Db.SocialAccountProject.AsNoTracking()
-			where ids.Contains(l.SocialAccountId)
-			select l
-		).ToListAsync(cancellationToken);
-
-		var byAccount = links.GroupBy(l => l.SocialAccountId)
-			.ToDictionary(g => g.Key, g => g.ToList());
-		foreach (var account in accounts) {
-			account.Projects = byAccount.TryGetValue(
-				account.GetRequiredId(), out var value
-			) ? value : [];
-		}
 	}
 }

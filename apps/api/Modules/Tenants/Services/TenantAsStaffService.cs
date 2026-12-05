@@ -205,8 +205,6 @@ public abstract record FindTenantsAsStaffServiceResult {
 public interface ITenantAsStaffService {
 	Task<Tenant> CreateTenant(Tenant tenant, CancellationToken cancellationToken = default);
 
-	Task<Tenant?> GetTenantByIdAsync(Guid tenantId, CancellationToken cancellationToken = default);
-
 	Task<FindTenantsAsStaffServiceResult> FindTenantsAsStaffAsync(
 		FindTenantsAsStaffArgs args,
 		CancellationToken cancellationToken = default
@@ -302,21 +300,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var result = await this._DbContext.Tenant.AddAsync(tenant, cancellationToken);
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 		return result.Entity;
-	}
-
-	public async Task<Tenant?> GetTenantByIdAsync(Guid tenantId, CancellationToken cancellationToken = default) {
-		var query =
-			from tenant in this._DbContext.Tenant
-			where tenant.Id == tenantId
-			select tenant;
-
-		var foundTenant = await query.FirstOrDefaultAsync(cancellationToken);
-
-		if (foundTenant is not null && !Tenant.IsTenantActive(foundTenant)) {
-			return null;
-		}
-
-		return foundTenant;
 	}
 
 	public async Task<int> CountTenantsAsync(CancellationToken cancellationToken = default) {
@@ -739,18 +722,23 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		);
 	}
 
+	private async Task<bool> _IsTenantCodeTakenAsync(
+		string code,
+		CancellationToken cancellationToken
+	) {
+		return await this._DbContext.Tenant
+			.AsNoTracking()
+			.Where(t => t.Code == code)
+			.AnyAsync(cancellationToken);
+	}
+
 	public async Task<CreateTenantWithInitialUsersOutcome> CreateTenantWithInitialUsersAsync(
 		CreateTenantWithInitialUsersArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		if (args.Code is not null) {
-			var codeTaken = await this._DbContext.Tenant
-				.AsNoTracking()
-				.Where(t => t.Code == args.Code)
-				.AnyAsync(cancellationToken);
-			if (codeTaken) {
-				return new CreateTenantWithInitialUsersOutcome.CodeAlreadyTaken(args.Code);
-			}
+		if (args.Code is not null
+			&& await this._IsTenantCodeTakenAsync(args.Code, cancellationToken)) {
+			return new CreateTenantWithInitialUsersOutcome.CodeAlreadyTaken(args.Code);
 		}
 
 		// Random codes are drawn from a 62^10 keyspace, so a collision is practically
@@ -871,7 +859,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 						InvitationTokens = invitationTokens
 					}
 				);
-			} catch (DbUpdateException ex) when (TenantAsStaffService._IsTenantCodeUniqueViolation(ex)) {
+			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "tenants")) {
 				// The pre-check keeps the common path friendly, but the unique index is the
 				// real guard against concurrent creates racing each other on the same code.
 				await transaction.RollbackAsync(cancellationToken);
@@ -893,20 +881,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		throw new InvalidOperationException(
 			"Unreachable: CreateTenantWithInitialUsersAsync loop always returns."
 		);
-	}
-
-	/// <summary>
-	/// Detects unique constraint violations on the tenants.code column.
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// </summary>
-	private static bool _IsTenantCodeUniqueViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("tenants", StringComparison.OrdinalIgnoreCase);
-		}
-
-		return false;
 	}
 
 	public async Task<SuspendTenantResult> SuspendTenantAsync(

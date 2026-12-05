@@ -107,6 +107,25 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 			["processing"] = JobQueueStatus.Processing,
 		};
 
+	private static List<JobQueueStatus>? _ParseStatusCsv(string? csv, out bool isValid) {
+		isValid = true;
+		if (string.IsNullOrWhiteSpace(csv)) {
+			return null;
+		}
+
+		var statuses = new List<JobQueueStatus>();
+		foreach (var token in csv.Split(',')) {
+			if (!JobQueueQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
+				isValid = false;
+				return null;
+			}
+
+			statuses.Add(status);
+		}
+
+		return statuses;
+	}
+
 	public async Task<FindJobQueueItemsResult> FindAsync(
 		FindJobQueueItemsArgs args,
 		CancellationToken cancellationToken = default
@@ -114,21 +133,25 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 		var effectiveLimit = args.Limit
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
-		List<JobQueueStatus>? statuses = null;
-		if (!string.IsNullOrWhiteSpace(args.StatusCsv)) {
-			statuses = [];
-			foreach (var token in args.StatusCsv.Split(',')) {
-				if (!JobQueueQueryService._StatusCsvValues.TryGetValue(token.Trim(), out var status)) {
-					return new FindJobQueueItemsResult.InvalidStatusCsv(args.StatusCsv);
-				}
-
-				statuses.Add(status);
-			}
+		var statuses = JobQueueQueryService._ParseStatusCsv(
+			args.StatusCsv,
+			out var hasValidStatuses
+		);
+		if (!hasValidStatuses) {
+			return new FindJobQueueItemsResult.InvalidStatusCsv(args.StatusCsv ?? string.Empty);
 		}
 
 		var query = this._BaseQuery();
 
-		query = JobQueueQueryService._ApplyFilters(query, args.TenantId, statuses, args.JobType);
+		query = JobQueryFilters.Apply<JobQueueItem, JobQueueStatus>(
+			query,
+			args.TenantId,
+			statuses,
+			args.JobType,
+			item => item.TenantId,
+			item => item.Status,
+			item => item.JobType
+		);
 
 		if (args.Search is { } search) {
 			var trimmed = search.Trim();
@@ -328,36 +351,6 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 			JobQueueStatus.Processing => "processing",
 			_ => status.ToString(),
 		};
-	}
-
-	private static IQueryable<JobQueueItem> _ApplyFilters(
-		IQueryable<JobQueueItem> query,
-		Guid? tenantId,
-		List<JobQueueStatus>? statuses,
-		string? jobType
-	) {
-		if (tenantId.HasValue) {
-			query =
-				from item in query
-				where item.TenantId == tenantId.Value
-				select item;
-		}
-
-		if (statuses is { Count: > 0 }) {
-			query =
-				from item in query
-				where statuses.Contains(item.Status)
-				select item;
-		}
-
-		if (!string.IsNullOrEmpty(jobType)) {
-			query =
-				from item in query
-				where item.JobType == jobType
-				select item;
-		}
-
-		return query;
 	}
 
 	private IQueryable<JobQueueItem> _BaseQuery() {

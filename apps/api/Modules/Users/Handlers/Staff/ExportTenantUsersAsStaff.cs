@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -192,12 +193,12 @@ public sealed class ExportTenantUsersAsStaff {
 			foreach (var item in items) {
 				cancellationToken.ThrowIfCancellationRequested();
 				var line = string.Join(",",
-					ExportTenantUsersAsStaff._EscapeCsv(item.Email),
-					ExportTenantUsersAsStaff._EscapeCsv(item.FirstName ?? ""),
-					ExportTenantUsersAsStaff._EscapeCsv(item.LastName ?? ""),
-					ExportTenantUsersAsStaff._EscapeCsv(string.Join("; ", item.Roles)),
-					ExportTenantUsersAsStaff._EscapeCsv(item.Status.ToString()),
-					ExportTenantUsersAsStaff._EscapeCsv(item.CreatedAt.ToString("o"))
+					CsvUtils.EscapeCell(item.Email),
+					CsvUtils.EscapeCell(item.FirstName ?? ""),
+					CsvUtils.EscapeCell(item.LastName ?? ""),
+					CsvUtils.EscapeCell(string.Join("; ", item.Roles)),
+					CsvUtils.EscapeCell(item.Status.ToString()),
+					CsvUtils.EscapeCell(item.CreatedAt.ToString("o"))
 				);
 				await writer.WriteLineAsync(line);
 			}
@@ -211,31 +212,5 @@ public sealed class ExportTenantUsersAsStaff {
 			httpContext.Abort();
 			throw;
 		}
-	}
-
-	private static string _EscapeCsv(string value) {
-		// Neutralize formula injection: prefix with single quote if the first
-		// non-whitespace/non-control character is a formula trigger. This
-		// prevents bypass via leading \t, \r, \n, spaces, or other control chars.
-		if (ExportTenantUsersAsStaff._StartsWithFormulaTrigger(value)) {
-			value = "'" + value;
-		}
-
-		if (value.Contains('"') || value.Contains(',') || value.Contains('\n') || value.Contains('\r')) {
-			return "\"" + value.Replace("\"", "\"\"") + "\"";
-		}
-		return value;
-	}
-
-	private static bool _StartsWithFormulaTrigger(string value) {
-		foreach (var c in value) {
-			if (c is '=' or '+' or '-' or '@') {
-				return true;
-			}
-			if (!char.IsWhiteSpace(c) && !char.IsControl(c)) {
-				return false;
-			}
-		}
-		return false;
 	}
 }

@@ -273,36 +273,51 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		MarkPublicationFailedArgs args,
 		CancellationToken cancellationToken
 	) {
-		var publication = await this._LoadAsync(args.PublicationId, args.TenantId, cancellationToken);
-		if (publication is null) {
-			return false;
-		}
-
-		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Failed);
-		var category = args.Category ?? PublicationFailureCategory.Unknown;
-		publication.Status = PublicationStatus.Failed;
-		publication.FailureCategory = category;
-		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(args.Cause, category);
-		// #1446: legalise exactly this save's Status writes (one grant, one save).
-		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
-		await this._Db.SaveChangesAsync(cancellationToken);
-		return true;
+		return await this._MarkAsync(
+			args.PublicationId,
+			args.TenantId,
+			args.Cause,
+			args.Category,
+			PublicationStatus.Failed,
+			PublicationFailureCategory.Unknown,
+			cancellationToken
+		);
 	}
 
 	public async Task<bool> MarkPausedAsync(
 		MarkPublicationPausedArgs args,
 		CancellationToken cancellationToken
 	) {
-		var publication = await this._LoadAsync(args.PublicationId, args.TenantId, cancellationToken);
+		return await this._MarkAsync(
+			args.PublicationId,
+			args.TenantId,
+			args.Cause,
+			args.Category,
+			PublicationStatus.Paused,
+			PublicationFailureCategory.Reconnect,
+			cancellationToken
+		);
+	}
+
+	private async Task<bool> _MarkAsync(
+		Guid publicationId,
+		Guid tenantId,
+		string cause,
+		PublicationFailureCategory? category,
+		PublicationStatus targetStatus,
+		PublicationFailureCategory defaultCategory,
+		CancellationToken cancellationToken
+	) {
+		var publication = await this._LoadAsync(publicationId, tenantId, cancellationToken);
 		if (publication is null) {
 			return false;
 		}
 
-		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Paused);
-		var category = args.Category ?? PublicationFailureCategory.Reconnect;
-		publication.Status = PublicationStatus.Paused;
-		publication.FailureCategory = category;
-		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(args.Cause, category);
+		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, targetStatus);
+		var resolvedCategory = category ?? defaultCategory;
+		publication.Status = targetStatus;
+		publication.FailureCategory = resolvedCategory;
+		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(cause, resolvedCategory);
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);

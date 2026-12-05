@@ -499,7 +499,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 				await transaction.CommitAsync(cancellationToken);
 				return result;
 			} catch (DbUpdateException ex)
-				when (attempt == 0 && StaffRoleUserAssignmentAsStaffService._IsUserAccountRoleDuplicateViolation(ex)) {
+				when (attempt == 0 && PostgresErrors.IsUniqueViolation(ex, "user_account_roles")) {
 				await transaction.RollbackAsync(cancellationToken);
 				foreach (var link in pending) {
 					this._DbContext.Entry(link).State = EntityState.Detached;
@@ -613,13 +613,4 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		);
 	}
 
-	/// <summary>
-	/// A duplicate user_account_roles row (composite primary key violation):
-	/// PostgreSQL 23505 on that table only.
-	/// </summary>
-	private static bool _IsUserAccountRoleDuplicateViolation(DbUpdateException ex) {
-		return ex.InnerException is Npgsql.PostgresException pgEx
-			&& pgEx.SqlState == "23505"
-			&& string.Equals(pgEx.TableName, "user_account_roles", StringComparison.OrdinalIgnoreCase);
-	}
 }
