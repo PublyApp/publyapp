@@ -362,8 +362,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableStringWhenJsonNull() {
 		var model = new NullableStringModel {
-			NullableString = JsonDocument
-				.Parse("null").RootElement,
+			NullableString = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableStringValidator()
 			.Validate(model);
@@ -682,8 +682,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableBooleanWhenJsonNull() {
 		var model = new NullableBooleanModel {
-			NullableBoolean = JsonDocument
-				.Parse("null").RootElement,
+			NullableBoolean = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableBooleanValidator()
 			.Validate(model);
@@ -729,8 +729,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableEmailWhenJsonNull() {
 		var model = new NullableEmailModel {
-			NullableEmail = JsonDocument
-				.Parse("null").RootElement,
+			NullableEmail = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableEmailValidator()
 			.Validate(model);
@@ -767,8 +767,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailRequiredGuidArrayWhenNull() {
 		var model = new GuidArrayModel {
-			RequiredGuidArray = JsonDocument
-				.Parse("null").RootElement,
+			RequiredGuidArray = JsonElement
+				.Parse("null"),
 		};
 		var result = new GuidArrayValidator()
 			.Validate(model);
@@ -868,8 +868,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailGuidArrayAllowingEmptyWhenNull() {
 		var model = new GuidArrayAllowingEmptyModel {
-			GuidArrayAllowingEmpty = JsonDocument
-				.Parse("null").RootElement,
+			GuidArrayAllowingEmpty = JsonElement
+				.Parse("null"),
 		};
 		var result = new GuidArrayAllowingEmptyValidator()
 			.Validate(model);
