@@ -147,11 +147,10 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          'wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/health || exit 1',
-        ]
+      # Exec form, no shell: the API image is chiseled and ships no wget/curl. The
+      # assembly's own --http-health probe GETs the local readiness endpoint and
+      # exits 0/1.
+      test: ['CMD', 'dotnet', 'PublyApp.Api.dll', '--http-health']
       interval: 5s
       timeout: 5s
       retries: 20

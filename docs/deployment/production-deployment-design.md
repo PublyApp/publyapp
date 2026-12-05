@@ -114,7 +114,7 @@ Deploy flow:
 These would have broken deploy #1. They are resolved in the committed `dokploy.yml`:
 
 - Required env set declared (was 2 vars → instant fail-fast), with optional tuning values explicit where operations chose them.
-- Healthcheck `curl` vs Dockerfile `wget` mismatch corrected (the API healthcheck could never pass).
+- Healthcheck now runs the assembly's `--http-health` probe in exec form (the API image is chiseled: no shell, no `curl`, no `wget`).
 - Fixed `container_name` removed.
 - Ordering no longer relies on `depends_on` at all — there is none in the file. Each service carries its own healthcheck (API readiness, worker `--worker-health`, front `GET /health`) and Traefik withholds routing until it passes.
 - Immutable tags pinned (`${RELEASE_TAG}` per service, never `latest`).
