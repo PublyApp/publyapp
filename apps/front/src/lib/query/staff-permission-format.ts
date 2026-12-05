@@ -1,3 +1,5 @@
+import { toTrimmedOrNull } from './wire-normalizers';
+
 /** Human label of a permission module key: `audit_logs` → `Audit Logs`. */
 export const formatModuleLabel = (moduleKey: string): string =>
 	moduleKey
@@ -34,15 +36,6 @@ export type FlatPermissionCatalogEntry = {
 	description: string | null;
 };
 
-const normalizedText = (value: unknown): string | null => {
-	if (typeof value !== 'string') {
-		return null;
-	}
-
-	const trimmed = value.trim();
-	return trimmed || null;
-};
-
 const toCatalogEntry = (
 	moduleKey: string,
 	permission: unknown,
@@ -52,7 +45,7 @@ const toCatalogEntry = (
 	}
 
 	const record = permission as Record<string, unknown>;
-	const key = normalizedText(record.key);
+	const key = toTrimmedOrNull(record.key);
 
 	if (!key) {
 		return null;
@@ -61,8 +54,8 @@ const toCatalogEntry = (
 	return {
 		moduleKey,
 		key,
-		name: normalizedText(record.name),
-		description: normalizedText(record.description),
+		name: toTrimmedOrNull(record.name),
+		description: toTrimmedOrNull(record.description),
 	};
 };
 

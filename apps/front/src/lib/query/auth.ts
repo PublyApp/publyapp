@@ -5,6 +5,8 @@ import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url'
 import type { GetUserAuthDataResult } from '@org/client-ts/models/index';
 import { getUserFullName } from '@org/shared-ts/utils/user.utils';
 
+import { toTrimmedOrNull } from './wire-normalizers';
+
 export type CurrentUser = {
 	id: string;
 	email: string;
@@ -22,28 +24,16 @@ export type CurrentUser = {
  * rather than hand-assembling a prefixed array at a call site. */
 export const CURRENT_USER_QUERY_KEY = ['current-user'] as const;
 
-const normalizeString = (value: string | null | undefined): string | null => {
-	if (typeof value !== 'string') {
-		return null;
-	}
-
-	const trimmed = value.trim();
-	if (trimmed.length > 0) {
-		return trimmed;
-	}
-	return null;
-};
-
 export const toCurrentUser = (
 	result: GetUserAuthDataResult | null | undefined,
 ): CurrentUser | null => {
-	const id = normalizeString(result?.id ?? undefined);
+	const id = toTrimmedOrNull(result?.id);
 	if (!id) {
 		return null;
 	}
 
-	const firstName = normalizeString(result?.firstName);
-	const lastName = normalizeString(result?.lastName);
+	const firstName = toTrimmedOrNull(result?.firstName);
+	const lastName = toTrimmedOrNull(result?.lastName);
 
 	// The generated model types this list as (string | null)[]; keep only real
 	// key strings so the front never renders or compares a null permission.
@@ -55,7 +45,7 @@ export const toCurrentUser = (
 
 	return {
 		id,
-		email: normalizeString(result?.email) ?? '',
+		email: toTrimmedOrNull(result?.email) ?? '',
 		firstName,
 		lastName,
 		avatarUrl: normalizeNullableFileUrl(result?.avatarUrl),
