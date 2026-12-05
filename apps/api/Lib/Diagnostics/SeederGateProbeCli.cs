@@ -38,9 +38,9 @@ public static class SeederGateProbeCli {
 
 	private static async Task<bool> _Run() {
 		if (!AppEnvironment.IsProduction) {
-			Console.Error.WriteLine("Seed gate probe is only valid when ASPNETCORE_ENVIRONMENT=Production.");
-			Environment.ExitCode = 1;
-			return true;
+			return CliFailure.Write(
+				"Seed gate probe is only valid when ASPNETCORE_ENVIRONMENT=Production."
+			);
 		}
 
 		using var dbContext = new AppDbContext(
@@ -160,13 +160,11 @@ public static class SeederGateProbeCli {
 				&& result.HasOwnerAccount
 				&& result.OwnerPasswordIsNotSeedPassword
 				? SeederGateProbeCli.SuccessExitCode
-				: 1;
+				: CliExitCodes.Failure;
 
 			return true;
 		} catch (Exception ex) {
-			Console.Error.WriteLine(ex.Message);
-			Environment.ExitCode = 1;
-			return true;
+			return CliFailure.Write(ex.Message);
 		}
 	}
 }

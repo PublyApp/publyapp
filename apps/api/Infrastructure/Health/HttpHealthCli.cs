@@ -47,7 +47,7 @@ public static class HttpHealthCli {
 		var url = args.Length > 1 ? args[1] : HttpHealthCli.DefaultUrl;
 		if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
 			|| (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) {
-			return HttpHealthCli._Fail($"Not an absolute http(s) URL: {url}");
+			return CliFailure.Write($"Not an absolute http(s) URL: {url}");
 		}
 
 		try {
@@ -60,15 +60,9 @@ public static class HttpHealthCli {
 		} catch (Exception ex) {
 			// The documented contract is an exit code, never a stack trace: whatever the
 			// adapter throws (now or later) still means unhealthy.
-			return HttpHealthCli._Fail(ex.Message);
+			return CliFailure.Write(ex.Message);
 		}
 
-		return true;
-	}
-
-	private static bool _Fail(string cause) {
-		Console.Error.WriteLine(cause);
-		Environment.ExitCode = HttpHealthCli.UnhealthyExitCode;
 		return true;
 	}
 }
