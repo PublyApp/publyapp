@@ -9,6 +9,10 @@ import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -21,7 +25,7 @@ import {
 	toStaffUserRows,
 	useStaffUsersQuery,
 } from '~/lib/query/staff-users';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -79,12 +83,11 @@ const StaffUsersPage = () => {
 		Route.useSearch() as StaffUserListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffUserListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffUserListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -167,14 +170,10 @@ const StaffUsersPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeStaffUserListSearchParams({
-				...search,
-				status: (next.status ?? []) as StaffUserListSearchParams['status'],
-				role: (next.role ?? []) as StaffUserListSearchParams['role'],
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			status: (next.status ?? []) as StaffUserListSearchParams['status'],
+			role: (next.role ?? []) as StaffUserListSearchParams['role'],
+			cursor: undefined,
 		});
 	};
 
@@ -197,22 +196,16 @@ const StaffUsersPage = () => {
 			columns={staffUserColumns(t, i18n.language)}
 			defaultColumns={[...DEFAULT_STAFF_USER_COLUMNS]}
 			lockedColumn="name"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildStaffUserFilters(t)}
 			filtersValue={filtersValue}

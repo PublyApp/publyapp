@@ -6,6 +6,10 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -35,6 +39,7 @@ import type {
 	TableSearchParamInput,
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -99,12 +104,11 @@ const StaffRoleUsersPage = () => {
 	const [pageIndex, setPageIndex] = useState(0);
 	const [shouldLogout, setShouldLogout] = useState(false);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeTableSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTableSearchParams,
+	);
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -274,12 +278,7 @@ const StaffRoleUsersPage = () => {
 									query={usersQuery}
 									errorContent={<RoleUsersErrorContent error={usersError} />}
 									q={search.q ?? ''}
-									sorting={[
-										{
-											id: controller.sort.id,
-											desc: controller.sort.order === 'desc',
-										},
-									]}
+									sorting={toSortingState(controller.sort)}
 									selection={listSelection}
 									rowSelection={selection}
 									selectedIds={selectedIds}
@@ -288,18 +287,11 @@ const StaffRoleUsersPage = () => {
 										if (selection.selectedCount > 0) {
 											return;
 										}
-										onSearchChange({ ...search, q: next, cursor: undefined });
+										onSearchChange({ q: next, cursor: undefined });
 										setPageIndex(0);
 									}}
 									onSortingChange={(next) =>
-										controller.onSortChange(
-											next[0]
-												? {
-														id: next[0].id,
-														order: next[0].desc ? 'desc' : 'asc',
-													}
-												: undefined,
-										)
+										controller.onSortChange(fromSortingState(next))
 									}
 									onClearSelection={selection.clearSelection}
 									onSelectAllVisible={() =>

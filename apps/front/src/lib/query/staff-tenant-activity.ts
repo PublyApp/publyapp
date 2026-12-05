@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -64,9 +65,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 type TenantActivityQueryParameters = {
 	sortId?: string;
 	sortOrder?: SortOrder;
@@ -76,14 +74,13 @@ type TenantActivityQueryParameters = {
 
 export const buildTenantActivityQueryParameters = (
 	variables: TenantActivityQueryVariables,
-): TenantActivityQueryParameters => ({
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
-});
+): TenantActivityQueryParameters =>
+	toListQueryParameters({
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	});
 
 export const toTenantActivityRows = (
 	items: AuditLogListItem[] | null | undefined,

@@ -7,6 +7,10 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -15,6 +19,7 @@ import {
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
 import { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 import { formatDateTime } from '~/utils/format-time';
 
@@ -102,17 +107,28 @@ const StaffInvitationsPage = () => {
 	const { rolesLookup, latchedFacet, idsCsv: roleIdsCsv } = roleFilter;
 	const selectedRoles = roleFilter.ids;
 
-	const onSearchChange = (next: InvitationListSearchParams): void => {
-		void navigate({
-			search: serializeInvitationListSearchParams({
-				...search,
+	const navigateListSearch = (navigateOptions: {
+		search: ReturnType<typeof serializeInvitationListSearchParams>;
+		replace: boolean;
+	}) => void navigate(navigateOptions);
+
+	const onSearchChange = useTableSearchNavigate(
+		navigateListSearch,
+		search,
+		(next) =>
+			serializeInvitationListSearchParams({
 				...next,
 				status: search.status,
 				role: search.role,
 			}) as InvitationListSearchParams,
-			replace: true,
-		});
-	};
+	);
+	// A filter commit carries its own status/role; it must not be pinned.
+	const onFiltersChange = useTableSearchNavigate(
+		navigateListSearch,
+		search,
+		(next) =>
+			serializeInvitationListSearchParams(next) as InvitationListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -200,16 +216,12 @@ const StaffInvitationsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeInvitationListSearchParams({
-				...search,
-				status: serializeInvitationStatusFilter(
-					(next.status ?? []) as KnownInvitationStatus[],
-				),
-				role: serializeInvitationRoleFilter(next.role ?? []),
-				cursor: undefined,
-			}) as InvitationListSearchParams,
-			replace: true,
+		onFiltersChange({
+			status: serializeInvitationStatusFilter(
+				(next.status ?? []) as KnownInvitationStatus[],
+			),
+			role: serializeInvitationRoleFilter(next.role ?? []),
+			cursor: undefined,
 		});
 	};
 
@@ -231,15 +243,9 @@ const StaffInvitationsPage = () => {
 			columns={invitationColumns(t, i18n.language)}
 			defaultColumns={[...DEFAULT_INVITATION_COLUMNS]}
 			lockedColumn="email"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			searchPlaceholder={t('common:search-invitations')}
 			q={search.q ?? ''}
@@ -247,7 +253,7 @@ const StaffInvitationsPage = () => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildInvitationFilters(
 				t,

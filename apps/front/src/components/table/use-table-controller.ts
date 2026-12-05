@@ -108,6 +108,17 @@ export type UseTableControllerResult = {
 	apiVariables: ApiVariables;
 };
 
+export const useFreezeSearchOnSelection = (
+	isSelectionMode: boolean,
+	resetDraftToCommitted: () => void,
+): void => {
+	useEffect(() => {
+		if (isSelectionMode) {
+			resetDraftToCommitted();
+		}
+	}, [isSelectionMode, resetDraftToCommitted]);
+};
+
 /**
  * Composes URL-backed sort/size/search state with a client-only cursor
  * history stack into `apiVariables` for the list query.

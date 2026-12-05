@@ -12,6 +12,7 @@ import {
 	flattenPermissionCatalog,
 	formatModuleLabel,
 } from '~/lib/query/staff-permission-format';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -446,14 +447,6 @@ const comparePermissionGroups = (
 	return left.moduleKey.localeCompare(right.moduleKey);
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const normalizePageIndex = (value: number | undefined): number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-		? value
-		: 0;
-
 export const buildStaffTenantPermissionCatalogOptions = (
 	catalog: unknown,
 ): StaffTenantPermissionOption[] => {
@@ -520,13 +513,13 @@ export const buildStaffTenantPermissionCatalogGroups = (
 export const buildFindStaffTenantRolesQueryParameters = (
 	variables: Omit<StaffTenantRolesQueryVariables, 'tenantId'>,
 ) => ({
-	q: normalizeString(variables.q),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	isFullAccess: variables.isFullAccess,
 });
 
@@ -695,15 +688,14 @@ export const toStaffTenantRolePermissionKeys = (
 
 export const buildFindStaffTenantRoleMembersQueryParameters = (
 	variables: Omit<StaffTenantRoleMembersQueryVariables, 'tenantId' | 'roleId'>,
-) => ({
-	q: normalizeString(variables.q),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	page: String(normalizePageIndex(variables.pageIndex) + 1),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
-});
+) =>
+	toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'page', pageIndex: variables.pageIndex },
+	});
 
 export const toStaffTenantRoleMemberRows = (
 	items: TenantRoleUserItem[] | null | undefined,

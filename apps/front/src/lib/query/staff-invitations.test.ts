@@ -28,6 +28,15 @@ describe('buildFindStaffInvitationsQueryParameters', () => {
 		});
 	});
 
+	test('keeps the legacy numeric limit, including zero', () => {
+		expect(
+			buildFindStaffInvitationsQueryParameters({
+				cursor: undefined,
+				size: 0,
+			}),
+		).toEqual({ limit: '0' });
+	});
+
 	test('omits empty values', () => {
 		expect(
 			buildFindStaffInvitationsQueryParameters({

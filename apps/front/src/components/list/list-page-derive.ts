@@ -2,7 +2,7 @@ import type { SortingState } from '@tanstack/react-table';
 
 import type { FilterCounts } from './filter-menu';
 import type { ListColumn, ListFilter, ListFiltersValue } from './list-types';
-import { listValueHas } from './list-types';
+import { listValueHas, toggleFilterValue } from './list-types';
 
 type SortValue = string | number | null;
 
@@ -130,12 +130,9 @@ export const filterActions = <T>(
 		(filtersValue[key] ?? []).filter((entry) => entry !== value);
 	return {
 		toggleFilter: (key: string, value: string) => {
-			const current = filtersValue[key] ?? [];
 			onChange({
 				...filtersValue,
-				[key]: current.includes(value)
-					? without(key, value)
-					: [...current, value],
+				[key]: toggleFilterValue(filtersValue[key] ?? [], value),
 			});
 		},
 		clearFilter: (key: string) => {

@@ -92,16 +92,11 @@ export const serializeAuditLogCategories = (
 	return unique.length > 0 ? unique.join(',') : undefined;
 };
 
-const parseAuditLogPeriod = (value: unknown): AuditLogPeriod | undefined => {
+export const parseAuditLogPeriod = (
+	value: unknown,
+): AuditLogPeriod | undefined => {
 	const normalized = normalizeString(value);
-	if (
-		normalized === 'today' ||
-		normalized === 'week' ||
-		normalized === 'month'
-	) {
-		return normalized;
-	}
-	return undefined;
+	return AUDIT_LOG_PERIODS.find((period) => period === normalized);
 };
 
 const isDateQueryValue = (value: string): boolean => {

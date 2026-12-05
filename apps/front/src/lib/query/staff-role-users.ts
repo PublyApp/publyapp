@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { invalidateStaffRoles } from '~/lib/query/staff-roles';
 import { invalidateStaffUsers } from '~/lib/query/staff-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
@@ -62,16 +63,6 @@ const normalizeNullableString = (
 	return normalizeString(value) ?? null;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const normalizePageIndex = (value: number | undefined): number => {
-	if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
-		return value;
-	}
-	return 0;
-};
-
 export const toStaffRoleUserRows = (
 	items: StaffRoleUserItem[] | null | undefined,
 ): StaffRoleUserRow[] => {
@@ -98,17 +89,14 @@ export const toStaffRoleUserRows = (
 
 export const buildStaffRoleUsersRequestQuery = (
 	variables: Omit<StaffRoleUsersQueryVariables, 'roleId'>,
-) => {
-	return {
-		q: normalizeString(variables.q),
-		sortId: normalizeString(variables.sortId),
+) =>
+	toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
 		sortOrder: variables.sortOrder,
-		page: String(normalizePageIndex(variables.pageIndex) + 1),
-		limit: isPositiveSafeInteger(variables.size)
-			? String(variables.size)
-			: undefined,
-	};
-};
+		size: variables.size,
+		pagination: { kind: 'page', pageIndex: variables.pageIndex },
+	});
 
 export const staffRoleUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,

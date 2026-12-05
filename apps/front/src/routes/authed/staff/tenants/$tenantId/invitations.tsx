@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
+	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -29,6 +30,7 @@ import {
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -103,15 +105,15 @@ const StaffTenantInvitationsPage = () => {
 	);
 	const isInviteDrawerOpen = search.invite === 1;
 
-	const onSearchChange = (next: typeof search): void => {
-		void navigate({
-			search: serializeInvitationRouteSearchParams({
-				...next,
-				invite: search.invite,
-			}),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		(navigateOptions: {
+			search: ReturnType<typeof serializeInvitationRouteSearchParams>;
+			replace: boolean;
+		}) => void navigate(navigateOptions),
+		search,
+		(next) =>
+			serializeInvitationRouteSearchParams({ ...next, invite: search.invite }),
+	);
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
 		void navigate({
@@ -130,6 +132,7 @@ const StaffTenantInvitationsPage = () => {
 		defaultSize: DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.status ?? ''}`,
 	});
+	const hasActiveSearch = Boolean(controller.search.committed || search.status);
 	const queries = tenantInvitationsQueries({ tenantId, search });
 	const detailsQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
@@ -195,11 +198,7 @@ const StaffTenantInvitationsPage = () => {
 	// search commit the moment selection mode starts; the status
 	// filter triggers are disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	if (shouldRedirectToLogout) {
 		return <LogoutRedirect />;
@@ -277,9 +276,7 @@ const StaffTenantInvitationsPage = () => {
 							rows={rows}
 							query={invitationsQuery}
 							controller={controller}
-							hasActiveSearch={Boolean(
-								controller.search.committed || search.status,
-							)}
+							hasActiveSearch={hasActiveSearch}
 							filters={filters}
 							onInvite={() => setInviteDrawerOpen(true)}
 							t={t}

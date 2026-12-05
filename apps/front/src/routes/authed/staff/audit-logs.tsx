@@ -32,6 +32,7 @@ import {
 	useAuditLogActionsQuery,
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import type {
 	AuditLogListCounts,
@@ -56,6 +57,7 @@ import {
 	auditLogPeriodStart,
 	buildAuditLogsCursorResetKey,
 	parseAuditLogCategories,
+	parseAuditLogPeriod,
 	parseAuditLogsListSearchParams,
 	selectAuditActorFilter,
 	selectAuditSearchFilter,
@@ -260,12 +262,11 @@ const StaffAuditLogsPage = () => {
 	const [isExportOpen, setIsExportOpen] = useState(false);
 	const [shouldLogout, setShouldLogout] = useState(false);
 
-	const onSearchChange = (next: AuditLogsListSearchParams): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeAuditLogsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -340,26 +341,16 @@ const StaffAuditLogsPage = () => {
 
 	const applyFilters = (next: ListFiltersValue): void => {
 		const nextPeriod = (next.period ?? []).at(-1);
-		const preset =
-			nextPeriod === 'today' || nextPeriod === 'week' || nextPeriod === 'month'
-				? nextPeriod
-				: undefined;
-		const keepCustom = nextPeriod === 'custom';
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				category: serializeAuditLogCategories(
-					(next.category ?? []) as HistoryCategory[],
-				),
-				period: preset,
-				sensitivity: (next.sensitivity ?? []).includes('sensitive')
-					? 'sensitive'
-					: undefined,
-				startDate: keepCustom ? search.startDate : undefined,
-				endDate: keepCustom ? search.endDate : undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			category: serializeAuditLogCategories(
+				(next.category ?? []) as HistoryCategory[],
+			),
+			period: parseAuditLogPeriod(nextPeriod),
+			sensitivity: (next.sensitivity ?? []).includes('sensitive')
+				? 'sensitive'
+				: undefined,
+			...customAuditLogDateRange(search, nextPeriod === 'custom'),
+			cursor: undefined,
 		});
 	};
 
@@ -369,15 +360,7 @@ const StaffAuditLogsPage = () => {
 		key: 'startDate' | 'endDate',
 		value: string | undefined,
 	): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				period: undefined,
-				[key]: value,
-				cursor: undefined,
-			}),
-			replace: true,
-		});
+		onSearchChange({ period: undefined, [key]: value, cursor: undefined });
 	};
 
 	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
@@ -428,7 +411,6 @@ const StaffAuditLogsPage = () => {
 				q={search.q ?? ''}
 				onSearch={(next) =>
 					onSearchChange({
-						...search,
 						...selectAuditSearchFilter(next),
 						cursor: undefined,
 					})
@@ -539,6 +521,15 @@ const StaffAuditLogsPage = () => {
 		</>
 	);
 };
+
+/** A custom typed range replaces the period preset (same filter, dates win). */
+const customAuditLogDateRange = (
+	search: AuditLogsListSearchParams,
+	keepCustom: boolean,
+): Pick<AuditLogsListSearchParams, 'startDate' | 'endDate'> =>
+	keepCustom
+		? { startDate: search.startDate, endDate: search.endDate }
+		: { startDate: undefined, endDate: undefined };
 
 export const Route = createFileRoute('/_authed-layout/staff/audit-logs')({
 	staticData: {

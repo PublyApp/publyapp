@@ -76,6 +76,17 @@ export const listValueHas = (
 ): boolean =>
 	Array.isArray(value) ? value.includes(candidate) : value === candidate;
 
+export const toggleFilterValue = <T>(values: readonly T[], value: T): T[] =>
+	values.includes(value)
+		? values.filter((entry) => entry !== value)
+		: [...values, value];
+
+export const filterLabelOrAll = <T>(
+	values: readonly T[],
+	allLabel: string,
+	format: (value: T) => string,
+): string => (values.length === 0 ? allLabel : values.map(format).join(', '));
+
 /** A value's label, or the raw value when the filter has no such choice. */
 export const labelOfFilterValue = <T>(
 	filter: ListFilter<T> | undefined,
