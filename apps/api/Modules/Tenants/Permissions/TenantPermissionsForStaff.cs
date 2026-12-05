@@ -15,39 +15,53 @@ public class TenantPermissionsForStaff : ISlicePermissions {
 	public Permission REACTIVATE { get; }
 
 	public TenantPermissionsForStaff() {
-		this.LIST = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List tenants", Description = "List all tenants" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Liste les tenants", Description = "Liste tous les tenants" });
+		this.LIST = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list",
+			en: ("List tenants", "List all tenants"),
+			fr: ("Liste les tenants", "Liste tous les tenants")
+		);
 
-		this.GET = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "View a tenant", Description = "View a tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir un tenant", Description = "Voir un tenant" });
+		this.GET = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get",
+			en: ("View a tenant", "View a tenant"),
+			fr: ("Voir un tenant", "Voir un tenant")
+		);
 
-		this.CREATE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Create a tenant", Description = "Create a new tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Créer un tenant", Description = "Créer un nouveau tenant" });
+		this.CREATE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"create",
+			en: ("Create a tenant", "Create a new tenant"),
+			fr: ("Créer un tenant", "Créer un nouveau tenant")
+		);
 
-		this.UPDATE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update a tenant", Description = "Update a tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour un tenant", Description = "Mettre à jour un tenant" });
+		this.UPDATE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update",
+			en: ("Update a tenant", "Update a tenant"),
+			fr: ("Mettre à jour un tenant", "Mettre à jour un tenant")
+		);
 
-		this.DELETE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Delete a tenant", Description = "Delete a tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Supprimer un tenant", Description = "Supprimer un tenant" });
+		this.DELETE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"delete",
+			en: ("Delete a tenant", "Delete a tenant"),
+			fr: ("Supprimer un tenant", "Supprimer un tenant")
+		);
 
-		this.SUSPEND = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "suspend" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Suspend a tenant", Description = "Suspend a tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Suspendre un tenant", Description = "Suspendre un tenant" });
+		this.SUSPEND = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"suspend",
+			en: ("Suspend a tenant", "Suspend a tenant"),
+			fr: ("Suspendre un tenant", "Suspendre un tenant")
+		);
 
-		this.REACTIVATE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "reactivate" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Reactivate a tenant", Description = "Reactivate a tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Réactiver un tenant", Description = "Réactiver un tenant" });
+		this.REACTIVATE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"reactivate",
+			en: ("Reactivate a tenant", "Reactivate a tenant"),
+			fr: ("Réactiver un tenant", "Réactiver un tenant")
+		);
 	}
 }
