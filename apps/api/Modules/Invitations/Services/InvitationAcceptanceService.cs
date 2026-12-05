@@ -287,7 +287,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 
 			try {
 				await this._DbContext.SaveChangesAsync(cancellationToken);
-			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
+			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
 				// Race condition: a concurrent request accepted the same tenant
 				// invitation between our existence check and this insert. The
 				// database-enforced membership invariant (ux_user_accounts_tenant_active)

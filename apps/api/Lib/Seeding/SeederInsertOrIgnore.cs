@@ -10,20 +10,30 @@ namespace PublyApp.Api.Lib.Seeding;
 /// <summary>
 /// Runs one seeder insert-or-ignore block: inside a serializable transaction when the
 /// seeder owns it (a migration may already have opened one), tolerating only a unique
-/// violation as "someone else inserted the same natural key first".
+/// violation as "someone else inserted the same natural key first". The unique violation
+/// is handed to <c>onUniqueViolation</c> after the rollback, so each seeder chooses between
+/// logging the duplicate and failing fast.
 /// </summary>
 public static class SeederInsertOrIgnore {
+	/// <summary>
+	/// Runs <paramref name="writeAndSave"/> and then <paramref name="logSeeded"/>. A unique
+	/// violation is rolled back and delegated to <paramref name="onUniqueViolation"/>;
+	/// rethrowing from that delegate aborts the seed (the transaction is already rolled back).
+	/// </summary>
 	public static async Task RunAsync(
 		AppDbContext dbContext,
 		Func<Task> writeAndSave,
 		Action logSeeded,
-		Action<DbUpdateException> logDuplicate,
+		Func<DbUpdateException, Task> onUniqueViolation,
 		CancellationToken cancellationToken = default
 	) {
 		if (dbContext.Database.CurrentTransaction is not null) {
-			await SeederInsertOrIgnore._WriteToleratingDuplicatesAsync(
-				writeAndSave, logSeeded, logDuplicate
-			);
+			try {
+				await writeAndSave();
+				logSeeded();
+			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
+				await onUniqueViolation(ex);
+			}
 			return;
 		}
 
@@ -36,23 +46,25 @@ public static class SeederInsertOrIgnore {
 			logSeeded();
 		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
 			await transaction.RollbackAsync(cancellationToken);
-			logDuplicate(ex);
+			await onUniqueViolation(ex);
 		} catch (Exception) {
 			await transaction.RollbackAsync(cancellationToken);
 			throw;
 		}
 	}
 
-	private static async Task _WriteToleratingDuplicatesAsync(
-		Func<Task> writeAndSave,
-		Action logSeeded,
-		Action<DbUpdateException> logDuplicate
-	) {
-		try {
-			await writeAndSave();
-			logSeeded();
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
-			logDuplicate(ex);
+	/// <summary>Logs the duplicate and carries on as if the insert had been skipped.</summary>
+	public static Func<DbUpdateException, Task> LogAndIgnore(Action<DbUpdateException> logDuplicate) {
+		return exception => {
+			logDuplicate(exception);
+			return Task.CompletedTask;
+		};
+	}
+
+	/// <summary>Rethrows the duplicate so the seed aborts; the transaction is already rolled back.</summary>
+	public static Func<DbUpdateException, Task> Rethrow {
+		get {
+			return static exception => Task.FromException(exception);
 		}
 	}
 }

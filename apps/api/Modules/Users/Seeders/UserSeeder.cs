@@ -96,8 +96,10 @@ public class UserSeeder : IEntitySeeder {
 					this._Logger.LogInformation("Seeded {Count} users.", newUsers.Count);
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate users detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate users detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);

@@ -101,8 +101,10 @@ public class OwnerBootstrapSeeder : IEntitySeeder {
 					this._Logger.LogInformation("Seeded staff owner user.");
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate owner user detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate owner user detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);
@@ -145,8 +147,10 @@ public class OwnerBootstrapSeeder : IEntitySeeder {
 					this._Logger.LogInformation("Seeded staff owner account.");
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate owner staff account detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate owner staff account detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);

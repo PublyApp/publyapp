@@ -64,8 +64,10 @@ public class UserAccountSeeder : IEntitySeeder {
 					this._Logger.LogInformation("Seeded {Count} user accounts.", newAccounts.Count);
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate accounts detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate accounts detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);

@@ -127,7 +127,7 @@ public class AccountService : IAccountService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
 			// Race condition: another request created the account between our check and insert
 			// Detach the failed entity and return appropriate result
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
@@ -481,7 +481,7 @@ public class AccountService : IAccountService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
 			// Race condition: another request created the account between our check and insert
 			// Detach the failed entity and return appropriate result
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;

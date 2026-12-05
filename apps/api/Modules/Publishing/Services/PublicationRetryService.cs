@@ -128,8 +128,8 @@ public sealed class PublicationRetryService : IPublicationRetryService {
 				cancellationToken
 			);
 		} catch (DbUpdateException ex) when (
-			PostgresErrors.IsUniqueViolation(
-				ex, constraintName: "ux_job_queue_type_idempotency"
+			PostgresErrors.IsUniqueViolationOnConstraint(
+				ex, "ux_job_queue_type_idempotency"
 			)
 		) {
 			// The due-scan (or an earlier click) already enqueued this key: one job

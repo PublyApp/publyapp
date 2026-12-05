@@ -58,8 +58,10 @@ public class PermissionSeeder : IEntitySeeder {
 					);
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate permissions detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate permissions detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);

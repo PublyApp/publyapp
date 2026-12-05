@@ -458,7 +458,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			await transaction.CommitAsync(cancellationToken);
 			return RetryTransitionResult.Retried;
 		} catch (DbUpdateException ex) when (
-			PostgresErrors.IsUniqueViolation(ex, constraintName: "ux_publications_post_account")
+			PostgresErrors.IsUniqueViolationOnConstraint(ex, "ux_publications_post_account")
 		) {
 			// A fresh publish-now took the pair while this row sat Failed (Failed
 			// rows release the partial unique index).

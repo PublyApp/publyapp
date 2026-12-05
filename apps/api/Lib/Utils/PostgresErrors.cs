@@ -9,41 +9,73 @@ namespace PublyApp.Api.Lib.Utils;
 /// </summary>
 public static class PostgresErrors {
 	/// <summary>
-	/// True when <paramref name="exception"/> wraps a unique violation (SQLSTATE 23505),
-	/// optionally narrowed to one table and/or one constraint name.
+	/// True when <paramref name="exception"/> wraps a unique violation (SQLSTATE 23505).
 	/// </summary>
-	public static bool IsUniqueViolation(
-		DbUpdateException exception,
-		string? tableName = null,
-		string? constraintName = null
-	) {
+	public static bool IsUniqueViolation(DbUpdateException exception) {
 		return exception.InnerException is PostgresException postgresException
-			&& PostgresErrors.IsUniqueViolation(postgresException, tableName, constraintName);
+			&& PostgresErrors.IsUniqueViolation(postgresException);
 	}
 
 	/// <summary>
-	/// True when <paramref name="exception"/> is a unique violation (SQLSTATE 23505),
-	/// optionally narrowed to one table and/or one constraint name.
+	/// True when <paramref name="exception"/> is a unique violation (SQLSTATE 23505).
 	/// </summary>
-	public static bool IsUniqueViolation(
+	public static bool IsUniqueViolation(PostgresException exception) {
+		return exception.SqlState == PostgresErrorCodes.UniqueViolation;
+	}
+
+	/// <summary>
+	/// True when <paramref name="exception"/> wraps a unique violation on
+	/// <paramref name="tableName"/> (case-insensitive).
+	/// </summary>
+	public static bool IsUniqueViolationOnTable(
+		DbUpdateException exception,
+		string tableName
+	) {
+		return exception.InnerException is PostgresException postgresException
+			&& PostgresErrors.IsUniqueViolationOnTable(postgresException, tableName);
+	}
+
+	/// <summary>
+	/// True when <paramref name="exception"/> is a unique violation on
+	/// <paramref name="tableName"/> (case-insensitive).
+	/// </summary>
+	public static bool IsUniqueViolationOnTable(
 		PostgresException exception,
-		string? tableName = null,
-		string? constraintName = null
+		string tableName
 	) {
 		return exception.SqlState == PostgresErrorCodes.UniqueViolation
-			&& PostgresErrors._MatchesWhenGiven(
-				exception.TableName, tableName, StringComparison.OrdinalIgnoreCase
-			)
-			&& PostgresErrors._MatchesWhenGiven(
-				exception.ConstraintName, constraintName, StringComparison.Ordinal
-			);
+			&& string.Equals(exception.TableName, tableName, StringComparison.OrdinalIgnoreCase);
+	}
+
+	/// <summary>
+	/// True when <paramref name="exception"/> wraps a unique violation on exactly
+	/// <paramref name="constraintName"/> (ordinal, case-sensitive).
+	/// </summary>
+	public static bool IsUniqueViolationOnConstraint(
+		DbUpdateException exception,
+		string constraintName
+	) {
+		return exception.InnerException is PostgresException postgresException
+			&& PostgresErrors.IsUniqueViolationOnConstraint(postgresException, constraintName);
+	}
+
+	/// <summary>
+	/// True when <paramref name="exception"/> is a unique violation on exactly
+	/// <paramref name="constraintName"/> (ordinal, case-sensitive).
+	/// </summary>
+	public static bool IsUniqueViolationOnConstraint(
+		PostgresException exception,
+		string constraintName
+	) {
+		return exception.SqlState == PostgresErrorCodes.UniqueViolation
+			&& string.Equals(exception.ConstraintName, constraintName, StringComparison.Ordinal);
 	}
 
 	/// <summary>
 	/// True when <paramref name="exception"/> wraps a unique violation on one of the exact
 	/// constraint names: a natural-key filter, so any other unique index must propagate.
 	/// </summary>
-	public static bool IsUniqueViolation(
+	public static bool IsUniqueViolationOnConstraint(
 		DbUpdateException exception,
 		IReadOnlySet<string> constraintNames
 	) {
@@ -52,13 +84,5 @@ public static class PostgresErrors {
 			ConstraintName: not null
 		} postgresException
 			&& constraintNames.Contains(postgresException.ConstraintName);
-	}
-
-	private static bool _MatchesWhenGiven(
-		string? actual,
-		string? expected,
-		StringComparison comparison
-	) {
-		return expected is null || string.Equals(actual, expected, comparison);
 	}
 }

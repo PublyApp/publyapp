@@ -133,8 +133,8 @@ public sealed class RenditionService : IRenditionService {
 
 			return result;
 		} catch (DbUpdateException ex) when (
-			PostgresErrors.IsUniqueViolation(
-				ex, constraintName: "ux_renditions_publication_id"
+			PostgresErrors.IsUniqueViolationOnConstraint(
+				ex, "ux_renditions_publication_id"
 			)
 		) {
 			// Defensive fallback only: every writer of a rendition row holds the publication

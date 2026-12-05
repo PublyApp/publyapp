@@ -56,7 +56,7 @@ public class BulkSeeder {
 		DbUpdateException ex,
 		IReadOnlySet<string> expectedConstraintNames
 	) {
-		return PostgresErrors.IsUniqueViolation(ex, expectedConstraintNames);
+		return PostgresErrors.IsUniqueViolationOnConstraint(ex, expectedConstraintNames);
 	}
 
 	/// <summary>

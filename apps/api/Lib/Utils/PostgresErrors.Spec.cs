@@ -38,7 +38,7 @@ public sealed class PostgresErrorsSpec {
 
 	[Fact]
 	public void ItShouldAcceptUniqueViolationOnTheExpectedTable() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnTable(
 			PostgresErrorsSpec._UniqueViolation("user_accounts"),
 			"user_accounts"
 		).Should().BeTrue();
@@ -46,7 +46,7 @@ public sealed class PostgresErrorsSpec {
 
 	[Fact]
 	public void ItShouldMatchTableNamesCaseInsensitively() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnTable(
 			PostgresErrorsSpec._UniqueViolation("user_accounts"),
 			"USER_ACCOUNTS"
 		).Should().BeTrue();
@@ -54,7 +54,7 @@ public sealed class PostgresErrorsSpec {
 
 	[Fact]
 	public void ItShouldRejectUniqueViolationOnAnotherTable() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnTable(
 			PostgresErrorsSpec._UniqueViolation("tenants"),
 			"user_accounts"
 		).Should().BeFalse();
@@ -62,8 +62,8 @@ public sealed class PostgresErrorsSpec {
 
 	[Fact]
 	public void ItShouldRejectUniqueViolationWithoutATableName() {
-		PostgresErrors.IsUniqueViolation(
-			PostgresErrorsSpec._UniqueViolation(null),
+		PostgresErrors.IsUniqueViolationOnTable(
+			PostgresErrorsSpec._UniqueViolation(),
 			"user_accounts"
 		).Should().BeFalse();
 	}
@@ -80,12 +80,12 @@ public sealed class PostgresErrorsSpec {
 			)
 		);
 
-		PostgresErrors.IsUniqueViolation(exception, "user_accounts").Should().BeFalse();
+		PostgresErrors.IsUniqueViolationOnTable(exception, "user_accounts").Should().BeFalse();
 	}
 
 	[Fact]
 	public void ItShouldRejectANonPostgresInnerException() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnTable(
 			PostgresErrorsSpec._Wrap(new InvalidOperationException("not postgres")),
 			"user_accounts"
 		).Should().BeFalse();
@@ -109,48 +109,49 @@ public sealed class PostgresErrorsSpec {
 
 	[Fact]
 	public void ItShouldAcceptUniqueViolationOnTheExpectedConstraint() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("publications", "ux_publications_post_account"),
-			constraintName: "ux_publications_post_account"
+			"ux_publications_post_account"
 		).Should().BeTrue();
 	}
 
 	[Fact]
 	public void ItShouldRejectUniqueViolationOnAnotherConstraint() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("publications", "ix_publications_post_id"),
-			constraintName: "ux_publications_post_account"
+			"ux_publications_post_account"
 		).Should().BeFalse();
 	}
 
 	[Fact]
 	public void ItShouldRejectUniqueViolationWithoutAConstraintName() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("publications"),
-			constraintName: "ux_publications_post_account"
+			"ux_publications_post_account"
 		).Should().BeFalse();
 	}
 
 	[Fact]
 	public void ItShouldMatchConstraintNamesCaseSensitively() {
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("publications", "ux_publications_post_account"),
-			constraintName: "UX_PUBLICATIONS_POST_ACCOUNT"
+			"UX_PUBLICATIONS_POST_ACCOUNT"
 		).Should().BeFalse();
 	}
 
 	[Fact]
-	public void ItShouldRequireBothTableAndConstraintWhenBothAreGiven() {
-		PostgresErrors.IsUniqueViolation(
-			PostgresErrorsSpec._UniqueViolation("publications", "ux_publications_post_account"),
-			"renditions",
+	public void ItShouldIgnoreTableNamesWhenNarrowingToAConstraint() {
+		PostgresErrors.IsUniqueViolationOnConstraint(
+			PostgresErrorsSpec._UniqueViolation("renderings", "ux_publications_post_account"),
 			"ux_publications_post_account"
-		).Should().BeFalse();
+		).Should().BeTrue();
+	}
 
-		PostgresErrors.IsUniqueViolation(
+	[Fact]
+	public void ItShouldIgnoreConstraintNamesWhenNarrowingToATable() {
+		PostgresErrors.IsUniqueViolationOnTable(
 			PostgresErrorsSpec._UniqueViolation("publications", "ux_publications_post_account"),
-			"publications",
-			"ux_publications_post_account"
+			"publications"
 		).Should().BeTrue();
 	}
 
@@ -162,7 +163,7 @@ public sealed class PostgresErrorsSpec {
 			"ux_user_accounts_project_active",
 		};
 
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("user_accounts", "ux_user_accounts_tenant_active"),
 			expected
 		).Should().BeTrue();
@@ -175,7 +176,7 @@ public sealed class PostgresErrorsSpec {
 			"ux_user_accounts_tenant_active",
 		};
 
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("user_accounts", "ix_user_accounts_created_at"),
 			expected
 		).Should().BeFalse();
@@ -187,7 +188,7 @@ public sealed class PostgresErrorsSpec {
 			"ux_user_accounts_staff_active",
 		};
 
-		PostgresErrors.IsUniqueViolation(
+		PostgresErrors.IsUniqueViolationOnConstraint(
 			PostgresErrorsSpec._UniqueViolation("user_accounts"),
 			expected
 		).Should().BeFalse();
@@ -209,7 +210,7 @@ public sealed class PostgresErrorsSpec {
 			)
 		);
 
-		PostgresErrors.IsUniqueViolation(exception, expected).Should().BeFalse();
+		PostgresErrors.IsUniqueViolationOnConstraint(exception, expected).Should().BeFalse();
 	}
 
 	[Fact]
@@ -220,16 +221,24 @@ public sealed class PostgresErrorsSpec {
 	}
 
 	[Fact]
+	public void ItShouldNarrowAPostgresExceptionToTheExpectedTable() {
+		var exception = PostgresErrorsSpec._PostgresUniqueViolation("user_accounts");
+
+		PostgresErrors.IsUniqueViolationOnTable(exception, "user_accounts").Should().BeTrue();
+		PostgresErrors.IsUniqueViolationOnTable(exception, "tenants").Should().BeFalse();
+	}
+
+	[Fact]
 	public void ItShouldNarrowAPostgresExceptionToTheExpectedConstraint() {
 		var exception = PostgresErrorsSpec._PostgresUniqueViolation(
 			"publications", "ux_publications_post_account"
 		);
 
-		PostgresErrors.IsUniqueViolation(
-			exception, constraintName: "ux_publications_post_account"
+		PostgresErrors.IsUniqueViolationOnConstraint(
+			exception, "ux_publications_post_account"
 		).Should().BeTrue();
-		PostgresErrors.IsUniqueViolation(
-			exception, constraintName: "ux_renditions_publication_id"
+		PostgresErrors.IsUniqueViolationOnConstraint(
+			exception, "ux_renditions_publication_id"
 		).Should().BeFalse();
 	}
 

@@ -1,9 +1,8 @@
-using System.Data;
-
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Seeding;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
 
@@ -83,28 +82,19 @@ public class StaffRoleSeeder : IEntitySeeder {
 			return;
 		}
 
-		var existingTransaction = dbContext.Database.CurrentTransaction;
-		var shouldManageTransaction = existingTransaction is null;
-
-		if (shouldManageTransaction) {
-			await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-			try {
+		await SeederInsertOrIgnore.RunAsync(
+			dbContext,
+			async () => {
 				await dbContext.Role.AddRangeAsync(newRoles, cancellationToken);
 				await dbContext.SaveChangesAsync(cancellationToken);
-				await transaction.CommitAsync(cancellationToken);
+			},
+			() => {
 				if (this._Logger.IsEnabled(LogLevel.Information)) {
 					this._Logger.LogInformation("Seeded {Count} staff roles.", newRoles.Count);
 				}
-			} catch (Exception) {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
-			}
-		} else {
-			await dbContext.Role.AddRangeAsync(newRoles, cancellationToken);
-			await dbContext.SaveChangesAsync(cancellationToken);
-			if (this._Logger.IsEnabled(LogLevel.Information)) {
-				this._Logger.LogInformation("Seeded {Count} staff roles.", newRoles.Count);
-			}
-		}
+			},
+			SeederInsertOrIgnore.Rethrow,
+			cancellationToken
+		);
 	}
 }

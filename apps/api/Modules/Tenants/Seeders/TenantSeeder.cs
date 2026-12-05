@@ -76,8 +76,10 @@ public class TenantSeeder : IEntitySeeder {
 					this._Logger.LogInformation("Seeded {Count} tenants.", newTenants.Count);
 				}
 			},
-			ex => this._Logger.LogWarning(
-				ex, "Duplicate tenants detected during seeding; skipping insert."
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate tenants detected during seeding; skipping insert."
+				)
 			),
 			cancellationToken
 		);
