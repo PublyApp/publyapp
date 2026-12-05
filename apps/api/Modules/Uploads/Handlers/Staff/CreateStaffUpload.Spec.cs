@@ -269,7 +269,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturn413WhenFileExceedsMaxSize() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		// Stays under the transport-level RequestSizeLimitAttribute buffer
+		// Stays under the transport-level ConfiguredRequestSizeLimitMetadata buffer
 		// (UPLOAD_MAX_BYTES + UploadLimits.MultipartHeaderHeadroomBytes) so this
 		// exercises the handler's own size check, not Kestrel's earlier rejection.
 		var oversized = new byte[AppEnvironment.Instance.UPLOAD_MAX_BYTES + 1];
@@ -296,7 +296,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		// actually configures at runtime), and any body under Kestrel's 30 MB
 		// default reaches the handler's own size check regardless, which returns
 		// the same 413. Reading the endpoint metadata directly is the only way
-		// this test fails when the RequestSizeLimitAttribute is dropped or its
+		// this test fails when the ConfiguredRequestSizeLimitMetadata is dropped or its
 		// value drifts.
 		using var scope = this._Fixture.Factory.Services.CreateScope();
 		var dataSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();
@@ -311,7 +311,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 
 		sizeLimit.Should().NotBeNull(
 			"the CreateStaffUpload endpoint must declare a transport-level "
-			+ "RequestSizeLimitAttribute so an unauthenticated or over-quota "
+			+ "ConfiguredRequestSizeLimitMetadata so an unauthenticated or over-quota "
 			+ "caller cannot force a full oversized multipart body to be "
 			+ "spooled to disk before being rejected"
 		);

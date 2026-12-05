@@ -1,6 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
-
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.RateLimiting;
@@ -109,9 +108,8 @@ public static class PostEndpointsForTenant {
 			// multipart body is spooled, mirroring CreateStaffUpload: the
 			// handler's own UPLOAD_MAX_BYTES check stays authoritative.
 			.WithMetadata(
-				new RequestSizeLimitAttribute(
-					AppEnvironment.Instance.UPLOAD_MAX_BYTES
-					+ UploadLimits.MultipartHeaderHeadroomBytes
+				new ConfiguredRequestSizeLimitMetadata(
+					UploadLimits.MultipartHeaderHeadroomBytes
 				)
 			)
 			.WithTenantPermission([AppPermissions.Tenant.Posts.CREATE]);
@@ -166,9 +164,8 @@ public static class PostEndpointsForTenant {
 			.Produces<AppProblemDetails>(StatusCodes.Status409Conflict)
 			.DisableAntiforgery()
 			.WithMetadata(
-				new RequestSizeLimitAttribute(
-					AppEnvironment.Instance.UPLOAD_MAX_BYTES
-					+ UploadLimits.MultipartHeaderHeadroomBytes
+				new ConfiguredRequestSizeLimitMetadata(
+					UploadLimits.MultipartHeaderHeadroomBytes
 				)
 			)
 			.WithTenantPermission([AppPermissions.Tenant.Posts.CREATE]);

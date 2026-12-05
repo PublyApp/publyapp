@@ -129,14 +129,15 @@ public static class ServiceRegistration {
 		});
 
 		// Caps multipart form bodies (the upload endpoint) at a bound above
-		// RequestSizeLimitAttribute's threshold on that endpoint (UPLOAD_MAX_BYTES + 8192).
+		// ConfiguredRequestSizeLimitMetadata's threshold on that endpoint (UPLOAD_MAX_BYTES + 8192).
 		// Deliberately set higher, not equal: FormOptions' own limit is enforced by the
 		// multipart reader during form binding and throws a 400 InvalidDataException,
-		// which would otherwise race Kestrel's IHttpMaxRequestBodySizeFeature check (413)
-		// for a body sized right at the shared threshold — RequestSizeLimitAttribute must
-		// be the one that trips first so oversize uploads consistently get 413, not 400.
-		// This is purely defense-in-depth against non-upload multipart abuse; the
-		// endpoint-level RequestSizeLimitAttribute is the authoritative cap here.
+		// which would otherwise race the endpoint-routing middleware's max-body-size check
+		// (413, from that metadata) for a body sized right at the shared threshold —
+		// ConfiguredRequestSizeLimitMetadata must be the one that trips first so oversize
+		// uploads consistently get 413, not 400. This is purely defense-in-depth against
+		// non-upload multipart abuse; the endpoint-level ConfiguredRequestSizeLimitMetadata
+		// is the authoritative cap here.
 		builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options => {
 			options.MultipartBodyLengthLimit =
 				AppEnvironment.Instance.UPLOAD_MAX_BYTES + UploadLimits.FormOptionsHeadroomBytes;

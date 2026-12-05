@@ -440,6 +440,30 @@ const readProgramSource = (worktree) => {
 	}
 };
 
+/** Polls until the stack is ready, the migration reports an error, or the boot budget runs out. */
+const waitUntilReady = async (errorFile, stop) => {
+	const startedAt = Date.now();
+	for (;;) {
+		await sleep(2000);
+		if (existsSync(errorFile)) {
+			process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
+			await stop('SIGINT', 1);
+			return;
+		}
+		const missing = await missingReadyTargets();
+		if (missing.length === 0) {
+			say('Prêt : API http://localhost:5000, interface http://localhost:5050');
+			return;
+		}
+		// 3 minutes covers a cold migration + boot (#2305 measured ~25 s on a warm DB).
+		if (Date.now() - startedAt > 180_000) {
+			process.stderr.write(`\n✖ ${readinessFailure(missing)}\n`);
+			await stop('SIGINT', 1);
+			return;
+		}
+	}
+};
+
 const main = async () => {
 	const ref = parseRef(process.argv.slice(2).join(' '));
 	const clone = mainClone();
@@ -507,26 +531,7 @@ const main = async () => {
 			process.exit(code ?? 0);
 		}
 	});
-	const startedAt = Date.now();
-	for (;;) {
-		await sleep(2000);
-		if (existsSync(errorFile)) {
-			process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
-			await stop('SIGINT', 1);
-			return;
-		}
-		const missing = await missingReadyTargets();
-		if (missing.length === 0) {
-			say('Prêt : API http://localhost:5000, interface http://localhost:5050');
-			return;
-		}
-		// 3 minutes covers a cold migration + boot (#2305 measured ~25 s on a warm DB).
-		if (Date.now() - startedAt > 180_000) {
-			process.stderr.write(`\n✖ ${readinessFailure(missing)}\n`);
-			await stop('SIGINT', 1);
-			return;
-		}
-	}
+	await waitUntilReady(errorFile, stop);
 };
 
 if (isDirectRun(import.meta.url)) {

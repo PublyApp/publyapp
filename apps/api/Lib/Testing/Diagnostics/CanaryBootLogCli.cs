@@ -6,16 +6,31 @@ namespace PublyApp.Api.Lib.Testing.Diagnostics;
 
 /// <summary>
 /// Runs the shipped API assembly as a child process and hands back the exit code plus the
-/// raw output streams (#1309/#1319 probe harness). The child inherits this process's
-/// environment (Testcontainers connection string, master key), so the witness call sites
-/// in Program.Main run for real — same child-process pattern as the probes in
-/// AppRoleComposition.Spec and SeederGateProbeCli.
+/// raw output streams (#1309/#1319 probe harness). By default the child inherits this
+/// process's environment (Testcontainers connection string, master key), so the witness
+/// call sites in Program.Main run for real — same child-process pattern as the probes in
+/// AppRoleComposition.Spec and SeederGateProbeCli; <c>inheritEnvironment: false</c> keeps
+/// only OS plumbing and the explicit entries.
 /// <para>
 /// Lives under Lib/Testing so it compiles ONLY into the test project (the API csproj
 /// excludes Lib/Testing/**); the shipped artifact stays untouched.
 /// </para>
 /// </summary>
 public static class CanaryBootLogCli {
+	// OS plumbing only: the child needs its runtime and a temp/home directory, never an
+	// app config value. Everything else is dropped for the isolated-environment specs.
+	private static readonly string[] _PassThroughEnvironmentKeys = [
+		"PATH",
+		"HOME",
+		"DOTNET_ROOT",
+		"DOTNET_HOST_PATH",
+		"TMPDIR",
+		"TEMP",
+		"TMP",
+		"LANG",
+		"LC_ALL",
+	];
+
 	/// <summary>
 	/// Launches the API assembly in emit mode. Throws if the child exits non-zero, emits no
 	/// markers (probe not wired into Main), or emits markers without a begin line.
@@ -71,19 +86,33 @@ public static class CanaryBootLogCli {
 	/// environment first so a guard spec can only enable the probe through an explicit
 	/// entry in <paramref name="env"/> — ambient leakage from the test process can never
 	/// silently flip a refusal case into an acceptance case.
+	/// <para>
+	/// <paramref name="inheritEnvironment"/> false spawns the child with only OS plumbing
+	/// (PATH/HOME/dotnet location) and the explicit <paramref name="env"/> entries, so a
+	/// spec can prove a command needs no runtime configuration even though the test host
+	/// process sets every required variable.
+	/// </para>
+	/// <para>
+	/// <paramref name="workingDirectory"/> defaults to the test assembly's directory. Pass a
+	/// directory outside the repository to keep a child that boots the app from finding the
+	/// repo's gitignored <c>.env.development</c> through the upward walk.
+	/// </para>
 	/// </summary>
 	public static (int ExitCode, string Stdout, string Stderr) RunBootProcess(
 		string[] assemblyArgs,
-		Dictionary<string, string> env
+		Dictionary<string, string> env,
+		bool inheritEnvironment = true,
+		string? workingDirectory = null
 	) {
 		var assemblyPath = typeof(Program).Assembly.Location;
+		var assemblyDirectory = Path.GetDirectoryName(assemblyPath) ?? string.Empty;
 
 		var startInfo = new ProcessStartInfo {
 			FileName = Environment.ProcessPath ?? "dotnet",
 			UseShellExecute = false,
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
-			WorkingDirectory = Path.GetDirectoryName(assemblyPath),
+			WorkingDirectory = workingDirectory ?? assemblyDirectory,
 		};
 
 		startInfo.ArgumentList.Add("exec");
@@ -92,34 +121,10 @@ public static class CanaryBootLogCli {
 			startInfo.ArgumentList.Add(arg);
 		}
 
-		// The child inherits the parent's environment (all AppEnvironment config values are
-		// present as real process env vars); these keys pin/override what the boot needs.
-		// Round-1 fix (#1319): a caller may PIN the child's host environment explicitly —
-		// the guard specs must be able to drive Production/Staging/unset to prove the
-		// probe's environment clause refuses there even with the flag. Only when NO host
-		// environment key is provided do we still default the child to Production, so
-		// every pre-existing refusal case keeps running against the deployed-container
-		// shape it was written for. A BLANK pinned value means the variable must be
-		// ABSENT in the child (the bare-container shape), never inherited from this test
-		// process and never an empty string.
-		var pinsAHostEnvironment = env.Keys.Any(
-			key => key is "ASPNETCORE_ENVIRONMENT" or "DOTNET_ENVIRONMENT"
-		);
-		if (pinsAHostEnvironment) {
-			foreach (var key in new[] { "ASPNETCORE_ENVIRONMENT", "DOTNET_ENVIRONMENT" }) {
-				if (!env.TryGetValue(key, out var pinnedValue)
-					|| string.IsNullOrWhiteSpace(pinnedValue)) {
-					// Not pinned, or pinned-absent: the child must not inherit this
-					// process's copy (_GetHostEnvironmentName would read it otherwise).
-					startInfo.Environment.Remove(key);
-					continue;
-				}
-
-				startInfo.Environment[key] = pinnedValue;
-			}
+		if (inheritEnvironment) {
+			CanaryBootLogCli._PinHostEnvironment(startInfo, env);
 		} else {
-			startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = EnvironmentNames.Production;
-			startInfo.Environment.Remove("DOTNET_ENVIRONMENT");
+			CanaryBootLogCli._KeepOnlyPassThroughEnvironment(startInfo);
 		}
 
 		// Hermeticity for the #1319 guard specs: strip the test-only flag unless THIS call
@@ -149,6 +154,54 @@ public static class CanaryBootLogCli {
 			stdoutTask.GetAwaiter().GetResult(),
 			stderrTask.GetAwaiter().GetResult()
 		);
+	}
+
+	/// <summary>Drops every inherited variable except the OS plumbing the child runtime needs.</summary>
+	private static void _KeepOnlyPassThroughEnvironment(ProcessStartInfo startInfo) {
+		var inherited = new Dictionary<string, string?>(startInfo.Environment);
+		startInfo.Environment.Clear();
+		foreach (var key in CanaryBootLogCli._PassThroughEnvironmentKeys) {
+			if (inherited.TryGetValue(key, out var value) && value is not null) {
+				startInfo.Environment[key] = value;
+			}
+		}
+	}
+
+	/// <summary>
+	/// The child inherits the parent's environment (all AppEnvironment config values are present
+	/// as real process env vars); these keys pin/override what the boot needs. Round-1 fix
+	/// (#1319): a caller may PIN the child's host environment explicitly — the guard specs must be
+	/// able to drive Production/Staging/unset to prove the probe's environment clause refuses
+	/// there even with the flag. Only when NO host environment key is provided do we still default
+	/// the child to Production, so every pre-existing refusal case keeps running against the
+	/// deployed-container shape it was written for. A BLANK pinned value means the variable must
+	/// be ABSENT in the child (the bare-container shape), never inherited from this test process
+	/// and never an empty string.
+	/// </summary>
+	private static void _PinHostEnvironment(
+		ProcessStartInfo startInfo,
+		Dictionary<string, string> env
+	) {
+		var pinsAHostEnvironment = env.Keys.Any(
+			key => key is "ASPNETCORE_ENVIRONMENT" or "DOTNET_ENVIRONMENT"
+		);
+		if (!pinsAHostEnvironment) {
+			startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = EnvironmentNames.Production;
+			startInfo.Environment.Remove("DOTNET_ENVIRONMENT");
+			return;
+		}
+
+		foreach (var key in new[] { "ASPNETCORE_ENVIRONMENT", "DOTNET_ENVIRONMENT" }) {
+			if (!env.TryGetValue(key, out var pinnedValue)
+				|| string.IsNullOrWhiteSpace(pinnedValue)) {
+				// Not pinned, or pinned-absent: the child must not inherit this
+				// process's copy (_GetHostEnvironmentName would read it otherwise).
+				startInfo.Environment.Remove(key);
+				continue;
+			}
+
+			startInfo.Environment[key] = pinnedValue;
+		}
 	}
 
 	private static IReadOnlyList<string> _ExtractLines(string stdout) {
