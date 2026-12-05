@@ -51,8 +51,8 @@ describe('parseHex', () => {
 
 describe('relativeLuminance', () => {
 	test('is 0 for black and 1 for white', () => {
-		expect(relativeLuminance(parseHex('#000000'))).toBe(0);
-		expect(relativeLuminance(parseHex('#ffffff'))).toBe(1);
+		expect(relativeLuminance(opaqueBlack)).toBe(0);
+		expect(relativeLuminance(opaqueWhite)).toBe(1);
 	});
 
 	test('linearizes below the sRGB break-even', () => {
@@ -64,9 +64,9 @@ describe('relativeLuminance', () => {
 	});
 
 	test('ignores alpha', () => {
-		expect(relativeLuminance(parseHex('#12345680'))).toBe(
-			relativeLuminance(parseHex('#123456')),
-		);
+		const opaque: Rgba = { r: 18, g: 52, b: 86, a: 1 };
+		const translucent: Rgba = { ...opaque, a: 0.5 };
+		expect(relativeLuminance(translucent)).toBe(relativeLuminance(opaque));
 	});
 });
 
@@ -76,13 +76,14 @@ describe('contrastRatio', () => {
 	});
 
 	test('a colour against itself is 1:1', () => {
-		expect(contrastRatio('#336699', '#336699')).toBe(1);
+		const midTone: Rgba = { r: 51, g: 102, b: 153, a: 1 };
+		expect(contrastRatio(midTone, midTone)).toBe(1);
 	});
 
 	test('is symmetric', () => {
-		expect(contrastRatio('#0f0f0f', '#f0f0f0')).toBe(
-			contrastRatio('#f0f0f0', '#0f0f0f'),
-		);
+		const dark: Rgba = { r: 15, g: 15, b: 15, a: 1 };
+		const light: Rgba = { r: 240, g: 240, b: 240, a: 1 };
+		expect(contrastRatio(dark, light)).toBe(contrastRatio(light, dark));
 	});
 
 	test('accepts parsed channels, including alpha-composited colours', () => {

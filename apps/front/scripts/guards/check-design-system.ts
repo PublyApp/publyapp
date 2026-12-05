@@ -657,6 +657,111 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 			'evasion spelling as rawRed above; test DATA for resolver coverage.',
 		maxOccurrences: 1,
 	},
+	// Unit fixtures for the shared contrast maths. `parseHex` IS the hex-string
+	// parser, so its accepted and rejected inputs cannot be channels or composed
+	// hexes without dropping the grammar under test (shorthand, alpha,
+	// whitespace, malformed lengths, colour-function rejection). Each literal
+	// is recorded with an exact occurrence budget, like every other contrast
+	// fixture, so no other raw colour can hide behind these entries.
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#fff'",
+		reason:
+			'parseHex grammar fixture: three-digit shorthand expands to ' +
+			'#ffffff — test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#1A2b3C'",
+		reason:
+			'parseHex grammar fixture: six-digit form is case-insensitive — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#1a2b3c80'",
+		reason:
+			'parseHex grammar fixture: eight digits are channels plus alpha — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#abcd'",
+		reason:
+			'parseHex grammar fixture: four-digit shorthand plus alpha — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "' #000 '",
+		reason:
+			'parseHex grammar fixture: surrounding whitespace is trimmed — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#12345'",
+		reason:
+			'parseHex rejection fixture: five digits is not a supported form — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#1234567'",
+		reason:
+			'parseHex rejection fixture: seven digits is not a supported form — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'rgb(0,0,0)'",
+		reason:
+			'parseHex rejection fixture: a colour function is not hex — ' +
+			'test DATA, not styling.',
+		maxOccurrences: 1,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#ffffff'",
+		reason:
+			'contrastRatio fixture: white as an opaque hex string, beside a hex ' +
+			'black and a parsed channel background — test DATA, not styling.',
+		maxOccurrences: 2,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#000000'",
+		reason:
+			'contrastRatio fixture: black as an opaque hex string, beside a hex ' +
+			'white and a translucent-hex rejection — test DATA, not styling.',
+		maxOccurrences: 2,
+	},
+	{
+		ruleId: RAW_COLOR_RULE_ID,
+		file: 'src/styles/contrast-test-support.test.ts',
+		sourceIncludes: "'#ffffff80'",
+		reason:
+			'contrastRatio rejection fixture: a translucent hex must fail loud ' +
+			'instead of being measured as opaque — test DATA, not styling.',
+		maxOccurrences: 1,
+	},
 ];
 
 // r4-shell-F3: the app-shell mobile-nav `rounded-full` pill this allowlist
