@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { getActiveSection } from '~/lib/navigation/active-section';
 import type { useStaffUserRolesQuery } from '~/lib/query/staff-users';
 
 import {
@@ -11,12 +12,10 @@ import type {
 	useStaffDeleteAction,
 	useStaffLifecycleAction,
 } from '../_use-staff-user-actions';
-import {
-	getActiveSection,
-	getSuspendDialogKeys,
-	getSuspendLabelKey,
-} from './_lifecycle';
+import { getSuspendDialogKeys, getSuspendLabelKey } from './_lifecycle';
 import type { StaffUserOverviewContextValue } from './_overview-context';
+
+const TAB_ROUTE_SUFFIXES = ['permissions', 'activity', 'settings'] as const;
 
 type Details = StaffUserOverviewContextValue['user'];
 
@@ -128,7 +127,11 @@ export const StaffUserDetailsBody = ({
 				isLifecyclePending={lifecycle.isPending}
 				getSuspendDialogKeys={getSuspendDialogKeys}
 				getSuspendLabelKey={getSuspendLabelKey}
-				activeSection={getActiveSection(pathname)}
+				activeSection={getActiveSection(
+					pathname,
+					TAB_ROUTE_SUFFIXES,
+					'overview',
+				)}
 				overviewContextValue={overviewContextValue}
 			/>
 			<DeleteUserDialog user={user} deletion={deletion} />

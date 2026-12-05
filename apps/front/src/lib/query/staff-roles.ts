@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { formatModuleLabel } from '~/lib/query/staff-permission-format';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
@@ -167,12 +168,6 @@ const toRoleCardStyle = (
 	const style = deriveRoleCardStyle(name, icon, tone);
 	return { icon: style.icon, iconTone: style.tone };
 };
-const formatModuleLabel = (moduleKey: string): string =>
-	moduleKey
-		.trim()
-		.replace(/[_-]+/g, ' ')
-		.replace(/\b\w/g, (value) => value.toUpperCase());
-
 const getPermissionGroupKey = (permissionKey: string): string => {
 	for (const separator of ['.', ':']) {
 		const separatorIndex = permissionKey.indexOf(separator);

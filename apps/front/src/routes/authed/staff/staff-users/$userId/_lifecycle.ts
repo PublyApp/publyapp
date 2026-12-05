@@ -1,6 +1,3 @@
-const TAB_ROUTE_SUFFIXES = ['permissions', 'activity', 'settings'] as const;
-export type TabSection = 'overview' | (typeof TAB_ROUTE_SUFFIXES)[number];
-
 export const STAFF_STATUS_ACTIVE = 'active';
 export const STAFF_STATUS_SUSPENDED = 'suspended';
 
@@ -36,12 +33,4 @@ export const getSuspendDialogKeys = (
 		titleKey: 'suspend-staff-user',
 		descriptionKey: 'suspend-staff-user-confirm',
 	};
-};
-
-export const getActiveSection = (pathname: string): TabSection => {
-	const match = TAB_ROUTE_SUFFIXES.find((suffix) =>
-		pathname.endsWith(`/${suffix}`),
-	);
-
-	return match ?? 'overview';
 };

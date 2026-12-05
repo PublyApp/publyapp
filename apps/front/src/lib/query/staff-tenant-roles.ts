@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { formatModuleLabel } from '~/lib/query/staff-permission-format';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -36,7 +37,7 @@ import {
 	buildStaffQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 export type StaffTenantRolesQueryVariables = {
 	tenantId: string;
@@ -292,12 +293,6 @@ const normalizeUnknownString = (value: unknown): string | undefined => {
 const isRecord = (value: unknown): value is Record<string, unknown> => {
 	return typeof value === 'object' && value !== null;
 };
-
-const formatModuleLabel = (moduleKey: string): string =>
-	moduleKey
-		.trim()
-		.replace(/[_-]+/g, ' ')
-		.replace(/\b\w/g, (value) => value.toUpperCase());
 
 const TENANT_PERMISSION_MODULE_ORDER: readonly string[] = [
 	'posts',
@@ -770,11 +765,11 @@ export const toStaffTenantRoleMemberRows = (
 	const rows: StaffTenantRoleMemberRow[] = [];
 
 	for (const item of items ?? []) {
-		// Email is the required fallback identity `getUserFullName` falls back
-		// to — dropped rather than shown with a `'—'` placeholder a staff admin
-		// can't distinguish from a legitimate value (shell-r5-F3). A row missing
-		// either id is equally malformed — dropped rather than silently linking
-		// to the wrong identity domain (step4b-review MAJOR 4).
+		// Email is the required fallback identity `getUserDisplayName` falls
+		// back to — dropped rather than shown with a `'—'` placeholder a staff
+		// admin can't distinguish from a legitimate value (shell-r5-F3). A row
+		// missing either id is equally malformed — dropped rather than silently
+		// linking to the wrong identity domain (step4b-review MAJOR 4).
 		const id = normalizeString(item.id?.toString());
 		const userId = normalizeString(item.userId?.toString());
 		const email = normalizeString(item.email);
@@ -806,7 +801,7 @@ export const toStaffTenantRoleMemberRows = (
 			isFullAccess: item.isFullAccess === true,
 			otherRoles,
 			joinedAt: normalizeDate(item.joinedAt),
-			displayName: getUserFullName({ firstName, lastName }) || email,
+			displayName: getUserDisplayName({ firstName, lastName, email }),
 		});
 	}
 

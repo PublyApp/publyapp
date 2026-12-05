@@ -6,24 +6,20 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { getActiveSection } from '~/lib/navigation/active-section';
 
 const TAB_ROUTE_SUFFIXES = ['activity', 'reports'] as const;
-type DashboardSection = 'overview' | (typeof TAB_ROUTE_SUFFIXES)[number];
-
-const getActiveSection = (pathname: string): DashboardSection => {
-	const match = TAB_ROUTE_SUFFIXES.find((suffix) =>
-		pathname.endsWith(`/${suffix}`),
-	);
-
-	return match ?? 'overview';
-};
 
 const StaffDashboardPage = () => {
 	const { t } = useTranslation('common');
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	const activeSection = getActiveSection(pathname);
+	const activeSection = getActiveSection(
+		pathname,
+		TAB_ROUTE_SUFFIXES,
+		'overview',
+	);
 
 	return (
 		<div

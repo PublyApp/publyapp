@@ -1,3 +1,4 @@
+import { formatModuleLabel } from '~/lib/query/staff-permission-format';
 import type { StaffPermissionCatalogEntry } from '~/lib/query/staff-roles';
 
 export type StaffPermissionOption = {
@@ -20,12 +21,6 @@ const normalizeOptionalString = (value: unknown): string | undefined => {
 	}
 	return undefined;
 };
-
-const formatModuleLabel = (moduleKey: string): string =>
-	moduleKey
-		.trim()
-		.replace(/[_-]+/g, ' ')
-		.replace(/\b\w/g, (value) => value.toUpperCase());
 
 const buildPermissionDescription = (
 	moduleKey: string,
