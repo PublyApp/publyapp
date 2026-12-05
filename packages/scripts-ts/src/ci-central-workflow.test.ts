@@ -891,18 +891,24 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		const parsedWorkflow = parse(original) as {
 			jobs: Record<
 				string,
-				{ steps?: Array<{ env?: Record<string, unknown> }> }
+				{
+					env?: Record<string, unknown>;
+					steps?: Array<{ env?: Record<string, unknown> }>;
+				}
 			>;
 		};
 		const classifierConsumers = Object.entries(parsedWorkflow.jobs).flatMap(
-			([jobId, job]) =>
-				(job.steps ?? []).flatMap((step) => {
-					const raw = step.env?.CI_CLASSIFIER_OUTPUTS;
-					if (typeof raw !== 'string') {
-						return [];
-					}
-					return [{ jobId, values: JSON.parse(raw) as Record<string, string> }];
-				}),
+			([jobId, job]) => {
+				const raws = [
+					job.env?.CI_CLASSIFIER_OUTPUTS,
+					...(job.steps ?? []).map((step) => step.env?.CI_CLASSIFIER_OUTPUTS),
+				];
+				return raws.flatMap((raw) =>
+					typeof raw === 'string'
+						? [{ jobId, values: JSON.parse(raw) as Record<string, string> }]
+						: [],
+				);
+			},
 		);
 		assert.ok(
 			classifierConsumers.length > 0,

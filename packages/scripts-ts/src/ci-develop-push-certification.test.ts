@@ -10,6 +10,7 @@ import {
 	certifyDevelopPush,
 	certifyDevelopPushFromEnvironment,
 	isDevelopPush,
+	parseWorkflowRunsPage,
 	verifyPushSkip,
 } from './ci-develop-push-certification.ts';
 import type {
@@ -17,6 +18,7 @@ import type {
 	WorkflowRun,
 	WorkflowRunReader,
 } from './ci-develop-push-certification.ts';
+import type { JsonObject, JsonValue } from './json-value.ts';
 import { repoRoot } from './repo-root.ts';
 
 // #2604: the proof that a develop push skips its heavy lanes only when the
@@ -36,7 +38,7 @@ const run = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	...overrides,
 });
 
-const page = (runs: unknown[], totalCount = runs.length) => ({
+const page = (runs: WorkflowRun[], totalCount = runs.length) => ({
 	runs,
 	totalCount,
 });
@@ -125,14 +127,41 @@ test('an incomplete run page fails closed instead of certifying on a partial lis
 	assert.match(certification.reason, /incomplete/);
 });
 
-test('a malformed run entry fails closed instead of being skipped over', () => {
-	const certification = certifyDevelopPush({
-		sha: SHA,
-		...page([{ ...run(), id: '47520575217' }]),
+test('the I/O parser rejects a malformed run entry instead of skipping over it', () => {
+	assert.throws(
+		() =>
+			parseWorkflowRunsPage({
+				total_count: 1,
+				workflow_runs: [{ ...run(), id: '47520575217' }],
+			}),
+		/malformed/,
+	);
+});
+
+test('the I/O parser rejects a non-object payload or missing run list', () => {
+	const invalidPayloads: JsonValue[] = [
+		null,
+		'not a page',
+		[],
+		{},
+		{ total_count: '1', workflow_runs: [] },
+		{ total_count: 1, workflow_runs: 'not a list' },
+	];
+	for (const payload of invalidPayloads) {
+		assert.throws(
+			() => parseWorkflowRunsPage(payload),
+			JSON.stringify(payload),
+		);
+	}
+});
+
+test('the I/O parser decodes a complete page into typed runs', () => {
+	const decoded = parseWorkflowRunsPage({
+		total_count: 1,
+		workflow_runs: [{ ...run(), extra: 'ignored' }],
 	});
 
-	assert.equal(certification.certified, false);
-	assert.match(certification.reason, /malformed/);
+	assert.deepEqual(decoded, { total_count: 1, runs: [run()] });
 });
 
 test('a value that is not a full commit SHA cannot be certified', () => {
@@ -314,12 +343,54 @@ test('the gate refuses a skipped lane set on a non-develop push', () => {
 	assert.match(verdict.reason, /only a develop push/);
 });
 
+test('the gate refuses a lane subset even when it is certified', () => {
+	const subsets: JsonObject[] = [{ quality: 'false' }, { quality: 'true' }, {}];
+	for (const classifierOutputs of subsets) {
+		const verdict = verifyPushSkip({
+			eventName: 'push',
+			ref: DEVELOP_REF,
+			classifierOutputs,
+			certification: certified,
+		});
+
+		assert.equal(verdict.ok, false, JSON.stringify(classifierOutputs));
+		assert.match(verdict.reason, /exactly the six lanes/);
+	}
+});
+
+test('the gate refuses an extra lane key even when every real lane ran', () => {
+	const verdict = verifyPushSkip({
+		eventName: 'push',
+		ref: DEVELOP_REF,
+		classifierOutputs: {
+			quality: 'true',
+			front: 'true',
+			api: 'true',
+			e2e: 'true',
+			docs: 'true',
+			react: 'true',
+			unknown: 'true',
+		},
+	});
+
+	assert.equal(verdict.ok, false);
+	assert.match(verdict.reason, /exactly the six lanes/);
+});
+
 test('the gate refuses missing or non-literal classifier outputs', () => {
-	for (const classifierOutputs of [
+	const malformed: JsonObject[] = [
 		{},
 		{ quality: '', front: 'false', api: 'false', e2e: 'false' },
-		{ quality: undefined },
-	]) {
+		{
+			quality: null,
+			front: 'false',
+			api: 'false',
+			e2e: 'false',
+			docs: 'false',
+			react: 'false',
+		},
+	];
+	for (const classifierOutputs of malformed) {
 		const verdict = verifyPushSkip({
 			eventName: 'push',
 			ref: DEVELOP_REF,

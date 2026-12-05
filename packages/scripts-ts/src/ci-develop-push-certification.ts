@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
+import type { JsonObject, JsonValue } from './json-value.ts';
 
 // #2604: every merge into develop fires a full `push` run on the exact commit
 // the merge queue has just certified. That run checks nothing the queue did
@@ -44,14 +46,17 @@ export type WorkflowRun = {
 };
 
 /**
- * Port: the runs GitHub lists for one commit, plus the total GitHub reports so
- * a truncated page can be detected instead of silently narrowing the search.
- * The runs are `unknown` on purpose — the decision validates them.
+ * One page of GitHub's run list for one commit, decoded at the I/O boundary.
+ * `total_count` is GitHub's own total so a truncated page can be detected
+ * instead of silently narrowing the search.
  */
-export type WorkflowRunReader = (sha: string) => {
-	runs: unknown[];
+export type WorkflowRunPage = {
+	runs: readonly WorkflowRun[];
 	total_count: number;
 };
+
+/** Port: the runs GitHub lists for one commit, already parsed. */
+export type WorkflowRunReader = (sha: string) => WorkflowRunPage;
 
 export type PushCertification =
 	| { certified: true; reason: string; runId: number }
@@ -77,29 +82,63 @@ const notCertified = (reason: string): PushCertification => ({
 export const isDevelopPush = (eventName: string, ref: string): boolean =>
 	eventName === 'push' && ref === DEVELOP_REF;
 
-const isWorkflowRun = (value: unknown): value is WorkflowRun => {
-	if (typeof value !== 'object' || value === null) {
-		return false;
+/**
+ * Decodes one listed run from the `gh api` payload. Throws on any shape that
+ * does not carry the exact fields the decision reads, so a malformed entry can
+ * never be skipped over and leave a plausible-looking partial list.
+ */
+export const parseWorkflowRun = (value: JsonValue): WorkflowRun => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		throw new Error('a workflow-run entry is not a JSON object');
 	}
-	const run = value as Record<string, unknown>;
+	const run = value as JsonObject;
+	const { conclusion, event, head_branch, head_sha, id, path } = run;
+	if (
+		typeof id !== 'number' ||
+		typeof head_sha !== 'string' ||
+		typeof head_branch !== 'string' ||
+		typeof path !== 'string' ||
+		typeof event !== 'string' ||
+		(conclusion !== null && typeof conclusion !== 'string')
+	) {
+		throw new Error('a workflow-run entry is malformed');
+	}
 
-	return (
-		typeof run.id === 'number' &&
-		typeof run.head_sha === 'string' &&
-		typeof run.head_branch === 'string' &&
-		typeof run.path === 'string' &&
-		typeof run.event === 'string' &&
-		(run.conclusion === null || typeof run.conclusion === 'string')
-	);
+	return { conclusion, event, head_branch, head_sha, id, path };
+};
+
+/** Decodes the `{total_count, workflow_runs}` payload `gh api` returns. */
+export const parseWorkflowRunsPage = (payload: JsonValue): WorkflowRunPage => {
+	if (
+		typeof payload !== 'object' ||
+		payload === null ||
+		Array.isArray(payload)
+	) {
+		throw new Error('gh api returned a non-object workflow-run payload');
+	}
+	const page = payload as JsonObject;
+	const { total_count: totalCount, workflow_runs: workflowRuns } = page;
+	if (typeof totalCount !== 'number' || !Array.isArray(workflowRuns)) {
+		throw new Error(
+			'gh api returned a workflow-run payload without total_count/workflow_runs',
+		);
+	}
+
+	return {
+		total_count: totalCount,
+		runs: workflowRuns.map((run) => parseWorkflowRun(run)),
+	};
 };
 
 /**
  * Pure decision: does a successful merge_group run of this workflow exist on
  * this exact commit, on the develop merge queue?
  *
- * Fail-closed cases: a SHA that is not a full commit id, an unreadable run
- * list, a list shorter than GitHub's reported total (truncation), no matching
- * run at all, or matching runs that all ended unsuccessfully.
+ * Fail-closed cases: a SHA that is not a full commit id, a list shorter than
+ * GitHub's reported total (truncation), no matching run at all, or matching
+ * runs that all ended unsuccessfully. A malformed payload is rejected by the
+ * reader's parser before this decision sees it, and that error also ends as
+ * "not certified".
  */
 export const certifyDevelopPush = ({
 	sha,
@@ -108,18 +147,13 @@ export const certifyDevelopPush = ({
 	workflowPath = CERTIFYING_WORKFLOW_PATH,
 }: {
 	sha: string;
-	runs: unknown;
-	totalCount: unknown;
+	runs: readonly WorkflowRun[];
+	totalCount: number;
 	workflowPath?: string;
 }): PushCertification => {
 	if (!COMMIT_SHA.test(sha)) {
 		return notCertified(
 			`"${sha}" is not a full commit SHA, so no run list can be trusted`,
-		);
-	}
-	if (!Array.isArray(runs) || !runs.every(isWorkflowRun)) {
-		return notCertified(
-			`the workflow-run list for ${sha} is missing or malformed; failing closed`,
 		);
 	}
 	if (totalCount !== runs.length) {
@@ -176,19 +210,9 @@ export const createGhWorkflowRunsReader =
 			],
 			{ encoding: 'utf8' },
 		);
-		const payload: unknown = JSON.parse(output);
-		if (typeof payload !== 'object' || payload === null) {
-			throw new Error('gh api returned a non-object workflow-run payload');
-		}
-		const { total_count: totalCount, workflow_runs: workflowRuns } =
-			payload as Record<string, unknown>;
-		if (typeof totalCount !== 'number' || !Array.isArray(workflowRuns)) {
-			throw new Error(
-				'gh api returned a workflow-run payload without total_count/workflow_runs',
-			);
-		}
+		const payload: JsonValue = JSON.parse(output);
 
-		return { total_count: totalCount, runs: workflowRuns };
+		return parseWorkflowRunsPage(payload);
 	};
 
 /**
@@ -243,7 +267,7 @@ export const verifyPushSkip = ({
 }: {
 	eventName: string;
 	ref: string;
-	classifierOutputs: Record<string, unknown>;
+	classifierOutputs: JsonObject;
 	certification?: PushCertification;
 }): PushSkipVerdict => {
 	if (eventName !== 'push') {
@@ -252,15 +276,28 @@ export const verifyPushSkip = ({
 			reason: `event ${eventName || '(missing)'} is not a push; nothing to certify`,
 		};
 	}
-	const values = Object.values(classifierOutputs);
+	// The gate's proof is only meaningful over the exact six-lane contract: a
+	// hand-edited or stale subset must never read as "every lane ran" or
+	// "every lane was skipped".
+	const laneKeys = Object.keys(classifierOutputs).sort();
+	const expectedLaneKeys = [...LANE_OUTPUTS].sort();
 	if (
-		values.length === 0 ||
-		values.some((value) => value !== 'true' && value !== 'false')
+		laneKeys.length !== expectedLaneKeys.length ||
+		laneKeys.some((key, index) => key !== expectedLaneKeys[index])
 	) {
 		return {
 			ok: false,
+			reason: `classifier lane outputs must be exactly the six lanes (${LANE_OUTPUTS.join(', ')}), got ${
+				laneKeys.join(', ') || '(none)'
+			}; failing closed`,
+		};
+	}
+	const values = LANE_OUTPUTS.map((lane) => classifierOutputs[lane]);
+	if (values.some((value) => value !== 'true' && value !== 'false')) {
+		return {
+			ok: false,
 			reason:
-				'classifier lane outputs are missing or not a literal true/false; failing closed',
+				'classifier lane outputs are not a literal true/false; failing closed',
 		};
 	}
 	if (values.every((value) => value === 'true')) {
@@ -297,13 +334,13 @@ export const verifyPushSkip = ({
 	};
 };
 
-const readClassifierOutputs = (raw: string): Record<string, unknown> => {
-	const parsed: unknown = JSON.parse(raw);
+const readClassifierOutputs = (raw: string): JsonObject => {
+	const parsed: JsonValue = JSON.parse(raw);
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 		throw new Error('CI_CLASSIFIER_OUTPUTS is not a JSON object');
 	}
 
-	return parsed as Record<string, unknown>;
+	return parsed as JsonObject;
 };
 
 /**
@@ -314,7 +351,7 @@ const readClassifierOutputs = (raw: string): Record<string, unknown> => {
 const verify = () => {
 	const eventName = process.env.GITHUB_EVENT_NAME ?? '';
 	const ref = process.env.GITHUB_REF ?? '';
-	let classifierOutputs: Record<string, unknown>;
+	let classifierOutputs: JsonObject;
 	try {
 		classifierOutputs = readClassifierOutputs(
 			process.env.CI_CLASSIFIER_OUTPUTS ?? '{}',
@@ -327,8 +364,8 @@ const verify = () => {
 		);
 		process.exit(1);
 	}
-	const everyLaneRan = Object.values(classifierOutputs).every(
-		(value) => value === 'true',
+	const everyLaneRan = LANE_OUTPUTS.every(
+		(lane) => classifierOutputs[lane] === 'true',
 	);
 	const certification =
 		eventName === 'push' && !everyLaneRan

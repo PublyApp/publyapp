@@ -5,31 +5,17 @@ import process from 'node:process';
 import {
 	CERTIFYING_WORKFLOW_PATH,
 	certifyDevelopPushFromEnvironment,
+	isDevelopPush,
 } from './ci-develop-push-certification.ts';
 import type { PushCertification } from './ci-develop-push-certification.ts';
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+import type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
+export { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+export type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
+
 export const CI_CLASSIFIER_ABI_VERSION = 2;
-
-export const LANE_OUTPUTS = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
-
-export type LaneOutput = (typeof LANE_OUTPUTS)[number];
-
-export type LaneOutputMap = {
-	quality: 'true' | 'false';
-	front: 'true' | 'false';
-	api: 'true' | 'false';
-	e2e: 'true' | 'false';
-	docs: 'true' | 'false';
-	react: 'true' | 'false';
-};
 
 export type ClassifyLanesResult = {
 	outputs: LaneOutputMap;
@@ -168,11 +154,13 @@ export const classifyRelevance = ({
 
 export const classifyLanes = ({
 	eventName,
+	ref,
 	files,
 	changedFilesTotal,
 	pushCertification,
 }: {
 	eventName: string;
+	ref: string;
 	files: unknown;
 	changedFilesTotal: unknown;
 	/**
@@ -185,7 +173,10 @@ export const classifyLanes = ({
 	// #2604: a develop push whose exact commit the merge queue already ran
 	// green skips every heavy lane. The proof is the merge_group run, never
 	// the push itself; any doubt upstream is `certified: false` and runs all.
-	if (eventName === 'push' && pushCertification?.certified === true) {
+	// The ref is checked here too, not only where the certification is
+	// decided: a caller that hands in a certified object on any other ref
+	// must still run every lane.
+	if (isDevelopPush(eventName, ref) && pushCertification?.certified === true) {
 		return {
 			outputs: allLanes('false'),
 			reason: `certified develop push: ${pushCertification.reason}; every lane is skipped because a merge_group run of ${CERTIFYING_WORKFLOW_PATH} already succeeded on this exact commit, which that run checked at least as thoroughly`,
@@ -251,6 +242,7 @@ if (isDirectRun(import.meta.url)) {
 	}
 
 	const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+	const ref = process.env.GITHUB_REF ?? '';
 
 	// #2604: on the lane classifier, a push resolves the merge-queue
 	// certification before any file evidence is read. It never throws: an
@@ -330,6 +322,7 @@ if (isDirectRun(import.meta.url)) {
 
 	const { outputs, reason } = classifyLanes({
 		eventName,
+		ref,
 		files,
 		changedFilesTotal,
 		pushCertification,

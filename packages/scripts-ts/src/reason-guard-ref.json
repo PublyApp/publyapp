@@ -498,8 +498,8 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::classify::Checkout classifier from the base commit": {
-			"reason_hash": "41ae397e5faddcc9",
-			"reason": "Hosted-only action step \"Checkout classifier from the base commit\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"ref\":\"${{ github.event.pull_request.base.sha || github.sha }}\",\"path\":\"base-ref\",\"sparse-checkout\":\"packages/scripts-ts/src/ci-changed-paths.ts\\npackages/scripts-ts/src/ci-develop-push-certification.ts\\npackages/scripts-ts/src/is-direct-run.ts\\n\",\"sparse-checkout-cone-mode\":false},\"env\":null}."
+			"reason_hash": "dd6010ff6f79addf",
+			"reason": "Hosted-only action step \"Checkout classifier from the base commit\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"ref\":\"${{ github.event.pull_request.base.sha || github.sha }}\",\"path\":\"base-ref\",\"sparse-checkout\":\"packages/scripts-ts/src/ci-changed-paths.ts\\npackages/scripts-ts/src/ci-develop-push-certification.ts\\npackages/scripts-ts/src/ci-lane-outputs.ts\\npackages/scripts-ts/src/is-direct-run.ts\\n\",\"sparse-checkout-cone-mode\":false},\"env\":null}."
 		},
 		"ci.yml::classify::Classify changed paths once": {
 			"reason_hash": "c3fdf602fb0eec37",
