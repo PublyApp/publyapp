@@ -18,7 +18,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnNullWhenJsonNull() {
-		var element = JsonDocument.Parse("null").RootElement;
+		var element = JsonElement.Parse("null");
 		var result = element.GetValueAsGuidOrNull();
 		_ = result.Should().BeNull();
 	}
@@ -55,28 +55,28 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldThrowWhenNumber() {
-		var element = JsonDocument.Parse("42").RootElement;
+		var element = JsonElement.Parse("42");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenObject() {
-		var element = JsonDocument.Parse("{\"a\":1}").RootElement;
+		var element = JsonElement.Parse("{\"a\":1}");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenArray() {
-		var element = JsonDocument.Parse("[1,2]").RootElement;
+		var element = JsonElement.Parse("[1,2]");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenBoolean() {
-		var element = JsonDocument.Parse("true").RootElement;
+		var element = JsonElement.Parse("true");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
@@ -99,7 +99,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnNullWhenNullableJsonNull() {
-		JsonElement? element = JsonDocument.Parse("null").RootElement;
+		JsonElement? element = JsonElement.Parse("null");
 		var result = element.GetValueAsGuidOrNull();
 		_ = result.Should().BeNull();
 	}
@@ -128,14 +128,14 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldThrowWhenNullableNumber() {
-		JsonElement? element = JsonDocument.Parse("42").RootElement;
+		JsonElement? element = JsonElement.Parse("42");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenNullableObject() {
-		JsonElement? element = JsonDocument.Parse("{\"a\":1}").RootElement;
+		JsonElement? element = JsonElement.Parse("{\"a\":1}");
 		Action act = () => { _ = element.GetValueAsGuidOrNull(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
@@ -144,35 +144,35 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnTheStringPropertyWhenPresent() {
-		var payload = JsonDocument.Parse("{\"id\":\"abc\",\"n\":1}").RootElement;
+		var payload = JsonElement.Parse("{\"id\":\"abc\",\"n\":1}");
 		var result = payload.GetStringPropertyOrNull("id");
 		_ = result.Should().Be("abc");
 	}
 
 	[Fact]
 	public void ItShouldReturnNullWhenThePropertyIsAbsent() {
-		var payload = JsonDocument.Parse("{\"id\":\"abc\"}").RootElement;
+		var payload = JsonElement.Parse("{\"id\":\"abc\"}");
 		var result = payload.GetStringPropertyOrNull("url");
 		_ = result.Should().BeNull();
 	}
 
 	[Fact]
 	public void ItShouldReturnNullWhenThePropertyIsNotAString() {
-		var payload = JsonDocument.Parse("{\"id\":42}").RootElement;
+		var payload = JsonElement.Parse("{\"id\":42}");
 		var result = payload.GetStringPropertyOrNull("id");
 		_ = result.Should().BeNull();
 	}
 
 	[Fact]
 	public void ItShouldReturnNullWhenThePropertyIsBlank() {
-		var payload = JsonDocument.Parse("{\"id\":\"   \"}").RootElement;
+		var payload = JsonElement.Parse("{\"id\":\"   \"}");
 		var result = payload.GetStringPropertyOrNull("id");
 		_ = result.Should().BeNull();
 	}
 
 	[Fact]
 	public void ItShouldReturnNullWhenThePayloadIsNotAnObject() {
-		var payload = JsonDocument.Parse("[\"id\"]").RootElement;
+		var payload = JsonElement.Parse("[\"id\"]");
 		var result = payload.GetStringPropertyOrNull("id");
 		_ = result.Should().BeNull();
 	}
@@ -188,7 +188,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnPresentNullPatchStringWhenJsonNull() {
-		var element = JsonDocument.Parse("null").RootElement;
+		var element = JsonElement.Parse("null");
 		var result = element.ToPatchString("FirstName");
 		_ = result.IsPresent.Should().BeTrue();
 		_ = result.Value.Should().BeNull();
@@ -196,7 +196,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnPresentNullPatchStringWhenJsonNullAndTrim() {
-		var element = JsonDocument.Parse("null").RootElement;
+		var element = JsonElement.Parse("null");
 		var result = element.ToPatchString("Field", trim: true);
 		_ = result.IsPresent.Should().BeTrue();
 		_ = result.Value.Should().BeNull();
@@ -249,7 +249,7 @@ public sealed class JsonElementExtensionsSpec {
 	[InlineData("true")]
 	[InlineData("false")]
 	public void ItShouldThrowWhenTheValueIsNotAStringOrNull(string json) {
-		var element = JsonDocument.Parse(json).RootElement;
+		var element = JsonElement.Parse(json);
 		Action act = () => { _ = element.ToPatchString("FirstName"); };
 		_ = act.Should()
 			.Throw<InvalidOperationException>()
@@ -258,7 +258,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldNameTheFieldInTheTrimmedVariantMessage() {
-		var element = JsonDocument.Parse("42").RootElement;
+		var element = JsonElement.Parse("42");
 		Action act = () => { _ = element.ToPatchString("Field", trim: true); };
 		_ = act.Should()
 			.Throw<InvalidOperationException>()
@@ -280,7 +280,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnAnEmptyListForAnEmptyGuidArray() {
-		var element = JsonDocument.Parse("[]").RootElement;
+		var element = JsonElement.Parse("[]");
 		var result = element.ToGuidArray();
 		_ = result.Should().BeEmpty();
 	}
@@ -294,14 +294,14 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldThrowWhenAGuidArrayItemIsNotAString() {
-		var element = JsonDocument.Parse("[42]").RootElement;
+		var element = JsonElement.Parse("[42]");
 		Action act = () => { _ = element.ToGuidArray(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenAGuidArrayItemIsNotAGuid() {
-		var element = JsonDocument.Parse("[\"not-a-guid\"]").RootElement;
+		var element = JsonElement.Parse("[\"not-a-guid\"]");
 		Action act = () => { _ = element.ToGuidArray(); };
 		_ = act.Should().Throw<FormatException>();
 	}
@@ -317,7 +317,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReturnAnEmptyListForJsonNull() {
-		var element = JsonDocument.Parse("null").RootElement;
+		var element = JsonElement.Parse("null");
 		var result = element.ToGuidArrayOrEmpty();
 		_ = result.Should().BeEmpty();
 	}
@@ -332,7 +332,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldThrowWhenTheOptionalValueIsNotAnArray() {
-		var element = JsonDocument.Parse("{}").RootElement;
+		var element = JsonElement.Parse("{}");
 		Action act = () => { _ = element.ToGuidArrayOrEmpty(); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
@@ -358,7 +358,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldKeepTheItemNameInTheNullItemMessage() {
-		var element = JsonDocument.Parse("[null]").RootElement;
+		var element = JsonElement.Parse("[null]");
 		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
 		_ = act.Should()
 			.Throw<InvalidOperationException>()
@@ -367,14 +367,14 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldThrowWhenAValidatedGuidArrayItemIsNotAString() {
-		var element = JsonDocument.Parse("[42]").RootElement;
+		var element = JsonElement.Parse("[42]");
 		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
 		_ = act.Should().Throw<InvalidOperationException>();
 	}
 
 	[Fact]
 	public void ItShouldThrowWhenAValidatedGuidArrayItemIsNotAGuid() {
-		var element = JsonDocument.Parse("[\"not-a-guid\"]").RootElement;
+		var element = JsonElement.Parse("[\"not-a-guid\"]");
 		Action act = () => { _ = element.ToValidatedGuidArray("RoleIds", "RoleId"); };
 		_ = act.Should().Throw<FormatException>();
 	}
@@ -396,7 +396,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReportANonArrayAsInvalid() {
-		var element = JsonDocument.Parse("{}").RootElement;
+		var element = JsonElement.Parse("{}");
 		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
 		_ = ok.Should().BeFalse();
 		_ = ids.Should().BeEmpty();
@@ -405,7 +405,7 @@ public sealed class JsonElementExtensionsSpec {
 
 	[Fact]
 	public void ItShouldReportEveryMalformedItemWithoutThrowing() {
-		var element = JsonDocument.Parse("[\"not-a-guid\",42]").RootElement;
+		var element = JsonElement.Parse("[\"not-a-guid\",42]");
 		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
 		_ = ok.Should().BeFalse();
 		_ = ids.Should().BeEmpty();
@@ -415,7 +415,7 @@ public sealed class JsonElementExtensionsSpec {
 	[Fact]
 	public void ItShouldKeepTheValidItemsBesideTheMalformedOnes() {
 		var id = Guid.NewGuid();
-		var element = JsonDocument.Parse($"[42,\"{id}\"]").RootElement;
+		var element = JsonElement.Parse($"[42,\"{id}\"]");
 		var ok = element.TryGetGuidArray(out var ids, out var invalidValues);
 		_ = ok.Should().BeFalse();
 		_ = ids.Should().Equal(id);

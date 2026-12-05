@@ -743,7 +743,9 @@ public sealed class AppEnvironmentDotEnvPrecedenceSpec : IDisposable {
 		var stderrTask = process.StandardError.ReadToEndAsync();
 		var exitTask = process.WaitForExitAsync();
 
-		var finished = await Task.WhenAny(exitTask, Task.Delay(timeout));
+		using var timeoutCts = new CancellationTokenSource();
+		var finished = await Task.WhenAny(exitTask, Task.Delay(timeout, timeoutCts.Token));
+		timeoutCts.Cancel();
 		if (finished != exitTask) {
 			AppEnvironmentDotEnvPrecedenceSpec._TryKillEntireProcessTree(process);
 
@@ -771,7 +773,10 @@ public sealed class AppEnvironmentDotEnvPrecedenceSpec : IDisposable {
 	// grandchild that survived the kill (or a stream whose handle is still draining) should never
 	// re-hang the test itself — report what's available and move on.
 	private static async Task<string> _ReadWithGraceAsync(Task<string> readTask) {
-		var finished = await Task.WhenAny(readTask, Task.Delay(TimeSpan.FromSeconds(5)));
+		using var timeoutCts = new CancellationTokenSource();
+		var finished =
+			await Task.WhenAny(readTask, Task.Delay(TimeSpan.FromSeconds(5), timeoutCts.Token));
+		timeoutCts.Cancel();
 		if (finished != readTask) {
 			return "(unavailable — a surviving grandchild process may still hold the stream open)";
 		}

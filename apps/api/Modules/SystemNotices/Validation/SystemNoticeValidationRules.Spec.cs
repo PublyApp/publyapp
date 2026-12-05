@@ -93,7 +93,7 @@ public sealed class SystemNoticeValidationRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableSeverityWhenJsonNull() {
 		var model = new NullableSeverityModel {
-			Severity = JsonDocument.Parse("null").RootElement,
+			Severity = JsonElement.Parse("null"),
 		};
 		var result = new NullableSeverityValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();

@@ -362,8 +362,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableStringWhenJsonNull() {
 		var model = new NullableStringModel {
-			NullableString = JsonDocument
-				.Parse("null").RootElement,
+			NullableString = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableStringValidator()
 			.Validate(model);
@@ -682,8 +682,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableBooleanWhenJsonNull() {
 		var model = new NullableBooleanModel {
-			NullableBoolean = JsonDocument
-				.Parse("null").RootElement,
+			NullableBoolean = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableBooleanValidator()
 			.Validate(model);
@@ -729,8 +729,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableEmailWhenJsonNull() {
 		var model = new NullableEmailModel {
-			NullableEmail = JsonDocument
-				.Parse("null").RootElement,
+			NullableEmail = JsonElement
+				.Parse("null"),
 		};
 		var result = new NullableEmailValidator()
 			.Validate(model);
@@ -767,8 +767,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailRequiredGuidArrayWhenNull() {
 		var model = new GuidArrayModel {
-			RequiredGuidArray = JsonDocument
-				.Parse("null").RootElement,
+			RequiredGuidArray = JsonElement
+				.Parse("null"),
 		};
 		var result = new GuidArrayValidator()
 			.Validate(model);
@@ -868,8 +868,8 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailGuidArrayAllowingEmptyWhenNull() {
 		var model = new GuidArrayAllowingEmptyModel {
-			GuidArrayAllowingEmpty = JsonDocument
-				.Parse("null").RootElement,
+			GuidArrayAllowingEmpty = JsonElement
+				.Parse("null"),
 		};
 		var result = new GuidArrayAllowingEmptyValidator()
 			.Validate(model);
@@ -1075,7 +1075,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableStringWithMaxLengthWhenJsonNull() {
 		var model = new NullableStringMaxLengthModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new NullableStringMaxLengthValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1123,7 +1123,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassPatchFieldStringWithMaxLengthWhenJsonNull() {
 		var model = new PatchStringMaxLengthModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new PatchStringMaxLengthValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1296,7 +1296,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableIsoDateTimeWhenJsonNull() {
 		var model = new NullableIsoDateTimeModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new NullableIsoDateTimeValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1371,7 +1371,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailRequiredTimezoneWhenJsonNull() {
 		var model = new RequiredTimezoneModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new RequiredTimezoneValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1561,7 +1561,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassPatchFieldIsoDateTimeWhenJsonNull() {
 		var model = new PatchIsoDateTimeModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new PatchIsoDateTimeValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1611,7 +1611,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassNullableNonEmptyGuidWhenJsonNull() {
 		var model = new NullableNonEmptyGuidModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new NullableNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1665,7 +1665,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailNullableNonEmptyGuidWhenNumber() {
 		var model = new NullableNonEmptyGuidModel {
-			Value = JsonDocument.Parse("42").RootElement,
+			Value = JsonElement.Parse("42"),
 		};
 		var result = new NullableNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1674,7 +1674,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailNullableNonEmptyGuidWhenObject() {
 		var model = new NullableNonEmptyGuidModel {
-			Value = JsonDocument.Parse("{\"a\":1}").RootElement,
+			Value = JsonElement.Parse("{\"a\":1}"),
 		};
 		var result = new NullableNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1704,7 +1704,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldPassPatchFieldNonEmptyGuidWhenJsonNull() {
 		var model = new PatchFieldNonEmptyGuidModel {
-			Value = JsonDocument.Parse("null").RootElement,
+			Value = JsonElement.Parse("null"),
 		};
 		var result = new PatchFieldNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
@@ -1749,7 +1749,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailPatchFieldNonEmptyGuidWhenNumber() {
 		var model = new PatchFieldNonEmptyGuidModel {
-			Value = JsonDocument.Parse("42").RootElement,
+			Value = JsonElement.Parse("42"),
 		};
 		var result = new PatchFieldNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1758,7 +1758,7 @@ public sealed class JsonElementRulesSpec {
 	[Fact]
 	public void ItShouldFailPatchFieldNonEmptyGuidWhenArray() {
 		var model = new PatchFieldNonEmptyGuidModel {
-			Value = JsonDocument.Parse("[1,2]").RootElement,
+			Value = JsonElement.Parse("[1,2]"),
 		};
 		var result = new PatchFieldNonEmptyGuidValidator().Validate(model);
 		_ = result.IsValid.Should().BeFalse();
@@ -1780,7 +1780,7 @@ public sealed class JsonElementRulesSpec {
 	private static bool _AlignedIdsValid(int siblingLength, string idsJson) {
 		var model = new AlignedIdsModel {
 			SiblingLength = siblingLength,
-			Ids = JsonDocument.Parse(idsJson).RootElement,
+			Ids = JsonElement.Parse(idsJson),
 		};
 		return new AlignedIdsValidator().Validate(model).IsValid;
 	}

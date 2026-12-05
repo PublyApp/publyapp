@@ -92,7 +92,7 @@ public sealed class BlueskySocialAdapterSpec {
 			$"{BlueskySocialAdapterSpec._PdsHost}/xrpc/com.atproto.repo.createRecord"
 		);
 
-		var body = JsonDocument.Parse(handler.Bodies[0]).RootElement;
+		var body = JsonElement.Parse(handler.Bodies[0]);
 		body.GetProperty("repo").GetString().Should().Be("did:plc:x");
 		body.GetProperty("collection").GetString().Should().Be("app.bsky.feed.post");
 		body.GetProperty("rkey").GetString().Should().Be($"pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
@@ -117,11 +117,9 @@ public sealed class BlueskySocialAdapterSpec {
 			return handler.Bodies[0];
 		}
 
-		var firstRkey = JsonDocument.Parse(await CreateBodyAsync())
-			.RootElement.GetProperty("rkey")
+		var firstRkey = JsonElement.Parse(await CreateBodyAsync()).GetProperty("rkey")
 			.GetString() ?? string.Empty;
-		var secondRkey = JsonDocument.Parse(await CreateBodyAsync())
-			.RootElement.GetProperty("rkey")
+		var secondRkey = JsonElement.Parse(await CreateBodyAsync()).GetProperty("rkey")
 			.GetString() ?? string.Empty;
 
 		firstRkey.Should().Be(secondRkey);
@@ -458,7 +456,7 @@ public sealed class BlueskySocialAdapterSpec {
 		handler.Requests[0].Headers.Authorization.Required().Parameter.Should().Be("jwt-token");
 		handler.RawBodies[0].Should().Equal(first, "an image under the limit is uploaded untouched");
 
-		var embed = JsonDocument.Parse(handler.Bodies[2]).RootElement
+		var embed = JsonElement.Parse(handler.Bodies[2])
 			.GetProperty("record").GetProperty("embed");
 		embed.GetProperty("$type").GetString().Should().Be("app.bsky.embed.images");
 		var images = embed.GetProperty("images").EnumerateArray().ToList();
@@ -480,7 +478,7 @@ public sealed class BlueskySocialAdapterSpec {
 			(_) => BlueskySocialAdapterSpec._SuccessResponse("at://did/x")
 		);
 
-		JsonDocument.Parse(handler.Bodies[0]).RootElement.GetProperty("record")
+		JsonElement.Parse(handler.Bodies[0]).GetProperty("record")
 			.TryGetProperty("embed", out _).Should().BeFalse();
 	}
 
@@ -496,7 +494,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 		result.Should().BeOfType<PublishResult.Published>();
 		handler.RawBodies[0].Length.Should().BeLessThanOrEqualTo(1_000_000);
-		var aspect = JsonDocument.Parse(handler.Bodies[1]).RootElement
+		var aspect = JsonElement.Parse(handler.Bodies[1])
 			.GetProperty("record").GetProperty("embed").GetProperty("images")[0]
 			.GetProperty("aspectRatio");
 		var width = aspect.GetProperty("width").GetInt32();
@@ -784,7 +782,7 @@ public sealed class BlueskySocialAdapterSpec {
 	}
 
 	private static JsonElement _Record(string body) {
-		return JsonDocument.Parse(body).RootElement.GetProperty("record");
+		return JsonElement.Parse(body).GetProperty("record");
 	}
 
 	[Fact]
@@ -835,9 +833,9 @@ public sealed class BlueskySocialAdapterSpec {
 			.Should().Be($"at://did:plc:x/app.bsky.feed.post/pub-{key}-s1");
 		thirdReply.GetProperty("parent").GetProperty("cid").GetString().Should().Be("cid-2");
 
-		JsonDocument.Parse(handler.Bodies[1]).RootElement.GetProperty("rkey").GetString()
+		JsonElement.Parse(handler.Bodies[1]).GetProperty("rkey").GetString()
 			.Should().Be($"pub-{key}-s1");
-		JsonDocument.Parse(handler.Bodies[2]).RootElement.GetProperty("rkey").GetString()
+		JsonElement.Parse(handler.Bodies[2]).GetProperty("rkey").GetString()
 			.Should().Be($"pub-{key}-s2");
 		second.GetProperty("createdAt").GetString().Should().Be(
 			BlueskySocialAdapterSpec._ScheduledInstant().AddMilliseconds(1)
@@ -900,7 +898,7 @@ public sealed class BlueskySocialAdapterSpec {
 			.Should().Be("cid-2", "the chain continues from the stored uri and cid");
 		record.GetProperty("reply").GetProperty("root").GetProperty("cid").GetString()
 			.Should().Be("cid-1");
-		JsonDocument.Parse(handler.Bodies[0]).RootElement.GetProperty("rkey").GetString()
+		JsonElement.Parse(handler.Bodies[0]).GetProperty("rkey").GetString()
 			.Should().Be($"pub-{key}-s2");
 	}
 

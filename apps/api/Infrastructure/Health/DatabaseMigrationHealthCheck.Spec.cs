@@ -102,7 +102,7 @@ public sealed class DatabaseMigrationHealthCheckSpec {
 
 		body.Should().NotContain("20260905_add_publication_status");
 		body.Should().NotContain("PendingMigrationCount");
-		JsonDocument.Parse(body).RootElement.GetProperty("checks").GetArrayLength()
+		JsonElement.Parse(body).GetProperty("checks").GetArrayLength()
 			.Should().Be(1);
 	}
 
