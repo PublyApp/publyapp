@@ -45,6 +45,36 @@ public static partial class CustomExceptionHandler {
 	}
 
 	/// <summary>
+	/// Kestrel throws this when a request body exceeds the limit set by
+	/// ConfiguredRequestSizeLimitMetadata / FormOptions.MultipartBodyLengthLimit
+	/// (see UploadEndpointsForStaff), before the handler's own size check runs.
+	/// </summary>
+	private static ExceptionMapping? _MapPayloadTooLarge(
+		Exception? exceptionType,
+		long? uploadMaxBytes
+	) {
+		if (
+				exceptionType is not Microsoft.AspNetCore.Http.BadHttpRequestException sizeLimitException
+				|| sizeLimitException.StatusCode != StatusCodes.Status413PayloadTooLarge
+			) {
+			return null;
+		}
+
+		return new ExceptionMapping(
+			StatusCodes.Status413PayloadTooLarge,
+			"Payload Too Large",
+			uploadMaxBytes is { } maxBytes
+				? $"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}"
+				: "Request body exceeds the maximum allowed size",
+			ResponseKeys.UploadFileTooLarge,
+			null,
+			uploadMaxBytes is { } limit
+				? new Dictionary<string, object?> { ["maxBytes"] = limit }
+				: null
+		);
+	}
+
+	/// <summary>
 	/// Maps an unhandled exception caught by the global handler to the RFC 7807
 	/// response it should produce. Extracted as a pure function (no HttpContext
 	/// dependency) so each branch — in particular the Kestrel request-size-limit
@@ -58,25 +88,8 @@ public static partial class CustomExceptionHandler {
 		Exception? exceptionType,
 		long? uploadMaxBytes = null
 	) {
-		// Kestrel throws this when a request body exceeds the limit set by
-		// RequestSizeLimitAttribute / FormOptions.MultipartBodyLengthLimit
-		// (see UploadEndpointsForStaff), before the handler's own size check runs.
-		if (
-				exceptionType is Microsoft.AspNetCore.Http.BadHttpRequestException sizeLimitException
-				&& sizeLimitException.StatusCode == StatusCodes.Status413PayloadTooLarge
-			) {
-			return new ExceptionMapping(
-				StatusCodes.Status413PayloadTooLarge,
-				"Payload Too Large",
-				uploadMaxBytes is { } maxBytes
-					? $"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}"
-					: "Request body exceeds the maximum allowed size",
-				ResponseKeys.UploadFileTooLarge,
-				null,
-				uploadMaxBytes is { } limit
-					? new Dictionary<string, object?> { ["maxBytes"] = limit }
-					: null
-			);
+		if (CustomExceptionHandler._MapPayloadTooLarge(exceptionType, uploadMaxBytes) is { } payloadTooLarge) {
+			return payloadTooLarge;
 		}
 
 		// A JSON body that omits a `required` member never reaches FluentValidation:
