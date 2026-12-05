@@ -9,6 +9,7 @@ import {
 	EXPECTED_JOB_LANES,
 	EXPECTED_UPSTREAM_JOB_KEYS,
 	EXPECTED_VERIFICATION_JOB_KEYS,
+	expectedJobIfExpression,
 	FRONT_REPORT_JOB_ID,
 } from './check-ci-gate-aggregation.ts';
 import { isDirectRun } from './is-direct-run.ts';
@@ -1620,19 +1621,20 @@ const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
 		if (job === undefined) {
 			continue;
 		}
-		if (jobId !== 'classify' && jobId !== 'gate' && job.if !== 'always()') {
-			findings.push(`${jobId}: dependent central jobs must use if: always()`);
+		if (jobId === 'classify') {
+			if (job.if !== undefined) {
+				findings.push(
+					'classify: the classifier itself must stay unconditional so it can report',
+				);
+			}
+			continue;
 		}
-		if (
-			typeof job.if === 'string' &&
-			job.if.includes('needs.classify.outputs')
-		) {
+		const expectedIf =
+			jobId === 'gate' ? 'always()' : expectedJobIfExpression(jobId);
+		if (job.if !== expectedIf) {
 			findings.push(
-				`${jobId}: relevance must be a step condition, not a job condition`,
+				`${jobId}: job-level relevance must be exactly \`if: ${expectedIf}\`, found ${JSON.stringify(job.if ?? null)}`,
 			);
-		}
-		if (jobId === 'gate' && job.if !== 'always()') {
-			findings.push('gate: final gate must use if: always()');
 		}
 	}
 };

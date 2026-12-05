@@ -11,10 +11,10 @@ one classifier (`CI classifier`), seven parallel verification jobs, two audit jo
 four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
 smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
-`develop`). The classifier emits the six lane decisions once; irrelevant lanes run
-named success sentinels rather than becoming skipped jobs. The two e2e test lanes are
-event-scoped on top of the classifier: a lane that does not belong to the current event
-reports `not_applicable` through the same sentinel, so the aggregate gate sees one
+`develop`). The classifier emits the six lane decisions once; a lane the classifier marks
+irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`), so it never
+takes a runner. The two e2e test lanes are event-scoped on top of the classifier: a lane that
+does not belong to the current event is skipped the same way, so the aggregate gate sees one
 consistent shape on `pull_request`, `merge_group` and `push`.
 
 The single serial `verification` job was split into seven parallel jobs so no job sits
@@ -29,9 +29,12 @@ The eight predecessor PR workflows were removed in PR B. The external ruleset
 now requires only `ci-final-gate`; `deploy-images.yml` remains an independent
 push-only release workflow.
 
-The central reducer consumes one run-scoped `ci-lane-result` artifact per upstream
-job/matrix member and rejects missing, duplicate, stale, skipped, failed, or
-malformed evidence. Focused central checks are available with:
+The central reducer derives the expected upstream artifact set from the same classifier
+outputs and event. A relevant lane must supply its run-scoped `ci-lane-result` artifact and a
+successful `needs.*` result; an inapplicable lane must supply neither and must report
+`skipped`. The gate rejects missing, duplicate, stale, failed, or malformed evidence, and it
+also rejects an artifact or a success result from a lane the classifier made inapplicable.
+Focused central checks are available with:
 
 ```bash
 pnpm test:ci-contracts

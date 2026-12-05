@@ -1338,14 +1338,24 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/needs|e2e-test/i,
 		],
 		[
-			'job-level relevance condition added',
+			'job-level relevance condition widened',
 			jobBlock('front-vitest', (block) =>
 				block.replace(
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'",
 					'if: always()',
-					"if: needs.classify.outputs.front == 'true'",
 				),
 			),
-			/relevance|front-vitest/i,
+			/job-level relevance|front-vitest/i,
+		],
+		[
+			'event-scoped job gate dropped',
+			jobBlock('e2e-test', (block) =>
+				block.replace(
+					"if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+				),
+			),
+			/job-level relevance|e2e-test/i,
 		],
 		[
 			'forced skip added',
