@@ -10,42 +10,24 @@ public class ApprovalPermissionsForTenant : ISlicePermissions {
 	public Permission REVIEW { get; }
 
 	public ApprovalPermissionsForTenant() {
-		this.REQUEST = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "request" })
+		this.REQUEST = Permission.Declare(
+			this.KeyPrefix,
+			"request",
+			en: ("Request approval", "Submit draft posts to the approval workflow before publishing"),
+			fr: (
+				"Demander une approbation",
+				"Soumettre des brouillons au circuit d'approbation avant diffusion"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Request approval",
-					Description = "Submit draft posts to the approval workflow before publishing"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Demander une approbation",
-					Description = "Soumettre des brouillons au circuit d'approbation avant diffusion"
-				}
-			);
+		);
 
-		this.REVIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "review" })
+		this.REVIEW = Permission.Declare(
+			this.KeyPrefix,
+			"review",
+			en: ("Review & approve", "Approve or reject posts submitted to the approval workflow"),
+			fr: (
+				"Examiner et approuver",
+				"Approuver ou rejeter les contenus soumis au circuit de validation"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Review & approve",
-					Description = "Approve or reject posts submitted to the approval workflow"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Examiner et approuver",
-					Description = "Approuver ou rejeter les contenus soumis au circuit de validation"
-				}
-			);
+		);
 	}
 }

@@ -10,42 +10,18 @@ public class CalendarPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public CalendarPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View calendar",
-					Description = "View the content calendar"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir le calendrier",
-					Description = "Consulter le calendrier de contenu"
-				}
-			);
+		this.VIEW = Permission.Declare(
+			this.KeyPrefix,
+			"view",
+			en: ("View calendar", "View the content calendar"),
+			fr: ("Voir le calendrier", "Consulter le calendrier de contenu")
+		);
 
-		this.MANAGE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "manage" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Manage calendar",
-					Description = "Reschedule and organize the content calendar"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Gérer le calendrier",
-					Description = "Réorganiser les contenus et modifier leurs dates de diffusion"
-				}
-			);
+		this.MANAGE = Permission.Declare(
+			this.KeyPrefix,
+			"manage",
+			en: ("Manage calendar", "Reschedule and organize the content calendar"),
+			fr: ("Gérer le calendrier", "Réorganiser les contenus et modifier leurs dates de diffusion")
+		);
 	}
 }

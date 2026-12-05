@@ -12,82 +12,32 @@ public class TenantModulePermissionsForTenant : ISlicePermissions {
 	public Permission ACCESS_USERS { get; }
 
 	public TenantModulePermissionsForTenant() {
-		// These keys are the canonical tenant-module gates consumed end to end:
-		// seeding, staff tenant-role management, tenant auth data, and tenant UI gating.
-		this.ACCESS_DASHBOARD = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "access_dashboard" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Access the dashboard",
-					Description = "Access the tenant dashboard"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Accéder au tableau de bord",
-					Description = "Accéder au tableau de bord du tenant"
-				}
-			);
+		this.ACCESS_DASHBOARD = Permission.Declare(
+			this.KeyPrefix,
+			"access_dashboard",
+			en: ("Access the dashboard", "Access the tenant dashboard"),
+			fr: ("Accéder au tableau de bord", "Accéder au tableau de bord du tenant")
+		);
 
-		this.ACCESS_BILLING = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "access_billing" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Access billing",
-					Description = "Access tenant billing"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Accéder à la facturation",
-					Description = "Accéder à la facturation du tenant"
-				}
-			);
+		this.ACCESS_BILLING = Permission.Declare(
+			this.KeyPrefix,
+			"access_billing",
+			en: ("Access billing", "Access tenant billing"),
+			fr: ("Accéder à la facturation", "Accéder à la facturation du tenant")
+		);
 
-		this.ACCESS_SETTINGS = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "access_settings" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Access settings",
-					Description = "Access tenant settings"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Accéder aux paramètres",
-					Description = "Accéder aux paramètres du tenant"
-				}
-			);
+		this.ACCESS_SETTINGS = Permission.Declare(
+			this.KeyPrefix,
+			"access_settings",
+			en: ("Access settings", "Access tenant settings"),
+			fr: ("Accéder aux paramètres", "Accéder aux paramètres du tenant")
+		);
 
-		this.ACCESS_USERS = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "access_users" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Access users",
-					Description = "Access tenant users"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Accéder aux utilisateurs",
-					Description = "Accéder aux utilisateurs du tenant"
-				}
-			);
+		this.ACCESS_USERS = Permission.Declare(
+			this.KeyPrefix,
+			"access_users",
+			en: ("Access users", "Access tenant users"),
+			fr: ("Accéder aux utilisateurs", "Accéder aux utilisateurs du tenant")
+		);
 	}
 }

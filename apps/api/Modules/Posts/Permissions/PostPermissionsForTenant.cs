@@ -14,118 +14,49 @@ public class PostPermissionsForTenant : ISlicePermissions {
 	public Permission DELETE { get; }
 
 	public PostPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View posts",
-					Description = "View posts and their content"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les publications",
-					Description = "Consulter les publications et leur contenu"
-				}
-			);
+		this.VIEW = Permission.Declare(
+			this.KeyPrefix,
+			"view",
+			en: ("View posts", "View posts and their content"),
+			fr: ("Voir les publications", "Consulter les publications et leur contenu")
+		);
 
-		this.CREATE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Create posts",
-					Description = "Draft new posts"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Créer des publications",
-					Description = "Rédiger de nouvelles publications"
-				}
-			);
+		this.CREATE = Permission.Declare(
+			this.KeyPrefix,
+			"create",
+			en: ("Create posts", "Draft new posts"),
+			fr: ("Créer des publications", "Rédiger de nouvelles publications")
+		);
 
-		this.EDIT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "edit" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Edit posts",
-					Description = "Edit the content of existing posts"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Modifier les publications",
-					Description = "Modifier le contenu des publications existantes"
-				}
-			);
+		this.EDIT = Permission.Declare(
+			this.KeyPrefix,
+			"edit",
+			en: ("Edit posts", "Edit the content of existing posts"),
+			fr: ("Modifier les publications", "Modifier le contenu des publications existantes")
+		);
 
-		this.PUBLISH = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "publish" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Publish posts",
-					Description = "Send content immediately to its connected publishing channels"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Publier du contenu",
-					Description = "Diffuser immédiatement le contenu sur les canaux connectés"
-				}
-			);
+		this.PUBLISH = Permission.Declare(
+			this.KeyPrefix,
+			"publish",
+			en: ("Publish posts", "Send content immediately to its connected publishing channels"),
+			fr: ("Publier du contenu", "Diffuser immédiatement le contenu sur les canaux connectés")
+		);
 
-		this.SCHEDULE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "schedule" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Schedule posts",
-					Description = "Set content to publish on connected channels at a later date"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Planifier la diffusion",
-					Description = "Planifier leur diffusion sur les canaux à une date ultérieure"
-				}
-			);
+		this.SCHEDULE = Permission.Declare(
+			this.KeyPrefix,
+			"schedule",
+			en: ("Schedule posts", "Set content to publish on connected channels at a later date"),
+			fr: ("Planifier la diffusion", "Planifier leur diffusion sur les canaux à une date ultérieure")
+		);
 
-		this.DELETE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete" })
+		this.DELETE = Permission.Declare(
+			this.KeyPrefix,
+			"delete",
+			en: ("Delete posts", "Move posts to the recycle bin so they remain recoverable"),
+			fr: (
+				"Supprimer les publications",
+				"Placer les contenus dans la corbeille pour permettre leur restauration"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Delete posts",
-					Description = "Move posts to the recycle bin so they remain recoverable"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Supprimer les publications",
-					Description = "Placer les contenus dans la corbeille pour permettre leur restauration"
-				}
-			);
+		);
 	}
 }

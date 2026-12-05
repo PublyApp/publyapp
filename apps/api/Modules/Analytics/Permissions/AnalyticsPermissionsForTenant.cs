@@ -10,42 +10,18 @@ public class AnalyticsPermissionsForTenant : ISlicePermissions {
 	public Permission EXPORT { get; }
 
 	public AnalyticsPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View analytics",
-					Description = "View performance analytics"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les statistiques",
-					Description = "Consulter les statistiques de performance"
-				}
-			);
+		this.VIEW = Permission.Declare(
+			this.KeyPrefix,
+			"view",
+			en: ("View analytics", "View performance analytics"),
+			fr: ("Voir les statistiques", "Consulter les statistiques de performance")
+		);
 
-		this.EXPORT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "export" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Export reports",
-					Description = "Export analytics reports"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Exporter les rapports",
-					Description = "Exporter les rapports de statistiques"
-				}
-			);
+		this.EXPORT = Permission.Declare(
+			this.KeyPrefix,
+			"export",
+			en: ("Export reports", "Export analytics reports"),
+			fr: ("Exporter les rapports", "Exporter les rapports de statistiques")
+		);
 	}
 }
