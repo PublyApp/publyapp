@@ -10,9 +10,13 @@ import {
 	assertLivePrRecordUnchanged,
 	assertRunUnchanged,
 	createPrSnapshot,
+	LIVE_MERGE_COMPUTATION_ATTEMPTS,
+	LIVE_MERGE_COMPUTATION_DELAY_MS,
 	liveMergeCommitContent,
 	parseCommitObject,
 	readEventMergeCommit,
+	readLiveMergeStateWhenComputed,
+	readLivePrRecord,
 	validatePrSnapshotBinding,
 } from './ci-pr-snapshot.ts';
 
@@ -498,4 +502,115 @@ test('rejects a workflow rerun identity change before snapshot upload', () => {
 			new RegExp(field),
 		);
 	}
+});
+
+const mergeState = (oid?: string) => ({
+	headRefOid: 'head',
+	potentialMergeCommit: oid
+		? {
+				oid,
+				tree: { oid: 'live-tree' },
+				parents: { nodes: [{ oid: 'base' }, { oid: 'head' }] },
+			}
+		: null,
+});
+
+test('accepts the potential merge commit GitHub computed at the first read', async () => {
+	const sleeps: number[] = [];
+	const result = await readLiveMergeStateWhenComputed({
+		read: () => mergeState('merge-1'),
+		sleep: async (milliseconds) => {
+			sleeps.push(milliseconds);
+		},
+		log: () => {},
+	});
+	assert.equal(result.mergeOid, 'merge-1');
+	assert.deepEqual(sleeps, []);
+});
+
+test('waits the fixed delay and logs each wait until GitHub computes the merge commit', async () => {
+	let reads = 0;
+	const sleeps: number[] = [];
+	const logs: string[] = [];
+	const result = await readLiveMergeStateWhenComputed({
+		read: () => {
+			reads += 1;
+			return mergeState(reads < 3 ? undefined : 'merge-3');
+		},
+		sleep: async (milliseconds) => {
+			sleeps.push(milliseconds);
+		},
+		log: (message) => {
+			logs.push(message);
+		},
+	});
+	assert.equal(result.mergeOid, 'merge-3');
+	assert.equal(reads, 3);
+	assert.deepEqual(sleeps, [
+		LIVE_MERGE_COMPUTATION_DELAY_MS,
+		LIVE_MERGE_COMPUTATION_DELAY_MS,
+	]);
+	assert.equal(logs.length, 2);
+});
+
+test('fails with a rerun message when GitHub never computes the merge commit', async () => {
+	let reads = 0;
+	const sleeps: number[] = [];
+	await assert.rejects(
+		readLiveMergeStateWhenComputed({
+			read: () => {
+				reads += 1;
+				return mergeState();
+			},
+			sleep: async (milliseconds) => {
+				sleeps.push(milliseconds);
+			},
+			log: () => {},
+		}),
+		(error: Error) =>
+			/GitHub has not computed the potential merge commit/i.test(
+				error.message,
+			) && /rerun/i.test(error.message),
+	);
+	assert.equal(reads, LIVE_MERGE_COMPUTATION_ATTEMPTS);
+	assert.equal(sleeps.length, LIVE_MERGE_COMPUTATION_ATTEMPTS - 1);
+});
+
+const fakeGhJson = <T>(args: string[]): T => {
+	if (args[0] === 'pr') {
+		return {
+			baseRefName: 'develop',
+			body: '',
+			isDraft: false,
+			author: { login: 'dev' },
+		} as T;
+	}
+	if (args[0] === 'api' && args[1]?.includes('/actions/runs/')) {
+		return {
+			head_sha: 'head',
+			path: '.github/workflows/ci.yml',
+			workflow_id: 9,
+			event: 'pull_request',
+			id: 100,
+			run_attempt: 1,
+		} as T;
+	}
+	throw new Error(`unexpected gh call: ${args.join(' ')}`);
+};
+
+test('fails immediately on an event and live merge commit mismatch without waiting', async () => {
+	const sleeps: number[] = [];
+	await assert.rejects(
+		readLivePrRecord('o/r', '42', 100, 1, 'event-merge', 'pull_request', {
+			git: () => 'tree event-tree\nparent base\nparent head\n\nMerge',
+			ghJson: fakeGhJson,
+			readMergeState: () => mergeState('live-merge'),
+			sleep: async (milliseconds) => {
+				sleeps.push(milliseconds);
+			},
+			log: () => {},
+		}),
+		/stale event SHA does not match merge commit/,
+	);
+	assert.deepEqual(sleeps, []);
 });
