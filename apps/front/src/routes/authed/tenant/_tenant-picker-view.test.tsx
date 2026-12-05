@@ -34,44 +34,11 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
+import { contrastRatio, parseHex } from '~/styles/contrast-test-support';
 import { resolveThemeToken } from '~/styles/theme-token-test-support';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { TenantPortalPickerView } from './_tenant-picker-view';
-
-type Rgb = { r: number; g: number; b: number };
-
-const parseHex = (hex: string): Rgb => {
-	const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
-	if (!match) {
-		throw new Error(`Not a 6-digit hex colour: ${hex}`);
-	}
-	const value = match[1];
-	return {
-		r: Number.parseInt(value.slice(0, 2), 16),
-		g: Number.parseInt(value.slice(2, 4), 16),
-		b: Number.parseInt(value.slice(4, 6), 16),
-	};
-};
-
-const relativeLuminance = ({ r, g, b }: Rgb): number => {
-	const linearize = (channel: number): number => {
-		const c = channel / 255;
-		if (c <= 0.03928) {
-			return c / 12.92;
-		}
-		return ((c + 0.055) / 1.055) ** 2.4;
-	};
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (a: Rgb, b: Rgb): number => {
-	const lumA = relativeLuminance(a);
-	const lumB = relativeLuminance(b);
-	const lighter = Math.max(lumA, lumB);
-	const darker = Math.min(lumA, lumB);
-	return (lighter + 0.05) / (darker + 0.05);
-};
 
 const CONTRAST_FLOOR = 3.0;
 

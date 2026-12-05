@@ -31,7 +31,7 @@ import {
 	useSavePublicationRenditionMutation,
 } from '~/lib/query/tenant-publication-renditions';
 import type { TenantPublicationRendition } from '~/lib/query/tenant-publication-renditions';
-import { untypedNodeToJson } from '~/lib/testing/untyped-node-json';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import { createRenditionResponseFromDiscriminatorValue } from '@org/client-ts/models/index';
 import type {
@@ -274,15 +274,15 @@ describe('useSavePublicationRenditionMutation', () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		const body = put.mock.calls[0]?.[1] as SetPublicationRenditionBody;
 		expect(put.mock.calls[0]?.[0]).toBe('pub-1');
-		expect(untypedNodeToJson(body.segments)).toEqual([
+		expect(untypedToJson(body.segments)).toEqual([
 			{ position: 0, text: 'For B' },
 		]);
-		expect(untypedNodeToJson(body.media)).toEqual({
+		expect(untypedToJson(body.media)).toEqual({
 			assetIds: ['asset-1'],
 			altTexts: [],
 		});
 		const families = invalidate.mock.calls.map(
-			(call) => (call[0]?.queryKey as string[])[1],
+			(call) => (call[0]?.queryKey as string[] | undefined)?.[1],
 		);
 		expect(families).toEqual(
 			expect.arrayContaining([
@@ -308,7 +308,7 @@ describe('useSavePublicationRenditionMutation', () => {
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		const body = put.mock.calls[0]?.[1] as SetPublicationRenditionBody;
-		expect(untypedNodeToJson(body.media)).toEqual({
+		expect(untypedToJson(body.media)).toEqual({
 			altTexts: [{ assetId: 'a1', altText: 'One' }],
 		});
 	});

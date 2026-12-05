@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { test } from 'vitest';
 
 import { findTreeDrift } from './check-tree-clean.ts';
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // @ts-expect-error rung-0: add proper type in later rung
 const runGit = (cwd, args) => {
@@ -15,13 +16,6 @@ const runGit = (cwd, args) => {
 	assert.equal(result.status, 0, result.stderr || result.stdout);
 
 	return result.stdout.trim();
-};
-
-// @ts-expect-error rung-0: add proper type in later rung
-const writeFixtureFile = async (rootDir, relativePath, contents) => {
-	const absolute = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolute), { recursive: true });
-	await writeFile(absolute, contents);
 };
 
 // @ts-expect-error rung-0: add proper type in later rung

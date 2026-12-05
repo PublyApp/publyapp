@@ -23,7 +23,7 @@ import {
 	TENANT_PUBLICATIONS_QUERY_KEY,
 	toTenantPublicationRows,
 } from '~/lib/query/tenant-publications';
-import { untypedNodeToJson } from '~/lib/testing/untyped-node-json';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import type {
 	PublishNowBody,
@@ -80,7 +80,7 @@ describe('publishNowMutation', () => {
 		const body = post.mock.calls[0]?.[0] as PublishNowBody;
 		// The old accountIds shape is never mixed in (the server refuses both).
 		expect(body.accountIds ?? null).toBeNull();
-		expect(untypedNodeToJson(body.destinations)).toEqual([
+		expect(untypedToJson(body.destinations)).toEqual([
 			{ socialAccountId: accountA },
 			{
 				socialAccountId: accountB,
@@ -128,17 +128,17 @@ describe('publishNowMutation', () => {
 		});
 
 		const body = post.mock.calls[0]?.[0] as SchedulePostBody;
-		expect(untypedNodeToJson(body.destinations)).toEqual([
+		expect(untypedToJson(body.destinations)).toEqual([
 			{
 				socialAccountId: accountA,
 				overrides: { segments: [{ position: 1, text: 'Follow-up for A' }] },
 			},
 			{ socialAccountId: accountB },
 		]);
-		expect(untypedNodeToJson(body.scheduledAtLocal)).toBe(
+		expect(untypedToJson(body.scheduledAtLocal)).toBe(
 			'2026-11-02T09:30:00.000Z',
 		);
-		expect(untypedNodeToJson(body.timeZone)).toBe('Europe/Paris');
+		expect(untypedToJson(body.timeZone)).toBe('Europe/Paris');
 		expect(body.accountIds ?? null).toBeNull();
 	});
 });

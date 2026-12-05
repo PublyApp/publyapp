@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,15 +9,13 @@ import {
 	allowedFrontendIndexFiles,
 	findDisallowedFrontendBarrels,
 } from './check-frontend-barrels.ts';
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 const writeIndex = async (
 	rootDir: string,
 	relativePath: string,
 ): Promise<void> => {
-	const filePath = path.join(rootDir, relativePath);
-
-	await mkdir(path.dirname(filePath), { recursive: true });
-	await writeFile(filePath, 'export const value = true;\n');
+	await writeFixtureFile(rootDir, relativePath, 'export const value = true;\n');
 };
 
 test('flags hand-written frontend index files that are not allowlisted', async () => {

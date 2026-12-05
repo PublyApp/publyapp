@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { test } from 'vitest';
 
+import { writeFixtureFile } from './test-support/write-fixture.ts';
+
 const { findOxlintDisableViolations: findOxlintDirectiveViolations } =
 	await import(`./check-${'oxlint' + '-disables.ts'}`);
-
-// @ts-expect-error rung-0: add proper type in later rung
-const writeFixture = async (rootDir, relativePath, contents) => {
-	const absolutePath = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolutePath), { recursive: true });
-	await writeFile(absolutePath, contents);
-};
 
 const disable = 'oxlint' + '-disable';
 
@@ -22,38 +17,38 @@ const buildFixture = async () => {
 		path.join(os.tmpdir(), 'publyapp-oxlint-rule-fixtures-'),
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'src/with-reason.ts',
 		`// ${disable}-next-line no-unused-vars -- ` +
 			'this is a specific, reviewable reason for suppression.\n',
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'src/without-reason.ts',
 		`// ${disable} no-unused-vars\n`,
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'.react-router/generated-route.ts',
 		`// ${disable} no-unused-vars -- this is in a generated route and should not be scanned\n`,
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'apps/api/.artifacts/ignored.ts',
 		`// ${disable} no-unused-vars -- this lives in ignored artifacts and should not be scanned\n`,
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'apps/api/Migrations/initial-upgrade.ts',
 		`// ${disable} no-unused-vars -- this lives under ignored migrations and should not be scanned\n`,
 	);
 
-	await writeFixture(rootDir, 'src/clean.ts', 'const ok = true;\n');
+	await writeFixtureFile(rootDir, 'src/clean.ts', 'const ok = true;\n');
 
 	return rootDir;
 };
@@ -72,7 +67,7 @@ test('ignores fixture text that merely mentions the token, still flags a real di
 		path.join(os.tmpdir(), 'publyapp-oxlint-rule-fixtures-'),
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'src/func-style-config.test.ts',
 		[

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { contrastRatio } from '../src/styles/contrast-test-support';
 import { readCompiledAppCss } from './helpers/compiled-app-css';
 import {
 	CHECKBOX_RING_PX,
@@ -192,25 +193,6 @@ const compositeOver = (fg: Rgba, bg: SurfaceRgb): SurfaceRgb => ({
 	g: fg.g * fg.a + bg.g * (1 - fg.a),
 	b: fg.b * fg.a + bg.b * (1 - fg.a),
 });
-
-const relativeLuminance = ({ r, g, b }: SurfaceRgb): number => {
-	const linearize = (channel: number): number => {
-		const c = channel / 255;
-		if (c <= 0.03928) {
-			return c / 12.92;
-		}
-		return ((c + 0.055) / 1.055) ** 2.4;
-	};
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (a: SurfaceRgb, b: SurfaceRgb): number => {
-	const lumA = relativeLuminance(a);
-	const lumB = relativeLuminance(b);
-	const lighter = Math.max(lumA, lumB);
-	const darker = Math.min(lumA, lumB);
-	return (lighter + 0.05) / (darker + 0.05);
-};
 
 /**
  * Parses a computed `box-shadow` into its layers. Chromium serialises each

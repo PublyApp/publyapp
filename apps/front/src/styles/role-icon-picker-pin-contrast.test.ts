@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
+import { contrastRatio } from './contrast-test-support';
 import {
 	countExactSelectorRules,
 	resolveEffectiveDeclarations,
@@ -43,8 +44,6 @@ const rootDir = path.resolve(fileURLToPath(new URL('.', import.meta.url)));
 const appCss = readFileSync(path.join(rootDir, 'app.css'), 'utf8');
 const NON_TEXT_CONTRAST_FLOOR = 3.0;
 
-type Rgb = { r: number; g: number; b: number };
-
 /** #2360: tokens may be aliases onto radan-ui; resolve through both sheets
  * (`html.dark` falls back to `:root` exactly like the real cascade). */
 const resolveThemeHexToken = (
@@ -52,36 +51,6 @@ const resolveThemeHexToken = (
 	token: string,
 ): string =>
 	resolveThemeToken(token, header === 'html.dark' ? 'dark' : 'light');
-
-const parseHex = (hex: string): Rgb => ({
-	r: Number.parseInt(hex.slice(1, 3), 16),
-	g: Number.parseInt(hex.slice(3, 5), 16),
-	b: Number.parseInt(hex.slice(5, 7), 16),
-});
-
-const relativeLuminance = ({ r, g, b }: Rgb): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (
-	foregroundHex: string,
-	backgroundHex: string,
-): number => {
-	const foregroundLuminance = relativeLuminance(parseHex(foregroundHex));
-	const backgroundLuminance = relativeLuminance(parseHex(backgroundHex));
-	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-	const darker = Math.min(foregroundLuminance, backgroundLuminance);
-
-	return (lighter + 0.05) / (darker + 0.05);
-};
 
 const PIN_SELECTOR = '.publy-role-detail-tile-pin';
 

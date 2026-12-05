@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 /** Drives the real seam (`useQuery`) on top of the module mock, which is inert
  * for the local hook. Without this, a test named "the drawer shows the detail's
  * cause" would pass for the wrong reason, by reading the row's cause instead. */
@@ -30,11 +32,6 @@ const mocks = vi.hoisted(() => ({
 	useQuery: vi.fn(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
-
-const setDetailQuery = (value: Record<string, unknown>): void => {
-	mocks.useStaffDeadLetterDetailQuery.mockReturnValue(value);
-	mocks.useQuery.mockReturnValue({ isError: false, ...value });
-};
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@tanstack/react-query')>();
@@ -417,7 +414,7 @@ describe('column: truncation and title attribute', () => {
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -484,7 +481,7 @@ describe('drawer: uses detail query lastError when available', () => {
 	});
 
 	test('drawer shows detail query lastError when available', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: 'Detail-specific error',
 				attempts: 3,
@@ -515,7 +512,7 @@ describe('drawer: uses detail query lastError when available', () => {
 	});
 
 	test('drawer falls back to row lastError when detail is null', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: null,
 				attempts: 3,
@@ -544,7 +541,7 @@ describe('drawer: uses detail query lastError when available', () => {
 	});
 
 	test('drawer falls back to row lastError when detail query has no data', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: undefined,
 			isPending: false,
 		});
@@ -580,7 +577,7 @@ describe('column and drawer: parity check', () => {
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -631,7 +628,7 @@ describe('column and drawer: parity check', () => {
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});

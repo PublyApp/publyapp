@@ -106,9 +106,9 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 import { RolesListBulkActions } from './_roles-bulk-actions';
 
@@ -126,15 +126,6 @@ const row = (
 	iconTone: 'neutral',
 });
 
-const buildSelection = (selectedIds: string[]): UseRowSelectionResult => ({
-	rowSelection: Object.fromEntries(selectedIds.map((id) => [id, true])),
-	selectedKeys: new Set(selectedIds),
-	selectedCount: selectedIds.length,
-	isSelectionMode: true,
-	onSelectionChange: () => undefined,
-	clearSelection: () => undefined,
-});
-
 const renderBulkActions = ({
 	rows = [row(ROLE_A, 3), row(ROLE_B)],
 	selectedIds = [ROLE_A],
@@ -150,7 +141,7 @@ const renderBulkActions = ({
 			{ client: new QueryClient() },
 			createElement(RolesListBulkActions, {
 				rows,
-				selection: buildSelection(selectedIds),
+				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
 			}),
 		),
@@ -209,7 +200,7 @@ describe('#1386 RolesListBulkActions', () => {
 		mocks.bulkDelete.mockResolvedValue({ succeededCount: 2, failedCount: 0 });
 		const clearSelection = vi.fn();
 		const selection = {
-			...buildSelection([ROLE_A, ROLE_B]),
+			...buildRowSelection([ROLE_A, ROLE_B]),
 			clearSelection,
 		};
 		render(

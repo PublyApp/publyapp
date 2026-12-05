@@ -24,6 +24,8 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 /** Pilote la vraie couture (`useQuery`) en plus du mock de module, qui est inerte
  * pour le hook local. Sans cela un test « le tiroir montre la cause du detail »
  * passerait a tort en lisant la cause de la ligne. */
@@ -42,11 +44,6 @@ const mocks = vi.hoisted(() => ({
 	// (e.g. 'common:no-cause') is passed through, not just the literal output.
 	t: vi.fn<(key: string, options?: Record<string, unknown>) => string>(),
 }));
-
-const setDetailQuery = (value: Record<string, unknown>): void => {
-	mocks.useStaffDeadLetterDetailQuery.mockReturnValue(value);
-	mocks.useQuery.mockReturnValue({ isError: false, ...value });
-};
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@tanstack/react-query')>();
@@ -364,7 +361,7 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -431,7 +428,7 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 			error: null,
 		});
 		// The detail query returns null data — the drawer falls back to the row's lastError
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});

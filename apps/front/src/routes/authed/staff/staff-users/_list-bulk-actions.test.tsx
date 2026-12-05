@@ -121,16 +121,23 @@ vi.mock('react-i18next', () => ({
 					'Some rows may no longer appear in the filtered view.',
 			};
 
-			return (labels[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-				String(options?.[name] ?? ''),
+			return (labels[key] ?? key).replace(
+				/\{\{(\w+)\}\}/g,
+				(_, name: string) => {
+					const value = options?.[name];
+					if (typeof value === 'string' || typeof value === 'number') {
+						return String(value);
+					}
+					return '';
+				},
 			);
 		},
 		i18n: { language: 'en' },
 	}),
 }));
 
-import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { StaffUserRow } from '~/lib/query/staff-users';
+import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 import type { UserStatus } from '@org/client-ts/models/index';
 
@@ -156,15 +163,6 @@ const row = (
 	createdAt: null,
 });
 
-const buildSelection = (selectedIds: string[]): UseRowSelectionResult => ({
-	rowSelection: Object.fromEntries(selectedIds.map((id) => [id, true])),
-	selectedKeys: new Set(selectedIds),
-	selectedCount: selectedIds.length,
-	isSelectionMode: true,
-	onSelectionChange: () => undefined,
-	clearSelection: () => undefined,
-});
-
 const renderBulkActions = ({
 	rows = [
 		row(USER_A, 'Active'),
@@ -184,7 +182,7 @@ const renderBulkActions = ({
 			{ client: new QueryClient() },
 			createElement(StaffUsersListBulkActions, {
 				rows,
-				selection: buildSelection(selectedIds),
+				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
 			}),
 		),
@@ -274,7 +272,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 	test('confirmed suspend scopes ids to eligible rows and clears selection after success', async () => {
 		const clearSelection = vi.fn();
 		const selection = {
-			...buildSelection([USER_A, USER_B]),
+			...buildRowSelection([USER_A, USER_B]),
 			clearSelection,
 		};
 		render(

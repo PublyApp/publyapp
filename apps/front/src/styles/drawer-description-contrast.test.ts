@@ -55,6 +55,7 @@ import type {
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Drawer, DrawerDescription } from '~/components/ui/drawer';
 
+import { contrastRatio, type Rgba } from './contrast-test-support';
 import { resolveEffectiveDeclarations } from './css-cascade-test-support';
 import {
 	DESCRIPTION_SELECTORS,
@@ -139,8 +140,6 @@ const deriveDescriptionHostContract = () => {
 };
 
 const DESCRIPTION_HOST_CONTRACT = deriveDescriptionHostContract();
-
-type Rgba = { r: number; g: number; b: number; a: number };
 
 // One real parse of app.css, shared by the theme token maps, the contextual
 // token fallback (round 8 M5) and nothing else — the compiled CSS below is
@@ -451,27 +450,6 @@ const compositedDrawerBackground = (theme: 'light' | 'dark'): Rgba => {
 		resolveColor('--publy-overlay-surface', theme),
 		scrimOverCanvas,
 	);
-};
-
-const relativeLuminance = ({ r, g, b }: Rgba): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (foreground: Rgba, background: Rgba): number => {
-	const foregroundLuminance = relativeLuminance(foreground);
-	const backgroundLuminance = relativeLuminance(background);
-	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-	const darker = Math.min(foregroundLuminance, backgroundLuminance);
-
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const tokenFromColorDeclaration = (selector: string): string => {
