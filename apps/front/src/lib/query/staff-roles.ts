@@ -6,7 +6,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
-import { formatModuleLabel } from '~/lib/query/staff-permission-format';
+import {
+	flattenPermissionCatalog,
+	formatModuleLabel,
+	getPermissionGroupKey,
+} from '~/lib/query/staff-permission-format';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
@@ -168,16 +172,6 @@ const toRoleCardStyle = (
 	const style = deriveRoleCardStyle(name, icon, tone);
 	return { icon: style.icon, iconTone: style.tone };
 };
-const getPermissionGroupKey = (permissionKey: string): string => {
-	for (const separator of ['.', ':']) {
-		const separatorIndex = permissionKey.indexOf(separator);
-		if (separatorIndex > 0) {
-			return permissionKey.slice(0, separatorIndex);
-		}
-	}
-
-	return permissionKey;
-};
 
 export const toStaffRoleRows = (
 	items: StaffRoleItem[] | null | undefined,
@@ -264,33 +258,13 @@ export const toAssignedStaffPermissionGroups = (
 		}
 	>();
 
-	for (const [moduleKey, permissions] of Object.entries(catalog ?? {})) {
-		const normalizedModuleKey = normalizeOptionalString(moduleKey);
-		if (
-			!normalizedModuleKey ||
-			typeof permissions !== 'object' ||
-			permissions === null
-		) {
-			continue;
-		}
-
-		for (const permission of Object.values(permissions)) {
-			if (typeof permission !== 'object' || permission === null) {
-				continue;
-			}
-
-			const permissionKey = normalizeOptionalString(permission.key);
-			if (!permissionKey) {
-				continue;
-			}
-
-			catalogEntriesByKey.set(permissionKey, {
-				groupKey: normalizedModuleKey,
-				groupLabel: formatModuleLabel(normalizedModuleKey),
-				label: normalizeOptionalString(permission.name) ?? permissionKey,
-				description: normalizeOptionalString(permission.description) ?? null,
-			});
-		}
+	for (const entry of flattenPermissionCatalog(catalog)) {
+		catalogEntriesByKey.set(entry.key, {
+			groupKey: entry.moduleKey,
+			groupLabel: formatModuleLabel(entry.moduleKey),
+			label: entry.name ?? entry.key,
+			description: entry.description,
+		});
 	}
 
 	const groupsByKey = new Map<string, StaffAssignedPermissionGroup>();

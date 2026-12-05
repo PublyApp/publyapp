@@ -1,6 +1,10 @@
 import { IconCheck } from '@tabler/icons-react';
 import { useMemo } from 'react';
-import { formatModuleLabel } from '~/lib/query/staff-permission-format';
+import {
+	flattenPermissionCatalog,
+	formatModuleLabel,
+	getPermissionGroupKey,
+} from '~/lib/query/staff-permission-format';
 import type { StaffPermissionCatalog } from '~/lib/query/staff-roles';
 
 type PermissionEntry = {
@@ -23,37 +27,24 @@ const toPermissionEntries = (
 	catalog: StaffPermissionCatalog | undefined,
 	assignedKeys: string[],
 ): PermissionEntry[] => {
-	const entries: PermissionEntry[] = [];
-
-	for (const [moduleKey, permissions] of Object.entries(catalog ?? {})) {
-		const groupLabel = formatModuleLabel(moduleKey);
-
-		for (const perm of Object.values(permissions)) {
-			if (typeof perm !== 'object' || perm === null) {
-				continue;
-			}
-			const key = perm.key?.trim();
-			if (!key) {
-				continue;
-			}
-
-			entries.push({
-				key,
-				name: perm.name?.trim() ?? key,
-				description: perm.description ?? null,
-				groupKey: moduleKey,
-				groupLabel,
-			});
-		}
-	}
+	const entries: PermissionEntry[] = flattenPermissionCatalog(catalog).map(
+		(permission) => ({
+			key: permission.key,
+			name: permission.name ?? permission.key,
+			description: permission.description,
+			groupKey: permission.moduleKey,
+			groupLabel: formatModuleLabel(permission.moduleKey),
+		}),
+	);
+	const knownKeys = new Set(entries.map((entry) => entry.key));
 
 	for (const key of assignedKeys) {
-		if (entries.some((entry) => entry.key === key)) {
+		if (knownKeys.has(key)) {
 			continue;
 		}
 
-		const dotIdx = key.indexOf('.');
-		const groupKey = dotIdx > 0 ? key.slice(0, dotIdx) : key;
+		knownKeys.add(key);
+		const groupKey = getPermissionGroupKey(key);
 		entries.push({
 			key,
 			name: key,
@@ -119,9 +110,17 @@ export const PermissionMatrix = ({
 	assignedKeys: string[];
 	catalog: StaffPermissionCatalog | undefined;
 }) => {
+	const normalizedAssignedKeys = useMemo(
+		() => assignedKeys.map((key) => key.trim()).filter((key) => key.length > 0),
+		[assignedKeys],
+	);
+	const assignedKeySet = useMemo(
+		() => new Set(normalizedAssignedKeys),
+		[normalizedAssignedKeys],
+	);
 	const allPermissions = useMemo(
-		() => toPermissionEntries(catalog, assignedKeys),
-		[catalog, assignedKeys],
+		() => toPermissionEntries(catalog, normalizedAssignedKeys),
+		[catalog, normalizedAssignedKeys],
 	);
 	const groups = useMemo(
 		() => groupPermissionEntries(allPermissions),
@@ -137,7 +136,7 @@ export const PermissionMatrix = ({
 					<PermGroup
 						key={group.key}
 						group={group}
-						assignedKeys={assignedKeys}
+						assignedKeySet={assignedKeySet}
 					/>
 				))}
 			</div>
@@ -146,7 +145,7 @@ export const PermissionMatrix = ({
 					<PermGroup
 						key={group.key}
 						group={group}
-						assignedKeys={assignedKeys}
+						assignedKeySet={assignedKeySet}
 					/>
 				))}
 			</div>
@@ -156,41 +155,37 @@ export const PermissionMatrix = ({
 
 const PermGroup = ({
 	group,
-	assignedKeys,
+	assignedKeySet,
 }: {
 	group: PermissionGroup;
-	assignedKeys: string[];
-}) => {
-	const assignedSet = useMemo(() => new Set(assignedKeys), [assignedKeys]);
-
-	return (
-		<div>
-			<div className="publy-perm-group-header">
-				<span className="text-[13px] font-semibold">{group.label}</span>
-				<span className="text-[11px] text-[var(--publy-foreground-subtle)]">
-					{group.permissions.length}
-				</span>
-			</div>
-			{group.permissions.map((perm) => {
-				const isAssigned = assignedSet.has(perm.key);
-				return (
-					<div key={perm.key} className="publy-perm-row">
-						<div
-							className={`publy-perm-check ${
-								isAssigned ? 'publy-perm-check--granted' : ''
-							}`}
-						>
-							{isAssigned ? <IconCheck className="size-[10px]" /> : null}
-						</div>
-						<span
-							className="publy-perm-key"
-							title={perm.description ?? undefined}
-						>
-							{perm.key}
-						</span>
-					</div>
-				);
-			})}
+	assignedKeySet: ReadonlySet<string>;
+}) => (
+	<div>
+		<div className="publy-perm-group-header">
+			<span className="text-[13px] font-semibold">{group.label}</span>
+			<span className="text-[11px] text-[var(--publy-foreground-subtle)]">
+				{group.permissions.length}
+			</span>
 		</div>
-	);
-};
+		{group.permissions.map((perm) => {
+			const isAssigned = assignedKeySet.has(perm.key);
+			return (
+				<div key={perm.key} className="publy-perm-row">
+					<div
+						className={`publy-perm-check ${
+							isAssigned ? 'publy-perm-check--granted' : ''
+						}`}
+					>
+						{isAssigned ? <IconCheck className="size-[10px]" /> : null}
+					</div>
+					<span
+						className="publy-perm-key"
+						title={perm.description ?? undefined}
+					>
+						{perm.key}
+					</span>
+				</div>
+			);
+		})}
+	</div>
+);

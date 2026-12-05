@@ -224,156 +224,102 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 	},
 }));
 
-vi.mock('~/lib/query/staff-tenant-roles', () => ({
-	STAFF_TENANT_ROLES_QUERY_KEY: ['staff', 'staff-tenants', 'roles'],
-	STAFF_TENANT_ROLE_DETAILS_QUERY_KEY: [
-		'staff',
-		'staff-tenants',
-		'roles',
-		'detail',
-	],
-	STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY: [
-		'staff',
-		'staff-tenants',
-		'roles',
-		'permission-keys',
-	],
-	buildStaffTenantPermissionCatalogOptions:
-		mocks.buildStaffTenantPermissionCatalogOptions,
-	buildStaffTenantPermissionCatalogGroups: (
-		additionalData: Record<
-			string,
-			Record<
-				string,
-				{ key?: string; name?: string; description?: string | null }
-			>
-		>,
-	) => {
-		const groups: Array<{
-			moduleKey: string;
-			moduleLabel: string;
-			options: Array<{
-				key: string;
-				label: string;
-				description: string | null;
-			}>;
-		}> = [];
+vi.mock('~/lib/query/staff-tenant-roles', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenant-roles')>();
 
-		for (const [moduleKey, modulePermissions] of Object.entries(
-			additionalData ?? {},
-		)) {
-			if (typeof modulePermissions !== 'object' || !modulePermissions) {
-				continue;
-			}
-
-			const options: Array<{
-				key: string;
-				label: string;
-				description: string | null;
-			}> = [];
-
-			for (const permission of Object.values(modulePermissions)) {
-				const key = permission?.key?.trim() ?? '';
-				if (!key) {
-					continue;
-				}
-
-				options.push({
-					key,
-					label: permission.name?.trim() || key,
-					description: permission.description ?? null,
-				});
-			}
-
-			if (options.length === 0) {
-				continue;
-			}
-
-			options.sort((left, right) => left.label.localeCompare(right.label));
-			groups.push({
-				moduleKey,
-				moduleLabel: moduleKey
-					.replace(/[_-]+/g, ' ')
-					.replace(/\b\w/g, (character) => character.toUpperCase()),
-				options,
-			});
-		}
-
-		return groups.sort((left, right) =>
-			left.moduleLabel.localeCompare(right.moduleLabel),
-		);
-	},
-	useStaffTenantRoleDetailsQuery: mocks.useStaffTenantRoleDetailsQuery,
-	toStaffTenantRoleDetails: mocks.toStaffTenantRoleDetails,
-	// #851: loader-side ensureQueryData resolves through this option
-	// factory (same call contract as the real module).
-	staffTenantRoleDetailsQueryOptions: {
-		queryKey: (variables: { tenantId: string; roleId: string }) => [
+	return {
+		STAFF_TENANT_ROLES_QUERY_KEY: ['staff', 'staff-tenants', 'roles'],
+		STAFF_TENANT_ROLE_DETAILS_QUERY_KEY: [
 			'staff',
 			'staff-tenants',
 			'roles',
 			'detail',
-			variables.tenantId,
-			variables.roleId,
 		],
-		fetcher: (variables: { tenantId: string; roleId: string }) =>
-			mocks.staffTenantRoleDetailsFetcher(variables),
-	},
-	useStaffTenantRolePermissionKeysQuery:
-		mocks.useStaffTenantRolePermissionKeysQuery,
-	getStaffTenantRolePermissionKeysCacheSnapshot: () => ({
-		permissionKeys: [],
-		revision: mocks.permissionKeysCacheRevision,
-	}),
-	toStaffTenantRolePermissionKeys: mocks.toStaffTenantRolePermissionKeys,
-	// #2340: the route's query spec references all five factories.
-	staffTenantPermissionCatalogQueryOptions: {
-		queryKey: (variables: { language?: string }) => [
-			'staff',
-			'permissions',
-			'scopes',
-			'tenant',
-			variables.language,
-		],
-		fetcher: async () => ({}),
-	},
-	staffTenantRoleMembersQueryOptions: {
-		queryKey: (variables: { tenantId: string; roleId: string }) => [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'members',
-			variables.tenantId,
-			variables.roleId,
-		],
-		fetcher: async () => ({}),
-	},
-	staffTenantRolePermissionKeysQueryOptions: {
-		queryKey: (variables: { tenantId: string; roleId: string }) => [
+		STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY: [
 			'staff',
 			'staff-tenants',
 			'roles',
 			'permission-keys',
-			variables.tenantId,
-			variables.roleId,
 		],
-		fetcher: async () => ({}),
-	},
-	useStaffTenantRoleMembersQuery: mocks.useStaffTenantRoleMembersQuery,
-	toStaffTenantRoleMemberRows: mocks.toStaffTenantRoleMemberRows,
-	useDeleteStaffTenantRoleMutation: mocks.useDeleteStaffTenantRoleMutation,
-	useStaffTenantPermissionCatalogQuery:
-		mocks.useStaffTenantPermissionCatalogQuery,
-	useAssignStaffTenantRolePermissionMutation:
-		mocks.useAssignStaffTenantRolePermissionMutation,
-	useUnassignStaffTenantRolePermissionMutation:
-		mocks.useUnassignStaffTenantRolePermissionMutation,
-	staffTenantRoleCrumbQuery: () => ({
-		queryKey: ['staff', 'staff-tenants', 'roles', 'detail'],
-		queryFn: async () => undefined,
-	}),
-	selectStaffTenantRoleCrumbName: () => undefined,
-}));
+		buildStaffTenantPermissionCatalogOptions:
+			mocks.buildStaffTenantPermissionCatalogOptions,
+		// The real grouping helper, so a label or grouping change reaches this
+		// suite instead of drifting behind a fake.
+		buildStaffTenantPermissionCatalogGroups:
+			actual.buildStaffTenantPermissionCatalogGroups,
+		useStaffTenantRoleDetailsQuery: mocks.useStaffTenantRoleDetailsQuery,
+		toStaffTenantRoleDetails: mocks.toStaffTenantRoleDetails,
+		// #851: loader-side ensureQueryData resolves through this option
+		// factory (same call contract as the real module).
+		staffTenantRoleDetailsQueryOptions: {
+			queryKey: (variables: { tenantId: string; roleId: string }) => [
+				'staff',
+				'staff-tenants',
+				'roles',
+				'detail',
+				variables.tenantId,
+				variables.roleId,
+			],
+			fetcher: (variables: { tenantId: string; roleId: string }) =>
+				mocks.staffTenantRoleDetailsFetcher(variables),
+		},
+		useStaffTenantRolePermissionKeysQuery:
+			mocks.useStaffTenantRolePermissionKeysQuery,
+		getStaffTenantRolePermissionKeysCacheSnapshot: () => ({
+			permissionKeys: [],
+			revision: mocks.permissionKeysCacheRevision,
+		}),
+		toStaffTenantRolePermissionKeys: mocks.toStaffTenantRolePermissionKeys,
+		// #2340: the route's query spec references all five factories.
+		staffTenantPermissionCatalogQueryOptions: {
+			queryKey: (variables: { language?: string }) => [
+				'staff',
+				'permissions',
+				'scopes',
+				'tenant',
+				variables.language,
+			],
+			fetcher: async () => ({}),
+		},
+		staffTenantRoleMembersQueryOptions: {
+			queryKey: (variables: { tenantId: string; roleId: string }) => [
+				'staff',
+				'staff-tenants',
+				'roles',
+				'members',
+				variables.tenantId,
+				variables.roleId,
+			],
+			fetcher: async () => ({}),
+		},
+		staffTenantRolePermissionKeysQueryOptions: {
+			queryKey: (variables: { tenantId: string; roleId: string }) => [
+				'staff',
+				'staff-tenants',
+				'roles',
+				'permission-keys',
+				variables.tenantId,
+				variables.roleId,
+			],
+			fetcher: async () => ({}),
+		},
+		useStaffTenantRoleMembersQuery: mocks.useStaffTenantRoleMembersQuery,
+		toStaffTenantRoleMemberRows: mocks.toStaffTenantRoleMemberRows,
+		useDeleteStaffTenantRoleMutation: mocks.useDeleteStaffTenantRoleMutation,
+		useStaffTenantPermissionCatalogQuery:
+			mocks.useStaffTenantPermissionCatalogQuery,
+		useAssignStaffTenantRolePermissionMutation:
+			mocks.useAssignStaffTenantRolePermissionMutation,
+		useUnassignStaffTenantRolePermissionMutation:
+			mocks.useUnassignStaffTenantRolePermissionMutation,
+		staffTenantRoleCrumbQuery: () => ({
+			queryKey: ['staff', 'staff-tenants', 'roles', 'detail'],
+			queryFn: async () => undefined,
+		}),
+		selectStaffTenantRoleCrumbName: () => undefined,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

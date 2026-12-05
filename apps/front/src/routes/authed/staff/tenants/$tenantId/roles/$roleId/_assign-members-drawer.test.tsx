@@ -123,40 +123,23 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 // checking for the `account-*` value will fail against the `user-*` value
 // actually sent — a conflated fixture (same string for both) would make that
 // assertion vacuously pass either way.
-vi.mock('~/lib/query/staff-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantUsersQueryOptions: {
-		queryKey: () => ['staffTenantUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
-	toStaffTenantUserRows: (
-		items:
-			| {
-					id?: string;
-					userAccountId?: string;
-					email?: string;
-					firstName?: string | null;
-					lastName?: string | null;
-			  }[]
-			| null
-			| undefined,
-	) =>
-		(items ?? []).map((item) => ({
-			id: item.id ?? '',
-			userAccountId: item.userAccountId ?? '',
-			email: item.email ?? '',
-			firstName: item.firstName ?? null,
-			lastName: item.lastName ?? null,
-			avatarUrl: null,
-			status: 'active',
-			displayName:
-				[item.firstName, item.lastName].filter(Boolean).join(' ') ||
-				item.email ||
-				'',
-		})),
-}));
+vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenant-users')>();
+
+	return {
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantUsersQueryOptions: {
+			queryKey: () => ['staffTenantUsersQueryOptions'],
+			fetcher: () => Promise.resolve({}),
+		},
+		useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
+		// The real mapper, so display-name trimming and row validation are the
+		// production rules rather than a looser fake.
+		toStaffTenantUserRows: actual.toStaffTenantUserRows,
+	};
+});
 
 vi.mock('~/lib/query/staff-tenants', () => ({
 	invalidateAllStaffTenantScopes: mocks.invalidateQueries,

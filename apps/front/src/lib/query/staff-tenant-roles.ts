@@ -8,7 +8,10 @@ import { useMutation } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
-import { formatModuleLabel } from '~/lib/query/staff-permission-format';
+import {
+	flattenPermissionCatalog,
+	formatModuleLabel,
+} from '~/lib/query/staff-permission-format';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -278,22 +281,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const normalizeUnknownString = (value: unknown): string | undefined => {
-	if (typeof value !== 'string') {
-		return undefined;
-	}
-
-	const trimmed = value.trim();
-	if (trimmed.length > 0) {
-		return trimmed;
-	}
-	return undefined;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-	return typeof value === 'object' && value !== null;
-};
-
 const TENANT_PERMISSION_MODULE_ORDER: readonly string[] = [
 	'posts',
 	'media',
@@ -472,41 +459,21 @@ export const buildStaffTenantPermissionCatalogOptions = (
 ): StaffTenantPermissionOption[] => {
 	const moduleEntries: StaffTenantPermissionOption[] = [];
 
-	if (!isRecord(catalog)) {
-		return moduleEntries;
-	}
+	for (const permission of flattenPermissionCatalog(catalog)) {
+		const labelParts = [formatModuleLabel(permission.moduleKey)];
 
-	for (const [moduleKey, permissions] of Object.entries(catalog)) {
-		if (!isRecord(permissions)) {
-			continue;
+		if (permission.name) {
+			labelParts.push(permission.name);
 		}
 
-		for (const permission of Object.values(permissions)) {
-			if (!isRecord(permission)) {
-				continue;
-			}
-
-			const key = normalizeUnknownString(permission.key);
-			if (!key) {
-				continue;
-			}
-
-			const name = normalizeUnknownString(permission.name);
-			const description = normalizeUnknownString(permission.description);
-			const moduleLabel = formatModuleLabel(moduleKey);
-			const labelParts = [moduleLabel];
-
-			if (name) {
-				labelParts.push(name);
-			}
-
-			moduleEntries.push({
-				key,
-				label:
-					labelParts.length > 1 ? `${labelParts[0]} • ${labelParts[1]}` : key,
-				description: description ?? null,
-			});
-		}
+		moduleEntries.push({
+			key: permission.key,
+			label:
+				labelParts.length > 1
+					? `${labelParts[0]} • ${labelParts[1]}`
+					: permission.key,
+			description: permission.description,
+		});
 	}
 
 	return [...moduleEntries].sort((left, right) =>
@@ -520,43 +487,22 @@ export const buildStaffTenantPermissionCatalogOptions = (
 export const buildStaffTenantPermissionCatalogGroups = (
 	catalog: unknown,
 ): StaffTenantPermissionGroup[] => {
-	const groups: StaffTenantPermissionGroup[] = [];
+	const optionsByModule = new Map<string, StaffTenantPermissionOption[]>();
 
-	if (!isRecord(catalog)) {
-		return groups;
+	for (const permission of flattenPermissionCatalog(catalog)) {
+		const options = optionsByModule.get(permission.moduleKey) ?? [];
+
+		options.push({
+			key: permission.key,
+			label: permission.name ?? permission.key,
+			description: permission.description,
+		});
+		optionsByModule.set(permission.moduleKey, options);
 	}
 
-	for (const [moduleKey, permissions] of Object.entries(catalog)) {
-		if (!isRecord(permissions)) {
-			continue;
-		}
+	const groups: StaffTenantPermissionGroup[] = [];
 
-		const options: StaffTenantPermissionOption[] = [];
-
-		for (const permission of Object.values(permissions)) {
-			if (!isRecord(permission)) {
-				continue;
-			}
-
-			const key = normalizeUnknownString(permission.key);
-			if (!key) {
-				continue;
-			}
-
-			const name = normalizeUnknownString(permission.name);
-			const description = normalizeUnknownString(permission.description);
-
-			options.push({
-				key,
-				label: name ?? key,
-				description: description ?? null,
-			});
-		}
-
-		if (options.length === 0) {
-			continue;
-		}
-
+	for (const [moduleKey, options] of optionsByModule) {
 		options.sort((left, right) =>
 			comparePermissionOptions(moduleKey, left, right),
 		);
