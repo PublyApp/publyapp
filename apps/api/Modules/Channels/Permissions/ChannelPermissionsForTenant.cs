@@ -12,28 +12,28 @@ public class ChannelPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public ChannelPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View channels", "View connected publishing channels"),
 			fr: ("Voir les canaux", "Consulter les canaux de publication connectés")
 		);
 
-		this.CONNECT = Permission.Declare(
+		this.CONNECT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"connect",
 			en: ("Connect channels", "Connect new publishing channels"),
 			fr: ("Connecter des canaux", "Connecter de nouveaux canaux de publication")
 		);
 
-		this.DISCONNECT = Permission.Declare(
+		this.DISCONNECT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"disconnect",
 			en: ("Disconnect channels", "Disconnect publishing channels"),
 			fr: ("Déconnecter des canaux", "Déconnecter des canaux de publication")
 		);
 
-		this.MANAGE = Permission.Declare(
+		this.MANAGE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage",
 			en: ("Manage channels", "Manage channel settings and credentials"),

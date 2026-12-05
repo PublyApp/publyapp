@@ -8,7 +8,7 @@ namespace PublyApp.Api.Modules.Permissions.Entities;
 
 public sealed class PermissionSpec {
 	private static Permission _DeclareSample() {
-		return Permission.Declare(
+		return Permission.DeclareTenant(
 			"posts",
 			"view",
 			en: ("View posts", "View posts and their content"),
@@ -28,7 +28,7 @@ public sealed class PermissionSpec {
 
 	[Fact]
 	public void ItShouldLowercaseTheComposedKey() {
-		var permission = Permission.Declare(
+		var permission = Permission.DeclareTenant(
 			"Audit_Logs",
 			"VIEW",
 			en: ("Name", "Description"),
@@ -64,7 +64,7 @@ public sealed class PermissionSpec {
 	[InlineData("")]
 	[InlineData("   ")]
 	public void ItShouldRejectABlankPrefix(string prefix) {
-		var act = () => Permission.Declare(
+		var act = () => Permission.DeclareTenant(
 			prefix,
 			"view",
 			en: ("Name", "Description"),
@@ -79,7 +79,7 @@ public sealed class PermissionSpec {
 #pragma warning disable CS8625 // A null prefix is the runtime guard under test.
 	[Fact]
 	public void ItShouldRejectANullPrefix() {
-		var act = () => Permission.Declare(
+		var act = () => Permission.DeclareTenant(
 			null,
 			"view",
 			en: ("Name", "Description"),
@@ -96,7 +96,7 @@ public sealed class PermissionSpec {
 	[InlineData("")]
 	[InlineData("   ")]
 	public void ItShouldRejectABlankKey(string key) {
-		var act = () => Permission.Declare(
+		var act = () => Permission.DeclareTenant(
 			"posts",
 			key,
 			en: ("Name", "Description"),
@@ -111,7 +111,7 @@ public sealed class PermissionSpec {
 #pragma warning disable CS8625 // A null key is the runtime guard under test.
 	[Fact]
 	public void ItShouldRejectANullKey() {
-		var act = () => Permission.Declare(
+		var act = () => Permission.DeclareTenant(
 			"posts",
 			null,
 			en: ("Name", "Description"),

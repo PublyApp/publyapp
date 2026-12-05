@@ -10,14 +10,14 @@ public class CalendarPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public CalendarPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View calendar", "View the content calendar"),
 			fr: ("Voir le calendrier", "Consulter le calendrier de contenu")
 		);
 
-		this.MANAGE = Permission.Declare(
+		this.MANAGE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage",
 			en: ("Manage calendar", "Reschedule and organize the content calendar"),

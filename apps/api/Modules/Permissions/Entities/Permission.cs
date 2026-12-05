@@ -118,7 +118,7 @@ public record Permission : INoTenantEntity {
 	/// Each tuple is ordered (name, description); the key is composed as
 	/// <c>tenant.{prefix}.{key}</c>, exactly like <see cref="CreateTenantPermission"/>.
 	/// </summary>
-	public static Permission Declare(
+	public static Permission DeclareTenant(
 		string prefix,
 		string key,
 		(string Name, string Description) en,
@@ -132,24 +132,26 @@ public record Permission : INoTenantEntity {
 			throw new ArgumentException("Key cannot be empty", nameof(key));
 		}
 
-		return Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new string[] { prefix, key })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = en.Name,
-					Description = en.Description
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = fr.Name,
-					Description = fr.Description
-				}
-			);
+		return Permission.CreateTenantPermission(
+			string.Join(Permission.KeySeparator, new string[] { prefix, key }),
+			Permission._BuildTranslations(en, fr)
+		);
+	}
+
+	private static Dictionary<string, PermissionTranslation> _BuildTranslations(
+		(string Name, string Description) en,
+		(string Name, string Description) fr
+	) {
+		return new Dictionary<string, PermissionTranslation> {
+			[SupportedLanguage.English] = new PermissionTranslation {
+				Name = en.Name,
+				Description = en.Description
+			},
+			[SupportedLanguage.French] = new PermissionTranslation {
+				Name = fr.Name,
+				Description = fr.Description
+			}
+		};
 	}
 
 	public static class ScopeKeyPrefix {

@@ -1,5 +1,3 @@
-using System.Reflection;
-
 using FluentAssertions;
 
 using PublyApp.Api.Lib;
@@ -65,44 +63,30 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 
 	[Fact]
 	public void ItShouldKeepEveryTenantPermissionCatalogEntryByteIdentical() {
-		var tenant = new TenantScopePermissions();
-		var slices = typeof(TenantScopePermissions)
-			.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-			.Where(property => property.Name != nameof(IScopePermissions.KeyPrefix))
-			.Select(property => property.GetValue(tenant))
-			.OfType<ISlicePermissions>()
+		var catalog = PermissionCatalogWalker.Enumerate(new TenantScopePermissions())
 			.ToList();
 
-		slices.Should()
+		catalog.Select(entry => entry.Slice.GetType())
+			.Distinct()
+			.Should()
 			.HaveCount(15);
+		catalog.Should()
+			.HaveCount(47);
 
 		var entries = new List<(string Key, string Line)>();
-		foreach (var slice in slices) {
-			var permissions = slice.GetType()
-				.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-				.Where(property => property.Name != nameof(ISlicePermissions.KeyPrefix))
-				.Select(property => property.GetValue(slice))
-				.OfType<Permission>()
-				.ToList();
+		foreach (var (slice, permission) in catalog) {
+			var english = permission.GetTranslation(SupportedLanguage.English);
+			var french = permission.GetTranslation(SupportedLanguage.French);
+			Assert.NotNull(english);
+			Assert.NotNull(french);
 
-			permissions.Should()
-				.NotBeEmpty($"the {slice.GetType().Name} catalog must declare permissions");
-			foreach (var permission in permissions) {
-				var english = permission.GetTranslation(SupportedLanguage.English);
-				var french = permission.GetTranslation(SupportedLanguage.French);
-				Assert.NotNull(english);
-				Assert.NotNull(french);
-
-				entries.Add((
-					permission.Key,
-					$"{slice.GetType().Name}|{slice.KeyPrefix}|{permission.Key}|"
-					+ $"{english.Name}|{english.Description}|{french.Name}|{french.Description}"
-				));
-			}
+			entries.Add((
+				permission.Key,
+				$"{slice.GetType().Name}|{slice.KeyPrefix}|{permission.Key}|"
+				+ $"{english.Name}|{english.Description}|{french.Name}|{french.Description}"
+			));
 		}
 
-		entries.Should()
-			.HaveCount(47);
 		string.Join(
 				'\n',
 				entries

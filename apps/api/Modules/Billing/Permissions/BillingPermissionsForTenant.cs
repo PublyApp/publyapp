@@ -10,14 +10,14 @@ public class BillingPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public BillingPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View billing", "View billing and invoices"),
 			fr: ("Voir la facturation", "Consulter la facturation et les factures")
 		);
 
-		this.MANAGE = Permission.Declare(
+		this.MANAGE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage",
 			en: ("Manage billing", "Manage the subscription and payment methods"),

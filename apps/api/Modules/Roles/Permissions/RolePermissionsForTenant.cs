@@ -14,42 +14,42 @@ public class RolePermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE_PERMISSIONS { get; }
 
 	public RolePermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View roles", "View permission roles"),
 			fr: ("Voir les profils", "Consulter les profils de permissions")
 		);
 
-		this.CREATE = Permission.Declare(
+		this.CREATE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"create",
 			en: ("Create roles", "Create new permission roles"),
 			fr: ("Créer des profils", "Créer de nouveaux profils de permissions")
 		);
 
-		this.EDIT = Permission.Declare(
+		this.EDIT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"edit",
 			en: ("Edit roles", "Edit permission role details"),
 			fr: ("Modifier les profils", "Modifier les détails des profils de permissions")
 		);
 
-		this.DELETE = Permission.Declare(
+		this.DELETE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"delete",
 			en: ("Delete roles", "Delete permission roles"),
 			fr: ("Supprimer des profils", "Supprimer des profils de permissions")
 		);
 
-		this.ASSIGN_MEMBERS = Permission.Declare(
+		this.ASSIGN_MEMBERS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"assign_members",
 			en: ("Assign members to roles", "Assign members to permission roles"),
 			fr: ("Affecter des membres aux profils", "Affecter des membres aux profils de permissions")
 		);
 
-		this.MANAGE_PERMISSIONS = Permission.Declare(
+		this.MANAGE_PERMISSIONS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage_permissions",
 			en: ("Manage role permissions", "Change the permissions granted by a role"),

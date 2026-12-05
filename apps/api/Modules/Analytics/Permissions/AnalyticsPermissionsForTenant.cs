@@ -10,14 +10,14 @@ public class AnalyticsPermissionsForTenant : ISlicePermissions {
 	public Permission EXPORT { get; }
 
 	public AnalyticsPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View analytics", "View performance analytics"),
 			fr: ("Voir les statistiques", "Consulter les statistiques de performance")
 		);
 
-		this.EXPORT = Permission.Declare(
+		this.EXPORT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"export",
 			en: ("Export reports", "Export analytics reports"),

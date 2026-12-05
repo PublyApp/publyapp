@@ -12,14 +12,14 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 	public Permission RESEND { get; }
 
 	public InvitationPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View invitations", "View pending invitations"),
 			fr: ("Voir les invitations", "Consulter les invitations en attente")
 		);
 
-		this.CREATE = Permission.Declare(
+		this.CREATE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"create",
 			en: ("Create invitations", "Send people a link to join the tenant with assigned access"),
@@ -29,7 +29,7 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 			)
 		);
 
-		this.REVOKE = Permission.Declare(
+		this.REVOKE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"revoke",
 			en: ("Revoke invitations", "Invalidate a pending invitation so its link can no longer be used"),
@@ -39,7 +39,7 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 			)
 		);
 
-		this.RESEND = Permission.Declare(
+		this.RESEND = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"resend",
 			en: ("Resend invitations", "Send the email for an existing pending invitation again"),

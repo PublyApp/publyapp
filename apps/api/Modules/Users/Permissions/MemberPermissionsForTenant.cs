@@ -12,14 +12,14 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 	public Permission REMOVE { get; }
 
 	public MemberPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View members", "See member account identity, role, status, and tenant access"),
 			fr: ("Voir les membres", "Consulter l'identité, le rôle, le statut et les accès des comptes")
 		);
 
-		this.MANAGE = Permission.Declare(
+		this.MANAGE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage",
 			en: (
@@ -33,14 +33,14 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 			)
 		);
 
-		this.SUSPEND = Permission.Declare(
+		this.SUSPEND = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"suspend",
 			en: ("Suspend members", "Temporarily block a member account without removing it"),
 			fr: ("Suspendre des membres", "Bloquer temporairement un compte sans le retirer du tenant")
 		);
 
-		this.REMOVE = Permission.Declare(
+		this.REMOVE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"remove",
 			en: ("Remove members", "Remove a member account from the tenant and end its access"),

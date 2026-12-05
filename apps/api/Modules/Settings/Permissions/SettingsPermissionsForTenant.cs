@@ -10,14 +10,14 @@ public class SettingsPermissionsForTenant : ISlicePermissions {
 	public Permission EDIT { get; }
 
 	public SettingsPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View settings", "View workspace settings"),
 			fr: ("Voir les paramètres", "Consulter les paramètres de l'espace de travail")
 		);
 
-		this.EDIT = Permission.Declare(
+		this.EDIT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"edit",
 			en: ("Edit settings", "Edit workspace settings"),

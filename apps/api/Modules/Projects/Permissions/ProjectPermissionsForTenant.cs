@@ -9,7 +9,7 @@ public class ProjectPermissionsForTenant : ISlicePermissions {
 	public Permission VIEW { get; }
 
 	public ProjectPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View projects", "List the workspace's projects"),

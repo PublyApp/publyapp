@@ -12,28 +12,30 @@ public class TenantModulePermissionsForTenant : ISlicePermissions {
 	public Permission ACCESS_USERS { get; }
 
 	public TenantModulePermissionsForTenant() {
-		this.ACCESS_DASHBOARD = Permission.Declare(
+		// These keys are the canonical tenant-module gates consumed end to end:
+		// seeding, staff tenant-role management, tenant auth data, and tenant UI gating.
+		this.ACCESS_DASHBOARD = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_dashboard",
 			en: ("Access the dashboard", "Access the tenant dashboard"),
 			fr: ("Accéder au tableau de bord", "Accéder au tableau de bord du tenant")
 		);
 
-		this.ACCESS_BILLING = Permission.Declare(
+		this.ACCESS_BILLING = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_billing",
 			en: ("Access billing", "Access tenant billing"),
 			fr: ("Accéder à la facturation", "Accéder à la facturation du tenant")
 		);
 
-		this.ACCESS_SETTINGS = Permission.Declare(
+		this.ACCESS_SETTINGS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_settings",
 			en: ("Access settings", "Access tenant settings"),
 			fr: ("Accéder aux paramètres", "Accéder aux paramètres du tenant")
 		);
 
-		this.ACCESS_USERS = Permission.Declare(
+		this.ACCESS_USERS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_users",
 			en: ("Access users", "Access tenant users"),

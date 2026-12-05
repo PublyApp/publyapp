@@ -3,6 +3,11 @@ using PublyApp.Api.Modules.Permissions.Entities;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Permissions;
 
+/// <summary>
+/// Tenant-scoped permissions for the social-accounts slice (Epic C §1 decision 5):
+/// three verbs assigned through roles like every other tenant permission.
+/// Tenant admins hold them implicitly.
+/// </summary>
 public class SocialAccountPermissionsForTenant : ISlicePermissions {
 	public string KeyPrefix { get; } = "socialaccounts";
 
@@ -11,14 +16,14 @@ public class SocialAccountPermissionsForTenant : ISlicePermissions {
 	public Permission PUBLISH { get; }
 
 	public SocialAccountPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View social accounts", "See connected accounts and their status"),
 			fr: ("Voir les comptes sociaux", "Consulter les comptes connectés et leur statut")
 		);
 
-		this.MANAGE = Permission.Declare(
+		this.MANAGE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage",
 			en: ("Manage social accounts", "Connect, reconnect and disconnect publishing accounts"),
@@ -28,7 +33,7 @@ public class SocialAccountPermissionsForTenant : ISlicePermissions {
 			)
 		);
 
-		this.PUBLISH = Permission.Declare(
+		this.PUBLISH = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"publish",
 			en: ("Publish through social accounts", "Use connected accounts as publish targets for content"),

@@ -10,7 +10,7 @@ public class ApprovalPermissionsForTenant : ISlicePermissions {
 	public Permission REVIEW { get; }
 
 	public ApprovalPermissionsForTenant() {
-		this.REQUEST = Permission.Declare(
+		this.REQUEST = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"request",
 			en: ("Request approval", "Submit draft posts to the approval workflow before publishing"),
@@ -20,7 +20,7 @@ public class ApprovalPermissionsForTenant : ISlicePermissions {
 			)
 		);
 
-		this.REVIEW = Permission.Declare(
+		this.REVIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"review",
 			en: ("Review & approve", "Approve or reject posts submitted to the approval workflow"),

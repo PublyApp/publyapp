@@ -9,7 +9,7 @@ public class AuditLogPermissionsForTenant : ISlicePermissions {
 	public Permission VIEW { get; }
 
 	public AuditLogPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View audit logs", "View the audit log history"),

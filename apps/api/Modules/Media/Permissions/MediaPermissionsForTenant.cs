@@ -12,28 +12,28 @@ public class MediaPermissionsForTenant : ISlicePermissions {
 	public Permission DELETE { get; }
 
 	public MediaPermissionsForTenant() {
-		this.VIEW = Permission.Declare(
+		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
 			en: ("View media library", "Browse the media library"),
 			fr: ("Voir la médiathèque", "Parcourir la médiathèque")
 		);
 
-		this.UPLOAD = Permission.Declare(
+		this.UPLOAD = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"upload",
 			en: ("Upload media", "Upload files to the media library"),
 			fr: ("Téléverser des médias", "Téléverser des fichiers dans la médiathèque")
 		);
 
-		this.EDIT = Permission.Declare(
+		this.EDIT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"edit",
 			en: ("Edit media", "Edit media details and metadata"),
 			fr: ("Modifier les médias", "Modifier les détails et les métadonnées des médias")
 		);
 
-		this.DELETE = Permission.Declare(
+		this.DELETE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"delete",
 			en: ("Delete media", "Remove files from the media library"),
