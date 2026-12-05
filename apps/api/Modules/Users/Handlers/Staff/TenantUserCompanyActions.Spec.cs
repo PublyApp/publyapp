@@ -573,26 +573,17 @@ public sealed class TenantUserCompanyActionsSpec
 	) {
 		await using var db = this._Fixture.OpenDb();
 
-		var auditLog = await (
-			from log in db.Context.AuditLog
-			where log.Action == AuditActions.TenantUserCompaniesBulkRemoved
-				&& log.CreatedAt >= startedAt
-			orderby log.CreatedAt descending
-			select log
-		).FirstOrDefaultAsync();
-
-		auditLog.Should().NotBeNull();
-		if (auditLog is null) {
-			throw new InvalidOperationException(
-				"Bulk company remove audit log was not written."
-			);
-		}
-
 		var staffUserId = await StaffUserTestHelper.GetUserIdByEmailAsync(
 			db.Context,
 			TestConstants.StaffAdminEmail
 		);
-		auditLog.UserId.Should().Be(staffUserId);
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			AuditActions.TenantUserCompaniesBulkRemoved,
+			startedAt,
+			staffUserId
+		);
+
 		auditLog.TargetId.Should().Be(tenantUserId);
 		auditLog.Details.Should().NotBeNull();
 		Assert.NotNull(auditLog.Details);

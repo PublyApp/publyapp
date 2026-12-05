@@ -641,7 +641,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			requestedRoleIds,
 			roleById,
 			"Role not found",
-			TenantRoleAsStaffService._DeletionError,
+			BulkRoleDeletionErrors.ForTenant,
 			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
 		);
 
@@ -692,14 +692,6 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
-	}
-
-	private static string? _DeletionError(Role role) {
-		if (role.IsFullAccess) {
-			return "Full-access system role cannot be deleted";
-		}
-
-		return role.IsDefault ? "Default tenant role cannot be deleted" : null;
 	}
 
 	public async Task<SetTenantRolePermissionResult>

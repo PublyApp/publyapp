@@ -740,7 +740,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			requestedRoleIds,
 			roleById,
 			"Role not found",
-			StaffRoleAsStaffService._DeletionError,
+			BulkRoleDeletionErrors.ForStaff,
 			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
 		);
 
@@ -791,14 +791,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
-	}
-
-	private static string? _DeletionError(Role role) {
-		if (role.IsFullAccess) {
-			return "Full-access system roles cannot be deleted";
-		}
-
-		return role.IsDefault ? "Default roles cannot be deleted" : null;
 	}
 
 }

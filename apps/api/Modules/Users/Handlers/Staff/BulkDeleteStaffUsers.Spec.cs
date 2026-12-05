@@ -509,18 +509,13 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 	) {
 		await using var db = this._Fixture.OpenDb();
 
-		var auditLog = await db.Context.AuditLog
-			.AsNoTracking()
-			.Where(x =>
-				x.UserId == actorUserId
-				&& x.Action == AuditActions.StaffUserBulkDeleted
-				&& x.CreatedAt >= startedAt
-			)
-			.OrderByDescending(x => x.CreatedAt)
-			.FirstOrDefaultAsync();
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			AuditActions.StaffUserBulkDeleted,
+			startedAt,
+			actorUserId
+		);
 
-		auditLog.Should().NotBeNull();
-		Assert.NotNull(auditLog);
 		auditLog.Details.Should().NotBeNull();
 
 		Assert.NotNull(auditLog.Details);
