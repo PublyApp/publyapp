@@ -12,80 +12,32 @@ public class ChannelPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public ChannelPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View channels",
-					Description = "View connected publishing channels"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les canaux",
-					Description = "Consulter les canaux de publication connectés"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View channels", "View connected publishing channels"),
+			fr: ("Voir les canaux", "Consulter les canaux de publication connectés")
+		);
 
-		this.CONNECT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "connect" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Connect channels",
-					Description = "Connect new publishing channels"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Connecter des canaux",
-					Description = "Connecter de nouveaux canaux de publication"
-				}
-			);
+		this.CONNECT = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"connect",
+			en: ("Connect channels", "Connect new publishing channels"),
+			fr: ("Connecter des canaux", "Connecter de nouveaux canaux de publication")
+		);
 
-		this.DISCONNECT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "disconnect" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Disconnect channels",
-					Description = "Disconnect publishing channels"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Déconnecter des canaux",
-					Description = "Déconnecter des canaux de publication"
-				}
-			);
+		this.DISCONNECT = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"disconnect",
+			en: ("Disconnect channels", "Disconnect publishing channels"),
+			fr: ("Déconnecter des canaux", "Déconnecter des canaux de publication")
+		);
 
-		this.MANAGE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "manage" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Manage channels",
-					Description = "Manage channel settings and credentials"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Gérer les canaux",
-					Description = "Gérer les paramètres et les identifiants des canaux"
-				}
-			);
+		this.MANAGE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"manage",
+			en: ("Manage channels", "Manage channel settings and credentials"),
+			fr: ("Gérer les canaux", "Gérer les paramètres et les identifiants des canaux")
+		);
 	}
 }

@@ -12,80 +12,32 @@ public class MediaPermissionsForTenant : ISlicePermissions {
 	public Permission DELETE { get; }
 
 	public MediaPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View media library",
-					Description = "Browse the media library"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir la médiathèque",
-					Description = "Parcourir la médiathèque"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View media library", "Browse the media library"),
+			fr: ("Voir la médiathèque", "Parcourir la médiathèque")
+		);
 
-		this.UPLOAD = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "upload" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Upload media",
-					Description = "Upload files to the media library"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Téléverser des médias",
-					Description = "Téléverser des fichiers dans la médiathèque"
-				}
-			);
+		this.UPLOAD = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"upload",
+			en: ("Upload media", "Upload files to the media library"),
+			fr: ("Téléverser des médias", "Téléverser des fichiers dans la médiathèque")
+		);
 
-		this.EDIT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "edit" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Edit media",
-					Description = "Edit media details and metadata"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Modifier les médias",
-					Description = "Modifier les détails et les métadonnées des médias"
-				}
-			);
+		this.EDIT = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"edit",
+			en: ("Edit media", "Edit media details and metadata"),
+			fr: ("Modifier les médias", "Modifier les détails et les métadonnées des médias")
+		);
 
-		this.DELETE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Delete media",
-					Description = "Remove files from the media library"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Supprimer des médias",
-					Description = "Supprimer des fichiers de la médiathèque"
-				}
-			);
+		this.DELETE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"delete",
+			en: ("Delete media", "Remove files from the media library"),
+			fr: ("Supprimer des médias", "Supprimer des fichiers de la médiathèque")
+		);
 	}
 }

@@ -16,61 +16,31 @@ public class SocialAccountPermissionsForTenant : ISlicePermissions {
 	public Permission PUBLISH { get; }
 
 	public SocialAccountPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View social accounts",
-					Description = "See connected accounts and their status"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les comptes sociaux",
-					Description = "Consulter les comptes connectés et leur statut"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View social accounts", "See connected accounts and their status"),
+			fr: ("Voir les comptes sociaux", "Consulter les comptes connectés et leur statut")
+		);
 
-		this.MANAGE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "manage" })
+		this.MANAGE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"manage",
+			en: ("Manage social accounts", "Connect, reconnect and disconnect publishing accounts"),
+			fr: (
+				"Gérer les comptes sociaux",
+				"Connecter, reconnecter et déconnecter les comptes de publication"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Manage social accounts",
-					Description = "Connect, reconnect and disconnect publishing accounts"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Gérer les comptes sociaux",
-					Description = "Connecter, reconnecter et déconnecter les comptes de publication"
-				}
-			);
+		);
 
-		this.PUBLISH = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "publish" })
+		this.PUBLISH = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"publish",
+			en: ("Publish through social accounts", "Use connected accounts as publish targets for content"),
+			fr: (
+				"Publier via les comptes sociaux",
+				"Utiliser les comptes connectés comme cibles de publication du contenu"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Publish through social accounts",
-					Description = "Use connected accounts as publish targets for content"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Publier via les comptes sociaux",
-					Description = "Utiliser les comptes connectés comme cibles de publication du contenu"
-				}
-			);
+		);
 	}
 }

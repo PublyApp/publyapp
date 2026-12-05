@@ -9,23 +9,11 @@ public class AuditLogPermissionsForTenant : ISlicePermissions {
 	public Permission VIEW { get; }
 
 	public AuditLogPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View audit logs",
-					Description = "View the audit log history"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les journaux d'audit",
-					Description = "Consulter l'historique des journaux d'audit"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View audit logs", "View the audit log history"),
+			fr: ("Voir les journaux d'audit", "Consulter l'historique des journaux d'audit")
+		);
 	}
 }

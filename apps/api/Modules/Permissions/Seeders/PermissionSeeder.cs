@@ -1,10 +1,7 @@
-using System.Reflection;
-
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Data.DbContext;
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Seeding;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Permissions.Entities;
@@ -68,63 +65,12 @@ public class PermissionSeeder : IEntitySeeder {
 	}
 
 	/// <summary>
-	/// Extracts permission definitions from AppPermissions by reflecting over its scope and slice permissions.
+	/// Extracts permission definitions from AppPermissions through the shared catalog walk.
 	/// </summary>
 	private static List<Permission> _GetPermissionsPool() {
-		var permissions = new List<Permission>();
-		var appPermissionsType = typeof(AppPermissions);
-
-		// Get all static properties of AppPermissions (Staff, Tenant, etc.)
-		var scopeProperties = appPermissionsType.GetProperties(BindingFlags.Public | BindingFlags.Static);
-
-		foreach (var scopeProperty in scopeProperties) {
-			var scopeInstance = scopeProperty.GetValue(null);
-
-			// Check if the instance implements IScopePermissions
-			if (scopeInstance is not IScopePermissions) {
-				continue;
-			}
-
-			var scopeType = scopeInstance.GetType();
-
-			// Get all instance properties of the scope
-			var sliceProperties = scopeType.GetProperties(BindingFlags.Public | BindingFlags.Instance);
-
-			foreach (var sliceProperty in sliceProperties) {
-				// Skip the KeyPrefix property
-				if (sliceProperty.Name == nameof(IScopePermissions.KeyPrefix)) {
-					continue;
-				}
-
-				var sliceInstance = sliceProperty.GetValue(scopeInstance);
-
-				// Check if the instance implements ISlicePermissions
-				if (sliceInstance is not ISlicePermissions) {
-					continue;
-				}
-
-				var sliceType = sliceInstance.GetType();
-
-				// Get all instance properties of the slice
-				var permissionProperties = sliceType.GetProperties(BindingFlags.Public | BindingFlags.Instance);
-
-				foreach (var permissionProperty in permissionProperties) {
-					// Skip the KeyPrefix property
-					if (permissionProperty.Name == nameof(ISlicePermissions.KeyPrefix)) {
-						continue;
-					}
-
-					var permissionInstance = permissionProperty.GetValue(sliceInstance);
-
-					// Check if the instance is a Permission
-					if (permissionInstance is Permission permission) {
-						permissions.Add(permission);
-					}
-				}
-			}
-		}
-
-		return permissions;
+		return PermissionCatalogWalker.EnumerateAll()
+			.Select(entry => entry.Permission)
+			.ToList();
 	}
 }
 

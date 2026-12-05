@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
+using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Permissions.Entities;
@@ -109,6 +110,47 @@ public record Permission : INoTenantEntity {
 			PermissionScope.Project
 		) {
 			Translations = translations ?? new()
+		};
+	}
+
+	/// <summary>
+	/// Declares a tenant permission and its English and French copy in one place.
+	/// Each tuple is ordered (name, description); the key is composed as
+	/// <c>tenant.{prefix}.{key}</c>, exactly like <see cref="CreateTenantPermission"/>.
+	/// </summary>
+	public static Permission DeclareTenant(
+		string prefix,
+		string key,
+		(string Name, string Description) en,
+		(string Name, string Description) fr
+	) {
+		if (string.IsNullOrWhiteSpace(prefix)) {
+			throw new ArgumentException("Prefix cannot be empty", nameof(prefix));
+		}
+
+		if (string.IsNullOrWhiteSpace(key)) {
+			throw new ArgumentException("Key cannot be empty", nameof(key));
+		}
+
+		return Permission.CreateTenantPermission(
+			string.Join(Permission.KeySeparator, new string[] { prefix, key }),
+			Permission._BuildTranslations(en, fr)
+		);
+	}
+
+	private static Dictionary<string, PermissionTranslation> _BuildTranslations(
+		(string Name, string Description) en,
+		(string Name, string Description) fr
+	) {
+		return new Dictionary<string, PermissionTranslation> {
+			[SupportedLanguage.English] = new PermissionTranslation {
+				Name = en.Name,
+				Description = en.Description
+			},
+			[SupportedLanguage.French] = new PermissionTranslation {
+				Name = fr.Name,
+				Description = fr.Description
+			}
 		};
 	}
 
