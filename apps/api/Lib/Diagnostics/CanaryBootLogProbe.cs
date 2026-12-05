@@ -11,7 +11,7 @@ namespace PublyApp.Api.Lib.Diagnostics;
 /// Boot-log probe (#1309): lets the integration suite observe the canary pass line a REAL
 /// boot emits, by running the shipped assembly as a child process with
 /// <see cref="EmitArg"/>. Activation is arg-gated: every normal boot (local dev, docker,
-/// deployed containers, build-time doc-gen) never passes the arg, so the capture sink is
+/// deployed containers) never passes the arg, so the capture sink is
 /// not attached and the exit ramps in Program.Main fall through instantly.
 /// <para>
 /// The witness call sites themselves stay the REAL ones in Program.Main — the probe only
@@ -36,9 +36,9 @@ public static class CanaryBootLogProbe {
 	// message states explicitly that the environment did not resolve to a test one.
 	public const string UnresolvedEnvironmentText =
 		"the hosting environment is not set";
-	// Exit code for a refused boot: 78 = EX_CONFIG (sysexits.h), "configuration error",
-	// so a misconfigured container command dies with a distinctly non-zero, non-crash code.
-	public const int RejectedExitCode = 78;
+	// Exit code for a refused boot: the one shared EX_CONFIG value (#1319/#2561), so a
+	// misconfigured container command dies with a distinctly non-zero, non-crash code.
+	public const int RejectedExitCode = ExplicitOptIn.RejectedExitCode;
 
 	private static bool _Requested;
 	private static BootLogCaptureSink? _Sink;
@@ -85,7 +85,7 @@ public static class CanaryBootLogProbe {
 	// path.
 	private static void _EnforceTestOnlyGate() {
 		var rawValue = Environment.GetEnvironmentVariable(CanaryBootLogProbe.TestOnlyFlagName);
-		if (CanaryBootLogProbe._IsTestOnlyFlagValueAccepted(rawValue)
+		if (ExplicitOptIn.IsAccepted(rawValue)
 			&& AppEnvironment.IsProbeAllowedHostEnvironment()) {
 			return;
 		}
@@ -103,7 +103,7 @@ public static class CanaryBootLogProbe {
 	// sanctioned-shape tail naming <see cref="TestOnlyFlagName"/>.
 	private static string _DescribeRefusalCause(string? rawValue) {
 		var causes = new List<string>();
-		var flagAccepted = CanaryBootLogProbe._IsTestOnlyFlagValueAccepted(rawValue);
+		var flagAccepted = ExplicitOptIn.IsAccepted(rawValue);
 
 		if (!AppEnvironment.IsProbeAllowedHostEnvironment()) {
 			causes.Add(AppEnvironment.TryGetHostEnvironmentName(out var resolved)
@@ -126,19 +126,6 @@ public static class CanaryBootLogProbe {
 			+ $"environment ({EnvironmentNames.Development}/{EnvironmentNames.Testing}) "
 			+ $"AND {CanaryBootLogProbe.TestOnlyFlagName} is set to exactly '1' or 'true', which is "
 			+ "reserved for the API integration suite.";
-	}
-
-	// Exact-value contract: unset/blank refuses, "1"/"true" (case-insensitive) accepts,
-	// anything else refuses loudly (never a silent fallback). Ordinal comparisons —
-	// never ToLower() dispatch (PUBLY0003).
-	private static bool _IsTestOnlyFlagValueAccepted(string? rawValue) {
-		if (string.IsNullOrWhiteSpace(rawValue)) {
-			return false;
-		}
-
-		var trimmed = rawValue.Trim();
-		return trimmed.Equals("1", StringComparison.Ordinal)
-			|| trimmed.Equals("true", StringComparison.OrdinalIgnoreCase);
 	}
 
 	/// <summary>

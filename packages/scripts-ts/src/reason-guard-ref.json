@@ -349,8 +349,8 @@
 	],
 	"steps": {
 		"ci.yml::api::Build API and OpenAPI document": {
-			"reason_hash": "6f87f08d5cfbf091",
-			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"just build-api-full\"]."
+			"reason_hash": "1afe12da0951b6c0",
+			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"pnpm openapi:generate\"]."
 		},
 		"ci.yml::api::Check generated client drift": {
 			"reason_hash": "62a742c5c2557bcf",

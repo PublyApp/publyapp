@@ -128,7 +128,7 @@ namespace PublyApp.Api.Lib.Testing.Fixtures {
 				// 3. Load .env.development as baseline config.
 				//    This provides ~12 settings (APP_NAME, headers,
 				//    token lengths, etc.) so we don't duplicate them.
-				string? dotEnvPath = AppEnvironment.FindDotEnvPath(
+				string? dotEnvPath = AppEnvironment.FindFileUpwards(
 					".env.development"
 				);
 				if (dotEnvPath is null) {

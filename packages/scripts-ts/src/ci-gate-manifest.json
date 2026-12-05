@@ -17,9 +17,9 @@
 	],
 	"steps": {
 		"ci.yml::api::Build API and OpenAPI document": {
-			"hash": "fb833bdcf95c6304",
+			"hash": "bad964a3df0afbd0",
 			"mirror": "just ci-spec-drift",
-			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"just build-api-full\"]."
+			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"pnpm openapi:generate\"]."
 		},
 		"ci.yml::api::Check generated client drift": {
 			"hash": "e4d6b504f31373ed",
@@ -1147,12 +1147,12 @@
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"hash": "b6c510e5934bad14",
+			"hash": "7e91ae16114a19e5",
 			"mirror": "just nuget-audit",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/nuget-audit.ts\"]."
 		},
 		"ci.yml::quality-dotnet::Build .NET solution": {
-			"hash": "e889e79245c80abe",
+			"hash": "a14e62340a42abb7",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build PublyApp.slnx --no-restore\"]."
 		},
@@ -1192,7 +1192,7 @@
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Restore .NET solution": {
-			"hash": "5eb86b60a88959b2",
+			"hash": "9988e7243e77c980",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet restore PublyApp.slnx\"]."
 		},
