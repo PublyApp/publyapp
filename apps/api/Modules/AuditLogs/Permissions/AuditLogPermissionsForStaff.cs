@@ -11,19 +11,25 @@ public class AuditLogPermissionsForStaff : ISlicePermissions {
 	public Permission EXPORT { get; }
 
 	public AuditLogPermissionsForStaff() {
-		this.LIST = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List audit logs", Description = "View list of all audit logs" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les journaux d'audit", Description = "Voir la liste de tous les journaux d'audit" });
+		this.LIST = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list",
+			en: ("List audit logs", "View list of all audit logs"),
+			fr: ("Lister les journaux d'audit", "Voir la liste de tous les journaux d'audit")
+		);
 
-		this.GET = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Get audit log", Description = "View details of an audit log entry" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir un journal d'audit", Description = "Voir les details d'une entree du journal d'audit" });
+		this.GET = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get",
+			en: ("Get audit log", "View details of an audit log entry"),
+			fr: ("Voir un journal d'audit", "Voir les details d'une entree du journal d'audit")
+		);
 
-		this.EXPORT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "export" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Export audit logs", Description = "Export audit logs as CSV or JSON" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Exporter les journaux d'audit", Description = "Exporter les journaux d'audit en CSV ou JSON" });
+		this.EXPORT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"export",
+			en: ("Export audit logs", "Export audit logs as CSV or JSON"),
+			fr: ("Exporter les journaux d'audit", "Exporter les journaux d'audit en CSV ou JSON")
+		);
 	}
 }

@@ -124,6 +124,34 @@ public record Permission : INoTenantEntity {
 		(string Name, string Description) en,
 		(string Name, string Description) fr
 	) {
+		return Permission._Declare(PermissionScope.Tenant, prefix, key, en, fr);
+	}
+
+	/// <summary>
+	/// Declares a staff permission and its English and French copy in one place.
+	/// Each tuple is ordered (name, description); the key is composed as
+	/// <c>staff.{prefix}.{key}</c>, exactly like <see cref="CreateStaffPermission"/>.
+	/// </summary>
+	public static Permission DeclareStaff(
+		string prefix,
+		string key,
+		(string Name, string Description) en,
+		(string Name, string Description) fr
+	) {
+		return Permission._Declare(PermissionScope.Staff, prefix, key, en, fr);
+	}
+
+	/// <summary>
+	/// The single declaration flow shared by every scope: prefix/key guards, key composition
+	/// and the two-locale translation chain. The scope only picks the stored key prefix.
+	/// </summary>
+	private static Permission _Declare(
+		PermissionScope scope,
+		string prefix,
+		string key,
+		(string Name, string Description) en,
+		(string Name, string Description) fr
+	) {
 		if (string.IsNullOrWhiteSpace(prefix)) {
 			throw new ArgumentException("Prefix cannot be empty", nameof(prefix));
 		}
@@ -132,10 +160,14 @@ public record Permission : INoTenantEntity {
 			throw new ArgumentException("Key cannot be empty", nameof(key));
 		}
 
-		return Permission.CreateTenantPermission(
-			string.Join(Permission.KeySeparator, new string[] { prefix, key }),
-			Permission._BuildTranslations(en, fr)
-		);
+		var composedKey = string.Join(Permission.KeySeparator, new string[] { prefix, key });
+		var translations = Permission._BuildTranslations(en, fr);
+		return scope switch {
+			PermissionScope.Tenant => Permission.CreateTenantPermission(composedKey, translations),
+			PermissionScope.Staff => Permission.CreateStaffPermission(composedKey, translations),
+			PermissionScope.Project => Permission.CreateProjectPermission(composedKey, translations),
+			_ => throw new ArgumentOutOfRangeException(nameof(scope), "Unsupported permission scope")
+		};
 	}
 
 	private static Dictionary<string, PermissionTranslation> _BuildTranslations(

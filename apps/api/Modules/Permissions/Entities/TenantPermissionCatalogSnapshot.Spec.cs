@@ -82,26 +82,7 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		catalog.Should()
 			.HaveCount(47);
 
-		var entries = new List<(string Key, string Line)>();
-		foreach (var (slice, permission) in catalog) {
-			var english = permission.GetTranslation(SupportedLanguage.English);
-			var french = permission.GetTranslation(SupportedLanguage.French);
-			Assert.NotNull(english);
-			Assert.NotNull(french);
-
-			entries.Add((
-				permission.Key,
-				$"{slice.GetType().Name}|{slice.KeyPrefix}|{permission.Key}|"
-				+ $"{english.Name}|{english.Description}|{french.Name}|{french.Description}"
-			));
-		}
-
-		string.Join(
-				'\n',
-				entries
-					.OrderBy(entry => entry.Key, StringComparer.Ordinal)
-					.Select(entry => entry.Line)
-			)
+		PermissionCatalogSnapshot.Render(catalog)
 			.Should()
 			.Be(TenantPermissionCatalogSnapshotSpec._ExpectedSnapshot);
 	}
