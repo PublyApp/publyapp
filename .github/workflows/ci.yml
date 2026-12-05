@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       quality: ${{ steps.classifier.outputs.quality }}
       front: ${{ steps.classifier.outputs.front }}
@@ -44,6 +45,8 @@ jobs:
           path: base-ref
           sparse-checkout: |
             packages/scripts-ts/src/ci-changed-paths.ts
+            packages/scripts-ts/src/ci-develop-push-certification.ts
+            packages/scripts-ts/src/ci-lane-outputs.ts
             packages/scripts-ts/src/is-direct-run.ts
           sparse-checkout-cone-mode: false
       - name: Setup Node
@@ -384,7 +387,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts src/ci-changed-paths.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
       - name: Test CI drift contracts
         id: ci_drift_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -1844,6 +1847,8 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+    env:
+      CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}","front":"${{ needs.classify.outputs.front }}","api":"${{ needs.classify.outputs.api }}","e2e":"${{ needs.classify.outputs.e2e }}","docs":"${{ needs.classify.outputs.docs }}","react":"${{ needs.classify.outputs.react }}"}'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1900,6 +1905,16 @@ jobs:
           node packages/scripts-ts/src/check-no-coauthor-trailer.ts --range "$base..$PR_HEAD_SHA" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr-body.txt"
       - name: Run central structural self-check
         run: node packages/scripts-ts/src/check-ci-gate-structure.ts
+      - name: Verify develop push certification
+        id: push-certification
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node packages/scripts-ts/src/ci-develop-push-certification.ts --verify
       - name: Aggregate upstream artifacts
         env:
           CI_CLASSIFIER_RESULT: ${{ needs.classify.result }}
@@ -1910,7 +1925,6 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_ARTIFACT_DIRECTORY: ci-results
-          CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}","front":"${{ needs.classify.outputs.front }}","api":"${{ needs.classify.outputs.api }}","e2e":"${{ needs.classify.outputs.e2e }}","docs":"${{ needs.classify.outputs.docs }}","react":"${{ needs.classify.outputs.react }}"}'
           CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
         run: node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results
       - name: Write live PR snapshot

@@ -1273,7 +1273,7 @@ const CENTRAL_JOB_IDS = [
 ] as const;
 
 const CENTRAL_PERMISSIONS = {
-	classify: { contents: 'read', 'pull-requests': 'read' },
+	classify: { contents: 'read', 'pull-requests': 'read', actions: 'read' },
 	'quality-js': { contents: 'read' },
 	'quality-dotnet': { contents: 'read' },
 	guards: { contents: 'read' },
@@ -1329,6 +1329,7 @@ type CentralStep = {
 
 type CentralJob = {
 	name?: JsonValue;
+	env?: JsonObject;
 	'runs-on'?: JsonValue;
 	'timeout-minutes'?: JsonValue;
 	outputs?: JsonObject;
@@ -1798,6 +1799,28 @@ const findWorkflowStepId = (
 	return undefined;
 };
 
+/**
+ * Reads the gate's single six-lane JSON. It lives at job level so the
+ * aggregate step and the push-certification step cannot bind two different
+ * lane sets; an unreadable value stays undefined and the caller fails closed.
+ */
+const readGateClassifierOutputs = (
+	jobs: CentralJobs,
+	gateAggregate: CentralStep | undefined,
+): JsonValue | undefined => {
+	const raw =
+		gateAggregate?.env?.CI_CLASSIFIER_OUTPUTS ??
+		jobs.gate?.env?.CI_CLASSIFIER_OUTPUTS;
+	if (typeof raw !== 'string') {
+		return undefined;
+	}
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+};
+
 const checkCentralClassifierEdges = (
 	jobs: CentralJobs,
 	findings: string[],
@@ -1941,17 +1964,9 @@ const checkCentralClassifierEdges = (
 	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
 		String(step.name).includes('Aggregate upstream artifacts'),
 	);
-	let gateClassifierOutputs: JsonValue | undefined;
-	try {
-		gateClassifierOutputs = JSON.parse(
-			String(gateAggregate?.env?.CI_CLASSIFIER_OUTPUTS),
-		);
-	} catch {
-		gateClassifierOutputs = undefined;
-	}
 	if (
 		!deepEqualJson(
-			gateClassifierOutputs,
+			readGateClassifierOutputs(jobs, gateAggregate),
 			EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS,
 		)
 	) {

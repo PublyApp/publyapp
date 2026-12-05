@@ -40,6 +40,7 @@ test('central classifier emits the exact six literal lane outputs', () => {
 	];
 	const result = classifyLanes({
 		eventName: 'pull_request',
+		ref: 'refs/pull/2604/merge',
 		files,
 		changedFilesTotal: files.length,
 	});
@@ -61,6 +62,7 @@ test('classifier --lanes CLI writes exactly the six lane outputs', () => {
 			env: {
 				...process.env,
 				GITHUB_EVENT_NAME: 'push',
+				GITHUB_REF: 'refs/heads/develop',
 				GITHUB_OUTPUT: githubOutput,
 			},
 		});
@@ -80,7 +82,11 @@ test('central classifier fails closed for malformed or count-mismatched evidence
 		{ files: ['README.md'], changedFilesTotal: 2 },
 		{ files: ['README.md'], changedFilesTotal: undefined },
 	]) {
-		const result = classifyLanes({ eventName: 'pull_request', ...input });
+		const result = classifyLanes({
+			eventName: 'pull_request',
+			ref: 'refs/pull/2604/merge',
+			...input,
+		});
 		for (const lane of LANE_OUTPUTS) {
 			assert.equal(result.outputs[lane], 'true');
 		}
@@ -92,6 +98,7 @@ test('merge-group and push classify every lane as relevant', () => {
 	for (const eventName of ['merge_group', 'push']) {
 		const result = classifyLanes({
 			eventName,
+			ref: 'refs/heads/develop',
 			files: [],
 			changedFilesTotal: 0,
 		});
@@ -139,6 +146,7 @@ test('lane patterns cover the complete central trigger classes', () => {
 	for (const [file, lane] of cases) {
 		const result = classifyLanes({
 			eventName: 'pull_request',
+			ref: 'refs/pull/2604/merge',
 			files: [file],
 			changedFilesTotal: 1,
 		});
@@ -159,6 +167,7 @@ test('e2e pattern includes flat ci-e2e runtime files without nearby false positi
 		assert.equal(
 			classifyLanes({
 				eventName: 'pull_request',
+				ref: 'refs/pull/2604/merge',
 				files: [file],
 				changedFilesTotal: 1,
 			}).outputs.e2e,
@@ -174,6 +183,7 @@ test('e2e pattern includes flat ci-e2e runtime files without nearby false positi
 		assert.equal(
 			classifyLanes({
 				eventName: 'pull_request',
+				ref: 'refs/pull/2604/merge',
 				files: [file],
 				changedFilesTotal: 1,
 			}).outputs.e2e,
@@ -192,6 +202,81 @@ test('push runs are relevant by construction, without needing file evidence', ()
 	});
 
 	assert.equal(result.relevant, true);
+});
+
+test('a certified develop push skips every lane, with the merge-queue run in the reason', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/develop',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 47_520_575_217,
+			reason:
+				'merge_group run 47520575217 of .github/workflows/ci.yml succeeded on 18ddc2c2',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'false', lane);
+	}
+	assert.match(result.reason, /merge_group run 47520575217/);
+	assert.match(result.reason, /every lane is skipped/);
+});
+
+test('an uncertified develop push still runs every lane', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/develop',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: false,
+			reason: 'no merge_group run on this commit',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
+test('a certification cannot skip lanes on any event other than a push', () => {
+	const result = classifyLanes({
+		eventName: 'merge_group',
+		ref: 'gh-readonly-queue/develop/pr-2604-abc',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 1,
+			reason: 'merge_group run 1 succeeded',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
+test('a certified object on a non-develop push still runs every lane', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/release',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 47_520_575_217,
+			reason: 'merge_group run 47520575217 succeeded',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+	assert.match(result.reason, /non-pull_request event/);
 });
 
 // ROUND 4: #1017 adds `merge_group:` to all four workflows so their required
