@@ -933,7 +933,10 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
 			this._Fixture,
-			this._AuthClient
+			this._AuthClient,
+			"no-perms-invitations",
+			"NoPerm",
+			"Invitations"
 		);
 
 		using var response = await this._Http.SendAsync(

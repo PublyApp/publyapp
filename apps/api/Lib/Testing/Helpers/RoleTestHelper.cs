@@ -61,14 +61,16 @@ internal static class RoleTestHelper {
 	public static async Task<Guid> CreateTenantRoleWithPermissionsAsync(
 		ApiFixture fixture,
 		Guid tenantId,
-		IEnumerable<string> permissionKeys
+		IEnumerable<string> permissionKeys,
+		string namePrefix = "Tenant Settings General Spec",
+		string description = "Created for tenant settings general permission assertions"
 	) {
 		await using var db = fixture.OpenDb();
 
 		var role = Role.CreateTenantRole(
 			tenantId,
-			"Tenant Settings General Spec " + Guid.NewGuid().ToString("N")[..8],
-			"Created for tenant settings general permission assertions"
+			$"{namePrefix} {Guid.NewGuid().ToString("N")[..8]}",
+			description
 		);
 		role.ValidateRoleType();
 

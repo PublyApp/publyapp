@@ -102,17 +102,20 @@ internal static class StaffUserTestHelper {
 	/// </summary>
 	public static async Task<(string Token, Guid UserId)> CreateUnprivilegedStaffUserAsync(
 		ApiFixture fixture,
-		TestAuthClient authClient
+		TestAuthClient authClient,
+		string emailPrefix = "no-perms",
+		string firstName = "NoPerm",
+		string lastName = "User"
 	) {
-		var email = $"no-perms-{Guid.NewGuid():N}@example.com";
+		var email = $"{emailPrefix}-{Guid.NewGuid():N}@example.com";
 
 		await using var db = fixture.OpenDb();
 
 		var user = new User {
 			Email = email,
 			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "User",
+			FirstName = firstName,
+			LastName = lastName,
 			IsVerified = true,
 			Status = UserStatus.Active,
 		};
@@ -135,11 +138,17 @@ internal static class StaffUserTestHelper {
 	/// </summary>
 	public static async Task<string> CreateUnprivilegedStaffUserTokenAsync(
 		ApiFixture fixture,
-		TestAuthClient authClient
+		TestAuthClient authClient,
+		string emailPrefix = "no-perms",
+		string firstName = "NoPerm",
+		string lastName = "User"
 	) {
 		var (token, _) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
 			fixture,
-			authClient
+			authClient,
+			emailPrefix,
+			firstName,
+			lastName
 		);
 		return token;
 	}
@@ -152,32 +161,14 @@ internal static class StaffUserTestHelper {
 		string staffToken,
 		string email
 	) {
-		var url = StaffUserTestHelper.GetFindUrl(limit: 50);
-
-		using var request = new HttpRequestMessage(HttpMethod.Get, url)
-			.WithSessionToken(staffToken);
-
-		using var response = await http.SendAsync(request);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content
-			.ReadFromJsonAsync<CursorPaginatedResult<StaffUserListItem>>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize staff user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(candidate =>
-			string.Equals(candidate.Email, email, StringComparison.OrdinalIgnoreCase)
+		return await http.GetListedIdByEmailAsync<StaffUserListItem>(
+			StaffUserTestHelper.GetFindUrl(limit: 50),
+			staffToken,
+			email,
+			$"Staff user with email '{email}' not found",
+			candidate => candidate.Email,
+			candidate => candidate.Id.ToString()
 		);
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"Staff user with email '{email}' not found"
-			);
-		}
-
-		return user.Id.ToString();
 	}
 
 	private sealed record StaffUserListItem {

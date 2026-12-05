@@ -78,7 +78,9 @@ public sealed class GetScopeAuthDataSpec
 				createdRoleIds.Add(
 					await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 						acmeId,
-						permissions
+						permissions,
+						"Tenant Auth Data Spec",
+						"Created for tenant auth data permission assertions"
 					)
 				);
 			}
@@ -164,19 +166,27 @@ public sealed class GetScopeAuthDataSpec
 		try {
 			var activeRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key]
+				[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key],
+				"Tenant Auth Data Spec",
+				"Created for tenant auth data permission assertions"
 			);
 			var revokedPermissionRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Modules.ACCESS_USERS.Key]
+				[AppPermissions.Tenant.Modules.ACCESS_USERS.Key],
+				"Tenant Auth Data Spec",
+				"Created for tenant auth data permission assertions"
 			);
 			var softDeletedLinkRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Modules.ACCESS_BILLING.Key]
+				[AppPermissions.Tenant.Modules.ACCESS_BILLING.Key],
+				"Tenant Auth Data Spec",
+				"Created for tenant auth data permission assertions"
 			);
 			var wrongScopeRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[]
+				[],
+				"Tenant Auth Data Spec",
+				"Created for tenant auth data permission assertions"
 			);
 
 			createdRoleIds.AddRange(
@@ -252,7 +262,9 @@ public sealed class GetScopeAuthDataSpec
 				createdRoleIds.Add(
 					await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 						acmeId,
-						[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key]
+						[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key],
+						"Tenant Auth Data Spec",
+						"Created for tenant auth data permission assertions"
 					)
 				);
 			}

@@ -134,7 +134,9 @@ public sealed class TenantPermissionFilterSpec
 		try {
 			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Posts.CREATE.Key]
+				[AppPermissions.Tenant.Posts.CREATE.Key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter permission assertions"
 			);
 			createdRoleIds.Add(roleId);
 
@@ -184,7 +186,9 @@ public sealed class TenantPermissionFilterSpec
 		try {
 			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Posts.VIEW.Key]
+				[AppPermissions.Tenant.Posts.VIEW.Key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter permission assertions"
 			);
 			createdRoleIds.Add(roleId);
 

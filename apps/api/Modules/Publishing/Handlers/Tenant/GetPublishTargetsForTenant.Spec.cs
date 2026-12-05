@@ -107,7 +107,10 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldListPublishTargetsForTheSeededNonAdminMember() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		await this._SeedAcmeAccountAsync(acmeId);
-		var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, acmeId, [AppPermissions.Tenant.SocialAccounts.PUBLISH.Key], "pub-targets");
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
+		);
 		var token = await this._AuthClient.LoginAsync(memberEmail, TestConstants.SeedPassword);
 
 		using var response = await this._GetTargetsAsync(token, acmeId, null);
@@ -200,7 +203,10 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturn403WithoutSocialAccountsPublishEvenWithPostsView() {
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Posts.VIEW.Key], "pub-targets");
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			tenantId,
+			[AppPermissions.Tenant.Posts.VIEW.Key]
+		);
 		var token = await this._AuthClient.LoginAsync(
 			memberEmail, TestConstants.SeedPassword
 		);
@@ -216,7 +222,10 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturn200ForACallerHoldingOnlyThePublishVerb() {
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.SocialAccounts.PUBLISH.Key], "pub-targets");
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			tenantId,
+			[AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
+		);
 		var token = await this._AuthClient.LoginAsync(
 			memberEmail, TestConstants.SeedPassword
 		);
@@ -300,7 +309,25 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 
 	// Creates a non-admin tenant member of Acme holding EXACTLY the given
 	// permission keys through a fresh role, and returns the email to log
-	// in with (seed password).
+	// in with (seed password). The names and role labels match the fixture
+	// this spec owned before the shared helper.
+	private Task<string> _SeedPermittedMemberAsync(
+		Guid tenantId,
+		params string[] permissionKeys
+	) {
+		return TenantMemberTestHelper.SeedMemberAsync(
+			this._Fixture,
+			tenantId,
+			permissionKeys,
+			"pub-targets",
+			"Publish",
+			"Targets",
+			"publish-targets-",
+			"spec role for publish-targets permission probes",
+			8
+		);
+	}
+
 	private sealed record SeededScenario(
 		Guid OldActiveId,
 		Guid EverywhereActiveId,

@@ -76,7 +76,9 @@ public sealed class GetUserAuthDataSpec : IClassFixture<ApiFixture> {
 		try {
 			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Posts.VIEW.Key]
+				[AppPermissions.Tenant.Posts.VIEW.Key],
+				"GetUserAuthData Spec",
+				"Created for GetUserAuthData permission assertions"
 			);
 			createdRoleIds.Add(roleId);
 

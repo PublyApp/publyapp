@@ -35,7 +35,10 @@ internal static class TenantMemberTestHelper {
 		string[] permissionKeys,
 		string emailPrefix = "spec-tenant-member",
 		string? firstName = null,
-		string? lastName = null
+		string? lastName = null,
+		string? roleNamePrefix = null,
+		string? roleDescription = null,
+		int roleNameSuffixLength = 32
 	) {
 		await using var handle = fixture.OpenDb();
 		var db = handle.Context;
@@ -64,10 +67,11 @@ internal static class TenantMemberTestHelper {
 			return email;
 		}
 
+		var effectiveRolePrefix = roleNamePrefix ?? $"{emailPrefix}-role-";
 		var role = Role.CreateTenantRole(
 			tenantId,
-			$"{emailPrefix}-role-{Guid.NewGuid():N}",
-			"Test-only role holding an explicit subset of permissions"
+			$"{effectiveRolePrefix}{Guid.NewGuid().ToString("N")[..roleNameSuffixLength]}",
+			roleDescription ?? "Test-only role holding an explicit subset of permissions"
 		);
 		role.ValidateRoleType();
 		await db.Role.AddAsync(role);

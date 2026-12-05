@@ -28,7 +28,10 @@ public sealed class FindStaffRolesSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
 		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
 			this._Fixture,
-			this._AuthClient
+			this._AuthClient,
+			"no-perms-roles",
+			"NoPerm",
+			"Roles"
 		);
 
 		using var response = await this._Http.SendAsync(

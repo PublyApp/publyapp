@@ -443,21 +443,13 @@ internal static class TenantTestHelper {
 		string adminFirstName = "Tenant",
 		string adminLastName = "Admin"
 	) {
-		var unique = Guid.NewGuid().ToString("N");
-		var tenantId = await TenantTestHelper.SeedTenantAsync(
+		var (tenantId, adminUserId, _) = await TenantTestHelper._SeedTenantAdminAsync(
 			fixture,
-			$"{tenantNamePrefix} {unique}",
-			Guid.NewGuid().ToString("N")[..12],
-			maxUsers: 100
-		);
-
-		var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
-			fixture,
-			tenantId,
-			$"{adminEmailPrefix}-{unique}@example.com",
+			tenantNamePrefix,
+			adminEmailPrefix,
 			adminFirstName,
 			adminLastName,
-			fullAccess: true
+			tenantFirst: true
 		);
 
 		return (tenantId, adminUserId);
@@ -474,34 +466,115 @@ internal static class TenantTestHelper {
 		string adminEmailPrefix,
 		string peerEmailPrefix
 	) {
+		var (tenantId, adminUserId, _) = await TenantTestHelper._SeedTenantAdminAsync(
+			fixture,
+			tenantNamePrefix,
+			adminEmailPrefix,
+			"Tenant",
+			"Admin",
+			tenantFirst: false,
+			peerEmailPrefix
+		);
+
+		return (adminUserId, tenantId);
+	}
+
+	private static async Task<(Guid TenantId, Guid AdminUserId, string Unique)>
+	_SeedTenantAdminAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string adminFirstName,
+		string adminLastName,
+		bool tenantFirst,
+		string? peerEmailPrefix = null
+	) {
 		var unique = Guid.NewGuid().ToString("N");
-		var tenantId = await TenantTestHelper.SeedTenantAsync(
+		var adminEmail = $"{adminEmailPrefix}-{unique}@example.com";
+		var peerEmail = peerEmailPrefix is null
+			? null
+			: $"{peerEmailPrefix}-{unique}@example.com";
+
+		if (tenantFirst) {
+			var tenantId = await TenantTestHelper._SeedUniqueTenantAsync(
+				fixture,
+				tenantNamePrefix,
+				unique
+			);
+			var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
+				fixture,
+				tenantId,
+				adminEmail,
+				adminFirstName,
+				adminLastName,
+				fullAccess: true
+			);
+			if (peerEmail is not null) {
+				_ = await TenantUserTestHelper.SeedTenantUserAsync(
+					fixture,
+					tenantId,
+					peerEmail,
+					"Suspended",
+					"Peer",
+					status: UserStatus.Suspended,
+					fullAccess: true
+				);
+			}
+
+			return (tenantId, adminUserId, unique);
+		}
+
+		var adminRowUserId = await TenantUserTestHelper.SeedTenantUserRowAsync(
+			fixture,
+			adminEmail,
+			adminFirstName,
+			adminLastName
+		);
+		Guid? peerRowUserId = null;
+		if (peerEmail is not null) {
+			peerRowUserId = await TenantUserTestHelper.SeedTenantUserRowAsync(
+				fixture,
+				peerEmail,
+				"Suspended",
+				"Peer",
+				UserStatus.Suspended
+			);
+		}
+
+		var memberFirstTenantId = await TenantTestHelper._SeedUniqueTenantAsync(
+			fixture,
+			tenantNamePrefix,
+			unique
+		);
+		await TenantUserTestHelper.AttachTenantAccountAsync(
+			fixture,
+			memberFirstTenantId,
+			adminRowUserId,
+			fullAccess: true
+		);
+		if (peerRowUserId is not null) {
+			await TenantUserTestHelper.AttachTenantAccountAsync(
+				fixture,
+				memberFirstTenantId,
+				peerRowUserId.Value,
+				fullAccess: true
+			);
+		}
+
+		return (memberFirstTenantId, adminRowUserId, unique);
+	}
+
+	private static Task<Guid> _SeedUniqueTenantAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string unique
+	) {
+		return TenantTestHelper.SeedTenantAsync(
 			fixture,
 			$"{tenantNamePrefix} {unique}",
 			Guid.NewGuid().ToString("N")[..12],
 			maxUsers: 100
 		);
-
-		var adminUserId = await TenantUserTestHelper.SeedTenantUserAsync(
-			fixture,
-			tenantId,
-			$"{adminEmailPrefix}-{unique}@example.com",
-			"Tenant",
-			"Admin",
-			fullAccess: true
-		);
-
-		_ = await TenantUserTestHelper.SeedTenantUserAsync(
-			fixture,
-			tenantId,
-			$"{peerEmailPrefix}-{unique}@example.com",
-			"Suspended",
-			"Peer",
-			status: UserStatus.Suspended,
-			fullAccess: true
-		);
-
-		return (adminUserId, tenantId);
 	}
 
 	public static async Task SetUpdatedAtAsync(

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -49,7 +50,7 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 
 		// Independent context: proves the job row is durably committed, not just
 		// tracked in-memory on the context the service used.
-		await using var verifyContext = await this._CreateFreshDbContextAsync();
+		await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var job = await InvitationServiceJobEnqueueDurabilitySpec._SingleJobAsync(
 			verifyContext,
 			"email.staff-invitation.v1",
@@ -71,7 +72,7 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 			var invitationService = scope.ServiceProvider.GetRequiredService<IInvitationService>();
 			var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-			var tenantId = await InvitationServiceJobEnqueueDurabilitySpec._SeedTenantAsync(dbContext);
+			var tenantId = await TenantTestHelper.SeedTenantAsync(dbContext, "Outbox test tenant");
 			var inviterId = await InvitationServiceJobEnqueueDurabilitySpec._SeedStaffUserAsync(scope.ServiceProvider);
 
 			var result = await invitationService.CreateTenantInvitationAsync(
@@ -90,7 +91,7 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 			invitationId = invitation.GetRequiredId();
 		}
 
-		await using var verifyContext = await this._CreateFreshDbContextAsync();
+		await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var job = await InvitationServiceJobEnqueueDurabilitySpec._SingleJobAsync(
 			verifyContext,
 			"email.tenant-invitation.v1",
@@ -124,23 +125,6 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 		return null;
 	}
 
-	private async Task<AppDbContext> _CreateFreshDbContextAsync() {
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was unexpectedly null.");
-		}
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
-	}
-
 	private static async Task<Guid> _SeedStaffRoleAsync(IServiceProvider services) {
 		var dbContext = services.GetRequiredService<AppDbContext>();
 		var role = Modules.Roles.Entities.Role.CreateStaffRole(
@@ -165,17 +149,5 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 		await dbContext.User.AddAsync(user);
 		await dbContext.SaveChangesAsync();
 		return user.GetRequiredId();
-	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext dbContext) {
-		var tenant = new Modules.Tenants.Entities.Tenant {
-			Name = $"Outbox test tenant {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = Modules.Tenants.Entities.TenantStatus.Active,
-			MaxUsers = 10
-		};
-		await dbContext.Tenant.AddAsync(tenant);
-		await dbContext.SaveChangesAsync();
-		return tenant.GetRequiredId();
 	}
 }

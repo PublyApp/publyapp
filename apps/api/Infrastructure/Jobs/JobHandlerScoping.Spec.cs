@@ -42,7 +42,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 			)
 		);
 
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobHandlerScopingSpec._SeedDueJobsAsync(seedContext, jobType, count: 2);
 
 		try {
@@ -59,7 +59,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 			collector.HandlerInstances.Distinct().Should().HaveCount(2);
 			collector.ContextInstances.Distinct().Should().HaveCount(2);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var remaining = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == jobType);
 			remaining.Should().Be(0);
@@ -84,7 +84,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 			)
 		);
 
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobHandlerScopingSpec._SeedDueJobsAsync(seedContext, jobType, count: 1);
 		var jobId = seededIds.Single();
 
@@ -93,7 +93,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessBatchAsync(CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 			// The engine's DLQ row and the hook's own scoped-context write (the
 			// marker) committed together with the queue delete.
@@ -134,7 +134,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 			)
 		);
 
-		await using var seedContext = await this._CreateDbContextAsync();
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seededIds = await JobHandlerScopingSpec._SeedDueJobsAsync(seedContext, jobType, count: 1);
 		var jobId = seededIds.Single();
 
@@ -143,7 +143,7 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 
 			await processor.ProcessBatchAsync(CancellationToken.None);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 
 			// The hook FLUSHED its marker (SaveChanges inside the engine's open
 			// transaction) and then threw: the rollback must take the marker, the
@@ -228,21 +228,12 @@ public sealed class JobHandlerScopingSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task _DeleteJobsByTypeAsync(string jobType) {
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"DELETE FROM job_queue WHERE job_type = {jobType}"
 		);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"DELETE FROM job_dead_letter WHERE job_type = {jobType}"
-		);
-	}
-
-
-	private async Task<AppDbContext> _CreateDbContextAsync() {
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture))
-				.Options
 		);
 	}
 
