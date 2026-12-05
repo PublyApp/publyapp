@@ -12,9 +12,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -68,7 +66,7 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 			document.RootElement.GetProperty("key").GetString()
 				.Should().Be(ResponseKeys.SystemJobDefinitionUpdateSuccess.Value);
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.SystemJobDefinition
 				.SingleAsync(d => d.JobKey == jobKey);
 			row.IsEnabled.Should().BeFalse();
@@ -102,7 +100,7 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 			document.RootElement.GetProperty("isEnabled").GetBoolean()
 				.Should().BeTrue();
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var audit = await verify.AuditLog
 				.Where(a => a.TargetId == Guid.Parse(definitionId))
 				.SingleOrDefaultAsync(a =>
@@ -139,7 +137,7 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 				.Be(ResponseKeys.SystemJobDisableProtected.Value);
 
 			// Nothing changed: K-3 keeps the protected key enabled.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.SystemJobDefinition.SingleAsync(
 				d => d.JobKey == protectedJobKey
 			)).IsEnabled.Should().BeTrue("K-3: the disable must not land");
@@ -197,7 +195,7 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenAndChangeNothingWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 		var (jobKey, definitionId) = await this._SeedDefinitionAsync(isEnabled: true);
 
 		try {
@@ -209,7 +207,7 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.SystemJobDefinition
 				.SingleAsync(d => d.JobKey == jobKey))
 				.IsEnabled.Should().BeTrue("nothing changes without permission");
@@ -299,32 +297,4 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaffSpec
 		);
 	}
 
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-sys-enabled-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "SysEnabled",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
 }

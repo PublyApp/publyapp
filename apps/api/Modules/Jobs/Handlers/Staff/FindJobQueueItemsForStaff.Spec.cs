@@ -9,10 +9,8 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -115,7 +113,7 @@ public sealed class FindJobQueueItemsForStaffSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 
 		var request = new HttpRequestMessage(HttpMethod.Get, FindJobQueueItemsForStaffSpec._Url())
 			.WithSessionToken(unprivileged.Token);
@@ -245,33 +243,5 @@ public sealed class FindJobQueueItemsForStaffSpec : IClassFixture<ApiFixture> {
 		_ = await db.Context.JobQueue
 			.Where(row => row.JobType == jobType)
 			.ExecuteDeleteAsync();
-	}
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-queue-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Queue",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
 	}
 }

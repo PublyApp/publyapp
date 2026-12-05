@@ -77,7 +77,7 @@ public sealed class GetScopeAuthDataSpec
 		try {
 			foreach (var permissions in rolePermissions) {
 				createdRoleIds.Add(
-					await this._CreateTenantRoleWithPermissionsAsync(
+					await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 						acmeId,
 						permissions
 					)
@@ -88,10 +88,13 @@ public sealed class GetScopeAuthDataSpec
 			// exact role-derived set is proven on a member with no seeded roles.
 			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				memberEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for auth-data test",
+				"Expected tenant user account id to exist for auth-data test"
 			);
 
 			var acmeMemberToken = await this._AuthClient.LoginAsync(
@@ -153,19 +156,19 @@ public sealed class GetScopeAuthDataSpec
 		var createdRoleIds = new List<Guid>();
 
 		try {
-			var activeRoleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var activeRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
 				[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key]
 			);
-			var revokedPermissionRoleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var revokedPermissionRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
 				[AppPermissions.Tenant.Modules.ACCESS_USERS.Key]
 			);
-			var softDeletedLinkRoleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var softDeletedLinkRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
 				[AppPermissions.Tenant.Modules.ACCESS_BILLING.Key]
 			);
-			var wrongScopeRoleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var wrongScopeRoleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
 				[]
 			);
@@ -183,10 +186,13 @@ public sealed class GetScopeAuthDataSpec
 			// leak-proof set is proven on a member with no seeded roles.
 			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				memberEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for auth-data test",
+				"Expected tenant user account id to exist for auth-data test"
 			);
 
 			await this._ConfigureTenantAuthPermissionLeakScenarioAsync(
@@ -231,7 +237,7 @@ public sealed class GetScopeAuthDataSpec
 		try {
 			for (var index = 0; index < requestedRoleCount; index++) {
 				createdRoleIds.Add(
-					await this._CreateTenantRoleWithPermissionsAsync(
+					await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 						acmeId,
 						[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key]
 					)
@@ -243,10 +249,13 @@ public sealed class GetScopeAuthDataSpec
 			// expected set exactly the created roles.
 			var memberEmail = await this._CreateBareTenantMemberAsync(acmeId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				memberEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for auth-data test",
+				"Expected tenant user account id to exist for auth-data test"
 			);
 
 			var acmeMemberToken = await this._AuthClient.LoginAsync(
@@ -517,39 +526,6 @@ public sealed class GetScopeAuthDataSpec
 
 		updatedCount.Should().Be(1);
 	}
-
-	private async Task<Guid> _CreateTenantRoleWithPermissionsAsync(
-		Guid tenantId,
-		IEnumerable<string> permissionKeys
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var role = Role.CreateTenantRole(
-			tenantId,
-			"Tenant Auth Data Spec " + Guid.NewGuid().ToString("N")[..8],
-			"Created for tenant auth data permission assertions"
-		);
-		role.ValidateRoleType();
-
-		_ = await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		var roleId = role.GetRequiredId();
-
-		foreach (var permissionKey in permissionKeys) {
-			_ = await db.Context.RolePermission.AddAsync(
-				new RolePermission {
-					RoleId = roleId,
-					PermissionKey = permissionKey
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-
-		return roleId;
-	}
-
 	// Seeds a tenant member with no role assignments, so a role-derived permission
 	// assertion is not polluted by the seeded admin's full-access Owner role.
 	private async Task<string> _CreateBareTenantMemberAsync(Guid tenantId) {
@@ -574,60 +550,6 @@ public sealed class GetScopeAuthDataSpec
 
 		return email;
 	}
-
-	private async Task _AssignRoleToTenantUserAsync(
-		string email,
-		Guid tenantId,
-		IReadOnlyCollection<Guid> roleIds
-	) {
-		var trimmedEmail = email.Trim();
-
-		await using var db = this._Fixture.OpenDb();
-
-		var tenantUserAccounts = await (
-			from ua in db.Context.UserAccount
-			where ua.Scope == AccountScope.Tenant
-				&& ua.TenantId == tenantId
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select new TenantUserAccountLookup(
-				ua.Id,
-				ua.User.Email
-			)
-		).ToListAsync();
-
-		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(
-			account => string.Equals(
-				account.Email,
-				trimmedEmail,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (tenantUserAccount is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account to exist for auth-data test"
-			);
-		}
-
-		if (tenantUserAccount.Id is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account id to exist for auth-data test"
-			);
-		}
-
-		foreach (var roleId in roleIds) {
-			_ = await db.Context.UserAccountRole.AddAsync(
-				new UserAccountRole {
-					UserAccountId = tenantUserAccount.Id.Value,
-					RoleId = roleId
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-	}
-
 	private async Task _ConfigureTenantAuthPermissionLeakScenarioAsync(
 		Guid tenantId,
 		string email,
@@ -753,10 +675,6 @@ public sealed class GetScopeAuthDataSpec
 		}
 	}
 
-	private sealed record TenantUserAccountLookup(
-		Guid? Id,
-		string Email
-	);
 
 	private sealed record UserEmailLookup(
 		Guid? Id,

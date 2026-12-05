@@ -9,65 +9,19 @@ namespace PublyApp.Api.Lib.Testing.Helpers;
 
 /// <summary>
 /// AppDbContext factories shared by specs that need a context outside the
-/// fixture's request scope. Each method was lifted byte-for-byte from the
-/// private helper it replaces.
+/// fixture's request scope.
 /// </summary>
 internal static class SpecDbHelper {
 	/// <summary>
-	/// New context built from a fresh async scope's connection string
-	/// (Publishing job specs).
+	/// New context built from a fresh async scope's connection string.
 	/// </summary>
-	public static async Task<AppDbContext> OpenNewDbContextAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException(
-				"Test database connection string was unexpectedly null."
-			);
-		}
+	public static async Task<AppDbContext> CreateDbContextAsync(ApiFixture fixture) {
+		var connectionString = await SpecDbHelper.GetConnectionStringFromScopeAsync(fixture);
 
 		return new AppDbContext(
 			new DbContextOptionsBuilder<AppDbContext>()
 				.UseNpgsql(connectionString)
 				.Options
-		);
-	}
-
-	/// <summary>Staff job handler specs.</summary>
-	public static async Task<AppDbContext> CreateDbContextForJobsAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException(
-				"Test database connection string was null."
-			);
-		}
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString).Options
-		);
-	}
-
-	/// <summary>Retention job specs.</summary>
-	public static async Task<AppDbContext> CreateDbContextForRetentionAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was null.");
-		}
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options
 		);
 	}
 
@@ -103,24 +57,6 @@ internal static class SpecDbHelper {
 		);
 	}
 
-	/// <summary>Quartz job specs.</summary>
-	public static async Task<AppDbContext> CreateDbContextForQuartzAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was unexpectedly null.");
-		}
-
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
-	}
-
 	/// <summary>Connection string read through a fresh async scope.</summary>
 	public static async Task<string> GetConnectionStringFromScopeAsync(ApiFixture fixture) {
 		await using var scope = fixture.Factory.Services.CreateAsyncScope();
@@ -142,14 +78,7 @@ internal static class SpecDbHelper {
 		ApiFixture fixture,
 		SaveChangesInterceptor? interceptor = null
 	) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was null.");
-		}
+		var connectionString = await SpecDbHelper.GetConnectionStringFromScopeAsync(fixture);
 
 		var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString);
 		if (interceptor is not null) {
@@ -157,37 +86,6 @@ internal static class SpecDbHelper {
 		}
 
 		return new AppDbContext(options.Options);
-	}
-
-	/// <summary>Query service specs.</summary>
-	public static async Task<AppDbContext> CreateDbContextForQueryServicesAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was null.");
-		}
-
-		var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString);
-		return new AppDbContext(options.Options);
-	}
-
-	/// <summary>Upload job specs.</summary>
-	public static async Task<AppDbContext> CreateDbContextForUploadsAsync(ApiFixture fixture) {
-		await using var scope = fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-		if (connectionString is null) {
-			throw new InvalidOperationException(
-				"Test database connection string was null."
-			);
-		}
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options
-		);
 	}
 
 	/// <summary>Base connection string from a sync scope.</summary>
@@ -216,5 +114,31 @@ internal static class SpecDbHelper {
 		}
 
 		return connectionString;
+	}
+
+	/// <summary>
+	/// Three-step swap of two primary keys through a temporary id, for the
+	/// tables whose cursor tiebreaker the keyset specs exercise.
+	/// </summary>
+	public static async Task SwapIdsAsync<TEntity>(
+		ApiFixture fixture,
+		Guid idA,
+		Guid idB
+	) where TEntity : class {
+		await using var db = fixture.OpenDb();
+
+		var table = db.Context.Set<TEntity>().EntityType.GetTableName();
+		if (table is null) {
+			throw new InvalidOperationException(
+				$"No table is mapped for {typeof(TEntity).Name}."
+			);
+		}
+
+		var temp = Guid.NewGuid();
+		var sql = $"UPDATE {table} SET id = {{0}} WHERE id = {{1}}";
+
+		await db.Context.Database.ExecuteSqlRawAsync(sql, temp, idA);
+		await db.Context.Database.ExecuteSqlRawAsync(sql, idA, idB);
+		await db.Context.Database.ExecuteSqlRawAsync(sql, idB, temp);
 	}
 }

@@ -12,7 +12,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Services;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -112,10 +111,12 @@ public sealed class GetTenantSettingsForTenantSpec
 				[AppPermissions.Tenant.Settings.VIEW.Key]);
 			createdRoleIds.Add(roleId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				TestConstants.AcmeUserEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for settings spec"
 			);
 
 			var acmeUserToken = await this._AuthClient.LoginAsync(
@@ -189,59 +190,6 @@ public sealed class GetTenantSettingsForTenantSpec
 			.SingleAsync();
 	}
 
-
-	private async Task _AssignRoleToTenantUserAsync(
-		string email,
-		Guid tenantId,
-		IReadOnlyCollection<Guid> roleIds
-	) {
-		var trimmedEmail = email.Trim();
-
-		await using var db = this._Fixture.OpenDb();
-
-		var tenantUserAccounts = await (
-			from ua in db.Context.UserAccount
-			where ua.Scope == AccountScope.Tenant
-				&& ua.TenantId == tenantId
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select new TenantUserAccountLookup(
-				ua.Id,
-				ua.User.Email
-			)
-		).ToListAsync();
-
-		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(
-			account => string.Equals(
-				account.Email,
-				trimmedEmail,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (tenantUserAccount is null || tenantUserAccount.Id is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account to exist for settings spec"
-			);
-		}
-
-		foreach (var roleId in roleIds) {
-			_ = await db.Context.UserAccountRole.AddAsync(
-				new UserAccountRole {
-					UserAccountId = tenantUserAccount.Id.Value,
-					RoleId = roleId
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-	}
-
-
-	private sealed record TenantUserAccountLookup(
-		Guid? Id,
-		string Email
-	);
 
 	private sealed record TenantRow(
 		string Code,

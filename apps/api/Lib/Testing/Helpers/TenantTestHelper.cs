@@ -3,10 +3,12 @@ using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Entities;
 
 using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 
@@ -411,7 +413,135 @@ internal static class TenantTestHelper {
 		return tenantId;
 	}
 
-	/// <summary>Pins a tenant's UpdatedAt, bypassing the audit interceptor.</summary>
+	/// <summary>
+	/// Seeds an active tenant directly into <paramref name="db"/> and returns its
+	/// id. The name is <paramref name="namePrefix"/> plus a unique suffix.
+	/// </summary>
+	public static async Task<Guid> SeedTenantAsync(
+		AppDbContext db,
+		string namePrefix
+	) {
+		var tenant = new Tenant {
+			Name = $"{namePrefix} {Guid.NewGuid():N}",
+			Code = Guid.NewGuid().ToString("N")[..10],
+			Status = TenantStatus.Active,
+			MaxUsers = 10,
+		};
+		_ = db.Tenant.Add(tenant);
+		_ = await db.SaveChangesAsync();
+		return tenant.GetRequiredId();
+	}
+
+	/// <summary>
+	/// Seeds a tenant plus an active admin holding the tenant full-access role.
+	/// </summary>
+	public static async Task<(Guid TenantId, Guid AdminUserId)>
+	SeedTenantWithFullAccessAdminAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string adminFirstName = "Tenant",
+		string adminLastName = "Admin"
+	) {
+		await using var db = fixture.OpenDb();
+
+		var unique = Guid.NewGuid().ToString("N");
+		var tenant = new Tenant {
+			Name = $"{tenantNamePrefix} {unique}",
+			Code = Guid.NewGuid().ToString("N")[..12],
+			Status = TenantStatus.Active,
+			MaxUsers = 100,
+		};
+		var admin = new User {
+			Email = $"{adminEmailPrefix}-{unique}@example.com",
+			Password = "unused",
+			FirstName = adminFirstName,
+			LastName = adminLastName,
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+
+		_ = await db.Context.Tenant.AddAsync(tenant);
+		_ = await db.Context.User.AddAsync(admin);
+		_ = await db.Context.SaveChangesAsync();
+
+		var adminAccount = UserAccount.CreateTenantAccount(
+			admin.GetRequiredId(),
+			tenant.GetRequiredId()
+		);
+		_ = await db.Context.UserAccount.AddAsync(adminAccount);
+		_ = await db.Context.SaveChangesAsync();
+
+		await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
+			db.Context,
+			tenant.GetRequiredId(),
+			adminAccount.GetRequiredId()
+		);
+
+		return (tenant.GetRequiredId(), admin.GetRequiredId());
+	}
+
+	/// <summary>
+	/// Seeds a tenant with an active admin and a suspended peer, both holding the
+	/// tenant full-access role.
+	/// </summary>
+	public static async Task<(Guid UserId, Guid TenantId)>
+	SeedTenantAdminWithSuspendedPeerAsync(
+		ApiFixture fixture,
+		string tenantNamePrefix,
+		string adminEmailPrefix,
+		string peerEmailPrefix
+	) {
+		await using var db = fixture.OpenDb();
+
+		var unique = Guid.NewGuid().ToString("N");
+		var admin = new User {
+			Email = $"{adminEmailPrefix}-{unique}@example.com",
+			Password = "unused",
+			FirstName = "Tenant",
+			LastName = "Admin",
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+		var suspendedPeer = new User {
+			Email = $"{peerEmailPrefix}-{unique}@example.com",
+			Password = "unused",
+			FirstName = "Suspended",
+			LastName = "Peer",
+			Status = UserStatus.Suspended,
+			IsVerified = true,
+		};
+		var tenant = new Tenant {
+			Name = $"{tenantNamePrefix} {unique}",
+			Code = Guid.NewGuid().ToString("N")[..12],
+			Status = TenantStatus.Active,
+			MaxUsers = 100,
+		};
+
+		await db.Context.User.AddRangeAsync(admin, suspendedPeer);
+		_ = await db.Context.Tenant.AddAsync(tenant);
+		_ = await db.Context.SaveChangesAsync();
+
+		var tenantId = tenant.GetRequiredId();
+		var accounts = new[] {
+			UserAccount.CreateTenantAccount(admin.GetRequiredId(), tenantId),
+			UserAccount.CreateTenantAccount(suspendedPeer.GetRequiredId(), tenantId),
+		};
+
+		await db.Context.UserAccount.AddRangeAsync(accounts);
+		_ = await db.Context.SaveChangesAsync();
+
+		foreach (var account in accounts) {
+			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
+				db.Context,
+				tenantId,
+				account.GetRequiredId()
+			);
+		}
+
+		return (admin.GetRequiredId(), tenantId);
+	}
+
 	public static async Task SetUpdatedAtAsync(
 		ApiFixture fixture,
 		Guid tenantId,

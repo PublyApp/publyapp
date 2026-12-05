@@ -12,9 +12,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -71,7 +69,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 
 			// Lineage stamped both ways: DLQ row points at the copy, copy carries
 			// requeued_from_dead_letter_id back.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var dlRow = await verify.JobDeadLetter
 				.SingleAsync(d => d.Id == Guid.Parse(deadLetterId));
 			dlRow.RequeuedAsJobId.Should().Be(newJobId);
@@ -168,7 +166,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenAndChangeNothingWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 		var deadLetterId = await this._InsertDeadLetterAsync();
 
 		try {
@@ -181,7 +179,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
 			// Nothing changed: no OUT lineage, no queue copy, no event, no audit.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.JobDeadLetter
 				.SingleAsync(d => d.Id == Guid.Parse(deadLetterId));
 			row.RequeuedAsJobId.Should().BeNull();
@@ -225,7 +223,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 			"""
 		);
 
-		await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.JobDeadLetter.SingleAsync(d => d.JobType == jobType);
 		var id = row.Id;
 		if (id is null) {
@@ -258,32 +256,4 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 		this._ProducedJobIds.Clear();
 	}
 
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-requeue-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Requeue",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
 }

@@ -151,7 +151,7 @@ public sealed class FindStaffRolesCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapStaffRoleIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<Role>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -326,19 +326,5 @@ public sealed class FindStaffRolesCursorBehaviorSpec
 	private sealed record StaffRoleItemResponse {
 		public Guid Id { get; init; }
 		public string Name { get; init; } = string.Empty;
-	}
-
-	private async Task _SwapStaffRoleIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE roles SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE roles SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE roles SET id = {0} WHERE id = {1}",
-			idB, temp);
 	}
 }

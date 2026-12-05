@@ -6,10 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Bluesky;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
 
@@ -32,7 +32,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceConnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Connect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		var fake = sp.GetRequiredService<FakeBlueskyClient>();
 
@@ -62,7 +62,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceConnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Connect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		var fake = sp.GetRequiredService<FakeBlueskyClient>();
 		fake.NextResult = new BlueskySessionResult.AccountFailure(
@@ -84,7 +84,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceConnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Connect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		sp.GetRequiredService<FakeBlueskyClient>().NextResult =
 			new BlueskySessionResult.Transient();
@@ -104,7 +104,7 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceConnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Connect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 
 		var first = (ConnectSocialAccountResult.Connected)await service
@@ -126,18 +126,6 @@ public sealed class SocialAccountServiceConnectSpec : IClassFixture<ApiFixture> 
 				.Options
 		);
 	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Social Connect {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
 }
 
 public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixture> {
@@ -152,7 +140,7 @@ public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixtur
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceDisconnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Disconnect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var connected = (ConnectSocialAccountResult.Connected)await service
@@ -177,8 +165,8 @@ public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixtur
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantA = await SocialAccountServiceDisconnectSpec._SeedTenantAsync(db);
-		var tenantB = await SocialAccountServiceDisconnectSpec._SeedTenantAsync(db);
+		var tenantA = await TenantTestHelper.SeedTenantAsync(db, "Social Disconnect");
+		var tenantB = await TenantTestHelper.SeedTenantAsync(db, "Social Disconnect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		var connected = (ConnectSocialAccountResult.Connected)await service
 			.ConnectForTenantAsync(tenantA, "mine@example.com", "app-password");
@@ -202,18 +190,6 @@ public sealed class SocialAccountServiceDisconnectSpec : IClassFixture<ApiFixtur
 				.Options
 		);
 	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Social Disconnect {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
 }
 
 public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture> {
@@ -228,7 +204,7 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceReconnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Reconnect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var connected = (ConnectSocialAccountResult.Connected)await service
@@ -264,7 +240,7 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceReconnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Reconnect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var connected = (ConnectSocialAccountResult.Connected)await service
@@ -291,7 +267,7 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceReconnectSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Reconnect");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var connected = (ConnectSocialAccountResult.Connected)await service
@@ -313,18 +289,6 @@ public sealed class SocialAccountServiceReconnectSpec : IClassFixture<ApiFixture
 				.Options
 		);
 	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Social Reconnect {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
-	}
 }
 
 public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
@@ -339,7 +303,7 @@ public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceFindSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Find");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var ids = new List<Guid>();
@@ -369,7 +333,7 @@ public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceFindSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Find");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var projectA = new Project {
@@ -423,8 +387,8 @@ public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantA = await SocialAccountServiceFindSpec._SeedTenantAsync(db);
-		var tenantB = await SocialAccountServiceFindSpec._SeedTenantAsync(db);
+		var tenantA = await TenantTestHelper.SeedTenantAsync(db, "Social Find");
+		var tenantB = await TenantTestHelper.SeedTenantAsync(db, "Social Find");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantA);
 		await service.ConnectForTenantAsync(tenantA, "a@example.com", "pw");
@@ -442,7 +406,7 @@ public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceFindSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Find");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 
@@ -450,18 +414,6 @@ public sealed class SocialAccountServiceFindSpec : IClassFixture<ApiFixture> {
 		);
 
 		result.Should().BeOfType<FindSocialAccountsResult.InvalidSortId>();
-	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Social Find {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
 	}
 }
 
@@ -477,7 +429,7 @@ public sealed class SocialAccountServiceSetProjectsSpec : IClassFixture<ApiFixtu
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceSetProjectsSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Projects");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var p1 = new Project { TenantId = tenantId, Name = "One" };
@@ -506,8 +458,8 @@ public sealed class SocialAccountServiceSetProjectsSpec : IClassFixture<ApiFixtu
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantA = await SocialAccountServiceSetProjectsSpec._SeedTenantAsync(db);
-		var tenantB = await SocialAccountServiceSetProjectsSpec._SeedTenantAsync(db);
+		var tenantA = await TenantTestHelper.SeedTenantAsync(db, "Social Projects");
+		var tenantB = await TenantTestHelper.SeedTenantAsync(db, "Social Projects");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantA);
 		var foreignProject = new Project { TenantId = tenantB, Name = "Foreign" };
@@ -532,7 +484,7 @@ public sealed class SocialAccountServiceSetProjectsSpec : IClassFixture<ApiFixtu
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var sp = scope.ServiceProvider;
 		var db = sp.GetRequiredService<AppDbContext>();
-		var tenantId = await SocialAccountServiceSetProjectsSpec._SeedTenantAsync(db);
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Social Projects");
 		var service = sp.GetRequiredService<SocialAccountService>();
 		db.ScopeToTenant(tenantId);
 		var project = new Project { TenantId = tenantId, Name = "Solo" };
@@ -550,17 +502,5 @@ public sealed class SocialAccountServiceSetProjectsSpec : IClassFixture<ApiFixtu
 		applied.DetachedCount.Should().Be(1);
 		db.SocialAccountProject.Where(l => l.SocialAccountId == accountId)
 			.Should().BeEmpty();
-	}
-
-	private static async Task<Guid> _SeedTenantAsync(AppDbContext db) {
-		var tenant = new Tenant {
-			Name = $"Social Projects {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		db.Tenant.Add(tenant);
-		await db.SaveChangesAsync();
-		return tenant.GetRequiredId();
 	}
 }

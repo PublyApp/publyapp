@@ -538,7 +538,7 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 		var tenantId =
 			await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var staffUserToken =
-			await this._CreateUnprivilegedStaffUserTokenAsync();
+			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 
 		using var response = await this._Http.SendAsync(
 			CreateInvitationForTenantAsStaffSpec._CreateTenantInviteRequest(
@@ -734,22 +734,6 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 		Assert.NotNull(responseBody);
 		return responseBody;
 	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var email =
-			$"tenant-invite-unprivileged-{Guid.NewGuid():N}@example.com";
-
-		await StaffUserTestHelper.SeedStaffUserAsync(
-			this._Fixture,
-			email
-		);
-
-		return await this._AuthClient.LoginAsync(
-			email,
-			TestConstants.SeedPassword
-		);
-	}
-
 	private async Task<string> _CreateStaffUserTokenWithPermissionAsync(
 		string permissionKey
 	) {

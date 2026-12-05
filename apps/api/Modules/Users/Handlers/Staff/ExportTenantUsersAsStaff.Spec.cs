@@ -21,7 +21,6 @@ using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Entities;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -213,8 +212,8 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldExcludeCrossTenantIdsFromExport() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantAId, _) = await this._SeedTenantWithAdminAsync();
-		var (tenantBId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantAId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
+		var (tenantBId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 
 		var (tenantAUserId, tenantAEmail) = await this._SeedTenantUserWithIdAsync(tenantAId, "idor-tenant-a");
 		var (tenantBUserId, tenantBEmail) = await this._SeedTenantUserWithIdAsync(tenantBId, "idor-tenant-b");
@@ -382,7 +381,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldTreatABarePercentSearchAsALiteralCharacterNotAWildcardForEveryRow() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		var marker = Guid.NewGuid().ToString("N")[..8];
 		await this._SeedTenantUserWithNameAsync(tenantId, $"Has%Percent{marker}", "Search");
 		await this._SeedTenantUserWithNameAsync(tenantId, $"NoPercentAtAll{marker}", "Search");
@@ -454,7 +453,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturn400WhenExportExceedsLimit() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		for (var i = 0; i < 3; i++) {
 			await this._SeedTenantUserAsync(tenantId, "export-limit");
 		}
@@ -477,7 +476,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldExportAConsistentSnapshotWhenAMatchingUserIsInsertedAtTheLimit() {
 		const int exportLimit = 2;
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		var oldestCreatedAt = DateTime.UtcNow.AddDays(-1);
 		var (_, oldestEmail) = await this._SeedTenantUserWithIdAsync(
 			tenantId,
@@ -561,46 +560,6 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			auditLogService.Release.TrySetResult();
 			ExportTenantUsersAsStaffSpec._SetExportMaxRows(originalLimit);
 		}
-	}
-
-
-	private async Task<(Guid TenantId, Guid AdminUserId)> _SeedTenantWithAdminAsync() {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var tenant = new Tenant {
-			Name = $"Export Tenant {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
-		var admin = new User {
-			Email = $"export-admin-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Export",
-			LastName = "Admin",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.User.AddAsync(admin);
-		await db.Context.SaveChangesAsync();
-
-		var adminAccount = UserAccount.CreateTenantAccount(
-			admin.GetRequiredId(),
-			tenant.GetRequiredId()
-		);
-		await db.Context.UserAccount.AddAsync(adminAccount);
-		await db.Context.SaveChangesAsync();
-
-		await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-			db.Context,
-			tenant.GetRequiredId(),
-			adminAccount.GetRequiredId()
-		);
-
-		return (tenant.GetRequiredId(), admin.GetRequiredId());
 	}
 
 	private async Task<Guid> _SeedTenantUserAsync(Guid tenantId, string emailPrefix) {

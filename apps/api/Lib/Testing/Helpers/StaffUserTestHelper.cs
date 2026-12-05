@@ -98,9 +98,9 @@ internal static class StaffUserTestHelper {
 	}
 
 	/// <summary>
-	/// Seeds a staff user with no roles and returns its session token.
+	/// Seeds a staff user with no roles and returns its session token and id.
 	/// </summary>
-	public static async Task<string> CreateUnprivilegedStaffUserTokenAsync(
+	public static async Task<(string Token, Guid UserId)> CreateUnprivilegedStaffUserAsync(
 		ApiFixture fixture,
 		TestAuthClient authClient
 	) {
@@ -126,7 +126,63 @@ internal static class StaffUserTestHelper {
 		_ = db.Context.UserAccount.Add(staffAccount);
 		_ = await db.Context.SaveChangesAsync();
 
-		return await authClient.LoginAsync(email, TestConstants.SeedPassword);
+		var token = await authClient.LoginAsync(email, TestConstants.SeedPassword);
+		return (token, userId);
+	}
+
+	/// <summary>
+	/// Seeds a staff user with no roles and returns its session token.
+	/// </summary>
+	public static async Task<string> CreateUnprivilegedStaffUserTokenAsync(
+		ApiFixture fixture,
+		TestAuthClient authClient
+	) {
+		var (token, _) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			fixture,
+			authClient
+		);
+		return token;
+	}
+
+	/// <summary>
+	/// Resolves a staff user id by email through the staff list endpoint.
+	/// </summary>
+	public static async Task<string> GetStaffUserIdByEmailAsync(
+		HttpClient http,
+		string staffToken,
+		string email
+	) {
+		var url = StaffUserTestHelper.GetFindUrl(limit: 50);
+
+		using var request = new HttpRequestMessage(HttpMethod.Get, url)
+			.WithSessionToken(staffToken);
+
+		using var response = await http.SendAsync(request);
+		response.EnsureSuccessStatusCode();
+
+		var result = await response.Content
+			.ReadFromJsonAsync<CursorPaginatedResult<StaffUserListItem>>();
+		if (result is null) {
+			throw new InvalidOperationException(
+				"Failed to deserialize staff user list response"
+			);
+		}
+
+		var user = result.Data.FirstOrDefault(candidate =>
+			string.Equals(candidate.Email, email, StringComparison.OrdinalIgnoreCase)
+		);
+		if (user is null) {
+			throw new InvalidOperationException(
+				$"Staff user with email '{email}' not found"
+			);
+		}
+
+		return user.Id.ToString();
+	}
+
+	private sealed record StaffUserListItem {
+		public Guid Id { get; init; }
+		public string Email { get; init; } = string.Empty;
 	}
 
 	/// <summary>Sets a staff user's status directly, bypassing the API.</summary>

@@ -91,6 +91,67 @@ internal static class RoleTestHelper {
 		return roleId;
 	}
 
+	/// <summary>
+	/// Assigns tenant role ids to the tenant account matching <paramref name="email"/>
+	/// (case-insensitive, trimmed), bypassing the API.
+	/// </summary>
+	public static async Task AssignRoleToTenantUserAsync(
+		ApiFixture fixture,
+		string email,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> roleIds,
+		string notFoundMessage,
+		string? missingIdMessage = null
+	) {
+		var trimmedEmail = email.Trim();
+
+		await using var db = fixture.OpenDb();
+
+		var tenantUserAccounts = await (
+			from account in db.Context.UserAccount
+			where account.Scope == AccountScope.Tenant
+				&& account.TenantId == tenantId
+				&& !account.IsDeleted
+				&& !account.User.IsDeleted
+			select new TenantUserAccountLookup(
+				account.Id,
+				account.User.Email
+			)
+		).ToListAsync();
+
+		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(account =>
+			string.Equals(
+				account.Email,
+				trimmedEmail,
+				StringComparison.OrdinalIgnoreCase
+			)
+		);
+
+		if (tenantUserAccount is null) {
+			throw new InvalidOperationException(notFoundMessage);
+		}
+
+		if (tenantUserAccount.Id is null) {
+			throw new InvalidOperationException(missingIdMessage ?? notFoundMessage);
+		}
+
+		foreach (var roleId in roleIds) {
+			_ = await db.Context.UserAccountRole.AddAsync(
+				new UserAccountRole {
+					UserAccountId = tenantUserAccount.Id.Value,
+					RoleId = roleId
+				}
+			);
+		}
+
+		await db.Context.SaveChangesAsync();
+	}
+
+	private sealed record TenantUserAccountLookup(
+		Guid? Id,
+		string Email
+	);
+
 	/// <summary>Inserts a user-account/role junction row, including cross-tenant ones.</summary>
 	public static async Task CreateCorruptCrossTenantJunctionRowAsync(
 		ApiFixture fixture,

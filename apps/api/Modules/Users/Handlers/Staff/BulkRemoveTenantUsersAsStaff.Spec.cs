@@ -14,7 +14,6 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Handlers.Staff;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -147,7 +146,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	[Fact]
 	public async Task ItShouldRemoveMultipleTenantUsersInOneBulkRequest() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, adminUserId) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, adminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var firstUserId = await this._SeedTenantUserAsync(tenantId);
 		var secondUserId = await this._SeedTenantUserAsync(tenantId);
 		var startedAt = DateTime.UtcNow;
@@ -180,7 +179,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	[Fact]
 	public async Task ItShouldDeduplicateRepeatedUserIdsBeforeRemoving() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var userId = await this._SeedTenantUserAsync(tenantId);
 
 		using var response = await this._BulkRemoveAsync(
@@ -203,10 +202,10 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	[Fact]
 	public async Task ItShouldReturnPartialResultForMissingAndCrossTenantUsers() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var deletableUserId = await this._SeedTenantUserAsync(tenantId);
 		var missingUserId = Guid.NewGuid();
-		var (otherTenantId, otherAdminUserId) = await this._SeedTenantWithAdminAsync();
+		var (otherTenantId, otherAdminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var startedAt = DateTime.UtcNow;
 
 		using var response = await this._BulkRemoveAsync(
@@ -249,7 +248,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	[Fact]
 	public async Task ItShouldNotWriteAnAuditLogWhenNothingSucceeds() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, _) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var missingUserId = Guid.NewGuid();
 		var startedAt = DateTime.UtcNow;
 
@@ -277,7 +276,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	[Fact]
 	public async Task ItShouldFailWhenRemovingTheLastActiveAdminInTheBatch() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var (tenantId, adminUserId) = await this._SeedTenantWithAdminAsync();
+		var (tenantId, adminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var regularUserId = await this._SeedTenantUserAsync(tenantId);
 
 		using var response = await this._BulkRemoveAsync(
@@ -311,46 +310,6 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 			"""{ "userIds": [123] }""",
 			"""{ "userIds": [] }""",
 		};
-	}
-
-
-	private async Task<(Guid TenantId, Guid AdminUserId)> _SeedTenantWithAdminAsync() {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var tenant = new Tenant {
-			Name = $"Bulk Remove Tenant {unique}",
-			Code = Guid.NewGuid().ToString("N")[..12],
-			Status = TenantStatus.Active,
-			MaxUsers = 100,
-		};
-		var admin = new User {
-			Email = $"bulk-remove-admin-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Bulk",
-			LastName = "Admin",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.User.AddAsync(admin);
-		await db.Context.SaveChangesAsync();
-
-		var adminAccount = UserAccount.CreateTenantAccount(
-			admin.GetRequiredId(),
-			tenant.GetRequiredId()
-		);
-		await db.Context.UserAccount.AddAsync(adminAccount);
-		await db.Context.SaveChangesAsync();
-
-		await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-			db.Context,
-			tenant.GetRequiredId(),
-			adminAccount.GetRequiredId()
-		);
-
-		return (tenant.GetRequiredId(), admin.GetRequiredId());
 	}
 
 	private async Task<Guid> _SeedTenantUserAsync(Guid tenantId) {

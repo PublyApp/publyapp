@@ -65,7 +65,7 @@ public sealed class GetStaffUserRolesSpec : IClassFixture<ApiFixture> {
 
 		// Use an existing user id so the permission failure cannot be masked by a 404.
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var existingUserId = await GetStaffUserRolesSpec._GetStaffUserIdByEmailAsync(
+		var existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			adminToken,
 			TestConstants.StaffAdminEmail
@@ -111,7 +111,7 @@ public sealed class GetStaffUserRolesSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldReturnAssignedRolesAndMaxLimit() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
-		var userId = await GetStaffUserRolesSpec._GetStaffUserIdByEmailAsync(
+		var userId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 			this._Http,
 			token,
 			TestConstants.StaffUserEmail
@@ -225,50 +225,6 @@ public sealed class GetStaffUserRolesSpec : IClassFixture<ApiFixture> {
 		Assert.NotNull(created);
 		return created.RoleId.ToString();
 	}
-
-	private static async Task<string> _GetStaffUserIdByEmailAsync(
-		HttpClient http,
-		string staffToken,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
-		) + "?limit=50";
-
-		using var request = new HttpRequestMessage(
-			HttpMethod.Get,
-			url
-		).WithSessionToken(staffToken);
-
-		using var response = await http.SendAsync(request);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content.ReadFromJsonAsync<FindStaffUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize staff user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"Staff user with email '{email}' not found"
-			);
-		}
-
-		return user.Id.ToString();
-	}
-
 	private async Task<string> _CreateStaffUserIdAsync() {
 		var email = $"staff-roles-suspended-{Guid.NewGuid():N}@example.com";
 

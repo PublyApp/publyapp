@@ -73,6 +73,49 @@ internal static class TenantUserTestHelper {
 	}
 
 	/// <summary>
+	/// Resolves a tenant member's id by email through the tenant-user list
+	/// endpoint, using the first match on the first page.
+	/// </summary>
+	public static async Task<string> GetUserIdByEmailAsync(
+		HttpClient http,
+		string staffToken,
+		Guid tenantId,
+		string email
+	) {
+		var url = TenantUserTestHelper.GetFindUrl(tenantId, limit: 50);
+
+		using var request = new HttpRequestMessage(HttpMethod.Get, url)
+			.WithSessionToken(staffToken);
+
+		using var response = await http.SendAsync(request);
+		response.EnsureSuccessStatusCode();
+
+		var result = await response.Content
+			.ReadFromJsonAsync<CursorPaginatedResult<TenantUserListItem>>();
+		if (result is null) {
+			throw new InvalidOperationException(
+				"Failed to deserialize tenant user list response"
+			);
+		}
+
+		var user = result.Data.FirstOrDefault(candidate =>
+			string.Equals(candidate.Email, email, StringComparison.OrdinalIgnoreCase)
+		);
+		if (user is null) {
+			throw new InvalidOperationException(
+				$"User with email '{email}' not found in tenant"
+			);
+		}
+
+		return user.Id;
+	}
+
+	private sealed record TenantUserListItem {
+		public string Id { get; init; } = string.Empty;
+		public string Email { get; init; } = string.Empty;
+	}
+
+	/// <summary>
 	/// Seeds a tenant member directly and returns its global user id. Every
 	/// optional knob defaults to the plain active member the walk specs need.
 	/// </summary>

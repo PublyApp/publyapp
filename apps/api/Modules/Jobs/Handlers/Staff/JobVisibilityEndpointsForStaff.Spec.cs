@@ -9,9 +9,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -227,7 +225,7 @@ public sealed class JobVisibilityEndpointsForStaffSpec : IClassFixture<ApiFixtur
 
 			// --- unprivileged walk: the same ten routes, ten 403s -------------
 
-			var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+			var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 
 			using var u1 = await this._SendAsync(unprivileged.Token, () =>
 				new HttpRequestMessage(HttpMethod.Get, JobVisibilityEndpointsForStaffSpec._QueueUrl()));
@@ -322,7 +320,7 @@ public sealed class JobVisibilityEndpointsForStaffSpec : IClassFixture<ApiFixtur
 		_ = await db.Context.SaveChangesAsync();
 		this._TrackedQueueJobTypes.Add(jobType);
 
-		await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.JobQueue.SingleAsync(j => j.JobType == jobType);
 		return row.Id.Required().ToString();
 	}
@@ -347,7 +345,7 @@ public sealed class JobVisibilityEndpointsForStaffSpec : IClassFixture<ApiFixtur
 			"""
 		);
 
-		await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.JobDeadLetter.SingleAsync(d => d.JobType == jobType);
 		var id = row.Id;
 		if (id is null) {
@@ -432,32 +430,4 @@ public sealed class JobVisibilityEndpointsForStaffSpec : IClassFixture<ApiFixtur
 		}
 	}
 
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-group-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Group",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
 }

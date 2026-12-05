@@ -11,9 +11,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -69,7 +67,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 				.Should().Be(ResponseKeys.SystemJobTriggerSuccess.Value);
 
 			// Exactly ONE queue copy for THIS occurrence.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.JobQueue.SingleAsync(
 				j => j.Id == Guid.Parse(newJobId.Required())
 			)).Status.Should().Be(JobQueueStatus.Pending);
@@ -112,7 +110,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 				.Should().Be(ResponseKeys.SystemJobTriggerNoop.Value);
 
 			// NOTHING was written: no queue copy, no ledger row, no audit row.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.JobQueue.AnyAsync(j => j.JobType.StartsWith(jobKey)))
 				.Should().BeFalse();
 			(await verify.SystemJobOccurrence.AnyAsync(o => o.JobKey == jobKey))
@@ -169,7 +167,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 
 	[Fact]
 	public async Task ItShouldWriteNothingWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 		var (jobKey, definitionId) = await this._SeedDefinitionAsync(isEnabled: true);
 
 		try {
@@ -181,7 +179,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.SystemJobOccurrence.AnyAsync(o => o.JobKey == jobKey))
 				.Should().BeFalse();
 			(await verify.AuditLog.AnyAsync(a =>
@@ -240,32 +238,4 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 		);
 	}
 
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-sys-trigger-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "SysTrigger",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
 }

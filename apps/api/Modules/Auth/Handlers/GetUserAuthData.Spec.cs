@@ -3,14 +3,11 @@ using System.Text.Json;
 
 using FluentAssertions;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.Roles.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -77,16 +74,18 @@ public sealed class GetUserAuthDataSpec : IClassFixture<ApiFixture> {
 		var createdRoleIds = new List<Guid>();
 
 		try {
-			var roleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
 				[AppPermissions.Tenant.Posts.VIEW.Key]
 			);
 			createdRoleIds.Add(roleId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				TestConstants.AcmeUserEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for GetUserAuthData permission test"
 			);
 
 			var acmeUserToken = await this._AuthClient.LoginAsync(
@@ -134,89 +133,4 @@ public sealed class GetUserAuthDataSpec : IClassFixture<ApiFixture> {
 		keys.ValueKind.Should().Be(JsonValueKind.Array);
 		keys.GetArrayLength().Should().Be(0);
 	}
-
-	private async Task<Guid> _CreateTenantRoleWithPermissionsAsync(
-		Guid tenantId,
-		IEnumerable<string> permissionKeys
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var role = Role.CreateTenantRole(
-			tenantId,
-			"GetUserAuthData Spec " + Guid.NewGuid().ToString("N")[..8],
-			"Created for GetUserAuthData permission assertions"
-		);
-		role.ValidateRoleType();
-
-		_ = await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		var roleId = role.GetRequiredId();
-
-		foreach (var permissionKey in permissionKeys) {
-			_ = await db.Context.RolePermission.AddAsync(
-				new RolePermission {
-					RoleId = roleId,
-					PermissionKey = permissionKey
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-
-		return roleId;
-	}
-
-	private async Task _AssignRoleToTenantUserAsync(
-		string email,
-		Guid tenantId,
-		IReadOnlyCollection<Guid> roleIds
-	) {
-		var trimmedEmail = email.Trim();
-
-		await using var db = this._Fixture.OpenDb();
-
-		var tenantUserAccounts = await (
-			from ua in db.Context.UserAccount
-			where ua.Scope == AccountScope.Tenant
-				&& ua.TenantId == tenantId
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select new TenantUserAccountLookup(
-				ua.Id,
-				ua.User.Email
-			)
-		).ToListAsync();
-
-		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(
-			account => string.Equals(
-				account.Email,
-				trimmedEmail,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (tenantUserAccount is null || tenantUserAccount.Id is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account to exist for GetUserAuthData permission test"
-			);
-		}
-
-		foreach (var roleId in roleIds) {
-			_ = await db.Context.UserAccountRole.AddAsync(
-				new UserAccountRole {
-					UserAccountId = tenantUserAccount.Id.Value,
-					RoleId = roleId
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-	}
-
-
-	private sealed record TenantUserAccountLookup(
-		Guid? Id,
-		string Email
-	);
 }

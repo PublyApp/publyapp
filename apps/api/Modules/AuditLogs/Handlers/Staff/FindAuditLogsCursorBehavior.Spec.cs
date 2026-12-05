@@ -71,7 +71,7 @@ public sealed class FindAuditLogsCursorBehaviorSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapAuditLogIdsAsync(seededIds[0], seededIds[2]);
+		await SpecDbHelper.SwapIdsAsync<AuditLog>(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
 		var items = await CursorWalkAssertions.WalkAllPagesAsync<
@@ -185,22 +185,6 @@ public sealed class FindAuditLogsCursorBehaviorSpec
 
 		return id;
 	}
-
-	private async Task _SwapAuditLogIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		// Three-step swap via a temp Id so we never collide on the PK.
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE audit_logs SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE audit_logs SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE audit_logs SET id = {0} WHERE id = {1}",
-			idB, temp);
-	}
-
 	private sealed record FindAuditLogsResponse {
 		public List<AuditLogItem> Data { get; init; } = [];
 		public string? NextCursor { get; init; }

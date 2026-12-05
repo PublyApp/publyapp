@@ -10,9 +10,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -70,7 +68,7 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 			document.RootElement.GetProperty("scheduleEpoch").GetString()
 				.Should().Be(originalEpoch.ToString());
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.SystemJobDefinition
 				.SingleAsync(d => d.JobKey == jobKey);
 			row.CronExpression.Should().Be(newCron);
@@ -111,7 +109,7 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 				.Should().NotBeEmpty();
 
 			// Nothing written: cron AND epoch stay exactly as seeded.
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.SystemJobDefinition
 				.SingleAsync(d => d.JobKey == jobKey);
 			row.CronExpression.Should().Be("0 0 3 * * ?");
@@ -170,7 +168,7 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenAndChangeNothingWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(this._Fixture, this._AuthClient);
 		var (jobKey, definitionId, _) = await this._SeedDefinitionAsync();
 
 		try {
@@ -184,7 +182,7 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-			await using var verify = await SpecDbHelper.CreateDbContextForJobsAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.SystemJobDefinition
 				.SingleAsync(d => d.JobKey == jobKey))
 				.CronExpression.Should()
@@ -240,32 +238,4 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 		);
 	}
 
-
-	private async Task<(string Token, Guid UserId)>
-		_CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-sys-cron-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "SysCron",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
 }
