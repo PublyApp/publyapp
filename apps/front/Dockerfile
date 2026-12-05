@@ -71,9 +71,9 @@ RUN pnpm --filter=front deploy --legacy --prod /workspace/deploy
 # than the production *runtime* closure: the TanStack Start plugin drags
 # vite/rolldown/esbuild/lightningcss in as peers, `typescript` arrives as an
 # optional peer of i18next, and `posthog-js` is browser-only. The prune step
-# keeps only the packages `server.ts`, `trust-proxy.ts` and the built
-# `dist/server` chunks import (plus their dependencies), and drops the ~3 MB
-# of source maps Vite emits. See scripts/ci/prune-runtime-deps.ts.
+# keeps only the packages `server.ts`, `server-shutdown.ts`, `trust-proxy.ts`
+# and the built `dist/server` chunks import (plus their dependencies), and
+# drops the ~3 MB of source maps Vite emits. See scripts/ci/prune-runtime-deps.ts.
 RUN node apps/front/scripts/ci/prune-runtime-deps.ts /workspace/deploy
 
 FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
@@ -95,6 +95,7 @@ WORKDIR /app
 COPY --from=build /workspace/deploy/node_modules ./node_modules
 COPY --from=build /workspace/deploy/package.json /app/package.json
 COPY --from=build /workspace/deploy/server.ts /app/server.ts
+COPY --from=build /workspace/deploy/server-shutdown.ts /app/server-shutdown.ts
 COPY --from=build /workspace/deploy/trust-proxy.ts /app/trust-proxy.ts
 COPY --from=build /workspace/deploy/dist ./dist
 
