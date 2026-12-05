@@ -259,7 +259,7 @@ ci-drift:
   # this recipe exists to make impossible.
   pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts
   node ./packages/scripts-ts/src/check-ci-drift.ts
-  pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts
+  pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts
   pnpm --filter scripts-ts exec vitest run src/artifact-version-compat.test.ts
   node ./packages/scripts-ts/src/artifact-version-compat.ts
   node packages/scripts-ts/src/run-ci-contract-tests.ts

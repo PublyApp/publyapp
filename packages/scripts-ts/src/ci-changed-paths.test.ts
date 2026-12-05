@@ -194,6 +194,59 @@ test('push runs are relevant by construction, without needing file evidence', ()
 	assert.equal(result.relevant, true);
 });
 
+test('a certified develop push skips every lane, with the merge-queue run in the reason', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 47_520_575_217,
+			reason:
+				'merge_group run 47520575217 of .github/workflows/ci.yml succeeded on 18ddc2c2',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'false', lane);
+	}
+	assert.match(result.reason, /merge_group run 47520575217/);
+	assert.match(result.reason, /every lane is skipped/);
+});
+
+test('an uncertified develop push still runs every lane', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: false,
+			reason: 'no merge_group run on this commit',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
+test('a certification cannot skip lanes on any event other than a push', () => {
+	const result = classifyLanes({
+		eventName: 'merge_group',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 1,
+			reason: 'merge_group run 1 succeeded',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
 // ROUND 4: #1017 adds `merge_group:` to all four workflows so their required
 // checks can report for a merge-queue entry (GitHub documents that a
 // required check missing this event waits forever in a queue). There is no

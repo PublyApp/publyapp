@@ -1273,7 +1273,7 @@ const CENTRAL_JOB_IDS = [
 ] as const;
 
 const CENTRAL_PERMISSIONS = {
-	classify: { contents: 'read', 'pull-requests': 'read' },
+	classify: { contents: 'read', 'pull-requests': 'read', actions: 'read' },
 	'quality-js': { contents: 'read' },
 	'quality-dotnet': { contents: 'read' },
 	guards: { contents: 'read' },

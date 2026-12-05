@@ -2,6 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 
+import {
+	CERTIFYING_WORKFLOW_PATH,
+	certifyDevelopPushFromEnvironment,
+} from './ci-develop-push-certification.ts';
+import type { PushCertification } from './ci-develop-push-certification.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 export const CI_CLASSIFIER_ABI_VERSION = 2;
@@ -30,6 +35,16 @@ export type ClassifyLanesResult = {
 	outputs: LaneOutputMap;
 	reason: string;
 };
+
+/** Every lane at once; the classifier only ever reports all-run or all-skip. */
+const allLanes = (value: 'true' | 'false'): LaneOutputMap => ({
+	quality: value,
+	front: value,
+	api: value,
+	e2e: value,
+	docs: value,
+	react: value,
+});
 
 export const LANE_PATTERNS = {
 	quality:
@@ -155,19 +170,28 @@ export const classifyLanes = ({
 	eventName,
 	files,
 	changedFilesTotal,
+	pushCertification,
 }: {
 	eventName: string;
 	files: unknown;
 	changedFilesTotal: unknown;
+	/**
+	 * The develop-push certification the CLI resolved for this run (#2604).
+	 * Absent for every other event; a `certified: false` result leaves the
+	 * ordinary fail-closed path below in charge (every lane runs).
+	 */
+	pushCertification?: PushCertification;
 }): ClassifyLanesResult => {
-	const outputs: LaneOutputMap = {
-		quality: 'false',
-		front: 'false',
-		api: 'false',
-		e2e: 'false',
-		docs: 'false',
-		react: 'false',
-	};
+	// #2604: a develop push whose exact commit the merge queue already ran
+	// green skips every heavy lane. The proof is the merge_group run, never
+	// the push itself; any doubt upstream is `certified: false` and runs all.
+	if (eventName === 'push' && pushCertification?.certified === true) {
+		return {
+			outputs: allLanes('false'),
+			reason: `certified develop push: ${pushCertification.reason}; every lane is skipped because a merge_group run of ${CERTIFYING_WORKFLOW_PATH} already succeeded on this exact commit, which that run checked at least as thoroughly`,
+		};
+	}
+	const outputs = allLanes('false');
 	const reasons: string[] = [];
 	for (const lane of LANE_OUTPUTS) {
 		const result = classifyRelevance({
@@ -227,6 +251,17 @@ if (isDirectRun(import.meta.url)) {
 	}
 
 	const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+
+	// #2604: on the lane classifier, a push resolves the merge-queue
+	// certification before any file evidence is read. It never throws: an
+	// unreadable run list is `certified: false`, which runs every lane.
+	const pushCertification =
+		eventName === 'push' && laneMode
+			? certifyDevelopPushFromEnvironment()
+			: undefined;
+	if (pushCertification !== undefined) {
+		console.log(`push certification: ${JSON.stringify(pushCertification)}`);
+	}
 
 	let files: string[] = [];
 	// undefined (not 0) by default: absent evidence must read as "unverified",
@@ -297,6 +332,7 @@ if (isDirectRun(import.meta.url)) {
 		eventName,
 		files,
 		changedFilesTotal,
+		pushCertification,
 	});
 	console.log(JSON.stringify({ outputs, reason }));
 	if (githubOutput) {
