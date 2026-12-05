@@ -69,7 +69,7 @@ export type StaffPermissionCatalogQueryVariables = {
 	language?: string;
 };
 
-export type StaffPermissionCatalogEntry = {
+type StaffPermissionCatalogEntry = {
 	key?: string | null;
 	name?: string | null;
 	description?: string | null;

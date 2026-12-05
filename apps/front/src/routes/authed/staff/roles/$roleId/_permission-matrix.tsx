@@ -111,7 +111,11 @@ export const PermissionMatrix = ({
 	catalog: StaffPermissionCatalog | undefined;
 }) => {
 	const normalizedAssignedKeys = useMemo(
-		() => assignedKeys.map((key) => key.trim()).filter((key) => key.length > 0),
+		() =>
+			assignedKeys.flatMap((key) => {
+				const trimmed = key.trim();
+				return trimmed.length > 0 ? [trimmed] : [];
+			}),
 		[assignedKeys],
 	);
 	const assignedKeySet = useMemo(
