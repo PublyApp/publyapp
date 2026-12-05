@@ -1248,6 +1248,42 @@ test('a prune refused for more than 5000 downloads warns and does not fail the j
 	assert.match(warnings[0]!, /1606281984/);
 });
 
+test("the 5000-download refusal does not excuse the run's OWN tag: the delete still fails", () => {
+	const { ghApi, calls } = makeGhApi([
+		ownerRoute('Organization'),
+		{
+			pattern: new RegExp(`^${BASE}/versions\\?per_page=100$`),
+			respond: () => ok([rawVersion('42', [RUN_TAG])]),
+		},
+		{
+			pattern: new RegExp(`^${BASE}/versions/42$`),
+			respond: () => ok(rawVersion('42', [RUN_TAG])),
+		},
+		{
+			method: 'DELETE',
+			pattern: new RegExp(`^${BASE}/versions/42$`),
+			respond: downloadsLimitRejection,
+		},
+	]);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, true, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'warning'), [], allText(outcome));
+	const errors = textsAtLevel(outcome, 'error');
+
+	assert.equal(errors.length, 1, allText(outcome));
+	assert.match(errors[0]!, /version 42/);
+	// The refusal must never be routed to the package delete: the run's own
+	// image is the one this job exists to remove.
+	assert.deepEqual(deleteCalls(calls), [`${BASE}/versions/42`]);
+});
+
 test('any other prune refusal still fails the job', () => {
 	const { ghApi } = makeGhApi(
 		pruneRoute(7, () => httpFail(400, 'gh: HTTP 400: some other refusal')),

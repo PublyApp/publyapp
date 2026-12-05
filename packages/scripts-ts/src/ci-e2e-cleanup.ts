@@ -119,12 +119,21 @@ export const execFileGhApi: GhApiRunner = (args) => {
 };
 
 /**
- * True only for the EXACT documented refusal this fix branches on. Any other
- * failure (403, 404, network, rate limit) must NOT be mistaken for it.
+ * The one match rule every "exact refusal" predicate shares: a nonzero exit
+ * whose stderr contains the documented GitHub message. Any other failure
+ * (403, 404, network, rate limit) must NOT be mistaken for one of them.
+ */
+const isGithubMessageRejection = (
+	result: GhApiResult,
+	message: string,
+): boolean => result.status !== 0 && result.stderr.includes(message);
+
+/**
+ * True only for the EXACT documented refusal this fix branches on: a zero
+ * exit or a different message never matches.
  */
 export const isLastTaggedVersionRejection = (result: GhApiResult): boolean =>
-	result.status !== 0 &&
-	result.stderr.includes(LAST_TAGGED_VERSION_400_MESSAGE);
+	isGithubMessageRejection(result, LAST_TAGGED_VERSION_400_MESSAGE);
 
 /**
  * True only for the permanent 5000-download refusal (#2538). The process exit
@@ -132,8 +141,7 @@ export const isLastTaggedVersionRejection = (result: GhApiResult): boolean =>
  * reliable discriminator — never the status, never "HTTP 400" alone.
  */
 export const isUndeletableDownloadsRejection = (result: GhApiResult): boolean =>
-	result.status !== 0 &&
-	result.stderr.includes(UNDELETABLE_DOWNLOADS_400_MESSAGE);
+	isGithubMessageRejection(result, UNDELETABLE_DOWNLOADS_400_MESSAGE);
 
 /**
  * Strictly parses the paginated versions listing into ContainerVersion[]
