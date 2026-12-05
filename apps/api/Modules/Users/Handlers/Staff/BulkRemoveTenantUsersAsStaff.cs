@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -55,7 +55,8 @@ public sealed class BulkRemoveTenantUsersAsStaff {
 		[FromServices] ILogger<BulkRemoveTenantUsersAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
-		var account = authContext.GetRequiredStaffAccount();
+		// Resolve the staff principal before the mutation, as this handler always did.
+		_ = authContext.GetRequiredStaffAccount();
 
 		if (!Guid.TryParse(tenantId, out var tenantIdGuid)) {
 			return TypedProblems.BadRequest(
@@ -64,59 +65,49 @@ public sealed class BulkRemoveTenantUsersAsStaff {
 			);
 		}
 
-		var distinctUserIds = body.UserIds.ToGuidArray().Distinct().ToList();
-		var result = await tenantUserMembershipService.BulkRemoveUsersFromTenantAsync(
-			new BulkRemoveUsersFromTenantArgs(
-				TenantId: tenantIdGuid,
-				UserIds: distinctUserIds
+		return await BulkActionRunner.RunAsync(
+			body.UserIds,
+			new BulkActionOptions<
+				BulkTenantUserActionResult, BulkRemoveTenantUsersResult
+			>(
+				Operation: (userIds, token) =>
+					tenantUserMembershipService.BulkRemoveUsersFromTenantAsync(
+						new BulkRemoveUsersFromTenantArgs(
+							TenantId: tenantIdGuid,
+							UserIds: userIds
+						),
+						token
+					),
+				CompletedLogTemplate:
+					"Bulk remove tenant users completed: {Succeeded} succeeded, {Failed} failed",
+				SelectSucceededIds: (result, requestedIds) => BulkSucceededIds.ExceptFailed(
+					requestedIds, result.FailedItems, item => item.UserId),
+				// Per docs/guides/bulk-action-ux-conventions.md §6: one row per succeeded
+				// item via LogManyAsync (not a loop of LogAsync), wrapped in try/catch —
+				// the membership transaction has already committed by this point, so a
+				// logging hiccup must never turn an already-successful bulk remove into
+				// a 500.
+				WriteAuditAsync: BulkActionAudits.PerTarget<BulkTenantUserActionResult>(
+					AuditActions.TenantUserBulkRemoved,
+					(logger, exception, _, _) => logger.LogError(
+						exception, "Failed to write audit logs for bulk remove"),
+					_ => new { TenantId = tenantIdGuid }
+				),
+				BuildResponse: result => new BulkRemoveTenantUsersResult {
+					SucceededCount = result.SucceededCount,
+					FailedCount = result.FailedCount,
+					FailedItems = result.FailedItems
+						.Select(item => new BulkRemoveTenantUsersFailedItem {
+							UserId = item.UserId,
+							Error = item.Error
+						})
+						.ToList()
+				}
 			),
+			auditLogService,
+			authContext,
+			logger,
 			cancellationToken
 		);
-
-		if (logger.IsEnabled(LogLevel.Information)) {
-			logger.LogInformation(
-				"Bulk remove tenant users completed: {Succeeded} succeeded, {Failed} failed",
-				result.SucceededCount,
-				result.FailedCount
-			);
-		}
-
-		// Per docs/guides/bulk-action-ux-conventions.md §6: one row per succeeded item via
-		// LogManyAsync (not a loop of LogAsync), wrapped in try/catch — the membership
-		// transaction has already committed by this point, so a logging hiccup must never
-		// turn an already-successful bulk remove into a 500.
-		var failedUserIds = result.FailedItems
-			.Select(item => item.UserId)
-			.ToHashSet();
-		var succeededUserIds = distinctUserIds
-			.Where(id => !failedUserIds.Contains(id))
-			.ToList();
-
-		if (succeededUserIds.Count > 0) {
-			try {
-				await auditLogService.LogManyAsync(
-					succeededUserIds.Select(userId => new CreateAuditLogArgs(
-						UserId: account.UserId,
-						Action: AuditActions.TenantUserBulkRemoved,
-						TargetId: userId,
-						Details: new { TenantId = tenantIdGuid }
-					)).ToList(),
-					cancellationToken
-				);
-			} catch (Exception ex) {
-				logger.LogError(ex, "Failed to write audit logs for bulk remove");
-			}
-		}
-
-		return TypedResults.Ok(new BulkRemoveTenantUsersResult {
-			SucceededCount = result.SucceededCount,
-			FailedCount = result.FailedCount,
-			FailedItems = result.FailedItems
-				.Select(item => new BulkRemoveTenantUsersFailedItem {
-					UserId = item.UserId,
-					Error = item.Error
-				})
-				.ToList()
-		});
 	}
 }

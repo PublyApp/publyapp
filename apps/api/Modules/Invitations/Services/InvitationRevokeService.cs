@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Invitations.Entities;
 
@@ -43,7 +44,7 @@ public record BulkStaffInvitationActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkStaffInvitationActionFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public abstract record RevokeInvitationForTenantAsStaffResult {
 	public sealed record Success : RevokeInvitationForTenantAsStaffResult;

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
@@ -79,8 +80,11 @@ public sealed class UnassignStaffRoleUsers {
 		// reported in the response and must not pollute the audit trail.
 		try {
 			await auditLogService.LogManyAsync(
-				requestedUserIds
-					.Except(success.Result.FailedItems.Select(item => item.UserId))
+				BulkSucceededIds.ExceptFailed(
+					requestedUserIds,
+					success.Result.FailedItems,
+					item => item.UserId
+				)
 					.Select(userId => new CreateAuditLogArgs(
 						UserId: account.UserId,
 						Action: AuditActions.StaffRoleUserUnassigned,

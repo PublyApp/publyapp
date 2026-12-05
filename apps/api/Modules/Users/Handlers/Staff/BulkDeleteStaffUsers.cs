@@ -40,9 +40,8 @@ public sealed class BulkDeleteStaffUsers {
 				Operation: userService.BulkDeleteStaffUsersAsync,
 				CompletedLogTemplate:
 					"Bulk delete staff users completed: {Succeeded} succeeded, {Failed} failed",
-				SelectSucceededIds: (result, requestedUserIds) => requestedUserIds
-					.Where(id => !result.FailedItems.Any(f => f.UserId == id))
-					.ToList(),
+				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(
+					requestedUserIds, result.FailedItems, item => item.UserId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
 					AuditActions.StaffUserBulkDeleted,
 					(result, requestedUserIds, succeededUserIds) => new {

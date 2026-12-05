@@ -1,3 +1,5 @@
+using PublyApp.Api.Lib.Bulk;
+
 namespace PublyApp.Api.Modules.Roles.Services;
 
 // Represents per-item failures for bulk operations where some rows can succeed and
@@ -12,4 +14,4 @@ public sealed record BulkRoleActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkRoleActionFailedItem> FailedItems
-);
+) : IBulkActionResult;

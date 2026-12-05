@@ -79,7 +79,7 @@ public sealed record DeleteTenantRoleArgs(
 // work to keep result counts stable.
 public sealed record BulkDeleteTenantRolesArgs(
 	Guid TenantId,
-	List<Guid> RoleIds
+	IReadOnlyList<Guid> RoleIds
 );
 
 public abstract record DeleteTenantRoleResult {

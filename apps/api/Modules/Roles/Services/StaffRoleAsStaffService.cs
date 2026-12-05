@@ -4,6 +4,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
@@ -54,7 +55,7 @@ public sealed record CreateStaffRoleArgs(
 );
 
 public sealed record BulkDeleteStaffRolesArgs(
-	List<Guid> RoleIds
+	IReadOnlyList<Guid> RoleIds
 );
 
 public abstract record DeleteStaffRoleServiceResult {
@@ -732,38 +733,18 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		).ToListAsync(cancellationToken);
 
 		var roleById = roles.ToDictionary(p => p.GetRequiredId());
-		var failedItems = new List<BulkRoleActionFailedItem>();
-		foreach (var requestedRoleId in requestedRoleIds) {
-			if (!roleById.TryGetValue(requestedRoleId, out var role)) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						"Role not found"
-					)
-				);
-				continue;
-			}
-
-			// A default staff role is never deleted here, so it must appear
-			// in FailedItems with its reason — dropping it silently would make
-			// "requested - failed" account it as succeeded.
-			if (role.IsDefault || role.IsFullAccess) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						role.IsFullAccess
-							? "Full-access system roles cannot be deleted"
-							: "Default roles cannot be deleted"
-					)
-				);
-			}
-		}
+		// A default or full-access staff role is never deleted here, so it must
+		// appear in FailedItems with its reason — dropping it silently would make
+		// "requested - failed" account it as succeeded.
+		var (failedItems, deletableRoleIds) = BulkCandidatePartition.Partition(
+			requestedRoleIds,
+			roleById,
+			"Role not found",
+			StaffRoleAsStaffService._DeletionError,
+			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
+		);
 
 		// Drop protected roles from the delete list before touching joins or row state.
-		var deletableRoleIds = roleById
-			.Where(role => !role.Value.IsDefault && !role.Value.IsFullAccess)
-			.Select(role => role.Key)
-			.ToList();
 		if (deletableRoleIds.Count == 0) {
 			return new BulkRoleActionResult(
 				SucceededCount: 0,
@@ -792,10 +773,9 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			this._DbContext.ForceHardDeleteRange(permissions);
 		}
 
-		// Soft-delete only non-default roles in-memory and persist once.
-		var rolesToDelete = roleById
-			.Values
-			.Where(role => !role.IsDefault && !role.IsFullAccess)
+		// Soft-delete the partition's candidates in-memory and persist once.
+		var rolesToDelete = deletableRoleIds
+			.Select(roleId => roleById[roleId])
 			.ToList();
 
 		foreach (var role in rolesToDelete) {
@@ -806,18 +786,19 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 
-		var failedRoleIds = new HashSet<Guid>(failedItems.Select(item => item.RoleId));
-		var succeededRoleIds = requestedRoleIds
-			.Where(id => !failedRoleIds.Contains(id))
-			.ToList();
-
 		return new BulkRoleActionResult(
-			SucceededCount: succeededRoleIds.Count,
+			SucceededCount: deletableRoleIds.Count,
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
 	}
 
+	private static string? _DeletionError(Role role) {
+		if (role.IsFullAccess) {
+			return "Full-access system roles cannot be deleted";
+		}
 
+		return role.IsDefault ? "Default roles cannot be deleted" : null;
+	}
 
 }

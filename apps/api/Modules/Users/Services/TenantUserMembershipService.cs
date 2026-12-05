@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -31,7 +32,7 @@ public sealed record BulkTenantUserActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkTenantUserActionFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public class UpdateTenantUserDocument {
 	public PatchField<string?> FirstName { get; set; } = PatchField<string?>.Absent();
