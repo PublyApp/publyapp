@@ -3750,7 +3750,7 @@ test('F824: occurrences within an explicit budget stay suppressed', async () => 
 // reports one violation per line with the line as its source, a substring
 // entry also absorbed a different raw colour appended to that line; the
 // pinned line no longer equals the edited one, so the violation surfaces.
-test('r5-MAJOR: an exact-line raw-colour debt entry surfaces a colour appended to its pinned line', async () => {
+void test('r5-MAJOR: an exact-line raw-colour debt entry surfaces a colour appended to its pinned line', async () => {
 	const pinnedLine = "const existing = '#fff';";
 	const root = await makeFixture({
 		'src/styles/r5-exact.test.ts': pinnedLine,
