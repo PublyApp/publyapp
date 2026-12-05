@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 
-using Npgsql;
-
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
@@ -155,7 +153,7 @@ public sealed class CreateStaffUserService : ICreateStaffUserService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (CreateStaffUserService._IsUniqueConstraintViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
 			return new CreateStaffAccountResult.UserAlreadyStaffUser();
 		}
@@ -189,13 +187,4 @@ public sealed class CreateStaffUserService : ICreateStaffUserService {
 		).AnyAsync(cancellationToken);
 	}
 
-	private static bool _IsUniqueConstraintViolation(DbUpdateException ex) {
-		if (ex.InnerException is PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("user_accounts", StringComparison.OrdinalIgnoreCase);
-		}
-
-		return false;
-	}
 }

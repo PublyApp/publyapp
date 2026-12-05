@@ -426,20 +426,17 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
-		var currentUserData = await this._GetTenantUserDetailsForStaffForMutationAsync(
-			userId,
+		return await UserLifecycleStateResolver.ResolveAfterNoRowsAsync<SuspendTenantUserIdentityResult>(
+			async token => (await this._GetTenantUserDetailsForStaffForMutationAsync(
+				userId,
+				token
+			))?.User,
+			expectsSuspended: true,
+			notFound: () => new SuspendTenantUserIdentityResult.NotFound(),
+			alreadyInTargetState: () => new SuspendTenantUserIdentityResult.AlreadySuspended(),
+			unexpectedMessage:
+				"Tenant user still matched global suspend preconditions after a 0-row update.",
 			cancellationToken
-		);
-		if (currentUserData is null) {
-			return new SuspendTenantUserIdentityResult.NotFound();
-		}
-
-		if (currentUserData.User.IsSuspended()) {
-			return new SuspendTenantUserIdentityResult.AlreadySuspended();
-		}
-
-		throw new InvalidOperationException(
-			"Tenant user still matched global suspend preconditions after a 0-row update."
 		);
 	}
 
@@ -448,20 +445,18 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
-		var currentUserData = await this._GetTenantUserDetailsForStaffForMutationAsync(
-			userId,
+		return await UserLifecycleStateResolver
+			.ResolveAfterNoRowsAsync<ReactivateTenantUserIdentityResult>(
+			async token => (await this._GetTenantUserDetailsForStaffForMutationAsync(
+				userId,
+				token
+			))?.User,
+			expectsSuspended: false,
+			notFound: () => new ReactivateTenantUserIdentityResult.NotFound(),
+			alreadyInTargetState: () => new ReactivateTenantUserIdentityResult.NotSuspended(),
+			unexpectedMessage:
+				"Tenant user still matched global reactivate preconditions after a 0-row update.",
 			cancellationToken
-		);
-		if (currentUserData is null) {
-			return new ReactivateTenantUserIdentityResult.NotFound();
-		}
-
-		if (!currentUserData.User.IsSuspended()) {
-			return new ReactivateTenantUserIdentityResult.NotSuspended();
-		}
-
-		throw new InvalidOperationException(
-			"Tenant user still matched global reactivate preconditions after a 0-row update."
 		);
 	}
 }

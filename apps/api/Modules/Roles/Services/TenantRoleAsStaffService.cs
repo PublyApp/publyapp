@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -336,7 +337,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			}
 
 			await transaction.CommitAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsTenantRoleNameUniqueViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "roles")) {
 			// The pre-check keeps the common path friendly, but the unique index is the real
 			// guard against concurrent creates or renames racing each other.
 			await transaction.RollbackAsync(cancellationToken);
@@ -437,7 +438,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsTenantRoleNameUniqueViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "roles")) {
 			this._DbContext.Entry(role).State = EntityState.Detached;
 			return new UpdateTenantRoleResult.RoleNameExists(role.Name);
 		}
@@ -1027,17 +1028,13 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				memberAudit
 			);
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsUserAccountRoleDuplicateViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_account_roles")) {
 			// Defense in depth behind the row lock: the composite primary key is the final
 			// authority on "assigned at most once", so a lost insert race is still idempotent.
 			// PostgreSQL has aborted the transaction, so the caller must roll back — which also
 			// discards this attempt's audit entry. That is correct: the winning writer recorded
 			// the assignment, and no state change of ours became durable.
-			foreach (var entry in this._DbContext.ChangeTracker.Entries()
-				.Where(e => e.State == EntityState.Added)
-				.ToList()) {
-				entry.State = EntityState.Detached;
-			}
+			this._DetachAddedEntries();
 
 			return (
 				new SetTenantRoleUserResult.Success(
@@ -1057,6 +1054,14 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			),
 			true
 		);
+	}
+
+	private void _DetachAddedEntries() {
+		foreach (var entry in this._DbContext.ChangeTracker.Entries()
+			.Where(e => e.State == EntityState.Added)
+			.ToList()) {
+			entry.State = EntityState.Detached;
+		}
 	}
 
 	/// <summary>
@@ -1094,35 +1099,4 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		_ = this._DbContext.AuditLog.Add(auditLog);
 	}
 
-	/// <summary>
-	/// Detects a duplicate user_account_roles row (composite primary key violation).
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// </summary>
-	private static bool _IsUserAccountRoleDuplicateViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals(
-					"user_account_roles",
-					StringComparison.OrdinalIgnoreCase
-				);
-		}
-
-		return false;
-	}
-
-	/// <summary>
-	/// Detects unique constraint violations on the roles table.
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// We only map the active tenant-role name invariant here.
-	/// </summary>
-	private static bool _IsTenantRoleNameUniqueViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("roles", StringComparison.OrdinalIgnoreCase);
-		}
-
-		return false;
-	}
 }

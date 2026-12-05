@@ -8,27 +8,21 @@ namespace PublyApp.Api.Lib.Filters;
 /// Validates that the X-Session-Token header is present in the request.
 /// Sets the session token in AuthContext if present.
 /// </summary>
-public class CheckSessionHeaderFilter : IEndpointFilter {
-	public async ValueTask<object?> InvokeAsync(
-		EndpointFilterInvocationContext context,
-		EndpointFilterDelegate next
-	) {
-		var httpContext = context.HttpContext;
-		var authContext = httpContext.RequestServices.GetRequiredService<IRequestAuthContext>();
-		var env = AppEnvironment.Instance;
+public class CheckSessionHeaderFilter : CheckRequiredHeaderFilter {
+	protected override string HeaderName {
+		get { return AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY; }
+	}
 
-		// Try to get token from AuthContext first, then from header
-		var sessionToken = authContext.SessionToken
-			?? httpContext.Request.Headers[env.SESSION_TOKEN_HEADER_KEY].FirstOrDefault();
+	protected override string? ReadAuthContext(IRequestAuthContext authContext) {
+		return authContext.SessionToken;
+	}
 
-		if (string.IsNullOrEmpty(sessionToken)) {
-			return TypedProblems.Unauthorized("Session token is missing", ResponseKeys.Unauthorized);
-		}
+	protected override void WriteAuthContext(IRequestAuthContext authContext, string value) {
+		authContext.SessionToken = value;
+	}
 
-		// Set token in AuthContext for downstream filters/handlers
-		authContext.SessionToken = sessionToken;
-
-		return await next(context);
+	protected override AppProblemHttpResult MissingValueProblem() {
+		return TypedProblems.Unauthorized("Session token is missing", ResponseKeys.Unauthorized);
 	}
 }
 

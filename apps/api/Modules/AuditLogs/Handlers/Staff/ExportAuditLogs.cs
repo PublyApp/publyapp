@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -273,17 +274,17 @@ public sealed class ExportAuditLogs {
 			.WithCancellation(cancellationToken)
 		) {
 			var line = string.Join(",",
-				ExportAuditLogs._EscapeCsv(item.Id.ToString()),
-				ExportAuditLogs._EscapeCsv(item.UserName),
-				ExportAuditLogs._EscapeCsv(item.UserEmail),
-				ExportAuditLogs._EscapeCsv(item.Action),
-				ExportAuditLogs._EscapeCsv(
+				CsvUtils.EscapeCell(item.Id.ToString()),
+				CsvUtils.EscapeCell(item.UserName),
+				CsvUtils.EscapeCell(item.UserEmail),
+				CsvUtils.EscapeCell(item.Action),
+				CsvUtils.EscapeCell(
 					item.TargetId?.ToString() ?? ""
 				),
-				ExportAuditLogs._EscapeCsv(item.Details ?? ""),
-				ExportAuditLogs._EscapeCsv(item.IpAddress ?? ""),
-				ExportAuditLogs._EscapeCsv(item.UserAgent ?? ""),
-				ExportAuditLogs._EscapeCsv(
+				CsvUtils.EscapeCell(item.Details ?? ""),
+				CsvUtils.EscapeCell(item.IpAddress ?? ""),
+				CsvUtils.EscapeCell(item.UserAgent ?? ""),
+				CsvUtils.EscapeCell(
 					item.CreatedAt.ToString("o")
 				)
 			);
@@ -365,43 +366,5 @@ public sealed class ExportAuditLogs {
 
 		writer.WriteEndArray();
 		await writer.FlushAsync(cancellationToken);
-	}
-
-	private static string _EscapeCsv(string value) {
-		// Neutralize formula injection: prefix with
-		// single quote if the first non-whitespace /
-		// non-control character is a formula trigger.
-		// This prevents bypass via leading \t, \r, \n,
-		// spaces, or other control characters.
-		if (ExportAuditLogs._StartsWithFormulaTrigger(value)) {
-			value = "'" + value;
-		}
-
-		if (value.Contains('"')
-			|| value.Contains(',')
-			|| value.Contains('\n')
-			|| value.Contains('\r')
-		) {
-			return "\""
-				+ value.Replace("\"", "\"\"")
-				+ "\"";
-		}
-		return value;
-	}
-
-	private static bool _StartsWithFormulaTrigger(
-		string value
-	) {
-		foreach (var c in value) {
-			if (c is '=' or '+' or '-' or '@') {
-				return true;
-			}
-			if (!char.IsWhiteSpace(c)
-				&& !char.IsControl(c)
-			) {
-				return false;
-			}
-		}
-		return false;
 	}
 }

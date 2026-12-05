@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -286,7 +287,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 
 			try {
 				await this._DbContext.SaveChangesAsync(cancellationToken);
-			} catch (DbUpdateException ex) when (InvitationAcceptanceService._IsUserAccountUniqueViolation(ex)) {
+			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
 				// Race condition: a concurrent request accepted the same tenant
 				// invitation between our existence check and this insert. The
 				// database-enforced membership invariant (ux_user_accounts_tenant_active)
@@ -395,17 +396,4 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 		}
 	}
 
-	/// <summary>
-	/// Detects unique constraint violations on user_accounts table.
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// Checks table name to avoid masking unrelated unique violations.
-	/// </summary>
-	private static bool _IsUserAccountUniqueViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("user_accounts", StringComparison.OrdinalIgnoreCase);
-		}
-		return false;
-	}
 }

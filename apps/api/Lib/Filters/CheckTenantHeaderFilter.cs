@@ -8,27 +8,21 @@ namespace PublyApp.Api.Lib.Filters;
 /// Validates that the tenant ID header (configured in AppEnvironment.TENANT_ID_HEADER_KEY) is present in the request.
 /// Sets the tenant ID in TenantContext if present.
 /// </summary>
-public class CheckTenantHeaderFilter : IEndpointFilter {
-	public async ValueTask<object?> InvokeAsync(
-		EndpointFilterInvocationContext context,
-		EndpointFilterDelegate next
-	) {
-		var httpContext = context.HttpContext;
-		var authContext = httpContext.RequestServices.GetRequiredService<IRequestAuthContext>();
-		var env = AppEnvironment.Instance;
+public class CheckTenantHeaderFilter : CheckRequiredHeaderFilter {
+	protected override string HeaderName {
+		get { return AppEnvironment.Instance.TENANT_ID_HEADER_KEY; }
+	}
 
-		// Try to get tenant ID from AuthContext first, then from header
-		var tenantId = authContext.TenantId
-			?? httpContext.Request.Headers[env.TENANT_ID_HEADER_KEY].FirstOrDefault();
+	protected override string? ReadAuthContext(IRequestAuthContext authContext) {
+		return authContext.TenantId;
+	}
 
-		if (string.IsNullOrEmpty(tenantId)) {
-			return TypedProblems.BadRequest("Tenant ID is missing", ResponseKeys.TenantIdRequired);
-		}
+	protected override void WriteAuthContext(IRequestAuthContext authContext, string value) {
+		authContext.TenantId = value;
+	}
 
-		// Set tenant ID in AuthContext for downstream filters/handlers
-		authContext.TenantId = tenantId;
-
-		return await next(context);
+	protected override AppProblemHttpResult MissingValueProblem() {
+		return TypedProblems.BadRequest("Tenant ID is missing", ResponseKeys.TenantIdRequired);
 	}
 }
 

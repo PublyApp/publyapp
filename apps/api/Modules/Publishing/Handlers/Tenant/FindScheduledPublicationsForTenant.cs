@@ -43,18 +43,7 @@ public class FindScheduledPublicationsQuery {
 	}
 
 	public int? GetLimit() {
-		if (this.Limit is null) {
-			return null;
-		}
-
-		if (!int.TryParse(this.Limit, out var limit)) {
-			throw new ArgumentException(
-				"Limit must be a valid number",
-				nameof(this.Limit)
-			);
-		}
-
-		return limit;
+		return PaginatedQuery.ParseLimit(this.Limit);
 	}
 }
 

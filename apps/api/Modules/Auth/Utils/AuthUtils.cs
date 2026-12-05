@@ -7,48 +7,36 @@ namespace PublyApp.Api.Modules.Auth.Utils;
 
 public static class AuthUtils {
 	public static string CreateVerificationUrl(string token, string email) {
-		var builder = new UriBuilder(AppEnvironment.Instance.FRONT_URL) {
-			Path = "/verify-email" // Path of the front-end app (using react router)
-		};
-
-		var queryParams = new Dictionary<string, string?> {
-			["token"] = token,
-			// Note: Don't lowercase - base64 is case-sensitive
-			["id"] = CryptoUtils.EncryptString(email)
-		};
-
-		var url = QueryHelpers.AddQueryString(builder.Uri.ToString(), queryParams);
-
-		return url;
+		// Path of the front-end app (using react router)
+		return AuthUtils._CreateFrontUrl("/verify-email", token, email);
 	}
 
 	public static string CreateResetPasswordUrl(string token, string email) {
-		var builder = new UriBuilder(AppEnvironment.Instance.FRONT_URL) {
-			Path = "/reset-password" // Path of the front-end app (using react router)
-		};
-
-		var queryParams = new Dictionary<string, string?> {
-			["token"] = token,
-			// Note: Don't lowercase - base64 is case-sensitive
-			["id"] = CryptoUtils.EncryptString(email)
-		};
-
-		var url = QueryHelpers.AddQueryString(builder.Uri.ToString(), queryParams);
-
-		return url;
+		// Path of the front-end app (using react router)
+		return AuthUtils._CreateFrontUrl("/reset-password", token, email);
 	}
 
 	public static string GetFrontendLoginPageUrl() {
+		// Path of the front-end app (using react router)
+		return AuthUtils._CreateFrontUrl("/login");
+	}
+
+	public static string CreateAcceptInvitationUrl(string token, string email) {
+		// Path of the front-end app (using react router)
+		return AuthUtils._CreateFrontUrl("/accept-invitation", token, email);
+	}
+
+	private static string _CreateFrontUrl(string path) {
 		var builder = new UriBuilder(AppEnvironment.Instance.FRONT_URL) {
-			Path = "/login" // Path of the front-end app (using react router)
+			Path = path
 		};
 
 		return builder.Uri.ToString();
 	}
 
-	public static string CreateAcceptInvitationUrl(string token, string email) {
+	private static string _CreateFrontUrl(string path, string token, string email) {
 		var builder = new UriBuilder(AppEnvironment.Instance.FRONT_URL) {
-			Path = "/accept-invitation" // Path of the front-end app (using react router)
+			Path = path
 		};
 
 		var queryParams = new Dictionary<string, string?> {
@@ -57,8 +45,6 @@ public static class AuthUtils {
 			["id"] = CryptoUtils.EncryptString(email)
 		};
 
-		var url = QueryHelpers.AddQueryString(builder.Uri.ToString(), queryParams);
-
-		return url;
+		return QueryHelpers.AddQueryString(builder.Uri.ToString(), queryParams);
 	}
 }

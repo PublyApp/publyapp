@@ -1,11 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-using Npgsql;
-
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -94,30 +93,15 @@ public sealed class AttachPostImageForTenant {
 			);
 		}
 
-		if (segmentId is { } owningSegmentId) {
-			var segment = await segmentService.FindOwnedSegmentAsync(
-				new FindOwnedSegmentArgs(tenantId, postIdGuid, owningSegmentId), cancellationToken
-			);
-			if (segment is null) {
-				return TypedProblems.NotFound(
-					"Segment not found",
-					ResponseKeys.PostSegmentNotFound
-				);
-			}
-
-			// A published segment is read-only: its remote record already exists.
-			var published = await segmentService.GetPublishedSegmentCountAsync(
-				postIdGuid, cancellationToken
-			);
-			if (segment.Position + 1 <= published) {
-				return TypedProblems.ValidationProblem(
-					"Segments that are already published cannot be changed",
-					ResponseKeys.PostSegmentsLocked,
-					new Dictionary<string, string[]> {
-						["segment"] = ["Published segments are read-only."],
-					}
-				);
-			}
+		var segmentProblem = await AttachPostImageForTenant._ValidateSegmentAsync(
+			segmentService,
+			tenantId,
+			postIdGuid,
+			segmentId,
+			cancellationToken
+		);
+		if (segmentProblem is not null) {
+			return segmentProblem;
 		}
 
 		if (file is null || file.Length == 0) {
@@ -344,7 +328,10 @@ public sealed class AttachPostImageForTenant {
 				attachedId = attached.GetRequiredId();
 				attachedPosition = attached.Position;
 			}
-		} catch (DbUpdateException ex) when (AttachPostImageForTenant._IsPostImageUniqueViolation(ex)) {
+		} catch (DbUpdateException ex) when (
+			PostgresErrors.IsUniqueViolation(ex, "post_media_assets")
+			|| PostgresErrors.IsUniqueViolation(ex, "post_segment_media_assets")
+		) {
 			// Loser of the concurrent-append race: another attach just took this
 			// position. Release the reference we acquired so its blob is not left
 			// stuck at reference_count = 1 (#1616), and tell the client to retry.
@@ -389,6 +376,38 @@ public sealed class AttachPostImageForTenant {
 				AltText = null,
 			}
 		);
+	}
+
+	private static async Task<IResult?> _ValidateSegmentAsync(
+		IPostSegmentMediaAssetService segmentService, Guid tenantId, Guid postId,
+		Guid? segmentId, CancellationToken cancellationToken
+	) {
+		if (segmentId is not { } owningSegmentId) {
+			return null;
+		}
+
+		var segment = await segmentService.FindOwnedSegmentAsync(
+			new FindOwnedSegmentArgs(tenantId, postId, owningSegmentId), cancellationToken
+		);
+		if (segment is null) {
+			return TypedProblems.NotFound("Segment not found", ResponseKeys.PostSegmentNotFound);
+		}
+
+		// A published segment is read-only: its remote record already exists.
+		var published = await segmentService.GetPublishedSegmentCountAsync(
+			postId, cancellationToken
+		);
+		if (segment.Position + 1 <= published) {
+			return TypedProblems.ValidationProblem(
+				"Segments that are already published cannot be changed",
+				ResponseKeys.PostSegmentsLocked,
+				new Dictionary<string, string[]> {
+					["segment"] = ["Published segments are read-only."],
+				}
+			);
+		}
+
+		return null;
 	}
 
 	private static AppValidationProblemHttpResult _LimitReached(int max, bool forSegment = false) {
@@ -518,22 +537,6 @@ public sealed class AttachPostImageForTenant {
 		);
 	}
 
-	/// <summary>
-	/// True when the failure is a unique-constraint violation on the
-	/// post_media_assets (post, position) index. Concurrent attaches to the same
-	/// post claim the same next position and the loser(s) hit this — they must
-	/// release the blob reference they already acquired instead of leaking it
-	/// (#1616).
-	/// </summary>
-	private static bool _IsPostImageUniqueViolation(DbUpdateException ex) {
-		if (ex.InnerException is not PostgresException pgEx) {
-			return false;
-		}
-		return pgEx.SqlState == PostgresErrorCodes.UniqueViolation
-			&& pgEx.TableName is not null
-			&& (pgEx.TableName.Equals("post_media_assets", StringComparison.OrdinalIgnoreCase)
-				|| pgEx.TableName.Equals("post_segment_media_assets", StringComparison.OrdinalIgnoreCase));
-	}
 }
 
 public record PostImageAttached {
