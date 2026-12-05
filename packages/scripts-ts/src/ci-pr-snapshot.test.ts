@@ -528,6 +528,29 @@ test('accepts the potential merge commit GitHub computed at the first read', asy
 	assert.deepEqual(sleeps, []);
 });
 
+test('keeps the merge commit wait short and fixed at six reads five seconds apart', () => {
+	assert.equal(LIVE_MERGE_COMPUTATION_ATTEMPTS, 6);
+	assert.equal(LIVE_MERGE_COMPUTATION_DELAY_MS, 5000);
+});
+
+test('propagates a reader error at once without retrying or waiting', async () => {
+	const failure = new Error('gh: HTTP 401: Bad credentials');
+	const sleeps: number[] = [];
+	await assert.rejects(
+		readLiveMergeStateWhenComputed({
+			read: () => {
+				throw failure;
+			},
+			sleep: async (milliseconds) => {
+				sleeps.push(milliseconds);
+			},
+			log: () => {},
+		}),
+		(error: Error) => error === failure,
+	);
+	assert.deepEqual(sleeps, []);
+});
+
 test('waits the fixed delay and logs each wait until GitHub computes the merge commit', async () => {
 	let reads = 0;
 	const sleeps: number[] = [];
