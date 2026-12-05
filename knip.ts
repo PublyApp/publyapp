@@ -199,7 +199,7 @@ const config: KnipConfig = {
 				// into queryParameters, and useTenantActivityQuery wraps
 				// tenantActivityQueryOptions (see the internal .queryKey/.fetcher
 				// calls). knip reports these as unused exports because it does not
-				// trace the chain across the buildStaffQueryOptions()/useQuery() generic
+				// trace the chain across the buildScopedQueryOptions()/useQuery() generic
 				// boundary, so this is a self-consumption false positive, not a
 				// delete-when-cleanup tolerance. Scoped to the exact file + the exports
 				// issue type so any newly-added export gap in this file still fails
