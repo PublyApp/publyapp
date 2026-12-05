@@ -104,6 +104,12 @@ const parseAuditLogPeriod = (value: unknown): AuditLogPeriod | undefined => {
 	return undefined;
 };
 
+/** The period preset a filter value maps to; `custom` keeps its own dates. */
+export const toAuditLogPeriodPreset = (
+	value: string | undefined,
+): AuditLogPeriod | undefined =>
+	AUDIT_LOG_PERIODS.find((period) => period === value);
+
 const isDateQueryValue = (value: string): boolean => {
 	if (!DATE_QUERY_PATTERN.test(value)) {
 		return false;

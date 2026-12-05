@@ -287,7 +287,7 @@ const StaffRoleUsersPage = () => {
 										if (selection.selectedCount > 0) {
 											return;
 										}
-										onSearchChange({ ...search, q: next, cursor: undefined });
+										onSearchChange({ q: next, cursor: undefined });
 										setPageIndex(0);
 									}}
 									onSortingChange={(next) =>

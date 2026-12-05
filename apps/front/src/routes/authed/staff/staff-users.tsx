@@ -9,7 +9,10 @@ import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { fromSortingState } from '~/components/table/sort-descriptor';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -193,9 +196,7 @@ const StaffUsersPage = () => {
 			columns={staffUserColumns(t, i18n.language)}
 			defaultColumns={[...DEFAULT_STAFF_USER_COLUMNS]}
 			lockedColumn="name"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
 				controller.onSortChange(fromSortingState(next))
 			}
@@ -204,7 +205,7 @@ const StaffUsersPage = () => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildStaffUserFilters(t)}
 			filtersValue={filtersValue}
