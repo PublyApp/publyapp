@@ -1065,7 +1065,7 @@ jobs:
           if-no-files-found: error
 
   api:
-    name: API contract and suite (${{ matrix.shard }}/4)
+    name: API test suite (${{ matrix.shard }}/4)
     needs: classify
     if: always()
     runs-on: ubuntu-latest
@@ -1074,6 +1074,77 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up .NET
+        id: setup_dotnet
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '11.0.100'
+      - name: Setup Node
+        id: setup_node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Setup just
+        id: setup_just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - name: Materialize .env.development
+        id: materialize_env
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: |
+          cp .env.example .env.development
+          sed -i 's/^APP_ROLE=.*/APP_ROLE="api"/' .env.development
+      - name: Run full API test suite
+        id: suite
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: just test-api-shard ${{ matrix.shard }} 4
+      - name: Upload API test results
+        id: test-results
+        if: always() && (steps.suite.outcome == 'failure' || steps.suite.outcome == 'cancelled')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-test-results-${{ github.run_id }}-${{ matrix.shard }}
+          path: |
+            apps/api/Tests/TestResults/
+            apps/api/.artifacts/logs/
+          if-no-files-found: ignore
+          retention-days: 5
+      - name: CI lane not applicable
+        id: sentinel
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'false'
+        run: echo 'API lane is not applicable'
+      - name: Collect ci-lane-result
+        if: always()
+        env:
+          CI_JOB_KEY: api/${{ matrix.shard }}
+          CI_WORKFLOW_PATH: .github/workflows/ci.yml
+          CI_WORKFLOW_REF: ${{ github.workflow_ref }}
+          CI_WORKFLOW_EVENT: ${{ github.event_name }}
+          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.setup_node","api.setup_just","api.materialize_env","api.suite","api.test_results","api.not-applicable"]}'
+          CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
+          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"},"api.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+        run: node packages/scripts-ts/src/ci-lane-result.ts
+      - name: Upload ci-lane-result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-${{ matrix.shard }}
+          path: ci-results/api-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  api-contract:
+    name: API contract
+    needs: classify
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -1140,44 +1211,28 @@ jobs:
         id: shard_partition
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
         continue-on-error: true
-        run: node packages/scripts-ts/src/ci-shard-partition.ts ${{ matrix.shard }}
-      - name: Run full API test suite
-        id: suite
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
-        continue-on-error: true
-        run: just test-api-shard ${{ matrix.shard }} 4
-      - name: Upload API test results
-        id: test-results
-        if: always() && (steps.suite.outcome == 'failure' || steps.suite.outcome == 'cancelled')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: api-test-results-${{ github.run_id }}-${{ matrix.shard }}
-          path: |
-            apps/api/Tests/TestResults/
-            apps/api/.artifacts/logs/
-          if-no-files-found: ignore
-          retention-days: 5
+        run: just ci-api-shard-partition
       - name: CI lane not applicable
         id: sentinel
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'false'
-        run: echo 'API lane is not applicable'
+        run: echo 'API contract lane is not applicable'
       - name: Collect ci-lane-result
         if: always()
         env:
-          CI_JOB_KEY: api/${{ matrix.shard }}
+          CI_JOB_KEY: api-contract
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.install_pnpm","api.setup_node","api.setup_just","api.install_workspace","api.materialize_env","api.restore_tools","api.build_api","api.openapi_drift","api.generate_client","api.client_drift","api.shard_partition","api.suite","api.test_results","api.not-applicable"]}'
+          CI_LANE_SPECS: '{"api":["api-contract.checkout","api-contract.setup_dotnet","api-contract.install_pnpm","api-contract.setup_node","api-contract.setup_just","api-contract.install_workspace","api-contract.materialize_env","api-contract.restore_tools","api-contract.build_api","api-contract.openapi_drift","api-contract.generate_client","api-contract.client_drift","api-contract.shard_partition","api-contract.not-applicable"]}'
           CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
-          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"},"api.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"api-contract.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api-contract.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api-contract.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api-contract.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api-contract.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api-contract.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api-contract.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api-contract.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api-contract.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api-contract.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api-contract.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api-contract.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api-contract.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"},"api-contract.not-applicable":{"outcome":"${{ steps.sentinel.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-${{ matrix.shard }}
-          path: ci-results/api-${{ matrix.shard }}.json
+          name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract
+          path: ci-results/api-contract.json
           if-no-files-found: error
 
   front-vitest:
@@ -1831,6 +1886,7 @@ jobs:
         audit-development,
         audit-production,
         api,
+        api-contract,
         front-vitest,
         e2e-build,
         e2e-smoke,
@@ -1911,7 +1967,7 @@ jobs:
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_ARTIFACT_DIRECTORY: ci-results
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}","front":"${{ needs.classify.outputs.front }}","api":"${{ needs.classify.outputs.api }}","e2e":"${{ needs.classify.outputs.e2e }}","docs":"${{ needs.classify.outputs.docs }}","react":"${{ needs.classify.outputs.react }}"}'
-          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
+          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
         run: node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'

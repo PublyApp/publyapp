@@ -1374,6 +1374,46 @@
 			"step_id": "ci.yml::front-build::Test front (non-vitest report-all)",
 			"reason": "The non-Vitest report-all step moves unchanged into the new parallel front-guards job (#ci-front-split): same command, working directory, guard timeout, and per-step continue-on-error, so the same 32 checks still run exactly once per PR and merge-queue run. Only the job boundary and its ci-lane-result artifact changed; the replacement step is reconciled as a new manifest entry in the same commit.",
 			"removed_at": "2026-11-24"
+		},
+		{
+			"step_id": "ci.yml::api::Set up pnpm",
+			"reason": "The API test shards no longer set up pnpm: their remaining tools are node (already on the runner), just and the .NET SDK, and the shard script imports node built-ins only. No verification is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Install workspace dependencies",
+			"reason": "The API test shards no longer install workspace dependencies: the shard runner executes node built-in modules and dotnet test, so node_modules is not read. No verification is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Restore .NET tools",
+			"reason": "Moved to the single api-contract job: only the OpenAPI and client drift checks invoke the Kiota tool, so restoring it once there covers the same checks.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Build API and OpenAPI document",
+			"reason": "Moved to the single api-contract job: one Debug build emits the OpenAPI document the drift checks read, instead of four identical builds, one per test shard.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Check OpenAPI drift",
+			"reason": "Moved to the single api-contract job: the same git diff assertion still runs once and reports through the required ci-final-gate.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Regenerate TypeScript client",
+			"reason": "Moved to the single api-contract job: Kiota regenerates the client once instead of four times, and the generated-client drift check still gates the merge.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Check generated client drift",
+			"reason": "Moved to the single api-contract job: the same check-tree-clean assertion on packages/client-ts still runs once and gates the merge.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Verify API shard partition",
+			"reason": "Moved to the single api-contract job: the same partition proof runs once against the full suite and still gates the merge, while the test shards only execute their assigned tests.",
+			"removed_at": "2026-12-05"
 		}
 	]
 }

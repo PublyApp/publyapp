@@ -6,9 +6,9 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. It creates the stable 28 visible checks:
+merge groups, and pushes to `develop`. It creates the stable 29 visible checks:
 one classifier (`CI classifier`), seven parallel verification jobs, two audit jobs,
-four API suite shards, four front Vitest shards, one e2e image build, one E2E
+four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
 smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
 `develop`). The classifier emits the six lane decisions once; irrelevant lanes run
@@ -209,8 +209,19 @@ changes, per the aggregate-gate contract).
 ### API suite sharding (#1947)
 
 The `api` job is a 4-way matrix (`api/1`..`api/4`, same shape as `front-vitest`). Each
-shard rebuilds and runs the drift steps, then `just test-api-shard <shard> 4` (the way to reproduce one CI shard locally; Unix only):
+shard builds only the `Test` configuration and runs `just test-api-shard <shard> 4` (the way
+to reproduce one CI shard locally; Unix only). A separate `api-contract` job owns the Debug
+build, the `openapi.json` / `client-ts` drift checks, and the shard-partition proof once for
+the whole run, instead of repeating them in all four shards:
 
+- `just build-api-full` emits the OpenAPI document in `Debug`; `git diff --exit-code --
+  apps/api/openapi.json`, `just generate-client` and `check-tree-clean.ts packages/client-ts`
+  run once in `api-contract`. Its `ci-lane-result` artifact and `needs.api-contract.result`
+  are required by `ci-final-gate` exactly like a shard, so a failed or missing contract run
+  fails the gate closed.
+- The shards therefore never compile `Debug` and never install pnpm or workspace
+  dependencies: their remaining tools are node (already on the runner), `just` and the .NET
+  SDK, which is all `test-api-shard.ts` reads.
 - `packages/scripts-ts/src/shard-api-tests.ts <shard> <total>` discovers the real suite
   once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** by
   `sha256(fully-qualified class name) % total`, and prints the shard's `tests=<count>`
@@ -218,17 +229,18 @@ shard rebuilds and runs the drift steps, then `just test-api-shard <shard> 4` (t
   so `Ns.FooSpec` never also selects `Ns.FooSpecExtra`.
 - The recipe runs that filter and **fails unless the executed total equals the assigned
   count**. There is no second discovery.
-- `ci-final-gate` requires all four `ci-lane-result` artifacts (`api/1`..`api/4`) plus
-  `needs.api.result == success`; a failed, cancelled, skipped or missing shard fails the
-  gate.
+- `ci-final-gate` requires all four shard artifacts (`api/1`..`api/4`) plus the
+  `api-contract` artifact, with `needs.api.result` and `needs.api-contract.result` both
+  `success`; a failed, cancelled, skipped or missing input fails the gate.
 - `packages/scripts-ts/src/shard-api-tests.test.ts` runs against the real suite and
   proves every class is in exactly one shard and the union is the whole suite. It
-  builds the `Test` configuration if stale; it runs as `just ci-api-shard-partition`,
-  which the `Verify API shard partition` step runs in shard 1 only (every shard keeps
-  the step so the lane contract stays uniform) and `just ci` runs locally. Each shard
-  discovers the suite once for its own plan; the proof adds one discovery in shard 1.
-  Identical theory display names are listed once per row and all execute, so the
-  planner counts every listed line.
+  builds the `Test` configuration if stale; it runs once as
+  `just ci-api-shard-partition` from the `api-contract` job's
+  `Verify API shard partition` step, and `just ci` runs it locally. Running it once
+  (rather than in shard 1 of the test matrix) keeps every API test shard on the same
+  minimal step set, and the contract job is a required gate input so a failed proof
+  still blocks the merge. Identical theory display names are listed once per row and
+  all execute, so the planner counts every listed line.
 - `OpenApiContractSpec` is an ordinary suite class: it runs once, in the shard that owns
   it. The former dedicated contract step was removed because every shard job must run
   the same steps (it would have run four extra times); `just ci-spec-drift` still runs
