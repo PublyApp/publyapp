@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
 	createMemoryHistory,
@@ -16,7 +17,6 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-/** @vitest-environment jsdom */
 /**
  * #1387 real-router suite for the staff invitations selection toolbar — the
  * page currently offers only Export in row-selection mode even though the API

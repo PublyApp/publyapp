@@ -15,13 +15,12 @@ vi.mock('@tanstack/react-router', () => ({
 	redirect: mocks.redirect,
 }));
 
+import { widenOptions } from '~/__tests__/support/preload-harness';
+
 import { Route } from './$roleId-edit';
 
 describe('staff tenant roles/$roleId/edit legacy route', () => {
 	test('redirects to the role detail page with the edit-drawer flag', () => {
-		const widenOptions = <T,>(value: unknown): T => {
-			return value as T;
-		};
 		const { beforeLoad } = widenOptions<{
 			beforeLoad: (context: {
 				params: { tenantId: string; roleId: string };

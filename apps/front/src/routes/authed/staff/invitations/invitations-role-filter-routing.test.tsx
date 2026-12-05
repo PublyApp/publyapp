@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
 	createMemoryHistory,
@@ -16,7 +17,6 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-/** @vitest-environment jsdom */
 /**
  * The role filter of the real invitations route: changing it from page 2 must
  * not send the page-2 cursor, and a legacy `?role=<name>` link is resolved to

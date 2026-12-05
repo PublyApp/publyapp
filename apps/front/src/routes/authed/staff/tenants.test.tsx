@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
@@ -292,15 +293,11 @@ const panelCounts = {
 	locales: [{ locale: 'fr', count: 2 }],
 };
 
-const queryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: { data: rows, nextCursor: null, totalCount: 2, counts, panelCounts },
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+const queryResult = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: { data: rows, nextCursor: null, totalCount: 2, counts, panelCounts },
+		...overrides,
+	});
 
 const RouteComponent = routeComponent(Route);
 

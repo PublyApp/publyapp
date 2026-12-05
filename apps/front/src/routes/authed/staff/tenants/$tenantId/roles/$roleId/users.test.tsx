@@ -184,6 +184,7 @@ import {
 	renderRouteComponent,
 	routeComponent,
 } from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import {
 	makeRoleMemberColumns,
@@ -251,14 +252,11 @@ const MEMBER_ROWS = [
 	},
 ];
 
-const buildMembersQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn(),
-	...overrides,
-});
+const buildMembersQueryResult = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
+		...overrides,
+	});
 
 beforeEach(() => {
 	vi.clearAllMocks();

@@ -205,26 +205,25 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayMutationFeedback: mocks.displayMutationFeedback,
 }));
 
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { buildStaffRoleOptions } from '../_staff-role-options';
 import { Route } from './new';
 
 const ADMIN_ROLE_ID = '11111111-1111-1111-8111-111111111111';
 
-const buildRolesQuery = (overrides: Record<string, unknown> = {}) => ({
-	data: {
-		data: [
-			{
-				id: ADMIN_ROLE_ID,
-				name: 'Admin',
-			},
-		],
-	},
-	isPending: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	...overrides,
-});
+const buildRolesQuery = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: {
+			data: [
+				{
+					id: ADMIN_ROLE_ID,
+					name: 'Admin',
+				},
+			],
+		},
+		...overrides,
+	});
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 

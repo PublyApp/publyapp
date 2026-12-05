@@ -1,3 +1,4 @@
+/** @vitest-environment node */
 import { QueryClient } from '@tanstack/react-query';
 import {
 	createMemoryHistory,
@@ -8,7 +9,6 @@ import {
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-/** @vitest-environment node */
 import { widenOptions } from '~/__tests__/support/preload-harness';
 
 vi.unmock('react-i18next');
