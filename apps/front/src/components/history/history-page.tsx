@@ -13,6 +13,7 @@ import { ListFilterPanel, type ListPanelGroup } from '../list/filter-panel';
 import { ListPageHeader } from '../list/list-page-header';
 import { ListToolbar } from '../list/list-toolbar';
 import type { ListFilter, ListFiltersValue } from '../list/list-types';
+import { toggleFilterValue } from '../list/list-types';
 import { SearchField } from '../list/search-field';
 import { HistoryBody } from './history-body';
 import type { HistoryEvent, HistoryFilter } from './history-types';
@@ -144,13 +145,7 @@ export const HistoryPage = ({
 		onFiltersChange?.({ ...filtersValue, [key]: next });
 	};
 	const toggle = (key: string, value: string) => {
-		const current = filtersValue[key] ?? [];
-		setValue(
-			key,
-			current.includes(value)
-				? current.filter((entry) => entry !== value)
-				: [...current, value],
-		);
+		setValue(key, toggleFilterValue(filtersValue[key] ?? [], value));
 	};
 	const clear = (key: string) => setValue(key, []);
 	const clearAll = () => {

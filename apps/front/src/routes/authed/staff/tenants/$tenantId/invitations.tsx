@@ -1,4 +1,4 @@
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -152,14 +152,25 @@ const StaffTenantInvitationsPage = () => {
 	// Plain functions + unwrapped columns: the React Compiler caches each per
 	// value, and the manual useCallback/useMemo chain triggered preserve-memo
 	// diagnostics that skipped optimizing this component.
-	const handleRevoke = async (row: StaffTenantInvitationRow): Promise<void> => {
-		await revokeTenantInvitation({
-			tenantId,
-			invitationId: row.id,
-			mutation: revokeInvitation,
-			queryClient,
-			onSessionExpired: () => setShouldRedirectToLogout(true),
-		}).finally(() => setPendingRevokeRowId(null));
+	const handleRevoke = async (row: StaffTenantInvitationRow) => {
+		try {
+			await revokeInvitation.mutateAsync({
+				tenantId,
+				invitationId: row.id,
+			});
+			await invalidateAllStaffTenantScopes(queryClient);
+		} catch (error) {
+			// Reset pending state on every exit path — no try/finally,
+			// which the React Compiler cannot lower yet.
+			if (shouldLogoutForFailure(error)) {
+				setShouldRedirectToLogout(true);
+				setPendingRevokeRowId(null);
+				return;
+			}
+			setPendingRevokeRowId(null);
+			return;
+		}
+		setPendingRevokeRowId(null);
 	};
 
 	const promptRevoke = (row: StaffTenantInvitationRow) => {
@@ -290,30 +301,6 @@ const StaffTenantInvitationsPage = () => {
 			}}
 		</QueryDisplay>
 	);
-};
-
-/** A revoke clears the pending row whatever the outcome; a 401 logs out. */
-const revokeTenantInvitation = async ({
-	tenantId,
-	invitationId,
-	mutation,
-	queryClient,
-	onSessionExpired,
-}: {
-	tenantId: string;
-	invitationId: string;
-	mutation: ReturnType<typeof useRevokeStaffTenantInvitationMutation>;
-	queryClient: QueryClient;
-	onSessionExpired: () => void;
-}): Promise<void> => {
-	try {
-		await mutation.mutateAsync({ tenantId, invitationId });
-		await invalidateAllStaffTenantScopes(queryClient);
-	} catch (error) {
-		if (shouldLogoutForFailure(error)) {
-			onSessionExpired();
-		}
-	}
 };
 
 export const Route = createFileRoute(

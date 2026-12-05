@@ -31,7 +31,7 @@ import {
 	useStaffJobQueueQuery,
 	type StaffJobQueueRow,
 } from '~/lib/query/staff-jobs';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { formatDateTime } from '~/utils/format-time';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -109,12 +109,11 @@ const StaffJobsQueuePage = () => {
 		Route.useSearch() as StaffJobsListSearchParamInput,
 	);
 	const navigate = Route.useNavigate();
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffJobsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,

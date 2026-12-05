@@ -340,20 +340,16 @@ const StaffAuditLogsPage = () => {
 
 	const applyFilters = (next: ListFiltersValue): void => {
 		const nextPeriod = (next.period ?? []).at(-1);
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				category: serializeAuditLogCategories(
-					(next.category ?? []) as HistoryCategory[],
-				),
-				period: toAuditLogPeriodPreset(nextPeriod),
-				sensitivity: (next.sensitivity ?? []).includes('sensitive')
-					? 'sensitive'
-					: undefined,
-				...customAuditLogDateRange(search, nextPeriod === 'custom'),
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			category: serializeAuditLogCategories(
+				(next.category ?? []) as HistoryCategory[],
+			),
+			period: toAuditLogPeriodPreset(nextPeriod),
+			sensitivity: (next.sensitivity ?? []).includes('sensitive')
+				? 'sensitive'
+				: undefined,
+			...customAuditLogDateRange(search, nextPeriod === 'custom'),
+			cursor: undefined,
 		});
 	};
 
@@ -363,15 +359,7 @@ const StaffAuditLogsPage = () => {
 		key: 'startDate' | 'endDate',
 		value: string | undefined,
 	): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				period: undefined,
-				[key]: value,
-				cursor: undefined,
-			}),
-			replace: true,
-		});
+		onSearchChange({ period: undefined, [key]: value, cursor: undefined });
 	};
 
 	const onSessionExpired = useCallback(() => setShouldLogout(true), []);

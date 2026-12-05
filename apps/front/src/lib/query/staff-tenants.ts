@@ -14,7 +14,10 @@ import {
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
-import type { SortOrder } from '~/lib/url-state/table-search-params';
+import {
+	isPositiveSafeInteger,
+	type SortOrder,
+} from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
@@ -195,9 +198,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 
 	return value;
 };
-
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateAllStaffTenantScopes`. */

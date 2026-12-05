@@ -3,7 +3,10 @@ import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
-import { useTableController } from '~/components/table/use-table-controller';
+import {
+	useFreezeSearchOnSelection,
+	useTableController,
+} from '~/components/table/use-table-controller';
 import {
 	toStaffTenantRoleRows,
 	useDeleteStaffTenantRoleMutation,
@@ -223,6 +226,7 @@ export const useStaffTenantRolesList = ({
 		useState<StaffTenantRoleRow | null>(null);
 	useEffect(() => {
 		if (editingRole) {
+			// oxlint-disable-next-line react/set-state-in-effect -- pre-existing: keeps the last edited role mounted through the close animation
 			setLastEditedRole(editingRole);
 		}
 	}, [editingRole]);
@@ -287,11 +291,7 @@ export const useStaffTenantRolesList = ({
 	// invitations/index.tsx, staff-users.tsx, staff/roles.tsx); the type
 	// filter trigger below is disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// `onEditRequest` is a plain function handed straight to
 	// `makeTenantRoleColumns` — no manual memoisation anywhere. The React

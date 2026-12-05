@@ -7,6 +7,7 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
+import { fromSortingState } from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -87,12 +88,23 @@ const StaffTenantsPage = () => {
 		Route.useSearch() as TenantListSearchParamInput,
 	);
 
+	const navigateListSearch = (navigateOptions: {
+		search: TenantListWireParams;
+		replace: boolean;
+	}) => void navigate(navigateOptions);
+
 	const onSearchChange = useTableSearchNavigate(
-		(navigateOptions: { search: TenantListWireParams; replace: boolean }) =>
-			void navigate(navigateOptions),
+		navigateListSearch,
 		search,
 		(next) =>
 			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
+	);
+	// A filter commit already holds typed arrays; re-parsing them would drop
+	// them (`parseChoiceFilter` only reads a CSV string).
+	const onFiltersChange = useTableSearchNavigate(
+		navigateListSearch,
+		search,
+		serializeTenantListSearchParams,
 	);
 
 	const controller = useTableController({
@@ -145,18 +157,13 @@ const StaffTenantsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeTenantListSearchParams({
-				...search,
-				status: (next.status ?? []) as TenantListSearchParams['status'],
-				occupancy: (next.occupancy ??
-					[]) as TenantListSearchParams['occupancy'],
-				locale: (next.locale ?? []) as TenantListSearchParams['locale'],
-				invitations: (next.invitations ??
-					[]) as TenantListSearchParams['invitations'],
-				cursor: undefined,
-			}),
-			replace: true,
+		onFiltersChange({
+			status: (next.status ?? []) as TenantListSearchParams['status'],
+			occupancy: (next.occupancy ?? []) as TenantListSearchParams['occupancy'],
+			locale: (next.locale ?? []) as TenantListSearchParams['locale'],
+			invitations: (next.invitations ??
+				[]) as TenantListSearchParams['invitations'],
+			cursor: undefined,
 		});
 	};
 
@@ -185,11 +192,7 @@ const StaffTenantsPage = () => {
 					: []
 			}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) => {
