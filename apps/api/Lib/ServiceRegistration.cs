@@ -89,7 +89,9 @@ public static class ServiceRegistration {
 			// .NET 11 defaults to OpenAPI 3.2. Pin 3.1 (#2325): the Kiota client is generated
 			// from the 3.1 document, and 3.2 output would change it for no API reason.
 			options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-			// Fix for .NET 10 OpenAPI generation producing ["integer", "string"] union types
+			// The OpenAPI generator still emits ["integer", "string"] union types for
+			// numeric properties (present since .NET 10, still present in .NET 11,
+			// checked 2026-12-05). Kiota turns those into UntypedNode.
 			options.AddSchemaTransformer((schema, context, cancellationToken) => {
 				if (schema.Type.HasValue) {
 					var schemaType = schema.Type.Value;

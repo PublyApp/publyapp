@@ -616,13 +616,12 @@ Interactive API docs at `/scalar/v1`. Source of truth for the API contract; driv
 
 ## OpenAPI & Kiota Client Generation Safeguards
 
-For the complete Kiota safeguards guide (JsonElement nullability, generic types bug, schema transformer,
+For the complete Kiota safeguards guide (JsonElement nullability, schema transformer,
 client regeneration workflow, and TypeScript patterns), see:
 [`docs/guides/openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md)
 
 **Key rules (always apply):**
 - Required body fields: non-nullable `JsonElement` (not `JsonElement?`) for cleaner TypeScript types
-- Never add XML comments to generic types (`<T>`) — triggers .NET 10 OpenAPI bug
 - `[AsParameters]` query DTOs: never use `List<T>?` or custom `BindAsync`; use CSV `string?` + parser method for multi-value filters — see [`openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md#query-dto-multi-value-filters)
 - After DTO/endpoint changes: `just build-api && just generate-client && pnpm --filter front typecheck`
 - Use `createUntypedString()` / `createUntypedArray()` for request body fields in TypeScript

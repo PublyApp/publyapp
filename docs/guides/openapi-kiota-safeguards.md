@@ -53,38 +53,9 @@ public record CreateUserBody {
 }
 ```
 
-## Generic Types and XML Comments (.NET 10 Bug)
-
-**CRITICAL:** .NET 10's OpenAPI source generator has a bug that causes duplicate key errors when processing XML comments on generic types.
-
-```csharp
-// ❌ WRONG - XML comments on generic type cause OpenAPI generation failure
-/// <summary>
-/// Paginated result wrapper.
-/// </summary>
-public class CursorPaginatedResult<T> {
-    /// <summary>
-    /// The data items.
-    /// </summary>
-    public List<T> Data { get; set; } = [];
-}
-
-// ✅ CORRECT - Remove XML comments from generic types
-// Note: XML comments removed to work around .NET 10 OpenAPI source generator bug
-// See: https://github.com/dotnet/aspnetcore/issues/63233
-#pragma warning disable CS1591
-public class CursorPaginatedResult<T> {
-    public List<T> Data { get; set; } = [];
-    public string? NextCursor { get; set; } = null;
-}
-#pragma warning restore CS1591
-```
-
-**Rule:** Never add XML documentation comments to generic types (`<T>`) in the API project. The .NET 10 OpenAPI source generator will fail with "duplicate key" errors.
-
 ## Integer Type Schema Transformer
 
-**Problem:** .NET 10 OpenAPI generation can produce `["integer", "string"]` union types instead of just `"integer"` for `int` properties. This causes Kiota to generate `UntypedNode` types instead of proper `number` types.
+**Problem:** The OpenAPI generator can produce `["integer", "string"]` union types instead of just `"integer"` for `int` properties (present since .NET 10, still present in .NET 11, checked 2026-12-05). This causes Kiota to generate `UntypedNode` types instead of proper `number` types.
 
 **Solution:** A schema transformer in `ServiceRegistration.cs` fixes this at OpenAPI generation time:
 
@@ -180,7 +151,6 @@ pnpm --filter front typecheck
 | ----------------------------------------- | ----------------------------------------- | ---------------------------------------------------- |
 | `UntypedNode` in response types           | Integer schema is `["integer", "string"]` | Verify schema transformer is present                 |
 | Complex union types in request bodies     | Using `JsonElement?` (nullable)           | Use `JsonElement` (non-nullable) for required fields |
-| Build fails with "duplicate key"          | XML comments on generic type              | Remove XML comments from generic types               |
 | Type casts needed (`as typeof body.name`) | Nullable `JsonElement?` property          | Use non-nullable `JsonElement` or accept the cast    |
 
 ## TypeScript Patterns for Kiota Client

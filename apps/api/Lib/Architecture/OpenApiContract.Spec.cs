@@ -461,10 +461,11 @@ public sealed class OpenApiContractSpec {
 
 		var node = resolved.Value;
 
-		// A folded nullable enum can carry type:["string","null"]; .NET 10's
+		// A folded nullable enum can carry type:["string","null"]; the OpenAPI
 		// generator also publishes bare { enum: [...] } schemas without a type
-		// keyword. Accept any shape as long as "string" is present explicitly or
-		// every enum member is a JSON string - never an integer-only enum.
+		// keyword (present since .NET 10, still present in .NET 11, checked
+		// 2026-12-05). Accept any shape as long as "string" is present explicitly
+		// or every enum member is a JSON string - never an integer-only enum.
 		var typeIsString = false;
 		if (node.TryGetProperty("type", out var typeNode)) {
 			typeIsString = typeNode.ValueKind == JsonValueKind.String

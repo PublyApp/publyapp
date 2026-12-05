@@ -16,7 +16,7 @@ namespace PublyApp.Scripts.Commands;
 ///   - Switched from runtime-compiled ``Regex`` to ``[GeneratedRegex]`` to
 ///     match the production guard exactly.  The r4 comment justified the
 ///     mismatch with a false ".NET 10 compatibility" claim; GeneratedRegex
-///     is fully supported on .NET 10 (SDK 10.0.102).
+///     is fully supported on .NET 11 (SDK 11.0.100).
 ///   - The "Guard correctness" section now performs REAL assertions: it
 ///     compares each result against its expected value and returns a non-zero
 ///     exit code on the first mismatch.  Previously it only printed values

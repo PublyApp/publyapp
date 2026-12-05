@@ -18919,13 +18919,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AuditLogListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -18944,13 +18946,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeadLetterListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -18961,13 +18965,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StaffTenantInvitationListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -18986,13 +18992,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JobQueueListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19032,13 +19040,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PostListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19064,13 +19074,15 @@
             "items": {
               "description": "History row: one publication with the context History renders.",
               "$ref": "#/components/schemas/PublicationListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19082,13 +19094,15 @@
             "items": {
               "description": "One wire row of the scheduled-publications list (D3 Task 4): the publication\nplus its account/post context and the DST-aware zone-local ISO string.",
               "$ref": "#/components/schemas/ScheduledPublicationItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19099,13 +19113,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SocialAccountListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19124,13 +19140,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InvitationListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19168,13 +19186,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StaffRoleItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19213,13 +19233,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StaffUserItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19238,13 +19260,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SystemJobDefinitionListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19255,13 +19279,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SystemNoticeListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19272,13 +19298,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AuditLogListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19303,13 +19331,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TenantRoleItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19352,13 +19382,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TenantAsStaffListItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19369,13 +19401,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TenantUserCompanyForStaffResult"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
@@ -19386,13 +19420,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TenantUserItem"
-            }
+            },
+            "description": "The data items."
           },
           "nextCursor": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The cursor for the next page, when one exists."
           }
         }
       },
