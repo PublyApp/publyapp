@@ -1,10 +1,9 @@
-using System.Data;
-
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
+using PublyApp.Api.Lib.Seeding;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
@@ -86,38 +85,24 @@ public class UserSeeder : IEntitySeeder {
 			return;
 		}
 
-		// Check if already in a transaction (e.g., during migrations)
-		var existingTransaction = dbContext.Database.CurrentTransaction;
-		var shouldManageTransaction = existingTransaction is null;
-
-		if (shouldManageTransaction) {
-			await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-			try {
+		await SeederInsertOrIgnore.RunAsync(
+			dbContext,
+			async () => {
 				await dbContext.User.AddRangeAsync(newUsers, cancellationToken);
 				await dbContext.SaveChangesAsync(cancellationToken);
-				await transaction.CommitAsync(cancellationToken);
+			},
+			() => {
 				if (this._Logger.IsEnabled(LogLevel.Information)) {
 					this._Logger.LogInformation("Seeded {Count} users.", newUsers.Count);
 				}
-			} catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505") {
-				await transaction.RollbackAsync(cancellationToken);
-				this._Logger.LogWarning(ex, "Duplicate users detected during seeding; skipping insert.");
-			} catch (Exception) {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
-			}
-		} else {
-			// Already in transaction (likely migration), just save changes
-			try {
-				await dbContext.User.AddRangeAsync(newUsers, cancellationToken);
-				await dbContext.SaveChangesAsync(cancellationToken);
-				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation("Seeded {Count} users.", newUsers.Count);
-				}
-			} catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505") {
-				this._Logger.LogWarning(ex, "Duplicate users detected during seeding; skipping insert.");
-			}
-		}
+			},
+			SeederInsertOrIgnore.LogAndIgnore(
+				ex => this._Logger.LogWarning(
+					ex, "Duplicate users detected during seeding; skipping insert."
+				)
+			),
+			cancellationToken
+		);
 	}
 
 	/// <summary>

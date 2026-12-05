@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Services;
 
@@ -102,7 +104,9 @@ public sealed class PublishNowService : IPublishNowService {
 			.Where(account => account.Id != null
 				&& requestedIds.Contains(account.Id.Value))
 			.ToListAsync(cancellationToken);
-		await this._AttachProjectLinksAsync(candidates, cancellationToken);
+		// SocialAccount.Projects is [NotMapped]: load the junction rows explicitly so the
+		// single-source VisibleIn.Visible rule sees real project links.
+		await SocialAccountProjectLinkLoader.LoadAsync(this._Db, candidates, cancellationToken);
 
 		var knownIds = candidates
 			.Select(account => account.GetRequiredId())
@@ -240,9 +244,7 @@ public sealed class PublishNowService : IPublishNowService {
 			return new PublishNowResult.Created(
 				keysByPublicationId.Select(entry => entry.PublicationId).ToList()
 			);
-		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505"
-		) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
 			await transaction.RollbackAsync(cancellationToken);
 			// Round-2 NOTE fix (query-then-act race): two concurrent publish-now calls
 			// for the same pair can both pass the proactive live check; the partial
@@ -292,30 +294,5 @@ public sealed class PublishNowService : IPublishNowService {
 			.Select(publication => publication.SocialAccountId)
 			.Distinct()
 			.ToListAsync(cancellationToken);
-	}
-
-	// SocialAccount.Projects is [NotMapped]: the junction rows are loaded explicitly
-	// so the single-source VisibleIn.Visible rule sees real project links.
-	private async Task _AttachProjectLinksAsync(
-		List<SocialAccount> accounts,
-		CancellationToken cancellationToken
-	) {
-		if (accounts.Count == 0) {
-			return;
-		}
-
-		var accountIds = accounts
-			.Select(account => account.GetRequiredId())
-			.ToList();
-		var links = await this._Db.SocialAccountProject
-			.Where(link => accountIds.Contains(link.SocialAccountId))
-			.ToListAsync(cancellationToken);
-
-		foreach (var account in accounts) {
-			var accountId = account.GetRequiredId();
-			account.Projects = links
-				.Where(link => link.SocialAccountId == accountId)
-				.ToList();
-		}
 	}
 }

@@ -5,7 +5,10 @@ using PublyApp.Api.Modules.SocialAccounts.Entities;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Services;
 
-/// <summary>Loads project links onto <c>AsNoTracking</c> social accounts.</summary>
+/// <summary>
+/// Loads the junction rows onto the given accounts (the junction query itself is
+/// <c>AsNoTracking</c>); no precondition on <c>accounts</c>.
+/// </summary>
 public static class SocialAccountProjectLinkLoader {
 	public static async Task LoadAsync(
 		AppDbContext dbContext,

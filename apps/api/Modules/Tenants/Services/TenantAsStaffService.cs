@@ -859,17 +859,17 @@ public class TenantAsStaffService : ITenantAsStaffService {
 						InvitationTokens = invitationTokens
 					}
 				);
-			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "tenants")) {
+			} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "tenants")) {
 				// The pre-check keeps the common path friendly, but the unique index is the
 				// real guard against concurrent creates racing each other on the same code.
 				await transaction.RollbackAsync(cancellationToken);
 				this._DbContext.Entry(tenant).State = EntityState.Detached;
 
-				if (args.Code is not null) {
-					return new CreateTenantWithInitialUsersOutcome.CodeAlreadyTaken(args.Code);
-				}
-				if (attempt == maxAttempts) {
-					return new CreateTenantWithInitialUsersOutcome.CodeGenerationFailed();
+				var codeCollisionOutcome = TenantAsStaffService._CodeCollisionOutcome(
+					args, attempt, maxAttempts
+				);
+				if (codeCollisionOutcome is not null) {
+					return codeCollisionOutcome;
 				}
 				// Loop again to draw a fresh random code.
 			} catch {
@@ -881,6 +881,26 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		throw new InvalidOperationException(
 			"Unreachable: CreateTenantWithInitialUsersAsync loop always returns."
 		);
+	}
+
+	/// <summary>
+	/// Maps a lost tenant-code insert race to its domain outcome, or null when the
+	/// random-code loop may draw again.
+	/// </summary>
+	private static CreateTenantWithInitialUsersOutcome? _CodeCollisionOutcome(
+		CreateTenantWithInitialUsersArgs args,
+		int attempt,
+		int maxAttempts
+	) {
+		if (args.Code is not null) {
+			return new CreateTenantWithInitialUsersOutcome.CodeAlreadyTaken(args.Code);
+		}
+
+		if (attempt == maxAttempts) {
+			return new CreateTenantWithInitialUsersOutcome.CodeGenerationFailed();
+		}
+
+		return null;
 	}
 
 	public async Task<SuspendTenantResult> SuspendTenantAsync(

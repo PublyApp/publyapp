@@ -338,7 +338,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			}
 
 			await transaction.CommitAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "roles")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "roles")) {
 			// The pre-check keeps the common path friendly, but the unique index is the real
 			// guard against concurrent creates or renames racing each other.
 			await transaction.RollbackAsync(cancellationToken);
@@ -439,7 +439,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "roles")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "roles")) {
 			this._DbContext.Entry(role).State = EntityState.Detached;
 			return new UpdateTenantRoleResult.RoleNameExists(role.Name);
 		}
@@ -888,64 +888,8 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		).FirstOrDefaultAsync(cancellationToken);
 
 		if (!args.IsAssigned) {
-			if (existing is null) {
-				// Unassigning something that is not assigned is a no-op success.
-				return (
-					new SetTenantRoleUserResult.Success(
-						roleAudit,
-						memberAudit,
-						Changed: false
-					),
-					true
-				);
-			}
-
-			if (role.IsFullAccess) {
-				// Demoting the last owner would leave the tenant with nobody able to grant
-				// access again. This replaces the removed account-level demotion guard: the role
-				// unassign is now the only way to demote.
-				await TenantMembershipLockOrder.LockTenantRowsAsync(
-					this._DbContext,
-					[args.TenantId],
-					cancellationToken
-				);
-				var isActiveMember =
-					member.Status != AccountStatus.Suspended
-					&& await this._DbContext.User.AnyAsync(u =>
-						u.Id == member.UserId
-						&& !u.IsDeleted
-						&& u.Status != UserStatus.Suspended,
-						cancellationToken);
-				var activeFullAccessCount =
-					await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
-						this._DbContext,
-						args.TenantId,
-						cancellationToken
-					);
-				if (isActiveMember && activeFullAccessCount <= 1) {
-					return (new SetTenantRoleUserResult.LastFullAccessRoleAssignment(), false);
-				}
-			}
-
-			// Junction rows carry no soft-delete state; membership history lives in audit logs.
-			// The audit entry is therefore added to this same SaveChanges: the row and its only
-			// record must become durable together or not at all.
-			this._DbContext.ForceHardDelete(existing);
-			this._AddAuditEntry(
-				args,
-				AuditActions.TenantRoleUserUnassigned,
-				roleAudit,
-				memberAudit
-			);
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-
-			return (
-				new SetTenantRoleUserResult.Success(
-					roleAudit,
-					memberAudit,
-					Changed: true
-				),
-				true
+			return await this._UnassignTenantRoleUserAsync(
+				args, existing, role, member, roleAudit, memberAudit, cancellationToken
 			);
 		}
 
@@ -999,7 +943,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				memberAudit
 			);
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_account_roles")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
 			// Defense in depth behind the row lock: the composite primary key is the final
 			// authority on "assigned at most once", so a lost insert race is still idempotent.
 			// PostgreSQL has aborted the transaction, so the caller must roll back — which also
@@ -1016,6 +960,77 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				false
 			);
 		}
+
+		return (
+			new SetTenantRoleUserResult.Success(
+				roleAudit,
+				memberAudit,
+				Changed: true
+			),
+			true
+		);
+	}
+
+	private async Task<(SetTenantRoleUserResult Result, bool ShouldCommit)>
+		_UnassignTenantRoleUserAsync(
+			SetTenantRoleUserArgs args,
+			UserAccountRole? existing,
+			Role role,
+			UserAccount member,
+			TenantRoleAuditData roleAudit,
+			TenantRoleMemberAuditData memberAudit,
+			CancellationToken cancellationToken
+		) {
+		if (existing is null) {
+			// Unassigning something that is not assigned is a no-op success.
+			return (
+				new SetTenantRoleUserResult.Success(
+					roleAudit,
+					memberAudit,
+					Changed: false
+				),
+				true
+			);
+		}
+
+		if (role.IsFullAccess) {
+			// Demoting the last owner would leave the tenant with nobody able to grant
+			// access again. This replaces the removed account-level demotion guard: the role
+			// unassign is now the only way to demote.
+			await TenantMembershipLockOrder.LockTenantRowsAsync(
+				this._DbContext,
+				[args.TenantId],
+				cancellationToken
+			);
+			var isActiveMember =
+				member.Status != AccountStatus.Suspended
+				&& await this._DbContext.User.AnyAsync(u =>
+					u.Id == member.UserId
+					&& !u.IsDeleted
+					&& u.Status != UserStatus.Suspended,
+					cancellationToken);
+			var activeFullAccessCount =
+				await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
+					this._DbContext,
+					args.TenantId,
+					cancellationToken
+				);
+			if (isActiveMember && activeFullAccessCount <= 1) {
+				return (new SetTenantRoleUserResult.LastFullAccessRoleAssignment(), false);
+			}
+		}
+
+		// Junction rows carry no soft-delete state; membership history lives in audit logs.
+		// The audit entry is therefore added to this same SaveChanges: the row and its only
+		// record must become durable together or not at all.
+		this._DbContext.ForceHardDelete(existing);
+		this._AddAuditEntry(
+			args,
+			AuditActions.TenantRoleUserUnassigned,
+			roleAudit,
+			memberAudit
+		);
+		await this._DbContext.SaveChangesAsync(cancellationToken);
 
 		return (
 			new SetTenantRoleUserResult.Success(

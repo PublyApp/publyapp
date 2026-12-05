@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 
@@ -457,10 +458,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			await transaction.CommitAsync(cancellationToken);
 			return RetryTransitionResult.Retried;
 		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException {
-				SqlState: "23505",
-				ConstraintName: "ux_publications_post_account",
-			}
+			PostgresErrors.IsUniqueViolationOnConstraint(ex, "ux_publications_post_account")
 		) {
 			// A fresh publish-now took the pair while this row sat Failed (Failed
 			// rows release the partial unique index).

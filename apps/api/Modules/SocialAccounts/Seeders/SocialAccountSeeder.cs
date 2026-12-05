@@ -127,9 +127,7 @@ public class SocialAccountSeeder : IEntitySeeder {
 					"Seeded {Count} demo social accounts.", newAccounts.Count
 				);
 			}
-		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException pgEx && pgEx.SqlState == "23505"
-		) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
 			// Lost a race against a concurrent seeder inserting the same rows; the
 			// winner's rows satisfy the contract, so this is a skip, not an error.
 			this._Logger.LogWarning(

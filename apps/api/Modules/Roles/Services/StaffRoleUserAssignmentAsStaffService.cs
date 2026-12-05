@@ -499,7 +499,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 				await transaction.CommitAsync(cancellationToken);
 				return result;
 			} catch (DbUpdateException ex)
-				when (attempt == 0 && PostgresErrors.IsUniqueViolation(ex, "user_account_roles")) {
+				when (attempt == 0 && PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
 				await transaction.RollbackAsync(cancellationToken);
 				foreach (var link in pending) {
 					this._DbContext.Entry(link).State = EntityState.Detached;

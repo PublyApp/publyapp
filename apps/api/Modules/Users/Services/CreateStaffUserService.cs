@@ -153,7 +153,7 @@ public sealed class CreateStaffUserService : ICreateStaffUserService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "user_accounts")) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
 			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
 			return new CreateStaffAccountResult.UserAlreadyStaffUser();
 		}

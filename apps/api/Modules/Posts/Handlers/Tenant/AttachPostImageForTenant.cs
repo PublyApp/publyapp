@@ -329,8 +329,7 @@ public sealed class AttachPostImageForTenant {
 				attachedPosition = attached.Position;
 			}
 		} catch (DbUpdateException ex) when (
-			PostgresErrors.IsUniqueViolation(ex, "post_media_assets")
-			|| PostgresErrors.IsUniqueViolation(ex, "post_segment_media_assets")
+			AttachPostImageForTenant._IsConcurrentAppendViolation(ex)
 		) {
 			// Loser of the concurrent-append race: another attach just took this
 			// position. Release the reference we acquired so its blob is not left
@@ -376,6 +375,15 @@ public sealed class AttachPostImageForTenant {
 				AltText = null,
 			}
 		);
+	}
+
+	/// <summary>
+	/// True for the unique violation raised when another append took the position this
+	/// request was writing: either media table can lose that race.
+	/// </summary>
+	private static bool _IsConcurrentAppendViolation(DbUpdateException exception) {
+		return PostgresErrors.IsUniqueViolationOnTable(exception, "post_media_assets")
+			|| PostgresErrors.IsUniqueViolationOnTable(exception, "post_segment_media_assets");
 	}
 
 	private static async Task<IResult?> _ValidateSegmentAsync(
