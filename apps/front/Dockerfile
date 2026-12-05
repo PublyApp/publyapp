@@ -95,6 +95,7 @@ WORKDIR /app
 COPY --from=build /workspace/deploy/node_modules ./node_modules
 COPY --from=build /workspace/deploy/package.json /app/package.json
 COPY --from=build /workspace/deploy/server.ts /app/server.ts
+COPY --from=build /workspace/deploy/server-shutdown.ts /app/server-shutdown.ts
 COPY --from=build /workspace/deploy/trust-proxy.ts /app/trust-proxy.ts
 COPY --from=build /workspace/deploy/dist ./dist
 
