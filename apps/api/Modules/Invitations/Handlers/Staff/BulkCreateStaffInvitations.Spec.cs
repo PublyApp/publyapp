@@ -18,7 +18,7 @@ public sealed class BulkCreateStaffInvitationsBodyValidatorSpec {
 			new BulkCreateStaffInvitationsBody {
 				Invitations = json is null
 					? default
-					: JsonDocument.Parse(json).RootElement,
+					: JsonElement.Parse(json),
 			}
 		);
 	}

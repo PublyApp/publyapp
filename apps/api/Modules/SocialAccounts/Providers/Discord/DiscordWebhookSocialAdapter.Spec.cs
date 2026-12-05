@@ -77,7 +77,7 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 		handler.Requests[0].Method.Should().Be(HttpMethod.Post);
 		handler.Requests[0].RequestUri?.ToString().Should().Be($"{DiscordWebhookSocialAdapterSpec._Url}?wait=true");
 		handler.Requests[0].Headers.Authorization.Should().BeNull();
-		var body = JsonDocument.Parse(handler.Bodies[0]).RootElement;
+		var body = JsonElement.Parse(handler.Bodies[0]);
 		body.GetProperty("content").GetString().Should().Be("ping @everyone @here <@123>");
 		var mentions = body.GetProperty("allowed_mentions");
 		mentions.GetProperty("parse").GetArrayLength().Should().Be(0);
@@ -99,7 +99,7 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 		raw.Should().Contain("name=\"files[0]\"").And.Contain("name=\"files[1]\"").And.Contain("name=payload_json");
 		var json = raw[(raw.IndexOf("{\"allowed_mentions\"", StringComparison.Ordinal))..];
 		json = json[..(json.IndexOf("}]}", StringComparison.Ordinal) + 3)];
-		var payload = JsonDocument.Parse(json).RootElement;
+		var payload = JsonElement.Parse(json);
 		payload.GetProperty("allowed_mentions").GetProperty("parse").GetArrayLength().Should().Be(0);
 		var attachments = payload.GetProperty("attachments").EnumerateArray().ToList();
 		attachments.Should().HaveCount(2);

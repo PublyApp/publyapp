@@ -48,7 +48,10 @@ public sealed class HostLogShutdownSpec {
 			host.Dispose();
 		});
 		await disposalStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-		var finishedEarly = await Task.WhenAny(disposal, Task.Delay(100)) == disposal;
+		using var timeoutCts = new CancellationTokenSource();
+		var finishedEarly =
+			await Task.WhenAny(disposal, Task.Delay(100, timeoutCts.Token)) == disposal;
+		timeoutCts.Cancel();
 
 		finishedEarly.Should().BeFalse("the teardown must wait for the queued entry (#1708)");
 		sink.Gate.Set();

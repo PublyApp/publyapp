@@ -91,7 +91,7 @@ public sealed class GetDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 			var payload = document.RootElement
 				.GetProperty("detail").GetProperty("payload").GetString();
 			Assert.NotNull(payload);
-			var envelope = JsonDocument.Parse(payload).RootElement;
+			var envelope = JsonElement.Parse(payload);
 			envelope.GetProperty("redacted").GetBoolean().Should().BeTrue();
 			envelope.GetProperty("reason").GetString()
 				.Should().Be("sensitive-payload-staff-redacted");
@@ -118,7 +118,7 @@ public sealed class GetDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 			var payload = document.RootElement
 				.GetProperty("detail").GetProperty("payload").GetString();
 			Assert.NotNull(payload);
-			JsonDocument.Parse(payload).RootElement
+			JsonElement.Parse(payload)
 				.GetProperty("redacted").GetBoolean()
 				.Should().BeTrue("unknown keys fail closed");
 			payload.Should().NotContain("visible");

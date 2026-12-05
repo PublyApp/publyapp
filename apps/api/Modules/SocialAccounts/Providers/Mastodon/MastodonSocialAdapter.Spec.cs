@@ -79,7 +79,7 @@ public sealed class MastodonSocialAdapterSpec {
 	}
 
 	private static JsonElement _Body(RecordingHandler handler, int index) {
-		return JsonDocument.Parse(handler.Bodies[index]).RootElement;
+		return JsonElement.Parse(handler.Bodies[index]);
 	}
 
 	private static PublishMedia _Media(string? alt) {

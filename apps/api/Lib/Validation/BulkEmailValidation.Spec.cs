@@ -24,7 +24,7 @@ public sealed class BulkEmailValidationSpec {
 		var validator = new InlineValidator<ItemsBody>();
 		validator.RuleFor(x => x.Items).Custom((_, context) => {
 			for (var i = 0; i < items.Count; i++) {
-				var item = JsonDocument.Parse(items[i]).RootElement;
+				var item = JsonElement.Parse(items[i]);
 				BulkEmailValidation.ValidateItemEmail(
 					context,
 					item,

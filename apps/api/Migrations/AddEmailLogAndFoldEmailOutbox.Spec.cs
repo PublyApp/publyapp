@@ -524,7 +524,12 @@ public sealed class AddEmailLogAndFoldEmailOutboxSpec : IClassFixture<ApiFixture
 			// An UNBLOCKED claim (unlocked code) completes here and wins the row before the
 			// fold Cancels it. A BLOCKED claim (locked code) cannot complete until the commit
 			// below, so this delay simply elapses.
-			await Task.WhenAny(claimTask, Task.Delay(TimeSpan.FromSeconds(3)));
+			using var claimTimeoutCts = new CancellationTokenSource();
+			await Task.WhenAny(
+				claimTask,
+				Task.Delay(TimeSpan.FromSeconds(3), claimTimeoutCts.Token)
+			);
+			claimTimeoutCts.Cancel();
 
 			await AddEmailLogAndFoldEmailOutboxSpec._ExecRawAsync(foldDb, AddEmailLogAndFoldEmailOutboxSql.CancelFoldedPendingRows);
 			await foldTx.CommitAsync();

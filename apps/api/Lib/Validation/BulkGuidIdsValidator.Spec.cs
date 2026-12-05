@@ -26,7 +26,7 @@ public sealed class BulkGuidIdsValidatorSpec {
 
 	private static IdsBody _Body(string json) {
 		return new IdsBody {
-			Ids = JsonDocument.Parse(json).RootElement,
+			Ids = JsonElement.Parse(json),
 		};
 	}
 
