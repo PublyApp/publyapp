@@ -345,7 +345,9 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 	private async Task<Guid> _SeedTenantUserIdentityAsync(UserStatus status) {
 		var tenantId = await TenantTestHelper.SeedTenantAsync(
 			this._Fixture,
-			"Danger Zone Tenant"
+			$"Danger Zone Tenant {Guid.NewGuid():N}",
+			code: Guid.NewGuid().ToString("N")[..12],
+			maxUsers: 100
 		);
 
 		return await TenantUserTestHelper.SeedTenantUserAsync(

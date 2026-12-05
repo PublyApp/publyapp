@@ -8,8 +8,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -226,27 +224,12 @@ public sealed class GetStaffUserRolesSpec : IClassFixture<ApiFixture> {
 		return created.RoleId.ToString();
 	}
 	private async Task<string> _CreateStaffUserIdAsync() {
-		var email = $"staff-roles-suspended-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "Suspended",
-			LastName = "StaffUser",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
+		var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture,
+			$"staff-roles-suspended-{Guid.NewGuid():N}@example.com",
+			"Suspended",
+			"StaffUser"
+		);
 
 		return userId.ToString();
 	}

@@ -309,13 +309,7 @@ public sealed class FindStaffRolesCursorBehaviorSpec
 	}
 
 	private async Task<Guid> _SeedStaffRoleAsync(string name) {
-		await using var db = this._Fixture.OpenDb();
-
-		var role = Role.CreateStaffRole(name);
-		await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		return role.GetRequiredId();
+		return await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, name);
 	}
 
 	private sealed record FindStaffRolesResponse {

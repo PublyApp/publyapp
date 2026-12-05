@@ -177,11 +177,7 @@ public sealed class JobQueueListenerSpec : IClassFixture<ApiFixture> {
 
 
 	private AppDbContext _CreateDbContext() {
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(SpecDbHelper.GetBaseConnectionString(this._Fixture))
-				.Options
-		);
+		return SpecDbHelper.CreateDbContext(this._Fixture);
 	}
 
 	// A deterministic IJobQueueSignal that just counts wakes.

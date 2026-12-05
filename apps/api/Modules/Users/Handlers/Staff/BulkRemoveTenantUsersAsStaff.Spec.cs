@@ -147,8 +147,8 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	public async Task ItShouldRemoveMultipleTenantUsersInOneBulkRequest() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, adminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
-		var firstUserId = await this._SeedTenantUserAsync(tenantId);
-		var secondUserId = await this._SeedTenantUserAsync(tenantId);
+		var firstUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"bulk-remove-user-{Guid.NewGuid():N}@example.com", "Bulk", "User");
+		var secondUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"bulk-remove-user-{Guid.NewGuid():N}@example.com", "Bulk", "User");
 		var startedAt = DateTime.UtcNow;
 
 		using var response = await this._BulkRemoveAsync(
@@ -180,7 +180,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	public async Task ItShouldDeduplicateRepeatedUserIdsBeforeRemoving() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
-		var userId = await this._SeedTenantUserAsync(tenantId);
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"bulk-remove-user-{Guid.NewGuid():N}@example.com", "Bulk", "User");
 
 		using var response = await this._BulkRemoveAsync(
 			staffToken,
@@ -203,7 +203,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	public async Task ItShouldReturnPartialResultForMissingAndCrossTenantUsers() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
-		var deletableUserId = await this._SeedTenantUserAsync(tenantId);
+		var deletableUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"bulk-remove-user-{Guid.NewGuid():N}@example.com", "Bulk", "User");
 		var missingUserId = Guid.NewGuid();
 		var (otherTenantId, otherAdminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
 		var startedAt = DateTime.UtcNow;
@@ -277,7 +277,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 	public async Task ItShouldFailWhenRemovingTheLastActiveAdminInTheBatch() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, adminUserId) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Bulk Remove Tenant", "bulk-remove-admin", "Bulk", "Admin");
-		var regularUserId = await this._SeedTenantUserAsync(tenantId);
+		var regularUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"bulk-remove-user-{Guid.NewGuid():N}@example.com", "Bulk", "User");
 
 		using var response = await this._BulkRemoveAsync(
 			staffToken,
@@ -310,30 +310,6 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 			"""{ "userIds": [123] }""",
 			"""{ "userIds": [] }""",
 		};
-	}
-
-	private async Task<Guid> _SeedTenantUserAsync(Guid tenantId) {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var user = new User {
-			Email = $"bulk-remove-user-{unique}@example.com",
-			Password = "unused",
-			FirstName = "Bulk",
-			LastName = "User",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		await db.Context.UserAccount.AddAsync(
-			UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId)
-		);
-		await db.Context.SaveChangesAsync();
-
-		return user.GetRequiredId();
 	}
 
 	private async Task<HttpResponseMessage> _BulkRemoveAsync(

@@ -10,7 +10,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
 
@@ -223,18 +222,14 @@ public sealed class FindJobQueueItemsForStaffSpec : IClassFixture<ApiFixture> {
 	private async Task<(Guid Id, string Name)> _SeedTenantAsync() {
 		var name = $"Spec job tenant {Guid.NewGuid():N}";
 
-		await using var db = this._Fixture.OpenDb();
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			code: $"spec-{Guid.NewGuid():N}",
+			maxUsers: 10
+		);
 
-		var tenant = new Tenant {
-			Name = name,
-			Code = $"spec-{Guid.NewGuid():N}",
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		_ = await db.Context.Tenant.AddAsync(tenant);
-		_ = await db.Context.SaveChangesAsync();
-
-		return (tenant.GetRequiredId(), name);
+		return (tenantId, name);
 	}
 
 	private async Task _DeleteTenantAsync(Guid tenantId) {

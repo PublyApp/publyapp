@@ -13,7 +13,6 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -342,35 +341,13 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		// -- Response DTOs --
 
 		private async Task<Guid> _CreateTenantOnlyUserAsync(Guid tenantId) {
-			string email = $"tenant-only-{Guid.NewGuid():N}@example.com";
-
-			await using AsyncServiceScope scope =
-				this._Fixture.Factory.Services.CreateAsyncScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			User user = new User {
-				Email = email,
-				Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-				FirstName = "TenantOnlyBefore",
-				LastName = "User",
-				IsVerified = true,
-				Status = UserStatus.Active,
-			};
-
-			_ = dbContext.User.Add(user);
-			_ = await dbContext.SaveChangesAsync();
-
-			Guid userId = user.GetRequiredId();
-			UserAccount tenantAccount = UserAccount.CreateTenantAccount(
-				userId,
-				tenantId
+			return await TenantUserTestHelper.SeedTenantUserAsync(
+				this._Fixture,
+				tenantId,
+				$"tenant-only-{Guid.NewGuid():N}@example.com",
+				"TenantOnlyBefore",
+				"User"
 			);
-			tenantAccount.ValidateAccountType();
-			_ = dbContext.UserAccount.Add(tenantAccount);
-			_ = await dbContext.SaveChangesAsync();
-
-			return userId;
 		}
 	}
 }

@@ -215,8 +215,8 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var (tenantAId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		var (tenantBId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 
-		var (tenantAUserId, tenantAEmail) = await this._SeedTenantUserWithIdAsync(tenantAId, "idor-tenant-a");
-		var (tenantBUserId, tenantBEmail) = await this._SeedTenantUserWithIdAsync(tenantBId, "idor-tenant-b");
+		var (tenantAUserId, tenantAEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantAId, "idor-tenant-a", "Export", "User");
+		var (tenantBUserId, tenantBEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantBId, "idor-tenant-b", "Export", "User");
 
 		// Ask tenant A's export for both tenant A's and tenant B's user ids: the tenant B
 		// id must never leak into tenant A's CSV, no matter what `ids` claims.
@@ -238,7 +238,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldReturnCsvWithExpectedHeadersAndContentType() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var (_, email) = await this._SeedTenantUserWithIdAsync(tenantId, "export-basic");
+		var (_, email) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantId, "export-basic", "Export", "User");
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
@@ -265,10 +265,13 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldExportTheRolesColumnForAFullAccessTenantUser() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var ownerEmail = await this._SeedTenantUserWithEmailAsync(
+		var (_, ownerEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(
+			this._Fixture,
 			tenantId,
-			fullAccess: true,
-			"export-owner"
+			"export-owner",
+			"Export",
+			"User",
+			fullAccess: true
 		);
 
 		using var response = await this._Http.SendWithSessionAsync(
@@ -291,8 +294,8 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldHonorIdsSelectionForExport() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var (firstUserId, firstEmail) = await this._SeedTenantUserWithIdAsync(tenantId, "export-selected");
-		var (_, secondEmail) = await this._SeedTenantUserWithIdAsync(tenantId, "export-unselected");
+		var (firstUserId, firstEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantId, "export-selected", "Export", "User");
+		var (_, secondEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantId, "export-unselected", "Export", "User");
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
@@ -312,10 +315,10 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var rowMarker = $"row-marker-{Guid.NewGuid().ToString()[..8]}";
 
-		await this._SeedTenantUserWithNameAsync(tenantId, $"=1+1 {rowMarker}", "Formula");
-		await this._SeedTenantUserWithNameAsync(tenantId, $"+cmd|'/C calc'!A0 {rowMarker}", "Formula");
-		await this._SeedTenantUserWithNameAsync(tenantId, $"-1+1 {rowMarker}", "Formula");
-		await this._SeedTenantUserWithNameAsync(tenantId, $"@SUM(A1:A10) {rowMarker}", "Formula");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"=1+1 {rowMarker}", "Formula");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"+cmd|'/C calc'!A0 {rowMarker}", "Formula");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"-1+1 {rowMarker}", "Formula");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"@SUM(A1:A10) {rowMarker}", "Formula");
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
@@ -344,7 +347,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldWriteAnAuditLogBeforeStreamingTheExport() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		await this._SeedTenantUserWithIdAsync(tenantId, "export-audit");
+		await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantId, "export-audit", "Export", "User");
 		var startedAt = DateTime.UtcNow;
 
 		using var response = await this._Http.SendWithSessionAsync(
@@ -383,8 +386,8 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		var marker = Guid.NewGuid().ToString("N")[..8];
-		await this._SeedTenantUserWithNameAsync(tenantId, $"Has%Percent{marker}", "Search");
-		await this._SeedTenantUserWithNameAsync(tenantId, $"NoPercentAtAll{marker}", "Search");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"Has%Percent{marker}", "Search");
+		await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, $"export-formula-{Guid.NewGuid():N}@example.com", $"NoPercentAtAll{marker}", "Search");
 
 		using var response = await this._Http.SendWithSessionAsync(
 			HttpMethod.Get,
@@ -455,7 +458,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		for (var i = 0; i < 3; i++) {
-			await this._SeedTenantUserAsync(tenantId, "export-limit");
+			await TenantUserTestHelper.SeedTenantUserWithEmailAsync(this._Fixture, tenantId, "export-limit", "Export", "User");
 		}
 
 		var originalLimit = AppEnvironment.Instance.TENANT_USER_EXPORT_MAX_ROWS;
@@ -478,10 +481,13 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		const int exportLimit = 2;
 		var (tenantId, _) = await TenantTestHelper.SeedTenantWithFullAccessAdminAsync(this._Fixture, "Export Tenant", "export-admin", "Export", "Admin");
 		var oldestCreatedAt = DateTime.UtcNow.AddDays(-1);
-		var (_, oldestEmail) = await this._SeedTenantUserWithIdAsync(
+		var (_, oldestEmail) = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(
+			this._Fixture,
 			tenantId,
 			"export-race-oldest",
-			oldestCreatedAt
+			"Export",
+			"User",
+			createdAt: oldestCreatedAt
 		);
 
 		var connectionString = await SpecDbHelper.GetConnectionStringAsync(this._Fixture);
@@ -521,10 +527,13 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			try {
 				await auditLogService.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-				_ = await this._SeedTenantUserWithIdAsync(
+				_ = await TenantUserTestHelper.SeedTenantUserWithEmailAsync(
+					this._Fixture,
 					tenantId,
 					"export-race-concurrent",
-					DateTime.UtcNow.AddDays(1)
+					"Export",
+					"User",
+					createdAt: DateTime.UtcNow.AddDays(1)
 				);
 			} finally {
 				auditLogService.Release.TrySetResult();
@@ -561,111 +570,6 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			ExportTenantUsersAsStaffSpec._SetExportMaxRows(originalLimit);
 		}
 	}
-
-	private async Task<Guid> _SeedTenantUserAsync(Guid tenantId, string emailPrefix) {
-		var (userId, _) = await this._SeedTenantUserWithIdAsync(tenantId, emailPrefix);
-		return userId;
-	}
-
-	private async Task<(Guid UserId, string Email)> _SeedTenantUserWithIdAsync(
-		Guid tenantId,
-		string emailPrefix,
-		DateTime? createdAt = null
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var email = $"{emailPrefix}-{unique}@example.com";
-		var user = new User {
-			Email = email,
-			Password = "unused",
-			FirstName = "Export",
-			LastName = "User",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		if (createdAt is not null) {
-			var usersToStamp =
-				from candidate in db.Context.User
-				where candidate.Id == userId
-				select candidate;
-			_ = await usersToStamp
-				.ExecuteUpdateAsync(setters => setters
-					.SetProperty(x => x.CreatedAt, createdAt.Value)
-				);
-		}
-
-		await db.Context.UserAccount.AddAsync(
-			UserAccount.CreateTenantAccount(userId, tenantId)
-		);
-		await db.Context.SaveChangesAsync();
-
-		return (userId, email);
-	}
-
-	private async Task<string> _SeedTenantUserWithEmailAsync(
-		Guid tenantId,
-		bool fullAccess,
-		string emailPrefix
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var email = $"{emailPrefix}-{unique}@example.com";
-		var user = new User {
-			Email = email,
-			Password = "unused",
-			FirstName = "Export",
-			LastName = "User",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId);
-		await db.Context.UserAccount.AddAsync(account);
-		await db.Context.SaveChangesAsync();
-
-		if (fullAccess) {
-			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-				db.Context,
-				tenantId,
-				account.GetRequiredId()
-			);
-		}
-
-		return email;
-	}
-
-	private async Task _SeedTenantUserWithNameAsync(Guid tenantId, string firstName, string lastName) {
-		await using var db = this._Fixture.OpenDb();
-
-		var unique = Guid.NewGuid().ToString("N");
-		var user = new User {
-			Email = $"export-formula-{unique}@example.com",
-			Password = "unused",
-			FirstName = firstName,
-			LastName = lastName,
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-
-		await db.Context.User.AddAsync(user);
-		await db.Context.SaveChangesAsync();
-
-		await db.Context.UserAccount.AddAsync(
-			UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId)
-		);
-		await db.Context.SaveChangesAsync();
-	}
-
 
 	private sealed class BarrierAuditLogService : IAuditLogService {
 		public List<CreateAuditLogArgs> Entries { get; } = [];

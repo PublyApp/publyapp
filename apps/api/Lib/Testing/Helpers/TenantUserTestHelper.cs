@@ -133,6 +133,36 @@ internal static class TenantUserTestHelper {
 	}
 
 	/// <summary>
+	/// Seeds a tenant member with a generated unique e-mail and returns both the
+	/// global user id and the address, for specs that assert on the address.
+	/// </summary>
+	public static async Task<(Guid UserId, string Email)> SeedTenantUserWithEmailAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		string emailPrefix,
+		string firstName = "Walk",
+		string lastName = "Fixture",
+		UserStatus status = UserStatus.Active,
+		bool fullAccess = false,
+		DateTime? createdAt = null
+	) {
+		var email = $"{emailPrefix}-{Guid.NewGuid():N}@example.com";
+
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(
+			fixture,
+			tenantId,
+			email,
+			firstName,
+			lastName,
+			status,
+			fullAccess: fullAccess,
+			createdAt: createdAt
+		);
+
+		return (userId, email);
+	}
+
+	/// <summary>
 	/// Seeds the global user row only, so a caller that must control the
 	/// tenant/member insert order can attach the membership afterwards.
 	/// </summary>
