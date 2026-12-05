@@ -5,11 +5,9 @@ import {
 	act,
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	within,
 } from '@testing-library/react';
-import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -158,23 +156,10 @@ vi.mock('~/components/ui/confirm-dialog', () => ({
 		) : null,
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { Route } from './$roleId';
-
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
 
 describe('staff role details route', () => {
 	beforeEach(() => {
@@ -222,7 +207,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -233,7 +218,7 @@ describe('staff role details route', () => {
 			buildQueryResult({ isPending: true }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The catalog only feeds the optional "N of M" count: while it is in
 		// flight the whole detail page must stay rendered, not be replaced by
@@ -255,7 +240,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-details-page')).toBeTruthy();
 		const body = document.body.textContent ?? '';
@@ -266,7 +251,7 @@ describe('staff role details route', () => {
 	});
 
 	test('renders a back link to the staff roles list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const backLink = screen.getByRole('link', {
 			name: /back-to-roles/,
@@ -276,7 +261,7 @@ describe('staff role details route', () => {
 	});
 
 	test('truncates the description with the full text in a title tooltip', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const description = screen.getByText('Full access');
 		expect(description.className).toContain('truncate');
@@ -297,14 +282,14 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const description = screen.getByText('no-description');
 		expect(description.getAttribute('title')).toBeNull();
 	});
 
 	test('does not render a fabricated "Custom" chip in the identity header', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const header = within(screen.getByTestId('staff-role-identity-header'));
 		expect(header.queryByText('Custom')).toBeNull();
@@ -312,7 +297,7 @@ describe('staff role details route', () => {
 	});
 
 	test('renders the persisted icon tone on the identity tile (#980)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const header = screen.getByTestId('staff-role-identity-header');
 		const tile = header.querySelector('.publy-role-detail-tile');
@@ -325,7 +310,7 @@ describe('staff role details route', () => {
 			buildQueryResult({ isPending: true }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('loading-staff-role')).toBeTruthy();
 		expect(screen.queryByText('no-members-yet')).toBeNull();
@@ -344,7 +329,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('no-permission-to-view-assigned-users'),
@@ -365,7 +350,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('problem-loading-staff-role-details')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'try-again' })).toBeTruthy();
@@ -393,7 +378,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 		expect(screen.queryByText('problem-loading-staff-role-details')).toBeNull();
@@ -407,7 +392,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('problem-loading-staff-role-details')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'try-again' })).toBeTruthy();
@@ -433,7 +418,7 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 		expect(screen.queryByText('problem-loading-staff-role-details')).toBeNull();
@@ -446,13 +431,13 @@ describe('staff role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('no-members-yet')).toBeTruthy();
 	});
 
 	test('does not show edit-permissions link and keeps view-all pointing to role users', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByText('edit-permissions')).toBeNull();
 		const viewAllLink = screen.getByRole('link', {
@@ -464,7 +449,7 @@ describe('staff role details route', () => {
 	});
 
 	test('does not render a fabricated "Type" row in the About card', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const page = within(screen.getByTestId('staff-role-details-page'));
 		expect(page.queryByText('Type')).toBeNull();
@@ -514,7 +499,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 	});
 
 	test('renders an Edit button in the identity header that opens the drawer via ?edit=1', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByRole('button', { name: 'edit-role-aria-label' }),
@@ -532,7 +517,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 	test('opens the drawer when ?edit=1 is set, feeding it the loaded role', () => {
 		mocks.search = { edit: 1 };
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.drawerProps).toBeTruthy();
 		expect(mocks.drawerProps?.isOpen).toBe(true);
@@ -551,7 +536,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 	});
 
 	test('keeps the drawer closed without ?edit=1', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.drawerProps?.isOpen).toBe(false);
 		expect(
@@ -561,7 +546,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 
 	test('closing the drawer drops ?edit from the URL and preserves other search keys', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		const onOpenChange = mocks.drawerProps?.onOpenChange as (
 			isOpen: boolean,
@@ -581,7 +566,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 
 	test('a successful save closes the drawer via the same URL flag', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		const onSaved = mocks.drawerProps?.onSaved as (roleId: string) => void;
 		onSaved('11111111-1111-1111-1111-111111111111');
@@ -597,7 +582,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 
 	test('the session-expiry callback redirects to logout', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		const onSessionExpired = mocks.drawerProps?.onSessionExpired as () => void;
 		act(() => {
@@ -609,7 +594,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 
 	test('the nav guard blocks only while the open drawer reports a dirty draft', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Clean draft: never blocks.
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
@@ -644,7 +629,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 		mocks.search = { edit: 1 };
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = vi.fn();
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('confirm-dialog')).toBeTruthy();
 
@@ -670,7 +655,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 			buildQueryResult({ data: { permissionKeys: [] } }),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-full-access-note')).toBeTruthy();
 		expect(screen.queryByText('no-permissions-assigned-to-role')).toBeNull();

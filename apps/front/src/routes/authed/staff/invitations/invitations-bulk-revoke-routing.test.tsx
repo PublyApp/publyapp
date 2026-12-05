@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1387 real-router suite for the staff invitations selection toolbar — the
@@ -23,24 +41,10 @@
  * hooks, mutation toasts, and i18n strings. Nothing about the toolbar or the
  * bulk-revoke flow is re-implemented here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
@@ -177,25 +181,18 @@ vi.mock('react-i18next', () => ({
 
 			return (labels[bare] ?? bare).replace(
 				/\{\{(\w+)\}\}/g,
-				(_, name: string) => String(options?.[name] ?? ''),
+				(_, name: string) =>
+					String((options?.[name] as string | undefined) ?? ''),
 			);
 		},
 		i18n: { language: 'en' },
 	}),
 }));
 
+import { settledQuery } from '~/test-helpers/build-query-result';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
 
 import { Route as InvitationsListRoute } from './index';
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
 
 const invitationPayload = () => ({
 	data: [
@@ -228,9 +225,6 @@ const invitationPayload = () => ({
  * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
  * Same harness precedent as the #820 routing suite.
  */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -242,13 +236,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -267,10 +258,6 @@ const buildHarness = () => {
 		getParentRoute: () => layoutRoute,
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([listRoute]),
 	]);
@@ -294,7 +281,7 @@ const buildHarness = () => {
 
 const renderAtList = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

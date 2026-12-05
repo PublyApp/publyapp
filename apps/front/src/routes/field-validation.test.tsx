@@ -1,8 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createElement } from 'react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const toastMocks = vi.hoisted(() => ({
@@ -28,16 +27,15 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	toastLocalMutationResult: toastMocks,
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
 import { Route } from './field-validation';
 
 afterEach(cleanup);
 
 describe('field-validation route', () => {
 	test('renders real Sonner toast fixtures with messages and descriptions', () => {
-		const Component = Route.options.component as () => ReturnType<
-			typeof createElement
-		>;
-		render(createElement(Component));
+		renderRouteComponent(Route);
 
 		for (const variant of ['success', 'error', 'warning', 'info'] as const) {
 			fireEvent.click(screen.getByTestId(`toast-contrast-${variant}`));
@@ -61,10 +59,7 @@ describe('field-validation route', () => {
 	});
 
 	test('authors inert compiled-style probes for focus and invalid focus', () => {
-		const Component = Route.options.component as () => ReturnType<
-			typeof createElement
-		>;
-		render(createElement(Component));
+		renderRouteComponent(Route);
 
 		const focusProbe = screen.getByTestId('outline-expected-focus');
 		const invalidProbe = screen.getByTestId('outline-expected-invalid-focus');

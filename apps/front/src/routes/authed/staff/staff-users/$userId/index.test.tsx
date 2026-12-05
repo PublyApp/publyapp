@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -174,7 +174,7 @@ const buildContextValue = (
 const renderTab = (
 	contextValue: StaffUserOverviewContextValue = buildContextValue(),
 ) => {
-	const Component = Route.options.component as () => JSX.Element;
+	const Component = routeComponent(Route);
 
 	return render(
 		<StaffUserOverviewContext.Provider value={contextValue}>

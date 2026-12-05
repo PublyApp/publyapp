@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1386: the staff ROLES list offers only Export in row-selection mode,
@@ -25,24 +43,10 @@
  * module-mock, since `pruneSelection` is called lexically inside the hook).
  * Nothing about the toolbar or the bulk-action flow is re-implemented.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 
 const ROLE_A = 'aaaaaaaa-1111-1111-1111-111111111111';
 const LIST_ROUTE_PATH = '/staff/roles';
@@ -148,18 +152,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 import { Route as StaffRolesListRoute } from '../roles';
-
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
 
 const staffRolesPayload = () => ({
 	data: [
@@ -178,9 +173,6 @@ const staffRolesPayload = () => ({
  * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
  * Same harness precedent as `staff-users-bulk-routing.test.tsx`.
  */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -192,13 +184,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -217,10 +206,6 @@ const buildHarness = () => {
 		getParentRoute: () => layoutRoute,
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([listRoute]),
 	]);
@@ -244,7 +229,7 @@ const buildHarness = () => {
 
 const renderAtList = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

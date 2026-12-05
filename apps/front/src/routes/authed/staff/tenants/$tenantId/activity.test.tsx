@@ -3,8 +3,8 @@
  */
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantActivityRow } from '~/lib/query/staff-tenant-activity';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { TableSearchWireParams } from '~/lib/url-state/table-search-params';
@@ -145,7 +145,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './activity';
 
-const StaffTenantActivityPage = Route.options.component as ComponentType;
+const StaffTenantActivityPage = routeComponent(Route);
 
 const activityRow = (overrides: Partial<TenantActivityRow> = {}) => ({
 	id: '0197b8f0-3333-7ccc-8ccc-cccccccccccc',

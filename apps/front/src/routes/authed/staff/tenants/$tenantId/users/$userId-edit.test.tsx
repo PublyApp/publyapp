@@ -1,15 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
-import { createElement, type JSX, type ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -271,23 +265,15 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { Route } from './$userId-edit';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const RouteComponent = Route.options.component as () => JSX.Element;
-
-const renderPage = () => {
-	return render(<RouteComponent />);
-};
+const RouteComponent = routeComponent(Route);
 
 describe('staff tenant user edit route', () => {
 	beforeEach(() => {
@@ -348,7 +334,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('renders the edit form and prefilled tenant user values', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-user-edit-page')).toBeTruthy();
 		expect(screen.getByText('Edit tenant user')).toBeTruthy();
@@ -375,7 +361,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: '  Alex Updated  ' },
@@ -408,7 +394,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('keeps a dirty field but applies a genuine refetch change to other fields (r5-tenants-F2)', () => {
-		const renderResult = renderPage();
+		const renderResult = renderRouteComponent(Route);
 		const firstNameInput = screen.getByLabelText(
 			'First name',
 		) as HTMLInputElement;
@@ -449,7 +435,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -473,7 +459,7 @@ describe('staff tenant user edit route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -488,7 +474,7 @@ describe('staff tenant user edit route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(reset).toHaveBeenCalled();
@@ -502,7 +488,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'not-a-url' },
@@ -536,7 +522,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'https://example.com/new-avatar.png' },
@@ -573,7 +559,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'https://example.com/new-avatar.png' },
@@ -602,7 +588,7 @@ describe('staff tenant user edit route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: '   ' },
@@ -675,7 +661,7 @@ describe('staff tenant user edit route', () => {
 				isPending: false,
 			});
 
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.submit(
 				screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
@@ -713,7 +699,7 @@ describe('staff tenant user edit route', () => {
 				(error as { status?: number }).status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
@@ -740,7 +726,7 @@ describe('staff tenant user edit route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 		const view = screen.getByTestId('staff-tenant-user-edit-not-found');
 		expect(view).toBeTruthy();
 		expect(view.textContent).toContain(
@@ -769,7 +755,7 @@ describe('staff tenant user edit route', () => {
 				(error as { status?: number }).status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});

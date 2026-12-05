@@ -6,7 +6,6 @@ import {
 	act,
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 } from '@testing-library/react';
@@ -583,20 +582,13 @@ import {
 let sectionContext: StaffTenantRoleDetailsContextValue | undefined;
 
 const DetailsContextProbe = () => {
+	// oxlint-disable-next-line react/globals -- the probe records the real context the layout publishes so the suite can assert on it; nothing renders this module binding.
 	sectionContext = useStaffTenantRoleDetailsContext();
 
 	return <div data-testid="role-section-outlet" />;
 };
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 const nonDefaultRole = {
 	id: '22222222-2222-2222-2222-222222222222',
@@ -608,11 +600,7 @@ const nonDefaultRole = {
 	updatedAt: new Date('2026-07-14T10:00:00Z'),
 };
 
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff tenant role details route', () => {
 	test('declares the role feature namespace', () => {
@@ -815,7 +803,7 @@ describe('staff tenant role details route', () => {
 			tone: '6',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const identity = screen.getByTestId('staff-tenant-role-identity');
 		const tile = identity.querySelector('.publy-role-detail-tile');
@@ -824,7 +812,7 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('renders standalone tenant and role chrome above the overview content', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-role-details-page')).toBeTruthy();
 		const tenantBand = screen.getByTestId('staff-tenant-role-tenant-band');
@@ -917,7 +905,7 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('requests a localized permission catalog when the language changes', () => {
-		const englishView = renderPage();
+		const englishView = renderRouteComponent(Route);
 		expect(mocks.useStaffTenantPermissionCatalogQuery).toHaveBeenLastCalledWith(
 			{
 				language: 'en',
@@ -926,7 +914,7 @@ describe('staff tenant role details route', () => {
 		englishView.unmount();
 
 		mocks.language = 'fr';
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.useStaffTenantPermissionCatalogQuery).toHaveBeenLastCalledWith(
 			{
@@ -936,7 +924,7 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('shows an "Updated" relative timestamp in the identity meta, omitting it when absent', () => {
-		const withTimestamp = renderPage();
+		const withTimestamp = renderRouteComponent(Route);
 		expect(
 			screen.getByTestId('staff-tenant-role-identity').textContent,
 		).toContain('Updated');
@@ -951,7 +939,7 @@ describe('staff tenant role details route', () => {
 			createdAt: null,
 			updatedAt: null,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 		expect(
 			screen.getByTestId('staff-tenant-role-identity').textContent,
 		).not.toContain('Updated');
@@ -970,7 +958,7 @@ describe('staff tenant role details route', () => {
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const tenantBand = screen.getByTestId('staff-tenant-role-tenant-band');
 		expect(tenantBand.textContent).toContain('publyapp.com/—');
@@ -982,7 +970,7 @@ describe('staff tenant role details route', () => {
 	test('marks the section named by the pathname as current and keeps its count badge', () => {
 		mocks.pathname = PERMISSIONS_PATHNAME;
 		mocks.permissionKeysCacheRevision = 7;
-		const view = renderPage();
+		const view = renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -998,7 +986,7 @@ describe('staff tenant role details route', () => {
 
 		view.unmount();
 		mocks.pathname = MEMBERS_PATHNAME;
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -1041,7 +1029,7 @@ describe('staff tenant role details route', () => {
 			isFullAccess: true,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const identity = screen.getByTestId('staff-tenant-role-identity');
 		expect(identity.textContent).toContain('System role');
@@ -1054,7 +1042,7 @@ describe('staff tenant role details route', () => {
 	test('opens the delete confirmation from the section body request', async () => {
 		mocks.toStaffTenantRoleDetails.mockReturnValue({ ...nonDefaultRole });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByText('Delete tenant role')).toBeNull();
 		act(() => sectionContext?.onDeleteRequest());
@@ -1070,7 +1058,7 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('edit role button navigates to open the edit drawer via search state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
@@ -1084,7 +1072,7 @@ describe('staff tenant role details route', () => {
 
 	test('renders the minimal edit-details drawer when the edit search param is set', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('role-edit-details-drawer-open')).toBeTruthy();
 		expect(screen.queryByTestId('role-edit-drawer-open')).toBeNull();
@@ -1100,7 +1088,7 @@ describe('staff tenant role details route', () => {
 		});
 		mocks.search = { edit: 1 };
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByTestId('role-edit-details-drawer-open')).toBeNull();
 		const navigation = mocks.navigate.mock.calls.at(-1)?.[0] as {
@@ -1128,7 +1116,7 @@ describe('staff tenant role details route', () => {
 			mutateAsync,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => sectionContext?.onDeleteRequest());
 
@@ -1178,7 +1166,7 @@ describe('staff tenant role details route', () => {
 			mutateAsync,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => sectionContext?.onDeleteRequest());
 
@@ -1212,7 +1200,7 @@ describe('staff tenant role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-details-not-found'),
@@ -1233,7 +1221,7 @@ describe('staff tenant role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -1252,7 +1240,7 @@ describe('staff tenant role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-role-details-not-found'),
@@ -1273,7 +1261,7 @@ describe('staff tenant role details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-role-details-error')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -1293,7 +1281,7 @@ describe('staff tenant role details route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -1313,7 +1301,7 @@ describe('staff tenant role details route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockImplementation(() => true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 		expect(screen.queryByText('Unable to load members.')).toBeNull();
@@ -1325,7 +1313,7 @@ describe('staff tenant role details route', () => {
 	// draft with no confirmation.
 	test('the URL nav-guard only blocks navigation while the edit drawer is open AND dirty', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -1338,7 +1326,7 @@ describe('staff tenant role details route', () => {
 
 	test('the URL nav-guard never blocks when the edit drawer is closed, even if reported dirty', () => {
 		mocks.search = {};
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => mocks.capturedOnDirtyChange?.(true));
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
@@ -1350,7 +1338,7 @@ describe('staff tenant role details route', () => {
 	// the guard's closure still sees the old (dirty) render.
 	test('a successful edit submit does not leave the nav guard blocking its own drawer close (W8-DRAWER)', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => mocks.capturedOnDirtyChange?.(true));
 		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
@@ -1383,7 +1371,7 @@ describe('staff tenant role details route', () => {
 	// navigation away (sibling route / Back) still blocks the dirty draft.
 	test('the nav-guard allows dirty section switches but still blocks real navigation away', () => {
 		mocks.search = { edit: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => mocks.capturedOnDirtyChange?.(true));
 
@@ -1412,7 +1400,7 @@ describe('staff tenant role details route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -1453,7 +1441,7 @@ describe('staff tenant role details route', () => {
 		};
 
 		mocks.pathname = PERMISSIONS_PATHNAME;
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.(sectionSwitchAway)).toBe(false);
 
@@ -1483,7 +1471,7 @@ describe('staff tenant role details route', () => {
 	// later clause can rescue the outcome.
 	test('a stale matrix-dirty flag does not block once the Permissions section is no longer showing', () => {
 		mocks.pathname = ROLE_PATHNAME;
-		renderPage();
+		renderRouteComponent(Route);
 
 		act(() => sectionContext?.onPermissionsDirtyChange(true));
 

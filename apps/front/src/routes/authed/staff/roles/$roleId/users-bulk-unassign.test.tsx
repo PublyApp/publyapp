@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1388 Partie B: the staff role "users" tab offers row selection but no
@@ -35,24 +53,10 @@
  * helper running over the harness's real `QueryClient`, so the test fails if
  * the list stops being invalidated.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 
 import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -209,7 +213,8 @@ vi.mock('react-i18next', () => ({
 
 			return (labels[bare] ?? bare).replace(
 				/\{\{(\w+)\}\}/g,
-				(_, name: string) => String(options?.[name] ?? ''),
+				(_, name: string) =>
+					String((options?.[name] as string | undefined) ?? ''),
 			);
 		},
 		i18n: { language: 'en' },
@@ -217,19 +222,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { settledQuery } from '~/test-helpers/build-query-result';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
 
 import { Route as RoleUsersRoute } from './users';
-
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isError_: false,
-	isFetching: false,
-	refetch: () => Promise.resolve(),
-});
 
 const usersPayload = () => ({
 	users: [
@@ -276,9 +272,6 @@ const usersListCacheKey = () => [
  * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
  * Same harness precedent as `staff-users-bulk-routing.test.tsx`.
  */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -290,13 +283,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -314,10 +304,6 @@ const buildHarness = () => {
 		getParentRoute: () => layoutRoute,
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([pageRoute]),
 	]);
@@ -341,7 +327,7 @@ const buildHarness = () => {
 
 const renderAtPage = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -87,6 +81,8 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
 import {
 	getSafeSearchRedirect,
 	isAllowedRedirectPath,
@@ -94,13 +90,6 @@ import {
 } from '@org/shared-ts/lib/safe-redirect-path';
 
 import { Route } from './login';
-
-const renderLoginRoute = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
 
 const fillCredentials = (email: string, password: string) => {
 	fireEvent.change(screen.getByLabelText('Email address'), {
@@ -127,7 +116,7 @@ describe('login route', () => {
 	});
 
 	test('renders the default sign-in state through i18n copy', async () => {
-		renderLoginRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('heading', { level: 1, name: 'Sign in' }),
@@ -148,7 +137,7 @@ describe('login route', () => {
 	test('shows the session-expired banner and swaps the heading to Welcome back', () => {
 		mocks.searchStr = '?rc=invalid_session';
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('Your session expired. Please sign in again.'),
@@ -165,7 +154,7 @@ describe('login route', () => {
 	test('shows the password-reset-success banner without swapping the heading', () => {
 		mocks.searchStr = '?rc=password_reset_success';
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Password reset successfully')).toBeTruthy();
 		expect(
@@ -181,7 +170,7 @@ describe('login route', () => {
 			}),
 		);
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 		fillCredentials('user@example.com', 'correct-horse-battery-staple');
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -204,7 +193,7 @@ describe('login route', () => {
 	test('does not broadcast a login on failed credentials', async () => {
 		mocks.login.mockRejectedValue({ status: 401 });
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 		fillCredentials('user@example.com', 'wrong-password');
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -221,7 +210,7 @@ describe('login route', () => {
 	test('shows the invalid-credentials alert and marks the password field invalid on 401', async () => {
 		mocks.login.mockRejectedValue({ status: 401 });
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 		fillCredentials('user@example.com', 'wrong-password');
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -246,7 +235,7 @@ describe('login route', () => {
 			errors: { Email: ['Enter a valid email address.'] },
 		});
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 		fillCredentials('user@example.com', 'correct-horse-battery-staple');
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -259,7 +248,7 @@ describe('login route', () => {
 	test('prefills the email field from the ?email= search param (the invitation-login handoff)', () => {
 		mocks.searchStr = '?email=invitee%40example.com';
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByLabelText('Email address')).toHaveProperty(
 			'value',
@@ -273,7 +262,7 @@ describe('login route', () => {
 			sessionExpiresAt: '2026-01-01T00:00:00.000Z',
 		});
 
-		renderLoginRoute();
+		renderRouteComponent(Route);
 		fillCredentials('invitee@example.com', 'correct-horse-battery-staple');
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 

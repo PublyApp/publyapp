@@ -4,12 +4,11 @@
 import {
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
 } from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -207,17 +206,9 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
-import { Route } from './$tenantId';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { Route } from './$tenantId';
 
 const ACTIVE_TENANT = {
 	id: '11111111-1111-1111-1111-111111111111',
@@ -248,11 +239,7 @@ const PENDING_TENANT = {
 	status: 'Pending',
 };
 
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff tenant details route', () => {
 	beforeEach(() => {
@@ -287,7 +274,7 @@ describe('staff tenant details route', () => {
 	});
 
 	test('renders the identity header, stat cards, organization card, and danger zone', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-page')).toBeTruthy();
 		expect(
@@ -333,7 +320,7 @@ describe('staff tenant details route', () => {
 			lastActivityAt: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const orgCard = screen.getByText('Organization').closest('section');
 		expect(orgCard).toBeTruthy();
@@ -356,14 +343,14 @@ describe('staff tenant details route', () => {
 			websiteUrl: 'javascript://evil.com/%0aalert(1)',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByText('Website')).toBeNull();
 		expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
 	});
 
 	test('renders the owners, pending invites, and roles stat cards from the new detail counts', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const ownersCard = screen.getByTestId('tenant-stat-owners');
 		expect(ownersCard.textContent).toContain('4');
@@ -388,7 +375,7 @@ describe('staff tenant details route', () => {
 			expiringSoonInvitationsCount: 0,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const invitesCard = screen.getByTestId('tenant-stat-invites');
 		expect(invitesCard.textContent).toContain('No invites expiring soon');
@@ -421,7 +408,7 @@ describe('staff tenant details route', () => {
 				: [],
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const ownersRows = screen.getByTestId('tenant-owners-rows');
 		expect(within(ownersRows).getByText('Maya Chen')).toBeTruthy();
@@ -436,14 +423,14 @@ describe('staff tenant details route', () => {
 	});
 
 	test('renders the Owners card empty state when there are no owner rows', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('No owners yet.')).toBeTruthy();
 	});
 
 	test('swaps the lifecycle row to Reactivate and enables Delete when the tenant is suspended', () => {
 		mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByRole('button', { name: 'Reactivate' })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
@@ -456,7 +443,7 @@ describe('staff tenant details route', () => {
 
 	test('renders the lifecycle row as unavailable (not a broken Reactivate) for a Pending tenant', () => {
 		mocks.toStaffTenantDetails.mockReturnValue(PENDING_TENANT);
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Lifecycle actions unavailable')).toBeTruthy();
 		expect(screen.queryByText('Reactivate Tenant')).toBeNull();
@@ -478,7 +465,7 @@ describe('staff tenant details route', () => {
 
 	test('confirming Suspend calls the suspend mutation and invalidates tenant queries', async () => {
 		mocks.suspendTenantMutation.mockResolvedValue(undefined);
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 		const dialog = await screen.findByRole('alertdialog');
@@ -500,7 +487,7 @@ describe('staff tenant details route', () => {
 			title: 'Invalid tenant',
 			detail: 'This tenant cannot be suspended.',
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 		const dialog = await screen.findByRole('alertdialog');
@@ -515,7 +502,7 @@ describe('staff tenant details route', () => {
 	test('confirming Delete calls the delete mutation and navigates back to the tenants list', async () => {
 		mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
 		mocks.deleteTenantMutation.mockResolvedValue(undefined);
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 		const dialog = await screen.findByRole('alertdialog');
@@ -546,7 +533,7 @@ describe('staff tenant details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -565,7 +552,7 @@ describe('staff tenant details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -584,7 +571,7 @@ describe('staff tenant details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -604,7 +591,7 @@ describe('staff tenant details route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});

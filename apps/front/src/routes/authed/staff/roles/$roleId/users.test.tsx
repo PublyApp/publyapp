@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { createElement, type JSX } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
@@ -168,11 +168,10 @@ vi.mock('../../_staff-list-team', () => ({
 	buildStaffTeamPanelGroups: () => [],
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
 import { buildColumns } from './_users-columns';
 import { Route } from './users';
-
-const Component = Route.options.component as () => JSX.Element;
-const renderPage = () => render(<Component />);
 const listPageProps = <K extends string>(key: K) =>
 	(mocks.listPageProps as Record<string, unknown> | null)?.[key];
 
@@ -280,7 +279,7 @@ describe('staff role users columns', () => {
 
 describe('staff role users page', () => {
 	test('renders the users inset with the API count and the assign action', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-users-page')).toBeTruthy();
 		expect(screen.getByTestId('staff-role-users-table')).toBeTruthy();
@@ -299,7 +298,7 @@ describe('staff role users page', () => {
 	test('hides the assign action unless the caller holds both permissions', () => {
 		assignPermission.canAssign = false;
 		try {
-			renderPage();
+			renderRouteComponent(Route);
 			expect(
 				screen.queryByRole('link', { name: /assign-staff-members/ }),
 			).toBeNull();
@@ -309,7 +308,7 @@ describe('staff role users page', () => {
 	});
 
 	test('keeps the bounded detail-tab chain', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const tabsContent = screen
 			.getByTestId('staff-role-users-table')
@@ -333,7 +332,7 @@ describe('staff role users page', () => {
 			refetch: vi.fn(),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-users-empty')).toBeTruthy();
 		expect(screen.queryByTestId('staff-role-users-page')).toBeNull();
@@ -349,7 +348,7 @@ describe('staff role users page', () => {
 			refetch: vi.fn(),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('no-permission-to-view-assigned-users'),

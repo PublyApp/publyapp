@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1314-r1 MAJOR regression guard: the both-dirty save→redirect path driven
@@ -23,24 +41,10 @@
  * change-email dialog. Nothing about the blocker predicate is re-implemented
  * or re-declared here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
@@ -189,17 +193,9 @@ vi.mock('./_change-email-dialog', () => ({
 	ChangeStaffUserEmailDialog: () => null,
 }));
 
-import { Route as StaffUserEditRoute } from './$userId-edit';
+import { settledQuery } from '~/test-helpers/build-query-result';
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
+import { Route as StaffUserEditRoute } from './$userId-edit';
 
 /**
  * `createFileRoute(...)(options)` does not attach id/path/parent — the
@@ -210,9 +206,6 @@ const settledQuery = (data: unknown) => ({
 // from the exported `options` union; the helper is the ONE widening point
 // (a single assert through a named shape), matching the repo's other
 // real-route suites.
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -227,13 +220,10 @@ const mountRealRoute = <TRoute,>(
 /** Browser histories leak window-level listeners across tests; every
  * harness registers here and is destroyed on teardown. Memory history never
  * registers one, but uniform teardown keeps the harness honest. */
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -266,10 +256,6 @@ const buildHarness = () => {
 		),
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([editRoute, detailStubRoute]),
 	]);
@@ -302,7 +288,7 @@ const buildHarness = () => {
 
 const renderAtEdit = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

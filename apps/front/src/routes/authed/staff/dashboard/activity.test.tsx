@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 type ActivitySearch = {
@@ -144,7 +144,7 @@ import { auditLogPeriodStart } from '../audit-logs/_list-search-params';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './activity';
 
-const Activity = Route.options.component as ComponentType;
+const Activity = routeComponent(Route);
 
 const auditRow = (overrides: Record<string, unknown> = {}) => ({
 	id: '0197b8f0-3333-7ccc-8ccc-cccccccccccc',

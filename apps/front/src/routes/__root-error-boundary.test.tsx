@@ -1,4 +1,3 @@
-/** @vitest-environment node */
 import { QueryClient } from '@tanstack/react-query';
 import {
 	createMemoryHistory,
@@ -9,6 +8,8 @@ import {
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+/** @vitest-environment node */
+import { widenOptions } from '~/__tests__/support/preload-harness';
 
 vi.unmock('react-i18next');
 
@@ -96,9 +97,6 @@ const buildRouter = (initialUrl: string, includeErrorPreview: boolean) => {
 	// `.addChildren` isn't part of its exported type — it's only ever called
 	// here, building a throwaway per-test route tree. The helper is the one
 	// widening point; the call site stays readable.
-	const widenOptions = <T,>(value: unknown): T => {
-		return value as T;
-	};
 	const routeTree = widenOptions<{
 		addChildren: (children: unknown[]) => typeof RootRoute;
 	}>(RootRoute).addChildren(children);

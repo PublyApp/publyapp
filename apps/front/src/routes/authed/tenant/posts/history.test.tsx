@@ -9,8 +9,9 @@ import {
 	screen,
 	within,
 } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantPublicationRow } from '~/lib/query/tenant-publications';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -190,7 +191,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './history';
 
-const TenantPostsHistoryPage = Route.options.component as ComponentType;
+const TenantPostsHistoryPage = routeComponent(Route);
 
 const row = (overrides: Record<string, unknown>): TenantPublicationRow => ({
 	id: 'pub-1',

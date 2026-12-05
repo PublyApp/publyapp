@@ -7,9 +7,10 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
@@ -301,7 +302,7 @@ const queryResult = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const RouteComponent = Route.options.component as () => JSX.Element;
+const RouteComponent = routeComponent(Route);
 
 const renderPage = () =>
 	render(

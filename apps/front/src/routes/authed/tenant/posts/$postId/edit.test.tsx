@@ -9,8 +9,9 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { act } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import {
 	BODY_KEY,
 	NO_OVERRIDE,
@@ -367,7 +368,7 @@ import { AuthedRouteBoundary } from '../_authed-route-boundary.test-helper';
 // eslint-disable-next-line import/first
 import { Route } from './edit';
 
-const TenantPostEditPage = Route.options.component as ComponentType;
+const TenantPostEditPage = routeComponent(Route);
 
 afterEach(() => {
 	cleanup();

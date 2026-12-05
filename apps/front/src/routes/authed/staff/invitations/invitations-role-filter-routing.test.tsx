@@ -1,10 +1,3 @@
-/** @vitest-environment jsdom */
-/**
- * The role filter of the real invitations route: changing it from page 2 must
- * not send the page-2 cursor, and a legacy `?role=<name>` link is resolved to
- * the role id (URL replaced) or dropped. Same real-router harness as
- * `invitations-bulk-revoke-routing.test.tsx`; only the data hooks are faked.
- */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
 	createMemoryHistory,
@@ -23,6 +16,17 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+/** @vitest-environment jsdom */
+/**
+ * The role filter of the real invitations route: changing it from page 2 must
+ * not send the page-2 cursor, and a legacy `?role=<name>` link is resolved to
+ * the role id (URL replaced) or dropped. Same real-router harness as
+ * `invitations-bulk-revoke-routing.test.tsx`; only the data hooks are faked.
+ */
+import {
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 
 const ROLE_WRITER = '11111111-1111-4111-8111-111111111111';
 const ROLE_READER = '22222222-2222-4222-8222-222222222222';
@@ -94,7 +98,7 @@ vi.mock('react-i18next', () => ({
 			}
 			const bare = key.includes(':') ? key.split(':').slice(1).join(':') : key;
 			return bare.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-				String(options?.[name] ?? ''),
+				String((options?.[name] as string | undefined) ?? ''),
 			);
 		},
 		i18n: { language: 'en' },
@@ -102,8 +106,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { Route as InvitationsListRoute } from './index';
-
-const widenOptions = <T,>(value: unknown): T => value as T;
 
 const payload = (nextCursor: string | null) => ({
 	data: [
@@ -130,15 +132,7 @@ const payload = (nextCursor: string | null) => ({
 	},
 });
 
-const settled = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 const ALL_ROLES = [
 	{ id: ROLE_WRITER, name: 'Writer' },
@@ -171,9 +165,6 @@ const mount = async (initialUrl: string) => {
 		path: LIST_ROUTE_PATH,
 		getParentRoute: () => layoutRoute,
 	});
-	const addChildrenOf = (route: unknown) =>
-		widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([InvitationsListRoute]),
 	]);
@@ -219,7 +210,7 @@ describe('invitations role filter (real route)', () => {
 	test('changing the role from page 2 requests the first page, not the page-2 cursor', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesLoaded());
 		mocks.useStaffInvitationsQuery.mockReturnValue(
-			settled(payload('cursor-2')),
+			settledQuery(payload('cursor-2')),
 		);
 		const { history } = await mount(`${LIST_ROUTE_PATH}?size=25`);
 
@@ -239,7 +230,7 @@ describe('invitations role filter (real route)', () => {
 		narrowed.counts.roleCounts = [
 			{ roleId: ROLE_READER, name: 'Reader', count: 1 },
 		];
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(narrowed));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(narrowed));
 		const { history } = await mount(
 			`${LIST_ROUTE_PATH}?status=accepted&role=writer`,
 		);
@@ -250,7 +241,7 @@ describe('invitations role filter (real route)', () => {
 
 	test('a legacy name no role carries is dropped from the URL', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesLoaded());
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		const { history } = await mount(`${LIST_ROUTE_PATH}?role=Ghost`);
 
 		await waitFor(() => expect(history.location.search).not.toContain('Ghost'));
@@ -260,7 +251,7 @@ describe('invitations role filter (real route)', () => {
 	test('an id whose role is gone from the roles list is dropped, never left loading', async () => {
 		const GONE = '99999999-9999-4999-8999-999999999999';
 		mocks.useStaffRolesQuery.mockReturnValue(rolesLoaded());
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		const { history } = await mount(
 			`${LIST_ROUTE_PATH}?role=${GONE},${ROLE_READER}`,
 		);
@@ -273,7 +264,7 @@ describe('invitations role filter (real route)', () => {
 	test('holds the list while a legacy name is unresolved: no request, no unfiltered flash', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesPending);
 		// The loader already cached the unfiltered first page.
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		await mount(`${LIST_ROUTE_PATH}?role=Writer`);
 
 		const [, options] = mocks.useStaffInvitationsQuery.mock.calls.at(-1) as [
@@ -290,7 +281,7 @@ describe('invitations role filter (real route)', () => {
 		withoutReader.counts.roleCounts = [
 			{ roleId: ROLE_WRITER, name: 'Writer', count: 1 },
 		];
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(withoutReader));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(withoutReader));
 		await mount(`${LIST_ROUTE_PATH}?role=${ROLE_READER}`);
 
 		await waitFor(() =>
@@ -300,7 +291,7 @@ describe('invitations role filter (real route)', () => {
 
 	test('when the roles lookup fails the ids are kept and labelled from the facet', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesFailed);
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		const { history } = await mount(`${LIST_ROUTE_PATH}?role=${ROLE_READER}`);
 
 		await waitFor(() =>
@@ -313,7 +304,7 @@ describe('invitations role filter (real route)', () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesFailed);
 		const noFacet = payload(null);
 		noFacet.counts.roleCounts = [];
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(noFacet));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(noFacet));
 		await mount(`${LIST_ROUTE_PATH}?role=${ROLE_READER}`);
 
 		await waitFor(() =>
@@ -325,7 +316,7 @@ describe('invitations role filter (real route)', () => {
 
 	test('when the roles lookup fails a legacy name resolves from the facet', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesFailed);
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		const { history } = await mount(`${LIST_ROUTE_PATH}?role=Writer`);
 
 		await waitFor(() => expect(lastVariables().roleId).toBe(ROLE_WRITER));
@@ -334,14 +325,14 @@ describe('invitations role filter (real route)', () => {
 
 	test('settle to rewrite window: the first render after the lookup settles already queries by id', async () => {
 		mocks.useStaffRolesQuery.mockReturnValue(rolesPending);
-		mocks.useStaffInvitationsQuery.mockReturnValue(settled(payload(null)));
+		mocks.useStaffInvitationsQuery.mockReturnValue(settledQuery(payload(null)));
 		const { history } = await mount(`${LIST_ROUTE_PATH}?role=writer`);
 		expect(lastVariables().roleId).toBeUndefined();
 
 		mocks.useStaffInvitationsQuery.mockClear();
 		mocks.useStaffRolesQuery.mockReturnValue(rolesLoaded());
 		// Re-render with the settled lookup (the URL still holds the name).
-		await history.replace(`${LIST_ROUTE_PATH}?role=writer&q=x`);
+		history.replace(`${LIST_ROUTE_PATH}?role=writer&q=x`);
 
 		// Every request made after the lookup settled carries the id, even
 		// before the URL has been rewritten: no unfiltered request in between.

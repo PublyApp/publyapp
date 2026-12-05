@@ -9,8 +9,9 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { ServerFailure } from '~/lib/server/server-failure';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -119,7 +120,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './calendar';
 
-const TenantPostsCalendarPage = Route.options.component as ComponentType;
+const TenantPostsCalendarPage = routeComponent(Route);
 const ORIGINAL_TIME_ZONE = process.env.TZ;
 
 const renderPage = () => {

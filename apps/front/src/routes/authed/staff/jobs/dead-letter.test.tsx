@@ -12,14 +12,8 @@
  * `Route.options.component`, and assert on the query-client spy — the
  * artefact, not an assistant.
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
@@ -371,10 +365,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	beforeEach(() => {
@@ -409,7 +400,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			error: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText(
@@ -420,7 +411,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	});
 
 	test('requeue calls invalidateQueries with [staff, staff-jobs] after successful mutateAsync', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Open the row's action menu, then click the Requeue item.
 		const rowTrigger = await screen.findByTestId('row-dl-1');
@@ -450,7 +441,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			new Error('Requeue failed'),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const rowTrigger = await screen.findByTestId('row-dl-1');
 		fireEvent.click(rowTrigger);

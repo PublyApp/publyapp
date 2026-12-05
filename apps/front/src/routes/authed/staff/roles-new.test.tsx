@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
 	createElement,
 	type ChangeEvent,
@@ -23,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 	navigate: vi.fn(),
 	useCreateStaffRoleMutation: vi.fn(),
 	useStaffPermissionCatalogQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
+	shouldLogoutForFailure: vi.fn<(_: unknown) => boolean>(() => false),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -250,12 +244,7 @@ const buildPermissionCatalogQuery = (
 	...overrides,
 });
 
-const renderPage = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff role create route', () => {
 	beforeEach(() => {
@@ -339,7 +328,7 @@ describe('staff role create route', () => {
 	});
 
 	test('links back to the staff roles list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -357,7 +346,7 @@ describe('staff role create route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -370,7 +359,7 @@ describe('staff role create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const picker = screen.getByRole('button', {
 			name: 'Choose icon and color',
@@ -428,7 +417,7 @@ describe('staff role create route', () => {
 			(error: unknown) => error instanceof Response && error.status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
@@ -457,7 +446,7 @@ describe('staff role create route', () => {
 			(error: unknown) => error instanceof Response && error.status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
@@ -485,7 +474,7 @@ describe('staff role create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
@@ -513,7 +502,7 @@ describe('staff role create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
@@ -536,7 +525,7 @@ describe('staff role create route', () => {
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -564,7 +553,7 @@ describe('staff role create route', () => {
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));

@@ -17,14 +17,8 @@
  * The dead-letter requeue mutation is tested via the dead-letter page test
  * (dead-letter.test.tsx), not here.
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffSystemJobDefinitionRow } from '~/lib/query/staff-jobs';
@@ -378,10 +372,7 @@ const SYSTEM_JOB_ROWS: StaffSystemJobDefinitionRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('system-jobs page: query invalidation after mutations (#1627 r5)', () => {
 	beforeEach(() => {
@@ -423,7 +414,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 			isFetching: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText("The platform's recurring jobs will appear here."),
@@ -432,7 +423,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 	});
 
 	test('toggle-enabled calls invalidateQueries after successful mutateAsync', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const toggle = await screen.findByTestId('system-job-toggle-sys-1');
 		fireEvent.click(toggle);
@@ -451,7 +442,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 	});
 
 	test('cron update calls invalidateQueries after successful mutateAsync', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The edit/trigger actions live in the row-actions menu.
 		fireEvent.click(screen.getByRole('button', { name: 'email.send' }));
@@ -476,7 +467,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 	});
 
 	test('trigger-now calls invalidateQueries after successful mutateAsync', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'email.send' }));
 		const trigger = await screen.findByTestId('system-job-trigger-sys-1');
@@ -499,7 +490,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 			new Error('Toggle failed'),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const toggle = await screen.findByTestId('system-job-toggle-sys-1');
 		fireEvent.click(toggle);
@@ -517,7 +508,7 @@ describe('system-jobs page: query invalidation after mutations (#1627 r5)', () =
 			new Error('Trigger failed'),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'email.send' }));
 		const trigger = await screen.findByTestId('system-job-trigger-sys-1');

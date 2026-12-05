@@ -241,27 +241,17 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 import {
+	renderRouteComponent,
+	routeComponent,
+	routeValidateSearch,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
+import {
 	createTenantInvitationColumns as createColumns,
 	isInvitationExpiringSoon,
 } from './_invitation-columns';
 import { Route } from './invitations';
-
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const getRouteComponent = () => Route.options.component as () => JSX.Element;
-
-const renderPage = () => {
-	const Component = getRouteComponent();
-	return render(<Component />);
-};
 
 describe('staff tenant invitations route', () => {
 	beforeEach(() => {
@@ -331,7 +321,7 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('renders the shared tenant shell with invitations active and the default list query state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-invitations-page')).toBeTruthy();
 		expect(screen.getByText('Acme Corporation')).toBeTruthy();
@@ -371,7 +361,7 @@ describe('staff tenant invitations route', () => {
 
 	test('invite people button opens the same-route drawer and keeps current invitation filters', () => {
 		mocks.search = { q: 'sam', status: 'pending' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
 
@@ -388,7 +378,7 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('shows the honest pending-invitations count next to the tab title, labelled as pending', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const title = screen.getByRole('heading', { name: /^Invitations/ });
 		expect(title.textContent).toContain('3 pending');
@@ -414,7 +404,7 @@ describe('staff tenant invitations route', () => {
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Authors')).toBeTruthy();
 		expect(screen.getByText('Reviewers')).toBeTruthy();
@@ -433,7 +423,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-invitations-table-empty'),
@@ -454,7 +444,7 @@ describe('staff tenant invitations route', () => {
 			q: 'sam',
 			status: 'pending',
 		};
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-invitations-page')).toBeTruthy();
 		expect(screen.getByTestId('invite-drawer-open')).toBeTruthy();
@@ -467,7 +457,7 @@ describe('staff tenant invitations route', () => {
 			q: 'sam',
 			status: 'pending',
 		};
-		renderPage();
+		renderRouteComponent(Route);
 
 		mocks.navigate.mockClear();
 		mocks.inviteHostOnOpenChange(false);
@@ -485,7 +475,7 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('does not render created/accepted columns not in the approved column list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByText('Created')).toBeNull();
 		expect(screen.queryByText('Accepted')).toBeNull();
@@ -517,7 +507,7 @@ describe('staff tenant invitations route', () => {
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getAllByRole('button', { name: /^Actions for/ }),
@@ -535,7 +525,7 @@ describe('staff tenant invitations route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
 		fireEvent.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
 
@@ -575,7 +565,7 @@ describe('staff tenant invitations route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
 		fireEvent.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
 
@@ -605,7 +595,7 @@ describe('staff tenant invitations route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
 		fireEvent.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
 
@@ -626,7 +616,7 @@ describe('staff tenant invitations route', () => {
 	test('a debounced search commit does not revert a status filter chosen within the debounce window (F1, deterministic timers)', async () => {
 		vi.useFakeTimers();
 		try {
-			const Component = getRouteComponent();
+			const Component = routeComponent(Route);
 			const renderResult = render(<Component />);
 
 			fireEvent.change(
@@ -657,7 +647,7 @@ describe('staff tenant invitations route', () => {
 		vi.useFakeTimers();
 		try {
 			mocks.search = { status: 'pending' };
-			const Component = getRouteComponent();
+			const Component = routeComponent(Route);
 			const renderResult = render(<Component />);
 
 			fireEvent.change(
@@ -688,14 +678,7 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('renders default status control when handed an already-canonicalized search (URL-level proof: deep-link-canonicalization.test.tsx)', () => {
-		const validateSearch = (
-			Route.options as {
-				validateSearch: (
-					search: Record<string, unknown>,
-				) => Record<string, unknown>;
-			}
-		).validateSearch;
-		const canonicalSearch = validateSearch({ status: 'bogus' });
+		const canonicalSearch = routeValidateSearch(Route)({ status: 'bogus' });
 
 		expect(
 			Object.prototype.hasOwnProperty.call(canonicalSearch, 'status'),
@@ -703,7 +686,7 @@ describe('staff tenant invitations route', () => {
 		expect(canonicalSearch.status).toBeUndefined();
 
 		mocks.search = canonicalSearch;
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('button', { name: /All statuses/ }).textContent,
@@ -729,7 +712,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-invitations-table-no-match'),
@@ -758,7 +741,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -777,7 +760,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -796,7 +779,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -816,7 +799,7 @@ describe('staff tenant invitations route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-invitations-table-error'),
@@ -838,7 +821,7 @@ describe('staff tenant invitations route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -853,7 +836,7 @@ describe('staff tenant invitations route', () => {
 				size: 25,
 				invite: 1,
 			};
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.change(
 				screen.getByTestId('staff-tenant-invitations-table-search'),
@@ -889,7 +872,7 @@ describe('staff tenant invitations route', () => {
 			size: 25,
 			invite: 1,
 		};
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-invitations-status-filter-trigger'),
@@ -951,7 +934,7 @@ describe('staff tenant invitations route', () => {
 		});
 
 		test('renders a labelled checkbox column when rows are present', () => {
-			renderPage();
+			renderRouteComponent(Route);
 
 			expect(
 				screen.getByRole('checkbox', { name: 'Select all rows' }),
@@ -961,7 +944,7 @@ describe('staff tenant invitations route', () => {
 		});
 
 		test('selecting one row reports the count and offers the export action; deselecting clears it', async () => {
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.click(screen.getByLabelText('Select alex@example.com'));
 
@@ -979,7 +962,7 @@ describe('staff tenant invitations route', () => {
 		});
 
 		test('select all rows selects every visible invitation and clear empties the selection', async () => {
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.click(
 				screen.getByRole('checkbox', { name: 'Select all rows' }),
@@ -1009,7 +992,7 @@ describe('staff tenant invitations route', () => {
 		});
 
 		test('prunes the selection when filtering leaves no visible rows', async () => {
-			const Component = getRouteComponent();
+			const Component = routeComponent(Route);
 			const renderResult = render(<Component />);
 
 			fireEvent.click(screen.getByLabelText('Select alex@example.com'));
@@ -1026,7 +1009,7 @@ describe('staff tenant invitations route', () => {
 		});
 
 		test('exports only the selected rows with email, access, invited by, status, created at, and expiry', async () => {
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.click(screen.getByLabelText('Select sam@example.com'));
 			fireEvent.click(

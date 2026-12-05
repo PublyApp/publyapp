@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -89,16 +83,10 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 
 import { Route } from './signup';
-
-const renderSignUpRoute = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
 
 describe('signup route', () => {
 	test('declares the auth i18n namespace', () => {
@@ -123,7 +111,7 @@ describe('signup route', () => {
 	test('renders the closed state with the info banner and disabled fields', () => {
 		mocks.signupsEnabled = false;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('signup-closed-alert')).toBeTruthy();
 		expect(
@@ -140,7 +128,7 @@ describe('signup route', () => {
 	test('renders the enabled state with an active form and no banner', () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByTestId('signup-closed-alert')).toBeNull();
 		expect(
@@ -158,7 +146,7 @@ describe('signup route', () => {
 			email: 'mara@northwind.co',
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -204,7 +192,7 @@ describe('signup route', () => {
 			},
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Test' },
@@ -248,7 +236,7 @@ describe('signup route', () => {
 			status: 400,
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -273,7 +261,7 @@ describe('signup route', () => {
 	test('rejects an 11-character password client-side without calling register', async () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -298,7 +286,7 @@ describe('signup route', () => {
 	test('shows validation errors and does not submit when names are blank or whitespace-only', async () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		// Whitespace-only, not truly empty: the native `required` attribute
 		// only rejects an empty string, so this is the case that only the
@@ -334,7 +322,7 @@ describe('signup route', () => {
 			errors: { Password: ['Password is too common.'] },
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -363,7 +351,7 @@ describe('signup route', () => {
 			errors: { Email: ['Email is already registered.'] },
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },

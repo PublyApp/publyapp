@@ -20,8 +20,8 @@ import {
 	render,
 	screen,
 } from '@testing-library/react';
-import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 const mocks = vi.hoisted(() => ({
 	scope: {
@@ -97,7 +97,7 @@ vi.mock('~/lib/api-client/client-manager', async (importOriginal) => {
 
 import { Route } from './dead-letter';
 
-const Page = Route.options.component as () => JSX.Element;
+const Page = routeComponent(Route);
 
 let queryClient: QueryClientType;
 

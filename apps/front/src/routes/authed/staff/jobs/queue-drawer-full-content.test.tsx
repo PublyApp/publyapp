@@ -6,9 +6,8 @@
  * portal). This verifies that the queue drawer shows the full cause after
  * click, proving parity with the dead-letter drawer.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffJobQueueRow } from '~/lib/query/staff-jobs';
@@ -303,10 +302,7 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('queue drawer: full content with inline portal mocks', () => {
 	beforeEach(() => {
@@ -333,7 +329,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 			error: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('Jobs waiting or being processed will appear here.'),
@@ -343,7 +339,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 
 	test('clicking Inspect opens the drawer and shows the full cause', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The drawer is not open initially
 		expect(screen.queryByTestId('staff-jobs-queue-drawer')).toBeNull();
@@ -379,7 +375,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Click the action trigger button (⋯)
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
@@ -411,7 +407,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Click the action trigger button (⋯)
 		const actionTrigger = screen.getByTestId('dropdown-trigger');

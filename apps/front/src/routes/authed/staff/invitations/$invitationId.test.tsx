@@ -113,17 +113,9 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 	LogoutRedirect: () => <div data-testid="logout-redirect">logout</div>,
 }));
 
-import { StaffInvitationDetailsPage } from './$invitationId';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
+import { StaffInvitationDetailsPage } from './$invitationId';
 
 const pendingInvitation = {
 	id: '11111111-1111-1111-1111-111111111111',

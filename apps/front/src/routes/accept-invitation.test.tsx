@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -210,13 +204,13 @@ vi.mock('react-i18next', () => ({
 	},
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+	routeLoader,
+} from '~/__tests__/support/render-route';
+
 import { Route } from './accept-invitation';
-
-const getRouteComponent = () =>
-	Route.options.component as () => ReturnType<typeof createElement>;
-
-const renderAcceptInvitationRoute = () =>
-	render(createElement(getRouteComponent()));
 
 describe('accept-invitation route', () => {
 	test('declares the auth i18n namespace', () => {
@@ -245,7 +239,7 @@ describe('accept-invitation route', () => {
 		test('renders the shared invalid-link view when the loader reports an invalid token', () => {
 			mocks.loaderData = { view: 'invalid' };
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(
 				screen.getByTestId('accept-invitation-invalid-link-view'),
@@ -259,7 +253,7 @@ describe('accept-invitation route', () => {
 			mocks.loaderData = { ...VALID_LOADER_DATA, userExists: false };
 			mocks.hasBrowserSessionCookie.mockReturnValue(false);
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(screen.getByTestId('accept-invitation-new-user')).toBeTruthy();
 		});
@@ -270,7 +264,7 @@ describe('accept-invitation route', () => {
 			mocks.pathname = '/accept-invitation';
 			mocks.searchStr = '?id=enc-id&token=tok';
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(
 				screen.getByTestId('accept-invitation-existing-signed-out'),
@@ -298,7 +292,7 @@ describe('accept-invitation route', () => {
 				data: undefined,
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(screen.getByTestId('accept-invitation-loading')).toBeTruthy();
 		});
@@ -311,7 +305,7 @@ describe('accept-invitation route', () => {
 				data: { email: 'Jordan@LatticeCloud.com' },
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(
 				screen.getByTestId('accept-invitation-existing-match'),
@@ -326,7 +320,7 @@ describe('accept-invitation route', () => {
 				data: { email: 'rui@northwind.co' },
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(screen.getByTestId('accept-invitation-mismatch')).toBeTruthy();
 		});
@@ -340,7 +334,7 @@ describe('accept-invitation route', () => {
 				data: undefined,
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(screen.getByTestId('accept-invitation-new-user')).toBeTruthy();
 		});
@@ -354,7 +348,7 @@ describe('accept-invitation route', () => {
 				data: undefined,
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			expect(
 				screen.getByTestId('accept-invitation-auth-lookup-error'),
@@ -391,7 +385,7 @@ describe('accept-invitation route', () => {
 			});
 
 			try {
-				renderAcceptInvitationRoute();
+				renderRouteComponent(Route);
 
 				fireEvent.click(screen.getByRole('button', { name: 'try-again' }));
 
@@ -414,7 +408,7 @@ describe('accept-invitation route', () => {
 				sessionExpiresAt: '2026-01-01T00:00:00.000Z',
 			});
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByLabelText('First name'), {
 				target: { value: 'Jordan' },
@@ -470,7 +464,7 @@ describe('accept-invitation route', () => {
 				.mockRejectedValueOnce({ status: 500, detail: 'Temporary outage' })
 				.mockResolvedValue({ targetPath: '/tenant' });
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByLabelText('First name'), {
 				target: { value: 'Jordan' },
@@ -532,7 +526,7 @@ describe('accept-invitation route', () => {
 				detail: 'Temporary outage',
 			});
 
-			const rendered = renderAcceptInvitationRoute();
+			const rendered = renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByLabelText('First name'), {
 				target: { value: 'Jordan' },
@@ -569,7 +563,7 @@ describe('accept-invitation route', () => {
 				data: { email: VALID_LOADER_DATA.email },
 			};
 			mocks.completeLoginRedirect.mockResolvedValue({ targetPath: '/tenant' });
-			rendered.rerender(createElement(getRouteComponent()));
+			rendered.rerender(createElement(routeComponent(Route)));
 
 			await waitFor(() =>
 				expect(
@@ -609,7 +603,7 @@ describe('accept-invitation route', () => {
 				sessionExpiresAt: '2026-01-01T00:00:00.000Z',
 			});
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 			fireEvent.click(
 				screen.getByRole('button', { name: 'Join organization' }),
 			);
@@ -634,7 +628,7 @@ describe('accept-invitation route', () => {
 				detail: 'User already exists',
 			});
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 			fireEvent.change(screen.getByLabelText('First name'), {
 				target: { value: 'Jordan' },
 			});
@@ -668,7 +662,7 @@ describe('accept-invitation route', () => {
 				data: { email: 'jordan@latticecloud.com' },
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 			fireEvent.click(
 				screen.getByRole('button', {
 					name: 'Not you? Use a different account',
@@ -689,7 +683,7 @@ describe('accept-invitation route', () => {
 				data: { email: 'rui@northwind.co' },
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 			fireEvent.click(
 				screen.getByRole('button', { name: 'Log out and sign in' }),
 			);
@@ -709,7 +703,7 @@ describe('accept-invitation route', () => {
 				data: { email: 'rui@northwind.co' },
 			};
 
-			renderAcceptInvitationRoute();
+			renderRouteComponent(Route);
 			fireEvent.click(
 				screen.getByRole('button', { name: 'Log out and continue' }),
 			);
@@ -724,13 +718,7 @@ describe('accept-invitation route', () => {
 describe('accept-invitation loader', () => {
 	type AcceptInvitationLoaderResult = { view: 'invalid' };
 
-	const loader = (
-		Route.options as {
-			loader: (args: {
-				location: { searchStr: string };
-			}) => Promise<AcceptInvitationLoaderResult>;
-		}
-	).loader;
+	const loader = routeLoader<AcceptInvitationLoaderResult>(Route);
 
 	beforeEach(() => {
 		vi.clearAllMocks();

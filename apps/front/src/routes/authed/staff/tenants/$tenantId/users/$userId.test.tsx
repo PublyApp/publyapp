@@ -1,14 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { JSX } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -203,23 +196,10 @@ vi.mock('@tanstack/react-query', () => ({
 	}),
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { Route } from './$userId';
-
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
 
 describe('staff tenant user details route', () => {
 	beforeEach(() => {
@@ -284,7 +264,7 @@ describe('staff tenant user details route', () => {
 	});
 
 	test('renders a read-only tenant user details page with shell navigation', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-user-details-page')).toBeTruthy();
 		expect(screen.getByText('Alex User')).toBeTruthy();
@@ -325,7 +305,7 @@ describe('staff tenant user details route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const view = screen.getByTestId('staff-tenant-user-details-not-found');
 		expect(view).toBeTruthy();
@@ -377,7 +357,7 @@ describe('staff tenant user details route', () => {
 				}),
 			);
 
-			renderPage();
+			renderRouteComponent(Route);
 
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
 			const view = screen.getByTestId(errorViewTestId);
@@ -396,7 +376,7 @@ describe('staff tenant user details route', () => {
 	test('renders not found view when the details payload cannot be normalized', () => {
 		mocks.toStaffTenantUserDetails.mockReturnValue(null);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-user-details-empty')).toBeTruthy();
 	});
@@ -404,7 +384,7 @@ describe('staff tenant user details route', () => {
 	test('renders a suspend action for an active tenant user and invalidates tenant data on success', async () => {
 		mocks.suspendTenantUserMutation.mockResolvedValue({ status: 'suspended' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 
@@ -440,7 +420,7 @@ describe('staff tenant user details route', () => {
 		});
 		mocks.reactivateTenantUserMutation.mockResolvedValue({ status: 'active' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
 
@@ -475,7 +455,7 @@ describe('staff tenant user details route', () => {
 			displayName: 'Alex User',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText(
@@ -487,7 +467,7 @@ describe('staff tenant user details route', () => {
 	});
 
 	test('renders a remove-from-tenant action and keeps it for all user statuses', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('button', { name: /Remove from tenant/i }),
@@ -500,7 +480,7 @@ describe('staff tenant user details route', () => {
 			message: 'Tenant user removed from tenant',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByRole('button', { name: /Remove from tenant/i }),
@@ -524,7 +504,7 @@ describe('staff tenant user details route', () => {
 			message: 'Tenant user removed from tenant',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByRole('button', { name: /Remove from tenant/i }),
@@ -572,7 +552,7 @@ describe('staff tenant user details route', () => {
 				detail: message,
 			});
 
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.click(
 				screen.getByRole('button', { name: /Remove from tenant/i }),
@@ -606,7 +586,7 @@ describe('staff tenant user details route', () => {
 			detail: 'Session expired',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByRole('button', { name: /Remove from tenant/i }),
@@ -644,7 +624,7 @@ describe('staff tenant user details route', () => {
 				detail: message,
 			});
 
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 
@@ -669,7 +649,7 @@ describe('staff tenant user details route', () => {
 			detail: 'Session expired',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 
@@ -696,7 +676,7 @@ describe('staff tenant user details route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -715,7 +695,7 @@ describe('staff tenant user details route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});

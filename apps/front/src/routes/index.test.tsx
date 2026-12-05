@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
@@ -56,7 +56,7 @@ const TOUR_TAB_IDS = [
 
 const ALWAYS_VISIBLE_MARKETING_SECTION_COUNT = 9;
 
-const LandingPage = Route.options.component as () => ReactElement;
+const LandingPage = routeComponent(Route);
 
 const renderLandingPage = () => render(<LandingPage />);
 

@@ -22,6 +22,15 @@ import { render } from '@testing-library/react';
  */
 export const widenOptions = <T,>(value: unknown): T => value as T;
 
+/**
+ * `.addChildren` exists at runtime on every route but is absent from the public
+ * types of file routes, so this is the one widening point; callers build a
+ * throwaway tree with `addChildrenOf(parent)(children)`.
+ */
+export const addChildrenOf = (route: unknown) =>
+	widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
+		.addChildren;
+
 const SOURCE_PATH = '/preload-source';
 
 type RouteOptions = Record<string, unknown> & {
