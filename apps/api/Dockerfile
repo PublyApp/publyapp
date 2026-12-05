@@ -61,7 +61,7 @@ RUN cd apps/api \
 # The chiseled runtime and migrate stages have no shell, so the writable tree the
 # non-root app needs at boot (.artifacts/logs, .artifacts/storage) is created here,
 # in the build stage, and copied into those stages with its owner already set.
-RUN mkdir -p /writable-artifacts/storage
+RUN mkdir -p /writable-artifacts/storage /writable-artifacts/logs
 
 FROM build AS migrations
 WORKDIR /src/apps/api

@@ -1,3 +1,5 @@
+using PublyApp.Api.Lib.Diagnostics;
+
 namespace PublyApp.Api.Infrastructure.Health;
 
 /// <summary>
@@ -12,8 +14,8 @@ public static class HttpHealthCli {
 	public const string HealthArg = "--http-health";
 
 	// Exit codes follow the Docker healthcheck convention: 0 healthy, 1 unhealthy.
-	public const int HealthyExitCode = 0;
-	public const int UnhealthyExitCode = 1;
+	public const int HealthyExitCode = CliExitCodes.Success;
+	public const int UnhealthyExitCode = CliExitCodes.Failure;
 
 	public const string DefaultUrl = "http://127.0.0.1:5000/health/ready";
 
@@ -22,7 +24,7 @@ public static class HttpHealthCli {
 	/// sets <see cref="Environment.ExitCode"/> so the process exits with the probe result.
 	/// </summary>
 	public static bool TryRun(string[] args) {
-		if (!HttpHealthCli._IsRequested(args)) {
+		if (!CliArguments.IsRequested(args, HttpHealthCli.HealthArg)) {
 			// The normal boot path must not even allocate a probe.
 			return false;
 		}
@@ -34,26 +36,39 @@ public static class HttpHealthCli {
 
 	/// <summary>Same contract, with the port supplied by the spec.</summary>
 	public static bool TryRun(string[] args, IHealthEndpointProbe probe) {
-		if (!HttpHealthCli._IsRequested(args)) {
+		if (!CliArguments.IsRequested(args, HttpHealthCli.HealthArg)) {
 			return false;
 		}
 
 		return HttpHealthCli._Run(args, probe);
 	}
 
-	private static bool _IsRequested(string[] args) {
-		return args.Length > 0
-			&& args[0].Equals(HttpHealthCli.HealthArg, StringComparison.Ordinal);
-	}
-
 	private static bool _Run(string[] args, IHealthEndpointProbe probe) {
 		var url = args.Length > 1 ? args[1] : HttpHealthCli.DefaultUrl;
-		Environment.ExitCode = probe
-			.IsHealthyAsync(url, CancellationToken.None)
-			.GetAwaiter()
-			.GetResult()
-			? HttpHealthCli.HealthyExitCode
-			: HttpHealthCli.UnhealthyExitCode;
+		if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+			|| (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) {
+			return HttpHealthCli._Fail($"Not an absolute http(s) URL: {url}");
+		}
+
+		try {
+			Environment.ExitCode = probe
+				.IsHealthyAsync(url, CancellationToken.None)
+				.GetAwaiter()
+				.GetResult()
+				? HttpHealthCli.HealthyExitCode
+				: HttpHealthCli.UnhealthyExitCode;
+		} catch (Exception ex) {
+			// The documented contract is an exit code, never a stack trace: whatever the
+			// adapter throws (now or later) still means unhealthy.
+			return HttpHealthCli._Fail(ex.Message);
+		}
+
+		return true;
+	}
+
+	private static bool _Fail(string cause) {
+		Console.Error.WriteLine(cause);
+		Environment.ExitCode = HttpHealthCli.UnhealthyExitCode;
 		return true;
 	}
 }

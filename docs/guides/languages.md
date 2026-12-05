@@ -48,7 +48,9 @@ where they are needed.
   itself; `commit-msg` falls back to `grep` when neither is available.
 - `.claude/hooks/session-start.sh`: prepares a fresh Claude Code cloud session, before the
   toolchain is installed.
-- Dockerfile `RUN` steps in images without Node (the .NET API images: the `apt-get` retry loop).
+- Dockerfile `RUN` steps in images without Node (the .NET API image's `build` and
+  `migrations` stages: `dotnet tool restore`, `dotnet restore`, `dotnet publish`, `mkdir`
+  and the `dotnet-ef` bundle; the final `migrate` and `runtime` stages have none).
 
 The list is closed: a new shell script needs the owner's OK and a line here.
 

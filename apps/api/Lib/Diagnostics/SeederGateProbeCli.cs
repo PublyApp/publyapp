@@ -22,15 +22,14 @@ public static class SeederGateProbeCli {
 
 	public const string LinePrefix = "SEED_GATE_RESULT:";
 	public const string EndMarker = "SEED_GATE_END";
-	public const int SuccessExitCode = 0;
+	public const int SuccessExitCode = CliExitCodes.Success;
 
 	/// <summary>
 	/// Returns true iff args request the probe (command handled). On handling, writes a JSON
 	/// payload with invariant assertions and exits with non-zero when the gate fails.
 	/// </summary>
 	public static bool TryRun(string[] args) {
-		if (args.Length == 0
-			|| !args[0].Equals(SeederGateProbeCli.VerifyArg, StringComparison.Ordinal)) {
+		if (!CliArguments.IsRequested(args, SeederGateProbeCli.VerifyArg)) {
 			return false;
 		}
 

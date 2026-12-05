@@ -7,7 +7,9 @@ namespace PublyApp.Api.Infrastructure.Health;
 /// drive every branch without binding a socket.
 /// </summary>
 public sealed class HttpClientHealthEndpointProbeAdapter : IHealthEndpointProbe, IDisposable {
-	private static readonly TimeSpan _ProbeTimeout = TimeSpan.FromSeconds(5);
+	// Keep strictly below the container healthcheck timeout (5s) so a slow readiness answer
+	// still exits 1 cleanly instead of being killed by the runtime before the probe returns.
+	private static readonly TimeSpan _ProbeTimeout = TimeSpan.FromSeconds(3);
 
 	private readonly HttpClient _HttpClient;
 

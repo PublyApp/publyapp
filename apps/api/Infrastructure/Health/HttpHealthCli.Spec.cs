@@ -2,6 +2,8 @@ using System.Net;
 
 using FluentAssertions;
 
+using PublyApp.Api.Lib.Testing.Helpers;
+
 using Xunit;
 
 namespace PublyApp.Api.Infrastructure.Health;
@@ -14,16 +16,22 @@ namespace PublyApp.Api.Infrastructure.Health;
 public sealed class HttpHealthCliSpec {
 	[Fact]
 	public void ItShouldExitHealthyWhenTheProbeReportsReady() {
-		HttpHealthCliSpec._RunHttpHealthCli(new MemoryHealthEndpointProbeAdapter(true))
-			.Should()
-			.Be(HttpHealthCli.HealthyExitCode);
+		var exitCode = CliExitCode.Run(() => HttpHealthCli.TryRun(
+			[HttpHealthCli.HealthArg],
+			new MemoryHealthEndpointProbeAdapter(true)
+		));
+
+		exitCode.Should().Be(HttpHealthCli.HealthyExitCode);
 	}
 
 	[Fact]
 	public void ItShouldExitUnhealthyWhenTheProbeReportsNotReady() {
-		HttpHealthCliSpec._RunHttpHealthCli(new MemoryHealthEndpointProbeAdapter(false))
-			.Should()
-			.Be(HttpHealthCli.UnhealthyExitCode);
+		var exitCode = CliExitCode.Run(() => HttpHealthCli.TryRun(
+			[HttpHealthCli.HealthArg],
+			new MemoryHealthEndpointProbeAdapter(false)
+		));
+
+		exitCode.Should().Be(HttpHealthCli.UnhealthyExitCode);
 	}
 
 	[Fact]
@@ -47,9 +55,35 @@ public sealed class HttpHealthCliSpec {
 	}
 
 	[Fact]
+	public void ItShouldExitUnhealthyForAMalformedUrlWithoutProbing() {
+		var probe = new MemoryHealthEndpointProbeAdapter(true);
+
+		var exitCode = CliExitCode.Run(() => HttpHealthCli.TryRun(
+			[HttpHealthCli.HealthArg, "not-a-url"],
+			probe
+		));
+
+		exitCode.Should().Be(HttpHealthCli.UnhealthyExitCode);
+		probe.LastUrl.Should().BeNull("the probe must not receive a malformed URL");
+	}
+
+	[Fact]
+	public void ItShouldExitUnhealthyWhenTheProbeThrows() {
+		var exitCode = CliExitCode.Run(() => HttpHealthCli.TryRun(
+			[HttpHealthCli.HealthArg],
+			new ThrowingHealthEndpointProbeAdapter()
+		));
+
+		exitCode.Should().Be(HttpHealthCli.UnhealthyExitCode);
+	}
+
+	[Fact]
 	public void ItShouldNotHandleArgsOtherThanHttpHealth() {
 		// Guards the CLI dispatch seam: anything else must fall through to the host.
-		HttpHealthCli.TryRun(["seed-bulk"], new MemoryHealthEndpointProbeAdapter(true)).Should().BeFalse();
+		HttpHealthCli
+			.TryRun(["seed-bulk"], new MemoryHealthEndpointProbeAdapter(true))
+			.Should()
+			.BeFalse();
 		HttpHealthCli.TryRun([], new MemoryHealthEndpointProbeAdapter(true)).Should().BeFalse();
 	}
 
@@ -77,26 +111,13 @@ public sealed class HttpHealthCliSpec {
 
 	[Fact]
 	public async Task ItShouldReportUnhealthyWhenTheRequestFails() {
-		using var adapter = new HttpClientHealthEndpointProbeAdapter(new StubHttpMessageHandler(fails: true));
+		using var adapter = new HttpClientHealthEndpointProbeAdapter(
+			new StubHttpMessageHandler(fails: true)
+		);
 
 		(await adapter.IsHealthyAsync(HttpHealthCli.DefaultUrl, CancellationToken.None))
 			.Should()
 			.BeFalse();
-	}
-
-	// Runs the probe exactly as Program.Main dispatches it and returns the exit code it
-	// set, restoring Environment.ExitCode so a probe result never leaks into the test
-	// runner's own exit status.
-	private static int _RunHttpHealthCli(IHealthEndpointProbe probe) {
-		var originalExitCode = Environment.ExitCode;
-		try {
-			HttpHealthCli.TryRun([HttpHealthCli.HealthArg], probe)
-				.Should()
-				.BeTrue("--http-health must be handled by the CLI");
-			return Environment.ExitCode;
-		} finally {
-			Environment.ExitCode = originalExitCode;
-		}
 	}
 
 	private sealed class MemoryHealthEndpointProbeAdapter(bool healthy) : IHealthEndpointProbe {
@@ -105,6 +126,12 @@ public sealed class HttpHealthCliSpec {
 		public Task<bool> IsHealthyAsync(string url, CancellationToken cancellationToken) {
 			this.LastUrl = url;
 			return Task.FromResult(healthy);
+		}
+	}
+
+	private sealed class ThrowingHealthEndpointProbeAdapter : IHealthEndpointProbe {
+		public Task<bool> IsHealthyAsync(string url, CancellationToken cancellationToken) {
+			throw new InvalidOperationException("probe failed");
 		}
 	}
 
