@@ -20,8 +20,7 @@ const ALLOWED_SONNER_IMPORTERS = new Set([
 	'components/ui/toaster.tsx',
 	'lib/mutation-feedback/mutation-toast.ts',
 ]);
-const QUERY_FACTORY_NAME =
-	/^build(?:Anonymous|Auth|Staff|Tenant)(?:Suspense)?(?:Mutation|Query)Options$/;
+const QUERY_FACTORY_NAME = /^buildScoped(?:Mutation|Query)Options$/;
 
 type SourceFile = {
 	relativePath: string;
@@ -520,12 +519,12 @@ describe('mutation feedback architecture classifiers', () => {
 
 	test('finds handlers.onToast in query-factory configuration', () => {
 		const allowed = `
-			buildStaffQueryOptions(config, {
+			buildScopedQueryOptions('staff', config, {
 				clientAccessor: getClientManager(),
 			});
 		`;
 		const violating = `
-			buildStaffQueryOptions(config, {
+			buildScopedQueryOptions('staff', config, {
 				handlers: {
 					onToast: displayFailure,
 				},

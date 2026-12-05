@@ -3,6 +3,7 @@ import type { ApiFailure } from '../api-failure/types';
 import type { MutationFeedbackMeta } from '../mutation-feedback/types';
 import type { QueryArgumentRecord, QueryKeySegment } from './keys';
 import type {
+	ClientAccessor,
 	QueryScope,
 	QueryErrorHandlers,
 	QueryFactoryOptions,
@@ -35,39 +36,15 @@ type QueryBaseOptions<TError = Error> = {
 // `useQuery`/`useMutation` call it builds from this object, never through here.
 type BaseQueryOptions<TError = Error> = QueryBaseOptions<TError>;
 
-type BaseSuspenseQueryOptions<TError = Error> = QueryBaseOptions<TError>;
-
 type BaseMutationOptions<TError = Error> = QueryBaseOptions<TError> & {
 	meta: MutationFeedbackMeta;
 };
 
-type TenantQueryConfig<
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
-> = {
+type ScopedQueryConfig<TApiClient, TData, TFetchedVariables, TError = Error> = {
 	queryKeyFn: () => QueryKeySegment[];
-	fetcher: (
-		client: TApiClient,
-		variables: TenantQueryVariablesRequired<TVariables>,
-	) => Promise<TData>;
+	fetcher: (client: TApiClient, variables: TFetchedVariables) => Promise<TData>;
 	handlers?: QueryErrorHandlers;
 } & BaseQueryOptions<TError>;
-
-type TenantSuspenseQueryConfig<
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
-> = {
-	queryKeyFn: () => QueryKeySegment[];
-	fetcher: (
-		client: TApiClient,
-		variables: TenantQueryVariablesRequired<TVariables>,
-	) => Promise<TData>;
-	handlers?: QueryErrorHandlers;
-} & BaseSuspenseQueryOptions<TError>;
 
 // Mutation variable bags are constrained to `object`, not to
 // `QueryArgumentRecord`: the factory only spreads them and forwards them to the
@@ -77,54 +54,107 @@ type TenantSuspenseQueryConfig<
 // example — so claiming they are query arguments would be a lie. `object` still
 // rejects a primitive (a string/number/boolean is not a variable bag) while
 // admitting every real bag shape.
-type TenantMutationConfig<
+type ScopedMutationConfig<
 	TApiClient,
 	TData,
-	TVariables extends object,
+	TFetchedVariables,
 	TError = Error,
 > = {
 	mutationKeyFn: () => QueryKeySegment[];
 	mutationFn: (
 		client: TApiClient,
-		variables: TenantQueryVariablesRequired<TVariables>,
+		variables: TFetchedVariables,
 	) => Promise<TData>;
 	handlers?: QueryErrorHandlers;
 } & BaseMutationOptions<TError>;
 
-type StaffQueryConfig<
+type TenantQueryConfig<
 	TApiClient,
 	TData,
 	TVariables extends QueryArgumentRecord,
 	TError = Error,
-> = {
-	queryKeyFn: () => QueryKeySegment[];
-	fetcher: (client: TApiClient, variables: TVariables) => Promise<TData>;
-	handlers?: QueryErrorHandlers;
-} & BaseQueryOptions<TError>;
-
-type StaffSuspenseQueryConfig<
+> = ScopedQueryConfig<
 	TApiClient,
 	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
-> = {
-	queryKeyFn: () => QueryKeySegment[];
-	fetcher: (client: TApiClient, variables: TVariables) => Promise<TData>;
-	handlers?: QueryErrorHandlers;
-} & BaseSuspenseQueryOptions<TError>;
+	TenantQueryVariablesRequired<TVariables>,
+	TError
+>;
 
-type StaffMutationConfig<
+type TenantMutationConfig<
 	TApiClient,
 	TData,
 	TVariables extends object,
 	TError = Error,
-> = {
-	mutationKeyFn: () => QueryKeySegment[];
-	mutationFn: (client: TApiClient, variables: TVariables) => Promise<TData>;
-	handlers?: QueryErrorHandlers;
-} & BaseMutationOptions<TError>;
+> = ScopedMutationConfig<
+	TApiClient,
+	TData,
+	TenantQueryVariablesRequired<TVariables>,
+	TError
+>;
+
+type SessionQueryConfig<
+	TApiClient,
+	TData,
+	TVariables extends QueryArgumentRecord,
+	TError = Error,
+> = ScopedQueryConfig<TApiClient, TData, TVariables, TError>;
+
+type SessionMutationConfig<
+	TApiClient,
+	TData,
+	TVariables extends object,
+	TError = Error,
+> = ScopedMutationConfig<TApiClient, TData, TVariables, TError>;
 
 type QueryFactoryOptionsForClient<TApiClient> = QueryFactoryOptions<TApiClient>;
+
+/** The scopes that read through a session-scoped client (no tenant id). */
+type SessionScope = Exclude<QueryScope, 'tenant'>;
+
+type ScopedKeyPart = {
+	tenantId?: string;
+	variables?: QueryArgumentRecord;
+};
+
+type ScopedCall<TApiClient, TFetchedVariables> = {
+	client: TApiClient;
+	variables: TFetchedVariables;
+};
+
+/**
+ * The one varying step between scopes: how a variable bag becomes the client
+ * call (and, for a query, the tenant/variable part of its key). Everything else
+ * in a scoped query/mutation options object is built once by the shared core.
+ */
+type ScopeStrategy<TApiClient, TInputVariables, TFetchedVariables> = {
+	scope: QueryScope;
+	call: (
+		clientAccessor: ClientAccessor<TApiClient>,
+		variables: TInputVariables,
+		handlers: QueryErrorHandlers,
+	) => ScopedCall<TApiClient, TFetchedVariables>;
+};
+
+type QueryScopeStrategy<TApiClient, TInputVariables, TFetchedVariables> =
+	ScopeStrategy<TApiClient, TInputVariables, TFetchedVariables> & {
+		keyPart: (
+			variables: TInputVariables,
+			handlers: QueryErrorHandlers,
+		) => ScopedKeyPart;
+	};
+
+export type ScopedQueryOptions<TInputVariables, TData, TError = Error> = {
+	queryKey: (variables: TInputVariables) => QueryKeySegment[];
+	fetcher: (variables: TInputVariables) => Promise<TData>;
+	onError?: (error: TError) => void;
+};
+
+export type ScopedMutationOptions<TInputVariables, TData, TError = Error> = {
+	mutationKey: QueryKeySegment[];
+	mutationFn: (variables: TInputVariables) => Promise<TData>;
+	onError?: (error: TError) => void;
+	meta: MutationFeedbackMeta;
+};
 
 const normalizeTenantId = (
 	tenantId: string | undefined,
@@ -204,6 +234,11 @@ const requireTenantId = (tenantId: string | undefined): string => {
 	return tenantId;
 };
 
+const resolveRequiredTenantId = <TVariables>(
+	variables: TenantQueryVariables<TVariables>,
+	handlers: QueryErrorHandlers,
+): string => requireTenantId(resolveTenantId(variables, handlers));
+
 const composeOnError = <TError>(
 	localOnError: ((error: TError) => void) | undefined,
 	generatedOnError: (error: TError) => void,
@@ -277,485 +312,271 @@ export const scopedKey = (
 	queryKey: readonly QueryKeySegment[],
 ): QueryKeySegment[] => [scope, ...queryKey];
 
-export const buildTenantQueryOptions = <
+const sessionClient = <TApiClient>(
+	scope: SessionScope,
+	clientAccessor: ClientAccessor<TApiClient>,
+): TApiClient =>
+	scope === 'staff'
+		? clientAccessor.getOrCreateStaffClient()
+		: clientAccessor.getOrCreateAnonymousClient();
+
+const createSessionCall = <TApiClient, TVariables>(
+	scope: SessionScope,
+	clientAccessor: ClientAccessor<TApiClient>,
+	variables: TVariables,
+): ScopedCall<TApiClient, TVariables> => ({
+	client: sessionClient(scope, clientAccessor),
+	variables,
+});
+
+const sessionQueryStrategy = <
+	TApiClient,
+	TVariables extends QueryArgumentRecord,
+>(
+	scope: SessionScope,
+): QueryScopeStrategy<TApiClient, TVariables, TVariables> => ({
+	scope,
+	keyPart: (variables) => ({
+		variables: stripUndefinedVariables(variables),
+	}),
+	call: (clientAccessor, variables) =>
+		createSessionCall(scope, clientAccessor, variables),
+});
+
+const sessionMutationStrategy = <TApiClient, TVariables extends object>(
+	scope: SessionScope,
+): ScopeStrategy<TApiClient, TVariables, TVariables> => ({
+	scope,
+	call: (clientAccessor, variables) =>
+		createSessionCall(scope, clientAccessor, variables),
+});
+
+const createTenantCall = <TApiClient, TVariables>(
+	clientAccessor: ClientAccessor<TApiClient>,
+	variables: TenantQueryVariables<TVariables>,
+	handlers: QueryErrorHandlers,
+): ScopedCall<TApiClient, TenantQueryVariablesRequired<TVariables>> => {
+	const tenantId = resolveRequiredTenantId(variables, handlers);
+	return {
+		client: clientAccessor.getOrCreateClient(tenantId),
+		variables: { ...variables, tenantId },
+	};
+};
+
+// A tenant query key resolves the tenant (variable or handler fallback) and
+// keeps the remaining arguments; the tenantId is its own key segment.
+const tenantQueryStrategy = <
+	TApiClient,
+	TVariables extends QueryArgumentRecord,
+>(): QueryScopeStrategy<
+	TApiClient,
+	TenantQueryVariables<TVariables>,
+	TenantQueryVariablesRequired<TVariables>
+> => ({
+	scope: 'tenant',
+	keyPart: (variables, handlers) => ({
+		tenantId: resolveRequiredTenantId(variables, handlers),
+		variables: stripTenantIdFromVariables(variables),
+	}),
+	call: (clientAccessor, variables, handlers) =>
+		createTenantCall(clientAccessor, variables, handlers),
+});
+
+// A tenant mutation key is built at mutation-create time, with no variables, so
+// the tenant resolution happens only in the call.
+const tenantMutationStrategy = <
+	TApiClient,
+	TVariables extends object,
+>(): ScopeStrategy<
+	TApiClient,
+	TenantQueryVariables<TVariables>,
+	TenantQueryVariablesRequired<TVariables>
+> => ({
+	scope: 'tenant',
+	call: (clientAccessor, variables, handlers) =>
+		createTenantCall(clientAccessor, variables, handlers),
+});
+
+const buildScopedQueryOptionsForStrategy = <
 	TApiClient,
 	TData,
-	TVariables extends QueryArgumentRecord,
+	TInputVariables,
+	TFetchedVariables,
 	TError = Error,
 >(
+	strategy: QueryScopeStrategy<TApiClient, TInputVariables, TFetchedVariables>,
+	config: ScopedQueryConfig<TApiClient, TData, TFetchedVariables, TError>,
+	options: QueryFactoryOptionsForClient<TApiClient>,
+): ScopedQueryOptions<TInputVariables, TData, TError> => {
+	const {
+		queryKeyFn,
+		fetcher,
+		handlers: localHandlers,
+		onError: localOnError,
+		...restOptions
+	} = config;
+	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
+	const queryKey = queryKeyFn();
+
+	return {
+		queryKey: (variables: TInputVariables) => {
+			const keyPart = strategy.keyPart(variables, mergedHandlers);
+			return buildScopedQueryKey(
+				strategy.scope,
+				queryKey,
+				keyPart.tenantId,
+				keyPart.variables,
+			);
+		},
+		fetcher: async (variables: TInputVariables): Promise<TData> => {
+			const call = strategy.call(
+				options.clientAccessor,
+				variables,
+				mergedHandlers,
+			);
+			return fetcher(call.client, call.variables);
+		},
+		onError: composeOnError<TError>(
+			localOnError,
+			makeErrorHandler<TError>(strategy.scope, mergedHandlers),
+		),
+		...restOptions,
+	};
+};
+
+const buildScopedMutationOptionsForStrategy = <
+	TApiClient,
+	TData,
+	TInputVariables,
+	TFetchedVariables,
+	TError = Error,
+>(
+	strategy: ScopeStrategy<TApiClient, TInputVariables, TFetchedVariables>,
+	config: ScopedMutationConfig<TApiClient, TData, TFetchedVariables, TError>,
+	options: QueryFactoryOptionsForClient<TApiClient>,
+): ScopedMutationOptions<TInputVariables, TData, TError> => {
+	const {
+		mutationKeyFn,
+		mutationFn,
+		handlers: localHandlers,
+		onError: localOnError,
+		...restOptions
+	} = config;
+	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
+	const mutationKey = mutationKeyFn();
+
+	return {
+		mutationKey: buildScopedQueryKey(strategy.scope, mutationKey),
+		mutationFn: async (variables: TInputVariables): Promise<TData> => {
+			const call = strategy.call(
+				options.clientAccessor,
+				variables,
+				mergedHandlers,
+			);
+			return mutationFn(call.client, call.variables);
+		},
+		onError: composeOnError<TError>(
+			localOnError,
+			makeErrorHandler<TError>(strategy.scope, mergedHandlers),
+		),
+		...restOptions,
+	};
+};
+
+export function buildScopedQueryOptions<
+	TApiClient,
+	TData,
+	TVariables extends QueryArgumentRecord = QueryArgumentRecord,
+	TError = Error,
+>(
+	scope: 'tenant',
 	config: TenantQueryConfig<TApiClient, TData, TVariables, TError>,
 	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (
-			variables: TenantQueryVariables<TVariables> = {} as TenantQueryVariables<TVariables>,
-		) => {
-			const tenantId = requireTenantId(
-				resolveTenantId(variables, mergedHandlers),
-			);
-			return buildScopedQueryKey(
-				'tenant',
-				queryKey,
-				tenantId,
-				stripTenantIdFromVariables(variables),
-			);
-		},
-		fetcher: async (
-			variables: TenantQueryVariables<TVariables>,
-		): Promise<TData> => {
-			const tenantId = requireTenantId(
-				resolveTenantId(variables, mergedHandlers),
-			);
-
-			const client = options.clientAccessor.getOrCreateClient(tenantId);
-			return fetcher(client, {
-				...(variables as TenantQueryVariables<TVariables>),
-				tenantId,
-			});
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('tenant', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildTenantSuspenseQueryOptions = <
+): ScopedQueryOptions<TenantQueryVariables<TVariables>, TData, TError>;
+export function buildScopedQueryOptions<
 	TApiClient,
 	TData,
-	TVariables extends QueryArgumentRecord,
+	TVariables extends QueryArgumentRecord = QueryArgumentRecord,
 	TError = Error,
 >(
-	config: TenantSuspenseQueryConfig<TApiClient, TData, TVariables, TError>,
+	scope: SessionScope,
+	config: SessionQueryConfig<TApiClient, TData, TVariables, TError>,
 	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
+): ScopedQueryOptions<TVariables, TData, TError>;
+export function buildScopedQueryOptions<
+	TApiClient,
+	TData,
+	TVariables extends QueryArgumentRecord = QueryArgumentRecord,
+	TError = Error,
+>(
+	scope: QueryScope,
+	config:
+		| TenantQueryConfig<TApiClient, TData, TVariables, TError>
+		| SessionQueryConfig<TApiClient, TData, TVariables, TError>,
+	options: QueryFactoryOptionsForClient<TApiClient>,
+):
+	| ScopedQueryOptions<TVariables, TData, TError>
+	| ScopedQueryOptions<TenantQueryVariables<TVariables>, TData, TError> {
+	if (scope === 'tenant') {
+		return buildScopedQueryOptionsForStrategy(
+			tenantQueryStrategy<TApiClient, TVariables>(),
+			config as TenantQueryConfig<TApiClient, TData, TVariables, TError>,
+			options,
+		);
+	}
 
-	return {
-		queryKey: (
-			variables: TenantQueryVariables<TVariables> = {} as TenantQueryVariables<TVariables>,
-		) => {
-			const tenantId = requireTenantId(
-				resolveTenantId(variables, mergedHandlers),
-			);
-			return buildScopedQueryKey(
-				'tenant',
-				queryKey,
-				tenantId,
-				stripTenantIdFromVariables(variables),
-			);
-		},
-		fetcher: async (
-			variables: TenantQueryVariables<TVariables>,
-		): Promise<TData> => {
-			const tenantId = requireTenantId(
-				resolveTenantId(variables, mergedHandlers),
-			);
+	return buildScopedQueryOptionsForStrategy(
+		sessionQueryStrategy<TApiClient, TVariables>(scope),
+		config as SessionQueryConfig<TApiClient, TData, TVariables, TError>,
+		options,
+	);
+}
 
-			const client = options.clientAccessor.getOrCreateClient(tenantId);
-			return fetcher(client, {
-				...(variables as TenantQueryVariables<TVariables>),
-				tenantId,
-			});
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('tenant', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildTenantMutationOptions = <
+export function buildScopedMutationOptions<
 	TApiClient,
 	TData,
 	TVariables extends object = QueryArgumentRecord,
 	TError = Error,
 >(
+	scope: 'tenant',
 	config: TenantMutationConfig<TApiClient, TData, TVariables, TError>,
 	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		mutationKeyFn,
-		mutationFn,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const mutationKey = mutationKeyFn();
-
-	return {
-		mutationKey: buildScopedQueryKey('tenant', mutationKey),
-		mutationFn: async (
-			variables: TenantQueryVariables<TVariables>,
-		): Promise<TData> => {
-			const tenantId = requireTenantId(
-				resolveTenantId(variables, mergedHandlers),
-			);
-
-			const client = options.clientAccessor.getOrCreateClient(tenantId);
-			return mutationFn(client, {
-				...(variables as TenantQueryVariables<TVariables>),
-				tenantId,
-			});
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('tenant', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildStaffQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'staff',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateStaffClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('staff', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildStaffSuspenseQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffSuspenseQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'staff',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateStaffClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('staff', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildStaffMutationOptions = <
+): ScopedMutationOptions<TenantQueryVariables<TVariables>, TData, TError>;
+export function buildScopedMutationOptions<
 	TApiClient,
 	TData,
 	TVariables extends object = QueryArgumentRecord,
 	TError = Error,
 >(
-	config: StaffMutationConfig<TApiClient, TData, TVariables, TError>,
+	scope: SessionScope,
+	config: SessionMutationConfig<TApiClient, TData, TVariables, TError>,
 	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		mutationKeyFn,
-		mutationFn,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const mutationKey = mutationKeyFn();
-
-	return {
-		mutationKey: buildScopedQueryKey('staff', mutationKey),
-		mutationFn: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateStaffClient();
-			return mutationFn(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('staff', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAnonymousQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'anonymous',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('anonymous', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAnonymousSuspenseQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffSuspenseQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'anonymous',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('anonymous', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAnonymousMutationOptions = <
+): ScopedMutationOptions<TVariables, TData, TError>;
+export function buildScopedMutationOptions<
 	TApiClient,
 	TData,
 	TVariables extends object = QueryArgumentRecord,
 	TError = Error,
 >(
-	config: StaffMutationConfig<TApiClient, TData, TVariables, TError>,
+	scope: QueryScope,
+	config:
+		| TenantMutationConfig<TApiClient, TData, TVariables, TError>
+		| SessionMutationConfig<TApiClient, TData, TVariables, TError>,
 	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		mutationKeyFn,
-		mutationFn,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const mutationKey = mutationKeyFn();
+):
+	| ScopedMutationOptions<TVariables, TData, TError>
+	| ScopedMutationOptions<TenantQueryVariables<TVariables>, TData, TError> {
+	if (scope === 'tenant') {
+		return buildScopedMutationOptionsForStrategy(
+			tenantMutationStrategy<TApiClient, TVariables>(),
+			config as TenantMutationConfig<TApiClient, TData, TVariables, TError>,
+			options,
+		);
+	}
 
-	return {
-		mutationKey: buildScopedQueryKey('anonymous', mutationKey),
-		mutationFn: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return mutationFn(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('anonymous', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAuthQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'auth',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('auth', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAuthSuspenseQueryOptions = <
-	TApiClient,
-	TData,
-	TVariables extends QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffSuspenseQueryConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		queryKeyFn,
-		fetcher,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const queryKey = queryKeyFn();
-
-	return {
-		queryKey: (variables: TVariables) =>
-			buildScopedQueryKey(
-				'auth',
-				queryKey,
-				undefined,
-				stripUndefinedVariables(variables),
-			),
-		fetcher: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return fetcher(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('auth', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
-
-export const buildAuthMutationOptions = <
-	TApiClient,
-	TData,
-	TVariables extends object = QueryArgumentRecord,
-	TError = Error,
->(
-	config: StaffMutationConfig<TApiClient, TData, TVariables, TError>,
-	options: QueryFactoryOptionsForClient<TApiClient>,
-) => {
-	const {
-		mutationKeyFn,
-		mutationFn,
-		handlers: localHandlers,
-		onError: localOnError,
-		...restOptions
-	} = config;
-	const mergedHandlers = mergeHandlers(localHandlers, options.handlers);
-	const mutationKey = mutationKeyFn();
-
-	return {
-		mutationKey: buildScopedQueryKey('auth', mutationKey),
-		mutationFn: async (variables: TVariables): Promise<TData> => {
-			const client = options.clientAccessor.getOrCreateAnonymousClient();
-			return mutationFn(client, variables);
-		},
-		onError: composeOnError<TError>(
-			localOnError,
-			makeErrorHandler<TError>('auth', mergedHandlers),
-		),
-		...restOptions,
-	};
-};
+	return buildScopedMutationOptionsForStrategy(
+		sessionMutationStrategy<TApiClient, TVariables>(scope),
+		config as SessionMutationConfig<TApiClient, TData, TVariables, TError>,
+		options,
+	);
+}

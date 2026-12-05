@@ -24,8 +24,8 @@ import type {
 	UpdateSystemJobDefinitionEnabledForStaffBody,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -285,11 +285,12 @@ const requireListResult = <T>(result: T | undefined, what: string): T => {
 	return result;
 };
 
-export const staffJobQueueQueryOptions = buildStaffQueryOptions<
+export const staffJobQueueQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindJobQueueItemsResponse,
 	StaffJobQueueQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_JOB_QUEUE_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -303,11 +304,12 @@ export const staffJobQueueQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffJobQueueDetailsQueryOptions = buildStaffQueryOptions<
+export const staffJobQueueDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	JobQueueItemDetail,
 	StaffJobQueueDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_JOB_QUEUE_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -325,11 +327,12 @@ export const staffJobQueueDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffDeadLettersQueryOptions = buildStaffQueryOptions<
+export const staffDeadLettersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindDeadLettersResponse,
 	StaffDeadLettersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_DEAD_LETTERS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -343,11 +346,12 @@ export const staffDeadLettersQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffDeadLetterDetailsQueryOptions = buildStaffQueryOptions<
+export const staffDeadLetterDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	DeadLetterDetail,
 	StaffDeadLetterDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_DEAD_LETTER_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -365,11 +369,12 @@ export const staffDeadLetterDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffSystemJobDefinitionsQueryOptions = buildStaffQueryOptions<
+export const staffSystemJobDefinitionsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindSystemJobDefinitionsResponse,
 	StaffSystemJobDefinitionsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -385,11 +390,12 @@ export const staffSystemJobDefinitionsQueryOptions = buildStaffQueryOptions<
 );
 
 export const staffSystemJobDefinitionDetailsQueryOptions =
-	buildStaffQueryOptions<
+	buildScopedQueryOptions<
 		ApiClient,
 		SystemJobDefinitionDetail,
 		StaffSystemJobDefinitionDetailsQueryVariables
 	>(
+		'staff',
 		{
 			queryKeyFn: () => [...STAFF_SYSTEM_JOB_DEFINITION_DETAILS_QUERY_KEY],
 			fetcher: async (client, variables) => {
@@ -407,11 +413,12 @@ export const staffSystemJobDefinitionDetailsQueryOptions =
 		{ clientAccessor: getClientManager() },
 	);
 
-export const staffJobPermissionsQueryOptions = buildStaffQueryOptions<
+export const staffJobPermissionsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetScopeAuthDataTenant,
 	Record<string, never>
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_JOB_PERMISSIONS_QUERY_KEY],
 		fetcher: async (client) => {
@@ -429,11 +436,12 @@ export const staffJobPermissionsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const requeueDeadLetterMutationOptions = buildStaffMutationOptions<
+export const requeueDeadLetterMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	{ jobId?: string | null } | undefined,
 	StaffRequeueDeadLetterInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_DEAD_LETTERS_QUERY_KEY, 'requeue'],
 		mutationFn: (client, variables) => {
@@ -455,11 +463,12 @@ export const requeueDeadLetterMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const updateSystemJobEnabledMutationOptions = buildStaffMutationOptions<
+export const updateSystemJobEnabledMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	SystemJobDefinitionDetail | undefined,
 	StaffUpdateSystemJobEnabledInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'enabled'],
 		mutationFn: (client, variables) => {
@@ -479,11 +488,12 @@ export const updateSystemJobEnabledMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const updateSystemJobCronMutationOptions = buildStaffMutationOptions<
+export const updateSystemJobCronMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	SystemJobDefinitionDetail | undefined,
 	StaffUpdateSystemJobCronInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'cron'],
 		mutationFn: (client, variables) => {
@@ -509,11 +519,12 @@ export const updateSystemJobCronMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const triggerSystemJobMutationOptions = buildStaffMutationOptions<
+export const triggerSystemJobMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	{ jobId?: string | null; scheduledFireAt?: Date | null } | undefined,
 	StaffTriggerSystemJobInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'trigger'],
 		mutationFn: (client, variables) =>

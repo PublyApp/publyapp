@@ -4,7 +4,7 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { GetProviderCapabilitiesForTenantResponse } from '@org/client-ts/models/index';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 /** @internal Unscoped — `scopedKey('tenant', …)` + tenantId is the only way to
  * build an invalidation/removal key from this. */
@@ -16,11 +16,12 @@ type ProviderCapabilitiesQueryVariables = { tenantId: string };
 
 /** `GET /publishing/capabilities`: what each provider accepts and whether the
  * operator lets tenants connect it (#2184). */
-export const providerCapabilitiesQueryOptions = buildTenantQueryOptions<
+export const providerCapabilitiesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetProviderCapabilitiesForTenantResponse,
 	ProviderCapabilitiesQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...PROVIDER_CAPABILITIES_QUERY_KEY],
 		fetcher: async (client) => {

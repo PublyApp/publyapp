@@ -11,8 +11,8 @@ import type {
 	GetAuditLogActionsResponse,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 } from '@org/shared-ts/lib/query/create-hooks';
 
 export type StaffAuditLogsQueryVariables = {
@@ -205,11 +205,12 @@ export const toStaffAuditLogRows = (
 	return rows;
 };
 
-export const staffAuditLogsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindAuditLogsResponse,
 	StaffAuditLogsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -227,11 +228,12 @@ export const staffAuditLogsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffAuditLogActionsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogActionsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetAuditLogActionsResponse,
 	Record<string, never>
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOG_ACTIONS_QUERY_KEY],
 		fetcher: async (client) => {
@@ -247,11 +249,12 @@ export const staffAuditLogActionsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffAuditLogDetailsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	AuditLogDetail,
 	StaffAuditLogDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOG_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -269,11 +272,12 @@ export const staffAuditLogDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const exportStaffAuditLogsMutationOptions = buildStaffMutationOptions<
+export const exportStaffAuditLogsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ArrayBuffer | undefined,
 	StaffAuditLogExportInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY, 'export'],
 		mutationFn: (client, variables) => {

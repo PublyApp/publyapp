@@ -23,7 +23,7 @@ import type {
 	UpdatePostBody,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -209,11 +209,12 @@ const toUntypedSegments = (segments: string[]) =>
 
 // ── Query options ──────────────────────────────────────────────────
 
-export const tenantPostsQueryOptions = buildTenantQueryOptions<
+export const tenantPostsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPostsForTenantResponse,
 	TenantPostsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_POSTS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -239,11 +240,12 @@ export const useTenantPostsQuery = (
 		queryFn: () => tenantPostsQueryOptions.fetcher(variables),
 	});
 
-export const tenantPostDetailsQueryOptions = buildTenantQueryOptions<
+export const tenantPostDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	PostDetail,
 	{ postId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_POST_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {

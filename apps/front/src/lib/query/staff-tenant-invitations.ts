@@ -11,8 +11,8 @@ import type {
 	StaffTenantInvitationListItem,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -163,11 +163,12 @@ export const isStaffTenantInvitationRevocable = ({
 }: Pick<StaffTenantInvitationRow, 'status'>): boolean =>
 	normalizeStatusToken(status) === 'pending';
 
-export const staffTenantInvitationsQueryOptions = buildStaffQueryOptions<
+export const staffTenantInvitationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindInvitationsForTenantAsStaffResult,
 	StaffTenantInvitationsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_INVITATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -188,11 +189,12 @@ export const staffTenantInvitationsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const revokeStaffTenantInvitationMutationOptions = buildStaffMutationOptions<
+const revokeStaffTenantInvitationMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffTenantInvitationActionVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'invitations', 'revoke'],
 		mutationFn: (client, variables) =>

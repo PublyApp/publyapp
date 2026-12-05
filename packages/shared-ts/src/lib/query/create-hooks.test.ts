@@ -1,12 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import {
-	buildAnonymousQueryOptions,
-	buildAuthQueryOptions,
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
-	buildTenantMutationOptions,
-	buildTenantQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from './create-hooks';
 
@@ -51,7 +47,8 @@ beforeEach(() => {
 });
 
 test('tenant query resolves tenantId from variables and uses tenant client', async () => {
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
@@ -71,7 +68,8 @@ test('tenant query resolves tenantId from variables and uses tenant client', asy
 });
 
 test('tenant mutation resolves tenantId from handler fallback when variable is absent', async () => {
-	const options = buildTenantMutationOptions(
+	const options = buildScopedMutationOptions(
+		'tenant',
 		{
 			mutationKeyFn: () => ['tenant-mutation:tenant'],
 			mutationFn: async (client, vars) =>
@@ -92,7 +90,8 @@ test('tenant mutation resolves tenantId from handler fallback when variable is a
 });
 
 test('tenant query resolves blank tenantId via handler fallback', async () => {
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
@@ -114,7 +113,8 @@ test('tenant query resolves blank tenantId via handler fallback', async () => {
 });
 
 test('tenant query key includes tenant and query variables', () => {
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
@@ -132,7 +132,8 @@ test('tenant query key includes tenant and query variables', () => {
 });
 
 test('tenant query key sorts query variable keys consistently', () => {
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
@@ -151,7 +152,8 @@ test('tenant query key sorts query variable keys consistently', () => {
 });
 
 test('tenant mutation key does not include fallback tenant at build time', () => {
-	const options = buildTenantMutationOptions(
+	const options = buildScopedMutationOptions(
+		'tenant',
 		{
 			mutationKeyFn: () => ['tenant-mutation:tenant'],
 			mutationFn: async (client, vars) =>
@@ -168,7 +170,8 @@ test('tenant mutation key does not include fallback tenant at build time', () =>
 });
 
 test('tenant query key throws when tenantId is not resolvable', () => {
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) => `${client.scope}-${vars.tenantId}-fetch`,
@@ -182,7 +185,8 @@ test('tenant query key throws when tenantId is not resolvable', () => {
 });
 
 test('staff query uses staff client and not tenant/anonymous clients', async () => {
-	const options = buildStaffQueryOptions(
+	const options = buildScopedQueryOptions(
+		'staff',
 		{
 			queryKeyFn: () => ['staff:staff'],
 			fetcher: async (client) => client.scope,
@@ -198,7 +202,8 @@ test('staff query uses staff client and not tenant/anonymous clients', async () 
 });
 
 test('staff query key includes variables for cache separation', () => {
-	const options = buildStaffQueryOptions(
+	const options = buildScopedQueryOptions(
+		'staff',
 		{
 			queryKeyFn: () => ['staff:staff'],
 			fetcher: async (client) => client.scope,
@@ -214,7 +219,8 @@ test('staff query key includes variables for cache separation', () => {
 });
 
 test('staff query key does not include empty variables object', () => {
-	const options = buildStaffQueryOptions(
+	const options = buildScopedQueryOptions(
+		'staff',
 		{
 			queryKeyFn: () => ['staff:staff'],
 			fetcher: async (client) => client.scope,
@@ -229,7 +235,8 @@ test('staff query key does not include empty variables object', () => {
 });
 
 test('anonymous query uses anonymous client', async () => {
-	const options = buildAnonymousQueryOptions(
+	const options = buildScopedQueryOptions(
+		'anonymous',
 		{
 			queryKeyFn: () => ['anon:anonymous'],
 			fetcher: async (client) => client.scope,
@@ -245,7 +252,8 @@ test('anonymous query uses anonymous client', async () => {
 });
 
 test('anonymous query key includes variables for cache separation', () => {
-	const options = buildAnonymousQueryOptions(
+	const options = buildScopedQueryOptions(
+		'anonymous',
 		{
 			queryKeyFn: () => ['anon:anonymous'],
 			fetcher: async (client) => client.scope,
@@ -263,7 +271,8 @@ test('anonymous query key includes variables for cache separation', () => {
 test('tenant onError triggers onLogout for 401 and skips toast', async () => {
 	const onLogout = vi.fn();
 	const onToast = vi.fn();
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async () => 'unused',
@@ -283,7 +292,8 @@ test('non-401 errors trigger onToast for tenant scope', async () => {
 	const onLogout = vi.fn();
 	const onToast = vi.fn();
 	const onError = vi.fn();
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async () => 'unused',
@@ -304,7 +314,8 @@ test('non-401 errors trigger onToast for tenant scope', async () => {
 
 test('local onError is called even when generated handler throws', () => {
 	const onError = vi.fn();
-	const options = buildTenantQueryOptions(
+	const options = buildScopedQueryOptions(
+		'tenant',
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async () => 'unused',
@@ -329,7 +340,8 @@ test('local onError is called even when generated handler throws', () => {
 test('anonymous auth errors do not trigger onLogout for 401', async () => {
 	const onLogout = vi.fn();
 	const onToast = vi.fn();
-	const options = buildAnonymousQueryOptions(
+	const options = buildScopedQueryOptions(
+		'anonymous',
 		{
 			queryKeyFn: () => ['anon:anonymous'],
 			fetcher: async () => 'unused',
@@ -359,7 +371,8 @@ test('scopedKey prepends the scope prefix a query factory produces', () => {
 test('auth query errors follow anonymous-style 401 handling (no onLogout)', async () => {
 	const onLogout = vi.fn();
 	const onToast = vi.fn();
-	const options = buildAuthQueryOptions(
+	const options = buildScopedQueryOptions(
+		'auth',
 		{
 			queryKeyFn: () => ['auth:anonymous'],
 			fetcher: async () => 'unused',
@@ -376,7 +389,8 @@ test('auth query errors follow anonymous-style 401 handling (no onLogout)', asyn
 });
 
 test('staff mutation preserves explicit feedback metadata', () => {
-	const options = buildStaffMutationOptions(
+	const options = buildScopedMutationOptions(
+		'staff',
 		{
 			mutationKeyFn: () => ['staff-mutation:staff'],
 			mutationFn: async (client) => client.scope,
@@ -391,7 +405,8 @@ test('staff mutation preserves explicit feedback metadata', () => {
 });
 
 test('staff mutation requires feedback metadata', () => {
-	buildStaffMutationOptions(
+	buildScopedMutationOptions(
+		'staff',
 		// @ts-expect-error Mutation factories require explicit feedback metadata.
 		{
 			mutationKeyFn: () => ['staff-mutation:staff'],

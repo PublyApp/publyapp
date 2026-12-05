@@ -66,7 +66,7 @@ export const toCurrentUser = (
 
 // `/auth/user-auth-data` is scope-agnostic: it must authenticate whichever
 // account is signed in (tenant or staff), so this bypasses the staff-only
-// `buildStaffQueryOptions` factory and reads through the session-neutral
+// `buildScopedQueryOptions` factory and reads through the session-neutral
 // client instead (r3-shell-F3 — a tenant session was previously invisible
 // here, since `getOrCreateStaffClient()` never carries a tenant token).
 const fetchCurrentUser = async (): Promise<GetUserAuthDataResult> => {

@@ -84,7 +84,7 @@ describe('buildFindStaffTenantUsersQueryParameters', () => {
 describe('buildCreateStaffTenantUserInvitationBody', () => {
 	test('marks invitation validation as handled by its form', () => {
 		// Under the mocked useMutation (identity), calling the hook returns
-		// exactly the options object buildStaffMutationOptions produced —
+		// exactly the options object buildScopedMutationOptions produced —
 		// meta included. Asserting on the same options object the hook wires
 		// pins the contract without widening through unknown.
 		const mutationOptions = createStaffTenantUserInvitationMutationOptions;

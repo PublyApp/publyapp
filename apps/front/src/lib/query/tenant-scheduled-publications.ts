@@ -9,7 +9,7 @@ import type {
 	ScheduledPublicationItem,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -210,11 +210,12 @@ export const toScheduledPublicationRows = (
 	return rows;
 };
 
-export const scheduledPublicationsQueryOptions = buildTenantQueryOptions<
+export const scheduledPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindScheduledPublicationsResponse,
 	ScheduledPublicationsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -242,11 +243,12 @@ export const useScheduledPublicationsQuery = (
 
 /** One post's own publications: every live status, no window, no paging. Shares
  * the tenant-scheduled-publications key, so the existing invalidation covers it. */
-export const postPublicationsQueryOptions = buildTenantQueryOptions<
+export const postPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPostPublicationsResponse,
 	{ postId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {

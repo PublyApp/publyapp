@@ -9,7 +9,7 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { FindAggregatorsForTenantResponse } from '@org/client-ts/models/index';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
 
@@ -47,11 +47,12 @@ export const toAggregatorRows = (
 			: null,
 	}));
 
-export const aggregatorsQueryOptions = buildTenantQueryOptions<
+export const aggregatorsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindAggregatorsForTenantResponse,
 	{ tenantId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
 		fetcher: async (client) => {

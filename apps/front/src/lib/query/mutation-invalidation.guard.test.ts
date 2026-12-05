@@ -891,7 +891,7 @@ describe('mutation modules invalidate their list query family (#359)', () => {
 // `countListQueryFactories` decides whether a module owns a list query by
 // splitting the generic arguments of every `build*QueryOptions<…>` factory and
 // inspecting the THIRD argument. If that third argument is itself generic —
-// `buildStaffQueryOptions<ApiClient, Response, SomeWrapper<PageQueryVariables>>` —
+// `buildScopedQueryOptions<ApiClient, Response, SomeWrapper<PageQueryVariables>>` —
 // the non-greedy regex stops at the FIRST `>` (closing `SomeWrapper`), and the
 // post-split `replace(/<.*$/, '')` strips the generic, leaving `SomeWrapper`,
 // which does NOT match `*QueryVariables`. The factory is silently skipped →
@@ -905,11 +905,12 @@ export type PageQueryVariables = {
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildStaffQueryOptions<
+const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	SomeWrapper<PageQueryVariables>
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-users'],
 		fetcher: async () => ({}),
@@ -941,11 +942,12 @@ export type StaffUsersQueryVariables = {
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildStaffQueryOptions<
+const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	StaffUsersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-users'],
 		fetcher: async () => ({}),
@@ -976,11 +978,12 @@ export type StaffUsersQueryVariables = {
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildStaffQueryOptions<
+const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	StaffUsersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-users'],
 		fetcher: async () => ({ id: 'a > b' }),
@@ -1011,11 +1014,12 @@ describe('imported *QueryVariables type throws loudly (#1691)', () => {
 		const importedType = `
 import { ImportedQueryVariables } from './somewhere';
 
-const staffUsersQueryOptions = buildStaffQueryOptions<
+const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	ImportedQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-users'],
 		fetcher: async () => ({}),
@@ -1045,14 +1049,14 @@ const staffUsersQueryOptions = buildStaffQueryOptions<
  * that short-circuited the AST analysis when the source did not contain
  * the literal string `build*QueryOptions<` produced a silent false
  * negative for modules that import the factory under an alias
- * (`import { buildStaffQueryOptions as bsq } from '...'` then `bsq<…>(…)`).
+ * (`import { buildScopedQueryOptions as bsq } from '...'` then `bsq<…>(…)`).
  * The cost of `ts.createSourceFile` on the full tree (26 real modules,
  * 250 KB, 51 ms in practice) is negligible compared to the risk of a
  * "nothing to report" hiding a regression. The AST does the analysis
  * anyway; the textual regex was just an unreliable shortcut.
  *
  * Alias resolution (#1925-r3, point 1) : an import
- * `import { buildStaffQueryOptions as bsq } from '...'` makes the call
+ * `import { buildScopedQueryOptions as bsq } from '...'` makes the call
  * site use `bsq<…>(…)`, which does not match the name pattern. We
  * build a map of local alias → imported name from ImportDeclaration
  * nodes to resolve the name before matching.
@@ -1062,11 +1066,185 @@ const staffUsersQueryOptions = buildStaffQueryOptions<
  * `countListQueryFactories` returns 0 silently. It now throws with
  * the file name and the parse diagnostics.
  */
+interface SourceFileWithDiagnostics extends ts.SourceFile {
+	parseDiagnostics: readonly ts.Diagnostic[];
+}
+
+const assertParsedSource = (
+	sourceFile: ts.SourceFile,
+	fileName: string,
+): void => {
+	const { parseDiagnostics } = sourceFile as SourceFileWithDiagnostics;
+	if (!parseDiagnostics || parseDiagnostics.length === 0) {
+		return;
+	}
+
+	const messages = parseDiagnostics
+		.map((diagnostic) =>
+			typeof diagnostic.messageText === 'string'
+				? diagnostic.messageText
+				: diagnostic.messageText.messageText,
+		)
+		.join('; ');
+	throw new Error(
+		`countListQueryFactories: source '${fileName}' failed to parse (${parseDiagnostics.length} diagnostic(s): ${messages}). The classifier cannot analyze a partial AST — fix the syntax error.`,
+	);
+};
+
+const collectImportAliases = (
+	sourceFile: ts.SourceFile,
+): Map<string, string> => {
+	const importAliases = new Map<string, string>();
+	ts.forEachChild(sourceFile, (node) => {
+		if (!ts.isImportDeclaration(node) || !node.importClause) {
+			return;
+		}
+		const bindings = node.importClause.namedBindings;
+		if (!bindings || !ts.isNamedImports(bindings)) {
+			return;
+		}
+		for (const specifier of bindings.elements) {
+			const localName = specifier.name.text;
+			importAliases.set(localName, specifier.propertyName?.text ?? localName);
+		}
+	});
+	return importAliases;
+};
+
+const collectTypeDeclarations = (
+	sourceFile: ts.SourceFile,
+): Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration> => {
+	const typeDeclarations = new Map<
+		string,
+		ts.TypeAliasDeclaration | ts.InterfaceDeclaration
+	>();
+	ts.forEachChild(sourceFile, (node) => {
+		if (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) {
+			typeDeclarations.set(node.name.text, node);
+		}
+	});
+	return typeDeclarations;
+};
+
+// Fields that characterize a paginated list (cursor/keyset or offset).
+const isPaginationMember = (name: string): boolean =>
+	/(?:^|\.)(?:cursor|sortId|sortOrder|size|page|limit|q)$/.test(name);
+
+// Determines whether a type (TypeLiteral or interface) declares pagination.
+const declaresPagination = (
+	node: ts.TypeAliasDeclaration | ts.InterfaceDeclaration,
+	sourceFile: ts.SourceFile,
+	typeDeclarations: Map<
+		string,
+		ts.TypeAliasDeclaration | ts.InterfaceDeclaration
+	>,
+): boolean => {
+	if (ts.isTypeAliasDeclaration(node)) {
+		const typeNode = node.type;
+		if (ts.isTypeLiteralNode(typeNode)) {
+			return typeNode.members.some(
+				(member) =>
+					ts.isPropertySignature(member) &&
+					member.name !== undefined &&
+					ts.isIdentifier(member.name) &&
+					isPaginationMember(member.name.text),
+			);
+		}
+		// type X = SomeWrapper<...> (alias to a parameterized type): resolve
+		// recursively if the target is declared in the source.
+		if (ts.isTypeReferenceNode(typeNode)) {
+			const target = typeDeclarations.get(
+				typeNode.typeName.getText(sourceFile),
+			);
+			if (target) {
+				return declaresPagination(target, sourceFile, typeDeclarations);
+			}
+		}
+		return false;
+	}
+
+	return node.members.some(
+		(member) =>
+			ts.isPropertySignature(member) &&
+			member.name !== undefined &&
+			ts.isIdentifier(member.name) &&
+			isPaginationMember(member.name.text),
+	);
+};
+
+// Extracts the `*QueryVariables` type name from a generic argument (may be
+// nested inside a generic: SomeWrapper<PageQueryVariables>).
+const extractVariablesTypeName = (
+	typeNode: ts.TypeNode,
+	sourceFile: ts.SourceFile,
+): string | null => {
+	if (!ts.isTypeReferenceNode(typeNode)) {
+		return null;
+	}
+
+	const refName = typeNode.typeName.getText(sourceFile);
+	if (refName.endsWith('QueryVariables')) {
+		return refName;
+	}
+
+	for (const argument of typeNode.typeArguments ?? []) {
+		const nested = extractVariablesTypeName(argument, sourceFile);
+		if (nested) {
+			return nested;
+		}
+	}
+
+	return null;
+};
+
+const LIST_QUERY_FACTORY_NAME = /^buildScopedQueryOptions$/;
+
+const countListQueryForCall = (
+	call: ts.CallExpression,
+	sourceFile: ts.SourceFile,
+	importAliases: Map<string, string>,
+	typeDeclarations: Map<
+		string,
+		ts.TypeAliasDeclaration | ts.InterfaceDeclaration
+	>,
+): number => {
+	// Resolve through the alias map: if the call site uses an imported alias,
+	// map it back to the original factory name.
+	const rawExpressionName = call.expression.getText(sourceFile);
+	const expressionName =
+		importAliases.get(rawExpressionName) ?? rawExpressionName;
+	if (!LIST_QUERY_FACTORY_NAME.test(expressionName)) {
+		return 0;
+	}
+
+	const typeArgs = call.typeArguments;
+	if (!typeArgs || typeArgs.length < 3) {
+		return 0;
+	}
+
+	const variablesTypeName = extractVariablesTypeName(typeArgs[2]!, sourceFile);
+	if (!variablesTypeName) {
+		return 0;
+	}
+
+	const declaration = typeDeclarations.get(variablesTypeName);
+	if (!declaration) {
+		// #1691: the type is nowhere in the source. That is an error, not a
+		// silent `continue`. An imported type has to be reported, so that the
+		// source stays self-sufficient.
+		throw new Error(
+			`countListQueryFactories: type '${variablesTypeName}' is not declared in-source (it may be imported). The classifier cannot resolve its pagination shape. Either declare the type locally or update the classifier to resolve imports.`,
+		);
+	}
+
+	return declaresPagination(declaration, sourceFile, typeDeclarations) ? 1 : 0;
+};
+
 const countListQueryFactories = (
 	source: string,
 	fileName = '__guard_virtual__.ts',
 ): number => {
-	const sf = ts.createSourceFile(
+	const sourceFile = ts.createSourceFile(
 		fileName,
 		source,
 		ts.ScriptTarget.Latest,
@@ -1075,172 +1253,22 @@ const countListQueryFactories = (
 	);
 	// Loud failure on unparseable source (#1925-r3, point 2): a partial AST
 	// silently returns 0, which the detector reads as "nothing to report".
-	// ts-morph's SourceFile type omits parseDiagnostics, but its vendored
-	// compiler populates it (verified behaviour this guard relies on).
-	interface SourceFileWithDiagnostics extends ts.SourceFile {
-		parseDiagnostics: readonly ts.Diagnostic[];
-	}
-	const sfWithDiagnostics = sf as SourceFileWithDiagnostics;
-	const parseDiagnostics = sfWithDiagnostics.parseDiagnostics;
-	if (parseDiagnostics && parseDiagnostics.length > 0) {
-		const messages = parseDiagnostics
-			.map((d) =>
-				typeof d.messageText === 'string'
-					? d.messageText
-					: d.messageText.messageText,
-			)
-			.join('; ');
-		throw new Error(
-			`countListQueryFactories: source '${fileName}' failed to parse (${parseDiagnostics.length} diagnostic(s): ${messages}). The classifier cannot analyze a partial AST — fix the syntax error.`,
-		);
-	}
-	// Resolve aliased imports (#1925-r3, point 1): an import
-	// `import { buildStaffQueryOptions as bsq } from '...'` makes the call
-	// site use `bsq<…>(…)`, which the name regex below would not match.
-	// Build a map of local alias → imported name from ImportDeclaration
-	// nodes so call-site names can be resolved before pattern matching.
-	const importAliases = new Map<string, string>();
-	ts.forEachChild(sf, (node) => {
-		if (node.kind === ts.SyntaxKind.ImportDeclaration) {
-			const decl = node as ts.ImportDeclaration;
-			const clause = decl.importClause;
-			if (clause) {
-				const bindings = clause.namedBindings;
-				if (bindings && ts.isNamedImports(bindings)) {
-					for (const specifier of bindings.elements) {
-						const localName = specifier.name.text;
-						const importedName = specifier.propertyName
-							? specifier.propertyName.text
-							: localName;
-						importAliases.set(localName, importedName);
-					}
-				}
-			}
-		}
-	});
-	// Collect type declarations (type alias + interface) indexed by
-	// name, for later resolution of the `*QueryVariables` type.
-	const typeDeclarations = new Map<
-		string,
-		ts.TypeAliasDeclaration | ts.InterfaceDeclaration
-	>();
-	ts.forEachChild(sf, (node) => {
-		if (
-			node.kind === ts.SyntaxKind.TypeAliasDeclaration ||
-			node.kind === ts.SyntaxKind.InterfaceDeclaration
-		) {
-			const name = (node as ts.TypeAliasDeclaration | ts.InterfaceDeclaration)
-				.name.text;
-			typeDeclarations.set(
-				name,
-				node as ts.TypeAliasDeclaration | ts.InterfaceDeclaration,
-			);
-		}
-	});
-	// Fields that characterize a paginated list
-	// (cursor/keyset or offset).
-	const isPaginationMember = (name: string): boolean =>
-		/(?:^|\.)(?:cursor|sortId|sortOrder|size|page|limit|q)$/.test(name);
-	// Determines whether a type (TypeLiteral or interface)
-	// declares pagination.
-	const declaresPagination = (
-		node: ts.TypeAliasDeclaration | ts.InterfaceDeclaration,
-	): boolean => {
-		// type X = { ... } (TypeLiteral)
-		if (node.kind === ts.SyntaxKind.TypeAliasDeclaration) {
-			const typeNode = (node as ts.TypeAliasDeclaration).type;
-			if (typeNode.kind === ts.SyntaxKind.TypeLiteral) {
-				return (typeNode as ts.TypeLiteralNode).members.some(
-					(m: ts.TypeElement) =>
-						m.kind === ts.SyntaxKind.PropertySignature &&
-						m.name !== undefined &&
-						ts.isIdentifier(m.name) &&
-						isPaginationMember(m.name.text),
-				);
-			}
-			// type X = SomeWrapper<...> (alias to a parameterized type): resolve
-			// recursively if the target is declared in the source.
-			if (typeNode.kind === ts.SyntaxKind.TypeReference) {
-				const refName = (typeNode as ts.TypeReferenceNode).typeName.getText(sf);
-				const target = typeDeclarations.get(refName);
-				if (target) {
-					return declaresPagination(target);
-				}
-			}
-		}
-		// interface X { ... }
-		if (node.kind === ts.SyntaxKind.InterfaceDeclaration) {
-			const typeNode = node as ts.InterfaceDeclaration;
-			return typeNode.members.some(
-				(m: ts.TypeElement) =>
-					m.kind === ts.SyntaxKind.PropertySignature &&
-					m.name !== undefined &&
-					ts.isIdentifier(m.name) &&
-					isPaginationMember(m.name.text),
-			);
-		}
-		return false;
-	};
-	// Extracts the `*QueryVariables` type name from a generic argument (may
-	// be nested inside a generic: SomeWrapper<PageQueryVariables>).
-	const extractVariablesTypeName = (typeNode: ts.TypeNode): string | null => {
-		if (typeNode.kind === ts.SyntaxKind.TypeReference) {
-			const ref = typeNode as ts.TypeReferenceNode;
-			const refName = ref.typeName.getText(sf);
-			if (refName.endsWith('QueryVariables')) {
-				return refName;
-			}
-			// Test generic arguments (e.g. SomeWrapper<PageQueryVariables>)
-			if (ref.typeArguments) {
-				for (const arg of ref.typeArguments) {
-					const nested = extractVariablesTypeName(arg);
-					if (nested) {
-						return nested;
-					}
-				}
-			}
-		}
-		return null;
-	};
-	// Walks the AST recursively to count list factories.
+	assertParsedSource(sourceFile, fileName);
+	const importAliases = collectImportAliases(sourceFile);
+	const typeDeclarations = collectTypeDeclarations(sourceFile);
 	let count = 0;
 	const visit = (node: ts.Node): void => {
-		if (node.kind === ts.SyntaxKind.CallExpression) {
-			const call = node as ts.CallExpression;
-			// Resolve through alias map: if the call site uses an imported
-			// alias, map it back to the original factory name.
-			const rawExpressionName = call.expression.getText(sf);
-			const expressionName =
-				importAliases.get(rawExpressionName) ?? rawExpressionName;
-			if (
-				/^build(?:Staff|Tenant|StaffSuspense|TenantSuspense)QueryOptions$/.test(
-					expressionName,
-				)
-			) {
-				const typeArgs = call.typeArguments;
-				if (typeArgs && typeArgs.length >= 3) {
-					const variablesTypeName = extractVariablesTypeName(typeArgs[2]!);
-					if (variablesTypeName) {
-						const declaration = typeDeclarations.get(variablesTypeName);
-						if (!declaration) {
-							// #1691: the type is nowhere in the source. That is an
-							// error, not a silent `continue`. An imported type has
-							// to be reported, so that the source stays
-							// self-sufficient.
-							throw new Error(
-								`countListQueryFactories: type '${variablesTypeName}' is not declared in-source (it may be imported). The classifier cannot resolve its pagination shape. Either declare the type locally or update the classifier to resolve imports.`,
-							);
-						}
-						if (declaresPagination(declaration)) {
-							count += 1;
-						}
-					}
-				}
-			}
+		if (ts.isCallExpression(node)) {
+			count += countListQueryForCall(
+				node,
+				sourceFile,
+				importAliases,
+				typeDeclarations,
+			);
 		}
 		ts.forEachChild(node, visit);
 	};
-	visit(sf);
+	visit(sourceFile);
 	return count;
 };
 
@@ -1289,11 +1317,12 @@ export type StaffAuditLogsQueryVariables = {
 // This factory makes the module own a list query — but the mutation below
 // (a file-download side-effect) never invalidates it. The old guard stays
 // GREEN because it never looked at the source.
-const staffAuditLogsQueryOptions = buildStaffQueryOptions<
+const staffAuditLogsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffAuditLogsResponse,
 	StaffAuditLogsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff', 'audit-logs'],
 		fetcher: async () => ({}),
@@ -1320,7 +1349,7 @@ export const useDownloadAuditLog = () =>
 		// The new guard catches the acquired list query → RED.
 		expect(
 			newGuardCount,
-			'The new guard must count the acquired list query (cursor-paginated buildStaffQueryOptions factory). If this returns 0, the no-list detector is still blind to a module that gained a list it never invalidates.',
+			'The new guard must count the acquired list query (cursor-paginated buildScopedQueryOptions factory). If this returns 0, the no-list detector is still blind to a module that gained a list it never invalidates.',
 		).toBe(1);
 
 		// The old guard result is informational: it documents what the old
@@ -1361,7 +1390,7 @@ export type PageQueryVariables = {
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildStaffQueryOptions<
+const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	Container<"a > b", PageQueryVariables>
@@ -1380,7 +1409,7 @@ const staffUsersQueryOptions = buildStaffQueryOptions<
 // ── #1925-r3, point 1 : aliased import of a factory is detected ──
 //
 // A `no-list` module that imports a factory under an alias
-// (`import { buildStaffQueryOptions as bsq } from '...'`) then calls
+// (`import { buildScopedQueryOptions as bsq } from '...'`) then calls
 // `bsq<…>(…)` must still be counted as owning a list query. The call-site
 // name `bsq` does not match the factory-name regex, so without alias
 // resolution the factory is silently skipped → the module passes the
@@ -1391,11 +1420,11 @@ describe('aliased factory import is detected (#1925-r3, point 1)', () => {
 	test('RED — old behaviour: aliased import is NOT detected (call-site name does not match factory regex)', () => {
 		// The OLD classifier (before alias resolution) used the call-site
 		// expression name directly. `bsq` does not match
-		// /^build(?:Staff|Tenant|...)/, so the factory is skipped → count 0.
+		// /^buildScoped(?:Query|Mutation)Options$/, so the factory is skipped → count 0.
 		// This test proves the defect: a no-list module that aliases the
 		// factory would pass the detector while owning a list.
 		const aliasedListQuery = [
-			"import { buildStaffQueryOptions as bsq } from '@org/shared-ts/lib/query/create-hooks';",
+			"import { buildScopedQueryOptions as bsq } from '@org/shared-ts/lib/query/create-hooks';",
 			'',
 			'export type AliasedListQueryVariables = {',
 			'\tcursor?: string;',
@@ -1418,7 +1447,7 @@ describe('aliased factory import is detected (#1925-r3, point 1)', () => {
 		const counted = countListQueryFactories(aliasedListQuery);
 		expect(
 			counted,
-			'The aliased factory call MUST be counted as a list query. The classifier resolves the alias back to buildStaffQueryOptions before matching.',
+			'The aliased factory call MUST be counted as a list query. The classifier resolves the alias back to buildScopedQueryOptions before matching.',
 		).toBe(1);
 	});
 
@@ -1483,11 +1512,12 @@ export type SomeQueryVariables = {
 	size?: number;
 };
 
-const someQueryOptions = buildStaffQueryOptions<
+const someQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindSomeResponse,
 	SomeQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['some'],
 		fetcher: async () => ({}),

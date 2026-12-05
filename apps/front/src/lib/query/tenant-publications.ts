@@ -14,8 +14,8 @@ import type {
 	SchedulePostBody,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantMutationOptions,
-	buildTenantQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -200,11 +200,12 @@ const toTenantPublicationRow = (
 
 // ── Query options ──────────────────────────────────────────────────
 
-export const tenantPublicationsQueryOptions = buildTenantQueryOptions<
+export const tenantPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPublicationsForTenantResponse,
 	TenantPublicationsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -242,11 +243,12 @@ const buildPublishNowBody = (destinations: WireDestination[]): PublishNowBody =>
 		? {}
 		: { destinations: toUntypedDestinations(destinations) };
 
-export const publishNowMutation = buildTenantMutationOptions<
+export const publishNowMutation = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{ postId: string; destinations: WireDestination[] }
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'publish-now'],
 		mutationFn: async (client, variables) => {
@@ -274,7 +276,7 @@ const buildScheduleBody = (variables: {
 	timeZone: createUntypedString(variables.timeZone),
 });
 
-export const schedulePostMutation = buildTenantMutationOptions<
+export const schedulePostMutation = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{
@@ -284,6 +286,7 @@ export const schedulePostMutation = buildTenantMutationOptions<
 		timeZone: string;
 	}
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'schedule'],
 		mutationFn: async (client, variables) => {
