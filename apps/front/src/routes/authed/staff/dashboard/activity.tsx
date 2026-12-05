@@ -51,6 +51,7 @@ import {
 	parseAuditLogsListSearchParams,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
+	toAuditLogPeriodPreset,
 	type AuditLogsListSearchParamInput,
 	type AuditLogsListSearchParams,
 } from '../audit-logs/_list-search-params';
@@ -233,24 +234,15 @@ const Activity = () => {
 	};
 
 	const applyFilters = (next: ListFiltersValue): void => {
-		const nextPeriod = (next.period ?? []).at(-1);
-		const preset =
-			nextPeriod === 'today' || nextPeriod === 'week' || nextPeriod === 'month'
-				? nextPeriod
-				: undefined;
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				category: serializeAuditLogCategories(
-					(next.category ?? []) as HistoryCategory[],
-				),
-				period: preset,
-				sensitivity: (next.sensitivity ?? []).includes('sensitive')
-					? 'sensitive'
-					: undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			category: serializeAuditLogCategories(
+				(next.category ?? []) as HistoryCategory[],
+			),
+			period: toAuditLogPeriodPreset((next.period ?? []).at(-1)),
+			sensitivity: (next.sensitivity ?? []).includes('sensitive')
+				? 'sensitive'
+				: undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -277,9 +269,7 @@ const Activity = () => {
 			totalCount={totalCount}
 			searchPlaceholder={tCommon('history-search-placeholder')}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			searchTestId="staff-dashboard-activity-search"
 			events={events}
 			locale={locale}

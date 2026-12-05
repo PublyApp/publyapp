@@ -62,6 +62,7 @@ import {
 	selectAuditSearchFilter,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
+	toAuditLogPeriodPreset,
 	type AuditLogsListSearchParamInput,
 	type AuditLogsListSearchParams,
 } from './audit-logs/_list-search-params';
@@ -410,7 +411,6 @@ const StaffAuditLogsPage = () => {
 				q={search.q ?? ''}
 				onSearch={(next) =>
 					onSearchChange({
-						...search,
 						...selectAuditSearchFilter(next),
 						cursor: undefined,
 					})
@@ -521,14 +521,6 @@ const StaffAuditLogsPage = () => {
 		</>
 	);
 };
-
-/** The period preset a filter value maps to; `custom` keeps its own dates. */
-const toAuditLogPeriodPreset = (
-	value: string | undefined,
-): 'today' | 'week' | 'month' | undefined =>
-	value === 'today' || value === 'week' || value === 'month'
-		? value
-		: undefined;
 
 /** A custom typed range replaces the period preset (same filter, dates win). */
 const customAuditLogDateRange = (

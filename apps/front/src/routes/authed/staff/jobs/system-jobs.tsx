@@ -177,14 +177,10 @@ const StaffJobsSystemJobsPage = () => {
 	});
 
 	const setFilters = (next: ListFiltersValue): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({
-				...search,
-				isEnabled: (next.state ?? []).join(',') || undefined,
-				family: (next.family ?? []).join(',') || undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			isEnabled: (next.state ?? []).join(',') || undefined,
+			family: (next.family ?? []).join(',') || undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -222,9 +218,7 @@ const StaffJobsSystemJobsPage = () => {
 				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			filters={systemJobFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}

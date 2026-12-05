@@ -128,13 +128,7 @@ const StaffTenantUsersPage = () => {
 	);
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
-		void navigate({
-			search: serializeTenantUsersListSearchParams({
-				...search,
-				invite: isOpen ? 1 : undefined,
-			}),
-			replace: true,
-		});
+		onSearchChange({ invite: isOpen ? 1 : undefined });
 	};
 
 	const controller = useTableController({

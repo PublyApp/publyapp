@@ -224,12 +224,9 @@ export const useStaffTenantRolesList = ({
 	// during render makes React Compiler skip the whole component.
 	const [lastEditedRole, setLastEditedRole] =
 		useState<StaffTenantRoleRow | null>(null);
-	useEffect(() => {
-		if (editingRole) {
-			// oxlint-disable-next-line react/set-state-in-effect -- pre-existing: keeps the last edited role mounted through the close animation
-			setLastEditedRole(editingRole);
-		}
-	}, [editingRole]);
+	if (editingRole && editingRole !== lastEditedRole) {
+		setLastEditedRole(editingRole);
+	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
 	// The open transition (no `?edit=<id>` -> one) re-arms the close guard and

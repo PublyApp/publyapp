@@ -253,7 +253,7 @@ const StaffInvitationsPage = () => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildInvitationFilters(
 				t,

@@ -164,15 +164,11 @@ const StaffJobsQueuePage = () => {
 	const columns = queueColumns(t, locale);
 
 	const setFilters = (next: ListFiltersValue): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({
-				...search,
-				status: (next.status ?? []).join(',') || undefined,
-				family: (next.family ?? []).join(',') || undefined,
-				retry: (next.retry ?? []).join(',') || undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			status: (next.status ?? []).join(',') || undefined,
+			family: (next.family ?? []).join(',') || undefined,
+			retry: (next.retry ?? []).join(',') || undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -219,9 +215,7 @@ const StaffJobsQueuePage = () => {
 				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			filters={queueFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}

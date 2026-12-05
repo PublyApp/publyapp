@@ -172,14 +172,10 @@ const StaffJobsDeadLetterPage = () => {
 	const columns = deadLetterColumns(t, locale);
 
 	const setFilters = (next: ListFiltersValue): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({
-				...search,
-				state: (next.state ?? []).join(',') || undefined,
-				family: (next.family ?? []).join(',') || undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			state: (next.state ?? []).join(',') || undefined,
+			family: (next.family ?? []).join(',') || undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -268,9 +264,7 @@ const StaffJobsDeadLetterPage = () => {
 				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			filters={deadLetterFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}

@@ -7,7 +7,10 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
-import { fromSortingState } from '~/components/table/sort-descriptor';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -186,11 +189,7 @@ const StaffTenantsPage = () => {
 			columns={tenantColumns(t, locale)}
 			defaultColumns={[...DEFAULT_TENANT_COLUMNS]}
 			lockedColumn="name"
-			sorting={
-				controller.sort
-					? [{ id: controller.sort.id, desc: controller.sort.order === 'desc' }]
-					: []
-			}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
 				controller.onSortChange(fromSortingState(next))
 			}
@@ -200,7 +199,7 @@ const StaffTenantsPage = () => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildTenantFilters(t)}
 			filtersValue={filtersValue}
