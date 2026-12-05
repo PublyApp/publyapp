@@ -57,6 +57,7 @@ export const EXPECTED_UPSTREAM_JOB_KEYS = [
 	'api/2',
 	'api/3',
 	'api/4',
+	'api-contract',
 	'front-vitest/1',
 	'front-vitest/2',
 	'front-vitest/3',
@@ -145,6 +146,7 @@ const CENTRAL_PARENT_KEYS = [
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-contract',
 	'front-vitest',
 	'e2e-build',
 	'e2e-smoke',
@@ -458,6 +460,29 @@ const baseJobLaneContracts = {
 			'quality',
 		),
 	],
+	'api-contract': [
+		contract(
+			'api-contract',
+			'api',
+			[
+				'api-contract.checkout',
+				'api-contract.setup_dotnet',
+				'api-contract.install_pnpm',
+				'api-contract.setup_node',
+				'api-contract.setup_just',
+				'api-contract.install_workspace',
+				'api-contract.materialize_env',
+				'api-contract.restore_tools',
+				'api-contract.build_api',
+				'api-contract.openapi_drift',
+				'api-contract.generate_client',
+				'api-contract.client_drift',
+				'api-contract.shard_partition',
+				'api-contract.not-applicable',
+			],
+			'api',
+		),
+	],
 	'e2e-build': [
 		contract(
 			'e2e-build',
@@ -544,17 +569,9 @@ const matrixJobLaneContracts = Object.fromEntries(
 					[
 						'api.checkout',
 						'api.setup_dotnet',
-						'api.install_pnpm',
 						'api.setup_node',
 						'api.setup_just',
-						'api.install_workspace',
 						'api.materialize_env',
-						'api.restore_tools',
-						'api.build_api',
-						'api.openapi_drift',
-						'api.generate_client',
-						'api.client_drift',
-						'api.shard_partition',
 						'api.suite',
 						'api.test_results',
 						'api.not-applicable',
@@ -640,9 +657,10 @@ export const getExpectedJobLanes = (
 ): JobContract[] | undefined =>
 	EXPECTED_JOB_LANES[jobKey as keyof typeof EXPECTED_JOB_LANES];
 
-// 13 central jobs with a fixed contract + four api shards + four front-vitest
-// shards + six full-e2e shards (the smoke lane is one of the thirteen).
-const expectedJobLaneContractCount = 13 + 4 + 4 + 6;
+// 14 central jobs with a fixed contract (the API contract job and the twelve
+// others) + four api shards + four front-vitest shards + six full-e2e shards
+// (the smoke lane is one of the fourteen).
+const expectedJobLaneContractCount = 14 + 4 + 4 + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }

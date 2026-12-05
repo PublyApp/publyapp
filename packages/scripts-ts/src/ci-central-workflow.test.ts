@@ -262,7 +262,7 @@ const e2eConditionDeletionCases = [
 	['e2e-test', 'cache-playwright'],
 ] as const;
 
-test('central workflow exposes exactly the stable 28 display labels', async () => {
+test('central workflow exposes exactly the stable 29 display labels', async () => {
 	const workflow = parse(await readFile(workflowPath, 'utf8'));
 	const labels = Object.values(
 		workflow.jobs as Record<
@@ -870,6 +870,19 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 			),
 		);
 
+		const contractRemovedFromGate = original.replace(
+			'        api,\n        api-contract,\n        front-vitest,',
+			'        api,\n        front-vitest,',
+		);
+		assert.notEqual(contractRemovedFromGate, original);
+		await writeFile(workflowFile, contractRemovedFromGate);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/gate\.needs|central upstream graph/i.test(finding),
+			),
+			'the API contract job must be a required input of the final gate',
+		);
+
 		const relevanceSwap = original.replace(
 			"needs.classify.outputs.api == 'true'",
 			"needs.classify.outputs.front == 'true'",
@@ -1014,7 +1027,7 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 125 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 126 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
@@ -1036,12 +1049,12 @@ test('central workflow rejects six mutations for every one of its 125 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 125);
+	assert.equal(classifierTrueSteps.length, 126);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		125,
+		126,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -1118,8 +1131,8 @@ test('central workflow rejects six mutations for every one of its 125 classifier
 				rejected += 1;
 			}
 		}
-		assert.equal(mutatedWorkflows.size, 750);
-		assert.equal(rejected, 750);
+		assert.equal(mutatedWorkflows.size, 756);
+		assert.equal(rejected, 756);
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
@@ -1390,6 +1403,7 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			'audit-development',
 			'audit-production',
 			'api',
+			'api-contract',
 			'front-vitest',
 			'e2e-build',
 			'e2e-smoke',
@@ -2214,7 +2228,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 281 entries', async () => {
+test('central manifest derives honest evidence for every one of its 289 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2227,7 +2241,7 @@ test('central manifest derives honest evidence for every one of its 281 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 281);
+	assert.equal(central.length, 289);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2253,7 +2267,7 @@ test('central manifest derives honest evidence for every one of its 281 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 281);
+	assert.equal(decisions.size, 289);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,

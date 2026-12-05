@@ -193,6 +193,7 @@ const completeAggregateInput = (eventName: string = context.eventName) => {
 				'audit-development',
 				'audit-production',
 				'api',
+				'api-contract',
 				'front-vitest',
 				'e2e-build',
 				'e2e-smoke',
