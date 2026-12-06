@@ -58,18 +58,11 @@ refusal paths are unchanged and stay silent about success.
 
 `pnpm openapi:generate` maps the endpoint graph from a minimal host and writes
 `apps/api/openapi.json`; it never calls `AppEnvironment.Initialize()` or the master-key
-witness, so it needs **no `SOCIAL_ACCOUNTS_MASTER_KEY`**, no database and no key ring. It
-logs no canary line. A plain `dotnet build` runs the same verb after Build, so the document
-follows the API surface; that path is equally canary-free and never boots the host.
-
-The xunit test host loads this assembly and runs `Main`, so it passes `canaryStore: null`
-(`Program.IsTestHostProcess`): only the parse/size contract runs, and **the canary is
-skipped**. A plain `dotnet build` runs only the assembly's `openapi:generate` verb, which
-stops before `AppEnvironment.Initialize()`; it never boots the host.
-
-Do not assume a green CI build or OpenAPI generation exercised the canary. Neither does.
-Only a real boot of the api or worker role (local `just dev`, docker compose smoke, or the
-deployed services) performs and logs the verification.
+witness, so it needs **no `SOCIAL_ACCOUNTS_MASTER_KEY`**, no database and no key ring, and
+logs no canary line. The xunit test host loads this assembly and runs `Main`, so it passes
+`canaryStore: null` (`Program.IsTestHostProcess`): only the parse/size contract runs.
+A plain `dotnet build` runs the same verb after Build, without booting the host, so do not
+assume a green CI build or generation exercised the canary; only a real api/worker boot does.
 
 ## The test-only boot-log probe (#1309/#1319)
 

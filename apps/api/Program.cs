@@ -226,9 +226,8 @@ public class Program {
 	}
 
 	/// <summary>
-	/// Maps the application's documented endpoint graph. Shared by the running host and
-	/// <see cref="OpenApiDocumentCli"/> so the committed document describes exactly the
-	/// routes the host serves.
+	/// Maps the documented endpoint graph, shared with <see cref="OpenApiDocumentCli"/> so the
+	/// committed document describes exactly the routes the host serves.
 	/// </summary>
 	public static void MapDocumentedEndpoints(WebApplication app) {
 		app.MapAuthEndpoints();

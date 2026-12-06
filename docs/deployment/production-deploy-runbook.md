@@ -179,11 +179,10 @@ Every variant names only the endpoint, never the credentials in the connection s
 server that answers quotes the username in errors like 28P01; the refusal redacts it). The
 key check reruns automatically on the next boot.
 
-OpenAPI generation (the explicit `pnpm openapi:generate` command, and the incremental
-post-Build target that runs the same verb) never runs `AppEnvironment.Initialize()` or
-the master-key witness, and it never boots the host. A green CI build or a regenerated spec
-therefore never exercises the canary; only a real api/worker boot does. Full guide:
-[`docs/guides/social-accounts.md`](../guides/social-accounts.md).
+OpenAPI generation (`pnpm openapi:generate` and the post-Build target) never boots the host
+nor runs `AppEnvironment.Initialize()` or the master-key witness, so a green CI build or a
+regenerated spec never exercises the canary; only a real api/worker boot does.
+[Full guide.](../guides/social-accounts.md)
 
 ### The boot-log probe argument is test-only (#1319)
 

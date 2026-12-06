@@ -147,13 +147,8 @@ just generate-client
 pnpm --filter front typecheck
 ```
 
-`pnpm openapi:generate` is an explicit, environment-gated command, never a boot path: it
-builds the API, then the `packages/scripts-ts/src/openapi-generate.ts` entry runs the built
-assembly with `PUBLYAPP_OPENAPI_GENERATE=1` in the child environment. `Program.Main` refuses
-the `openapi:generate` argument with exit 78 when the flag is absent — a deployed container
-that accidentally carries the argument dies loudly instead of exiting 0 with no host. A plain
-`dotnet build` also refreshes the document: an incremental target after Build runs the same
-verb, setting the flag for that Exec only.
+`pnpm openapi:generate` builds the API then runs the built assembly's verb with
+`PUBLYAPP_OPENAPI_GENERATE=1` (argument alone refused, exit 78); `dotnet build` refreshes it too.
 
 **Common issues after regeneration:**
 

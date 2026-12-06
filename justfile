@@ -68,8 +68,7 @@ dev-front port="5050":
 # =============================================================================
 
 # Build API only (skip restore). The build also refreshes openapi.json from the just-built
-# assembly (incremental; `-property:PublyAppGenerateOpenApi=false` opts out), without booting
-# the app or needing runtime configuration. `pnpm openapi:generate` forces it explicitly.
+# assembly, without booting the app (opt out with -property:PublyAppGenerateOpenApi=false).
 build-api:
   cd {{api_dir}} && dotnet build --no-restore
 
@@ -126,8 +125,7 @@ nuget-audit:
 # ASPNETCORE_ENVIRONMENT is unset, so the pin is what keeps these recipes booting.
 #
 # Each recipe builds ONCE, then runs the EF tool with --no-build. Migrations never need
-# openapi.json; the build refreshes it anyway (incremental, no host boot), and
-# `pnpm openapi:generate` is the explicit writer.
+# openapi.json; the build refreshes it anyway (incremental, no host boot).
 
 # Fails fast when the AppHost Postgres is not running.
 [private]
@@ -180,11 +178,9 @@ seed-bulk-reset $POSTGRES_CONNECTION_STRING=apphost_db: _require-db
 
 # Run API integration tests (requires Docker)
 # APP_ROLE + ASPNETCORE_ENVIRONMENT pinned for the test host's module-load-time bootstrap
-# (TestEnvironment.Bootstrap(), a [ModuleInitializer] in
-# Tests/../Lib/Testing/Fixtures/TestEnvironment.cs). The bootstrap already makes
-# `dotnet test` deterministic regardless of these vars; the recipe pins the same contract
-# so the sanctioned entrypoint and a bare `dotnet test` never disagree. Exported by just
-# (a `$`-prefixed parameter, same convention as db-*), not shell syntax, so it works under
+# (TestEnvironment.Bootstrap(), a [ModuleInitializer] in Lib/Testing/Fixtures), so the
+# sanctioned entrypoint and a bare `dotnet test` never disagree. Exported by just (a
+# `$`-prefixed parameter, same convention as db-*), not shell syntax, so it works under
 # both bash and pwsh.
 test-api $APP_ROLE="all" $ASPNETCORE_ENVIRONMENT="Testing":
   cd {{api_dir}} && dotnet restore Tests/PublyApp.Api.Tests.csproj

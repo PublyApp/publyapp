@@ -140,9 +140,8 @@ These would have broken deploy #1. They are resolved in the committed `dokploy.y
 - **Generation:** `openssl rand -base64 32` (32 bytes). Injected as a Dokploy secret into
   `publyapp-api`, `publyapp-worker`, `publyapp-migrate`.
 - **Build placeholder:** the committed all-zero base64 value (`AAAA…AAA=`, 32 zero bytes) is
-  set by `apps/api/Dockerfile`'s EF migration-bundle stage; CI's .NET restore/build steps still
-  carry it (the local verify gate for its API test run) until the deferred cleanup. That stage
-  passes no canary store; OpenAPI needs no key. Never deploy it.
+  set by the Dockerfile's EF migration-bundle stage; CI's .NET restore/build and the local
+  verify gate still carry it until the deferred cleanup. OpenAPI needs no key. Never deploy it.
 - **What it protects:** the ASP.NET Data Protection key ring (Postgres `DataProtectionKeys`),
   which in turn protects every `social_accounts.protected_credentials` blob.
 - **Loss impact:** with no key (or a wrong one) the API/worker **refuse to start** — the

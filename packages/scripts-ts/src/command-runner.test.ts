@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
-import { runCommand } from './command-runner.ts';
+import { runCommand, runCommandOrThrow } from './command-runner.ts';
 
 test('a non-zero child status and its stderr reach the caller', () => {
 	const result = runCommand(
@@ -27,4 +27,15 @@ test('captured stdout is handed back verbatim', () => {
 
 	assert.equal(result.status, 0);
 	assert.equal(result.stdout, 'ok');
+});
+
+test('the capture-or-throw mode names the command and its stderr', () => {
+	assert.throws(
+		() =>
+			runCommandOrThrow(process.execPath, [
+				'-e',
+				'process.stderr.write("nope"); process.exit(4)',
+			]),
+		/failed: nope/,
+	);
 });

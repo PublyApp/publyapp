@@ -1,7 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+
+import { runCommandOrThrow } from './command-runner.ts';
 
 // Repo-wide dead-relative-link guard (#1357).
 //
@@ -113,13 +114,7 @@ export const resolveRelativeLinkTarget = (
 	);
 };
 
-const runGit = (args: string[]): string => {
-	const result = spawnSync('git', args, { encoding: 'utf8' });
-	if (result.status !== 0) {
-		throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
-	}
-	return result.stdout;
-};
+const runGit = (args: string[]): string => runCommandOrThrow('git', args);
 
 // Tracked files plus untracked NON-IGNORED working-tree files. The second
 // listing is what makes a local (pre-commit) run catch a broken link planted

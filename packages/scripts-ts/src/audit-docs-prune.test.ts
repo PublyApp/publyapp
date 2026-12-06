@@ -130,6 +130,10 @@ const plantGenerator = (root: string, content: string) => {
 		path.join(root, 'packages/scripts-ts/src/path-utils.ts'),
 		readFileSync(path.join(sourceDirectory, 'path-utils.ts'), 'utf8'),
 	);
+	writeFileSync(
+		path.join(root, 'packages/scripts-ts/src/command-runner.ts'),
+		readFileSync(path.join(sourceDirectory, 'command-runner.ts'), 'utf8'),
+	);
 };
 
 const plantedRecord = (row: string, counts: string): string =>

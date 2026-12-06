@@ -23,11 +23,9 @@ COPY packages/shared-ts/src/lib/i18n/json/response-message.en.json ./packages/sh
 COPY packages/shared-ts/src/lib/role-style/tenant-role-icons.json ./packages/shared-ts/src/lib/role-style/tenant-role-icons.json
 
 # Build-time configuration for the `dotnet ef migrations bundle` step in the `migrations`
-# stage below, which boots the app and calls AppEnvironment.Initialize(). Dummy values,
-# never secrets. Declared once here; the `migrations` stage inherits it (FROM build) and
-# the published image never does. The publish itself needs none of it: OpenAPI generation
-# stops before AppEnvironment.Initialize, and translation-key generation reads no runtime
-# configuration.
+# stage below, which boots the app and calls AppEnvironment.Initialize() — the only stage
+# that needs it (the `migrations` stage inherits it via FROM build; the published image
+# never does; OpenAPI generation and translation-key generation read no runtime config).
 ENV ASPNETCORE_ENVIRONMENT=Production \
 	DOTNET_ENVIRONMENT=Production \
 	APP_ROLE=api \

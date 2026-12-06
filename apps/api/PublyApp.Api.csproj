@@ -119,14 +119,11 @@
 			  ContinueOnError="false" />
 	</Target>
 
-	<!-- The committed OpenAPI document follows the API surface on every build (#2561 owner
-	     change): the just-built assembly runs its own `openapi:generate` verb, which maps the
-	     endpoint graph without booting the host (no server, hosted service, database, key
-	     ring or runtime configuration). Incremental on the API assembly, so a build with no
-	     API change skips the target. The verb is hard-gated by PUBLYAPP_OPENAPI_GENERATE, set
-	     for this Exec only. Opt out in contexts that must not write the file with
-	     -property:PublyAppGenerateOpenApi=false. Configuration=Test is skipped because the
-	     integration suite builds this project in that configuration. -->
+	<!-- The committed OpenAPI document follows the API surface on every build: the just-built
+	     assembly runs its own `openapi:generate` verb, which maps the endpoint graph without
+	     booting the host (incremental on the API assembly; PUBLYAPP_OPENAPI_GENERATE is set
+	     for this Exec only; opt out with -property:PublyAppGenerateOpenApi=false). The Test
+	     configuration is skipped because the integration suite builds this project in it. -->
 	<PropertyGroup>
 		<PublyAppGenerateOpenApi Condition="'$(PublyAppGenerateOpenApi)' == ''">true</PublyAppGenerateOpenApi>
 		<OpenApiDocumentFile Condition="'$(OpenApiDocumentFile)' == ''">$(MSBuildProjectDirectory)\openapi.json</OpenApiDocumentFile>
