@@ -107,13 +107,15 @@ const StaffInvitationsPage = () => {
 	const { rolesLookup, latchedFacet, idsCsv: roleIdsCsv } = roleFilter;
 	const selectedRoles = roleFilter.ids;
 
-	const navigateListSearch = (navigateOptions: {
+	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeInvitationListSearchParams>;
 		replace: boolean;
-	}) => void navigate(navigateOptions);
+	}): void => {
+		void navigate(navigateOptions);
+	};
 
 	const onSearchChange = useTableSearchNavigate(
-		navigateListSearch,
+		handleListSearchNavigate,
 		search,
 		(next) =>
 			serializeInvitationListSearchParams({
@@ -124,7 +126,7 @@ const StaffInvitationsPage = () => {
 	);
 	// A filter commit carries its own status/role; it must not be pinned.
 	const onFiltersChange = useTableSearchNavigate(
-		navigateListSearch,
+		handleListSearchNavigate,
 		search,
 		(next) =>
 			serializeInvitationListSearchParams(next) as InvitationListSearchParams,

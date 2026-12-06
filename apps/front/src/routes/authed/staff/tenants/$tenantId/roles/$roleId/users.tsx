@@ -67,13 +67,15 @@ const StaffTenantRoleMembersPage = () => {
 		},
 		[navigate],
 	);
-	const navigateListSearch = (navigateOptions: {
+	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeRoleMembersSearchParams>;
 		replace: boolean;
-	}) => void navigate(navigateOptions);
+	}): void => {
+		void navigate(navigateOptions);
+	};
 
 	const onMembersSearchChange = useTableSearchNavigate(
-		navigateListSearch,
+		handleListSearchNavigate,
 		search,
 		(next) =>
 			serializeRoleMembersSearchParams({ ...next, assign: search.assign }),

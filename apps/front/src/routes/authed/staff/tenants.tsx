@@ -91,20 +91,22 @@ const StaffTenantsPage = () => {
 		Route.useSearch() as TenantListSearchParamInput,
 	);
 
-	const navigateListSearch = (navigateOptions: {
+	const handleListSearchNavigate = (navigateOptions: {
 		search: TenantListWireParams;
 		replace: boolean;
-	}) => void navigate(navigateOptions);
+	}): void => {
+		void navigate(navigateOptions);
+	};
 
 	const onSearchChange = useTableSearchNavigate(
-		navigateListSearch,
+		handleListSearchNavigate,
 		search,
 		(next) =>
 			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
 	);
 	// A filter commit already holds typed arrays; re-parsing would drop them.
 	const onFiltersChange = useTableSearchNavigate(
-		navigateListSearch,
+		handleListSearchNavigate,
 		search,
 		serializeTenantListSearchParams,
 	);

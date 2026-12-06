@@ -4,7 +4,7 @@ import {
 	type SortOrder,
 } from '~/lib/url-state/table-search-params';
 
-export type ListPagination =
+type ListPagination =
 	| { kind: 'cursor'; cursor?: string | null }
 	| { kind: 'page'; pageIndex?: number };
 
