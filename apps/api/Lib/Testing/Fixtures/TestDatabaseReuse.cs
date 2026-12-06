@@ -49,7 +49,11 @@ internal static class TestDatabaseReuse {
 
 	public static bool IsEnabled {
 		get {
-			return Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable) == "1"
+			return EnvironmentBool.TryParse(
+					Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable),
+					out var enabled
+				)
+				&& enabled
 				&& !TestDatabaseReuse._IsContinuousIntegration();
 		}
 	}
@@ -370,15 +374,14 @@ internal static class TestDatabaseReuse {
 	}
 
 	private static bool _IsContinuousIntegration() {
-		var ci = Environment.GetEnvironmentVariable("CI");
-		var githubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS");
-		return string.Equals(ci, "true", StringComparison.OrdinalIgnoreCase)
-			|| ci == "1"
-			|| string.Equals(
-				githubActions,
-				"true",
-				StringComparison.OrdinalIgnoreCase
+		return TestDatabaseReuse._IsOn(Environment.GetEnvironmentVariable("CI"))
+			|| TestDatabaseReuse._IsOn(
+				Environment.GetEnvironmentVariable("GITHUB_ACTIONS")
 			);
+	}
+
+	private static bool _IsOn(string? rawValue) {
+		return EnvironmentBool.TryParse(rawValue, out var enabled) && enabled;
 	}
 
 	private static string _FindRepoRoot() {

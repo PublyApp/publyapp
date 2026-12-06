@@ -306,16 +306,7 @@ public class AppEnvironment {
 				"TEST_VERBOSE_LOGS"
 			);
 
-			if (string.IsNullOrWhiteSpace(value)) {
-				return false;
-			}
-
-			var trimmed = value.Trim();
-			return trimmed == "1"
-				|| trimmed.Equals(
-					"true",
-					StringComparison.OrdinalIgnoreCase
-				);
+			return EnvironmentBool.TryParse(value, out var enabled) && enabled;
 		}
 	}
 
@@ -793,17 +784,13 @@ public class AppEnvironment {
 			return defaultValue;
 		}
 
-		var trimmed = value.Trim();
-		if (trimmed.Equals("true", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("1", StringComparison.Ordinal)) {
-			return true;
-		}
-
-		if (trimmed.Equals("false", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("0", StringComparison.Ordinal)) {
-			return false;
+		if (EnvironmentBool.TryParse(value, out var parsed)) {
+			return parsed;
 		}
 
 		throw new InvalidOperationException(
-			$"Environment variable '{name}' must be a valid boolean (true/false/1/0), got '{trimmed}'");
+			$"Environment variable '{name}' must be a valid boolean (true/false/1/0), "
+				+ $"got '{value.Trim()}'");
 	}
 
 	private static string _GetOptionalString(string name, string defaultValue) {
