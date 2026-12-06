@@ -372,7 +372,14 @@ test('a source with no co-located test resolves through git grep importers', () 
 	const importer =
 		'apps/front/src/routes/authed/staff/no-fabricated-placeholder.test.ts';
 	assert.ok(defaultDeps.findImporters(source).includes(importer));
-	const selection = selectTests([source], [], defaultDeps, isFrontTest);
+	// Same-directory tests are a separate rule; isolate the importer lookup so a
+	// test added next to the source does not break this case.
+	const selection = selectTests(
+		[source],
+		[],
+		{ ...defaultDeps, listDir: () => [] },
+		isFrontTest,
+	);
 	assert.deepEqual(selection.tests, [importer]);
 	assert.deepEqual(selection.related, []);
 });
