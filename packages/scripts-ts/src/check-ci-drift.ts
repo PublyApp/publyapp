@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { parse } from 'yaml';
 
 import { isDirectRun } from './is-direct-run.ts';
+import { isRecord } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 import {
 	hashReason,
@@ -743,7 +744,7 @@ export const findCiDrift = async ({
 		return findings;
 	}
 
-	if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+	if (!isRecord(parsed)) {
 		findings.push(
 			`${manifestPath}: manifest is a ${
 				Array.isArray(parsed) ? 'JSON array' : typeof parsed

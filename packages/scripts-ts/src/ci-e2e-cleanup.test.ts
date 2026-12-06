@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
@@ -22,10 +19,10 @@ import {
 	type CleanupMessage,
 	type CleanupOutcome,
 	type ContainerVersion,
-	type GhApiResult,
-	type GhApiRunner,
 } from './ci-e2e-cleanup.ts';
+import type { GhApiResult, GhApiRunner } from './ci-gh-api.ts';
 import type { JsonValue } from './json-value.ts';
+import { withFakeGh } from './test-support/fake-gh.ts';
 
 // Standing proof for PR #1396's round-1 fix (#1362): whenever a
 // `publyapp-e2e-*` package holds exactly ONE tagged version — a package this
@@ -885,19 +882,7 @@ test("decidePackageDeletion allows the package delete ONLY for exactly {this run
 const CLI_SCRIPT = fileURLToPath(
 	new URL('./ci-e2e-cleanup.ts', import.meta.url),
 );
-
-const withFakeGh = (body: string, fn: (dir: string) => void): void => {
-	const dir = mkdtempSync(path.join(os.tmpdir(), 'publyapp-fake-gh-'));
-
-	try {
-		const gh = path.join(dir, 'gh');
-		writeFileSync(gh, body);
-		chmodSync(gh, 0o755);
-		fn(dir);
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-};
+const GH_API_SCRIPT = fileURLToPath(new URL('./ci-gh-api.ts', import.meta.url));
 
 // Answers every invocation with a loud failure: if the script under test
 // invokes gh at all in a scenario that must not, the nonzero exit propagates.
@@ -1035,7 +1020,7 @@ test('execFileGhApi passes stdout through on exit 0', () => {
 				[
 					'-e',
 					`
-					import { execFileGhApi } from ${JSON.stringify(CLI_SCRIPT)};
+					import { execFileGhApi } from ${JSON.stringify(GH_API_SCRIPT)};
 					const r = execFileGhApi(['/users/x']);
 					process.stdout.write(JSON.stringify(r));
 					`,
@@ -1066,7 +1051,7 @@ test('execFileGhApi maps a nonzero exit to {status, stderr} data without throwin
 			[
 				'-e',
 				`
-				import { execFileGhApi } from ${JSON.stringify(CLI_SCRIPT)};
+				import { execFileGhApi } from ${JSON.stringify(GH_API_SCRIPT)};
 				const r = execFileGhApi(['/users/x']);
 				process.stdout.write(JSON.stringify(r));
 				`,

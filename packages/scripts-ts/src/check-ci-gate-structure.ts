@@ -17,6 +17,7 @@ import {
 } from './check-ci-gate-aggregation.ts';
 import type { JobContract } from './check-ci-gate-aggregation.ts';
 import { isDirectRun } from './is-direct-run.ts';
+import { isRecord } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 import { toPosixPath } from './path-utils.ts';
 
@@ -1279,7 +1280,7 @@ const CENTRAL_JOB_IDS = [
 ] as const;
 
 const CENTRAL_PERMISSIONS = {
-	classify: { contents: 'read', 'pull-requests': 'read' },
+	classify: { contents: 'read', 'pull-requests': 'read', actions: 'read' },
 	'quality-js': { contents: 'read' },
 	'quality-dotnet': { contents: 'read' },
 	guards: { contents: 'read' },
@@ -1336,6 +1337,7 @@ type CentralStep = {
 
 type CentralJob = {
 	name?: JsonValue;
+	env?: JsonObject;
 	'runs-on'?: JsonValue;
 	'timeout-minutes'?: JsonValue;
 	outputs?: JsonObject;
@@ -2031,24 +2033,41 @@ const checkLaneClassifierTransitions = (
 	}
 };
 
+/**
+ * Reads the gate's single six-lane JSON. It must live at job level so the
+ * aggregate step and the push-certification step cannot bind two different
+ * lane sets; an unreadable value stays undefined and the caller fails closed.
+ */
+const readGateClassifierOutputs = (
+	jobs: CentralJobs,
+): JsonValue | undefined => {
+	const raw = jobs.gate?.env?.CI_CLASSIFIER_OUTPUTS;
+	if (typeof raw !== 'string') {
+		return undefined;
+	}
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+};
+
 const checkGateClassifierOutputs = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Aggregate upstream artifacts'),
-	);
-	let gateClassifierOutputs: JsonValue | undefined;
-	try {
-		gateClassifierOutputs = JSON.parse(
-			String(gateAggregate?.env?.CI_CLASSIFIER_OUTPUTS),
+	if (
+		(jobs.gate?.steps ?? []).some(
+			(step) => step.env?.CI_CLASSIFIER_OUTPUTS !== undefined,
+		)
+	) {
+		findings.push(
+			'gate CI_CLASSIFIER_OUTPUTS must live at job level only, so the aggregate step and the push-certification step read the same lane set',
 		);
-	} catch {
-		gateClassifierOutputs = undefined;
 	}
 	if (
 		!deepEqualJson(
-			gateClassifierOutputs,
+			readGateClassifierOutputs(jobs),
 			EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS,
 		)
 	) {
@@ -2070,7 +2089,10 @@ const checkCollectorClassifierOutputs = (
 		);
 		let actual: JsonValue | undefined;
 		try {
-			actual = JSON.parse(String(collector?.env?.CI_CLASSIFIER_OUTPUTS));
+			const parsed: JsonValue = JSON.parse(
+				String(collector?.env?.CI_CLASSIFIER_OUTPUTS),
+			);
+			actual = isRecord(parsed) ? parsed : undefined;
 		} catch {
 			actual = undefined;
 		}
@@ -2210,14 +2232,12 @@ const checkCentralLaneEvidence = (
 		);
 		let stepResults: Record<string, unknown> | undefined;
 		try {
-			const parsed = JSON.parse(String(collector?.env?.CI_STEP_RESULTS));
-			if (
-				parsed !== null &&
-				typeof parsed === 'object' &&
-				!Array.isArray(parsed)
-			) {
-				stepResults = parsed as Record<string, unknown>;
-			}
+			const parsed: JsonValue = JSON.parse(
+				String(collector?.env?.CI_STEP_RESULTS),
+			);
+			stepResults = isRecord(parsed)
+				? (parsed as Record<string, unknown>)
+				: undefined;
 		} catch {
 			// The missing/invalid shape is reported below as a dataflow failure.
 		}
@@ -2242,10 +2262,7 @@ const checkCentralLaneEvidence = (
 				continue;
 			}
 			const observed = stepResults?.[expectedStepId];
-			const observedOutcome =
-				observed !== null && typeof observed === 'object'
-					? (observed as Record<string, unknown>).outcome
-					: undefined;
+			const observedOutcome = isRecord(observed) ? observed.outcome : undefined;
 			const expectedOutcome = `\${{ steps.${actualStepId}.outcome }}`;
 			if (observedOutcome !== expectedOutcome) {
 				findings.push(

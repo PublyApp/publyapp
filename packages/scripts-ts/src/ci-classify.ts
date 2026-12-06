@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 // Runs the changed-path classifier from the PR's BASE commit, and fails closed
@@ -16,15 +17,8 @@ import { isDirectRun } from './is-direct-run.ts';
 const classifierPath = 'base-ref/packages/scripts-ts/src/ci-changed-paths.ts';
 const abiMarker = 'CI_CLASSIFIER_ABI_VERSION = 2';
 
-/** Every lane output the classifier owns; the fail-closed fallback sets them all. */
-export const LANES = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
+/** Every lane the fail-closed fallback sets; aliased to the one lane source. */
+export const LANES = LANE_OUTPUTS;
 
 /**
  * True when the base checkout carries a classifier whose ABI this workflow can

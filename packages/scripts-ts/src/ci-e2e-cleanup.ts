@@ -1,7 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 
+import { execFileGhApi } from './ci-gh-api.ts';
+import type { GhApiResult, GhApiRunner } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
+import { isRecord } from './json-value.ts';
 
 // GHCR cleanup decision logic for ci.yml's `e2e-cleanup` job ("Delete run
 // image versions" step).
@@ -66,14 +68,6 @@ export const E2E_PACKAGES = [
 	'publyapp-e2e-front',
 ];
 
-export type GhApiResult = {
-	status: number;
-	stdout: string;
-	stderr: string;
-};
-
-export type GhApiRunner = (args: string[]) => GhApiResult;
-
 export type ContainerVersion = {
 	id: string;
 	tags: string[];
@@ -88,34 +82,6 @@ export type CleanupMessage = {
 export type CleanupOutcome = {
 	messages: CleanupMessage[];
 	failed: boolean;
-};
-
-/**
- * The real runner: one `gh api` invocation per call, spawnSync semantics —
- * never throws; a nonzero exit is data. gh prints its "HTTP 4xx: ..."
- * diagnostics on stderr, which the loud-failure paths surface verbatim.
- */
-export const execFileGhApi: GhApiRunner = (args) => {
-	try {
-		const stdout = execFileSync('gh', ['api', ...args], {
-			encoding: 'utf8',
-		});
-
-		return { status: 0, stdout, stderr: '' };
-	} catch (error) {
-		const failure = error as {
-			status?: number;
-			stdout?: string;
-			stderr?: string;
-			message?: string;
-		};
-
-		return {
-			status: typeof failure.status === 'number' ? failure.status : 1,
-			stdout: failure.stdout ?? '',
-			stderr: failure.stderr ?? failure.message ?? '',
-		};
-	}
 };
 
 /**
@@ -173,7 +139,7 @@ export const parseVersionsJson = (
 	const versions: ContainerVersion[] = [];
 
 	for (const entry of parsed.flat(Infinity)) {
-		if (entry === null || typeof entry !== 'object') {
+		if (!isRecord(entry)) {
 			return undefined;
 		}
 
