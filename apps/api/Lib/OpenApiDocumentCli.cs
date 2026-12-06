@@ -44,7 +44,7 @@ public static class OpenApiDocumentCli {
 
 		OpenApiDocumentCli._EnforceExplicitOptIn();
 
-		if (args.Length > 2 || (args.Length > 1 && args[1].StartsWith('-'))) {
+		if (args.Length > 2 || (args.Length > 1 && (string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith('-')))) {
 			Diagnostics.CliFailure.Exit(
 				$"Usage: {OpenApiDocumentCli.CommandName} [outputPath] — at most one output "
 					+ "path, which must not start with '-'.",
@@ -61,10 +61,9 @@ public static class OpenApiDocumentCli {
 		return true;
 	}
 
-	// Hard gate (#2561 review): the argument alone must never be enough. A deployed
-	// container that accidentally carries `openapi:generate` would otherwise write a file
-	// and exit 0 — a clean-looking no-host outage. Refuse with a plain-words cause before
-	// composing anything, unless the package script or the build target set the flag.
+	// Hard gate (#2561): the argument alone is never enough, or a container carrying
+	// `openapi:generate` would write a file and exit 0 (a clean-looking no-host outage).
+	// Refuse before composing anything unless the package script or build target set the flag.
 	private static void _EnforceExplicitOptIn() {
 		var rawValue = Environment.GetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName);
 		if (ExplicitOptIn.IsAccepted(rawValue)) {

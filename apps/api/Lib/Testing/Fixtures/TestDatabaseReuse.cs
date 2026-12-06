@@ -51,11 +51,9 @@ internal static class TestDatabaseReuse {
 
 	public static bool IsEnabled {
 		get {
-			return EnvironmentBool.TryParse(
-					Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable),
-					out var enabled
+			return ExplicitOptIn.IsAccepted(
+					Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable)
 				)
-				&& enabled
 				&& !TestDatabaseReuse._IsContinuousIntegration();
 		}
 	}
@@ -363,7 +361,7 @@ internal static class TestDatabaseReuse {
 	}
 
 	private static bool _IsOn(string? rawValue) {
-		return EnvironmentBool.TryParse(rawValue, out var enabled) && enabled;
+		return ExplicitOptIn.IsAccepted(rawValue);
 	}
 
 	private static string _FindRepoRoot() {

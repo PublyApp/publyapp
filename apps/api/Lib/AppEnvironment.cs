@@ -302,11 +302,7 @@ public class AppEnvironment {
 
 	public static bool IsTestVerboseLoggingEnabled {
 		get {
-			var value = Environment.GetEnvironmentVariable(
-				"TEST_VERBOSE_LOGS"
-			);
-
-			return EnvironmentBool.TryParse(value, out var enabled) && enabled;
+			return ExplicitOptIn.IsAccepted(Environment.GetEnvironmentVariable("TEST_VERBOSE_LOGS"));
 		}
 	}
 

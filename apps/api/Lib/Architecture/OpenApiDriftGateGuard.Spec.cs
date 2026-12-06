@@ -124,8 +124,10 @@ public sealed class OpenApiDriftGateGuardSpec {
 		}
 	}
 
-	[Fact]
-	public void ItShouldRejectAnOptionWhereTheOutputPathBelongs() {
+	[Theory]
+	[InlineData("--help")]
+	[InlineData("")]
+	public void ItShouldRejectAnOptionOrBlankWhereTheOutputPathBelongs(string outputArgument) {
 		// The regression wrote a file literally named `--help` and exited 0, which looks
 		// like a successful generation to a tooling caller.
 		var workingDirectory = Directory.CreateTempSubdirectory(
@@ -134,7 +136,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 
 		try {
 			var (exitCode, stdout, stderr) = CanaryBootLogCli.RunBootProcess(
-				[OpenApiDocumentCli.CommandName, "--help"],
+				[OpenApiDocumentCli.CommandName, outputArgument],
 				new Dictionary<string, string> {
 					[OpenApiDocumentCli.GenerateFlagName] = "1",
 				},
@@ -151,7 +153,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 				"Usage:",
 				$"the refusal must show the accepted shape; stderr:\n{stderr}"
 			);
-			File.Exists(Path.Combine(workingDirectory, "--help")).Should().BeFalse(
+			File.Exists(Path.Combine(workingDirectory, outputArgument)).Should().BeFalse(
 				"the option must never be reinterpreted as an output file"
 			);
 		} finally {
