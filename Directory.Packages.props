@@ -10,7 +10,6 @@
   <ItemGroup>
     <!-- ASP.NET Core packages -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.0" />
     <!-- ASP.NET Core 11 depends on Microsoft.OpenApi 3.x ([3.11.0, 4.0.0)); the 2.x line is
          no longer loadable. The 3.x writer emits 3.1.2 for an OpenApi3_1 document. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" />

@@ -65,15 +65,17 @@ namespace PublyApp.Api.Lib.Architecture;
 public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	private const int _HostPort = 5454;
 
-	// Same pin as the justfile `just dev` recipe: the implicit build must not
-	// run OpenAPI document generation, which boots the app with the ambient
-	// .env.development (APP_ROLE=all) while no Postgres is up yet. These tests
-	// exercise the AppHost model and port pre-flight, not doc-gen.
-	private const string _OpenApiSkipBuildProperty = "--property:OpenApiGenerateDocuments=false";
+	// This guard opts out for itself; `just dev` does not pass this property (the
+	// AppHost's implicit builds are deliberately not opted out). The API project's
+	// AfterTargets="Build" target would otherwise rewrite the tracked
+	// apps/api/openapi.json inside this guard, and a parallel spec reading the file could
+	// observe the truncate-then-write window.
+	private const string _OpenApiGenerateOptOutProperty =
+		"--property:PublyAppGenerateOpenApi=false";
 
 	// This build runs INSIDE the long-lived VSTest host, next to the API project's
 	// GenerateTranslationKeys Exec (which itself starts a nested `dotnet run`) and
-	// after the CI job's own `just build-api-full`. Keep it away from every
+	// after the CI job's own `pnpm openapi:generate`. Keep it away from every
 	// long-lived MSBuild/compiler process shared with those builds: one in-proc
 	// node (nothing to attach to), node reuse off (the SDK's own `dotnet test`
 	// build invocation does the same), and no shared VBCSCompiler handshake.
@@ -85,13 +87,13 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	// One shared Debug build so every child run and the residue window
 	// (tcp_fin_timeout, ~60s) is not consumed by compiling the AppHost.
 	private static readonly Lazy<Task> _AppHostBuild = new(async () => {
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(15),
 			[
 				"build", "apps/apphost", "-c", "Debug", "--nologo",
-				AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+				AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"-maxcpucount:1",
 				"-nodeReuse:false",
 			]
@@ -111,11 +113,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	private static readonly Lazy<Task<string>> _ModelDump = new(async () => {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--dump-model"]
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty, "--dump-model"]
 		);
 
 		run.ExitedOnItsOwn.Should().BeTrue(
@@ -217,11 +219,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	public async Task ItShouldNameNonAddressAlreadyInUseErrorsInsteadOfMisreportingThemAsOccupied() {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"--", "--probe-bind-fault", "AccessDenied"]
 		);
 
@@ -260,11 +262,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	public async Task ItShouldKeepReportingAddressAlreadyInUseThroughTheProbeBindFaultHook() {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"--", "--probe-bind-fault", "AddressAlreadyInUse"]
 		);
 
@@ -307,11 +309,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	public async Task ItShouldFailLoudlyWhenProbeBindFaultKindIsFree() {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"--", "--probe-bind-fault-kind", "Free"]
 		);
 
@@ -348,11 +350,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	public async Task ItShouldPrintHostPort5454DetachedFromPrecedingText() {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"--", "--probe-bind-fault", "AccessDenied"]
 		);
 
@@ -412,11 +414,11 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		}
 
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var run = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(2),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty,
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty,
 				"--", "--preflight-only"]
 		);
 
@@ -470,16 +472,16 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 		await AppHostOrchestrationGuardSpec._AppHostBuild.Value;
 		await using var residue = await AppHostOrchestrationGuardSpec._SpawnKill9ResidueAsync();
 
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var plainRun = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--preflight-only", "--plain-bind-preflight"]
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty, "--preflight-only", "--plain-bind-preflight"]
 		);
 		var shippedRun = await AppHostOrchestrationGuardSpec._RunAppHostAsync(
 			repoRoot,
 			TimeSpan.FromMinutes(5),
-			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--preflight-only"]
+			["run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty, "--preflight-only"]
 		);
 
 		// RED half: the reviewer's measured kernel hazard, executed through the
@@ -521,7 +523,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	}
 
 	private static async Task<Kill9Residue> _SpawnKill9ResidueAsync() {
-		var repoRoot = AppHostOrchestrationGuardSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var process = new Process {
 			StartInfo = {
 				FileName = "dotnet",
@@ -532,7 +534,7 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 			}
 		};
 		foreach (var argument in new[] {
-			"run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiSkipBuildProperty, "--", "--hold-port-5454"
+			"run", "--project", "apps/apphost", "--no-build", AppHostOrchestrationGuardSpec._OpenApiGenerateOptOutProperty, "--", "--hold-port-5454"
 		}) {
 			process.StartInfo.ArgumentList.Add(argument);
 		}
@@ -777,25 +779,6 @@ public sealed partial class AppHostOrchestrationGuardSpec : IDisposable {
 	// what matters.
 	[GeneratedRegex(@"[A-Za-z0-9]127\.0\.0\.1:5454")]
 	private static partial Regex _HostPort5454DetachedFromPrecedingText();
-
-	// Walk further up for the repo root containing justfile (AppHost paths are
-	// repo-root-relative). Same convention as CanaryProbeContainmentSpec.
-	private static string _FindRepoRoot() {
-		var current = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (current is not null) {
-			if (File.Exists(Path.Combine(current.FullName, "justfile"))) {
-				return current.FullName;
-			}
-
-			current = current.Parent;
-		}
-
-		throw new InvalidOperationException(
-			"Could not locate the repo root (justfile) above "
-				+ AppContext.BaseDirectory
-		);
-	}
 
 	// The residue child: the killed --hold-port-5454 process and the client
 	// connection that must stay OPEN (closing it would move the orphan from

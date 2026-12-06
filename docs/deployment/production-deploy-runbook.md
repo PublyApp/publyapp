@@ -73,7 +73,7 @@ Before triggering the stack deployment:
   the value contains no `#` (this deployment's first release silently truncated a secret there).
   This is observed project behaviour, not a vendor-documentation claim. Full note:
   [`first-deploy-runbook.md`](first-deploy-runbook.md) §5a.
-- Confirm `SOCIAL_ACCOUNTS_MASTER_KEY` is set for `api`, `worker`, and `migrate` (one generated `openssl rand -base64 32` value shared by all three; a missing or divergent value refuses to boot them). The committed all-zero base64 string is the build/e2e placeholder only — never a deployable value. Since #1294 the api/worker boot refuses the placeholder outright, along with any degenerate value (all 32 bytes identical, or fewer than 16 distinct byte values across the 32), with a plain-words startup error naming the reason — paste a genuinely generated key, not a hand-copied pattern.
+- Confirm `SOCIAL_ACCOUNTS_MASTER_KEY` is set for `api`, `worker`, and `migrate` (one generated `openssl rand -base64 32` value shared by all three; a missing or divergent value refuses to boot them). The committed all-zero base64 string is the EF migration-bundle build placeholder (CI's .NET restore/build steps and the local verify gate also carry it until the deferred cleanup; the e2e stack uses its own distinct committed throwaway key) — never a deployable value. Since #1294 the api/worker boot refuses the placeholder outright, along with any degenerate value (all 32 bytes identical, or fewer than 16 distinct byte values across the 32), with a plain-words startup error naming the reason — paste a genuinely generated key, not a hand-copied pattern.
 - Confirm `PUBLIC_ORIGIN` is set for `publyapp-front` — the front SSR handler refuses to start in
   production without it, because an unset value lets the server trust the client's `Host` header
   when building canonical and Open Graph URLs (host-header injection). Set it to the public https
@@ -179,11 +179,10 @@ Every variant names only the endpoint, never the credentials in the connection s
 server that answers quotes the username in errors like 28P01; the refusal redacts it). The
 key check reruns automatically on the next boot.
 
-One deliberate exception: the build-time OpenAPI generation inside `dotnet build`
-(`just build-api` / `just generate-client`) runs this app's `Main` **without a database**, so
-the canary is skipped there by design — only the key parse/size contract runs, and no PASSED
-line is logged. A green CI build therefore never exercises the canary; only a real api/worker
-boot does. Full guide: [`docs/guides/social-accounts.md`](../guides/social-accounts.md).
+OpenAPI generation (`pnpm openapi:generate` and the post-Build target) never boots the host
+nor runs `AppEnvironment.Initialize()` or the master-key witness, so a green CI build or a
+regenerated spec never exercises the canary; only a real api/worker boot does.
+[Full guide.](../guides/social-accounts.md)
 
 ### The boot-log probe argument is test-only (#1319)
 

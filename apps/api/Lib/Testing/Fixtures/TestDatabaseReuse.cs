@@ -5,6 +5,8 @@ using System.Text;
 
 using Npgsql;
 
+using PublyApp.Api.Lib.Testing.Diagnostics;
+
 namespace PublyApp.Api.Lib.Testing.Fixtures;
 
 /// <summary>Runs one docker CLI command and returns its exit code and streams.</summary>
@@ -49,11 +51,9 @@ internal static class TestDatabaseReuse {
 
 	public static bool IsEnabled {
 		get {
-			return EnvironmentBool.TryParse(
-					Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable),
-					out var enabled
+			return ExplicitOptIn.IsAccepted(
+					Environment.GetEnvironmentVariable(TestDatabaseReuse.EnableVariable)
 				)
-				&& enabled
 				&& !TestDatabaseReuse._IsContinuousIntegration();
 		}
 	}
@@ -309,16 +309,13 @@ internal static class TestDatabaseReuse {
 			startInfo.ArgumentList.Add(argument);
 		}
 
-		Process process;
+		ProcessRunner.Result result;
 		try {
-			var started = Process.Start(startInfo);
-			if (started is null) {
-				throw new InvalidOperationException(
-					"The docker CLI returned no process."
-				);
-			}
-
-			process = started;
+			result = await ProcessRunner.RunAsync(
+				startInfo,
+				TestDatabaseReuse._DockerTimeout,
+				ct
+			);
 		} catch (Exception ex) when (
 			ex is Win32Exception or InvalidOperationException
 		) {
@@ -330,33 +327,16 @@ internal static class TestDatabaseReuse {
 			);
 		}
 
-		using (process) {
-			var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
-			var stderrTask = process.StandardError.ReadToEndAsync(ct);
-			using var deadline =
-				CancellationTokenSource.CreateLinkedTokenSource(ct);
-			deadline.CancelAfter(TestDatabaseReuse._DockerTimeout);
-			try {
-				await process.WaitForExitAsync(deadline.Token);
-			} catch (OperationCanceledException) when (
-				!ct.IsCancellationRequested
-			) {
-				try {
-					process.Kill(entireProcessTree: true);
-				} catch (InvalidOperationException) {
-					// Already exited between the timeout and the kill.
-				}
-
-				throw new InvalidOperationException(
-					$"docker {string.Join(' ', arguments)} did not finish within "
-					+ $"{TestDatabaseReuse._DockerTimeout.TotalSeconds:0}s. "
-					+ "Check that the Docker daemon is responsive, or set "
-					+ $"{TestDatabaseReuse.EnableVariable}=0."
-				);
-			}
-
-			return (process.ExitCode, await stdoutTask, await stderrTask);
+		if (result.TimedOut) {
+			throw new InvalidOperationException(
+				$"docker {string.Join(' ', arguments)} did not finish within "
+				+ $"{TestDatabaseReuse._DockerTimeout.TotalSeconds:0}s. "
+				+ "Check that the Docker daemon is responsive, or set "
+				+ $"{TestDatabaseReuse.EnableVariable}=0."
+			);
 		}
+
+		return (result.ExitCode, result.Stdout, result.Stderr);
 	}
 
 	private static void _EnsureSuccess(
@@ -381,32 +361,11 @@ internal static class TestDatabaseReuse {
 	}
 
 	private static bool _IsOn(string? rawValue) {
-		return EnvironmentBool.TryParse(rawValue, out var enabled) && enabled;
+		return ExplicitOptIn.IsAccepted(rawValue);
 	}
 
 	private static string _FindRepoRoot() {
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-		while (directory is not null) {
-			if (
-				File.Exists(
-					Path.Combine(
-						directory.FullName,
-						"apps",
-						"api",
-						"PublyApp.Api.csproj"
-					)
-				)
-			) {
-				return directory.FullName;
-			}
-
-			directory = directory.Parent;
-		}
-
-		throw new InvalidOperationException(
-			"Could not find the repository root from the test output "
-			+ $"directory '{AppContext.BaseDirectory}'."
-		);
+		return AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 	}
 
 	private static string _BuildContainerName() {

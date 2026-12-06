@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using FluentAssertions;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 
 using Xunit;
@@ -22,31 +23,30 @@ public sealed class TextCounterSpec {
 	}
 
 	private static List<Fixture> _LoadFixtures() {
-		var relative = new[] {
-			"apps", "front", "src", "lib", "text-counter", "text-counter-fixtures.json",
-		};
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-		while (directory is not null) {
-			var candidate = Path.Combine([directory.FullName, .. relative]);
-			if (File.Exists(candidate)) {
-				using var document = JsonDocument.Parse(File.ReadAllText(candidate));
-				return [.. document.RootElement.EnumerateArray().Select(item => new Fixture(
-					item.GetProperty("name").GetString() ?? string.Empty,
-					item.GetProperty("text").GetString() ?? string.Empty,
-					TextCounterSpec._ServerGraphemes(item),
-					item.GetProperty("bytes").GetInt32(),
-					item.TryGetProperty("characters", out var characters) ? characters.GetInt32() : null,
-					item.TryGetProperty("urlWeight", out var weight) ? weight.GetInt32() : 23,
-					item.GetProperty("utf16").GetInt32()
-				))];
-			}
-
-			directory = directory.Parent;
+		var relative = Path.Combine(
+			"apps", "front", "src", "lib", "text-counter", "text-counter-fixtures.json"
+		);
+		var candidate = AppEnvironment.FindFileUpwards(
+			relative,
+			AppContext.BaseDirectory
+		);
+		if (candidate is null) {
+			throw new InvalidOperationException(
+				"Could not locate text-counter-fixtures.json above the test output "
+					+ "directory."
+			);
 		}
 
-		throw new InvalidOperationException(
-			"Could not locate text-counter-fixtures.json above the test output directory."
-		);
+		using var document = JsonDocument.Parse(File.ReadAllText(candidate));
+		return [.. document.RootElement.EnumerateArray().Select(item => new Fixture(
+			item.GetProperty("name").GetString() ?? string.Empty,
+			item.GetProperty("text").GetString() ?? string.Empty,
+			TextCounterSpec._ServerGraphemes(item),
+			item.GetProperty("bytes").GetInt32(),
+			item.TryGetProperty("characters", out var characters) ? characters.GetInt32() : null,
+			item.TryGetProperty("urlWeight", out var weight) ? weight.GetInt32() : 23,
+			item.GetProperty("utf16").GetInt32()
+		))];
 	}
 
 	[Fact]

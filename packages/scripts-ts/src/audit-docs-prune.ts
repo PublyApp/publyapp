@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { runCommandOrThrow } from './command-runner.ts';
 import { toPosixPath } from './path-utils.ts';
 
 // One-shot inventory generator for #1357 (docs/ prune).
@@ -173,13 +173,8 @@ const KEEPS = {
 	'docs/README.md': { action: 'keep' },
 } satisfies Record<string, Decision>;
 
-const runGit = (args: string[]): string => {
-	const result = spawnSync('git', args, { cwd: rootDir, encoding: 'utf8' });
-	if (result.status !== 0) {
-		throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
-	}
-	return result.stdout;
-};
+const runGit = (args: string[]): string =>
+	runCommandOrThrow('git', args, { cwd: rootDir });
 
 const argv = process.argv.slice(2);
 const revFlagIndex = argv.indexOf('--rev');

@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -9,6 +9,7 @@ import {
 	isSizeExempt,
 } from './check-quality-ratchet.ts';
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { runCommand } from './command-runner.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
@@ -62,10 +63,6 @@ const FORMATTABLE = /\.(ts|tsx|js|jsx|mjs|mts|cts|cjs|json|css)$/;
 const FRONT_PROGRAM =
 	/^(apps\/front\/(src|scripts|tools|deploy)\/|packages\/shared-ts\/src\/)/;
 const API_PROJECT = 'apps/api/Tests/PublyApp.Api.Tests.csproj';
-const API_BUILD_ENV = {
-	APP_ROLE: 'api',
-	SOCIAL_ACCOUNTS_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-};
 const API_TEST_ENV = {
 	APP_ROLE: 'all',
 	ASPNETCORE_ENVIRONMENT: 'Testing',
@@ -263,7 +260,7 @@ const apiPlan = (changed: readonly string[], add: Add): void => {
 		? names.map((name) => `FullyQualifiedName~Modules.${name}`).join('|')
 		: null;
 	const label = moduleOnly ? `api: ${names.join(',')}` : 'api';
-	add('build-api', `build(${label})`, argv(API_BUILD), API_BUILD_ENV);
+	add('build-api', `build(${label})`, argv(API_BUILD));
 	add('spec-drift', 'openapi+client drift', SPEC_DRIFT);
 	add(
 		'test-api',
@@ -516,12 +513,12 @@ const describePlan = (plan: Plan, base: string, explain: boolean): void => {
 
 const runCheck = (entry: Check): boolean => {
 	console.log(`\nverify: ${entry.short} — $ ${entry.command.join(' ')}`);
-	const status = spawnSync(entry.command[0], entry.command.slice(1), {
+	const [command, ...args] = entry.command;
+	const { error, status } = runCommand(command, args, {
 		cwd: repoRoot(),
-		env: { ...process.env, ...entry.env },
-		stdio: 'inherit',
-	}).status;
-	if (status === 0) {
+		env: entry.env,
+	});
+	if (error === undefined && status === 0) {
 		return true;
 	}
 	console.error(`\nverify: FAILED ${entry.id}\n  $ ${entry.command.join(' ')}`);

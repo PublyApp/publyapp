@@ -6,7 +6,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.OpenApi;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Health;
@@ -83,31 +82,9 @@ public static class ServiceRegistration {
 		// Add Response Compression
 		builder.Services.AddResponseCompressionServices();
 
-		// Add EndpointsApiExplorer and OpenApi
+		// Add EndpointsApiExplorer and the shared OpenApi document registration
 		builder.Services.AddEndpointsApiExplorer();
-		builder.Services.AddOpenApi(options => {
-			// .NET 11 defaults to OpenAPI 3.2. Pin 3.1 (#2325): the Kiota client is generated
-			// from the 3.1 document, and 3.2 output would change it for no API reason.
-			options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-			// The OpenAPI generator still emits ["integer", "string"] union types for
-			// numeric properties (present since .NET 10, still present in .NET 11,
-			// checked 2026-12-05). Kiota turns those into UntypedNode.
-			options.AddSchemaTransformer((schema, context, cancellationToken) => {
-				if (schema.Type.HasValue) {
-					var schemaType = schema.Type.Value;
-
-					if (schemaType.HasFlag(JsonSchemaType.Integer)
-						&& schemaType.HasFlag(JsonSchemaType.String)) {
-						schema.Type = JsonSchemaType.Integer;
-					} else if (schemaType.HasFlag(JsonSchemaType.Number)
-							&& schemaType.HasFlag(JsonSchemaType.String)) {
-						schema.Type = JsonSchemaType.Number;
-					}
-				}
-				return Task.CompletedTask;
-			});
-			options.AddDocumentTransformer<OpenApiDocumentNormalizer>();
-		});
+		builder.Services.AddAppOpenApi();
 
 		// CORS configuration
 		var env = AppEnvironment.Instance;
@@ -283,14 +260,17 @@ public static class ServiceRegistration {
 	/// Targets IHostApplicationBuilder (design §3.2, F17): producers and domain services
 	/// run in every role, including the worker Generic Host.
 	/// </summary>
-	public static IHostApplicationBuilder AddAppServices(this IHostApplicationBuilder builder) {
+	public static IHostApplicationBuilder AddAppServices(
+		this IHostApplicationBuilder builder,
+		bool readDiManifestSetting = true
+	) {
 		// Validate [Service] attributed classes up front (fail-fast).
 		var discoveredServices = ServiceRegistration.ValidateServiceAttributes();
 
 		// Optional DI manifest logging (gated by config).
 		// Important: do not build a temporary ServiceProvider here. We only capture the formatted manifest into DI;
 		// the actual log write happens after builder.Build() via Program.cs so the configured logging pipeline is active.
-		if (AppEnvironment.Instance.DI_MANIFEST_ENABLED) {
+		if (readDiManifestSetting && AppEnvironment.Instance.DI_MANIFEST_ENABLED) {
 			var manifest = ServiceValidator.FormatManifest(discoveredServices);
 			if (manifest is not null) {
 				builder.Services.AddSingleton(new DiManifest(manifest));
