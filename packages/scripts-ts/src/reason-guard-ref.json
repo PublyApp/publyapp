@@ -55,6 +55,7 @@
 		"ci.yml::api-contract::Checkout",
 		"ci.yml::api-contract::Collect ci-lane-result",
 		"ci.yml::api-contract::Install workspace dependencies",
+		"ci.yml::api-contract::Materialize .env.development",
 		"ci.yml::api-contract::Regenerate TypeScript client",
 		"ci.yml::api-contract::Restore .NET tools",
 		"ci.yml::api-contract::Set up .NET",
@@ -294,6 +295,7 @@
 		"ci.yml::quality-dotnet::Install Git hooks",
 		"ci.yml::quality-dotnet::Install pnpm",
 		"ci.yml::quality-dotnet::Install workspace dependencies",
+		"ci.yml::quality-dotnet::Materialize .env.development",
 		"ci.yml::quality-dotnet::Restore .NET solution",
 		"ci.yml::quality-dotnet::Run analyzer tests",
 		"ci.yml::quality-dotnet::Run trusted first-party postinstall",
@@ -400,6 +402,10 @@
 		"ci.yml::api-contract::Install workspace dependencies": {
 			"reason_hash": "3906e6f62acdba6d",
 			"reason": "No exact local command match for run step \"Install workspace dependencies\"; normalized workflow command(s): [\"pnpm install --frozen-lockfile\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-contract::Materialize .env.development": {
+			"reason_hash": "eb9b245eb69d579d",
+			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-contract::Restore .NET tools": {
 			"reason_hash": "5afc9234f360a4d7",
@@ -1256,6 +1262,10 @@
 		"ci.yml::quality-dotnet::Install workspace dependencies": {
 			"reason_hash": "e1ece79f66c50373",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
+		},
+		"ci.yml::quality-dotnet::Materialize .env.development": {
+			"reason_hash": "eb9b245eb69d579d",
+			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Restore .NET solution": {
 			"reason_hash": "7646752159c9c6f0",

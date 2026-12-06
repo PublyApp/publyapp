@@ -1065,7 +1065,7 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 125 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 126 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
@@ -1087,12 +1087,12 @@ test('central workflow rejects six mutations for every one of its 125 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 125);
+	assert.equal(classifierTrueSteps.length, 126);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		125,
+		126,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -2296,7 +2296,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 274 entries', async () => {
+test('central manifest derives honest evidence for every one of its 276 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2309,7 +2309,7 @@ test('central manifest derives honest evidence for every one of its 274 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 274);
+	assert.equal(central.length, 276);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2335,7 +2335,7 @@ test('central manifest derives honest evidence for every one of its 274 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 274);
+	assert.equal(decisions.size, 276);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,

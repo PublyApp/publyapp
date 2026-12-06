@@ -307,6 +307,7 @@ const baseJobLaneContracts = {
 			'quality-dotnet.install_workspace',
 			'quality-dotnet.trusted_postinstall',
 			'quality-dotnet.prepare_hooks',
+			'quality-dotnet.materialize_env',
 		]),
 		contract(
 			'quality-dotnet',
@@ -519,6 +520,7 @@ const baseJobLaneContracts = {
 				'api-contract.setup_node',
 				'api-contract.setup_just',
 				'api-contract.install_workspace',
+				'api-contract.materialize_env',
 				'api-contract.restore_tools',
 				'api-contract.build_api',
 				'api-contract.openapi_drift',
