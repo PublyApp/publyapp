@@ -128,13 +128,6 @@ public static class CanaryBootLogProbe {
 			+ "reserved for the API integration suite.";
 	}
 
-	// One value contract with every other on/off flag (EnvironmentBool): unset/blank
-	// refuses, "1"/"true" (case-insensitive, padded) accepts, everything else refuses
-	// loudly (never a silent fallback).
-	private static bool _IsTestOnlyFlagValueAccepted(string? rawValue) {
-		return EnvironmentBool.TryParse(rawValue, out var accepted) && accepted;
-	}
-
 	/// <summary>
 	/// LoggerConfigExtensions.BuildLoggerConfiguration calls this while composing the
 	/// Serilog graph: attaches the capture sink INSIDE the sanitized wrapper when (and
