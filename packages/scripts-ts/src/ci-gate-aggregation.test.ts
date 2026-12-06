@@ -75,7 +75,7 @@ test('a C#-only pull_request expects no front or off-event e2e artifact', () => 
 		'pull_request',
 	);
 
-	assert.equal(keys.length, 14);
+	assert.equal(keys.length, 15);
 	for (const skipped of [
 		'front-build',
 		'front-guards',
@@ -88,6 +88,7 @@ test('a C#-only pull_request expects no front or off-event e2e artifact', () => 
 		assert.ok(!keys.includes(skipped), `${skipped} must not be expected`);
 	}
 	assert.ok(keys.includes('e2e-smoke'));
+	assert.ok(keys.includes('api-contract'));
 	assert.ok(keys.includes('docs-react'));
 });
 
@@ -173,6 +174,23 @@ test('expected keys and parent modes fail closed on unknown inputs', () => {
 		expectedUpstreamJobKeys(laneOutputs(), 'workflow_dispatch').length,
 		EXPECTED_UPSTREAM_JOB_KEYS.length,
 	);
+});
+
+test('a failed classifier falls back to the full expected artifact set', () => {
+	const result = aggregateCiGate({
+		run_id: 42,
+		run_attempt: 1,
+		event_sha: 'event-sha',
+		event_name: 'pull_request',
+		classifier: { result: 'failure', outputs: laneOutputs() },
+		records: [],
+	});
+
+	assert.equal(result.expected_keys.length, EXPECTED_UPSTREAM_JOB_KEYS.length);
+	assert.deepEqual(result.expected_keys, [...EXPECTED_UPSTREAM_JOB_KEYS]);
+	assert.ok(result.failures.includes('missing upstream result api/1'));
+	assert.ok(result.failures.includes('missing upstream result api-contract'));
+	assert.ok(result.failures.includes('missing upstream result e2e-test/6'));
 });
 
 test('job-level if binds the classifier lane and the owning event', () => {

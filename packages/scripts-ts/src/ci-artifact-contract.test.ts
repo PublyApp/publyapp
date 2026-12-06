@@ -548,6 +548,33 @@ test('aggregation accepts a merge_group run: the full e2e lane is relevant and t
 	);
 });
 
+test('aggregation rejects a merge_group artifact that reports the full e2e lane as not applicable', () => {
+	const input = completeAggregateInput('merge_group');
+	const records = input.records.map((record) => {
+		if (record.job.key !== 'e2e-test/1') {
+			return record;
+		}
+		const flipped = structuredClone(record);
+		flipped.job.lanes.e2e.mode = 'not_applicable';
+		return flipped;
+	});
+
+	const result = aggregateCiGate({
+		...input,
+		records,
+		artifact_filenames: records.map((candidate) => candidate.artifact_filename),
+		observed_artifacts: records.map(observe),
+	} satisfies AggregateInput);
+
+	assert.equal(result.ok, false);
+	assert.ok(
+		result.failures.includes(
+			'e2e-test/1/e2e: lane mode does not match classifier output',
+		),
+		result.failures.join('\n'),
+	);
+});
+
 test('aggregation rejects a relevant lane missing from the artifact set', () => {
 	const input = completeAggregateInput('pull_request');
 	const records = input.records.filter(

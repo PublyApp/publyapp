@@ -531,7 +531,6 @@ const baseJobLaneContracts = {
 				'api-contract.generate_client',
 				'api-contract.client_drift',
 				'api-contract.shard_partition',
-				'api-contract.not-applicable',
 			],
 			'api',
 		),

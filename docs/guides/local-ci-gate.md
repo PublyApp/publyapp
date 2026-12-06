@@ -6,12 +6,15 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. It creates the stable 29 visible checks:
-one classifier (`CI classifier`), seven parallel verification jobs, two audit jobs,
-four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
-smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
+merge groups, and pushes to `develop`. Its 29 labels are the expanded topology,
+not a promise that 29 checks always appear: one classifier (`CI classifier`),
+seven parallel verification jobs, two audit jobs, four API suite shards, one API
+contract job, four front Vitest shards, one e2e image build, one E2E smoke lane
+(every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
-`develop`). The classifier emits the six lane decisions once. A single-lane job whose lane the
+`develop`). A job skipped by its `if:` before matrix expansion reports a single
+skipped check under its unexpanded name (for example `front-e2e (${{ matrix.shard }}/6)`),
+not one check per shard. The classifier emits the six lane decisions once. A single-lane job whose lane the
 classifier marks irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`),
 so it never takes a runner, uploads no artifact, and reports `skipped`. The two multi-lane jobs
 are the exception: `guards` always runs because it owns always-applicable lanes, and `docs-react`
@@ -39,8 +42,8 @@ outputs and event, per job. A job selected by the classifier must supply its run
 neither and reports `skipped`. Inside that artifact each lane is either `relevant` with its
 executed step evidence or `not_applicable` with its sentinel step, which is why a multi-lane job
 can run while one of its lanes is inapplicable. The gate rejects missing, duplicate, stale,
-failed, or malformed evidence, and it also rejects an artifact or a success result from a lane
-the classifier made inapplicable.
+failed, or malformed evidence, and it also rejects an artifact or a success result from a job
+whose every classifier lane is inapplicable.
 Focused central checks are available with:
 
 ```bash

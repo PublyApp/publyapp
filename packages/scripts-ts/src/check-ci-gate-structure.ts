@@ -1828,22 +1828,7 @@ const UNCONDITIONAL_CLASSIFIER_STEPS = new Set([
 const normalizeClassifierCondition = (condition: string): string =>
 	condition.replace(/\s+/g, ' ').trim();
 
-const classifierConditionFor = (
-	jobId: string,
-	lane: string,
-	terms: string[] = [],
-): string => {
-	const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
-	return [
-		'always()',
-		...(eventScope === undefined ? [] : [eventScope.positive]),
-		`needs.classify.result == 'success'`,
-		`needs.classify.outputs.${lane} == 'true'`,
-		...terms,
-	].join(' && ');
-};
-
-/** The exact complement of `classifierConditionFor`, for the sentinel step:
+/** The exact complement of `classifierCondition`, for the sentinel step:
  * an event-scoped lane is not-applicable either when the classifier says
  * the lane is irrelevant OR when this event is not the lane's event. */
 const expectedSentinelConditionFor = (jobId: string, lane: string): string => {
@@ -1860,7 +1845,7 @@ const expectedClassifierConditionFor = (
 	lane: string,
 ): string => {
 	if (stepId === 'react_doctor') {
-		return classifierConditionFor(jobId, lane, [
+		return classifierCondition(jobId, lane, [
 			"steps.resolve_react_base.outcome == 'success'",
 		]);
 	}
@@ -1876,7 +1861,7 @@ const expectedClassifierConditionFor = (
 				],
 			],
 		]);
-		return classifierConditionFor(jobId, lane, terms.get(stepId) ?? []);
+		return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
 	}
 	if (jobId === 'e2e-test' || jobId === 'e2e-smoke') {
 		const terms = new Map([
@@ -1940,9 +1925,9 @@ const expectedClassifierConditionFor = (
 			],
 			['teardown', []],
 		]);
-		return classifierConditionFor(jobId, lane, terms.get(stepId) ?? []);
+		return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
 	}
-	return classifierConditionFor(jobId, lane);
+	return classifierCondition(jobId, lane);
 };
 
 type LaneClassifierContract = {
@@ -2046,135 +2031,10 @@ const checkLaneClassifierTransitions = (
 	}
 };
 
-const checkCentralClassifierEdges = (
+const checkGateClassifierOutputs = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const intentionallyUnconditionalClassifierSteps = new Set([
-		'audit-development.checkout',
-		'audit-development.install_pnpm',
-		'audit-development.setup_node',
-		'audit-production.checkout',
-		'audit-production.install_pnpm',
-		'audit-production.setup_node',
-		'api.checkout',
-		'api.setup_dotnet',
-		'api.install_pnpm',
-		'api.setup_node',
-		'api.setup_just',
-		'front-vitest.checkout',
-		'front-vitest.install_pnpm',
-		'front-vitest.setup_node',
-		'e2e-build.checkout',
-		'e2e-smoke.checkout',
-		'e2e-test.checkout',
-		'e2e-cleanup.checkout',
-	]);
-	const normalizeCondition = (condition: string): string =>
-		condition.replace(/\s+/g, ' ').trim();
-	/** The exact complement of `classifierCondition`, for the sentinel step:
-	 * an event-scoped lane is not-applicable either when the classifier says
-	 * the lane is irrelevant OR when this event is not the lane's event. */
-	const expectedSentinelCondition = (jobId: string, lane: string): string => {
-		const eventScope =
-			CENTRAL_EVENT_SCOPED_LANES[
-				jobId as keyof typeof CENTRAL_EVENT_SCOPED_LANES
-			];
-		if (eventScope === undefined) {
-			return `always() && needs.classify.result == 'success' && needs.classify.outputs.${lane} == 'false'`;
-		}
-		return `always() && needs.classify.result == 'success' && (needs.classify.outputs.${lane} == 'false' || ${eventScope.negative})`;
-	};
-	const expectedClassifierCondition = (
-		jobId: string,
-		stepId: string,
-		lane: string,
-	): string => {
-		if (stepId === 'react_doctor') {
-			return classifierCondition(jobId, lane, [
-				"steps.resolve_react_base.outcome == 'success'",
-			]);
-		}
-		if (jobId === 'e2e-build') {
-			const terms = new Map([
-				['login', ["steps.image-fork.outputs.fork != 'true'"]],
-				['runtime-guard', ["steps.images.outcome == 'success'"]],
-				[
-					'upload-images',
-					[
-						"steps.image-fork.outputs.fork == 'true'",
-						"steps.images.outcome == 'success'",
-					],
-				],
-			]);
-			return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
-		}
-		if (jobId === 'e2e-test' || jobId === 'e2e-smoke') {
-			const terms = new Map([
-				['install-pnpm', ["needs.e2e-build.result == 'success'"]],
-				['setup-node', ["needs.e2e-build.result == 'success'"]],
-				['assert-pins', ["needs.e2e-build.result == 'success'"]],
-				['install-dependencies', ["needs.e2e-build.result == 'success'"]],
-				[
-					'login',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork != 'true'",
-					],
-				],
-				['rerun-guard', ["needs.e2e-build.result == 'success'"]],
-				[
-					'pull-stack',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork != 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'download-images',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork == 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'load-images',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork == 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				['cache-playwright', ["needs.e2e-build.result == 'success'"]],
-				[
-					'up-stack',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'wait-health',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.up-stack.outcome == 'success'",
-					],
-				],
-				[
-					'playwright',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.wait-health.outcome == 'success'",
-					],
-				],
-				['teardown', []],
-			]);
-			return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
-		}
-		return classifierCondition(jobId, lane);
-	};
 	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
 		String(step.name).includes('Aggregate upstream artifacts'),
 	);
@@ -2196,6 +2056,12 @@ const checkCentralClassifierEdges = (
 			`gate CI_CLASSIFIER_OUTPUTS must bind every parent classifier consumer to the exact upstream output ${JSON.stringify(EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS)}`,
 		);
 	}
+};
+
+const checkCollectorClassifierOutputs = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
 	for (const [jobId, expected] of Object.entries(
 		EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS,
 	)) {
@@ -2214,7 +2080,14 @@ const checkCentralClassifierEdges = (
 			);
 		}
 	}
+};
 
+const checkCentralClassifierEdges = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	checkGateClassifierOutputs(jobs, findings);
+	checkCollectorClassifierOutputs(jobs, findings);
 	for (const [jobId, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
 		[string, JobContract[]]
 	>) {

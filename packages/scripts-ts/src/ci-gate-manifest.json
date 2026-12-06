@@ -21,13 +21,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::api::CI lane not applicable": {
-			"hash": "f7e4d31d8d59e3e5",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'API lane is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::api::Collect ci-lane-result": {
-			"hash": "709fa5b2665783f1",
+			"hash": "7c0e113b7e681cfa",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -131,13 +126,8 @@
 			"mirror": "just ci-api-shard-partition",
 			"reason": "Local mirror just ci-api-shard-partition is derived from exact normalized workflow command match(es): [\"just ci-api-shard-partition\"]."
 		},
-		"ci.yml::api-contract::CI lane not applicable": {
-			"hash": "d0bdd796c8ac70e0",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'API contract lane is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::api-contract::Collect ci-lane-result": {
-			"hash": "d2e0eae1b10eed3c",
+			"hash": "4124f7c9b99d0e44",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -156,13 +146,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::audit-development::CI lane not applicable": {
-			"hash": "999d2b169df91d0e",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'development audit is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::audit-development::Collect ci-lane-result": {
-			"hash": "16ce2d24e3592e24",
+			"hash": "cc463b2d05356d18",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -201,13 +186,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::audit-production::CI lane not applicable": {
-			"hash": "334ae61252de379f",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'production audit is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::audit-production::Collect ci-lane-result": {
-			"hash": "d5637c85bf4a6f22",
+			"hash": "289a15a2a16769d4",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -391,13 +371,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-build::CI lane not applicable": {
-			"hash": "29ab4fc7da1f31a7",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E image build is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-build::Collect ci-lane-result": {
-			"hash": "afb18a94f0558c05",
+			"hash": "37d99d2adc2e86a7",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -471,18 +446,13 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-cleanup::CI lane not applicable": {
-			"hash": "aa970f255c733092",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E cleanup is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-cleanup::Cleanup e2e images": {
 			"hash": "a04250e12586bfa9",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Cleanup e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-cleanup.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-cleanup::Collect ci-lane-result": {
-			"hash": "9b708f2403ecf794",
+			"hash": "f6112ca1b1615f24",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -506,13 +476,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-smoke::CI lane not applicable": {
-			"hash": "86eade7999374027",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E smoke lane is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-smoke::Collect ci-lane-result": {
-			"hash": "e564b88a8265b8fe",
+			"hash": "0d4aaae3f8c97f7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -601,13 +566,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::e2e-test::CI lane not applicable": {
-			"hash": "92b97d81c1b2d0a9",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'E2E shard is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::e2e-test::Collect ci-lane-result": {
-			"hash": "0260d39070c0ba4a",
+			"hash": "1544cb029f97898a",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -701,13 +661,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
-		"ci.yml::front-build::CI lane not applicable (front)": {
-			"hash": "4906b2eafb519eec",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::front-build::Collect ci-lane-result": {
-			"hash": "76195c819ad97982",
+			"hash": "aff20b8000baf09d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -821,13 +776,8 @@
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Test front (non-vitest report-all)\"; normalized workflow command(s): [\"node scripts/run-guarded.ts scripts/ci/run-non-vitest-report-all.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
-		"ci.yml::front-guards::CI lane not applicable (front)": {
-			"hash": "4906b2eafb519eec",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::front-guards::Collect ci-lane-result": {
-			"hash": "b60e6d985fddcd0d",
+			"hash": "563ae4c7b4456126",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -861,13 +811,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
-		"ci.yml::front-quality::CI lane not applicable (front)": {
-			"hash": "4906b2eafb519eec",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable (front)\"; normalized workflow command(s): [\"echo 'front verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::front-quality::Collect ci-lane-result": {
-			"hash": "3e131ef7d99c3bcb",
+			"hash": "535b1fc080df7f49",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -936,13 +881,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
-		"ci.yml::front-vitest::CI lane not applicable": {
-			"hash": "da0c127ea8c005e6",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable\"; normalized workflow command(s): [\"echo 'front Vitest shard is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::front-vitest::Collect ci-lane-result": {
-			"hash": "97f1bedf97af08a0",
+			"hash": "724a0cac4bceb2ec",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1201,13 +1141,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
-		"ci.yml::quality-dotnet::CI lane not applicable (quality)": {
-			"hash": "a3f7282347d76331",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable (quality)\"; normalized workflow command(s): [\"echo 'quality verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::quality-dotnet::Collect ci-lane-result": {
-			"hash": "b656707b8187af70",
+			"hash": "49f7a44916916016",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1296,13 +1231,8 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
-		"ci.yml::quality-js::CI lane not applicable (quality)": {
-			"hash": "a3f7282347d76331",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"CI lane not applicable (quality)\"; normalized workflow command(s): [\"echo 'quality verification is not applicable'\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::quality-js::Collect ci-lane-result": {
-			"hash": "fa13e1927255517a",
+			"hash": "559b98ac5799864f",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
