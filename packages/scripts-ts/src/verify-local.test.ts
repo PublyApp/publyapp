@@ -367,12 +367,33 @@ test('deleted docs stay in the docs lane and take the prune walk', () => {
 	assert.deepEqual(plan.checks[0].command, ['just', 'ci-doc-links']);
 });
 
-test('a source with no co-located test resolves through git grep importers', () => {
+test('same-folder tests are selected for a changed source', () => {
+	const selection = selectTests(
+		['apps/front/src/lib/x/a.ts'],
+		[],
+		{
+			...defaultDeps,
+			listDir: () => ['a.ts', 'b.test.ts'],
+			findImporters: () => [],
+		},
+		isFrontTest,
+	);
+	assert.deepEqual(selection.tests, ['apps/front/src/lib/x/b.test.ts']);
+	assert.deepEqual(selection.related, []);
+});
+
+test('git grep importers are selected for a changed source', () => {
 	const source = 'apps/front/src/lib/testing/suppression-reason.ts';
 	const importer =
 		'apps/front/src/routes/authed/staff/no-fabricated-placeholder.test.ts';
 	assert.ok(defaultDeps.findImporters(source).includes(importer));
-	const selection = selectTests([source], [], defaultDeps, isFrontTest);
+	// The same-folder rule has its own test above; keep only the importer lookup.
+	const selection = selectTests(
+		[source],
+		[],
+		{ ...defaultDeps, listDir: () => [] },
+		isFrontTest,
+	);
 	assert.deepEqual(selection.tests, [importer]);
 	assert.deepEqual(selection.related, []);
 });
