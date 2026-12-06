@@ -1044,8 +1044,8 @@ public class AppEnvironment {
 		// - `dotnet run` often uses `apps/api/`
 		// - the test host and other tooling can execute from a different working directory
 		// Walking up ensures we can find a repository-root file (`.env.development`, the
-		// `justfile` marker) reliably. A caller that must anchor elsewhere (the test host)
-		// passes its own start directory.
+		// `justfile` marker) reliably. The walk starts from the working directory unless
+		// the caller passes its own start directory.
 		var directory = new DirectoryInfo(startDirectory ?? Directory.GetCurrentDirectory());
 		while (directory is not null) {
 			var candidate = Path.Combine(directory.FullName, fileName);

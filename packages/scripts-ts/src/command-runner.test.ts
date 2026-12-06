@@ -39,3 +39,10 @@ test('the capture-or-throw mode names the command and its stderr', () => {
 		/failed: nope/,
 	);
 });
+
+test('a child that cannot start reports its spawn error', () => {
+	assert.throws(
+		() => runCommandOrThrow('publyapp-missing-command-2563', []),
+		/failed: .*ENOENT/,
+	);
+});

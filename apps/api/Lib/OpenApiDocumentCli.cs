@@ -45,11 +45,11 @@ public static class OpenApiDocumentCli {
 		OpenApiDocumentCli._EnforceExplicitOptIn();
 
 		if (args.Length > 2 || (args.Length > 1 && args[1].StartsWith('-'))) {
-			Console.Error.WriteLine(
+			Diagnostics.CliFailure.Exit(
 				$"Usage: {OpenApiDocumentCli.CommandName} [outputPath] — at most one output "
-					+ "path, which must not start with '-'."
+					+ "path, which must not start with '-'.",
+				OpenApiDocumentCli.UsageExitCode
 			);
-			Environment.Exit(OpenApiDocumentCli.UsageExitCode);
 		}
 
 		var outputPath =
@@ -71,13 +71,13 @@ public static class OpenApiDocumentCli {
 			return;
 		}
 
-		Console.Error.WriteLine(
+		Diagnostics.CliFailure.Exit(
 			$"{OpenApiDocumentCli.CommandName} was refused: "
 				+ $"{OpenApiDocumentCli.GenerateFlagName} is not set to 1 (or true). "
 				+ "OpenAPI generation is an explicit command, never a boot path; run "
-				+ "`pnpm openapi:generate` from the repository root."
+				+ "`pnpm openapi:generate` from the repository root.",
+			ExplicitOptIn.RejectedExitCode
 		);
-		Environment.Exit(ExplicitOptIn.RejectedExitCode);
 	}
 
 	/// <summary>Composes the endpoint graph, then writes it to
