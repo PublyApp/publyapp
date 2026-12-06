@@ -94,9 +94,7 @@ const StaffTenantsPage = () => {
 	const handleListSearchNavigate = (navigateOptions: {
 		search: TenantListWireParams;
 		replace: boolean;
-	}): void => {
-		void navigate(navigateOptions);
-	};
+	}) => void navigate(navigateOptions);
 
 	const onSearchChange = useTableSearchNavigate(
 		handleListSearchNavigate,
