@@ -41,6 +41,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -81,7 +82,7 @@ const buildRows = (): RoleRow[] => [
 ];
 
 const mocks = vi.hoisted(() => ({
-	rows: [] as unknown[],
+	rows: [] as RoleRow[],
 	updateRoleMutation: vi.fn(),
 	deleteRoleMutation: vi.fn(),
 	bulkDeleteRoleMutation: vi.fn(),
@@ -103,7 +104,10 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 		queryKey: () => ['staffTenantPermissionCatalogQueryOptions'],
 		fetcher: () => Promise.resolve({}),
 	},
-	toStaffTenantRoleRows: () => mocks.rows,
+	// Fresh row literals on every call, like the real mapper — NOT the same
+	// array. The drawer-open state watches row identity, so a mapper that
+	// returns one shared array hides an identity-feedback render loop.
+	toStaffTenantRoleRows: () => mocks.rows.map((row) => ({ ...row })),
 	useStaffTenantRolesQuery: () => ({
 		data: { data: mocks.rows, nextCursor: null },
 		error: null,
@@ -296,13 +300,23 @@ const buildRouter = (initialUrl: string) => {
 	return { router, history, queryClient };
 };
 
-const renderList = async (initialUrl = LIST_PATH) => {
+const renderList = async (initialUrl = LIST_PATH, onRender?: () => void) => {
 	const { router, history, queryClient } = buildRouter(initialUrl);
 
-	render(
+	const app = (
 		<QueryClientProvider client={queryClient}>
 			<RouterProvider router={router} />
-		</QueryClientProvider>,
+		</QueryClientProvider>
+	);
+
+	render(
+		onRender ? (
+			<Profiler id="roles-route" onRender={onRender}>
+				{app}
+			</Profiler>
+		) : (
+			app
+		),
 	);
 
 	await waitFor(() =>
@@ -351,6 +365,36 @@ describe('#972 tenant roles list — quick-edit drawer opens over the list', () 
 		expect(pathnameOf(history.location.href)).toBe(LIST_PATH);
 		expect(searchParamsOf(history.location.href).get('edit')).toBe(SUPPORT_ID);
 		expect(screen.queryByTestId('stub-role-details')).toBeNull();
+	});
+
+	// The row mapper returns fresh objects on every call (like
+	// `toStaffTenantRoleRows`), and the drawer keeps its last open row in state
+	// so the close animation can finish. That state is fed from an effect:
+	// comparing row identity in render would feed the render it triggered and
+	// abort with "Too many re-renders" while `?edit=<id>` is set. Counting
+	// commits turns that loop into a bounded assertion instead of a crash page.
+	test('opening the drawer settles in a bounded number of renders', async () => {
+		let commits = 0;
+
+		await renderList(LIST_PATH, () => {
+			commits += 1;
+		});
+
+		const commitsAfterMount = commits;
+
+		await openEditFor(SUPPORT_ID);
+		expect(await screen.findByTestId('role-edit-details-drawer')).toBeTruthy();
+
+		// A settled open is the navigation commit plus the effect re-arm; a
+		// feedback loop never reaches this assertion (it throws or times out).
+		// Let any trailing passive effects flush before counting.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const commitsForOpen = commits - commitsAfterMount;
+		expect(commitsForOpen).toBeGreaterThan(0);
+		// 17 measured on the fixed code; the bound leaves room for unrelated
+		// commits (router, drawer mount) while a feedback loop stays unbounded.
+		expect(commitsForOpen).toBeLessThanOrEqual(40);
 	});
 
 	test('the row action is not a link to the legacy edit route', async () => {

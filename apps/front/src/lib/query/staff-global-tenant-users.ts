@@ -11,6 +11,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -157,9 +158,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateGlobalTenantUsers`. */
 export const GLOBAL_TENANT_USERS_QUERY_KEY = [
@@ -255,15 +253,13 @@ export const globalTenantUserCompaniesQueryOptions = buildScopedQueryOptions<
 			const result = await client.staff.tenantUsers
 				.byUserId(variables.userId)
 				.companies.get({
-					queryParameters: {
-						q: normalizeString(variables.q),
-						sortId: normalizeString(variables.sortId),
+					queryParameters: toListQueryParameters({
+						q: variables.q,
+						sortId: variables.sortId,
 						sortOrder: variables.sortOrder,
-						cursor: normalizeString(variables.cursor),
-						limit: isPositiveSafeInteger(variables.size)
-							? String(variables.size)
-							: undefined,
-					},
+						size: variables.size,
+						pagination: { kind: 'cursor', cursor: variables.cursor },
+					}),
 				});
 
 			if (!result) {
@@ -357,12 +353,11 @@ const globalTenantUsersPickerQueryOptions = buildScopedQueryOptions<
 		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'tenant-picker'],
 		fetcher: async (client, variables) => {
 			const result = await client.staff.tenants.get({
-				queryParameters: {
-					q: normalizeString(variables.q),
-					limit: isPositiveSafeInteger(variables.size)
-						? String(variables.size)
-						: undefined,
-				},
+				queryParameters: toListQueryParameters({
+					q: variables.q,
+					pagination: { kind: 'cursor' },
+					size: variables.size,
+				}),
 			});
 
 			if (!result) {

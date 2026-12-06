@@ -7,6 +7,10 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -19,7 +23,7 @@ import {
 	toStaffTenantRows,
 	useStaffTenantsQuery,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -45,6 +49,7 @@ import {
 	serializeTenantStatusFilter,
 	type TenantListSearchParamInput,
 	type TenantListSearchParams,
+	type TenantListWireParams,
 } from './tenants-list-helpers';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
@@ -86,14 +91,23 @@ const StaffTenantsPage = () => {
 		Route.useSearch() as TenantListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeTenantListSearchParams(
-				parseTenantListSearchParams({ ...search, ...next }),
-			),
-			replace: true,
-		});
-	};
+	const handleListSearchNavigate = (navigateOptions: {
+		search: TenantListWireParams;
+		replace: boolean;
+	}) => void navigate(navigateOptions);
+
+	const onSearchChange = useTableSearchNavigate(
+		handleListSearchNavigate,
+		search,
+		(next) =>
+			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
+	);
+	// A filter commit already holds typed arrays; re-parsing would drop them.
+	const onFiltersChange = useTableSearchNavigate(
+		handleListSearchNavigate,
+		search,
+		serializeTenantListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -145,18 +159,13 @@ const StaffTenantsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeTenantListSearchParams({
-				...search,
-				status: (next.status ?? []) as TenantListSearchParams['status'],
-				occupancy: (next.occupancy ??
-					[]) as TenantListSearchParams['occupancy'],
-				locale: (next.locale ?? []) as TenantListSearchParams['locale'],
-				invitations: (next.invitations ??
-					[]) as TenantListSearchParams['invitations'],
-				cursor: undefined,
-			}),
-			replace: true,
+		onFiltersChange({
+			status: (next.status ?? []) as TenantListSearchParams['status'],
+			occupancy: (next.occupancy ?? []) as TenantListSearchParams['occupancy'],
+			locale: (next.locale ?? []) as TenantListSearchParams['locale'],
+			invitations: (next.invitations ??
+				[]) as TenantListSearchParams['invitations'],
+			cursor: undefined,
 		});
 	};
 
@@ -179,17 +188,9 @@ const StaffTenantsPage = () => {
 			columns={tenantColumns(t, locale)}
 			defaultColumns={[...DEFAULT_TENANT_COLUMNS]}
 			lockedColumn="name"
-			sorting={
-				controller.sort
-					? [{ id: controller.sort.id, desc: controller.sort.order === 'desc' }]
-					: []
-			}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) => {
@@ -197,7 +198,7 @@ const StaffTenantsPage = () => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildTenantFilters(t)}
 			filtersValue={filtersValue}

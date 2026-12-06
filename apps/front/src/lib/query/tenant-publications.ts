@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { WireDestination } from '~/lib/publishing/destination-overrides';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { toUntypedDestinations } from '~/lib/query/publication-wire';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
@@ -126,27 +127,16 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-// ── Query parameter builder ────────────────────────────────────────
-
 export const buildFindTenantPublicationsQueryParameters = (
 	variables: TenantPublicationsQueryVariables,
-) => {
-	const statuses = normalizeStatuses(variables.statuses);
-
-	return {
-		// The backend binds multi-value status filters as a single CSV string
-		// (Kiota exposes the param as a primitive — see the FindPublications
-		// handler's PublicationStatusCsv).
-		status: statuses?.join(','),
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.limit)
-			? String(variables.limit)
-			: undefined,
-	};
-};
+) => ({
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	// The backend binds multi-value status filters as one CSV string.
+	status: normalizeStatuses(variables.statuses)?.join(','),
+});
 
 // ── Row mapper ─────────────────────────────────────────────────────
 

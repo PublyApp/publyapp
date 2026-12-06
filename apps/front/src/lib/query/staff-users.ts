@@ -10,6 +10,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -166,25 +167,20 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 export const buildFindStaffUsersQueryParameters = (
 	variables: StaffUsersQueryVariables,
-) => {
-	return {
-		q: normalizeString(variables.q),
-		status: normalizeString(variables.status),
-		access: normalizeString(variables.access),
-		excludeRoleId: normalizeString(variables.excludeRoleId),
-		sortId: normalizeString(variables.sortId),
+) => ({
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
 		sortOrder: variables.sortOrder,
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.size)
-			? String(variables.size)
-			: undefined,
-	};
-};
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	status: normalizeString(variables.status),
+	access: normalizeString(variables.access),
+	excludeRoleId: normalizeString(variables.excludeRoleId),
+});
 
 export const toStaffUserRows = (
 	items: StaffUserItem[] | null | undefined,

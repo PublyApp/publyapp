@@ -1,7 +1,7 @@
 import { IconLink, IconUserMinus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
@@ -10,6 +10,7 @@ import { FloatingSelectionBar } from '~/components/table/floating-selection-bar'
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
+	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
 import {
@@ -41,6 +42,7 @@ import type {
 	TableSearchParamInput,
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -188,12 +190,12 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const navigate = Route.useNavigate();
 	const rawSearch = Route.useSearch() as TableSearchParamInput;
-
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({ search: serializeTableSearchParams(next), replace: true });
-	};
-
 	const search = parseTableSearchParams(rawSearch);
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTableSearchParams,
+	);
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -218,11 +220,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	);
 
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// Hoisted so the fatal gate reads a plain local.
 	const companiesError = query.error;

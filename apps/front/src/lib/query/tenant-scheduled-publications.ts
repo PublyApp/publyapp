@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
@@ -101,24 +102,17 @@ const normalizeStatuses = (
 	return normalized.length > 0 ? normalized : undefined;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 export const buildFindScheduledPublicationsQueryParameters = (
 	variables: ScheduledPublicationsQueryVariables,
-) => {
-	const statuses = normalizeStatuses(variables.statuses);
-
-	return {
-		from: variables.from.toISOString(),
-		to: variables.to.toISOString(),
-		status: statuses?.join(','),
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.limit)
-			? String(variables.limit)
-			: undefined,
-	};
-};
+) => ({
+	from: variables.from.toISOString(),
+	to: variables.to.toISOString(),
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	status: normalizeStatuses(variables.statuses)?.join(','),
+});
 
 const normalizeScheduledInstant = (
 	value: Date | null | undefined,
@@ -286,10 +280,11 @@ const buildInfiniteVariablesPayload = (
 ) => ({
 	from: variables.from.toISOString(),
 	to: variables.to.toISOString(),
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor' },
+	}),
 	status: normalizeStatuses(variables.statuses)?.join(','),
-	limit: isPositiveSafeInteger(variables.limit)
-		? String(variables.limit)
-		: undefined,
 });
 
 export type ScheduledPublicationsInfiniteQueryVariables =

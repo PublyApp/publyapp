@@ -1,14 +1,19 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import {
+	filterLabelOrAll,
+	toggleFilterValue,
+} from '~/components/list/list-types';
 import QueryDisplay from '~/components/query-display';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
+	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
 import {
@@ -27,6 +32,7 @@ import {
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -115,21 +121,14 @@ const StaffTenantUsersPage = () => {
 	const selectedRoles = parseTenantUserRoleFilter(search.role);
 	const isInviteDrawerOpen = search.invite === 1;
 
-	const onSearchChange = (next: TenantUsersListSearchParams): void => {
-		void navigate({
-			search: serializeTenantUsersListSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTenantUsersListSearchParams,
+	);
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
-		void navigate({
-			search: serializeTenantUsersListSearchParams({
-				...search,
-				invite: isOpen ? 1 : undefined,
-			}),
-			replace: true,
-		});
+		onSearchChange({ invite: isOpen ? 1 : undefined });
 	};
 
 	const controller = useTableController({
@@ -171,11 +170,7 @@ const StaffTenantUsersPage = () => {
 	// invitations/index.tsx, staff-users.tsx, roles.tsx); the role/status
 	// filter triggers above are disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// Plain function: the React Compiler caches the columns per value, so a
 	// stable handler identity is not needed — and the empty-deps useCallback
@@ -226,63 +221,31 @@ const StaffTenantUsersPage = () => {
 					return renderTenantMissingSlot;
 				}
 
-				const setStatuses = (nextStatuses: KnownTenantUserStatus[]): void => {
-					void navigate({
-						search: serializeTenantUsersListSearchParams({
-							...search,
-							status: serializeTenantUserStatusFilter(nextStatuses),
-							cursor: undefined,
-						}),
-						replace: true,
+				const setStatuses = (next: KnownTenantUserStatus[]): void =>
+					onSearchChange({
+						status: serializeTenantUserStatusFilter(next),
+						cursor: undefined,
 					});
-				};
-
-				const toggleStatus = (status: KnownTenantUserStatus): void => {
-					if (selectedStatuses.includes(status)) {
-						setStatuses(selectedStatuses.filter((value) => value !== status));
-						return;
-					}
-
-					setStatuses([...selectedStatuses, status]);
-				};
-
-				const statusFilterLabel =
-					selectedStatuses.length === 0
-						? t('all-statuses')
-						: selectedStatuses
-								.map((status) => formatTenantUserStatusLabel(status, t))
-								.join(', ');
-
-				const setRoles = (nextRoles: KnownTenantUserRole[]): void => {
-					void navigate({
-						search: serializeTenantUsersListSearchParams({
-							...search,
-							role: serializeTenantUserRoleFilter(nextRoles),
-							cursor: undefined,
-						}),
-						replace: true,
+				const setRoles = (next: KnownTenantUserRole[]): void =>
+					onSearchChange({
+						role: serializeTenantUserRoleFilter(next),
+						cursor: undefined,
 					});
-				};
-
-				const toggleRole = (role: KnownTenantUserRole): void => {
-					if (selectedRoles.includes(role)) {
-						setRoles(selectedRoles.filter((value) => value !== role));
-						return;
-					}
-
-					setRoles([...selectedRoles, role]);
-				};
-
-				const roleFilterLabel =
-					selectedRoles.length === 0
-						? t('all-roles')
-						: selectedRoles
-								.map((role) =>
-									role === 'full_access'
-										? t('full-access')
-										: t('standard-access'),
-								)
-								.join(', ');
+				const toggleStatus = (status: KnownTenantUserStatus): void =>
+					setStatuses(toggleFilterValue(selectedStatuses, status));
+				const toggleRole = (role: KnownTenantUserRole): void =>
+					setRoles(toggleFilterValue(selectedRoles, role));
+				const statusFilterLabel = filterLabelOrAll(
+					selectedStatuses,
+					t('all-statuses'),
+					(status) => formatTenantUserStatusLabel(status, t),
+				);
+				const roleFilterLabel = filterLabelOrAll(
+					selectedRoles,
+					t('all-roles'),
+					(role) =>
+						role === 'full_access' ? t('full-access') : t('standard-access'),
+				);
 
 				return (
 					<TenantDetailsPageShell

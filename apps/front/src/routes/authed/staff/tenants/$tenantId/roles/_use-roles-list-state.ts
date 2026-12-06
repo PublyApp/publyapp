@@ -1,9 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
-import { useTableController } from '~/components/table/use-table-controller';
+import {
+	useFreezeSearchOnSelection,
+	useTableController,
+} from '~/components/table/use-table-controller';
 import {
 	toStaffTenantRoleRows,
 	useDeleteStaffTenantRoleMutation,
@@ -14,7 +17,6 @@ import {
 	invalidateAllStaffTenantScopes,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -92,10 +94,6 @@ export const useStaffTenantRolesList = ({
 	// a `replace` instead.
 	const editDrawerPushedHistoryRef = useRef(false);
 	const router = useRouter();
-
-	const onSearchChange = (next: TableSearchParams): void => {
-		applySearch(next);
-	};
 
 	const setCreateDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
@@ -180,7 +178,7 @@ export const useStaffTenantRolesList = ({
 
 	const controller = useTableController({
 		search,
-		onSearchChange,
+		onSearchChange: applySearch,
 		defaultSort: ROLES_DEFAULT_SORT,
 		defaultSize: ROLES_DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.is_full_access ?? ''}`,
@@ -200,7 +198,11 @@ export const useStaffTenantRolesList = ({
 		},
 	);
 
-	const rows = toStaffTenantRoleRows(rolesQuery.data?.data);
+	// Stable row identity: the drawer-open effect below re-arms on it.
+	const rows = useMemo(
+		() => toStaffTenantRoleRows(rolesQuery.data?.data),
+		[rolesQuery.data?.data],
+	);
 	const selection = useRowSelection(rows.map((row) => row.id));
 
 	// The drawer edits a row this list already carries — its whole contract is
@@ -287,11 +289,7 @@ export const useStaffTenantRolesList = ({
 	// invitations/index.tsx, staff-users.tsx, staff/roles.tsx); the type
 	// filter trigger below is disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// `onEditRequest` is a plain function handed straight to
 	// `makeTenantRoleColumns` — no manual memoisation anywhere. The React
