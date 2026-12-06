@@ -306,16 +306,7 @@ public class AppEnvironment {
 				"TEST_VERBOSE_LOGS"
 			);
 
-			if (string.IsNullOrWhiteSpace(value)) {
-				return false;
-			}
-
-			var trimmed = value.Trim();
-			return trimmed == "1"
-				|| trimmed.Equals(
-					"true",
-					StringComparison.OrdinalIgnoreCase
-				);
+			return EnvironmentBool.TryParse(value, out var enabled) && enabled;
 		}
 	}
 

@@ -128,17 +128,11 @@ public static class CanaryBootLogProbe {
 			+ "reserved for the API integration suite.";
 	}
 
-	// Exact-value contract: unset/blank refuses, "1"/"true" (case-insensitive) accepts,
-	// anything else refuses loudly (never a silent fallback). Ordinal comparisons —
-	// never ToLower() dispatch (PUBLY0003).
+	// One value contract with every other on/off flag (EnvironmentBool): unset/blank
+	// refuses, "1"/"true" (case-insensitive, padded) accepts, everything else refuses
+	// loudly (never a silent fallback).
 	private static bool _IsTestOnlyFlagValueAccepted(string? rawValue) {
-		if (string.IsNullOrWhiteSpace(rawValue)) {
-			return false;
-		}
-
-		var trimmed = rawValue.Trim();
-		return trimmed.Equals("1", StringComparison.Ordinal)
-			|| trimmed.Equals("true", StringComparison.OrdinalIgnoreCase);
+		return EnvironmentBool.TryParse(rawValue, out var accepted) && accepted;
 	}
 
 	/// <summary>
