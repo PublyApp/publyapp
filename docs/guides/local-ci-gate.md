@@ -6,16 +6,23 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. It creates the stable 29 visible checks:
-one classifier (`CI classifier`), seven parallel verification jobs, two audit jobs,
-four API suite shards, one API contract job, four front Vitest shards, one e2e image build, one E2E
-smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
+merge groups, and pushes to `develop`. Its 29 labels are the expanded topology,
+not a promise that 29 checks always appear: one classifier (`CI classifier`),
+seven parallel verification jobs, two audit jobs, four API suite shards, one API
+contract job, four front Vitest shards, one e2e image build, one E2E smoke lane
+(every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
-`develop`). The classifier emits the six lane decisions once; irrelevant lanes run
-named success sentinels rather than becoming skipped jobs. The two e2e test lanes are
-event-scoped on top of the classifier: a lane that does not belong to the current event
-reports `not_applicable` through the same sentinel, so the aggregate gate sees one
-consistent shape on `pull_request`, `merge_group` and `push`.
+`develop`). A job skipped by its `if:` before matrix expansion reports a single
+skipped check under its unexpanded name (for example `front-e2e (${{ matrix.shard }}/6)`),
+not one check per shard. The classifier emits the six lane decisions once. A single-lane job whose lane the
+classifier marks irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`),
+so it never takes a runner, uploads no artifact, and reports `skipped`. The two multi-lane jobs
+are the exception: `guards` always runs because it owns always-applicable lanes, and `docs-react`
+runs when any of its quality, docs, or react lanes applies; each uploads one per-job artifact in
+which an inapplicable lane is `not_applicable` and records its sentinel step, and its `needs.*`
+parent result is `success` whenever the job runs. The two e2e test lanes are event-scoped on top
+of the classifier: a lane that does not belong to the current event is skipped the same way, so
+the aggregate gate sees one consistent shape on `pull_request`, `merge_group` and `push`.
 
 The single serial `verification` job was split into seven parallel jobs so no job sits
 behind a meta-check it does not need: `CI quality (JS)`, `CI quality (.NET)`, `CI
@@ -29,9 +36,15 @@ The eight predecessor PR workflows were removed in PR B. The external ruleset
 now requires only `ci-final-gate`; `deploy-images.yml` remains an independent
 push-only release workflow.
 
-The central reducer consumes one run-scoped `ci-lane-result` artifact per upstream
-job/matrix member and rejects missing, duplicate, stale, skipped, failed, or
-malformed evidence. Focused central checks are available with:
+The central reducer derives the expected upstream artifact set from the same classifier
+outputs and event, per job. A job selected by the classifier must supply its run-scoped
+`ci-lane-result` artifact and a successful `needs.*` result; a skipped single-lane job supplies
+neither and reports `skipped`. Inside that artifact each lane is either `relevant` with its
+executed step evidence or `not_applicable` with its sentinel step, which is why a multi-lane job
+can run while one of its lanes is inapplicable. The gate rejects missing, duplicate, stale,
+failed, or malformed evidence, and it also rejects an artifact or a success result from a job
+whose every classifier lane is inapplicable.
+Focused central checks are available with:
 
 ```bash
 pnpm test:ci-contracts
@@ -566,7 +579,9 @@ switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head
   `up --no-build` resolves the same `${E2E_IMAGE_NS}-${service}:${E2E_IMAGE_TAG}` tags. The
   images never leave GitHub's infrastructure, and nothing is written to any registry.
 - The `e2e-cleanup` job short-circuits to success on fork runs (`::notice::`, nothing pushed →
-  nothing to delete) but keeps its `if: always()` aggregation role for the gate.
+  nothing to delete) but keeps its aggregation role for the gate: it is scheduled whenever the
+  e2e lane applies (`needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'`)
+  and its condition does not require the shards to succeed, so it still runs after a failed shard.
 
 The gate aggregation (`ci-final-gate`) is untouched: `needs.e2e-build.outputs.fork` only routes
 steps inside jobs; job results, the matrix (`shard: [1, 2, 3, 4]`), and the required-check
@@ -578,9 +593,10 @@ a same-repo run performs.
 Re-running only the **failed jobs** of an `e2e-test` run ("Re-run failed jobs") can **never**
 succeed, no matter what caused the original failure — see issue #1063. The e2e images are
 per-run scratch, tagged `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`, and the workflow's `e2e-cleanup`
-job runs with `if: always()`, so it deletes them even when the shards failed (correct: nothing
-should retain scratch images, and a partial re-run must not silently test the previous attempt's
-build). A partial re-run does not re-run the `e2e-build` job, so the shards would pull the previous
+job is scheduled whenever the e2e lane applies and does not require the shards to succeed, so it
+deletes them even when the shards failed (correct: nothing should retain scratch images, and a
+partial re-run must not silently test the previous attempt's build). A partial re-run does not
+re-run the `e2e-build` job, so the shards would pull the previous
 attempt's tag, which no longer exists — the pull fails with `manifest unknown`, which looks like a
 registry problem and sends you diagnosing the wrong thing (observed on PR #1056).
 

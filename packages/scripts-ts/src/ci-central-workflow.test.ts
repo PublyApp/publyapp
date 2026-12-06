@@ -8,7 +8,10 @@ import path from 'node:path';
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
-import { getExpectedJobLanes } from './check-ci-gate-aggregation.ts';
+import {
+	CENTRAL_CI_EVENTS,
+	getExpectedJobLanes,
+} from './check-ci-gate-aggregation.ts';
 import {
 	CENTRAL_VISIBLE_CHECKS,
 	findCentralCiStructureProblems,
@@ -101,6 +104,14 @@ test('central workflow pins concurrency and API timeout contracts', async () => 
 		groupFor({ prNumber: 2109, ref: 'refs/pull/2109/merge', runAttempt: 2 }),
 		'run_attempt must not alter the concurrency group',
 	);
+});
+
+test('central workflow triggers are exactly the canonical CI events', async () => {
+	const workflow = parse(await readFile(workflowPath, 'utf8')) as {
+		on?: Record<string, unknown>;
+	};
+
+	assert.deepEqual(Object.keys(workflow.on ?? {}), [...CENTRAL_CI_EVENTS]);
 });
 
 test('central workflow structure rejects concurrency and API timeout mutations', async () => {
@@ -340,7 +351,6 @@ test('central audit jobs install workspace dependencies before fixtures', async 
 			expectedInstallId,
 			`${jobId}.audit`,
 			`${jobId}.fixtures`,
-			`${jobId}.not-applicable`,
 		]);
 		assert.deepEqual(Object.keys(stepResults), laneSpecs.audit);
 		assert.ok(expectedInstallId in stepResults);
@@ -994,33 +1004,38 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		}
 
 		const classifierLanes = ['quality', 'front', 'api', 'e2e', 'docs', 'react'];
-		for (const lane of classifierLanes) {
-			for (const value of ['true', 'false']) {
-				const expected = `needs.classify.outputs.${lane} == '${value}'`;
-				const replacementLane = classifierLanes.find(
-					(candidate) => candidate !== lane,
-				);
-				assert.ok(replacementLane);
-				const mutation = original.replace(
-					expected,
-					`needs.classify.outputs.${replacementLane} == '${value}'`,
-				);
-				assert.notEqual(
-					mutation,
-					original,
-					`${lane} ${value} relevance mutation must change the fixture`,
-				);
-				await writeFile(workflowFile, mutation);
-				const findings = await findCentralCiStructureProblems({ rootDir });
-				assert.ok(
-					findings.some((finding) =>
-						/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
-							finding,
-						),
+		const classifierEdges = [
+			...classifierLanes.map((lane) => [lane, 'true'] as const),
+			// Only the multi-lane jobs keep a sentinel, so only their lanes still
+			// carry a `== 'false'` predicate: a single-lane job is skipped on
+			// exactly that condition and has no reachable not-applicable step.
+			...['quality', 'docs', 'react'].map((lane) => [lane, 'false'] as const),
+		];
+		for (const [lane, value] of classifierEdges) {
+			const expected = `needs.classify.outputs.${lane} == '${value}'`;
+			const replacementLane = classifierLanes.find(
+				(candidate) => candidate !== lane,
+			);
+			assert.ok(replacementLane);
+			const mutation = original.replace(
+				expected,
+				`needs.classify.outputs.${replacementLane} == '${value}'`,
+			);
+			assert.notEqual(
+				mutation,
+				original,
+				`${lane} ${value} relevance mutation must change the fixture`,
+			);
+			await writeFile(workflowFile, mutation);
+			const findings = await findCentralCiStructureProblems({ rootDir });
+			assert.ok(
+				findings.some((finding) =>
+					/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
+						finding,
 					),
-					`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
-				);
-			}
+				),
+				`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
+			);
 		}
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
@@ -1311,6 +1326,16 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/needs/i,
 		],
 		[
+			'sentinel step injected into a single-lane job',
+			jobBlock('api', (block) =>
+				block.replace(
+					'    steps:\n',
+					"    steps:\n      - name: CI lane not applicable (api)\n        id: api-sentinel\n        if: always()\n        run: echo 'api suite is not applicable'\n",
+				),
+			),
+			/sentinel can never run/i,
+		],
+		[
 			'matrix exclude added',
 			(value) =>
 				value.replace(
@@ -1338,14 +1363,34 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/needs|e2e-test/i,
 		],
 		[
-			'job-level relevance condition added',
+			'job-level relevance condition widened',
 			jobBlock('front-vitest', (block) =>
 				block.replace(
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'",
 					'if: always()',
-					"if: needs.classify.outputs.front == 'true'",
 				),
 			),
-			/relevance|front-vitest/i,
+			/job-level relevance|front-vitest/i,
+		],
+		[
+			'event-scoped job gate dropped',
+			jobBlock('e2e-test', (block) =>
+				block.replace(
+					"if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+				),
+			),
+			/job-level relevance|e2e-test/i,
+		],
+		[
+			'always-applicable guards job skipped by a classifier',
+			jobBlock('guards', (block) =>
+				block.replace(
+					'    if: always()\n',
+					"    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\n",
+				),
+			),
+			/job-level relevance|guards/i,
 		],
 		[
 			'forced skip added',
@@ -1578,8 +1623,8 @@ test('central structure rejects provenance, dataflow, and collector mutations', 
 			'classifier failure can run a sentinel',
 			(value) =>
 				value.replace(
-					"needs.classify.result == 'success' && needs.classify.outputs.e2e == 'false'",
-					"needs.classify.outputs.e2e == 'false'",
+					"needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'",
+					"needs.classify.outputs.quality == 'false'",
 				),
 			/classifier failure/i,
 		],
@@ -2228,7 +2273,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 289 entries', async () => {
+test('central manifest derives honest evidence for every one of its 275 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2241,7 +2286,7 @@ test('central manifest derives honest evidence for every one of its 289 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 289);
+	assert.equal(central.length, 275);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2267,7 +2312,7 @@ test('central manifest derives honest evidence for every one of its 289 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 289);
+	assert.equal(decisions.size, 275);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,
