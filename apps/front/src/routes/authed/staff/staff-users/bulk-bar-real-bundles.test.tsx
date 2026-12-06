@@ -9,6 +9,7 @@ vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 /**
  * #1400 — the bulk-actions trigger must speak the app's REAL locale bundles.
@@ -124,14 +125,7 @@ const staffUserRow = {
 	createdAt: null,
 };
 
-const staffSelection = {
-	rowSelection: { [USER_A]: true },
-	selectedKeys: new Set([USER_A]),
-	selectedCount: 1,
-	isSelectionMode: true,
-	onSelectionChange: () => undefined,
-	clearSelection: () => undefined,
-} as const;
+const staffSelection = buildRowSelection([USER_A]);
 
 describe('#1400 bulk bar speaks the real locale bundles', () => {
 	let i18n: I18nInstance;

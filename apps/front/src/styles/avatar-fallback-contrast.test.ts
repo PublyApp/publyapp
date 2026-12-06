@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
+import { contrastRatio, parseHex } from './contrast-test-support';
 import {
 	resolveThemeToken,
 	themeInlineDeclarations,
@@ -23,41 +24,12 @@ const AVATAR_BACKGROUND_TOKENS = [
 	'--publy-avatar-8',
 ] as const;
 
-type Rgb = { r: number; g: number; b: number };
-
 const resolveThemeHexToken = (
 	header: ':root' | 'html.dark',
 	token: string,
 ): string => {
 	// #2360: tokens may be aliases onto radan-ui; resolve through both sheets.
 	return resolveThemeToken(token, header === 'html.dark' ? 'dark' : 'light');
-};
-
-const parseHex = (hex: string): Rgb => ({
-	r: Number.parseInt(hex.slice(1, 3), 16),
-	g: Number.parseInt(hex.slice(3, 5), 16),
-	b: Number.parseInt(hex.slice(5, 7), 16),
-});
-
-const relativeLuminance = ({ r, g, b }: Rgb): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (foreground: string, background: string): number => {
-	const foregroundLuminance = relativeLuminance(parseHex(foreground));
-	const backgroundLuminance = relativeLuminance(parseHex(background));
-	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-	const darker = Math.min(foregroundLuminance, backgroundLuminance);
-
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const mixOver = (top: string, alpha: number, under: string): string => {

@@ -36,6 +36,8 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 /** Pilote la vraie couture (`useQuery`) en plus du mock de module, qui est inerte
  * pour le hook local. Sans cela un test « le tiroir montre la cause du detail »
  * passerait a tort en lisant la cause de la ligne. */
@@ -56,11 +58,6 @@ const mocks = vi.hoisted(() => ({
 	// where the source returns the literal instead of calling t.
 	t: vi.fn<(key: string, options?: Record<string, unknown>) => string>(),
 }));
-
-const setDetailQuery = (value: Record<string, unknown>): void => {
-	mocks.useStaffDeadLetterDetailQuery.mockReturnValue(value);
-	mocks.useQuery.mockReturnValue({ isError: false, ...value });
-};
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@tanstack/react-query')>();
@@ -385,7 +382,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});
@@ -404,7 +401,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// `??` (or the `??` collapsing to the row's value when the detail is
 	// nullish) can be observed.
 	test('the drawer shows the detail cause, not the row cause, when they differ', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: DETAIL_CAUSE,
 				attempts: 3,
@@ -434,7 +431,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// — any future regression to `return cause` (instead of `return trimmed`)
 	// turns this red.
 	test('the drawer trims leading and trailing whitespace from the detail cause', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: PADDED_DETAIL_CAUSE,
 				attempts: 3,
@@ -465,7 +462,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// being inspected. Under `??` the empty string is retained and the marker
 	// is shown. Any future swap of this `??` for `||` must turn this test red.
 	test('the drawer retains an empty-string detail cause and shows the marker, not the row cause', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: '',
 				attempts: 3,
@@ -496,7 +493,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	test('the drawer falls back to the row cause when the detail is silent on lastError', async () => {
 		// Row carries a real cause
 		// Detail's lastError is null (the per-row endpoint didn't return it)
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: null,
 				attempts: 3,
@@ -533,7 +530,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});
@@ -563,7 +560,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '   ', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});
@@ -635,7 +632,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 				return text;
 			},
 		);
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: null, attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});

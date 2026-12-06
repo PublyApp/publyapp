@@ -69,6 +69,7 @@ vi.mock('../_tenant-details-shell', () => ({
 	formatTenantStatusLabel: (status: string) => status,
 }));
 
+import { contrastRatio } from '~/styles/contrast-test-support';
 import {
 	radanThemeInlineDeclarations,
 	themeDeclarations as themeDeclarationsFor,
@@ -85,8 +86,6 @@ const appCssPath = path.resolve(rootDir, '../../../../../../styles/app.css');
 const appCss = readFileSync(appCssPath, 'utf8');
 
 const WCAG_AA_NORMAL_TEXT_FLOOR = 4.5;
-
-type Rgb = { r: number; g: number; b: number };
 
 const extractBlock = (
 	header: '@theme inline' | ':root' | 'html.dark',
@@ -119,35 +118,6 @@ const extractDeclarations = (block: string): Map<string, string> => {
 		declarations.set(match[1], match[2].trim());
 	}
 	return declarations;
-};
-
-const parseHex = (hex: string): Rgb => ({
-	r: Number.parseInt(hex.slice(1, 3), 16),
-	g: Number.parseInt(hex.slice(3, 5), 16),
-	b: Number.parseInt(hex.slice(5, 7), 16),
-});
-
-const relativeLuminance = ({ r, g, b }: Rgb): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (
-	foregroundHex: string,
-	backgroundHex: string,
-): number => {
-	const foregroundLuminance = relativeLuminance(parseHex(foregroundHex));
-	const backgroundLuminance = relativeLuminance(parseHex(backgroundHex));
-	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-	const darker = Math.min(foregroundLuminance, backgroundLuminance);
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 /** Resolves a `var(--x)` chain (through `:root`/`html.dark` overrides) down
