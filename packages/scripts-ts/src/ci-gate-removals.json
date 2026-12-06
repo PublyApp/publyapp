@@ -1484,6 +1484,16 @@
 			"step_id": "ci.yml::api-contract::CI lane not applicable",
 			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
 			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api-contract::Materialize .env.development",
+			"reason": "#2561: the step only copied the template to .env.development, and no remaining step in this lane reads it. The API build, OpenAPI generation, client generation and shard partition run without app environment, so the copy was a dead failure surface.",
+			"removed_at": "2026-12-06"
+		},
+		{
+			"step_id": "ci.yml::quality-dotnet::Materialize .env.development",
+			"reason": "#2561: the step only copied the template to .env.development, and no remaining step in this lane reads it. Restore, build, package audit and analyzer tests run without app environment, so the copy was a dead failure surface.",
+			"removed_at": "2026-12-06"
 		}
 	]
 }

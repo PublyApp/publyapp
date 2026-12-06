@@ -252,13 +252,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: pnpm run prepare
-      - name: Materialize .env.development
-        id: materialize_env
-        if: always()
-        continue-on-error: true
-        run: |
-          cp .env.example .env.development
-          sed -i 's/^APP_ROLE=.*/APP_ROLE="api"/' .env.development
       - name: Restore .NET solution
         id: dotnet_restore
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -291,10 +284,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks","quality-dotnet.materialize_env"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers"]}'
+          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"}}'
+          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1152,13 +1145,6 @@ jobs:
         continue-on-error: true
         run: |
           git diff --exit-code -- apps/api/openapi.json
-      - name: Materialize .env.development
-        id: materialize_env
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
-        continue-on-error: true
-        run: |
-          cp .env.example .env.development
-          sed -i 's/^APP_ROLE=.*/APP_ROLE="api"/' .env.development
       - name: Regenerate TypeScript client
         id: generate_client
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
@@ -1181,9 +1167,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"api":["api-contract.checkout","api-contract.setup_dotnet","api-contract.install_pnpm","api-contract.setup_node","api-contract.setup_just","api-contract.install_workspace","api-contract.materialize_env","api-contract.restore_tools","api-contract.build_api","api-contract.openapi_drift","api-contract.generate_client","api-contract.client_drift","api-contract.shard_partition"]}'
+          CI_LANE_SPECS: '{"api":["api-contract.checkout","api-contract.setup_dotnet","api-contract.install_pnpm","api-contract.setup_node","api-contract.setup_just","api-contract.install_workspace","api-contract.restore_tools","api-contract.build_api","api-contract.openapi_drift","api-contract.generate_client","api-contract.client_drift","api-contract.shard_partition"]}'
           CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
-          CI_STEP_RESULTS: '{"api-contract.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api-contract.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api-contract.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api-contract.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api-contract.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api-contract.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api-contract.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api-contract.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api-contract.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api-contract.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api-contract.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api-contract.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api-contract.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"}}'
+          CI_STEP_RESULTS: '{"api-contract.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api-contract.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api-contract.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"api-contract.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api-contract.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api-contract.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"api-contract.restore_tools":{"outcome":"${{ steps.restore_tools.outcome }}"},"api-contract.build_api":{"outcome":"${{ steps.build_api.outcome }}"},"api-contract.openapi_drift":{"outcome":"${{ steps.openapi_drift.outcome }}"},"api-contract.generate_client":{"outcome":"${{ steps.generate_client.outcome }}"},"api-contract.client_drift":{"outcome":"${{ steps.client_drift.outcome }}"},"api-contract.shard_partition":{"outcome":"${{ steps.shard_partition.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()

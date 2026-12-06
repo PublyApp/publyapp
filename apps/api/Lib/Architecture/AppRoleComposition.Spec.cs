@@ -14,6 +14,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib.Diagnostics;
+using PublyApp.Api.Lib.Testing.Diagnostics;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Invitations.Jobs;
@@ -292,8 +293,10 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 	// (pinned to Testing by the fixture) cannot reproduce that; this asserts every hosted
 	// service the deployed api process would START is on the allowlist.
 	[Fact]
-	public void ItShouldStartOnlyAllowlistedHostedServicesForTheApiRoleInAProductionProcess() {
-		var resolved = AppRoleCompositionSpec._RunHostedServiceManifestInProductionProcess(appRole: "api");
+	public async Task ItShouldStartOnlyAllowlistedHostedServicesForTheApiRoleInAProductionProcess() {
+		var resolved = await AppRoleCompositionSpec._RunHostedServiceManifestInProductionProcess(
+			appRole: "api"
+		);
 
 		resolved.Should().NotBeEmpty(
 			"the api role starts at least the web host service, so a clean probe is non-empty");
@@ -313,8 +316,11 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 	// anywhere (a Generic Host: not even an IServer type exists in its graph, so nothing can
 	// bind a port). This asserts the manifest of an isolated Production worker process.
 	[Fact]
-	public void ItShouldStartJobHostedServicesAndNoHttpServerForTheWorkerRoleInAProductionProcess() {
-		var resolved = AppRoleCompositionSpec._RunHostedServiceManifestInProductionProcess(appRole: "worker");
+	public async Task
+	ItShouldStartJobHostedServicesAndNoHttpServerForTheWorkerRoleInAProductionProcess() {
+		var resolved = await AppRoleCompositionSpec._RunHostedServiceManifestInProductionProcess(
+			appRole: "worker"
+		);
 
 		foreach (var hostedServiceType in AppRoleCompositionSpec._JobHostedServiceTypes) {
 			if (hostedServiceType.FullName is null) {
@@ -358,7 +364,9 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 
 	// Spawns the shipped api assembly as an isolated child process configured exactly like a
 	// production api deployment and parses the --print-hosted-services manifest it emits.
-	private static List<string> _RunHostedServiceManifestInProductionProcess(string appRole) {
+	private static async Task<List<string>> _RunHostedServiceManifestInProductionProcess(
+		string appRole
+	) {
 		var assemblyPath = typeof(Program).Assembly.Location;
 
 		var startInfo = new ProcessStartInfo {
@@ -380,28 +388,19 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 		startInfo.Environment.Remove("DOTNET_ENVIRONMENT");
 		startInfo.Environment["APP_ROLE"] = appRole;
 
-		var process = Process.Start(startInfo);
-		if (process is null) {
-			throw new InvalidOperationException(
-				"Failed to launch the api assembly for the composition probe.");
-		}
+		var result = await ProcessRunner.RunAsync(startInfo, TimeSpan.FromSeconds(120));
+		result.TimedOut.Should().BeFalse(
+			"the composition probe must finish promptly; stderr: " + result.Stderr);
 
-		using var _ = process;
-
-		var stdout = process.StandardOutput.ReadToEnd();
-		var stderr = process.StandardError.ReadToEnd();
-		process.WaitForExit(milliseconds: 120_000).Should().BeTrue(
-			"the composition probe must finish promptly; stderr: " + stderr);
-
-		process.ExitCode.Should().Be(
+		result.ExitCode.Should().Be(
 			HostedServiceManifestCli.SuccessExitCode,
-			"the probe composes and exits cleanly; stdout: " + stdout + " stderr: " + stderr);
+			"the probe composes and exits cleanly; stdout: " + result.Stdout + " stderr: " + result.Stderr);
 
-		stdout.Should().Contain(HostedServiceManifestCli.EndMarker,
+		result.Stdout.Should().Contain(HostedServiceManifestCli.EndMarker,
 			"a complete enumeration ends with the marker; a crash mid-compose would omit it. "
-			+ "stdout: " + stdout + " stderr: " + stderr);
+			+ "stdout: " + result.Stdout + " stderr: " + result.Stderr);
 
-		return stdout
+		return result.Stdout
 			.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
 			.Where(line => line.StartsWith(HostedServiceManifestCli.LinePrefix, StringComparison.Ordinal))
 			.Select(line => line[HostedServiceManifestCli.LinePrefix.Length..])

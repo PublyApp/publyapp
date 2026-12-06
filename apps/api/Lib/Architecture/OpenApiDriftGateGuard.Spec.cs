@@ -239,11 +239,13 @@ public sealed class OpenApiDriftGateGuardSpec {
 		try {
 			// Point the target's input at the API assembly this test host already loaded
 			// (the suite builds it in Configuration=Test), so the assertion does not
-			// depend on a separate Debug build existing on the machine. Invoking the
-			// target directly with Configuration=Debug exercises its name, incremental
-			// Inputs/Outputs, Exec command and the opt-in it injects — but NOT the
-			// AfterTargets="Build" wiring, the Configuration=Test exclusion or Release.
-			// ItShouldPinThePostBuildTargetContractInTheCsproj pins those by text.
+			// depend on a separate Release build existing on the machine. Invoking the
+			// target directly with Configuration=Release exercises its name, incremental
+			// Inputs/Outputs, Exec command, opt-in and the condition that must let the
+			// Docker `dotnet publish -c Release` path through; the Debug path is the same
+			// condition, exercised by CI's `dotnet build PublyApp.slnx` and every local
+			// build. ItShouldPinThePostBuildTargetContractInTheCsproj pins the
+			// AfterTargets="Build" wiring and the Configuration=Test exclusion by text.
 			var (exitCode, output) = await OpenApiDriftGateGuardSpec._RunDotnetAsync(
 				repoRoot,
 				[
@@ -252,7 +254,7 @@ public sealed class OpenApiDriftGateGuardSpec {
 					"-t:GenerateOpenApiDocument",
 					"-nologo",
 					"-nodeReuse:false",
-					"-p:Configuration=Debug",
+					"-p:Configuration=Release",
 					$"-p:OpenApiDocumentFile={generatedPath}",
 					$"-p:TargetPath={typeof(Program).Assembly.Location}",
 				]

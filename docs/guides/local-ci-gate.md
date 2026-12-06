@@ -127,7 +127,7 @@ Builds never boot the app: after Build, an incremental target runs the just-buil
 `openapi:generate` verb, which maps the endpoint graph without a host, a database or runtime
 configuration; `pnpm openapi:generate` runs the same verb explicitly. So
 `just ci-quality-dotnet` and the CI `quality-dotnet` job restore and build with no app
-environment. The job still materializes `.env.development` as shared setup, but no step
+environment; neither lane materializes `.env.development`, and no step
 boots the app to emit `openapi.json`. Path filter mirrors the
 other gates' `Determine changed paths` pattern and covers: the workflow itself,
 `.oxlintrc.json`, `.oxfmtrc.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
