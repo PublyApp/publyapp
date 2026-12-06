@@ -219,7 +219,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-
 export const buildFindStaffTenantUsersQueryParameters = (
 	variables: Omit<StaffTenantUsersQueryVariables, 'tenantId'>,
 ) => ({

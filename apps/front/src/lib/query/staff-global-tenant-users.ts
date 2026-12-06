@@ -158,7 +158,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateGlobalTenantUsers`. */
 export const GLOBAL_TENANT_USERS_QUERY_KEY = [
