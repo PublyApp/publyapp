@@ -27,7 +27,9 @@ export const runCommandOrThrow = (
 ): string => {
 	const result = runCommand(command, args, { ...options, capture: true });
 	if (result.error !== undefined || result.status !== 0) {
-		throw new Error(`${command} ${args.join(' ')} failed: ${result.stderr}`);
+		throw new Error(
+			`${command} ${args.join(' ')} failed: ${result.error?.message ?? result.stderr}`,
+		);
 	}
 	return result.stdout;
 };
