@@ -125,6 +125,67 @@ public sealed class OpenApiDriftGateGuardSpec {
 	}
 
 	[Fact]
+	public void ItShouldRejectAnOptionWhereTheOutputPathBelongs() {
+		// The regression wrote a file literally named `--help` and exited 0, which looks
+		// like a successful generation to a tooling caller.
+		var workingDirectory = Directory.CreateTempSubdirectory(
+			"publyapp-openapi-args-"
+		).FullName;
+
+		try {
+			var (exitCode, stdout, stderr) = CanaryBootLogCli.RunBootProcess(
+				[OpenApiDocumentCli.CommandName, "--help"],
+				new Dictionary<string, string> {
+					[OpenApiDocumentCli.GenerateFlagName] = "1",
+				},
+				inheritEnvironment: false,
+				workingDirectory: workingDirectory
+			);
+
+			exitCode.Should().Be(
+				OpenApiDocumentCli.UsageExitCode,
+				"a malformed command line must fail loudly instead of writing a path; "
+					+ $"stdout:\n{stdout}\nstderr:\n{stderr}"
+			);
+			stderr.Should().Contain(
+				"Usage:",
+				$"the refusal must show the accepted shape; stderr:\n{stderr}"
+			);
+			File.Exists(Path.Combine(workingDirectory, "--help")).Should().BeFalse(
+				"the option must never be reinterpreted as an output file"
+			);
+		} finally {
+			Directory.Delete(workingDirectory, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void ItShouldRejectMoreThanOneOutputPath() {
+		var generatedPath = OpenApiDriftGateGuardSpec._NewTempDocumentPath();
+
+		try {
+			var (exitCode, stdout, stderr) = CanaryBootLogCli.RunBootProcess(
+				[OpenApiDocumentCli.CommandName, generatedPath, "--force"],
+				new Dictionary<string, string> {
+					[OpenApiDocumentCli.GenerateFlagName] = "1",
+				},
+				inheritEnvironment: false
+			);
+
+			exitCode.Should().Be(
+				OpenApiDocumentCli.UsageExitCode,
+				"trailing arguments used to be ignored while the command reported success; "
+					+ $"stdout:\n{stdout}\nstderr:\n{stderr}"
+			);
+			File.Exists(generatedPath).Should().BeFalse(
+				"a rejected invocation must not write the document"
+			);
+		} finally {
+			OpenApiDriftGateGuardSpec._DeleteIfPresent(generatedPath);
+		}
+	}
+
+	[Fact]
 	public void ItShouldKeepThePackageScriptOnTheGatedEntryPoint() {
 		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var packageJsonPath = Path.Combine(

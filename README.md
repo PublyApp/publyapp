@@ -166,7 +166,7 @@ full command reference; these are the common entry points:
 | Command                     | Purpose                                               |
 | --------------------------- | ----------------------------------------------------- |
 | `just dev`                  | Run the complete local stack.                         |
-| `just build-api`            | Build the API.                                        |
+| `just build-api`            | Build the API (refreshes `apps/api/openapi.json`).     |
 | `pnpm openapi:generate`     | Build the API and write `apps/api/openapi.json`.      |
 | `pnpm --filter front build` | Build the shipped frontend.                           |
 | `just test-api`             | Run API integration tests with Testcontainers.        |

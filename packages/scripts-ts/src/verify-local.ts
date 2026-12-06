@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -9,6 +9,7 @@ import {
 	isSizeExempt,
 } from './check-quality-ratchet.ts';
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { runCommand } from './command-runner.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
@@ -512,12 +513,12 @@ const describePlan = (plan: Plan, base: string, explain: boolean): void => {
 
 const runCheck = (entry: Check): boolean => {
 	console.log(`\nverify: ${entry.short} — $ ${entry.command.join(' ')}`);
-	const status = spawnSync(entry.command[0], entry.command.slice(1), {
+	const [command, ...args] = entry.command;
+	const { error, status } = runCommand(command, args, {
 		cwd: repoRoot(),
-		env: { ...process.env, ...entry.env },
-		stdio: 'inherit',
-	}).status;
-	if (status === 0) {
+		env: entry.env,
+	});
+	if (error === undefined && status === 0) {
 		return true;
 	}
 	console.error(`\nverify: FAILED ${entry.id}\n  $ ${entry.command.join(' ')}`);

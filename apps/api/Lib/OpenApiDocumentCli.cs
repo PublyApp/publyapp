@@ -16,6 +16,7 @@ namespace PublyApp.Api.Lib;
 /// </summary>
 public static class OpenApiDocumentCli {
 	public const string CommandName = "openapi:generate";
+	public const int UsageExitCode = 2;
 	// Explicit opt-in for a mode that exits 0 without serving or booting (#1319 precedent):
 	// an accidental argument in a deployed container must refuse loudly, not exit 0 clean.
 	// Set by the package script and by the API project's GenerateOpenApiDocument target.
@@ -42,6 +43,14 @@ public static class OpenApiDocumentCli {
 		}
 
 		OpenApiDocumentCli._EnforceExplicitOptIn();
+
+		if (args.Length > 2 || (args.Length > 1 && args[1].StartsWith('-'))) {
+			Console.Error.WriteLine(
+				$"Usage: {OpenApiDocumentCli.CommandName} [outputPath] — at most one output "
+					+ "path, which must not start with '-'."
+			);
+			Environment.Exit(OpenApiDocumentCli.UsageExitCode);
+		}
 
 		var outputPath =
 			args.Length > 1
