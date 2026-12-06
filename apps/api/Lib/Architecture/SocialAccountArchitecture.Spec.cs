@@ -63,13 +63,13 @@ public sealed class SocialAccountArchitectureSpec {
 	}
 
 	private static string? _FindSocialAccountServicePath() {
-		var dir = new DirectoryInfo(AppContext.BaseDirectory);
-		while (dir is not null) {
-			var target = Path.Combine(dir.FullName, "apps", "api", "Modules", "SocialAccounts", "Services", "SocialAccountService.cs");
-			if (File.Exists(target)) { return target; }
-			dir = dir.Parent;
-		}
-		return null;
+		return AppEnvironment.FindFileUpwards(
+			Path.Combine(
+				"apps", "api", "Modules", "SocialAccounts", "Services",
+				"SocialAccountService.cs"
+			),
+			AppContext.BaseDirectory
+		);
 	}
 
 	private sealed record MethodSlice(string Signature, string Body);

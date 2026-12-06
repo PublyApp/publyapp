@@ -27,13 +27,10 @@
 **After changing request/response types or endpoints:**
 
 ```bash
-# 1. Build API to generate updated OpenAPI spec
-just build-api
-
-# 2. Generate updated TypeScript client
+# 1. Regenerate apps/api/openapi.json, then the TypeScript client from it
 just generate-client
 
-# 3. Update frontend code to use new types
+# 2. Update frontend code to use new types
 ```
 
 The TypeScript client is auto-generated - never modify files in `packages/client-ts/` manually.

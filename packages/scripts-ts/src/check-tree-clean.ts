@@ -48,7 +48,7 @@ const run = () => {
 			'\nA clean build + client regeneration must leave the tree untouched.',
 		);
 		console.error(
-			'Run `just build-api-full` and `just generate-client`, then commit the result.',
+			'Run `just generate-client` (it regenerates the spec first), then commit the result.',
 		);
 		process.exit(1);
 	}

@@ -152,8 +152,7 @@ The TypeScript client is generated from the backend's OpenAPI document. After
 changing an endpoint or wire contract, regenerate and type-check it:
 
 ```bash
-just build-api
-just generate-client
+just generate-client  # regenerates apps/api/openapi.json, then the client
 pnpm --filter front typecheck
 ```
 
@@ -167,7 +166,8 @@ full command reference; these are the common entry points:
 | Command                     | Purpose                                               |
 | --------------------------- | ----------------------------------------------------- |
 | `just dev`                  | Run the complete local stack.                         |
-| `just build-api`            | Build the API and emit OpenAPI.                       |
+| `just build-api`            | Build the API.                                        |
+| `pnpm openapi:generate`     | Build the API and write `apps/api/openapi.json`.      |
 | `pnpm --filter front build` | Build the shipped frontend.                           |
 | `just test-api`             | Run API integration tests with Testcontainers.        |
 | `pnpm --filter front test`  | Run frontend tests and their existing guards.         |

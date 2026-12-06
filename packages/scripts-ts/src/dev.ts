@@ -485,23 +485,14 @@ const main = async () => {
 		'dev-migrate-error.txt',
 	);
 	rmSync(errorFile, { force: true });
-	const child = spawn(
-		'dotnet',
-		[
-			'run',
-			'--project',
-			'apps/apphost',
-			'--property:OpenApiGenerateDocuments=false',
-		],
-		{
-			cwd: worktree,
-			stdio: 'inherit',
-			// Own process group (#2305): signalling -pid reaches dotnet run, the
-			// AppHost, DCP and the Vite child. Without it a SIGINT to dev.ts only
-			// reached the launcher and left the stack (and its ports) behind.
-			detached: true,
-		},
-	);
+	const child = spawn('dotnet', ['run', '--project', 'apps/apphost'], {
+		cwd: worktree,
+		stdio: 'inherit',
+		// Own process group (#2305): signalling -pid reaches dotnet run, the
+		// AppHost, DCP and the Vite child. Without it a SIGINT to dev.ts only
+		// reached the launcher and left the stack (and its ports) behind.
+		detached: true,
+	});
 	let stopping = false;
 	const stop = async (signal, exitCode = 0) => {
 		if (stopping) {

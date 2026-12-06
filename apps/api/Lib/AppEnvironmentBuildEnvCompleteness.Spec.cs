@@ -10,10 +10,11 @@ namespace PublyApp.Api.Lib;
 /// Build/environment completeness guard (hotfix for the develop-red regression from
 /// #1239): <c>AppEnvironment.Initialize()</c> requires
 /// <c>SOCIAL_ACCOUNTS_MASTER_KEY</c>, but every non-dev entrypoint that boots the app
-/// must supply it — including the Dockerfile's two build-time stages (doc-gen publish
-/// and the migrations bundle) and the front-e2e stack's api/migrate containers. When
+/// must supply it — including the Dockerfile's <c>build</c> stage, whose env the
+/// migrations bundle inherits, and the front-e2e stack's api/migrate containers. When
 /// the Dockerfile missed the variable, <c>Build e2e images</c> failed on every develop
-/// push, and nothing caught it locally.
+/// push, and nothing caught it locally. Publish/doc-gen does not boot the app, so it
+/// needs none of this (see <c>apps/api/PublyApp.Api.csproj</c>).
 ///
 /// This spec enumerates the REQUIRED variable set from the real
 /// <c>AppEnvironment.cs</c> source (every <c>_GetRequiredString</c>/<c>_GetRequiredInt</c>
@@ -21,12 +22,12 @@ namespace PublyApp.Api.Lib;
 /// hand-copied list, so adding a required variable without teaching the build surfaces
 /// about it fails here first. It asserts each required variable appears in:
 /// - <c>apps/api/Dockerfile</c> — in EVERY <c>ASPNETCORE_ENVIRONMENT=Production</c>
-///   block. Since #2575 one ENV block in the <c>build</c> stage serves both stages that
-///   boot the app under Production (publish/doc-gen, and the migrations bundle, which is
-///   <c>FROM build</c> and inherits it). Since #1294 this is asserted PER BLOCK, not by a
-///   file-wide occurrence count: “appears ≥ 2 times” stayed green even when a new
-///   third Production block omitted the variable entirely — exactly the defect class
-///   this guard exists for;
+///   block. Since #2575 one ENV block in the <c>build</c> stage serves the migrations
+///   stage (<c>FROM build</c>, the only build-time stage that boots the app under
+///   Production); publish/doc-gen stops before <c>AppEnvironment.Initialize</c>. Since
+///   #1294 this is asserted PER BLOCK, not by a file-wide occurrence count: “appears
+///   ≥ 2 times” stayed green even when a new third Production block omitted the
+///   variable entirely — exactly the defect class this guard exists for;
 /// - <c>apps/front/docker-compose.test.yml</c> — the e2e stack's shared api/migrate
 ///   runtime environment anchor;
 /// - <c>docs/deployment/first-deploy-runbook.md</c> — the operator's REQUIRED table.
@@ -51,21 +52,19 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 	private static readonly string[] _AdditionalSurfacesVariables = ["TRUSTED_PROXY_CIDRS"];
 
 	private static string _FindRepoFileText(params string[] relativeParts) {
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (directory is not null) {
-			var candidate = Path.Combine([directory.FullName, .. relativeParts]);
-			if (File.Exists(candidate)) {
-				return File.ReadAllText(candidate);
-			}
-
-			directory = directory.Parent;
+		var relativePath = Path.Combine(relativeParts);
+		var path = AppEnvironment.FindFileUpwards(
+			relativePath,
+			AppContext.BaseDirectory
+		);
+		if (path is null) {
+			throw new InvalidOperationException(
+				$"Could not locate '{relativePath}' above the test output directory; "
+					+ "if the file moved, update this guard."
+			);
 		}
 
-		throw new InvalidOperationException(
-			$"Could not locate '{string.Join('/', relativeParts)}' above the test "
-			+ "output directory; if the file moved, update this guard."
-		);
+		return File.ReadAllText(path);
 	}
 
 	[GeneratedRegex(
@@ -215,26 +214,25 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 	) {
 		var dockerfile = AppEnvironmentBuildEnvCompletenessSpec._FindRepoFileText("apps", "api", "Dockerfile");
 
-		// The publish stage (OpenAPI doc-gen boots the app) and the migrations stage
-		// (dotnet ef migrations bundle) both run under Production with APP_ROLE=api.
-		// Since #2575 they share ONE env block declared in the build stage: the
-		// migrations stage is FROM build and inherits it. Pin that inheritance, so a
-		// migrations stage rebased onto another image cannot lose the block silently,
-		// and keep asserting per block: any FUTURE Production block must carry the full
-		// required set too (a file-wide occurrence count would pass even when it does not).
+		// The migrations stage (dotnet ef migrations bundle) boots the app under
+		// Production with APP_ROLE=api. Since #2575 the env block is declared once in the
+		// build stage and the migrations stage (FROM build) inherits it. Pin that
+		// inheritance, so a migrations stage rebased onto another image cannot lose the
+		// block silently, and keep asserting per block: any FUTURE Production block must
+		// carry the full required set too (a file-wide occurrence count would pass even
+		// when it does not). Publish/doc-gen stops before AppEnvironment.Initialize.
 		AppEnvironmentBuildEnvCompletenessSpec.SplitProductionBlocks(dockerfile).Count.Should().BeGreaterThanOrEqualTo(1,
-			"because the build stage declares the Production env the publish/doc-gen and "
-				+ "migrations stages boot with; no block means the env moved and this guard "
-				+ "must be re-taught");
+			"because the build stage declares the Production env the migrations stage boots "
+				+ "with; no block means the env moved and this guard must be re-taught");
 		dockerfile.Should().Contain("FROM build AS migrations",
 			"because the migrations bundle boots the app under Production and gets its env "
 				+ "only by inheriting the build stage");
 
 		AppEnvironmentBuildEnvCompletenessSpec.CollectMissingVariablesPerProductionBlock(dockerfile, [variableName])
 			.Should().BeEmpty(
-				"because EVERY ASPNETCORE_ENVIRONMENT=Production block boots the app for "
-					+ "real; a block missing {0} fails that image build with \"Environment "
-					+ "variable '{0}' is not set\"",
+				"because every ASPNETCORE_ENVIRONMENT=Production block that boots the app "
+					+ "needs {0}; a block missing it fails `dotnet ef migrations bundle` with "
+					+ "\"Environment variable '{0}' is not set\"",
 				variableName);
 	}
 
@@ -306,15 +304,17 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 
 		// The build-time value must satisfy _ParseMasterKey (base64, exactly 32 bytes)
 		// while being recognizably NOT a real key: the all-zero 32-byte key is the
-		// repo's documented build placeholder (.github/workflows/ci.yml, justfile, .env.example).
-		// Pinning the exact constant keeps both build stages aligned with the rest of
-		// the tooling and prevents a genuine secret from being pasted into a committed
-		// file. It protects nothing: the witness skips its canary check in the doc-gen
-		// path (canaryStore null), and the placeholder is never used for real crypto.
+		// repo's documented build placeholder (apps/api/Dockerfile,
+		// packages/scripts-ts/src/verify-local.ts and the test fixtures). Pinning the
+		// exact constant keeps the build surfaces aligned with the rest of the tooling
+		// and prevents a genuine secret from being pasted into a committed file. It
+		// protects nothing: the only consumer is the throwaway build-time migrations
+		// bundle, and the placeholder is never used for real crypto.
 		dockerfile.Should().Contain(
 			AppEnvironmentBuildEnvCompletenessSpec._PlaceholderMasterKey,
 			"because the committed all-zero build placeholder is deliberately "
-				+ "non-secret and shared by .github/workflows/ci.yml and the just recipes"
+				+ "non-secret and shared by apps/api/Dockerfile, "
+				+ "packages/scripts-ts/src/verify-local.ts and the test fixtures"
 		);
 	}
 }

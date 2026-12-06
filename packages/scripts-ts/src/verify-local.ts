@@ -62,10 +62,6 @@ const FORMATTABLE = /\.(ts|tsx|js|jsx|mjs|mts|cts|cjs|json|css)$/;
 const FRONT_PROGRAM =
 	/^(apps\/front\/(src|scripts|tools|deploy)\/|packages\/shared-ts\/src\/)/;
 const API_PROJECT = 'apps/api/Tests/PublyApp.Api.Tests.csproj';
-const API_BUILD_ENV = {
-	APP_ROLE: 'api',
-	SOCIAL_ACCOUNTS_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-};
 const API_TEST_ENV = {
 	APP_ROLE: 'all',
 	ASPNETCORE_ENVIRONMENT: 'Testing',
@@ -263,7 +259,7 @@ const apiPlan = (changed: readonly string[], add: Add): void => {
 		? names.map((name) => `FullyQualifiedName~Modules.${name}`).join('|')
 		: null;
 	const label = moduleOnly ? `api: ${names.join(',')}` : 'api';
-	add('build-api', `build(${label})`, argv(API_BUILD), API_BUILD_ENV);
+	add('build-api', `build(${label})`, argv(API_BUILD));
 	add('spec-drift', 'openapi+client drift', SPEC_DRIFT);
 	add(
 		'test-api',

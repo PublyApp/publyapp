@@ -96,7 +96,7 @@ The API reads configuration exclusively from environment variables via `AppEnvir
   reference, but the application does not consume it. Deployed variables come from the active PaaS
   configuration/secrets service (Dokploy today). Real env files must never be committed — keep the
   committed template in sync when you add a variable.
-- `dotnet build` runs the app during OpenAPI document generation. When `ASPNETCORE_ENVIRONMENT`/`DOTNET_ENVIRONMENT` are unset, the host environment resolves to **Production**, where `APP_ROLE` is required and a missing value fails fast — loading `.env.development` supplies config values but does **not** change that classification. So a bare `dotnet build` requires `APP_ROLE=api`; always build through the pinned `just` recipes (`just build-api`, `just generate-client`, `just db-*`), which export `APP_ROLE=api`.
+- A plain `dotnet build` keeps `apps/api/openapi.json` in sync: an incremental MSBuild target runs the just-built assembly's `openapi:generate` verb after Build (`Configuration=Test` excluded; opt out with `-property:PublyAppGenerateOpenApi=false`). That verb maps the endpoint graph without booting the host — no server, hosted service, database, key ring or runtime configuration, and no `APP_ROLE`. `pnpm openapi:generate` builds then runs the same verb explicitly (one write, no `dotnet run` host build). Generation is hard-gated by `PUBLYAPP_OPENAPI_GENERATE=1`, set for the build Exec and by the script, so the argument alone can never select generation in a deployed process. The `just db-*` recipes still export `APP_ROLE=api` because `dotnet ef` builds a host to resolve `AppDbContext`.
 - Keep secrets out of the repo: `.env.example` carries placeholders for genuine secrets and safe defaults for local Compose; real values live in your local `.env.development`, in the deployment platform's env management, or in CI secrets.
 
 ### Building
@@ -151,10 +151,11 @@ just db-remove                 # Remove last migration
 After backend changes that modify the API contract:
 
 ```bash
-just generate-client    # Generate TypeScript client from OpenAPI
+pnpm openapi:generate  # Write apps/api/openapi.json from the endpoint graph
+just generate-client    # Regenerate the spec, then the TypeScript client
 ```
 
-This is critical - the frontend TypeScript client is auto-generated from the backend OpenAPI spec.
+The spec follows the API surface on every build (incremental after Build); `pnpm openapi:generate` forces it explicitly by building and running the just-built assembly. The frontend TypeScript client is generated from that committed document. Both must be regenerated together when the API contract changes.
 
 ### Running Tests
 
@@ -309,7 +310,7 @@ For detailed documentation on business rules, database layer, authentication, an
 [`docs/guides/architecture-details.md`](docs/guides/architecture-details.md)
 
 For the social accounts master key (`SOCIAL_ACCOUNTS_MASTER_KEY`), the boot canary that
-verifies it, its one structured pass log line, and the db-less OpenAPI build path where the
+verifies it, its one structured pass log line, and the OpenAPI generation path where the
 canary is skipped, see: [`docs/guides/social-accounts.md`](docs/guides/social-accounts.md)
 
 For upload admission control (durable byte budgets reserved atomically before a file is
@@ -559,7 +560,7 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md)
 
 **Quick reference:**
-- After API contract changes: `just build-api && just generate-client` (never modify `packages/client-ts/` manually)
+- After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
 - New permission: add to `Seeder.cs`, use `PermissionFilter` on endpoint, check via `AuthContext.HasPermission()`
 
@@ -612,7 +613,7 @@ Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deplo
 
 ## OpenAPI Documentation
 
-Interactive API docs at `/scalar/v1`. Source of truth for the API contract; drives TypeScript client generation.
+The committed `apps/api/openapi.json` is the source of truth for the API contract; it is regenerated after every API build (incremental) and by `pnpm openapi:generate`, and it drives TypeScript client generation. Interactive docs at `/scalar/v1` serve the runtime document.
 
 ## OpenAPI & Kiota Client Generation Safeguards
 
@@ -623,7 +624,7 @@ client regeneration workflow, and TypeScript patterns), see:
 **Key rules (always apply):**
 - Required body fields: non-nullable `JsonElement` (not `JsonElement?`) for cleaner TypeScript types
 - `[AsParameters]` query DTOs: never use `List<T>?` or custom `BindAsync`; use CSV `string?` + parser method for multi-value filters — see [`openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md#query-dto-multi-value-filters)
-- After DTO/endpoint changes: `just build-api && just generate-client && pnpm --filter front typecheck`
+- After DTO/endpoint changes: `just generate-client && pnpm --filter front typecheck`
 - Use `createUntypedString()` / `createUntypedArray()` for request body fields in TypeScript
 
 ## Documentation Organization
