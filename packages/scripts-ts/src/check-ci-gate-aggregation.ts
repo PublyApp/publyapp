@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import {
 	hasE2eTransportContract,
 	isE2eTransportStep,
@@ -10,16 +11,11 @@ import {
 import type { LaneResultMode } from './ci-lane-result.ts';
 import { NON_VITEST_COMMANDS } from './ci-non-vitest-manifest.ts';
 import { isDirectRun } from './is-direct-run.ts';
-import type { JsonObject, JsonValue } from './json-value.ts';
+import { isRecord } from './json-value.ts';
+import type { JsonValue } from './json-value.ts';
 
-export const CLASSIFIER_LANES = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
+/** The classifier's lane set; aliased to the one lane source, never re-listed. */
+export const CLASSIFIER_LANES = LANE_OUTPUTS;
 
 export type ClassifierLane = (typeof CLASSIFIER_LANES)[number];
 
@@ -873,15 +869,6 @@ const expectedJobLaneContractCount = 14 + 4 + 4 + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }
-
-/**
- * Narrows anything object-shaped to a JSON object. Generic over the caller's
- * own type so a typed value keeps its declared properties after narrowing
- * (`T & JsonObject`) — the runtime data behind it was decoded from JSON, so the
- * check is a real boundary assertion, not a redundant one.
- */
-const isRecord = <T>(value: T | undefined): value is T & JsonObject =>
-	value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const push = (failures: string[], message: string): void => {
 	if (!failures.includes(message)) {

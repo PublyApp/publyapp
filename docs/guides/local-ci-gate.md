@@ -30,7 +30,9 @@ guard battery`, `CI docs and React Doctor`, `CI front build`, `CI front guards`,
 `CI front checks`.
 Every check that ran before still runs, in the job whose classifier lane gates it;
 the split only moved job boundaries and gives each job its own `ci-lane-result`
-artifact.
+artifact. One deliberate exception is a **certified develop push** (#2604): when this workflow
+already ran green on the exact commit, the six lanes are `false`, and the gate re-reads the run
+list. See [the record](../records/2026-12-05-spec-ci-certified-develop-push-skip.md).
 
 The eight predecessor PR workflows were removed in PR B. The external ruleset
 now requires only `ci-final-gate`; `deploy-images.yml` remains an independent

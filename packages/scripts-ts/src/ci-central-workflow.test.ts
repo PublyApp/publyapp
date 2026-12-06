@@ -914,18 +914,24 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		const parsedWorkflow = parse(original) as {
 			jobs: Record<
 				string,
-				{ steps?: Array<{ env?: Record<string, unknown> }> }
+				{
+					env?: Record<string, unknown>;
+					steps?: Array<{ env?: Record<string, unknown> }>;
+				}
 			>;
 		};
 		const classifierConsumers = Object.entries(parsedWorkflow.jobs).flatMap(
-			([jobId, job]) =>
-				(job.steps ?? []).flatMap((step) => {
-					const raw = step.env?.CI_CLASSIFIER_OUTPUTS;
-					if (typeof raw !== 'string') {
-						return [];
-					}
-					return [{ jobId, values: JSON.parse(raw) as Record<string, string> }];
-				}),
+			([jobId, job]) => {
+				const raws = [
+					job.env?.CI_CLASSIFIER_OUTPUTS,
+					...(job.steps ?? []).map((step) => step.env?.CI_CLASSIFIER_OUTPUTS),
+				];
+				return raws.flatMap((raw) =>
+					typeof raw === 'string'
+						? [{ jobId, values: JSON.parse(raw) as Record<string, string> }]
+						: [],
+				);
+			},
 		);
 		assert.ok(
 			classifierConsumers.length > 0,
@@ -969,6 +975,23 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 				);
 			}
 		}
+
+		// The six-lane JSON must stay at the gate job level: a step-level copy
+		// would let the aggregate step and the certification step disagree.
+		const gateStepCopy = mutateJobBlock(original, 'gate', (block) =>
+			block.replace(
+				'          GITHUB_SHA: ${{ github.sha }}\n        run: node packages/scripts-ts/src/ci-develop-push-certification.ts --verify',
+				`          GITHUB_SHA: \${{ github.sha }}\n          CI_CLASSIFIER_OUTPUTS: '{"quality":"true"}'\n        run: node packages/scripts-ts/src/ci-develop-push-certification.ts --verify`,
+			),
+		);
+		assert.notEqual(gateStepCopy, original);
+		await writeFile(workflowFile, gateStepCopy);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/job level only|step level|CI_CLASSIFIER_OUTPUTS/i.test(finding),
+			),
+			'a step-level CI_CLASSIFIER_OUTPUTS copy must fail',
+		);
 
 		const parentLine = original
 			.split('\n')
@@ -2273,7 +2296,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 275 entries', async () => {
+test('central manifest derives honest evidence for every one of its 276 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2286,7 +2309,7 @@ test('central manifest derives honest evidence for every one of its 275 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 275);
+	assert.equal(central.length, 276);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2312,7 +2335,7 @@ test('central manifest derives honest evidence for every one of its 275 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 275);
+	assert.equal(decisions.size, 276);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,

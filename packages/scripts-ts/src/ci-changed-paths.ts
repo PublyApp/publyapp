@@ -2,34 +2,31 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 
+import {
+	CERTIFYING_WORKFLOW_PATH,
+	certifyDevelopPushFromEnvironment,
+	isDevelopPush,
+} from './ci-develop-push-certification.ts';
+import type { PushCertification } from './ci-develop-push-certification.ts';
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+import type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
+export { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+export type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
+
 export const CI_CLASSIFIER_ABI_VERSION = 2;
-
-export const LANE_OUTPUTS = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
-
-export type LaneOutput = (typeof LANE_OUTPUTS)[number];
-
-export type LaneOutputMap = {
-	quality: 'true' | 'false';
-	front: 'true' | 'false';
-	api: 'true' | 'false';
-	e2e: 'true' | 'false';
-	docs: 'true' | 'false';
-	react: 'true' | 'false';
-};
 
 export type ClassifyLanesResult = {
 	outputs: LaneOutputMap;
 	reason: string;
 };
+
+/** Every lane at one value. `classifyLanes` itself may still mix lanes. */
+const allLanes = (value: LaneOutputMap[LaneOutput]): LaneOutputMap =>
+	Object.fromEntries(
+		LANE_OUTPUTS.map((lane) => [lane, value]),
+	) as LaneOutputMap;
 
 export const LANE_PATTERNS = {
 	quality:
@@ -153,21 +150,35 @@ export const classifyRelevance = ({
 
 export const classifyLanes = ({
 	eventName,
+	ref,
 	files,
 	changedFilesTotal,
+	pushCertification,
 }: {
 	eventName: string;
+	ref: string;
 	files: unknown;
 	changedFilesTotal: unknown;
+	/**
+	 * The develop-push certification the CLI resolved for this run (#2604).
+	 * Absent for every other event; a `certified: false` result leaves the
+	 * ordinary fail-closed path below in charge (every lane runs).
+	 */
+	pushCertification?: PushCertification;
 }): ClassifyLanesResult => {
-	const outputs: LaneOutputMap = {
-		quality: 'false',
-		front: 'false',
-		api: 'false',
-		e2e: 'false',
-		docs: 'false',
-		react: 'false',
-	};
+	// #2604: a develop push whose exact commit the merge queue already ran
+	// green skips every heavy lane. The proof is the merge_group run, never
+	// the push itself; any doubt upstream is `certified: false` and runs all.
+	// The ref is checked here too, not only where the certification is
+	// decided: a caller that hands in a certified object on any other ref
+	// must still run every lane.
+	if (isDevelopPush(eventName, ref) && pushCertification?.certified === true) {
+		return {
+			outputs: allLanes('false'),
+			reason: `certified develop push: ${pushCertification.reason}; every lane is skipped because a merge_group run of ${CERTIFYING_WORKFLOW_PATH} already succeeded on this exact commit, which that run checked at least as thoroughly`,
+		};
+	}
+	const outputs = allLanes('false');
 	const reasons: string[] = [];
 	for (const lane of LANE_OUTPUTS) {
 		const result = classifyRelevance({
@@ -227,6 +238,18 @@ if (isDirectRun(import.meta.url)) {
 	}
 
 	const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+	const ref = process.env.GITHUB_REF ?? '';
+
+	// #2604: on the lane classifier, a push resolves the merge-queue
+	// certification before any file evidence is read. It never throws: an
+	// unreadable run list is `certified: false`, which runs every lane.
+	const pushCertification =
+		eventName === 'push' && laneMode
+			? certifyDevelopPushFromEnvironment()
+			: undefined;
+	if (pushCertification !== undefined) {
+		console.log(`push certification: ${JSON.stringify(pushCertification)}`);
+	}
 
 	let files: string[] = [];
 	// undefined (not 0) by default: absent evidence must read as "unverified",
@@ -295,8 +318,10 @@ if (isDirectRun(import.meta.url)) {
 
 	const { outputs, reason } = classifyLanes({
 		eventName,
+		ref,
 		files,
 		changedFilesTotal,
+		pushCertification,
 	});
 	console.log(JSON.stringify({ outputs, reason }));
 	if (githubOutput) {
