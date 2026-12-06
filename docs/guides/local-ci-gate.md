@@ -126,7 +126,7 @@ classifier regex, so config edits always re-run the step.
 Builds never boot the app: after Build, an incremental target runs the just-built assembly's
 `openapi:generate` verb (no host, database or runtime configuration), and
 `pnpm openapi:generate` runs the same verb explicitly, so `just ci-quality-dotnet` and the CI
-`quality-dotnet` job need no app environment. Path filter mirrors the
+`quality-dotnet` job need no app environment; neither lane materializes `.env.development`. Path filter mirrors the
 other gates' `Determine changed paths` pattern and covers: the workflow itself,
 `.oxlintrc.json`, `.oxfmtrc.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
 `turbo.json`, `.npmrc`, `Directory.Build.props`, `Directory.Build.targets`,

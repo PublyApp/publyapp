@@ -91,11 +91,6 @@
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install workspace dependencies\"; normalized workflow command(s): [\"pnpm install --frozen-lockfile\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
-		"ci.yml::api-contract::Materialize .env.development": {
-			"hash": "ed8c72b7d49605b1",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::api-contract::Restore .NET tools": {
 			"hash": "a254348cef2786ce",
 			"mirror": "just ci-spec-drift",
@@ -127,7 +122,7 @@
 			"reason": "Local mirror just ci-api-shard-partition is derived from exact normalized workflow command match(es): [\"just ci-api-shard-partition\"]."
 		},
 		"ci.yml::api-contract::Collect ci-lane-result": {
-			"hash": "4124f7c9b99d0e44",
+			"hash": "1b7aa692bde9cb1e",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1132,12 +1127,12 @@
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"hash": "b6c510e5934bad14",
+			"hash": "7e91ae16114a19e5",
 			"mirror": "just nuget-audit",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/nuget-audit.ts\"]."
 		},
 		"ci.yml::quality-dotnet::Build .NET solution": {
-			"hash": "e889e79245c80abe",
+			"hash": "a14e62340a42abb7",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build PublyApp.slnx --no-restore\"]."
 		},
@@ -1147,7 +1142,7 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Collect ci-lane-result": {
-			"hash": "49f7a44916916016",
+			"hash": "b1eed49350f61af9",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1166,13 +1161,8 @@
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
-		"ci.yml::quality-dotnet::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
-			"mirror": null,
-			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::quality-dotnet::Restore .NET solution": {
-			"hash": "5eb86b60a88959b2",
+			"hash": "9988e7243e77c980",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet restore PublyApp.slnx\"]."
 		},
