@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { contrastRatio, type Rgb } from '../src/styles/contrast-test-support';
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 /**
@@ -47,11 +47,6 @@ const parseRgbString = (value: string): Rgb => {
 		g: Number(match[2]),
 		b: Number(match[3]),
 	};
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 /** Only what the create-role drawer route actually needs to render past

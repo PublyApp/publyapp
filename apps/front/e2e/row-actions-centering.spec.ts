@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 // Kiota's getGuidValue() silently drops rows with non-UUID ids, which makes
@@ -8,11 +8,6 @@ import { loginAsStaffAdmin } from './helpers/login';
 const TENANT_ID = '0197b8f0-6001-7aaa-8aaa-aaaaaaaaaaaa';
 const ROLE_ID = '0197b8f0-6002-7bbb-8bbb-bbbbbbbbbbbb';
 const INVITATION_ID = '0197b8f0-6003-7ccc-8ccc-cccccccccccc';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 const mockStaffTenantsList = async (page: Page) => {
 	await page.route('**/staff/tenants**', async (route) => {

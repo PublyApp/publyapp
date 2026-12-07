@@ -1,6 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
-import { API_BASE_URL, getSessionTokenFromBrowser } from './helpers/api';
+import {
+	API_BASE_URL,
+	getSessionTokenFromBrowser,
+	isApiPath,
+} from './helpers/api';
 import {
 	DRAWER_FORM_CALL_SITES,
 	type DrawerFormCallSiteId,
@@ -93,11 +97,6 @@ type DrawerMeasurements = {
 	formMinHeight: string;
 	viewportHeight: number;
 	viewportWidth: number;
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 const mockDrawerDependencies = async (page: Page): Promise<void> => {

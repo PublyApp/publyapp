@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin, setLocaleCookie } from './helpers/login';
 import { expectTableFitsCard } from './helpers/table-fits-card';
 
@@ -9,11 +9,6 @@ const PENDING_INVITATION_ID = '0197b8f0-6666-7ccc-8ccc-ffffffffffff';
 // The seeded user row in mockTenantDetails's /users fixture selected via
 // `getByRole('checkbox', { name: 'Select Jamie Lee' })`.
 const JAMIE_USER_ID = '0197b8f0-4444-7ccc-8ccc-dddddddddddd';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 /**
  * The tenant-details "Organization sections" tab set renders its own

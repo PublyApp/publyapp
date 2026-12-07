@@ -11,7 +11,7 @@ import {
 	DESCRIPTION_SELECTORS,
 	DRAWER_DESCRIPTION_CONSUMERS,
 } from '../src/styles/drawer-description-inventory';
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 /**
@@ -100,11 +100,6 @@ type ContrastMeasurement = {
 	foreground: Rgba;
 	ratio: number;
 	source: string;
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 const mockDrawerDependencies = async (page: Page): Promise<void> => {

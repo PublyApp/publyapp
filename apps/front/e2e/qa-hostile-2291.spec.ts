@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { COLOR_SCHEME_STORAGE_KEY } from '../src/lib/store/ui-store';
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin, setLocaleCookie } from './helpers/login';
 
 /**
@@ -22,11 +22,6 @@ const LONG_ROLE_NAME =
 	'Profil 3 — un nom de profil volontairement très long pour déborder de sa carte';
 const LONG_ROLE_DESCRIPTION =
 	'Description longue du profil. Description longue du profil. Description longue du profil. Description longue du profil.';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 const tenantPayload = (overrides: Record<string, unknown> = {}) => ({
 	tenantId: TENANT_ID,
@@ -674,11 +669,9 @@ test.describe(
 
 			const mockListFailure = async (status: number) => {
 				await page.route('**/staff/tenants**', async (route) => {
-					const url = new URL(route.request().url());
 					if (
 						route.request().method() === 'GET' &&
-						url.origin === API_BASE_URL &&
-						url.pathname === '/staff/tenants'
+						isApiPath(route.request().url(), '/staff/tenants')
 					) {
 						await route.fulfill({
 							status,

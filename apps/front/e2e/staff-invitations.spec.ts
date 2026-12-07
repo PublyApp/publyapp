@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const STAFF_INVITATIONS_PATH = '/staff/invitations';
@@ -46,11 +46,6 @@ const rolesPayload = {
 	],
 	nextCursor: null,
 } as const;
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 const mockStaffInvitations = async (
 	page: Page,
