@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
+import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import { Card } from '~/components/ui/card';
 
 import {
 	DetailItem,
 	formatTenantUserAccessLabel,
-	formatTenantUserStatusLabel,
 } from '../_tenant-details-shell';
 
 export const TenantUserInfoCard = ({

@@ -1,5 +1,6 @@
 import { IconChevronDown, IconCircleDot, IconKey } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { Button } from '~/components/ui/button';
 import {
@@ -11,7 +12,6 @@ import {
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 
-import { formatTenantUserStatusLabel } from './_tenant-details-shell';
 import {
 	KNOWN_TENANT_USER_ROLES,
 	KNOWN_TENANT_USER_STATUSES,

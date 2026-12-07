@@ -2,7 +2,7 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { Switch } from '~/components/ui/switch';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
-import { MemberIdentityLink } from '../../_member-cells';
+import { MemberIdentityLink } from '../../_member-identity-link';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 

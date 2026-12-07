@@ -1,6 +1,7 @@
 import { IconUsers } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MemberIdentity } from '~/components/members/member-identity';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -29,8 +30,6 @@ import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import type { BulkStaffRoleUserAssignActionResult } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-
-import { MemberIdentity } from '../../tenants/$tenantId/_member-cells';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 20;

@@ -8,6 +8,7 @@ import {
 	filterLabelOrAll,
 	toggleFilterValue,
 } from '~/components/list/list-types';
+import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import QueryDisplay from '~/components/query-display';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -39,7 +40,6 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
 import { inviteRolesQuery } from './_queries';
 import {
-	formatTenantUserStatusLabel,
 	TenantDetailsError,
 	TenantDetailsLoading,
 	TenantDetailsPageShell,

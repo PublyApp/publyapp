@@ -1,11 +1,9 @@
+import { MemberRolesChip } from '~/components/members/member-roles-chip';
+import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
-import {
-	MemberIdentityLink,
-	MemberRolesChip,
-	MemberStatusPill,
-} from './_member-cells';
+import { MemberIdentityLink } from './_member-identity-link';
 import { TenantUserRowActions } from './_users-row-actions';
 
 export const makeTenantUserColumns = (

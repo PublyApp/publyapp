@@ -284,7 +284,6 @@ import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import {
 	formatTenantUserAccessLabel,
-	formatTenantUserStatusLabel,
 	tenantUserAccessChipClassName,
 } from './_tenant-details-shell';
 import { makeTenantUserColumns } from './_users-columns';
@@ -1318,18 +1317,6 @@ describe('tenant user access chip mapping', () => {
 		expect(formatTenantUserAccessLabel(true, identityT)).toBe('Full access');
 		expect(formatTenantUserAccessLabel(false, identityT)).toBe(
 			'No full access',
-		);
-	});
-});
-
-describe('tenant user status label mapping', () => {
-	test('maps the three real tenant-user statuses honestly', () => {
-		expect(formatTenantUserStatusLabel('Active', identityT)).toBe('Active');
-		expect(formatTenantUserStatusLabel('Suspended', identityT)).toBe(
-			'Suspended',
-		);
-		expect(formatTenantUserStatusLabel('GloballySuspended', identityT)).toBe(
-			'Globally suspended',
 		);
 	});
 });

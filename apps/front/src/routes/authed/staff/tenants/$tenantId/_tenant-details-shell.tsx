@@ -22,7 +22,6 @@ import { cn } from '~/lib/utils';
 
 export {
 	formatTenantStatusLabel,
-	formatTenantUserStatusLabel,
 	tenantUserAccessChipClassName,
 	formatTenantUserAccessLabel,
 	formatDateTime,
