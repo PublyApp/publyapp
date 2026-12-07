@@ -56,6 +56,10 @@ const stubDocument = (cookie: string, language: string): void => {
 	});
 };
 
+const stubBrowserLanguages = (...languages: string[]): void => {
+	vi.stubGlobal('navigator', { languages });
+};
+
 const authMatches = [
 	{ staticData: undefined },
 	{ staticData: { i18nNamespaces: ['auth'] as const } },
@@ -149,8 +153,19 @@ describe('root i18n context on the client', () => {
 		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
 	});
 
-	test('falls back to English when the cookie and document language are unsupported', async () => {
+	test('uses the browser language when the cookie and document language are unsupported', async () => {
 		stubDocument(`${LOCALE_COOKIE_KEY}=de`, 'es');
+		stubBrowserLanguages('fr-FR', 'fr');
+
+		const context = await runRootBeforeLoad([]);
+
+		expect(context.locale).toBe('fr');
+		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
+	});
+
+	test('falls back to English when the browser prefers an unsupported language', async () => {
+		stubDocument(`${LOCALE_COOKIE_KEY}=de`, 'es');
+		stubBrowserLanguages('es-ES', 'es');
 
 		const context = await runRootBeforeLoad([]);
 

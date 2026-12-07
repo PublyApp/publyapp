@@ -8,20 +8,13 @@ import {
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 
-const normalizeLocale = (
-	value: string | null | undefined,
-): SupportedLanguage => {
-	if (isSupportedLanguage(value)) {
-		return value;
-	}
-	return FALLBACK_LANGUAGE;
-};
-
+/** The explicit cookie choice, or `null` when it is absent or unsupported. */
 export const resolveLocaleFromCookie = (
 	cookieHeader: string | undefined,
-): SupportedLanguage => {
+): SupportedLanguage | null => {
 	const parsed = parseCookie(cookieHeader ?? '');
-	return normalizeLocale(parsed[LOCALE_COOKIE_KEY]);
+	const locale = parsed[LOCALE_COOKIE_KEY];
+	return isSupportedLanguage(locale) ? locale : null;
 };
 
 /**
@@ -32,10 +25,7 @@ export const resolveLocaleFromCookie = (
 export const negotiateLocale = (
 	cookieHeader: string | undefined,
 	acceptLanguage: string | null | undefined,
-): SupportedLanguage => {
-	const fromCookie = parseCookie(cookieHeader ?? '')[LOCALE_COOKIE_KEY];
-	if (isSupportedLanguage(fromCookie)) {
-		return fromCookie;
-	}
-	return negotiateLanguage(acceptLanguage) ?? FALLBACK_LANGUAGE;
-};
+): SupportedLanguage =>
+	resolveLocaleFromCookie(cookieHeader) ??
+	negotiateLanguage(acceptLanguage) ??
+	FALLBACK_LANGUAGE;

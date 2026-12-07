@@ -17,8 +17,9 @@ describe('i18n.server', () => {
 		expect(resolveLocaleFromCookie(makeCookie('fr'))).toBe('fr');
 	});
 
-	test('falls back to English when locale is unsupported', () => {
-		expect(resolveLocaleFromCookie(makeCookie('de'))).toBe('en');
+	test('returns null when the cookie is unsupported or absent', () => {
+		expect(resolveLocaleFromCookie(makeCookie('de'))).toBeNull();
+		expect(resolveLocaleFromCookie(undefined)).toBeNull();
 	});
 
 	test('negotiates the browser language when there is no cookie', () => {

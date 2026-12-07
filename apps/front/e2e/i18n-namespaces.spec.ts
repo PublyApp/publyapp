@@ -26,6 +26,19 @@ test.describe('i18n namespaces', { tag: ['@i18n', '@909'] }, () => {
 		expect(html).not.toContain('No account yet?');
 	});
 
+	test('French Accept-Language alone renders the French auth SSR without a cookie', async ({
+		request,
+	}) => {
+		const response = await request.get('/login', {
+			headers: { 'accept-language': 'fr-FR,fr;q=0.9' },
+		});
+		const html = await response.text();
+		expect(response.ok()).toBe(true);
+		expect(html).toContain('<html lang="fr"');
+		expect(html).toContain('Se connecter');
+		expect(html).not.toContain('No account yet?');
+	});
+
 	test('concurrent SSR requests do not leak locale resources', async ({
 		request,
 	}) => {

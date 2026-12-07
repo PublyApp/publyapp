@@ -11,6 +11,17 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.unmock('react-i18next');
 
+const languageMocks = vi.hoisted(() => ({
+	switchLocale: vi.fn(),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: languageMocks.switchLocale,
+		isSwitching: false,
+	}),
+}));
+
 import {
 	MARKETING_NAV_INTENT_CLOSE_DELAY_MS,
 	MARKETING_NAV_INTENT_OPEN_DELAY_MS,
@@ -101,14 +112,20 @@ const platformTrigger = () =>
 
 afterEach(() => {
 	cleanup();
+	vi.clearAllMocks();
 	vi.useRealTimers();
 });
 
 describe('MarketingHeader mega menu — keyboard', () => {
-	test('offers the language switch beside the theme toggle', async () => {
+	test('offers the language switch beside the theme toggle and flips to French', async () => {
 		await renderHeader();
 
-		expect(screen.getByTestId('marketing-language-button')).toBeTruthy();
+		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
+
+		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
 	});
 
 	test('opens on Enter and exposes the panel it controls', async () => {

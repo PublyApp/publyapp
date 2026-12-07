@@ -44,7 +44,7 @@ export const AuthLayout = ({ children, brand }: AuthLayoutProps) => {
 			data-testid="auth-layout"
 		>
 			{/* Mobile-only wordmark row (brand panel takes over from md upward). */}
-			<div className="flex items-center gap-2 px-4 pt-6 pr-16 md:hidden">
+			<div className="flex items-center gap-2 px-4 pt-6 md:hidden">
 				<LogoMark headingClassName="text-foreground" />
 			</div>
 
@@ -84,7 +84,7 @@ export const AuthLayout = ({ children, brand }: AuthLayoutProps) => {
 				<div className="absolute top-4 right-4 md:top-6 md:right-6">
 					<LanguageSwitchButton testIdPrefix="auth-layout-language" />
 				</div>
-				<div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-4 py-10 md:max-w-[420px] md:px-6 lg:max-w-[400px] lg:px-10">
+				<div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-4 pt-16 pb-10 md:max-w-[420px] md:px-6 lg:max-w-[400px] lg:px-10">
 					{children}
 				</div>
 			</div>
