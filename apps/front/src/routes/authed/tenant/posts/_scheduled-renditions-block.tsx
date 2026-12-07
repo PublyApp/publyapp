@@ -1,9 +1,9 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
-import { Skeleton } from '~/components/ui/skeleton';
 import {
 	POSTS_PUBLISH,
 	useTenantPermissions,
@@ -66,10 +66,12 @@ export const ScheduledRenditionsBlock = ({
 			query={query}
 			isEmpty={() => rows.length === 0}
 			LoadingSlot={
-				<Skeleton
+				<div
 					className="h-9 w-full"
 					data-testid="tenant-posts-scheduled-destinations-loading"
-				/>
+				>
+					<Bone className="size-full rounded-large" />
+				</div>
 			}
 			ErrorSlot={({ error }) =>
 				shouldLogoutForFailure(error) ? (

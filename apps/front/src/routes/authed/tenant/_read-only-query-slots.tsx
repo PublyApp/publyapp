@@ -15,13 +15,13 @@
  * exactly where it was: it must keep short-circuiting before any state is
  * painted.
  */
+import { Bone } from '@radandevist/radan-ui/bone';
 import { IconAlertCircle } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorActions } from '~/components/error-views/error-actions';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Skeleton } from '~/components/ui/skeleton';
 import { ErrorStateSurface } from '~/components/ui/state-surface';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
@@ -34,7 +34,7 @@ export const TenantReadOnlyCardSkeleton = ({
 }) => (
 	<div className="space-y-4" data-testid={testId}>
 		{Array.from({ length: rows }, (_, index) => (
-			<Skeleton key={`skeleton-${index}`} className="h-9 w-full" />
+			<Bone key={`skeleton-${index}`} className="rounded-large h-9 w-full" />
 		))}
 	</div>
 );
