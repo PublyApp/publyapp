@@ -1,9 +1,4 @@
-import {
-	IconChevronDown,
-	IconFilter,
-	IconLayoutGrid,
-	IconTable,
-} from '@tabler/icons-react';
+import { IconChevronDown, IconFilter } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { Button } from '~/components/ui/button';
@@ -15,12 +10,14 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
-import { cn } from '~/lib/utils';
+import { Segmented } from '~/components/ui/segmented';
 
 import type {
 	StaffTenantRolesViewMode,
 	StaffTenantRoleTypeFilter,
 } from './_roles-search-params';
+
+const ROLE_VIEWS = ['cards', 'table'] as const;
 
 export const RoleViewToggle = ({
 	view,
@@ -34,42 +31,14 @@ export const RoleViewToggle = ({
 	const { t } = useTranslation('common');
 
 	return (
-		<div
-			className="publy-data-table-view-toggle border border-border bg-background p-0.5"
-			role="group"
-			aria-label={t('view-toggle-aria-label')}
-		>
-			<button
-				type="button"
-				className={cn(
-					'publy-data-table-view-toggle-item flex size-8 items-center justify-center',
-					view === 'cards'
-						? 'bg-muted text-foreground'
-						: 'text-muted-foreground',
-				)}
-				aria-pressed={view === 'cards'}
-				aria-label={t('cards-view')}
-				data-testid={`${testId}-view-toggle-cards`}
-				onClick={() => onChange('cards')}
-			>
-				<IconLayoutGrid className="size-4" />
-			</button>
-			<button
-				type="button"
-				className={cn(
-					'publy-data-table-view-toggle-item flex size-8 items-center justify-center',
-					view === 'table'
-						? 'bg-muted text-foreground'
-						: 'text-muted-foreground',
-				)}
-				aria-pressed={view === 'table'}
-				aria-label={t('table-view')}
-				data-testid={`${testId}-view-toggle-table`}
-				onClick={() => onChange('table')}
-			>
-				<IconTable className="size-4" />
-			</button>
-		</div>
+		<Segmented
+			value={view}
+			options={ROLE_VIEWS}
+			label={(code) => (code === 'cards' ? t('cards-view') : t('table-view'))}
+			ariaLabel={t('view-toggle-aria-label')}
+			itemTestId={(code) => `${testId}-view-toggle-${code}`}
+			onChange={onChange}
+		/>
 	);
 };
 
