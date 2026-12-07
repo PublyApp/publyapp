@@ -24,6 +24,12 @@ public sealed record PublishRequest {
 	public required DateTime ScheduledAtUtc { get; init; }
 
 	public required SocialSession Session { get; init; }
+
+	// The write's route (null = native) and, if aggregated, whose key to load: the key never
+	// travels in the session.
+	public DeliveryRoute? DeliveryRoute { get; init; }
+	public Guid? TenantId { get; init; }
+	public Modules.Aggregators.Ports.AggregatorKind? AggregatorKind { get; init; }
 	// Which delivery handles this request (#2174); Bluesky unless set.
 	public SocialProvider Provider { get; init; } = SocialProvider.Bluesky;
 	// The target account's effective limits (instance overrides applied), for a

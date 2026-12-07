@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text;
 
-namespace PublyApp.Api.Lib.Testing.Fakes;
+namespace PublyApp.Api.Lib.Utils;
 
-/// <summary>Builds a JSON <see cref="HttpResponseMessage"/> for HTTP adapter and helper specs.</summary>
+/// <summary>Builds a JSON <see cref="HttpResponseMessage"/> for HTTP fakes and specs.</summary>
 public static class JsonHttpResponse {
 	public static HttpResponseMessage Create(int status, string json) {
 		return new HttpResponseMessage((HttpStatusCode)status) {

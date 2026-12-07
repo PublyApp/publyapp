@@ -2,6 +2,7 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.Publishing.Providers;
@@ -37,7 +38,7 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 	[Fact]
 	public async Task ItShouldPublishThroughTheAdapterRegisteredForTheRequestNetwork() {
 		var registry = new RecordingRegistry();
-		var service = new SocialPublishService(registry);
+		var service = new SocialPublishService(registry, new UnusedAggregatedPublisher());
 		var request = SocialPublishServiceSpec._PublishRequest(SocialProvider.Mastodon);
 
 		var result = await service.PublishAsync(request, CancellationToken.None);
@@ -51,7 +52,7 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 	[Fact]
 	public async Task ItShouldReconcileThroughTheAdapterRegisteredForTheRequestNetwork() {
 		var registry = new RecordingRegistry();
-		var service = new SocialPublishService(registry);
+		var service = new SocialPublishService(registry, new UnusedAggregatedPublisher());
 		var request = SocialPublishServiceSpec._ReconcileRequest(SocialProvider.Pixelfed);
 
 		var result = await service.ReconcileAsync(request, CancellationToken.None);
@@ -63,7 +64,7 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 
 	[Fact]
 	public async Task ItShouldSurfaceTheRegistryRefusalForAnUnservedNetwork() {
-		var service = new SocialPublishService(new RecordingRegistry());
+		var service = new SocialPublishService(new RecordingRegistry(), new UnusedAggregatedPublisher());
 
 		var act = () => service.PublishAsync(
 			SocialPublishServiceSpec._PublishRequest(SocialProvider.DiscordWebhook),
@@ -73,6 +74,29 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 		var refusal = (await act.Should().ThrowAsync<UnsupportedNetworkException>()).Which;
 		refusal.Network.Should().Be(SocialProvider.DiscordWebhook);
 		refusal.Role.Should().Be("publisher");
+	}
+
+	[Fact]
+	public async Task ItShouldSendAnAggregatedWriteToTheAggregatedPublisherNeverToTheNativeOne() {
+		var registry = new RecordingRegistry();
+		var aggregated = new RecordingAggregated();
+		var service = new SocialPublishService(registry, aggregated);
+
+		await service.PublishAsync(
+			SocialPublishServiceSpec._PublishRequest(SocialProvider.Facebook) with {
+				DeliveryRoute = DeliveryRoute.Aggregator,
+			},
+			CancellationToken.None
+		);
+		await service.ReconcileAsync(
+			SocialPublishServiceSpec._ReconcileRequest(SocialProvider.Facebook) with {
+				DeliveryRoute = DeliveryRoute.Aggregator,
+			},
+			CancellationToken.None
+		);
+
+		aggregated.Calls.Should().Equal("publish", "reconcile");
+		registry.RequestedNetworks.Should().BeEmpty();
 	}
 
 	private static PublishRequest _PublishRequest(SocialProvider provider) {
@@ -95,6 +119,20 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 			Provider = provider,
 			FirstAttemptAtUtc = DateTime.UtcNow,
 		};
+	}
+
+	private sealed class RecordingAggregated : IAggregatedPublisher {
+		public List<string> Calls { get; } = [];
+
+		public Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken) {
+			this.Calls.Add("publish");
+			return Task.FromResult<PublishResult>(new PublishResult.Published("agg", "https://agg.test"));
+		}
+
+		public Task<ReconcileResult> ReconcileAsync(ReconcileRequest request, CancellationToken cancellationToken) {
+			this.Calls.Add("reconcile");
+			return Task.FromResult<ReconcileResult>(new ReconcileResult.SafeToResend());
+		}
 	}
 
 	private sealed class RecordingRegistry : ISocialAdapterRegistry {

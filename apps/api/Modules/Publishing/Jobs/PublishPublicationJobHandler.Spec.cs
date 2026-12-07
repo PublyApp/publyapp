@@ -699,8 +699,11 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		account.LastError.Should().Contain("reconnect the account");
 	}
 
-	[Fact]
-	public async Task ItShouldNotFlagAnAggregatedAccountWhenATransientChainExhaustsItsAttempts() {
+	// Without a snapshot (null) the account's CURRENT aggregated route still keeps the page Active.
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task ItShouldNotFlagAnAggregatedAccountWhenATransientChainExhaustsItsAttempts(bool snapshotted) {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
@@ -709,9 +712,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		account.AggregatorKind = AggregatorKind.Zernio;
 		account.AggregatorAccountId = "z-job-page";
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
-		publication.DeliveryRoute = DeliveryRoute.Aggregator;
-		publication.AggregatorKind = AggregatorKind.Zernio;
-		publication.AggregatorConnectionId = Guid.NewGuid();
+		publication.DeliveryRoute = snapshotted ? DeliveryRoute.Aggregator : null;
+		publication.AggregatorKind = snapshotted ? AggregatorKind.Zernio : null;
+		publication.AggregatorConnectionId = snapshotted ? Guid.NewGuid() : null;
 		await db.SaveChangesAsync();
 		var publishProvider = new FakePublishProvider(
 			new PublishResult.TransientFailure("the aggregator returned 429")
@@ -2298,6 +2301,43 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 	}
 
 	[Fact]
+	public async Task ItShouldReconcileAnAggregatedWriteOnItsOwnRouteEvenAfterTheAccountMovedToNative() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var (failed, fresh) = await PublishPublicationJobHandlerSpec._SeedReissueAsync(
+			db, (0, SubmissionState.Unknown)
+		);
+		// The failed publication wrote through the aggregator; the page is native now.
+		var earlier = await db.Publication.SingleAsync(p => p.Id == failed.PublicationId);
+		earlier.DeliveryRoute = DeliveryRoute.Aggregator;
+		earlier.AggregatorKind = AggregatorKind.Zernio;
+		earlier.AggregatorConnectionId = Guid.NewGuid();
+		await db.SaveChangesAsync();
+		var sessions = FakeSessions.Opened();
+		var provider = new JournalingProvider(
+			async (self, request, token) => {
+				await self.BeginWriteAsync(request, 0, token);
+				return new PublishResult.Published("at://new", "https://new");
+			},
+			new ReconcileResult.SafeToResend()
+		);
+
+		await PublishPublicationJobHandlerSpec._NewHandler(db, provider, sessions).HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = fresh.PublicationId,
+					IdempotencyKey = PublicationIdempotencyKey.For(fresh.PublicationId),
+				}
+			),
+			CancellationToken.None
+		);
+
+		sessions.Routes.Should().Equal(
+			[DeliveryRoute.Aggregator], "the earlier write is reconciled on the route that sent it"
+		);
+		provider.Reconciles.Should().ContainSingle().Which.DeliveryRoute.Should().Be(DeliveryRoute.Aggregator);
+	}
+
+	[Fact]
 	public async Task ItShouldParkAReissuedPublicationForReviewWhenTheFailedWriteCannotBeConfirmed() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (_, fresh) = await PublishPublicationJobHandlerSpec._SeedReissueAsync(db, (0, SubmissionState.Unknown));
@@ -2432,11 +2472,23 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		public int Opens { get; private set; }
 
+		// The routes a caller asked for explicitly (a publication snapshot).
+		public List<DeliveryRoute> Routes { get; } = [];
+
 		public Task<SocialSessionResult> OpenSessionAsync(
 			Guid socialAccountId,
 			CancellationToken cancellationToken
 		) {
 			this.Opens++;
+			return Task.FromResult(this._Result);
+		}
+
+		public Task<SocialSessionResult> OpenSessionForRouteAsync(
+			Guid socialAccountId,
+			DeliveryRoute route,
+			CancellationToken cancellationToken
+		) {
+			this.Routes.Add(route);
 			return Task.FromResult(this._Result);
 		}
 	}

@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json;
 
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Aggregators.Ports;
 
 namespace PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
@@ -21,6 +23,10 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 	public AggregatorKind Kind {
 		get { return AggregatorKind.Zernio; }
+	}
+
+	public AggregatorTraits Traits {
+		get { return new(TimeSpan.FromHours(24)); }
 	}
 
 	public AggregatorMetadata Describe() {
@@ -78,48 +84,191 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 	}
 
-	/// <summary>Malformed input is a typed failure, never an empty import list.</summary>
-	internal static ListedAccounts ParseAccounts(string body) {
+	public async Task<AggregatorPostResult> PublishAsync(
+		AggregatorPublishCall call,
+		CancellationToken cancellationToken
+	) {
+		var client = this._HttpClientFactory.CreateClient(ZernioAggregatorAdapter.HttpClientName);
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post, new Uri(new Uri(ZernioAggregatorAdapter.BaseUrl), "posts")
+		) {
+			Content = new StringContent(
+				JsonSerializer.Serialize(new {
+					content = call.Content,
+					platforms = new[] { new { platform = call.Platform, accountId = call.AggregatorAccountId } },
+					publishNow = true,
+					// Webhook correlation survives a crash before aggregator_post_id is stored.
+					metadata = new { publicationId = call.PublicationId },
+				}),
+				Encoding.UTF8,
+				"application/json"
+			),
+		};
+		request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", call.ApiKey);
+		request.Headers.Add("Idempotency-Key", call.IdempotencyKey);
 		try {
-			using var document = JsonDocument.Parse(body);
-			if (document.RootElement.ValueKind != JsonValueKind.Object
-				|| !document.RootElement.TryGetProperty("accounts", out var accounts)
-				|| accounts.ValueKind != JsonValueKind.Array) {
-				return ZernioAggregatorAdapter._MalformedAccounts();
-			}
-
-			var listed = new List<ListedAccount>();
-			foreach (var account in accounts.EnumerateArray()) {
-				if (account.ValueKind != JsonValueKind.Object) {
-					return ZernioAggregatorAdapter._MalformedAccounts();
-				}
-
-				var id = ZernioAggregatorAdapter._String(account, "_id");
-				var platform = ZernioAggregatorAdapter._String(account, "platform");
-				if (id is null || platform is null) {
-					// A row without its identity is a provider failure, not "no accounts".
-					return ZernioAggregatorAdapter._MalformedAccounts();
-				}
-
-				listed.Add(new ListedAccount(
-					id,
-					platform.ToLowerInvariant(),
-					ZernioAggregatorAdapter._String(account, "username")
-						?? ZernioAggregatorAdapter._String(account, "displayName")
-						?? id,
-					ZernioAggregatorAdapter._String(account, "avatarUrl")
-						?? ZernioAggregatorAdapter._String(account, "avatar")
-				));
-			}
-
-			return new ListedAccounts.Success(listed);
-		} catch (JsonException) {
-			return ZernioAggregatorAdapter._MalformedAccounts();
+			using var response = await client.SendAsync(request, cancellationToken);
+			var body = await response.Content.ReadAsStringAsync(cancellationToken);
+			return ZernioAggregatorAdapter.ClassifyPost(
+				(int)response.StatusCode, body, RetryAfterDelay.FromHeader(response), call.Content
+			);
+		} catch (HttpRequestException) {
+			return ZernioAggregatorAdapter._MayHaveLanded("network error while sending the post");
+		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+			return ZernioAggregatorAdapter._MayHaveLanded("did not answer in time");
 		}
 	}
 
+	/// <summary>
+	/// Maps one answer of <c>POST /posts</c> to a neutral result. A timed-out or 503 write
+	/// may have succeeded, so it is never reported as a plain failure.
+	/// </summary>
+	internal static AggregatorPostResult ClassifyPost(
+		int status,
+		string body,
+		TimeSpan? retryAfter,
+		string? sentContent = null
+	) {
+		var root = ZernioAggregatorAdapter._Parse(body);
+		if (status is 200 or 201 or 207) {
+			// A 200 replays the ORIGINAL post: an edited text is not this publication's success.
+			var result = ZernioAggregatorAdapter._ReadPost(root, retryAfter);
+			return status == 200 && result is AggregatorPostResult.Published
+				&& ZernioAggregatorAdapter._ReplayedContent(root) is { } replayed
+				&& replayed != sentContent
+				? new AggregatorPostResult.Failed(
+					AggregatorErrorCategory.ReplayDiffers,
+					$"{ZernioAggregatorAdapter._Name} already holds an earlier version of this post; check the page"
+				)
+				: result;
+		}
+
+		var failure = (AggregatorErrorCategory category, string cause) =>
+			new AggregatorPostResult.Failed(category, $"{ZernioAggregatorAdapter._Name} {cause}", retryAfter);
+		var code = (ZernioAggregatorAdapter._String(root, "code")
+			?? ZernioAggregatorAdapter._String(root, "error") ?? string.Empty).ToUpperInvariant();
+		return status switch {
+			401 => failure(AggregatorErrorCategory.KeyRejected, "key rejected; update it in Integrations"),
+			402 => failure(AggregatorErrorCategory.PlanLimit, "plan limit reached; upgrade or remove accounts there"),
+			403 when code.Contains("PROFILE_OVER_LIMIT", StringComparison.Ordinal)
+				=> failure(AggregatorErrorCategory.PlanLimit, "plan limit reached; upgrade or remove accounts there"),
+			403 => failure(AggregatorErrorCategory.AccountProblem, "account is disconnected or not allowed to post"),
+			400 => failure(AggregatorErrorCategory.ContentRejected, "refused the post"),
+			// The error code decides first: idempotency_conflict is never a content duplicate.
+			409 when !code.Contains("IDEMPOTENCY_CONFLICT", StringComparison.Ordinal)
+				&& ZernioAggregatorAdapter._String(root, "existingPostId") is not null
+				=> failure(AggregatorErrorCategory.DuplicateContent, "already received this exact post for this account in the last 24 hours"),
+			409 or 503 => failure(AggregatorErrorCategory.WriteMayHaveLanded, "is still processing or did not confirm the post"),
+			_ => failure(AggregatorErrorCategory.Transient, "could not take the post now; try again shortly"),
+		};
+	}
+
+	private static AggregatorPostResult _ReadPost(JsonElement root, TimeSpan? retryAfter) {
+		var post = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("post", out var inner) ? inner : root;
+		var platform = post.ValueKind == JsonValueKind.Object
+			&& post.TryGetProperty("platforms", out var platforms)
+			&& platforms.ValueKind == JsonValueKind.Array
+			&& platforms.GetArrayLength() > 0
+			? platforms[0]
+			: default;
+		var state = ZernioAggregatorAdapter._String(platform, "status");
+		if (state == "published") {
+			var postId = ZernioAggregatorAdapter._String(post, "_id");
+			var platformPostId = ZernioAggregatorAdapter._String(platform, "platformPostId");
+			// No platform id = malformed: the aggregator's own id is not a platform record id.
+			if (platformPostId is null || postId is null) {
+				return ZernioAggregatorAdapter._MayHaveLanded("did not identify the published post");
+			}
+
+			return new AggregatorPostResult.Published(
+				postId,
+				platformPostId,
+				ZernioAggregatorAdapter._String(platform, "platformPostUrl") ?? string.Empty
+			);
+		}
+
+		if (state == "failed") {
+			return new AggregatorPostResult.Failed(
+				ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
+				$"{ZernioAggregatorAdapter._Name} could not publish the post",
+				retryAfter
+			);
+		}
+
+		// Pending, processing or unreadable: the post may still go out, so never resend blindly.
+		return ZernioAggregatorAdapter._MayHaveLanded("has not confirmed the post yet");
+	}
+
+	// Zernio's per-platform errorCategory, folded into the neutral categories. An
+	// unrecognised category is transient (the spec's fail-safe), never a content refusal.
+	private static AggregatorErrorCategory _FailedCategory(string? errorCategory) {
+		return errorCategory switch {
+			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
+			"user_content" or "user_abuse" or "platform_rejected"
+				=> AggregatorErrorCategory.ContentRejected,
+			_ => AggregatorErrorCategory.Transient,
+		};
+	}
+
+	private static AggregatorPostResult.Failed _MayHaveLanded(string cause) {
+		return new AggregatorPostResult.Failed(
+			AggregatorErrorCategory.WriteMayHaveLanded, $"{ZernioAggregatorAdapter._Name} {cause}"
+		);
+	}
+
+	private static string? _ReplayedContent(JsonElement root) {
+		var post = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("post", out var inner) ? inner : root;
+		return ZernioAggregatorAdapter._String(post, "content");
+	}
+
+	private static JsonElement _Parse(string body) {
+		try {
+			using var document = JsonDocument.Parse(body);
+			return document.RootElement.Clone();
+		} catch (JsonException) {
+			return default;
+		}
+	}
+
+	/// <summary>Malformed input is a typed failure, never an empty import list.</summary>
+	internal static ListedAccounts ParseAccounts(string body) {
+		var root = ZernioAggregatorAdapter._Parse(body);
+		if (root.ValueKind != JsonValueKind.Object
+			|| !root.TryGetProperty("accounts", out var accounts)
+			|| accounts.ValueKind != JsonValueKind.Array) {
+			return ZernioAggregatorAdapter._MalformedAccounts();
+		}
+
+		var listed = new List<ListedAccount>();
+		foreach (var account in accounts.EnumerateArray()) {
+			if (account.ValueKind != JsonValueKind.Object) {
+				return ZernioAggregatorAdapter._MalformedAccounts();
+			}
+
+			var id = ZernioAggregatorAdapter._String(account, "_id");
+			var platform = ZernioAggregatorAdapter._String(account, "platform");
+			if (id is null || platform is null) {
+				// A row without its identity is a provider failure, not "no accounts".
+				return ZernioAggregatorAdapter._MalformedAccounts();
+			}
+
+			listed.Add(new ListedAccount(
+				id,
+				platform.ToLowerInvariant(),
+				ZernioAggregatorAdapter._String(account, "username")
+					?? ZernioAggregatorAdapter._String(account, "displayName")
+					?? id,
+				ZernioAggregatorAdapter._String(account, "avatarUrl")
+					?? ZernioAggregatorAdapter._String(account, "avatar")
+			));
+		}
+
+		return new ListedAccounts.Success(listed);
+	}
+
 	private static string? _String(JsonElement element, string property) {
-		return element.TryGetProperty(property, out var value)
+		return element.ValueKind == JsonValueKind.Object
+			&& element.TryGetProperty(property, out var value)
 			&& value.ValueKind == JsonValueKind.String
 			&& !string.IsNullOrWhiteSpace(value.GetString())
 			? value.GetString()

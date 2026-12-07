@@ -72,6 +72,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public SocialAccount? Account { get; set; }
 		public List<List<PublishMedia>> Media { get; set; } = [];
 		public SocialSession Session { get; set; }
+		public DeliveryRoute? SessionRoute { get; set; }
 		public List<string> Texts { get; set; } = [];
 		public int? ResendPosition { get; set; }
 		public int PublishedNow { get; set; }
@@ -97,6 +98,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
 		stop ??= await this._ReconcileEarlierWritesAsync(run, context, cancellationToken);
+		stop ??= await this._ReopenForCurrentRouteAsync(run, context, cancellationToken);
 		return stop ?? await this._PublishAsync(run, context, cancellationToken);
 	}
 
@@ -299,15 +301,44 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return null;
 	}
 
+	// Reconcile needs the snapshot route's session; a publish after a route flip reopens the current one.
 	private async Task<JobOutcome?> _OpenSessionAsync(
 		_Run run,
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
+		var stop = await this._OpenAsync(run, run.Publication.DeliveryRoute, context, cancellationToken);
+		if (stop is null) {
+			run.Texts = run.Effective.Texts.Select(TextCounter.Normalize).ToList();
+		}
+
+		return stop;
+	}
+
+	private Task<JobOutcome?> _ReopenForCurrentRouteAsync(
+		_Run run,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
+		return run.Account is { } account && account.DeliveryRoute != run.SessionRoute
+			? this._OpenAsync(run, account.DeliveryRoute, context, cancellationToken)
+			: Task.FromResult<JobOutcome?>(null);
+	}
+
+	private async Task<JobOutcome?> _OpenAsync(
+		_Run run,
+		DeliveryRoute? route,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
 		var publication = run.Publication;
-		var sessionResult = await this._SocialSessionProvider.OpenSessionAsync(
-			publication.SocialAccountId, cancellationToken
-		);
+		var sessionResult = route is { } snapshot
+			? await this._SocialSessionProvider.OpenSessionForRouteAsync(
+				publication.SocialAccountId, snapshot, cancellationToken
+			)
+			: await this._SocialSessionProvider.OpenSessionAsync(
+				publication.SocialAccountId, cancellationToken
+			);
 		if (sessionResult is SocialSessionResult.AccountFailure sessionAccount) {
 			await this._PauseForAccountAsync(publication, sessionAccount.Cause, cancellationToken);
 			return JobOutcome.Succeeded;
@@ -326,7 +357,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		run.Session = opened.Session;
-		run.Texts = run.Effective.Texts.Select(TextCounter.Normalize).ToList();
+		run.SessionRoute = route ?? run.Account?.DeliveryRoute;
 		return null;
 	}
 
@@ -348,6 +379,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			run.Publication,
 			run.Session,
 			run.Provider,
+			run.SessionRoute,
 			run.Texts,
 			run.Completed,
 			context,
@@ -423,6 +455,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				PostBody = run.Texts[0],
 				ScheduledAtUtc = publication.ScheduledAtUtc,
 				Session = run.Session,
+				DeliveryRoute = targetAccount?.DeliveryRoute,
+				TenantId = publication.TenantId,
+				AggregatorKind = targetAccount?.AggregatorKind,
 				Provider = run.Provider,
 				Capability = targetAccount is null ? null : ProviderCapabilityRegistry.Resolve(targetAccount),
 				Visibility = targetAccount?.DefaultVisibility ?? SocialPostVisibility.Public,
@@ -508,9 +543,13 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var publication = run.Publication;
 		switch (result) {
 			case PublishResult.Published published:
-				return await this._SucceedAsync(publication, published.RecordId, published.RecordUrl, cancellationToken);
+				return await this._SucceedAsync(
+					publication, published.RecordId, published.RecordUrl, published.AggregatorPostId, cancellationToken
+				);
 			case PublishResult.AlreadyExistsTreatedAsPublished alreadyExists:
-				return await this._SucceedAsync(publication, alreadyExists.RecordId, alreadyExists.RecordUrl, cancellationToken);
+				return await this._SucceedAsync(
+					publication, alreadyExists.RecordId, alreadyExists.RecordUrl, null, cancellationToken
+				);
 			case PublishResult.ContentFailure content:
 				return await this._FailRunAsync(
 					run,
@@ -551,10 +590,47 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	/// instead of risking a duplicate. Each lookup carries the EARLIER publication's route
 	/// snapshot, never this one's (spec N9). Returns the job outcome when the run must stop.
 	/// </summary>
+	// The session of the route that made the EARLIER write; if it cannot open nobody can vouch
+	// for that write: retry a transient failure, park anything else for review.
+	private async Task<(SocialSession? Session, JobOutcome? Stop)> _OpenEntrySessionAsync(
+		Publication publication,
+		SocialSession session,
+		DeliveryRoute? sessionRoute,
+		DeliveryRoute? entryRoute,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
+		if (entryRoute is not { } route || route == sessionRoute) {
+			return (session, null);
+		}
+
+		var opened = await this._SocialSessionProvider.OpenSessionForRouteAsync(
+			publication.SocialAccountId, route, cancellationToken
+		);
+		if (opened is SocialSessionResult.Opened ready) {
+			return (ready.Session, null);
+		}
+
+		if (opened is SocialSessionResult.Transient transient) {
+			return (null, await this._RetryUnresolvedAsync(
+				publication, transient.Cause, context, cancellationToken, null
+			));
+		}
+
+		await this._ParkForReviewAsync(
+			publication.GetRequiredId(),
+			publication.TenantId,
+			(opened as SocialSessionResult.AccountFailure)?.Cause ?? "cannot confirm the earlier write",
+			cancellationToken
+		);
+		return (null, JobOutcome.Succeeded);
+	}
+
 	private async Task<JobOutcome?> _ReconcilePredecessorAsync(
 		Publication publication,
 		SocialSession session,
 		SocialProvider provider,
+		DeliveryRoute? sessionRoute,
 		IReadOnlyList<string> effectiveTexts,
 		List<CompletedSegment> completedSegments,
 		JobContext context,
@@ -610,12 +686,19 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			.OrderBy(entry => entry.Attempt.CreatedAt)
 			.ToList();
 		foreach (var entry in suspicious) {
+			var (entrySession, stop) = await this._OpenEntrySessionAsync(
+				publication, session, sessionRoute, entry.DeliveryRoute, context, cancellationToken
+			);
+			if (entrySession is null) {
+				return stop;
+			}
+
 			var reconciled = await this._SocialPublish.ReconcileAsync(
 				new ReconcileRequest {
 					PublicationId = publicationId,
 					IdempotencyKey = entry.Attempt.IdempotencyKey,
 					SegmentPosition = next,
-					Session = session,
+					Session = entrySession,
 					Provider = provider,
 					DeliveryRoute = entry.DeliveryRoute,
 					AggregatorKind = entry.AggregatorKind,
@@ -876,6 +959,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		Publication publication,
 		string recordId,
 		string recordUrl,
+		string? aggregatorPostId,
 		CancellationToken cancellationToken
 	) {
 		await this._Transitions.MarkPublishedAsync(
@@ -883,7 +967,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				publication.GetRequiredId(),
 				publication.TenantId,
 				recordId,
-				recordUrl
+				recordUrl,
+				aggregatorPostId
 			),
 			cancellationToken
 		);

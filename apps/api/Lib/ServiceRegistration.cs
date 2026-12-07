@@ -14,6 +14,7 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.RateLimiting;
+using PublyApp.Api.Modules.Aggregators.Adapters;
 using PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Infrastructure;
@@ -206,7 +207,9 @@ public static class ServiceRegistration {
 				return fake;
 			});
 		}
-		builder.Services.AddScoped<IAggregatorAdapter, ZernioAggregatorAdapter>();
+		// Aggregator adapters are STATELESS singletons: AddSocialAdapter holds the generic
+		// publisher singleton, so a scoped adapter would become a captive dependency.
+		builder.Services.AddSingleton<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
 		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
 		// worker reads/refuses one key without taking the drawer's actor surface.
@@ -321,8 +324,10 @@ public static class ServiceRegistration {
 		builder.Services.AddSocialAdapter<BlueskySocialAdapter>();
 		builder.Services.AddSocialAdapter<DiscordWebhookSocialAdapter>();
 		// Facebook and Instagram have no native integration yet: the adapter table still
-		// covers them, with a refusal instead of an unhandled network lookup.
+		// covers them, with a refusal instead of an unhandled network lookup. An aggregated
+		// write skips the table: SocialPublishService routes it to the aggregator publisher (#2343).
 		builder.Services.AddSocialAdapter<Modules.SocialAccounts.Adapters.UnsupportedPlatformPublisher>();
+		builder.Services.AddSingleton<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
 

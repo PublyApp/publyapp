@@ -9,7 +9,9 @@ namespace PublyApp.Api.Modules.Publishing.Providers;
 /// </summary>
 public abstract record PublishResult {
 	/// <summary>A fresh record was created.</summary>
-	public sealed record Published(string RecordId, string RecordUrl) : PublishResult;
+	/// <param name="AggregatorPostId">The aggregator's own post id (aggregated route only).</param>
+	public sealed record Published(string RecordId, string RecordUrl, string? AggregatorPostId = null)
+		: PublishResult;
 
 	/// <summary>
 	/// The deterministic record key collided with an EXISTING record (a previous
