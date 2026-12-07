@@ -129,9 +129,9 @@ const globalSymbolsFor = (
 ): GlobalSymbols => {
 	const Intl = resolveGlobal(checker, sourceFile, 'Intl');
 	const navigator = resolveGlobal(checker, sourceFile, 'navigator');
-	const globalThis = resolveGlobal(checker, sourceFile, 'globalThis');
+	const globalThisSymbol = resolveGlobal(checker, sourceFile, 'globalThis');
 	const window = resolveGlobal(checker, sourceFile, 'window');
-	return { Intl, navigator, globalThis, window };
+	return { Intl, navigator, globalThis: globalThisSymbol, window };
 };
 
 type StaticGlobalPath = string[];

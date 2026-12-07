@@ -38,10 +38,6 @@ for (const script of Object.values(frontPkg.scripts ?? {})) {
 const dynamicGuards = [...guardPaths].sort();
 
 const config: KnipConfig = {
-	// Vendored upstream plugin code (dmmulroy/anti-slop @ 6d53855) is outside
-	// the house dependency graph — same policy as when it lived under tools/,
-	// which knip never scanned. See packages/lint-ts/src/anti-slop/README.md.
-	ignore: ['packages/lint-ts/src/anti-slop/**'],
 	workspaces: {
 		'.': {
 			// `just` is a system binary (extractions/setup-just in CI, brew/pkg
@@ -55,7 +51,8 @@ const config: KnipConfig = {
 			// dependency tracing, so the real usage is declared here. The
 			// lint-staged plugin still resolves oxfmt/dotnet from
 			// .lintstagedrc.ts, so those stay covered.
-			ignoreDependencies: ['lint-staged'],
+			// Referenced by the oxlint config `extends` in .oxlintrc.json; installed and declared in apps/front.
+			ignoreDependencies: ['lint-staged', '@radandevist/radan-ui'],
 		},
 		'apps/front': {
 			// Required peer of @tanstack/router-ssr-query-core (dependency of @tanstack/react-router-ssr-query), declared because peers are not auto-installed (#2445).

@@ -41,7 +41,7 @@ const TIME_PATTERN = /^(\d{1,2})(?:\s*[:h.]\s*|(?=\d{2}$))(\d{2})\s*(am|pm)?$/i;
  * What the user typed (24 h anywhere, `am`/`pm` accepted too) → `HH:mm`.
  * `undefined` for an incomplete or invalid time, `''` for an empty field.
  */
-export const parseLocalizedTime = (raw: string): string | undefined | '' => {
+export const parseLocalizedTime = (raw: string): string | undefined => {
 	const trimmed = raw.trim();
 	if (trimmed.length === 0) {
 		return '';

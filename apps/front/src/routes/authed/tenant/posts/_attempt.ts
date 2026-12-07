@@ -27,7 +27,7 @@ export const createAttemptRegistry = (timeoutMs = ATTEMPT_TIMEOUT_MS) => {
 
 	const invalidate = () => {
 		generation += 1;
-		for (const cancel of [...cancelers]) {
+		for (const cancel of cancelers) {
 			cancel();
 		}
 	};

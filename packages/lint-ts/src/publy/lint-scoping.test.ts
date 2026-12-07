@@ -6,8 +6,8 @@
  * - Portable rules still cover apps/front source paths.
  * - Dead old-front fixtures no longer trigger their former rule.
  * - Root .oxlintrc.json pins the surviving publy/* rules at error.
- * - Plugin wiring is mutation-guarded: removing the `{ name: "anti-slop" }`
- *   jsPlugins specifier from .oxlintrc.json silences every enabled
+ * - Plugin wiring is mutation-guarded: removing the radan-ui `extends`
+ *   (which loads the shared anti-slop plugin) from .oxlintrc.json silences every enabled
  *   `anti-slop/*` rule, and this suite must go RED when that happens.
  */
 import assert from 'node:assert/strict';
@@ -313,23 +313,17 @@ describe('rule scoping matrix', () => {
 	});
 
 	describe('anti-slop plugin wiring (mutation guard)', () => {
-		it('reports an enabled anti-slop rule while its jsPlugins specifier is wired, and only then', () => {
+		it('reports an enabled anti-slop rule while the shared plugin is wired, and only then', () => {
 			const config = JSON.parse(readFileSync(OXLINTRC_PATH, 'utf8')) as {
-				jsPlugins: unknown[];
+				extends?: string[];
 			};
-			const antiSlopEntryIndex = config.jsPlugins.findIndex(
-				(entry) =>
-					typeof entry === 'object' &&
-					entry !== null &&
-					(entry as { name?: unknown }).name === 'anti-slop',
-			);
 
-			// Fail BEFORE any temp file/dir is created so a missing entry
-			// cannot leave residue behind.
-			assert.notStrictEqual(
-				antiSlopEntryIndex,
-				-1,
-				'.oxlintrc.json must carry the { name: "anti-slop" } jsPlugins entry — without it every enabled anti-slop/* rule silently stops reporting',
+			// Fail BEFORE any temp file/dir is created so a missing extends
+			// cannot leave residue behind. The anti-slop plugin now comes from the
+			// shared radan-ui config pulled in through `extends`.
+			assert.ok(
+				(config.extends ?? []).some((entry) => entry.includes('radan-ui')),
+				'.oxlintrc.json must extend the radan-ui oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
 			);
 
 			const fixtureDir = mkdtempSync(
@@ -342,11 +336,11 @@ describe('rule scoping matrix', () => {
 			);
 
 			// Control = byte-equivalent config; mutant = same config with the
-			// anti-slop jsPlugins entry spliced out. Both copies live at the
+			// radan-ui `extends` removed (so the anti-slop plugin is not loaded). Both copies live at the
 			// workspace root so their relative jsPlugins specifiers resolve
 			// exactly like the real config's do.
 			const mutant = structuredClone(config);
-			mutant.jsPlugins.splice(antiSlopEntryIndex, 1);
+			delete mutant.extends;
 
 			const controlConfigPath = join(
 				WORKSPACE_ROOT,
@@ -367,7 +361,7 @@ describe('rule scoping matrix', () => {
 				const wiredCodes = wiredDiagnostics.map((diag) => diag.code ?? '');
 				assert.ok(
 					wiredCodes.includes('anti-slop(no-reflect-get)'),
-					`enabled anti-slop rule must report while its specifier is wired, got ${JSON.stringify(wiredCodes)}`,
+					`enabled anti-slop rule must report while the shared plugin is wired, got ${JSON.stringify(wiredCodes)}`,
 				);
 
 				// Mutant leg: oxlint either rejects the config outright
@@ -390,7 +384,7 @@ describe('rule scoping matrix', () => {
 				if (mutantRejectedConfig) {
 					assert.ok(
 						true,
-						'removing the jsPlugins specifier makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
+						'removing the radan-ui extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
 					);
 				} else {
 					const unwiredAntiSlopCodes = unwiredDiagnostics
@@ -400,7 +394,7 @@ describe('rule scoping matrix', () => {
 					assert.deepStrictEqual(
 						unwiredAntiSlopCodes,
 						[],
-						'removing the anti-slop jsPlugins specifier must silence enabled anti-slop/* rules',
+						'removing the radan-ui extends must silence enabled anti-slop/* rules',
 					);
 				}
 			} finally {

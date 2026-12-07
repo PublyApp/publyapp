@@ -1,13 +1,10 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"plugins": ["unicorn", "typescript", "oxc", "react"],
-	"jsPlugins": [
-		"./packages/lint-ts/src/index.ts",
-		{
-			"name": "anti-slop",
-			"specifier": "./packages/lint-ts/src/anti-slop/index.ts"
-		}
+	"extends": [
+		"./apps/front/node_modules/@radandevist/radan-ui/lint/oxlint.json"
 	],
+	"plugins": ["unicorn", "typescript", "oxc", "react"],
+	"jsPlugins": ["./packages/lint-ts/src/index.ts"],
 	"options": {
 		"typeAware": true
 	},
@@ -37,8 +34,7 @@
 		".opencode/**",
 		".pi/**",
 		".roo/**",
-		".windsurf/**",
-		"packages/lint-ts/src/anti-slop/**"
+		".windsurf/**"
 	],
 	"rules": {
 		"curly": "error",
@@ -89,7 +85,41 @@
 		"anti-slop/no-unsafe-dictionary-type": "off",
 		"anti-slop/no-widen-then-assert": "error",
 		"anti-slop/require-safety-comment-for-type-assertion": "off",
-		"complexity": ["error", { "max": 125 }]
+		"complexity": ["error", { "max": 125 }],
+		"house/arrow-function-components": "off",
+		"house/no-array-reduce": "off",
+		"house/no-console-in-source": "off",
+		"house/no-iife": "off",
+		"house/no-never-any-casts": "off",
+		"house/prefer-early-return": "off",
+		"vitest/require-mock-type-parameters": "off",
+		"typescript/no-floating-promises": "off",
+		"typescript/no-base-to-string": "off",
+		"vitest/expect-expect": "off",
+		"vitest/no-conditional-expect": "off",
+		"vitest/valid-expect": "off",
+		"typescript/restrict-template-expressions": "off",
+		"typescript/require-array-sort-compare": "off",
+		"typescript/await-thenable": "off",
+		"vitest/require-to-throw-message": "off",
+		"vitest/no-standalone-expect": "off",
+		"vitest/valid-title": "off",
+		"vitest/no-conditional-tests": "off",
+		"typescript/no-implied-eval": "off",
+		"eslint/no-unsafe-optional-chaining": "off",
+		"eslint/no-unused-vars": "off",
+		"react/set-state-in-effect": "off",
+		"react/exhaustive-effect-dependencies": "off",
+		"react/todo": "off",
+		"react/globals": "off",
+		"react/purity": "off",
+		"react/incompatible-library": "off",
+		"react/rule-suppression": "off",
+		"react/memo-dependencies": "off",
+		"react/immutability": "off",
+		"react/no-deriving-state-in-effects": "off",
+		"react/refs": "off",
+		"react-hooks/exhaustive-deps": "off"
 	},
 	"overrides": [
 		{
