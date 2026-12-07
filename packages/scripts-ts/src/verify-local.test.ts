@@ -311,7 +311,10 @@ test('sized line budget exceeded -> FULL(all)', () => {
 		sizedLines: DIFF_LIMITS.maxSizedLines + 1,
 	});
 	assert.equal(plan.mode, 'full');
-	assert.match(plan.reason ?? '', /non-test added lines > 600/);
+	assert.match(
+		plan.reason ?? '',
+		new RegExp(`non-test added lines > ${DIFF_LIMITS.maxSizedLines}`),
+	);
 });
 
 test('shared component with 41 direct test importers -> full front vitest', () => {

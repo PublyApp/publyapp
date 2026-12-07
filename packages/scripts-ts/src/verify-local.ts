@@ -20,11 +20,15 @@ import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 export const DEFAULT_BASE = 'origin/develop';
-export const DIFF_LIMITS = { maxFiles: 50, maxSizedLines: 600 } as const;
-export type Scope = 'all' | 'front' | 'api' | 'tooling';
 
 /** The committed zone rules and thresholds the ratchet CLI itself reads. */
 const QUALITY_CONFIG = loadConfig(repoRoot(), 'quality.config.json');
+
+export const DIFF_LIMITS = {
+	maxFiles: 50,
+	maxSizedLines: QUALITY_CONFIG.prSizeMaxLines,
+} as const;
+export type Scope = 'all' | 'front' | 'api' | 'tooling';
 
 const TRIGGER_ROWS = [
 	String.raw`deps;;^(pnpm-lock\.yaml|package-lock\.json|packages\.lock\.json|pnpm-workspace\.yaml|\.npmrc|turbo\.json)$|(^|\/)package\.json$;;pnpm-lock.yaml;;all`,
