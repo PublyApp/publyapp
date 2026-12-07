@@ -23,6 +23,14 @@ public abstract record PublishResult {
 	public sealed record AccountFailure(string Cause) : PublishResult;
 
 	/// <summary>
+	/// The ORGANISATION's connection is refused or blocked (key, plan).
+	/// <paramref name="ProtectedKey"/> is the key version the refused call used, so a
+	/// rotation that landed in flight is not flagged.
+	/// </summary>
+	public sealed record ConnectionFailure(string Cause, bool InvalidateKey = false, string? ProtectedKey = null)
+		: PublishResult;
+
+	/// <summary>
 	/// The content itself was refused (e.g. too long): retrying cannot help.
 	/// <paramref name="StatusExists"/> marks a failure found AFTER a status was confirmed live
 	/// (a deduped resend that does not match): the journal must keep that status in mind.

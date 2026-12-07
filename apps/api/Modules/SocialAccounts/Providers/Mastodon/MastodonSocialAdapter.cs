@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 
 using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -144,19 +145,13 @@ public sealed partial class MastodonSocialAdapter
 
 		// The window protects a resend with the SAME key only. A re-issued publication has a
 		// fresh key, so a status the failed one wrote but never recorded would be posted twice.
-		if (request.ResendUnderNewKey) {
-			return new ReconcileResult.NeedsReview(
-				"Mastodon cannot confirm whether an earlier attempt of this thread already posted a segment; check your profile"
-			);
-		}
-
-		var age = DateTime.UtcNow - request.FirstAttemptAtUtc;
-		ReconcileResult result = age <= MastodonSocialAdapter.IdempotencyWindow
-			? new ReconcileResult.SafeToResend()
-			: new ReconcileResult.NeedsReview(
-				"Mastodon can no longer confirm whether the post went out; check your role"
-			);
-		return result;
+		return IdempotentResendRule.Evaluate(
+			sameKey: !request.ResendUnderNewKey,
+			request.FirstAttemptAtUtc,
+			MastodonSocialAdapter.IdempotencyWindow,
+			newKeyCause: "Mastodon cannot confirm whether an earlier attempt of this thread already posted a segment; check your profile",
+			staleCause: "Mastodon can no longer confirm whether the post went out; check your role"
+		);
 	}
 
 	// Mastodon keeps an Idempotency-Key for about an hour; stay well inside it. The key is
@@ -560,9 +555,7 @@ public sealed partial class MastodonSocialAdapter
 	// Retry-After (seconds or an HTTP date), else Mastodon's X-RateLimit-Reset (an
 	// ISO 8601 instant), capped at one hour; null when neither is usable.
 	private static TimeSpan? _RetryAfter(HttpResponseMessage response) {
-		var header = response.Headers.RetryAfter;
-		var delay = header?.Delta
-			?? (header?.Date is { } date ? date - DateTimeOffset.UtcNow : null);
+		var delay = RetryAfterDelay.FromHeader(response);
 		// X-RateLimit-Reset describes the rate-limit window: it only means something
 		// on a 429, never on a 5xx (#2186 L9).
 		if (delay is null
@@ -577,11 +570,7 @@ public sealed partial class MastodonSocialAdapter
 			delay = reset - DateTimeOffset.UtcNow;
 		}
 
-		if (delay is null || delay.Value <= TimeSpan.Zero) {
-			return null;
-		}
-
-		return delay.Value > TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : delay;
+		return RetryAfterDelay.Cap(delay);
 	}
 
 	private static string _Clean(string text) {

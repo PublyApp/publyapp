@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 
 using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -229,23 +230,21 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 		return SocialAccounts.Lib.LastErrorSanitiser.Sanitize(text) ?? text;
 	}
 
-	// Retry-After (seconds), else the body's retry_after (fractional seconds), capped at an hour.
+	// Retry-After (seconds or an HTTP date), else the body's retry_after (fractional
+	// seconds); one cap for both, never a second constant of its own.
 	private static TimeSpan? _RetryAfter(HttpResponseMessage response, JsonElement? payload) {
-		var delay = response.Headers.RetryAfter?.Delta;
+		var delay = RetryAfterDelay.FromHeader(response);
 		if (delay is null
 			&& payload is { ValueKind: JsonValueKind.Object } body
 			&& body.TryGetProperty("retry_after", out var seconds)
 			&& seconds.ValueKind == JsonValueKind.Number
 			&& seconds.TryGetDouble(out var value)
 			&& double.IsFinite(value)) {
-			delay = TimeSpan.FromSeconds(Math.Min(value, TimeSpan.FromHours(1).TotalSeconds));
+			// Cap before converting: an absurd finite value would overflow TimeSpan.
+			delay = TimeSpan.FromSeconds(Math.Min(value, RetryAfterDelay.MaxSeconds));
 		}
 
-		if (delay is null || delay.Value <= TimeSpan.Zero) {
-			return null;
-		}
-
-		return delay.Value > TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : delay;
+		return RetryAfterDelay.Cap(delay);
 	}
 
 	private static async Task<JsonElement> _ReadJsonAsync(

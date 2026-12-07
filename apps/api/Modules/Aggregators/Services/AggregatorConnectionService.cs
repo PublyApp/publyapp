@@ -51,10 +51,11 @@ public abstract record ListAggregatorAccountsResult {
 }
 
 /// <summary>
-/// Save / test / remove an organisation's aggregator key. The key is checked with the
-/// aggregator BEFORE it is stored, encrypted at write, and decrypted only inside
-/// <see cref="TestAsync"/> for the duration of one call. Registered manually (not a
-/// <c>[Service]</c>): it is a flow that talks to adapters.
+/// Save / test / remove the tenant's aggregator key and list its accounts. The key is
+/// checked with the aggregator BEFORE it is stored, encrypted at write, and decrypted
+/// only for ONE call (<see cref="TestAsync"/>, <see cref="ListAccountsAsync"/>).
+/// The publish path reads and flags keys through <c>IAggregatorKeyStore</c>, never here.
+/// Registered manually (not a <c>[Service]</c>): a flow that talks to adapters.
 /// </summary>
 public sealed class AggregatorConnectionService {
 	private const int _HintLength = 4;
@@ -141,10 +142,10 @@ public sealed class AggregatorConnectionService {
 			return new TestAggregatorKeyResult.NotFound();
 		}
 
-		var key = this._Protector.Unprotect(connection.ProtectedApiKey, AggregatorConnectionService.PurposeFor(kind));
-		var check = key.Outcome == UnprotectOutcome.Ok && key.Plaintext is not null
-			? await this._Adapters[kind].CheckKeyAsync(key.Plaintext, cancellationToken)
-			: new KeyCheck.Rejected("The stored key can no longer be read. Paste the key again.");
+		var plaintext = AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind);
+		var check = plaintext is not null
+			? await this._Adapters[kind].CheckKeyAsync(plaintext, cancellationToken)
+			: new KeyCheck.Rejected(AggregatorKeyCipher.UnreadableCause);
 		if (check is KeyCheck.Unreachable unreachable) {
 			return new TestAggregatorKeyResult.Unreachable(unreachable.Cause);
 		}
@@ -172,16 +173,14 @@ public sealed class AggregatorConnectionService {
 			return new ListAggregatorAccountsResult.NotFound();
 		}
 
-		var key = this._Protector.Unprotect(
-			connection.ProtectedApiKey, AggregatorConnectionService.PurposeFor(kind)
-		);
-		if (key.Outcome != UnprotectOutcome.Ok || key.Plaintext is null) {
+		var plaintext = AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind);
+		if (plaintext is null) {
 			return new ListAggregatorAccountsResult.Rejected(
-				"The stored key can no longer be read. Paste the key again."
+				AggregatorKeyCipher.UnreadableCause
 			);
 		}
 
-		var listed = await this._Adapters[kind].ListAccountsAsync(key.Plaintext, cancellationToken);
+		var listed = await this._Adapters[kind].ListAccountsAsync(plaintext, cancellationToken);
 		switch (listed) {
 			case ListedAccounts.Rejected rejected:
 				return new ListAggregatorAccountsResult.Rejected(rejected.Cause);
@@ -241,7 +240,10 @@ public sealed class AggregatorConnectionService {
 		return true;
 	}
 
-	private Task<AggregatorConnection?> _FindAsync(AggregatorKind kind, CancellationToken cancellationToken) {
+	private Task<AggregatorConnection?> _FindAsync(
+		AggregatorKind kind,
+		CancellationToken cancellationToken
+	) {
 		return this._Db.AggregatorConnection.FirstOrDefaultAsync(
 			c => c.Kind == kind && !c.IsDeleted,
 			cancellationToken

@@ -8,6 +8,8 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.Aggregators.Entities;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
@@ -95,6 +97,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.IdempotencyKey =
 			PublicationIdempotencyKey.For(publication.GetRequiredId());
 		await db.SaveChangesAsync();
+		// The worker's context is scoped to the job's tenant; the route-snapshot lookup
+		// now refuses to run unscoped (RequireTenantScope), so the spec mirrors it.
+		db.ScopeToTenant(tenantId);
 
 		return new SeededPublication(
 			tenantId,
@@ -102,6 +107,28 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			publication.GetRequiredId(),
 			publication.IdempotencyKey
 		);
+	}
+
+	// Turns the seeded Bluesky account into an imported Facebook page on the aggregator
+	// route, with the organisation connection a real publish would read.
+	private static async Task<AggregatorConnection> _AggregateAsync(
+		AppDbContext db,
+		SeededPublication seeded
+	) {
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Provider = SocialProvider.Facebook;
+		account.DeliveryRoute = DeliveryRoute.Aggregator;
+		account.AggregatorKind = AggregatorKind.Zernio;
+		account.AggregatorAccountId = "z-job-page";
+		var connection = new AggregatorConnection {
+			TenantId = seeded.TenantId,
+			Kind = AggregatorKind.Zernio,
+			ProtectedApiKey = "enc-aggregator-key",
+			KeyHint = "abcd",
+		};
+		db.AggregatorConnection.Add(connection);
+		await db.SaveChangesAsync();
+		return connection;
 	}
 
 	private static JobContext _NewContext(
@@ -131,7 +158,8 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		ISocialPublishService publishProvider,
 		ISocialSessionProvider sessionProvider,
 		IFileStorage? storage = null,
-		IProviderAvailability? availability = null
+		IProviderAvailability? availability = null,
+		IAggregatorKeyStore? keyStore = null
 	) {
 		return new PublishPublicationJobHandler(
 			db,
@@ -140,7 +168,8 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			sessionProvider,
 			new PublicationStatusTransitionService(db),
 			new PublishAttemptJournal(db),
-			availability ?? new AllEnabled()
+			availability ?? new AllEnabled(),
+			keyStore ?? new RecordingAggregatorKeyStore(db)
 		);
 	}
 
@@ -668,6 +697,125 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
 		account.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
 		account.LastError.Should().Contain("reconnect the account");
+	}
+
+	[Fact]
+	public async Task ItShouldNotFlagAnAggregatedAccountWhenATransientChainExhaustsItsAttempts() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Provider = SocialProvider.Facebook;
+		account.DeliveryRoute = DeliveryRoute.Aggregator;
+		account.AggregatorKind = AggregatorKind.Zernio;
+		account.AggregatorAccountId = "z-job-page";
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		publication.DeliveryRoute = DeliveryRoute.Aggregator;
+		publication.AggregatorKind = AggregatorKind.Zernio;
+		publication.AggregatorConnectionId = Guid.NewGuid();
+		await db.SaveChangesAsync();
+		var publishProvider = new FakePublishProvider(
+			new PublishResult.TransientFailure("the aggregator returned 429")
+		);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
+		var payload = new PublishPublicationPayload {
+			PublicationId = seeded.PublicationId,
+			IdempotencyKey = seeded.IdempotencyKey,
+		};
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(payload, attempts: 2), CancellationToken.None
+		);
+		await handler.OnTerminalFailureAsync(
+			PublishPublicationJobHandlerSpec._NewContext(payload, lastError: "429"), CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.PermanentFailure>();
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		var reloaded = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		reloaded.Status.Should().Be(SocialAccountStatus.Active, "the page and its key are fine");
+	}
+
+	[Fact]
+	public async Task ItShouldWriteTheRouteSnapshotForAnAggregatedAccountBeforeTheWrite() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var connection = await PublishPublicationJobHandlerSpec._AggregateAsync(db, seeded);
+		var provider = new FakePublishProvider(
+			PublishPublicationJobHandlerSpec._Published(), beforeWrite: true
+		);
+
+		var outcome = await PublishPublicationJobHandlerSpec._NewHandler(db, provider, FakeSessions.Opened())
+			.HandleAsync(
+				PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded)),
+				CancellationToken.None
+			);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(db, seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Published);
+		publication.DeliveryRoute.Should().Be(DeliveryRoute.Aggregator);
+		publication.AggregatorKind.Should().Be(AggregatorKind.Zernio);
+		publication.AggregatorConnectionId.Should().Be(connection.GetRequiredId());
+		// The snapshot rode the pre-write journal commit: a crash after the POST still
+		// leaves the route on the row, which is what reconcile follows.
+		(await db.PublishAttempt.CountAsync(attempt => attempt.PublicationId == seeded.PublicationId))
+			.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldWriteANativeRouteSnapshotWithoutAggregatorColumns() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var provider = new FakePublishProvider(
+			PublishPublicationJobHandlerSpec._Published(), beforeWrite: true
+		);
+
+		var outcome = await PublishPublicationJobHandlerSpec._NewHandler(db, provider, FakeSessions.Opened())
+			.HandleAsync(
+				PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded)),
+				CancellationToken.None
+			);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(db, seeded.PublicationId);
+		publication.DeliveryRoute.Should().Be(DeliveryRoute.Native);
+		publication.AggregatorKind.Should().BeNull();
+		publication.AggregatorConnectionId.Should().BeNull("no connection sent this write");
+	}
+
+	[Fact]
+	public async Task ItShouldPauseForAConnectionFailureWithoutFlippingTheSocialAccount() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var connection = await PublishPublicationJobHandlerSpec._AggregateAsync(db, seeded);
+		var keyStore = new RecordingAggregatorKeyStore(db);
+		var publishProvider = new FakePublishProvider(
+			new PublishResult.ConnectionFailure("the aggregator key was rejected", InvalidateKey: true, ProtectedKey: "v1-protected"),
+			beforeWrite: true
+		);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(
+			db, publishProvider, FakeSessions.Opened(), keyStore: keyStore
+		);
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded)),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.Reconnect);
+		publication.LastError.Should().Contain("rejected");
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Status.Should().Be(SocialAccountStatus.Active, "the page and its page token are fine");
+		var flag = keyStore.Flags.Should().ContainSingle().Subject;
+		flag.Kind.Should().Be(AggregatorKind.Zernio);
+		flag.ConnectionId.Should().Be(connection.GetRequiredId());
+		flag.ProtectedKey.Should().Be("v1-protected", "only the key version the call used is flagged");
+		flag.Cause.Should().Contain("rejected");
 	}
 
 	[Fact]
@@ -2112,6 +2260,44 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 	}
 
 	[Fact]
+	public async Task ItShouldReconcileAPredecessorsWriteWithThatPublicationsRouteSnapshot() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var (failed, fresh) = await PublishPublicationJobHandlerSpec._SeedReissueAsync(
+			db, (0, SubmissionState.Unknown)
+		);
+		// The failed publication wrote through connection A, under its own key; the
+		// re-issue is now on B. Reconcile must ask A's connection, never B (spec N9).
+		var earlier = await db.Publication.SingleAsync(p => p.Id == failed.PublicationId);
+		earlier.DeliveryRoute = DeliveryRoute.Aggregator;
+		earlier.AggregatorKind = AggregatorKind.Zernio;
+		earlier.AggregatorConnectionId = Guid.NewGuid();
+		earlier.AggregatorPostId = "z-post-old";
+		var current = await db.Publication.SingleAsync(p => p.Id == fresh.PublicationId);
+		current.DeliveryRoute = DeliveryRoute.Aggregator;
+		current.AggregatorKind = AggregatorKind.Zernio;
+		current.AggregatorConnectionId = Guid.NewGuid();
+		await db.SaveChangesAsync();
+		var provider = new JournalingProvider(
+			async (self, request, token) => {
+				await self.BeginWriteAsync(request, 0, token);
+				return new PublishResult.Published("at://new", "https://new");
+			},
+			new ReconcileResult.SafeToResend()
+		);
+
+		await PublishPublicationJobHandlerSpec._RunAsync(db, provider, fresh);
+
+		var lookup = provider.Reconciles.Should().ContainSingle().Subject;
+		lookup.DeliveryRoute.Should().Be(DeliveryRoute.Aggregator);
+		lookup.AggregatorKind.Should().Be(AggregatorKind.Zernio);
+		lookup.AggregatorConnectionId.Should().Be(earlier.AggregatorConnectionId);
+		lookup.AggregatorPostId.Should().Be("z-post-old");
+		(lookup.AggregatorConnectionId != current.AggregatorConnectionId).Should().BeTrue(
+			"the earlier publication's connection is reconciled, never this one's"
+		);
+	}
+
+	[Fact]
 	public async Task ItShouldParkAReissuedPublicationForReviewWhenTheFailedWriteCannotBeConfirmed() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (_, fresh) = await PublishPublicationJobHandlerSpec._SeedReissueAsync(db, (0, SubmissionState.Unknown));
@@ -2257,17 +2443,19 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	private sealed class FakePublishProvider : ISocialPublishService {
 		private readonly PublishResult? _Result;
+		private readonly bool _BeforeWrite;
 		private readonly List<string> _Records = [];
 
-		public FakePublishProvider(PublishResult? result) {
+		public FakePublishProvider(PublishResult? result, bool beforeWrite = false) {
 			this._Result = result;
+			this._BeforeWrite = beforeWrite;
 		}
 
 		public List<PublishRequest> Requests { get; } = [];
 
 		public IReadOnlyList<string> RemoteRecords { get { return this._Records; } }
 
-		public Task<PublishResult> PublishAsync(
+		public async Task<PublishResult> PublishAsync(
 			PublishRequest request,
 			CancellationToken cancellationToken
 		) {
@@ -2279,11 +2467,47 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 				);
 			}
 
+			// A real provider journals the write first; tests opt in when they assert the
+			// route snapshot that rides that commit.
+			if (this._BeforeWrite && request.OnBeforeWrite is not null) {
+				await request.OnBeforeWrite(0, cancellationToken);
+			}
+
 			if (this._Result is PublishResult.Published or PublishResult.AlreadyExistsTreatedAsPublished) {
 				this._Records.Add(request.IdempotencyKey);
 			}
 
-			return Task.FromResult(this._Result);
+			return this._Result;
+		}
+	}
+
+	private sealed class RecordingAggregatorKeyStore(AppDbContext db) : IAggregatorKeyStore {
+		public List<(AggregatorKind Kind, Guid? ConnectionId, string? ProtectedKey, string Cause)> Flags { get; } = [];
+
+		public Task<AggregatorKeyResult> GetAsync(
+			AggregatorKind kind,
+			Guid? connectionId,
+			CancellationToken cancellationToken
+		) {
+			throw new InvalidOperationException("no key read expected in the publish job spec");
+		}
+
+		public Task<Guid?> CurrentConnectionIdAsync(AggregatorKind kind, CancellationToken cancellationToken) {
+			return db.AggregatorConnection
+				.Where(c => c.Kind == kind && !c.IsDeleted)
+				.Select(c => c.Id)
+				.FirstOrDefaultAsync(cancellationToken);
+		}
+
+		public Task FlagInvalidAsync(
+			AggregatorKind kind,
+			Guid? connectionId,
+			string? protectedKey,
+			string cause,
+			CancellationToken cancellationToken
+		) {
+			this.Flags.Add((kind, connectionId, protectedKey, cause));
+			return Task.CompletedTask;
 		}
 	}
 }
