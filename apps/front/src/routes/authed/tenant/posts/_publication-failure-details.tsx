@@ -7,6 +7,7 @@ import { StatusPill } from '~/components/ui/product-page';
 import { isVisuallyBlank } from '~/lib/is-visually-blank';
 import {
 	accountProfileUrl,
+	type PublicationFailureAction,
 	publicationFailurePresentation,
 	retryAvailability,
 } from '~/lib/publishing/publication-failure';
@@ -15,6 +16,104 @@ import {
 	useRetryPublicationMutation,
 	type TenantPublicationRow,
 } from '~/lib/query/tenant-publications';
+
+type ReviewAction = 'mark' | 'retry';
+
+// Strategy as a table: the confirm copy of each needs-review action.
+const REVIEW_DIALOG_COPY = {
+	retry: {
+		title: 'posts:publication-review-retry-title',
+		description: 'posts:publication-review-retry-description',
+		confirm: 'posts:publication-review-retry-confirm',
+	},
+	mark: {
+		title: 'posts:publication-review-mark-title',
+		description: 'posts:publication-review-mark-description',
+		confirm: 'posts:publication-action-mark-published',
+	},
+} as const;
+
+const ReviewConfirmDialog = ({
+	pendingReview,
+	onConfirm,
+	onClose,
+}: {
+	pendingReview: ReviewAction | null;
+	onConfirm: () => void;
+	onClose: () => void;
+}) => {
+	const { t } = useTranslation(['posts', 'common']);
+	const copy = REVIEW_DIALOG_COPY[pendingReview ?? 'mark'];
+
+	return (
+		<ConfirmDialog
+			isOpen={pendingReview !== null}
+			tone="primary"
+			title={t(copy.title)}
+			description={t(copy.description)}
+			confirmLabel={t(copy.confirm)}
+			onConfirm={onConfirm}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
+					onClose();
+				}
+			}}
+		/>
+	);
+};
+
+const PrimaryActionLink = ({
+	primaryAction,
+	postId,
+	profileUrl,
+}: {
+	primaryAction: PublicationFailureAction;
+	postId: string | null | undefined;
+	profileUrl: string | null;
+}) => {
+	const { t } = useTranslation('posts');
+
+	if (primaryAction === 'reconnect') {
+		return (
+			<Link
+				to="/tenant/settings/integrations"
+				className="publy-record-link"
+				data-testid="tenant-posts-publication-primary-action"
+			>
+				{t('posts:publication-action-reconnect')}
+			</Link>
+		);
+	}
+
+	if (primaryAction === 'edit' && postId) {
+		return (
+			<Link
+				to="/tenant/posts/$postId/edit"
+				params={{ postId }}
+				className="publy-record-link"
+				data-testid="tenant-posts-publication-primary-action"
+			>
+				{t('posts:publication-action-edit')}
+			</Link>
+		);
+	}
+
+	if (primaryAction === 'review' && profileUrl !== null) {
+		return (
+			<a
+				href={profileUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="publy-record-link"
+				data-testid="tenant-posts-publication-role-link"
+			>
+				{t('posts:publication-review-open-profile')}
+			</a>
+		);
+	}
+
+	return null;
+};
 
 /** Category pill, plain-words cause (never blank, #2013), attempt count and
  * the row's one primary action for a Failed/Paused publication (#647). */
@@ -31,9 +130,7 @@ export const PublicationFailureDetails = ({
 	const retry = useRetryPublicationMutation();
 	const markPublished = useMarkPublicationPublishedMutation();
 	// Needs-review actions can post twice, so each asks first (#2176).
-	const [pendingReview, setPendingReview] = useState<'mark' | 'retry' | null>(
-		null,
-	);
+	const [pendingReview, setPendingReview] = useState<ReviewAction | null>(null);
 	const presentation = publicationFailurePresentation(
 		publication.status,
 		publication.failureCategory,
@@ -84,40 +181,16 @@ export const PublicationFailureDetails = ({
 				{t('posts:publication-attempts', { count: publication.attempts })}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
-				{presentation.primaryAction === 'reconnect' ? (
-					<Link
-						to="/tenant/settings/integrations"
-						className="publy-record-link"
-						data-testid="tenant-posts-publication-primary-action"
-					>
-						{t('posts:publication-action-reconnect')}
-					</Link>
-				) : null}
-				{presentation.primaryAction === 'edit' && publication.postId ? (
-					<Link
-						to="/tenant/posts/$postId/edit"
-						params={{ postId: publication.postId }}
-						className="publy-record-link"
-						data-testid="tenant-posts-publication-primary-action"
-					>
-						{t('posts:publication-action-edit')}
-					</Link>
-				) : null}
-				{isReview && profileUrl !== null ? (
-					<a
-						href={profileUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="publy-record-link"
-						data-testid="tenant-posts-publication-role-link"
-					>
-						{t('posts:publication-review-open-profile')}
-					</a>
-				) : null}
+				<PrimaryActionLink
+					primaryAction={presentation.primaryAction}
+					postId={publication.postId}
+					profileUrl={profileUrl}
+				/>
 				{isReview ? (
 					<Button
 						size="sm"
 						disabled={!canPublish || markPublished.isPending || retry.isPending}
+						loading={markPublished.isPending}
 						data-testid="tenant-posts-publication-primary-action"
 						onClick={() => setPendingReview('mark')}
 					>
@@ -132,6 +205,7 @@ export const PublicationFailureDetails = ({
 					disabled={
 						!availability.enabled || retry.isPending || markPublished.isPending
 					}
+					loading={retry.isPending}
 					title={retryTitle}
 					onClick={() => {
 						if (isReview) {
@@ -144,24 +218,8 @@ export const PublicationFailureDetails = ({
 					{t('posts:publish-retry')}
 				</Button>
 			</div>
-			<ConfirmDialog
-				isOpen={pendingReview !== null}
-				tone="primary"
-				title={
-					pendingReview === 'retry'
-						? t('posts:publication-review-retry-title')
-						: t('posts:publication-review-mark-title')
-				}
-				description={
-					pendingReview === 'retry'
-						? t('posts:publication-review-retry-description')
-						: t('posts:publication-review-mark-description')
-				}
-				confirmLabel={
-					pendingReview === 'retry'
-						? t('posts:publication-review-retry-confirm')
-						: t('posts:publication-action-mark-published')
-				}
+			<ReviewConfirmDialog
+				pendingReview={pendingReview}
 				onConfirm={() => {
 					const variables = { tenantId, publicationId: publication.id };
 					if (pendingReview === 'retry') {
@@ -171,11 +229,7 @@ export const PublicationFailureDetails = ({
 					}
 					setPendingReview(null);
 				}}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) {
-						setPendingReview(null);
-					}
-				}}
+				onClose={() => setPendingReview(null)}
 			/>
 		</div>
 	);

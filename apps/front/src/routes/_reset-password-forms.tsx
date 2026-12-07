@@ -7,7 +7,11 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import {
+	type FieldErrors,
+	useForm,
+	type UseFormRegister,
+} from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { AuthAlert } from '~/components/auth/auth-alert';
 import { AuthFormHeader } from '~/components/auth/auth-form-header';
@@ -159,6 +163,93 @@ export const ResetPasswordRequestForm = () => {
 	);
 };
 
+type SetNewPasswordFailureHandlers = {
+	fallbackMessage: string;
+	onInvalidToken: () => void;
+	setFieldError: (
+		field: keyof SetNewPasswordFormValues,
+		message: string,
+	) => void;
+	setErrorMessage: (message: string) => void;
+};
+
+const SET_NEW_PASSWORD_FIELDS: Array<keyof SetNewPasswordFormValues> = [
+	'newPassword',
+	'confirmPassword',
+];
+
+const handleSetNewPasswordFailure = (
+	error: unknown,
+	handlers: SetNewPasswordFailureHandlers,
+) => {
+	const failure = toApiFailure(error);
+	if (isProblemStatus(failure, 400)) {
+		handlers.onInvalidToken();
+		return;
+	}
+
+	let mappedToField = false;
+	if (failure.kind === 'validation') {
+		for (const field of SET_NEW_PASSWORD_FIELDS) {
+			const message = failure.fieldErrors[field]?.[0];
+			if (message) {
+				handlers.setFieldError(field, message);
+				mappedToField = true;
+			}
+		}
+	}
+	if (!mappedToField) {
+		handlers.setErrorMessage(
+			getFailureMessage(failure, { fallback: handlers.fallbackMessage }),
+		);
+	}
+};
+
+const FieldError = ({ message }: { message?: string }) =>
+	message ? <p className="text-xs text-destructive">{message}</p> : null;
+
+const NewPasswordFields = ({
+	register,
+	errors,
+}: {
+	register: UseFormRegister<SetNewPasswordFormValues>;
+	errors: FieldErrors<SetNewPasswordFormValues>;
+}) => {
+	const { t } = useTranslation('auth');
+	return (
+		<>
+			<div>
+				<PasswordField
+					id="reset-password-new-password"
+					label={t('new-password')}
+					register={register('newPassword')}
+					required
+					invalid={Boolean(errors.newPassword?.message)}
+					autoComplete="new-password"
+				/>
+				<p className="mt-1.5 text-xs text-muted-foreground">
+					{t('password-min-length-hint-n', {
+						characters: PASSWORD_MIN_LENGTH,
+					})}
+				</p>
+				<FieldError message={errors.newPassword?.message} />
+			</div>
+
+			<div>
+				<PasswordField
+					id="reset-password-confirm-password"
+					label={t('confirm-password')}
+					register={register('confirmPassword')}
+					required
+					invalid={Boolean(errors.confirmPassword?.message)}
+					autoComplete="new-password"
+				/>
+				<FieldError message={errors.confirmPassword?.message} />
+			</div>
+		</>
+	);
+};
+
 export const SetNewPasswordForm = ({
 	id,
 	token,
@@ -207,40 +298,12 @@ export const SetNewPasswordForm = ({
 			});
 			setSuccess(true);
 		} catch (error) {
-			const failure = toApiFailure(error);
-			if (isProblemStatus(failure, 400)) {
-				onInvalidToken();
-				return;
-			}
-
-			if (failure.kind === 'validation') {
-				const formFields: Array<keyof SetNewPasswordFormValues> = [
-					'newPassword',
-					'confirmPassword',
-				];
-				let mappedToField = false;
-				for (const field of formFields) {
-					const message = failure.fieldErrors[field]?.[0];
-					if (message) {
-						setError(field, { message });
-						mappedToField = true;
-					}
-				}
-				if (!mappedToField) {
-					setErrorMessage(
-						getFailureMessage(failure, {
-							fallback: t('common:an-error-occurred'),
-						}),
-					);
-				}
-				return;
-			}
-
-			setErrorMessage(
-				getFailureMessage(failure, {
-					fallback: t('common:an-error-occurred'),
-				}),
-			);
+			handleSetNewPasswordFailure(error, {
+				fallbackMessage: t('common:an-error-occurred'),
+				onInvalidToken,
+				setFieldError: (field, message) => setError(field, { message }),
+				setErrorMessage,
+			});
 		}
 	};
 
@@ -285,47 +348,13 @@ export const SetNewPasswordForm = ({
 						</AuthAlert>
 					) : null}
 
-					<div>
-						<PasswordField
-							id="reset-password-new-password"
-							label={t('new-password')}
-							register={register('newPassword')}
-							required
-							invalid={Boolean(errors.newPassword?.message)}
-							autoComplete="new-password"
-						/>
-						<p className="mt-1.5 text-xs text-muted-foreground">
-							{t('password-min-length-hint-n', {
-								characters: PASSWORD_MIN_LENGTH,
-							})}
-						</p>
-						{errors.newPassword?.message ? (
-							<p className="text-xs text-destructive">
-								{errors.newPassword.message}
-							</p>
-						) : null}
-					</div>
-
-					<div>
-						<PasswordField
-							id="reset-password-confirm-password"
-							label={t('confirm-password')}
-							register={register('confirmPassword')}
-							required
-							invalid={Boolean(errors.confirmPassword?.message)}
-							autoComplete="new-password"
-						/>
-						{errors.confirmPassword?.message ? (
-							<p className="text-xs text-destructive">
-								{errors.confirmPassword.message}
-							</p>
-						) : null}
-					</div>
+					<NewPasswordFields register={register} errors={errors} />
 
 					<Button
 						type="submit"
 						variant="default"
 						disabled={isDisabled}
+						loading={isSubmitting}
 						className="h-12 w-full text-sm lg:h-11"
 					>
 						{t('reset-password')}
