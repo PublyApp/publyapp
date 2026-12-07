@@ -4,6 +4,14 @@ import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 
 import { FRONT_URL } from './helpers/compose-env';
 
+// The `chromium` project supplies a pre-authenticated staff-admin
+// `storageState` (playwright.config.ts), which the `request` fixture inherits
+// too. Every test here reads `/login` as an anonymous visitor — with that
+// session cookie attached, the auth route guard redirects to the workspace and
+// the SSR locale assertions below would inspect the wrong page. Start from a
+// clean context, as seo.spec.ts and auth-screens.spec.ts do.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const cookie = (locale: 'en' | 'fr') => `${LOCALE_COOKIE_KEY}=${locale}`;
 
 declare global {
@@ -57,10 +65,8 @@ test.describe('i18n namespaces', { tag: ['@i18n', '@909'] }, () => {
 	});
 
 	test('hydration preserves the SSR locale and auth copy', async ({ page }) => {
-		// The default chromium project loads the pre-authenticated staff-admin
-		// storageState. Clear it first so /login actually renders the login page
-		// instead of the authed-user guard redirecting to the workspace.
-		await page.context().clearCookies();
+		// The file-level clean storageState leaves this a fresh context; only the
+		// locale cookie is needed for the French SSR render.
 		await page.context().addCookies([
 			{
 				name: LOCALE_COOKIE_KEY,
