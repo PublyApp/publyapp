@@ -14,7 +14,7 @@ export const LoadingSpinner = ({ className }: { className?: string }) => {
 			role="status"
 			aria-label={t('loading')}
 			className={cn(
-				'size-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground',
+				'inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground',
 				className,
 			)}
 		/>

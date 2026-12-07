@@ -107,6 +107,17 @@ describe('QueryDisplay', () => {
 		);
 	});
 
+	test('default loading state is a sized, announced block spinner, not a bare inline span', () => {
+		render(<QueryDisplay query={pendingQuery} />);
+
+		const status = screen.getByRole('status');
+		expect(status.getAttribute('aria-label')).toBe('Loading…');
+		// An inline `<span>` ignores width/height and collapses to a thin bar.
+		expect(status.className).toContain('inline-block');
+		expect(status.className).toContain('size-6');
+		expect(screen.getByTestId('query-display-page-loading')).toBeTruthy();
+	});
+
 	test('routes the default error fallback text through t()', () => {
 		render(<QueryDisplay query={errorQuery} />);
 
