@@ -600,16 +600,6 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	},
 	{
 		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/components/ui/tabs.tsx',
-		sourceIncludes: 'border-transparent!',
-		reason:
-			'TabsTrigger renders a native <button> by default (nativeButton); pins the border transparent against the user-agent button border independent of Tailwind’s utility generation order.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
 		file: 'src/components/ui/tooltip.tsx',
 		sourceIncludes: 'top-1/2!',
 		reason:

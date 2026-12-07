@@ -171,7 +171,7 @@ fails on any such export because it breaks Fast Refresh state preservation. The 
 [#1417](https://github.com/PublyApp/publyapp/issues/1417) (part of #1291):
 
 - **Style variants and cva calls** live in a sibling `*.variants.ts` module (see
-  `components/ui/button.variants.ts`, `badge.variants.ts`, `tabs.variants.ts`); consumers
+  `components/ui/button.variants.ts`, `badge.variants.ts`); consumers
   import variants from there and components from the `.tsx`.
 - **Column builders, label formatters, redirect helpers** are either moved to a sibling
   route-private module (`_*.ts(x)` next to their only consumer) or into `src/lib/*` when they

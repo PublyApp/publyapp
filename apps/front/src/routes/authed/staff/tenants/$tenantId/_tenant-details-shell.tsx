@@ -49,20 +49,18 @@ export const DetailItem = ({
 );
 
 const TENANT_SECTION_TABS = [
-	{ section: 'basics', labelKey: 'basics', to: '/staff/tenants/$tenantId' },
-	{ section: 'roles', labelKey: 'roles', to: '/staff/tenants/$tenantId/roles' },
+	{ section: 'basics', to: '/staff/tenants/$tenantId' },
+	{ section: 'roles', to: '/staff/tenants/$tenantId/roles' },
 	{
 		section: 'invitations',
-		labelKey: 'invitations',
 		to: '/staff/tenants/$tenantId/invitations',
 	},
 	{
 		section: 'activity',
-		labelKey: 'activity',
 		to: '/staff/tenants/$tenantId/activity',
 	},
-	{ section: 'users', labelKey: 'users', to: '/staff/tenants/$tenantId/users' },
-	{ section: 'usage', labelKey: 'usage', to: '/staff/tenants/$tenantId/usage' },
+	{ section: 'users', to: '/staff/tenants/$tenantId/users' },
+	{ section: 'usage', to: '/staff/tenants/$tenantId/usage' },
 ] as const;
 
 export const TenantDetailsLoading = () => {
@@ -272,7 +270,7 @@ export const TenantDetailsPageShell = ({
 					aria-label={t('tenant-sections')}
 					data-testid="tenant-sections-nav"
 				>
-					{TENANT_SECTION_TABS.map(({ section, labelKey, to }) => (
+					{TENANT_SECTION_TABS.map(({ section, to }) => (
 						<Tabs.Tab
 							key={section}
 							value={section}
@@ -287,7 +285,7 @@ export const TenantDetailsPageShell = ({
 								/>
 							}
 						>
-							{t(labelKey)}
+							{t(section)}
 						</Tabs.Tab>
 					))}
 				</Tabs.List>
