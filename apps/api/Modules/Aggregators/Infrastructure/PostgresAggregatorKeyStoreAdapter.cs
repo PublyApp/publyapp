@@ -55,16 +55,6 @@ public sealed class PostgresAggregatorKeyStoreAdapter : IAggregatorKeyStore {
 			: new AggregatorKeyResult.Unusable($"the stored {name} key can no longer be read; paste the key again");
 	}
 
-	public async Task<Guid?> CurrentConnectionIdAsync(
-		AggregatorKind kind,
-		CancellationToken cancellationToken
-	) {
-		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, null, cancellationToken);
-		// Absence stays null: Guid.Empty would read as "a connection sent this write".
-		return connection?.Id;
-	}
-
 	public async Task FlagInvalidAsync(
 		AggregatorKind kind,
 		Guid? connectionId,

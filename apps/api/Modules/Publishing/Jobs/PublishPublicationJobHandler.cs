@@ -75,6 +75,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public DeliveryRoute? SessionRoute { get; set; }
 		public List<string> Texts { get; set; } = [];
 		public int? ResendPosition { get; set; }
+		// The connection the publisher read the key from: the route snapshot names THIS one.
+		public Guid? KeyConnectionId { get; set; }
 		public int PublishedNow { get; set; }
 		public Guid? OpenAttempt { get; set; }
 		// Set when reconcile confirmed a same-key resend: close the old journal row only
@@ -421,6 +423,17 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				run.Completed.RemoveAll(segment => segment.Position == found.Segment.Position);
 				run.Completed.Add(found.Segment);
 				return null;
+			case ReconcileResult.SafeToResend
+				when publication.DeliveryRoute == DeliveryRoute.Aggregator
+					&& run.Account?.DeliveryRoute != DeliveryRoute.Aggregator:
+				// An aggregated write is never re-sent through the account's new native route.
+				await this._ParkForReviewAsync(
+					run.PublicationId,
+					publication.TenantId,
+					"the page left the aggregator after an unconfirmed post; check the page",
+					cancellationToken
+				);
+				return JobOutcome.Succeeded;
 			case ReconcileResult.SafeToResend:
 				// Deferred to the next OnBeforeWrite: only a fresh journal row (committed with
 				// the route snapshot, after the key read succeeded) may close the old one.
@@ -458,6 +471,12 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				DeliveryRoute = targetAccount?.DeliveryRoute,
 				TenantId = publication.TenantId,
 				AggregatorKind = targetAccount?.AggregatorKind,
+				// A resend reads the key of the connection the first write was snapshotted on.
+				AggregatorConnectionId = run.ResendPosition is not null
+					&& publication.DeliveryRoute == DeliveryRoute.Aggregator
+						? publication.AggregatorConnectionId
+						: null,
+				OnAggregatorConnection = id => run.KeyConnectionId = id,
 				Provider = run.Provider,
 				Capability = targetAccount is null ? null : ProviderCapabilityRegistry.Resolve(targetAccount),
 				Visibility = targetAccount?.DefaultVisibility ?? SocialPostVisibility.Public,
@@ -487,9 +506,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var aggregated = account?.DeliveryRoute == DeliveryRoute.Aggregator;
 		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
 		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
-		publication.AggregatorConnectionId = aggregated && account?.AggregatorKind is { } kind
-			? await this._KeyStore.CurrentConnectionIdAsync(kind, token)
-			: null;
+		publication.AggregatorConnectionId = aggregated ? run.KeyConnectionId : null;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
 				publication.TenantId,

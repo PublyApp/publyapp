@@ -29,9 +29,6 @@ public interface IAggregatorKeyStore {
 		CancellationToken cancellationToken
 	);
 
-	/// <summary>The id of the connection a key read for this kind would use, or null when none is saved.</summary>
-	Task<Guid?> CurrentConnectionIdAsync(AggregatorKind kind, CancellationToken cancellationToken);
-
 	/// <summary>
 	/// Flags the connection after the aggregator refused its key. Only the key version
 	/// the caller actually used is flagged: a rotation that landed in flight stays valid.

@@ -42,7 +42,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 			},
 		};
 
-		var result = await this._Publisher().PublishAsync(request, CancellationToken.None);
+		var result = await this._PublisherFor(tenantId).PublishAsync(request, CancellationToken.None);
 
 		var published = result.Should().BeOfType<PublishResult.Published>().Subject;
 		published.RecordUrl.Should().StartWith("https://facebook.example/");
@@ -55,12 +55,31 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldReportTheConnectionTheKeyCameFromBeforeTheWrite() {
+		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
+		var publisher = this._PublisherFor(tenantId);
+		var found = (AggregatorKeyResult.Found)await this._KeyStoreFor(tenantId).GetAsync(
+			AggregatorKind.Zernio, null, CancellationToken.None
+		);
+		Guid? reported = null;
+		var request = AggregatorSocialPublisherSpec._Request(tenantId, "hello", "idem-conn") with {
+			OnAggregatorConnection = id => reported = id,
+			AggregatorConnectionId = found.ConnectionId,
+		};
+
+		var result = await publisher.PublishAsync(request, CancellationToken.None);
+
+		result.Should().BeOfType<PublishResult.Published>();
+		reported.Should().Be(found.ConnectionId);
+	}
+
+	[Fact]
 	public async Task ItShouldReturnTheOriginalPostForARepeatedIdempotencyKey() {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
 		var request = AggregatorSocialPublisherSpec._Request(tenantId, "same", "idem-replay");
 
-		var first = await this._Publisher().PublishAsync(request, CancellationToken.None);
-		var again = await this._Publisher().PublishAsync(request, CancellationToken.None);
+		var first = await this._PublisherFor(tenantId).PublishAsync(request, CancellationToken.None);
+		var again = await this._PublisherFor(tenantId).PublishAsync(request, CancellationToken.None);
 
 		first.Should().BeOfType<PublishResult.Published>();
 		again.Should().BeEquivalentTo(first, options => options.RespectingRuntimeTypes());
@@ -71,8 +90,8 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
 		var request = AggregatorSocialPublisherSpec._Request(tenantId, "same", "idem-id");
 
-		var first = await this._Publisher().PublishAsync(request, CancellationToken.None);
-		var replay = await this._Publisher().PublishAsync(request, CancellationToken.None);
+		var first = await this._PublisherFor(tenantId).PublishAsync(request, CancellationToken.None);
+		var replay = await this._PublisherFor(tenantId).PublishAsync(request, CancellationToken.None);
 
 		var id = first.Should().BeOfType<PublishResult.Published>().Subject.AggregatorPostId;
 		id.Should().StartWith("post-");
@@ -82,11 +101,11 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldNotReportAnEditedPostAsPublishedWhenTheKeyReplaysTheOriginal() {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
-		await this._Publisher().PublishAsync(
+		await this._PublisherFor(tenantId).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(tenantId, "first text", "idem-edit"), CancellationToken.None
 		);
 
-		var result = await this._Publisher().PublishAsync(
+		var result = await this._PublisherFor(tenantId).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(tenantId, "edited text", "idem-edit"), CancellationToken.None
 		);
 
@@ -100,7 +119,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		var fake = this._Fake();
 		fake.Requests.Clear();
 
-		var result = await this._Publisher().PublishAsync(
+		var result = await this._PublisherFor(tenantB).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(tenantB, "from b", "idem-b"), CancellationToken.None
 		);
 
@@ -123,7 +142,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		var posts = fake.Posts.Count;
 		var wrote = false;
 
-		var result = await this._Publisher().PublishAsync(
+		var result = await this._PublisherFor(keyless).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(keyless, "x", "idem-none") with {
 				OnBeforeWrite = (_, _) => {
 					wrote = true;
@@ -148,9 +167,9 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		};
 		var thread = AggregatorSocialPublisherSpec._Request(tenantId, "x", "idem-thread") with { FollowUpSegments = ["more"] };
 
-		(await this._Publisher().PublishAsync(withImage, CancellationToken.None))
+		(await this._PublisherFor(tenantId).PublishAsync(withImage, CancellationToken.None))
 			.Should().BeOfType<PublishResult.ContentFailure>();
-		(await this._Publisher().PublishAsync(thread, CancellationToken.None))
+		(await this._PublisherFor(tenantId).PublishAsync(thread, CancellationToken.None))
 			.Should().BeOfType<PublishResult.ContentFailure>();
 		this._Fake().Posts.Count.Should().Be(posts);
 	}
@@ -159,7 +178,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldRefuseARequestThatIsNotAggregated() {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
 
-		var result = await this._Publisher().PublishAsync(
+		var result = await this._PublisherFor(tenantId).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(tenantId, "x", "idem-native") with { AggregatorKind = null },
 			CancellationToken.None
 		);
@@ -172,7 +191,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		var (tenantId, key) = await this._SeedTenantWithKeyAsync();
 		this._Fake().ValidKeys.Clear();
 
-		var result = await this._Publisher().PublishAsync(
+		var result = await this._PublisherFor(tenantId).PublishAsync(
 			AggregatorSocialPublisherSpec._Request(tenantId, "x", "idem-401"), CancellationToken.None
 		);
 
@@ -200,7 +219,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 		var fake = this._Fake();
 		fake.PostResponder = () => ((HttpStatusCode)status, json);
 		try {
-			var result = await this._Publisher().PublishAsync(
+			var result = await this._PublisherFor(tenantId).PublishAsync(
 				AggregatorSocialPublisherSpec._Request(tenantId, "x", $"idem-{status}"), CancellationToken.None
 			);
 
@@ -214,7 +233,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldResendUnderTheSameKeyInsideTheIdempotencyWindow() {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
 
-		var result = await this._Publisher().ReconcileAsync(
+		var result = await this._PublisherFor(tenantId).ReconcileAsync(
 			AggregatorSocialPublisherSpec._Reconcile(tenantId, DateTime.UtcNow.AddMinutes(-30)),
 			CancellationToken.None
 		);
@@ -232,7 +251,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 			tenantId, DateTime.UtcNow.AddHours(-ageHours)
 		) with { ResendUnderNewKey = newKey };
 
-		var result = await this._Publisher().ReconcileAsync(request, CancellationToken.None);
+		var result = await this._PublisherFor(tenantId).ReconcileAsync(request, CancellationToken.None);
 
 		result.Should().BeOfType<ReconcileResult.NeedsReview>();
 	}
@@ -244,7 +263,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 			AggregatorPostId = "post-1",
 		};
 
-		var result = await this._Publisher().ReconcileAsync(request, CancellationToken.None);
+		var result = await this._PublisherFor(tenantId).ReconcileAsync(request, CancellationToken.None);
 
 		result.Should().BeOfType<ReconcileResult.NeedsReview>();
 	}
@@ -253,7 +272,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldNotResendAfterTheConnectionsKeyIsGone() {
 		var keyless = await this._SeedTenantAsync();
 
-		var result = await this._Publisher().ReconcileAsync(
+		var result = await this._PublisherFor(keyless).ReconcileAsync(
 			AggregatorSocialPublisherSpec._Reconcile(keyless, DateTime.UtcNow), CancellationToken.None
 		);
 
@@ -261,12 +280,18 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 			.Which.Cause.Should().Contain("no Zernio key");
 	}
 
-	private AggregatorSocialPublisher _Publisher() {
-		var services = this._Fixture.Factory.Services;
+	// The job's scope in miniature: one tenant-scoped scope, whose key store the publisher uses.
+	private AggregatorSocialPublisher _PublisherFor(Guid tenantId) {
 		return new AggregatorSocialPublisher(
-			services.GetRequiredService<IServiceScopeFactory>(),
-			services.GetServices<IAggregatorAdapter>()
+			this._KeyStoreFor(tenantId),
+			this._Fixture.Factory.Services.GetServices<IAggregatorAdapter>()
 		);
+	}
+
+	private IAggregatorKeyStore _KeyStoreFor(Guid tenantId) {
+		var scope = this._Fixture.Factory.Services.CreateScope();
+		scope.ServiceProvider.GetRequiredService<AppDbContext>().ScopeToTenant(tenantId);
+		return scope.ServiceProvider.GetRequiredService<IAggregatorKeyStore>();
 	}
 
 	private static PublishRequest _Request(Guid tenantId, string body, string idempotencyKey) {

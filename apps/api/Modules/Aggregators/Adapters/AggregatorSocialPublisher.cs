@@ -1,4 +1,3 @@
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Services;
@@ -11,14 +10,14 @@ namespace PublyApp.Api.Modules.Aggregators.Adapters;
 /// <see cref="PublishResult"/> kinds the job handles. The key never enters a session or a log.
 /// </summary>
 public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
-	private readonly IServiceScopeFactory _ScopeFactory;
+	private readonly IAggregatorKeyStore _KeyStore;
 	private readonly IReadOnlyDictionary<AggregatorKind, IAggregatorAdapter> _Adapters;
 
 	public AggregatorSocialPublisher(
-		IServiceScopeFactory scopeFactory,
+		IAggregatorKeyStore keyStore,
 		IEnumerable<IAggregatorAdapter> adapters
 	) {
-		this._ScopeFactory = scopeFactory;
+		this._KeyStore = keyStore;
 		this._Adapters = adapters.ToDictionary(adapter => adapter.Kind);
 	}
 
@@ -34,14 +33,13 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 		// _Refuse proved both are set and known.
 		var kind = request.AggregatorKind.GetValueOrDefault();
 		var adapter = this._Adapters[kind];
-		var key = await this._ReadKeyAsync(
-			request.TenantId.GetValueOrDefault(), kind, null, cancellationToken
-		);
+		var key = await this._KeyStore.GetAsync(kind, request.AggregatorConnectionId, cancellationToken);
 		if (key is not AggregatorKeyResult.Found found) {
 			// The organisation's connection is the problem, never the platform account.
 			return new PublishResult.ConnectionFailure(((AggregatorKeyResult.Unusable)key).Cause);
 		}
 
+		request.OnAggregatorConnection?.Invoke(found.ConnectionId);
 		if (request.OnBeforeWrite is not null) {
 			await request.OnBeforeWrite(0, cancellationToken);
 		}
@@ -73,14 +71,12 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 			|| request.AggregatorPostId is not null
 			|| !this._Adapters.TryGetValue(kind, out var adapter)
 			|| adapter.Traits.IdempotencyWindow is not { } window
-			|| request.TenantId is not { } tenantId) {
+			|| request.TenantId is null) {
 			return new ReconcileResult.NeedsReview(cause);
 		}
 
 		// A removed or rotated connection means nobody can vouch for the earlier write (#2343).
-		var key = await this._ReadKeyAsync(
-			tenantId, kind, request.AggregatorConnectionId, cancellationToken
-		);
+		var key = await this._KeyStore.GetAsync(kind, request.AggregatorConnectionId, cancellationToken);
 		if (key is not AggregatorKeyResult.Found) {
 			return new ReconcileResult.NeedsReview(((AggregatorKeyResult.Unusable)key).Cause);
 		}
@@ -112,19 +108,6 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 		}
 
 		return null;
-	}
-
-	private async Task<AggregatorKeyResult> _ReadKeyAsync(
-		Guid tenantId,
-		AggregatorKind kind,
-		Guid? connectionId,
-		CancellationToken cancellationToken
-	) {
-		await using var scope = this._ScopeFactory.CreateAsyncScope();
-		scope.ServiceProvider.GetRequiredService<AppDbContext>().ScopeToTenant(tenantId);
-		return await scope.ServiceProvider
-			.GetRequiredService<IAggregatorKeyStore>()
-			.GetAsync(kind, connectionId, cancellationToken);
 	}
 
 	private static PublishResult _Map(AggregatorPostResult result, string protectedKey) {

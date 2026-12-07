@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using FluentAssertions;
 
 using PublyApp.Api.Modules.Aggregators.Ports;
@@ -103,6 +105,22 @@ public sealed class ZernioAggregatorAdapterSpec {
 		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
 
 		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.Category.Should().Be(expected);
+	}
+
+	// Zernio may fold line endings or trailing spaces: the same text is still the same post.
+	[Theory]
+	[InlineData("line one\nline two", "line one\r\nline two")]
+	[InlineData("line one\nline two", "line one\nline two  \n")]
+	[InlineData("  padded", "padded")]
+	public void ItShouldTreatTextThatDiffersOnlyByLineEndingsOrTrailingSpacesAsAReplayOfTheSamePost(
+		string stored, string sent
+	) {
+		var body = "{\"post\":{\"_id\":\"p1\",\"content\":" + JsonSerializer.Serialize(stored)
+			+ ",\"platforms\":[{\"status\":\"published\",\"platformPostId\":\"fb1\"}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(200, body, null, sent);
+
+		result.Should().BeOfType<AggregatorPostResult.Published>();
 	}
 
 	[Theory]

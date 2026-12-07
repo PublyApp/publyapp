@@ -74,39 +74,6 @@ public sealed class PostgresAggregatorKeyStoreAdapterSpec : IClassFixture<ApiFix
 		connection.LastError.Should().BeNull();
 	}
 
-	[Fact]
-	public async Task ItShouldReturnTheSavedConnectionIdAsTheCurrentOne() {
-		var tenantId = await this._SeedTenantAsync();
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-		db.ScopeToTenant(tenantId);
-		var connection = await this._SeedConnectionAsync(db, tenantId, $"sk_{Guid.NewGuid():N}");
-		var store = scope.ServiceProvider.GetRequiredService<IAggregatorKeyStore>();
-
-		var current = await store.CurrentConnectionIdAsync(AggregatorKind.Zernio, CancellationToken.None);
-
-		current.Should().Be(connection.GetRequiredId());
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoCurrentConnectionWhenNoneIsSavedOrOnlyADeletedOneExists() {
-		var tenantId = await this._SeedTenantAsync();
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-		db.ScopeToTenant(tenantId);
-		var store = scope.ServiceProvider.GetRequiredService<IAggregatorKeyStore>();
-
-		var none = await store.CurrentConnectionIdAsync(AggregatorKind.Zernio, CancellationToken.None);
-
-		var connection = await this._SeedConnectionAsync(db, tenantId, $"sk_{Guid.NewGuid():N}");
-		connection.IsDeleted = true;
-		await db.SaveChangesAsync();
-		var afterDelete = await store.CurrentConnectionIdAsync(AggregatorKind.Zernio, CancellationToken.None);
-
-		none.Should().BeNull();
-		afterDelete.Should().BeNull();
-	}
-
 	private string _Protect(string key) {
 		return this._Fixture.Factory.Services
 			.GetRequiredService<ICredentialProtector>()

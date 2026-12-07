@@ -207,8 +207,7 @@ public static class ServiceRegistration {
 				return fake;
 			});
 		}
-		// Aggregator adapters are STATELESS singletons: AddSocialAdapter holds the generic
-		// publisher singleton, so a scoped adapter would become a captive dependency.
+		// Aggregator adapters are STATELESS singletons (the scoped publisher above takes them).
 		builder.Services.AddSingleton<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
 		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
@@ -327,7 +326,8 @@ public static class ServiceRegistration {
 		// covers them, with a refusal instead of an unhandled network lookup. An aggregated
 		// write skips the table: SocialPublishService routes it to the aggregator publisher (#2343).
 		builder.Services.AddSocialAdapter<Modules.SocialAccounts.Adapters.UnsupportedPlatformPublisher>();
-		builder.Services.AddSingleton<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
+		// Scoped: it reads the key through the tenant-scoped IAggregatorKeyStore of the job's scope.
+		builder.Services.AddScoped<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
 

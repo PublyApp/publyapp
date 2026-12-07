@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 
@@ -132,10 +133,11 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		var root = ZernioAggregatorAdapter._Parse(body);
 		if (status is 200 or 201 or 207) {
 			// A 200 replays the ORIGINAL post: an edited text is not this publication's success.
-			var result = ZernioAggregatorAdapter._ReadPost(root, retryAfter);
+			var post = ZernioAggregatorAdapter._Post(root);
+			var result = ZernioAggregatorAdapter._ReadPost(post, retryAfter);
 			return status == 200 && result is AggregatorPostResult.Published
-				&& ZernioAggregatorAdapter._ReplayedContent(root) is { } replayed
-				&& replayed != sentContent
+				&& ZernioAggregatorAdapter._String(post, "content") is { } replayed
+				&& TextCounter.Normalize(replayed).Trim() != TextCounter.Normalize(sentContent ?? string.Empty).Trim()
 				? new AggregatorPostResult.Failed(
 					AggregatorErrorCategory.ReplayDiffers,
 					$"{ZernioAggregatorAdapter._Name} already holds an earlier version of this post; check the page"
@@ -163,8 +165,12 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		};
 	}
 
-	private static AggregatorPostResult _ReadPost(JsonElement root, TimeSpan? retryAfter) {
-		var post = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("post", out var inner) ? inner : root;
+	// The one place that unwraps the answer envelope: the post sits under "post" or is the root.
+	private static JsonElement _Post(JsonElement root) {
+		return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("post", out var inner) ? inner : root;
+	}
+
+	private static AggregatorPostResult _ReadPost(JsonElement post, TimeSpan? retryAfter) {
 		var platform = post.ValueKind == JsonValueKind.Object
 			&& post.TryGetProperty("platforms", out var platforms)
 			&& platforms.ValueKind == JsonValueKind.Array
@@ -214,11 +220,6 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		return new AggregatorPostResult.Failed(
 			AggregatorErrorCategory.WriteMayHaveLanded, $"{ZernioAggregatorAdapter._Name} {cause}"
 		);
-	}
-
-	private static string? _ReplayedContent(JsonElement root) {
-		var post = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("post", out var inner) ? inner : root;
-		return ZernioAggregatorAdapter._String(post, "content");
 	}
 
 	private static JsonElement _Parse(string body) {

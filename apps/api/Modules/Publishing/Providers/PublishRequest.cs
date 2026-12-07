@@ -30,6 +30,14 @@ public sealed record PublishRequest {
 	public DeliveryRoute? DeliveryRoute { get; init; }
 	public Guid? TenantId { get; init; }
 	public Modules.Aggregators.Ports.AggregatorKind? AggregatorKind { get; init; }
+
+	// The connection whose key a resend must use (the one the first write was snapshotted
+	// on); null = the organisation's current connection.
+	public Guid? AggregatorConnectionId { get; init; }
+
+	// Told which connection the key was actually read from, before the first write: the job
+	// snapshots THAT id, never a second read of the current one.
+	public Action<Guid>? OnAggregatorConnection { get; init; }
 	// Which delivery handles this request (#2174); Bluesky unless set.
 	public SocialProvider Provider { get; init; } = SocialProvider.Bluesky;
 	// The target account's effective limits (instance overrides applied), for a
