@@ -190,8 +190,8 @@ test('central workflow structure rejects concurrency and API timeout mutations',
 			'API timeout moved off runs-on',
 			(value) =>
 				value.replace(
-					'    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4]\n    permissions:',
-					'    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4]\n    timeout-minutes: 30\n    permissions:',
+					'    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n    permissions:',
+					'    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n    timeout-minutes: 30\n    permissions:',
 				),
 			/timeout-minutes|api/i,
 		],
@@ -273,7 +273,7 @@ const e2eConditionDeletionCases = [
 	['e2e-test', 'cache-playwright'],
 ] as const;
 
-test('central workflow exposes exactly the stable 29 display labels', async () => {
+test('central workflow exposes exactly the stable 33 display labels', async () => {
 	const workflow = parse(await readFile(workflowPath, 'utf8'));
 	const labels = Object.values(
 		workflow.jobs as Record<

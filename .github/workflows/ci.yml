@@ -1024,7 +1024,7 @@ jobs:
           if-no-files-found: error
 
   api:
-    name: API test suite (${{ matrix.shard }}/4)
+    name: API test suite (${{ matrix.shard }}/8)
     needs: classify
     if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
     runs-on: ubuntu-latest
@@ -1032,7 +1032,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     permissions:
       contents: read
     steps:
@@ -1063,7 +1063,7 @@ jobs:
         id: suite
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
         continue-on-error: true
-        run: just test-api-shard ${{ matrix.shard }} 4
+        run: just test-api-shard ${{ matrix.shard }} 8
       - name: Upload API test results
         id: test-results
         if: always() && (steps.suite.outcome == 'failure' || steps.suite.outcome == 'cancelled')

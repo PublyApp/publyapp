@@ -68,6 +68,10 @@ export const EXPECTED_UPSTREAM_JOB_KEYS = [
 	'api/2',
 	'api/3',
 	'api/4',
+	'api/5',
+	'api/6',
+	'api/7',
+	'api/8',
 	'api-contract',
 	'front-vitest/1',
 	'front-vitest/2',
@@ -600,8 +604,14 @@ const baseJobLaneContracts = {
 	],
 };
 
-const matrixJobLaneContracts = Object.fromEntries(
-	[1, 2, 3, 4].flatMap((shard) => [
+const API_SHARD_COUNT = 8;
+const FRONT_VITEST_SHARD_COUNT = 4;
+const shardNumbers = (count: number): number[] =>
+	Array.from({ length: count }, (_, index) => index + 1);
+
+/** One matrix lane's contract per shard: lane `<id>` needs exactly these steps. */
+const matrixJobLaneContracts = Object.fromEntries([
+	...shardNumbers(API_SHARD_COUNT).flatMap((shard) => [
 		[
 			`api/${shard}`,
 			[
@@ -621,6 +631,8 @@ const matrixJobLaneContracts = Object.fromEntries(
 				),
 			],
 		],
+	]),
+	...shardNumbers(FRONT_VITEST_SHARD_COUNT).flatMap((shard) => [
 		[
 			`front-vitest/${shard}`,
 			[
@@ -642,12 +654,12 @@ const matrixJobLaneContracts = Object.fromEntries(
 			],
 		],
 	]),
-) satisfies JobLaneContracts;
+]) satisfies JobLaneContracts;
 
 /**
  * The full e2e lane shards six ways (#2494: a planned partition over a single
  * e2e stack image), and the smoke lane is a single job. The shard contracts
- * are matrix-shaped like the four-shard lanes above, so the artifact key set
+ * are matrix-shaped like the API and front-vitest lanes above, so the artifact key set
  * is derived the same way rather than hand-listed.
  */
 const e2eMatrixJobLaneContracts = Object.fromEntries(
@@ -863,7 +875,8 @@ export const expectedUpstreamJobKeys = (
 // 14 central jobs with a fixed contract (the API contract job and the twelve
 // others) + four api shards + four front-vitest shards + six full-e2e shards
 // (the smoke lane is one of the fourteen).
-const expectedJobLaneContractCount = 14 + 4 + 4 + 6;
+const expectedJobLaneContractCount =
+	14 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }
