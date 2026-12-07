@@ -801,14 +801,14 @@ describe('staff tenant role details route', () => {
 		expect(tabs.textContent).toContain('Overview');
 		expect(tabs.textContent).toContain('Permissions2');
 		expect(tabs.textContent).toContain('Members7');
-		expect(tabs.querySelector('[aria-current="page"]')?.textContent).toContain(
+		expect(tabs.querySelector('[aria-selected="true"]')?.textContent).toContain(
 			'Overview',
 		);
 		expect(
-			screen.getByRole('link', { name: 'Permissions2' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Permissions2' }).getAttribute('href'),
 		).toBe(PERMISSIONS_PATHNAME);
 		expect(
-			screen.getByRole('link', { name: 'Members7' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Members7' }).getAttribute('href'),
 		).toBe(MEMBERS_PATHNAME);
 		// The section body itself is a child route now, rendered through the
 		// layout's `<Outlet />`.
@@ -921,7 +921,7 @@ describe('staff tenant role details route', () => {
 		expect(
 			screen
 				.getByTestId('staff-tenant-role-tabs')
-				.querySelector('[aria-current="page"]')?.textContent,
+				.querySelector('[aria-selected="true"]')?.textContent,
 		).toContain('Permissions2');
 		expect(sectionContext?.permissionKeysRevision).toBe(7);
 		// Overview's members preview is fetched only on Overview.
@@ -937,7 +937,7 @@ describe('staff tenant role details route', () => {
 		expect(
 			screen
 				.getByTestId('staff-tenant-role-tabs')
-				.querySelector('[aria-current="page"]')?.textContent,
+				.querySelector('[aria-selected="true"]')?.textContent,
 		).toContain('Members7');
 		expect(sectionContext?.role.userAccountCount).toBe(7);
 	});

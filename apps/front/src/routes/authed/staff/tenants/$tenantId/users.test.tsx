@@ -389,7 +389,7 @@ describe('staff tenant users route', () => {
 			screen.getByRole('link', { name: /Alex Johnson/ }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users/user-1');
 		expect(
-			screen.getByText('Users', { selector: 'span[aria-current="page"]' }),
+			screen.getByRole('tab', { name: 'Users', selected: true }),
 		).toBeTruthy();
 		const title = screen.getByRole('heading', { name: /Members/ });
 		expect(title).toBeTruthy();
@@ -400,7 +400,7 @@ describe('staff tenant users route', () => {
 		expect(screen.getByText('Owner')).toBeTruthy();
 		expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
 		expect(
-			screen.getByRole('link', { name: 'Roles' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Roles' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/roles');
 		expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
 		expect(mocks.useStaffTenantUsersQuery).toHaveBeenCalledWith(

@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -5,15 +6,16 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 
+import { keepRoleEditFlag } from '../_role-details-search';
 import { RoleEditDetailsDrawer } from '../_role-edit-details-drawer';
 import { RoleIdentityHeader } from '../_role-identity-header';
-import { RoleSectionNavLink } from '../_role-section-nav-link';
 import { RoleTenantBand } from '../_role-tenant-band';
 import {
 	StaffTenantRoleDetailsContext,
 	type StaffTenantRoleDetailsContextValue,
 } from './_details-context';
 import type { RoleSection } from './_sections';
+import { ROLE_SECTION_ROUTES } from './_sections';
 
 type RoleDetailsViewProps = {
 	tenantId: string;
@@ -61,6 +63,23 @@ export const RoleDetailsView = ({
 	onBlockerReset,
 }: RoleDetailsViewProps) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	const roleSectionTabs: {
+		section: RoleSection;
+		label: string;
+		count?: number;
+	}[] = [
+		{ section: 'overview', label: t('common:overview') },
+		{
+			section: 'permissions',
+			label: t('common:permissions'),
+			count: permissionKeys.length,
+		},
+		{
+			section: 'members',
+			label: t('common:members'),
+			count: role.userAccountCount,
+		},
+	];
 
 	return (
 		<div
@@ -84,35 +103,34 @@ export const RoleDetailsView = ({
 				onEdit={() => onEditDrawerOpenChange(true)}
 			/>
 
-			<nav
-				aria-label={t('role-sections')}
-				className="flex flex-wrap gap-1 border-b border-border"
-				data-testid="staff-tenant-role-tabs"
-			>
-				<RoleSectionNavLink
-					activeSection={activeSection}
-					label={t('common:overview')}
-					section="overview"
-					tenantId={tenantId}
-					roleId={roleId}
-				/>
-				<RoleSectionNavLink
-					activeSection={activeSection}
-					count={permissionKeys.length}
-					label={t('common:permissions')}
-					section="permissions"
-					tenantId={tenantId}
-					roleId={roleId}
-				/>
-				<RoleSectionNavLink
-					activeSection={activeSection}
-					count={role.userAccountCount}
-					label={t('common:members')}
-					section="members"
-					tenantId={tenantId}
-					roleId={roleId}
-				/>
-			</nav>
+			<Tabs value={activeSection}>
+				<Tabs.List
+					aria-label={t('role-sections')}
+					data-testid="staff-tenant-role-tabs"
+				>
+					{roleSectionTabs.map(({ section, label, count }) => (
+						<Tabs.Tab
+							key={section}
+							value={section}
+							render={
+								<Link
+									to={ROLE_SECTION_ROUTES[section]}
+									params={{ tenantId, roleId }}
+									// The Overview link's path is a PREFIX of every other
+									// section's: sections are mutually exclusive.
+									activeOptions={{ exact: true }}
+									// The edit drawer's `?edit=1` flag is view state of the
+									// layout, which survives a section switch: carry it across.
+									search={keepRoleEditFlag}
+								/>
+							}
+						>
+							{label}
+							{count === undefined ? null : <Tabs.Count>{count}</Tabs.Count>}
+						</Tabs.Tab>
+					))}
+				</Tabs.List>
+			</Tabs>
 
 			<ConfirmDialog
 				isOpen={pendingDelete}

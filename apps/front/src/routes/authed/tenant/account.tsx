@@ -1,47 +1,13 @@
-import {
-	createFileRoute,
-	Link,
-	Outlet,
-	useRouterState,
-} from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
-import { getActiveSection } from '~/lib/navigation/active-section';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
 
-const ACCOUNT_TAB_ROUTE_SUFFIXES = ['security', 'notifications'] as const;
-
-// #818 F8: only the built Profile tab renders. Security and Notifications
-// keep their routes registered (deep links work and the active-section
-// derivation below still recognizes them) but ship no trigger until their
-// APIs exist.
-
-const TenantAccountLayout = () => {
-	const { t } = useTranslation('common');
-	const pathname = useRouterState({
-		select: (state) => state.location.pathname,
-	});
-	const activeSection = getActiveSection(
-		pathname,
-		ACCOUNT_TAB_ROUTE_SUFFIXES,
-		'profile',
-	);
-
-	return (
-		<div className="space-y-5" data-testid="tenant-account-page">
-			<Tabs value={activeSection}>
-				<TabsList variant="line">
-					<TabsTrigger value="profile" render={<Link to="/tenant/account" />}>
-						{t('profile')}
-					</TabsTrigger>
-				</TabsList>
-
-				<TabsContent value={activeSection} className="mt-5">
-					<Outlet />
-				</TabsContent>
-			</Tabs>
-		</div>
-	);
-};
+// #818 F8: only the built Profile section renders, so there is no tab bar
+// (a bar of one tab is noise). Security and Notifications keep their routes
+// registered (deep links work) and get a bar back when their APIs exist.
+const TenantAccountLayout = () => (
+	<div className="space-y-5" data-testid="tenant-account-page">
+		<Outlet />
+	</div>
+);
 
 export const Route = createFileRoute('/_authed-layout/tenant/account')({
 	// Always matched alongside a profile/security/notifications child (never

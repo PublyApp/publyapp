@@ -29,7 +29,7 @@ import type {
 
 import { formatMonthYear } from '../_tenant-details-shell';
 import { ROLE_SECTION_ROUTES } from './$roleId/_sections';
-import type { RoleDetailsSearchParams } from './_role-details-search';
+import { keepRoleEditFlag } from './_role-details-search';
 import type { RolePermissionGlance } from './_role-overview-data';
 import { buildRolePermissionGlance } from './_role-overview-data';
 
@@ -114,7 +114,7 @@ const MembersPreviewBody = ({
 };
 
 /** Section link that preserves the rest of the URL search state, mirroring
- * `RoleSectionNavLink`'s navigation contract. Sections are path segments
+ * the section tabs' navigation contract. Sections are path segments
  * since #977; only the edit drawer's flag still travels in the search. */
 const RoleSectionLink = ({
 	tenantId,
@@ -132,11 +132,7 @@ const RoleSectionLink = ({
 	<Link
 		to={ROLE_SECTION_ROUTES[section]}
 		params={{ tenantId, roleId }}
-		search={(previous): RoleDetailsSearchParams => ({
-			// Only the details layout owns `?edit=1`; anything else in the
-			// merged search belongs to sibling routes, not to a section URL.
-			edit: previous.edit === 1 ? 1 : undefined,
-		})}
+		search={keepRoleEditFlag}
 		className={className}
 	>
 		{children}

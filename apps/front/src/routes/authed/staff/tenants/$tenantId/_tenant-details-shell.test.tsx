@@ -103,7 +103,7 @@ describe('TenantDetailsPageShell tabs', () => {
 		cleanup();
 	});
 
-	test('renders the active tab as a static aria-current element and every other tab as a router Link', () => {
+	test('renders every tab as a router link, the active one included', () => {
 		render(
 			<TenantDetailsPageShell
 				tenant={tenant}
@@ -115,11 +115,11 @@ describe('TenantDetailsPageShell tabs', () => {
 			</TenantDetailsPageShell>,
 		);
 
-		const active = screen.getByText('Basics');
-		expect(active.getAttribute('aria-current')).toBe('page');
-		expect(active.tagName).toBe('SPAN');
+		const active = screen.getByRole('tab', { name: 'Basics' });
+		expect(active.getAttribute('aria-selected')).toBe('true');
 
 		const expectedHrefs: [string, string][] = [
+			['Basics', `/staff/tenants/${tenant.id}`],
 			['Roles', `/staff/tenants/${tenant.id}/roles`],
 			['Invitations', `/staff/tenants/${tenant.id}/invitations`],
 			['Users', `/staff/tenants/${tenant.id}/users`],
@@ -127,7 +127,7 @@ describe('TenantDetailsPageShell tabs', () => {
 		];
 
 		for (const [label, href] of expectedHrefs) {
-			const link = screen.getByRole('link', { name: label });
+			const link = screen.getByRole('tab', { name: label });
 			expect(link.getAttribute('href')).toBe(href);
 		}
 	});

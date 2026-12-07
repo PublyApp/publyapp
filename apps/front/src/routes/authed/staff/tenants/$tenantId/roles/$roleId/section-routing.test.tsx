@@ -468,14 +468,18 @@ describe('#977 tenant-role sections are path segments (real router)', () => {
 		const nav = screen.getByTestId('staff-tenant-role-tabs');
 		expect(sectionLink(OVERVIEW_PATH).getAttribute('href')).toBe(OVERVIEW_PATH);
 		expect(sectionLink(MEMBERS_PATH).getAttribute('href')).toBe(MEMBERS_PATH);
-		// The active section is a static `aria-current` element, not a link.
+		// The active section is a link too, marked current.
 		expect(nav.querySelector('[aria-current="page"]')?.textContent).toContain(
 			'Permissions',
 		);
-		expect(nav.querySelector(`a[href="${PERMISSIONS_PATH}"]`)).toBeNull();
+		expect(
+			nav
+				.querySelector(`a[href="${PERMISSIONS_PATH}"]`)
+				?.getAttribute('aria-current'),
+		).toBe('page');
 
 		// Count badges: 1 granted permission key, 7 member accounts.
-		const badges = [...nav.querySelectorAll('.publy-role-count-badge')].map(
+		const badges = [...nav.querySelectorAll('[data-slot="tabs-count"]')].map(
 			(badge) => badge.textContent,
 		);
 		expect(badges).toEqual(['1', '7']);

@@ -189,8 +189,8 @@ describe('staff tenant usage route', () => {
 		expect(shell.textContent).toContain('Computed Aug 26, 2026');
 
 		// The Usage tab is active inside the section nav.
-		const activeTab = screen.getByText('Usage');
-		expect(activeTab.getAttribute('aria-current')).toBe('page');
+		const activeTab = screen.getByRole('tab', { name: 'Usage' });
+		expect(activeTab.getAttribute('aria-selected')).toBe('true');
 	});
 
 	test('shows no-activity copy when the tenant has no recorded activity', () => {

@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import {
 	IconAlertCircle,
 	IconArrowLeft,
@@ -47,49 +48,20 @@ export const DetailItem = ({
 	</div>
 );
 
-type TenantSectionTo =
-	| '/staff/tenants/$tenantId'
-	| '/staff/tenants/$tenantId/users'
-	| '/staff/tenants/$tenantId/roles'
-	| '/staff/tenants/$tenantId/invitations'
-	| '/staff/tenants/$tenantId/usage'
-	| '/staff/tenants/$tenantId/activity';
-
-const SectionNavLink = ({
-	label,
-	to,
-	tenantId,
-	isActive = false,
-}: {
-	label: string;
-	to: TenantSectionTo;
-	tenantId: string;
-	isActive?: boolean;
-}) => {
-	if (isActive) {
-		return (
-			<span
-				aria-current="page"
-				className="inline-flex items-center border-b-2 border-foreground px-3 pb-2.5 text-sm font-medium text-foreground"
-			>
-				{label}
-			</span>
-		);
-	}
-
-	return (
-		<Link
-			to={to}
-			params={{ tenantId }}
-			// Sections are mutually exclusive: a tab is active only on its own
-			// exact route, never because its path prefixes another section (#2271 §2.7).
-			activeOptions={{ exact: true }}
-			className="inline-flex items-center border-b-2 border-transparent px-3 pb-2.5 text-sm font-normal text-muted-foreground transition-colors hover:text-foreground"
-		>
-			{label}
-		</Link>
-	);
-};
+const TENANT_SECTION_TABS = [
+	{ section: 'basics', to: '/staff/tenants/$tenantId' },
+	{ section: 'roles', to: '/staff/tenants/$tenantId/roles' },
+	{
+		section: 'invitations',
+		to: '/staff/tenants/$tenantId/invitations',
+	},
+	{
+		section: 'activity',
+		to: '/staff/tenants/$tenantId/activity',
+	},
+	{ section: 'users', to: '/staff/tenants/$tenantId/users' },
+	{ section: 'usage', to: '/staff/tenants/$tenantId/usage' },
+] as const;
 
 export const TenantDetailsLoading = () => {
 	const { t } = useTranslation('common');
@@ -293,48 +265,31 @@ export const TenantDetailsPageShell = ({
 				</Link>
 			</header>
 
-			<nav
-				aria-label={t('tenant-sections')}
-				data-testid="tenant-sections-nav"
-				className="flex shrink-0 flex-wrap gap-1 border-b border-border"
-			>
-				<SectionNavLink
-					label={t('basics')}
-					to="/staff/tenants/$tenantId"
-					tenantId={tenant.id}
-					isActive={activeSection === 'basics'}
-				/>
-				<SectionNavLink
-					label={t('roles')}
-					to="/staff/tenants/$tenantId/roles"
-					tenantId={tenant.id}
-					isActive={activeSection === 'roles'}
-				/>
-				<SectionNavLink
-					label={t('invitations')}
-					to="/staff/tenants/$tenantId/invitations"
-					tenantId={tenant.id}
-					isActive={activeSection === 'invitations'}
-				/>
-				<SectionNavLink
-					label={t('activity')}
-					to="/staff/tenants/$tenantId/activity"
-					tenantId={tenant.id}
-					isActive={activeSection === 'activity'}
-				/>
-				<SectionNavLink
-					label={t('users')}
-					to="/staff/tenants/$tenantId/users"
-					tenantId={tenant.id}
-					isActive={activeSection === 'users'}
-				/>
-				<SectionNavLink
-					label={t('usage')}
-					to="/staff/tenants/$tenantId/usage"
-					tenantId={tenant.id}
-					isActive={activeSection === 'usage'}
-				/>
-			</nav>
+			<Tabs value={activeSection} className="shrink-0">
+				<Tabs.List
+					aria-label={t('tenant-sections')}
+					data-testid="tenant-sections-nav"
+				>
+					{TENANT_SECTION_TABS.map(({ section, to }) => (
+						<Tabs.Tab
+							key={section}
+							value={section}
+							render={
+								// Sections are mutually exclusive: a tab is active only on its
+								// own exact route, never because its path prefixes another
+								// section (#2271 §2.7).
+								<Link
+									to={to}
+									params={{ tenantId: tenant.id }}
+									activeOptions={{ exact: true }}
+								/>
+							}
+						>
+							{t(section)}
+						</Tabs.Tab>
+					))}
+				</Tabs.List>
+			</Tabs>
 
 			{summary ? (
 				<p className="text-sm text-muted-foreground">{summary}</p>
