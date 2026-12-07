@@ -11,6 +11,7 @@ import {
 	SESSION_TOKEN_COOKIE_KEY,
 	TENANT_ID_HEADER_KEY,
 } from '@org/shared-ts/lib/constants';
+import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 import type { ClientAccessor } from '@org/shared-ts/lib/query/types';
 import {
 	parseSessionCookie,
@@ -73,15 +74,6 @@ const getDefaultCookieValue = (): string | undefined => {
 	}
 
 	return document.cookie;
-};
-
-const normalizeTenantId = (tenantId: string): string => {
-	const normalized = tenantId.trim();
-	if (!normalized) {
-		throw new Error('tenantId is required to create tenant-scoped client');
-	}
-
-	return normalized;
 };
 
 const defaultSessionTokenProvider: SessionTokenProvider = (scope) => {
@@ -332,7 +324,7 @@ class ClientManager implements ClientAccessor<ApiClient> {
 	}
 
 	getOrCreateClient(tenantId: string): ApiClient {
-		const safeTenantId = normalizeTenantId(tenantId);
+		const safeTenantId = requireTenantId(tenantId);
 
 		const cached = this.tenantClientMap.get(safeTenantId);
 		if (cached) {

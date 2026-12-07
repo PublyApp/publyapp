@@ -226,12 +226,17 @@ const stripTenantIdFromVariables = <TVariables extends QueryArgumentRecord>(
 	return stripUndefinedVariables(rest as QueryArgumentRecord);
 };
 
-const requireTenantId = (tenantId: string | undefined): string => {
-	if (!tenantId) {
+/** The one tenant-id guard: a missing or blank id means the caller's tenant
+ * was never resolved, so the request must fail loudly. */
+export const requireTenantId = (
+	tenantId: string | null | undefined,
+): string => {
+	const normalized = tenantId?.trim();
+	if (!normalized) {
 		throw new Error('tenantId is required to create tenant-scoped client');
 	}
 
-	return tenantId;
+	return normalized;
 };
 
 const resolveRequiredTenantId = <TVariables>(

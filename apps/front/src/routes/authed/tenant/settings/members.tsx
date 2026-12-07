@@ -1,52 +1,54 @@
-import { IconMail, IconUsers } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { StateSurface } from '~/components/ui/state-surface';
+import { preloadRouteQueries } from '~/lib/query/route-preload';
+import {
+	TENANT_MEMBERS_PAGE_SIZE,
+	TENANT_MEMBERS_SORT,
+	tenantMembersQueryOptions,
+	tenantPendingInvitationsQueryOptions,
+} from '~/lib/query/tenant-members';
+import {
+	resolveWorkspaceTenantIdFromCache,
+	useResolvedWorkspaceTenantId,
+	tenantsForPickerQueryOptions,
+} from '~/lib/query/tenants-for-picker';
 
-import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
+import { WorkspacePageHeader } from '../_workspace-page-parts';
+import { PendingInvitationsCard, TeamMembersCard } from './_members-cards';
 
-/**
- * Read-only org members: the team roster and pending invitations are honest
- * coming-later states — no members API exists, so there is no mock member
- * table and no disabled invite button that pretends to work.
- */
+/** The page's queries; the loader warms the cards' first page only. */
+const tenantMembersPageQueries = ({
+	tenantId,
+}: {
+	tenantId: string | null;
+}) => ({
+	members: {
+		options: tenantMembersQueryOptions,
+		variables: {
+			tenantId,
+			size: TENANT_MEMBERS_PAGE_SIZE,
+			...TENANT_MEMBERS_SORT,
+		},
+	},
+	invitations: {
+		options: tenantPendingInvitationsQueryOptions,
+		variables: {
+			tenantId,
+			size: TENANT_MEMBERS_PAGE_SIZE,
+			...TENANT_MEMBERS_SORT,
+		},
+	},
+	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+});
+
+/** Read-only org members: the roster and the pending invitations. */
 const TenantSettingsMembersPage = () => {
-	const { t } = useTranslation(['settings', 'common']);
+	const tenantId = useResolvedWorkspaceTenantId();
 
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-members-page">
 			<WorkspacePageHeader titleKey="members" />
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:team-members')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconUsers}
-						title={t('team-members-coming-later-title')}
-						description={t('team-members-coming-later-description')}
-						testId="tenant-settings-team-members-empty"
-					/>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:pending-invitations')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconMail}
-						title={t('pending-invitations-coming-later-title')}
-						description={t('pending-invitations-coming-later-description')}
-						testId="tenant-settings-pending-invitations-empty"
-					/>
-				</CardContent>
-			</Card>
+			<TeamMembersCard tenantId={tenantId} />
+			<PendingInvitationsCard tenantId={tenantId} />
 		</div>
 	);
 };
@@ -59,6 +61,16 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 				{ kind: 'label', labelKey: 'members' },
 			],
 			i18nNamespaces: ['settings'],
+		},
+		loader: ({ context }) => {
+			const tenantId = resolveWorkspaceTenantIdFromCache(context.queryClient);
+			if (tenantId === null) {
+				return;
+			}
+			preloadRouteQueries(
+				context.queryClient,
+				tenantMembersPageQueries({ tenantId }),
+			);
 		},
 		component: TenantSettingsMembersPage,
 	},
