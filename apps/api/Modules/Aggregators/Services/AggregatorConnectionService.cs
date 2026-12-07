@@ -150,12 +150,18 @@ public sealed class AggregatorConnectionService {
 			return new TestAggregatorKeyResult.Unreachable(unreachable.Cause);
 		}
 
-		connection.LastCheckedAt = DateTime.UtcNow;
-		connection.Status = check is KeyCheck.Rejected
-			? AggregatorConnectionStatus.Invalid
-			: AggregatorConnectionStatus.Active;
-		connection.LastError = (check as KeyCheck.Rejected)?.Cause;
-		await this._Db.SaveChangesAsync(cancellationToken);
+		var rejected = check as KeyCheck.Rejected;
+		await AggregatorConnectionStatusWriter.SetStatusAsync(
+			this._Db,
+			kind,
+			connection.Id,
+			connection.ProtectedApiKey,
+			rejected is not null ? AggregatorConnectionStatus.Invalid : AggregatorConnectionStatus.Active,
+			rejected?.Cause,
+			cancellationToken
+		);
+		// The conditional write bypasses the tracker: show the row as it now stands.
+		await this._Db.Entry(connection).ReloadAsync(cancellationToken);
 		return new TestAggregatorKeyResult.Checked(connection);
 	}
 

@@ -63,15 +63,15 @@ public sealed class PostgresAggregatorKeyStoreAdapter : IAggregatorKeyStore {
 		CancellationToken cancellationToken
 	) {
 		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, connectionId, cancellationToken);
-		if (connection is null
-			|| (protectedKey is not null && connection.ProtectedApiKey != protectedKey)) {
-			return;
-		}
-		connection.Status = AggregatorConnectionStatus.Invalid;
-		connection.LastCheckedAt = DateTime.UtcNow;
-		connection.LastError = LastErrorSanitiser.Sanitize(cause) ?? cause;
-		await this._Db.SaveChangesAsync(cancellationToken);
+		await AggregatorConnectionStatusWriter.SetStatusAsync(
+			this._Db,
+			kind,
+			connectionId,
+			protectedKey,
+			AggregatorConnectionStatus.Invalid,
+			LastErrorSanitiser.Sanitize(cause) ?? cause,
+			cancellationToken
+		);
 	}
 
 	private Task<AggregatorConnection?> _FindAsync(

@@ -1,5 +1,6 @@
 using FluentAssertions;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
@@ -70,6 +71,40 @@ public sealed class PostgresAggregatorKeyStoreAdapterSpec : IClassFixture<ApiFix
 		);
 
 		await db.Entry(connection).ReloadAsync();
+		connection.Status.Should().Be(AggregatorConnectionStatus.Active);
+		connection.LastError.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldKeepAKeyActiveWhenAnotherRequestRotatesItJustBeforeTheFlag() {
+		var tenantId = await this._SeedTenantAsync();
+		var key = $"sk_{Guid.NewGuid():N}{Guid.NewGuid():N}";
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(tenantId);
+		var connection = await this._SeedConnectionAsync(db, tenantId, key);
+		var store = scope.ServiceProvider.GetRequiredService<IAggregatorKeyStore>();
+		var used = (AggregatorKeyResult.Found)await store.GetAsync(
+			AggregatorKind.Zernio, connection.GetRequiredId(), CancellationToken.None
+		);
+
+		// Another request rotates the key between the read and the flag.
+		var rotated = this._Protect($"sk_{Guid.NewGuid():N}{Guid.NewGuid():N}");
+		await using (var other = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var otherDb = other.ServiceProvider.GetRequiredService<AppDbContext>();
+			otherDb.ScopeToTenant(tenantId);
+			await otherDb.AggregatorConnection
+				.Where(c => c.Id == connection.Id)
+				.ExecuteUpdateAsync(s => s.SetProperty(c => c.ProtectedApiKey, rotated));
+		}
+
+		await store.FlagInvalidAsync(
+			AggregatorKind.Zernio, used.ConnectionId, used.ProtectedKey, "old key refused",
+			CancellationToken.None
+		);
+
+		await db.Entry(connection).ReloadAsync();
+		connection.ProtectedApiKey.Should().Be(rotated);
 		connection.Status.Should().Be(AggregatorConnectionStatus.Active);
 		connection.LastError.Should().BeNull();
 	}
