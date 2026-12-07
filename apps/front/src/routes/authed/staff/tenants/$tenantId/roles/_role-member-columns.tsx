@@ -1,13 +1,10 @@
 import type { ColumnDef } from '~/components/table/column-type';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
-import { MemberIdentityLink } from '../_member-cells';
+import { MemberIdentityLink, MemberStatusPill } from '../_member-cells';
 import {
 	formatMonthYear,
 	formatTenantUserAccessLabel,
-	formatTenantUserStatusLabel,
 	tenantUserAccessChipClassName,
 } from '../_tenant-details-shell';
 
@@ -90,14 +87,9 @@ export const makeRoleMemberColumns = (
 		header: t('status'),
 		accessorKey: 'status',
 		meta: { width: '130px' },
-		cell: ({ getValue }) => {
-			const status = getValue<string | null>();
-			return (
-				<StatusPill tone={statusPillTone(status)}>
-					{formatTenantUserStatusLabel(status, t)}
-				</StatusPill>
-			);
-		},
+		cell: ({ getValue }) => (
+			<MemberStatusPill status={getValue<string | null>()} t={t} />
+		),
 	},
 	{
 		id: 'joinedAt',
