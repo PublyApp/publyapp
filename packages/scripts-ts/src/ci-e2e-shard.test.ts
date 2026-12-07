@@ -85,6 +85,25 @@ test('partition is deterministic and balances the heaviest files first', () => {
 	assert.ok(first.flat().length === 6);
 });
 
+test('partition keeps the historical exact tie rule and fractional count handling', () => {
+	// The pre-planner loop compared loads exactly, so a 1e-12 difference is not
+	// a tie; it also floored a fractional `Array.from({ length: count })`.
+	assert.deepEqual(
+		partition(
+			[
+				{ file: 'e2e/a.spec.ts', weight: 0 },
+				{ file: 'e2e/b.spec.ts', weight: 1e-12 },
+			],
+			2,
+		),
+		[['e2e/b.spec.ts'], ['e2e/a.spec.ts']],
+	);
+	assert.deepEqual(partition([{ file: 'e2e/a.spec.ts', weight: 3 }], 1.5), [
+		['e2e/a.spec.ts'],
+	]);
+	assert.deepEqual(partition([{ file: 'e2e/a.spec.ts', weight: 3 }], 0), []);
+});
+
 test('buildPlan weights files by recorded seconds, else by test count', () => {
 	const tests = [
 		{

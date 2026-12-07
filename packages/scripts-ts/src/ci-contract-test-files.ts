@@ -8,6 +8,7 @@ export const CI_CONTRACT_TEST_FILES = [
 	'src/ci-lane-result.test.ts',
 	'src/ci-pr-snapshot.test.ts',
 	'src/ci-central-workflow.test.ts',
+	'src/weighted-shard-plan.test.ts',
 ] as const;
 
 export const validateCiContractTestFiles = (rootDir: string): string[] =>

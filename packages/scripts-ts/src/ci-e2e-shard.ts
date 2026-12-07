@@ -15,6 +15,7 @@ import process from 'node:process';
 
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
+import { isSecondsMap, planWeighted } from './weighted-shard-plan.ts';
 
 // Time-balanced Playwright shards planned ONCE per queue entry.
 //
@@ -118,26 +119,21 @@ export const partition = (
 	weights: { file: string; weight: number }[],
 	count: number,
 ): string[][] => {
-	const shards = Array.from({ length: count }, () => ({
-		files: [] as string[],
-		load: 0,
-	}));
-	for (const entry of [...weights].sort(
-		(a, b) => b.weight - a.weight || a.file.localeCompare(b.file),
-	)) {
-		let target = shards[0];
-		if (target === undefined) {
-			return [];
-		}
-		for (const shard of shards) {
-			if (shard.load < target.load) {
-				target = shard;
-			}
-		}
-		target.files.push(entry.file);
-		target.load += entry.weight;
+	// `Array.from({ length: count })` floored a fractional count and yielded no
+	// shard below one; the planner only accepts integers, so keep that answer.
+	const shardCount = Number.isFinite(count) ? Math.floor(count) : 0;
+	if (shardCount < 1) {
+		return [];
 	}
-	return shards.map((shard) => shard.files.sort());
+	return planWeighted(
+		weights.map((entry) => ({
+			key: entry.file,
+			count: 0,
+			recorded: entry.weight,
+		})),
+		shardCount,
+		0,
+	).map((shard) => shard.items);
 };
 export const buildPlan = (
 	tests: TestRef[],
@@ -148,39 +144,24 @@ export const buildPlan = (
 	for (const test of tests) {
 		perFile.set(test.file, (perFile.get(test.file) ?? 0) + 1);
 	}
-	const weights = [...perFile].map(([file, count]) => {
-		const recorded = durations[file];
-		return {
-			file,
-			// A recorded 0 (a report with no durations) is missing data, not a
-			// weight: fall back to the test count like an absent entry.
-			weight: recorded !== undefined && recorded > 0 ? recorded : count * 3,
-		};
-	});
-	const filesByShard = partition(weights, shardCount);
-	const weightOf = new Map(weights.map((entry) => [entry.file, entry.weight]));
-	const countOf = new Map([...perFile].map(([file, count]) => [file, count]));
-	const shards = filesByShard.map((files, index) => {
-		let testsInShard = 0;
-		let weight = 0;
-		for (const file of files) {
-			testsInShard += countOf.get(file) ?? 0;
-			weight += weightOf.get(file) ?? 0;
-		}
-		return { shard: index + 1, files, tests: testsInShard, weight };
-	});
+	const shards = planWeighted(
+		[...perFile].map(([file, count]) => ({
+			key: file,
+			count,
+			recorded: durations[file],
+		})),
+		shardCount,
+		3,
+	).map((shard, index) => ({
+		shard: index + 1,
+		files: shard.items,
+		tests: shard.tests,
+		weight: shard.weight,
+	}));
 	return { shards, expected: tests, durations } satisfies Plan;
 };
 const reportOf = (file: string): JsonNode =>
 	JSON.parse(readFileSync(file, 'utf8')) as JsonNode;
-const isDurations = (value: JsonValue): value is Durations =>
-	typeof value === 'object' &&
-	value !== null &&
-	!Array.isArray(value) &&
-	Object.values(value).every(
-		(entry) =>
-			typeof entry === 'number' && Number.isFinite(entry) && entry >= 0,
-	);
 /**
  * `gh run list --json` has no `runAttempt` field (nor `attempt`); the REST
  * runs endpoint exposes `id` and `run_attempt` on every run, which is what the
@@ -235,7 +216,7 @@ const readDurationsArtifact = (
 		const parsed = JSON.parse(
 			readFileSync(path.join(dir, file), 'utf8'),
 		) as JsonValue;
-		if (!isDurations(parsed)) {
+		if (!isSecondsMap(parsed)) {
 			console.log(
 				`::warning::ignoring the durations artifact of run ${run.id}: it is not a file-to-seconds map; cold-start weights`,
 			);
