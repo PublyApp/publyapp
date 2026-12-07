@@ -65,6 +65,13 @@ const EN_LABELS: TestLabelMap = {
 	'common:full-access': 'Full access',
 	'common:standard-access': 'Standard access',
 	'common:status-active': 'Active',
+	'common:members': 'Members',
+	'common:list-roles': 'Roles',
+	'common:access': 'Access',
+	'common:status': 'Status',
+	'common:invitee': 'Invitee',
+	'common:invited-by': 'Invited by',
+	'common:expires': 'Expires',
 	'common:invitation-status-pending': 'Pending',
 	'team-members-empty-title': 'No team members yet',
 	'pending-invitations-empty-title': 'No pending invitations',
@@ -73,10 +80,7 @@ const EN_LABELS: TestLabelMap = {
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string, options?: Record<string, string>) =>
-			key === 'invited-by-on-expires'
-				? `Invited by ${options?.name} on ${options?.date}`
-				: (EN_LABELS[key] ?? key),
+		t: (key: string) => EN_LABELS[key] ?? key,
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),
 }));
@@ -94,7 +98,7 @@ const memberItem = {
 	lastName: 'Lovelace',
 	status: 'Active',
 	isFullAccess: true,
-	roles: [],
+	roles: ['Editor', 'Reviewer'],
 };
 
 const invitationItem = {
@@ -127,12 +131,49 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
 		expect(screen.getByText('Full access')).toBeTruthy();
+		// The roles the API returns are shown, not just the access flag.
+		expect(screen.getByText('Editor, Reviewer')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
-		// The inviter and the expiry render in the row's secondary line.
-		expect(screen.getByText(/Invited by Staff Admin on/)).toBeTruthy();
+		// The inviter and the expiry have their own columns.
+		expect(screen.getByText('Staff Admin')).toBeTruthy();
 		expect(screen.getByText(/2026/)).toBeTruthy();
 		// The PascalCase wire status is normalized before translation.
 		expect(screen.getByText('Pending')).toBeTruthy();
+	});
+
+	test('renders both lists as data tables with their columns', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		expect(screen.getAllByRole('grid').length).toBe(2);
+		const headers = screen
+			.getAllByRole('columnheader')
+			.map((h) => h.textContent);
+		expect(headers).toEqual([
+			'Members',
+			'Roles',
+			'Access',
+			'Status',
+			'Invitee',
+			'Invited by',
+			'Expires',
+			'Status',
+		]);
+	});
+
+	test('shows a table-shaped skeleton while each list loads', () => {
+		mocks.members = pending;
+		mocks.invitations = pending;
+		render(<TenantSettingsMembersPage />);
+
+		expect(
+			screen.getByTestId('tenant-settings-team-members-skeleton'),
+		).toBeTruthy();
+		expect(
+			screen.getByTestId('tenant-settings-pending-invitations-skeleton'),
+		).toBeTruthy();
+		expect(screen.queryAllByRole('grid').length).toBe(0);
 	});
 
 	test('asks for the next cursor page and keeps the page size', () => {
@@ -141,7 +182,7 @@ describe('TenantSettingsMembersPage', () => {
 		render(<TenantSettingsMembersPage />);
 
 		fireEvent.click(
-			screen.getByTestId('tenant-settings-team-members-next-page'),
+			screen.getByTestId('tenant-settings-team-members-table-next-page'),
 		);
 
 		expect(mocks.memberVariables.at(-1)).toMatchObject({

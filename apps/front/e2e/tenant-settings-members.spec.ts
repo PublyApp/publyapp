@@ -88,9 +88,7 @@ test.describe(
 			const invitationsCard = page.getByTestId(
 				'tenant-settings-pending-invitations',
 			);
-			await expect(
-				invitationsCard.getByText('Invited by Admin Acme'),
-			).toBeVisible();
+			await expect(invitationsCard.getByText('Admin Acme')).toBeVisible();
 			// The expiry and the normalized status render in the card too.
 			await expect(invitationsCard.getByText(/2026/)).toBeVisible();
 			await expect(
