@@ -186,6 +186,8 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['packages/scripts-ts/src/shard-api-tests.test.ts', 'api'],
 		['packages/scripts-ts/src/test-api-shard.ts', 'api'],
 		['packages/scripts-ts/src/api-test-selection.ts', 'api'],
+		['packages/scripts-ts/src/weighted-shard-plan.ts', 'api'],
+		['packages/scripts-ts/src/weighted-shard-plan.test.ts', 'api'],
 		['packages/scripts-ts/src/ci-changed-paths.ts', 'api'],
 		['packages/scripts-ts/src/ci-changed-paths.test.ts', 'api'],
 		['packages/scripts-cs/PublyApp.Codegen/PublyApp.Codegen.csproj', 'api'],
