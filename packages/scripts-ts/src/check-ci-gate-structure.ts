@@ -1083,7 +1083,7 @@ const prepareCheckNameClaims = async ({
 	}
 	authorizedExpressionNames.set(
 		'ci.yml::api',
-		'API test suite (${{ matrix.shard }}/4)',
+		'API test suite (${{ matrix.shard }}/8)',
 	);
 	authorizedExpressionNames.set(
 		'ci.yml::front-vitest',
@@ -1243,10 +1243,14 @@ export const CENTRAL_VISIBLE_CHECKS = [
 	'CI front checks',
 	'Audit development dependencies',
 	'Audit production dependencies',
-	'API test suite (1/4)',
-	'API test suite (2/4)',
-	'API test suite (3/4)',
-	'API test suite (4/4)',
+	'API test suite (1/8)',
+	'API test suite (2/8)',
+	'API test suite (3/8)',
+	'API test suite (4/8)',
+	'API test suite (5/8)',
+	'API test suite (6/8)',
+	'API test suite (7/8)',
+	'API test suite (8/8)',
 	'API contract',
 	'front-ci (1/4)',
 	'front-ci (2/4)',
@@ -1636,7 +1640,7 @@ const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
 
 const checkShardAxes = (jobs: CentralJobs, findings: string[]): void => {
 	const expectedShardsByJob = {
-		api: [1, 2, 3, 4],
+		api: [1, 2, 3, 4, 5, 6, 7, 8],
 		'front-vitest': [1, 2, 3, 4],
 		'e2e-test': [1, 2, 3, 4, 5, 6],
 	} satisfies Record<string, number[]>;

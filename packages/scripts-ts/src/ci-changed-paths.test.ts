@@ -211,7 +211,7 @@ test('lane patterns cover the complete central trigger classes', () => {
 	}
 });
 
-test('the shared planner selects e2e, not api, until the API sharder imports it', () => {
+test('the shared planner selects both e2e and api, since both sharders import it', () => {
 	const result = classifyLanes({
 		eventName: 'pull_request',
 		ref: 'refs/pull/2604/merge',
@@ -220,7 +220,7 @@ test('the shared planner selects e2e, not api, until the API sharder imports it'
 	});
 
 	assert.equal(result.outputs.e2e, 'true');
-	assert.equal(result.outputs.api, 'false');
+	assert.equal(result.outputs.api, 'true');
 });
 
 test('e2e pattern includes flat ci-e2e runtime files without nearby false positives', () => {
@@ -740,7 +740,7 @@ test('API selection: the workflow keeps the unparameterized full-suite command',
 	);
 	assert.match(
 		workflow,
-		/run: just test-api-shard \$\{\{ matrix\.shard \}\} 4\s*$/m,
+		/run: just test-api-shard \$\{\{ matrix\.shard \}\} 8\s*$/m,
 	);
 });
 

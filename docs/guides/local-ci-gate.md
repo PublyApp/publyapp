@@ -221,13 +221,13 @@ The suite is relevance-classified in CI: doc-only changes skip the heavy job whi
 the required `ci-final-gate` still reports (passing on verified-irrelevant
 changes, per the aggregate-gate contract).
 
-### API suite sharding (#1947)
+### API suite sharding (#1947, duration-balanced in #2615)
 
-The `api` job is a 4-way matrix (`api/1`..`api/4`, same shape as `front-vitest`). Each
-shard builds only the `Test` configuration and runs `just test-api-shard <shard> 4` (the way
+The `api` job is an 8-way matrix (`api/1`..`api/8`, same shape as `front-vitest`). Each
+shard builds only the `Test` configuration and runs `just test-api-shard <shard> 8` (the way
 to reproduce one CI shard locally; Unix only). A separate `api-contract` job owns the Debug
 build, the `openapi.json` / `client-ts` drift checks, and the shard-partition proof once for
-the whole run, instead of repeating them in all four shards:
+the whole run, instead of repeating them in all eight shards:
 
 - `pnpm openapi:generate` builds and writes the OpenAPI document; `git diff --exit-code --
   apps/api/openapi.json`, `just generate-client` and `check-tree-clean.ts packages/client-ts`
@@ -238,13 +238,26 @@ the whole run, instead of repeating them in all four shards:
   dependencies: their remaining tools are node (already on the runner), `just` and the .NET
   SDK, which is all `test-api-shard.ts` reads.
 - `packages/scripts-ts/src/shard-api-tests.ts <shard> <total>` discovers the real suite
-  once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** by
-  `sha256(fully-qualified class name) % total`, and prints the shard's `tests=<count>`
-  and `filter=<dotnet test --filter>`. Each class FQN is suffixed with `.` in the filter
-  so `Ns.FooSpec` never also selects `Ns.FooSpecExtra`.
+  once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** with the
+  shared heaviest-first planner (`weighted-shard-plan.ts`, also used by the e2e shards),
+  and prints the shard's `tests=<count>` and `filter=<dotnet test --filter>`. A shard is
+  packed onto the **parallel lanes named by `apps/api/Tests/AssemblyInfo.cs`** (four today),
+  so its cost is its slowest lane (makespan), not the summed class durations. Each class
+  FQN is suffixed with `.` in the filter so `Ns.FooSpec` never also selects `Ns.FooSpecExtra`.
+- xUnit collections are modelled as they run: sharing classes are one serial unit, and a
+  `DisableParallelization` collection runs after the parallel phase, one at a time. The
+  planner reads `AssemblyInfo.cs` and the attributes; xUnit randomises the start order, so
+  the predicted wall is a lower bound.
+- A class weighs its measured duration from `generated/api-test-timings.json`; an absent
+  class weighs **one second per listed test**. `gen-api-test-timings.ts` refreshes the file
+  only from a completed develop push within 90 % of the committed class count; never
+  hand-edit it.
+- The count uses that model plus 139 s fixed: 279 s at four and 251 s at eight. The 112 s
+  `ComprehensiveRateLimitingSpec` is the floor; the 28 s `AcmeTenantMutation` tail is why
+  four loses. Eight is the issue's width (six is within about 2 %, seven ties), not a 10 % rule.
 - The recipe runs that filter and **fails unless the executed total equals the assigned
   count**. There is no second discovery.
-- `ci-final-gate` requires all four shard artifacts (`api/1`..`api/4`) plus the
+- `ci-final-gate` requires all eight shard artifacts (`api/1`..`api/8`) plus the
   `api-contract` artifact, with `needs.api.result` and `needs.api-contract.result` both
   `success`; a failed, cancelled, skipped or missing input fails the gate.
 - `packages/scripts-ts/src/shard-api-tests.test.ts` runs against the real suite and
@@ -258,7 +271,7 @@ the whole run, instead of repeating them in all four shards:
   all execute, so the planner counts every listed line.
 - `OpenApiContractSpec` is an ordinary suite class: it runs once, in the shard that owns
   it. The former dedicated contract step was removed because every shard job must run
-  the same steps (it would have run four extra times); `just ci-spec-drift` still runs
+  the same steps (it would have run one extra time per shard); `just ci-spec-drift` still runs
   it locally.
 - Each shard is its own runner with its own Testcontainers Postgres (no fixed name,
   host port or database name), so shards cannot collide. `AppHostOrchestrationGuardSpec`

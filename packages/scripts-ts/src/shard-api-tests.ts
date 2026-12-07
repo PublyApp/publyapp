@@ -1,21 +1,30 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { readTimings } from './api-test-timings.ts';
+import type { Timings } from './api-test-timings.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
+import { planWeighted } from './weighted-shard-plan.ts';
 
-// Splits the API integration suite into shards for the central CI `api` lane
-// (#1947). Whole test classes are assigned by a stable hash of the class's
-// fully-qualified name, so a class never spans shards and adding or removing a
-// class never moves another one.
+// Splits the API integration suite into duration-balanced shards for the
+// central CI `api` lane (#1947, re-balanced by wall time in #2615). The weight
+// is the class's measured duration from `api-test-timings.json`; a class absent
+// from it falls back to its listed test count. xUnit semantics are modelled:
+// a collection's classes run serially as one unit, and a `DisableParallelization`
+// collection runs after the parallel phase, one at a time.
 //
 //   node packages/scripts-ts/src/shard-api-tests.ts <shard> <total>
 //
 // prints `tests=<assigned test count>` and `filter=<dotnet test --filter>` on
 // stdout. The shard job runs that filter and fails unless the executed total
 // equals the assigned count.
+
+/** A new class weighs one second per test; a shard also pays 139 s of fixed setup. */
+export const DEFAULT_SECONDS_PER_UNKNOWN_TEST = 1;
+export const MEASURED_FIXED_SECONDS = 139;
 
 const LISTING_HEADER = 'The following Tests are available:';
 const CLASS_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/;
@@ -93,10 +102,176 @@ export const parseListing = (output: string): Suite => {
 	return suite;
 };
 
-export const shardOf = (className: string, total: number): number =>
-	(createHash('sha256').update(className).digest().readUInt32BE(0) % total) + 1;
+/** The xUnit collection a class belongs to, and the assembly's parallel cap. */
+export type CollectionModel = {
+	disabled: Set<string>;
+	members: Map<string, string>;
+	maxParallelThreads: number;
+};
 
-type ShardPlan = { classes: string[]; tests: number; filter: string };
+const COLLECTION_ATTRIBUTE =
+	/\[(CollectionDefinition|Collection)\(([^\]]*?)\)\]/g;
+const CLASS_AFTER = /\bclass\s+([\w.]+)/;
+
+const collectFromSource = (model: CollectionModel, text: string): void => {
+	const namespace = /\bnamespace\s+([\w.]+)/.exec(text)?.[1];
+	const threads = /MaxParallelThreads\s*=\s*(\d+)/.exec(text)?.[1];
+	if (threads !== undefined) {
+		model.maxParallelThreads = Number(threads);
+	}
+	for (const match of text.matchAll(COLLECTION_ATTRIBUTE)) {
+		const args = match[2] ?? '';
+		const name =
+			/^\s*"([^"]+)"/.exec(args)?.[1] ??
+			/^\s*nameof\(\s*(\w+)\s*\)/.exec(args)?.[1];
+		if (name === undefined) {
+			throw new Error(
+				`Cannot parse the collection name in [${match[1] ?? ''}(${args})]; use a string literal or nameof(...)`,
+			);
+		}
+		if (match[1] === 'CollectionDefinition') {
+			if (/DisableParallelization\s*=\s*true/.test(args)) {
+				model.disabled.add(name);
+			}
+			continue;
+		}
+		const className = CLASS_AFTER.exec(text.slice(match.index))?.[1];
+		if (className !== undefined) {
+			model.members.set(
+				namespace === undefined ? className : `${namespace}.${className}`,
+				name,
+			);
+		}
+	}
+};
+
+export const readCollectionModel = (
+	root: string = repoRoot(),
+): CollectionModel => {
+	const apiRoot = path.join(root, 'apps', 'api');
+	const model: CollectionModel = {
+		disabled: new Set(),
+		members: new Map(),
+		maxParallelThreads: 1,
+	};
+	for (const file of readdirSync(apiRoot, {
+		recursive: true,
+		encoding: 'utf8',
+	})) {
+		if (file.endsWith('.Spec.cs') || file.endsWith('AssemblyInfo.cs')) {
+			collectFromSource(
+				model,
+				readFileSync(path.join(apiRoot, file), 'utf8').replace(/\s+/g, ' '),
+			);
+		}
+	}
+	return model;
+};
+
+export type ShardPlan = {
+	classes: string[];
+	tests: number;
+	weight: number;
+	/** Parallel lanes' makespan plus the disabled tail; a lower bound. */
+	makespan: number;
+	filter: string;
+};
+
+export type ShardAssignment = ShardPlan & {
+	shard: number;
+};
+
+type Unit = { classes: string[]; count: number; weight: number };
+
+const collectionUnits = (
+	suite: Suite,
+	timings: Timings,
+	collections: CollectionModel,
+): Map<string, Unit> => {
+	const units = new Map<string, Unit>();
+	for (const [className, tests] of suite) {
+		const key = collections.members.get(className) ?? className;
+		const unit = units.get(key) ?? { classes: [], count: 0, weight: 0 };
+		const recorded = timings.get(className);
+		unit.classes.push(className);
+		unit.count += tests;
+		unit.weight +=
+			recorded !== undefined && recorded > 0
+				? recorded
+				: tests * DEFAULT_SECONDS_PER_UNKNOWN_TEST;
+		units.set(key, unit);
+	}
+	return units;
+};
+
+const placeSerialUnits = (
+	units: Map<string, Unit>,
+	parallel: readonly { makespan: number }[],
+	collections: CollectionModel,
+) => {
+	const serial = parallel.map(() => 0);
+	const extras = parallel.map((): Unit[] => []);
+	for (const [key, unit] of units) {
+		if (!collections.disabled.has(key)) {
+			continue;
+		}
+		let target = 0;
+		for (let index = 1; index < parallel.length; index += 1) {
+			const load = (parallel[index]?.makespan ?? 0) + (serial[index] ?? 0);
+			const best = (parallel[target]?.makespan ?? 0) + (serial[target] ?? 0);
+			if (load < best - 1e-9) {
+				target = index;
+			}
+		}
+		serial[target] = (serial[target] ?? 0) + unit.weight;
+		extras[target]?.push(unit);
+	}
+	return { serial, extras };
+};
+
+export const assignShards = (
+	suite: Suite,
+	total: number,
+	timings: Timings = readTimings(),
+	collections: CollectionModel = readCollectionModel(),
+): ShardAssignment[] => {
+	if (!Number.isInteger(total) || total < 1) {
+		throw new Error(`shard total must be a positive integer, got ${total}`);
+	}
+	const units = collectionUnits(suite, timings, collections);
+	const parallel = planWeighted(
+		[...units]
+			.filter(([key]) => !collections.disabled.has(key))
+			.map(([key, unit]) => ({
+				key,
+				count: unit.count,
+				recorded: unit.weight,
+			})),
+		total,
+		0,
+		collections.maxParallelThreads,
+	);
+	const { serial, extras } = placeSerialUnits(units, parallel, collections);
+	return parallel.map((shard, index) => {
+		const extra = extras[index] ?? [];
+		const serialSeconds = serial[index] ?? 0;
+		let extraTests = 0;
+		for (const unit of extra) {
+			extraTests += unit.count;
+		}
+		return {
+			shard: index + 1,
+			classes: [
+				...shard.items.flatMap((key) => units.get(key)?.classes ?? [key]),
+				...extra.flatMap((unit) => unit.classes),
+			].sort(),
+			tests: shard.tests + extraTests,
+			weight: shard.weight + serialSeconds,
+			makespan: shard.makespan + serialSeconds,
+			filter: '',
+		};
+	});
+};
 
 const MODULE_NAMESPACE = 'PublyApp.Api.Modules.';
 
@@ -169,27 +344,29 @@ export const planShard = (
 	shard: number,
 	total: number,
 	allowEmpty = false,
+	timings: Timings = readTimings(),
+	collections: CollectionModel = readCollectionModel(),
 ): ShardPlan => {
-	const classes = [...suite.keys()]
-		.filter((className) => shardOf(className, total) === shard)
-		.sort();
+	const assignment = assignShards(suite, total, timings, collections)[
+		shard - 1
+	];
+	if (assignment === undefined) {
+		throw new Error(`Shard ${shard}/${total} does not exist`);
+	}
+	const { classes, tests, weight, makespan } = assignment;
 	if (classes.length === 0) {
 		if (!allowEmpty) {
 			throw new Error(`Shard ${shard}/${total} owns no test classes`);
 		}
 		// A partial (PR) selection can legitimately miss a whole shard; the
-		// union across the four shards is still exactly the selected suite.
-		return { classes: [], tests: 0, filter: '' };
-	}
-	let tests = 0;
-	for (const className of classes) {
-		tests += suite.get(className) ?? 0;
+		// union across every shard is still exactly the selected suite.
+		return { classes: [], tests: 0, weight: 0, makespan: 0, filter: '' };
 	}
 	// The trailing dot keeps `Ns.FooSpec` from also matching `Ns.FooSpecExtra`.
 	const filter = classes
 		.map((className) => `FullyQualifiedName~${className}.`)
 		.join('|');
-	return { classes, tests, filter };
+	return { classes, tests, weight, makespan, filter };
 };
 
 if (isDirectRun(import.meta.url)) {
@@ -234,7 +411,7 @@ if (isDirectRun(import.meta.url)) {
 	}
 	const plan = planShard(suite, shard, total, selectedModules !== undefined);
 	console.error(
-		`API shard ${shard}/${total}: ${plan.classes.length} classes, ${plan.tests} tests${selectedModules === undefined ? '' : ` (selection: ${selectedModules.join(', ')})`}`,
+		`API shard ${shard}/${total}: ${plan.classes.length} classes, ${plan.tests} tests, ${plan.weight.toFixed(1)} s of work, modelled wall ~${(plan.makespan + MEASURED_FIXED_SECONDS).toFixed(0)} s (test phase ${plan.makespan.toFixed(1)} s + ${MEASURED_FIXED_SECONDS} s fixed)${selectedModules === undefined ? '' : ` (selection: ${selectedModules.join(', ')})`}`,
 	);
 	console.log(`tests=${plan.tests}`);
 	console.log(`filter=${plan.filter}`);

@@ -131,6 +131,11 @@ const run = async () => {
 		fail(plan.stderr.trimEnd() || 'shard plan failed');
 	}
 
+	// Log the plan diagnostic on success too, or a green shard hides its evidence.
+	if (plan.stderr.trim() !== '') {
+		console.error(plan.stderr.trimEnd());
+	}
+
 	const { assigned, filter } = parseShardPlan(plan.stdout);
 
 	if (assigned === 0) {
