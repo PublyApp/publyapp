@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
+import { buildDirtyPatch, commitDirtyFields } from '~/lib/forms/dirty-patch';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -31,22 +32,14 @@ type DirtyFields = Record<
 	boolean | ReadonlyArray<boolean | undefined> | undefined
 >;
 
+const IDENTITY_FIELDS = ['firstName', 'lastName', 'avatarUrl'] as const;
+
 const buildIdentityUpdateInput = (
 	userId: string,
 	values: StaffUserEditValues,
 	dirtyFields: DirtyFields,
 ): IdentityUpdateInput => {
-	const input: IdentityUpdateInput = { userId };
-	if (dirtyFields.firstName) {
-		input.firstName = values.firstName?.trim() || null;
-	}
-	if (dirtyFields.lastName) {
-		input.lastName = values.lastName?.trim() || null;
-	}
-	if (dirtyFields.avatarUrl) {
-		input.avatarUrl = values.avatarUrl.trim() || null;
-	}
-	return input;
+	return { userId, ...buildDirtyPatch(values, dirtyFields, IDENTITY_FIELDS) };
 };
 
 const commitIdentityFields = (
@@ -54,11 +47,7 @@ const commitIdentityFields = (
 	values: StaffUserEditValues,
 	dirtyFields: DirtyFields,
 ): void => {
-	for (const field of ['firstName', 'lastName', 'avatarUrl'] as const) {
-		if (dirtyFields[field]) {
-			methods.resetField(field, { defaultValue: values[field] });
-		}
-	}
+	commitDirtyFields(methods, values, dirtyFields, IDENTITY_FIELDS);
 };
 
 /** Outcome the page must act on. The handler never navigates itself:

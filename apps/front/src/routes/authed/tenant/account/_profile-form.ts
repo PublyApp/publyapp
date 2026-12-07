@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { buildDirtyPatch } from '~/lib/forms/dirty-patch';
 import type { AccountProfileUpdateInput } from '~/lib/query/tenant-account-profile';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
@@ -30,12 +31,6 @@ export const buildProfileUpdateInput = (
 	values: AccountProfileValues,
 	dirtyFields: Partial<Record<(typeof EDITABLE_FIELDS)[number], unknown>>,
 ): AccountProfileUpdateInput | null => {
-	const updateInput: AccountProfileUpdateInput = { tenantId };
-	for (const field of EDITABLE_FIELDS) {
-		if (dirtyFields[field]) {
-			updateInput[field] = values[field].trim() || null;
-		}
-	}
-
-	return Object.keys(updateInput).length > 1 ? updateInput : null;
+	const patch = buildDirtyPatch(values, dirtyFields, EDITABLE_FIELDS);
+	return Object.keys(patch).length > 0 ? { tenantId, ...patch } : null;
 };
