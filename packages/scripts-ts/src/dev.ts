@@ -18,6 +18,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { execFileGh, ghJson as sharedGhJson } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 const PORTS = [5454, 5000, 5050];
@@ -124,8 +125,11 @@ const worktreeByBranch = (clone) => {
 };
 
 const ghJson = (args, clone) => {
-	const out = tryRun('gh', args, clone);
-	return out === null ? null : JSON.parse(out);
+	try {
+		return sharedGhJson(args, undefined, (a, max) => execFileGh(a, max, clone));
+	} catch {
+		return null;
+	}
 };
 
 // Issue → existing branch, in the spec's order: open PR closing it, branch linked on

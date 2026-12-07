@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { execFileGh, ghJson as sharedGhJson } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 export type PrSnapshotInput = {
@@ -268,7 +269,7 @@ export const createPrSnapshot = (input: PrSnapshotInput): PrSnapshot => {
 };
 
 const ghJson = <T>(args: string[]): T =>
-	JSON.parse(execFileSync('gh', args, { encoding: 'utf8' }));
+	sharedGhJson<T>(args, undefined, execFileGh);
 
 const LIVE_PR_MERGE_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid potentialMergeCommit{oid tree{oid} parents(first:3){nodes{oid}}}}}}`;
 
