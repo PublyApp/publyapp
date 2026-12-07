@@ -50,8 +50,8 @@ const FORMATS: ReadonlyArray<{
 /**
  * The reports' one « Exporter » button (§5.4): a single outline button opening
  * the standard dropdown (one group titled « Format d'export », one item per
- * format), then the audit-log export download and
- * its toast. The old native select + second button pair is gone.
+ * format), then the audit-log export download and its toast; the button
+ * shows its busy state while the download runs. The old native select + second button pair is gone.
  */
 export const DashboardExportMenu = ({
 	startDate,
