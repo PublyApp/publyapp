@@ -6,8 +6,8 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;

@@ -1,5 +1,6 @@
 using FluentAssertions;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -157,7 +158,8 @@ public sealed class FakeMastodonPublishAdapterSpec {
 		};
 
 		var service = new SocialPublishService(
-			new SocialAdapterRegistry([new FakeBlueskyPublishAdapter(), new FakeMastodonPublishAdapter()])
+			new SocialAdapterRegistry([new FakeBlueskyPublishAdapter(), new FakeMastodonPublishAdapter()]),
+			new UnusedAggregatedPublisher()
 		);
 
 		var result = await service.PublishAsync(request, CancellationToken.None);

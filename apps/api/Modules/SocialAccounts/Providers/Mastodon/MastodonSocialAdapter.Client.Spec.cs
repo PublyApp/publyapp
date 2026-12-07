@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Lib.Testing.Fakes;
+using PublyApp.Api.Lib.Utils;
 
 using Xunit;
 

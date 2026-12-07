@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using FluentAssertions;
 
 using PublyApp.Api.Modules.Aggregators.Ports;
@@ -48,5 +50,124 @@ public sealed class ZernioAggregatorAdapterSpec {
 				new ListedAccount("z1", "facebook", "Acme", "https://cdn.example/a.png"),
 				new ListedAccount("z2", "instagram", "acme", "https://cdn.example/b.png")
 			);
+	}
+
+	private const string _Published = """
+		{"post":{"_id":"p1","status":"published","platforms":[
+		  {"platform":"facebook","status":"published","platformPostId":"fb1","platformPostUrl":"https://facebook.example/fb1"}]}}
+		""";
+
+	[Theory]
+	[InlineData(201)]
+	[InlineData(200)]
+	[InlineData(207)]
+	public void ItShouldReadAPublishedPost(int status) {
+		var result = ZernioAggregatorAdapter.ClassifyPost(status, ZernioAggregatorAdapterSpec._Published, null);
+
+		result.Should().Be(new AggregatorPostResult.Published("p1", "fb1", "https://facebook.example/fb1"));
+	}
+
+	[Theory]
+	[InlineData(401, "{}", AggregatorErrorCategory.KeyRejected)]
+	[InlineData(402, "{}", AggregatorErrorCategory.PlanLimit)]
+	[InlineData(403, "{\"code\":\"PROFILE_OVER_LIMIT\"}", AggregatorErrorCategory.PlanLimit)]
+	[InlineData(403, "{\"code\":\"ACCOUNT_DISCONNECTED\"}", AggregatorErrorCategory.AccountProblem)]
+	[InlineData(400, "{}", AggregatorErrorCategory.ContentRejected)]
+	[InlineData(409, "{\"existingPostId\":\"p0\"}", AggregatorErrorCategory.DuplicateContent)]
+	[InlineData(409, "{\"error\":\"idempotency_conflict\"}", AggregatorErrorCategory.WriteMayHaveLanded)]
+	// The error code decides first: a same-key write still in flight is never a content duplicate.
+	[InlineData(409, "{\"error\":\"idempotency_conflict\",\"existingPostId\":\"p0\"}", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(409, "{}", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(503, "<html>down</html>", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(429, "{}", AggregatorErrorCategory.Transient)]
+	[InlineData(500, "", AggregatorErrorCategory.Transient)]
+	public void ItShouldClassifyAnErrorAnswer(int status, string body, AggregatorErrorCategory expected) {
+		var result = ZernioAggregatorAdapter.ClassifyPost(status, body, TimeSpan.FromSeconds(7));
+
+		var failed = result.Should().BeOfType<AggregatorPostResult.Failed>().Subject;
+		failed.Category.Should().Be(expected);
+		failed.RetryAfter.Should().Be(TimeSpan.FromSeconds(7));
+		failed.Cause.Should().StartWith("Zernio");
+	}
+
+	[Theory]
+	[InlineData("failed", "auth_expired", AggregatorErrorCategory.AccountProblem)]
+	[InlineData("failed", "platform_rate_limit", AggregatorErrorCategory.Transient)]
+	[InlineData("failed", "user_content", AggregatorErrorCategory.ContentRejected)]
+	// An unrecognised category is transient (the spec's fail-safe), never a content refusal.
+	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.Transient)]
+	[InlineData("pending", null, AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData("processing", null, AggregatorErrorCategory.WriteMayHaveLanded)]
+	public void ItShouldClassifyAPlatformThatDidNotPublish(string state, string? category, AggregatorErrorCategory expected) {
+		var errorCategory = category is null ? "null" : "\"" + category + "\"";
+		var body = "{\"post\":{\"_id\":\"p1\",\"platforms\":[{\"status\":\"" + state + "\",\"errorCategory\":" + errorCategory + "}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.Category.Should().Be(expected);
+	}
+
+	// Zernio may fold line endings or trailing spaces: the same text is still the same post.
+	[Theory]
+	[InlineData("line one\nline two", "line one\r\nline two")]
+	[InlineData("line one\nline two", "line one\nline two  \n")]
+	[InlineData("  padded", "padded")]
+	public void ItShouldTreatTextThatDiffersOnlyByLineEndingsOrTrailingSpacesAsAReplayOfTheSamePost(
+		string stored, string sent
+	) {
+		var body = "{\"post\":{\"_id\":\"p1\",\"content\":" + JsonSerializer.Serialize(stored)
+			+ ",\"platforms\":[{\"status\":\"published\",\"platformPostId\":\"fb1\"}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(200, body, null, sent);
+
+		result.Should().BeOfType<AggregatorPostResult.Published>();
+	}
+
+	[Theory]
+	[InlineData(200, "edited", AggregatorErrorCategory.ReplayDiffers)]
+	[InlineData(200, "original", null)]
+	// Only a 200 is a replay: a fresh 201 is never compared.
+	[InlineData(201, "edited", null)]
+	public void ItShouldNotReportAnEditedPostAsPublishedWhenAKeyReplaysTheOriginal(
+		int status, string sent, AggregatorErrorCategory? expected
+	) {
+		var body = """{"post":{"_id":"p1","content":"original","platforms":[{"status":"published","platformPostId":"fb1"}]}}""";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(status, body, null, sent);
+
+		if (expected is null) {
+			result.Should().BeOfType<AggregatorPostResult.Published>();
+		} else {
+			result.Should().BeOfType<AggregatorPostResult.Failed>().Which.Category.Should().Be(expected);
+		}
+	}
+
+	[Fact]
+	public void ItShouldNeverCallAnUnreadableSuccessAPublishedPost() {
+		var result = ZernioAggregatorAdapter.ClassifyPost(200, "not json", null);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>()
+			.Which.Category.Should().Be(AggregatorErrorCategory.WriteMayHaveLanded);
+	}
+
+	[Theory]
+	[InlineData("""{"post":{"status":"published","platforms":[{"status":"published","platformPostUrl":"u"}]}}""")]
+	[InlineData("""{"post":{"_id":"","platforms":[{"status":"published","platformPostId":""}]}}""")]
+	// The aggregator's own id is not a platform record id.
+	[InlineData("""{"post":{"_id":"p1","platforms":[{"status":"published"}]}}""")]
+	public void ItShouldNeverCallAPublishedPostWithoutAnIdentityAPublishedPost(string body) {
+		var result = ZernioAggregatorAdapter.ClassifyPost(201, body, null);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>()
+			.Which.Category.Should().Be(AggregatorErrorCategory.WriteMayHaveLanded);
+	}
+
+	[Fact]
+	public void ItShouldNeverPrintTheApiKeyFromAPublishCall() {
+		var call = new AggregatorPublishCall(
+			"sk_0123456789abcdef", Guid.NewGuid(), "z1", "facebook", "hello", "idem"
+		);
+
+		call.ToString().Should().Contain("idem").And.NotContain("sk_0123456789abcdef");
 	}
 }

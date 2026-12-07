@@ -17,7 +17,8 @@ public sealed record MarkPublicationPublishedArgs(
 	Guid PublicationId,
 	Guid TenantId,
 	string ExternalRecordId,
-	string ExternalUrl
+	string ExternalUrl,
+	string? AggregatorPostId = null
 );
 
 /// <summary><paramref name="Category"/> defaults to Unknown when omitted (#647).</summary>
@@ -200,6 +201,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Published;
 		publication.ExternalRecordId = args.ExternalRecordId;
 		publication.ExternalUrl = args.ExternalUrl;
+		publication.AggregatorPostId = args.AggregatorPostId ?? publication.AggregatorPostId;
 		publication.LastError = null;
 		publication.FailureCategory = null;
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
