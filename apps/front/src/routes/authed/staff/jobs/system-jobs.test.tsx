@@ -141,19 +141,22 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				...props,
 			},
 			children,

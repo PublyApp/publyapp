@@ -221,8 +221,21 @@ vi.mock('~/components/ui/label', () => ({
 }));
 
 vi.mock('~/components/ui/button', () => ({
-	Button: ({ children, ...props }: React.ComponentProps<'button'>) =>
-		createElement('button', props, children),
+	Button: ({
+		children,
+		loading,
+		disabled,
+		...props
+	}: React.ComponentProps<'button'> & { loading?: boolean }) =>
+		createElement(
+			'button',
+			{
+				...props,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
+			},
+			children,
+		),
 }));
 
 vi.mock('~/components/ui/checkbox', () => ({

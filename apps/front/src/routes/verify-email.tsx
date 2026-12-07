@@ -228,6 +228,7 @@ const VerifyEmailRequestForm = ({
 						type="submit"
 						variant="default"
 						disabled={!isHydrated || isSubmitting}
+						loading={isSubmitting}
 						className="h-12 w-full text-sm lg:h-11"
 					>
 						{t('verify-email')}
