@@ -15,11 +15,10 @@ const HANDOFF_TENANT_ID = '0197b8f0-2222-7bbb-8bbb-bbbbbbbbbbbb';
 // One GET mock for a staff list endpoint: other methods and paths fall through.
 const mockStaffList = async (
 	page: Page,
-	glob: string,
 	path: string,
 	data: readonly object[],
 ): Promise<void> => {
-	await page.route(glob, async (route) => {
+	await page.route(`**${path}**`, async (route) => {
 		if (
 			route.request().method() !== 'GET' ||
 			!isApiPath(route.request().url(), path)
@@ -166,23 +165,18 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await mockStaffList(
-			page,
-			'**/staff/invitations**',
-			STAFF_INVITATIONS_PATH,
-			[
-				{
-					id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
-					email: 'member@example.com',
-					roleName: 'Admin',
-					status: 'Pending',
-					expiresAt: '2026-07-09T12:00:00Z',
-					acceptedAt: null,
-					createdAt: '2026-07-09T08:00:00Z',
-					invitedByName: 'Owner User',
-				},
-			],
-		);
+		await mockStaffList(page, STAFF_INVITATIONS_PATH, [
+			{
+				id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
+				email: 'member@example.com',
+				roleName: 'Admin',
+				status: 'Pending',
+				expiresAt: '2026-07-09T12:00:00Z',
+				acceptedAt: null,
+				createdAt: '2026-07-09T08:00:00Z',
+				invitedByName: 'Owner User',
+			},
+		]);
 
 		await page.goto(STAFF_INVITATIONS_PATH);
 
@@ -200,7 +194,7 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await mockStaffList(page, '**/staff/tenants**', TENANT_PATH, [
+		await mockStaffList(page, TENANT_PATH, [
 			{
 				id: HANDOFF_TENANT_ID,
 				name: 'Handoff Tenant',
@@ -294,7 +288,7 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await mockStaffList(page, '**/staff/users**', STAFF_USERS_API_PATH, []);
+		await mockStaffList(page, STAFF_USERS_API_PATH, []);
 
 		await page.goto('/staff/staff-users?q=nonexistent');
 
