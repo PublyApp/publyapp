@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 
 using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -231,7 +232,7 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 
 	// Retry-After (seconds), else the body's retry_after (fractional seconds), capped at an hour.
 	private static TimeSpan? _RetryAfter(HttpResponseMessage response, JsonElement? payload) {
-		var delay = response.Headers.RetryAfter?.Delta;
+		var delay = RetryAfterDelay.FromHeader(response);
 		if (delay is null
 			&& payload is { ValueKind: JsonValueKind.Object } body
 			&& body.TryGetProperty("retry_after", out var seconds)
@@ -241,11 +242,7 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 			delay = TimeSpan.FromSeconds(Math.Min(value, TimeSpan.FromHours(1).TotalSeconds));
 		}
 
-		if (delay is null || delay.Value <= TimeSpan.Zero) {
-			return null;
-		}
-
-		return delay.Value > TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : delay;
+		return RetryAfterDelay.Cap(delay);
 	}
 
 	private static async Task<JsonElement> _ReadJsonAsync(

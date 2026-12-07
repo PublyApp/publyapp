@@ -22,7 +22,8 @@ namespace PublyApp.Api.Modules.Publishing.Jobs;
 /// exactly one domain outcome: account failure pauses the publication and flags the
 /// account NeedsReconnect (terminal, no retry), content failure fails without retry,
 /// transient failures return to the engine's backoff until the ceiling — then the
-/// publication is failed and the account is flagged while the engine dead-letters.
+/// publication is failed and the account is flagged while the engine dead-letters (on an
+/// aggregator route the account stays Active: the connection is the actionable state).
 /// </summary>
 public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly AppDbContext _Db;
@@ -71,6 +72,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public int? ResendPosition { get; set; }
 		public int PublishedNow { get; set; }
 		public Guid? OpenAttempt { get; set; }
+		// Set when reconcile confirmed a same-key resend: close the old journal row only
+		// once the new pre-write journal row is about to commit (never before the key read).
+		public bool SupersedeOnNextWrite { get; set; }
 
 		public SocialProvider Provider {
 			get { return this.Account?.Provider ?? SocialProvider.Bluesky; }
@@ -361,6 +365,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				SegmentPosition = unresolved.SegmentPosition,
 				Session = run.Session,
 				Provider = run.Provider,
+				TenantId = publication.TenantId,
+				AggregatorConnectionId = publication.AggregatorConnectionId,
 				FirstAttemptAtUtc = unresolved.FirstAttemptAtUtc,
 				ExpectedText = unresolved.SegmentPosition < run.Texts.Count
 					? run.Texts[unresolved.SegmentPosition]
@@ -377,7 +383,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				run.Completed.Add(found.Segment);
 				return null;
 			case ReconcileResult.SafeToResend:
-				await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, cancellationToken);
+				// Deferred to the next OnBeforeWrite: only a fresh journal row (committed with
+				// the route snapshot, after the key read succeeded) may close the old one.
+				run.SupersedeOnNextWrite = true;
 				run.ResendPosition = unresolved.SegmentPosition;
 				return null;
 			case ReconcileResult.NeedsReview review:
@@ -433,6 +441,17 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 	private async Task _BeginAttemptAsync(_Run run, int position, CancellationToken token) {
 		var publication = run.Publication;
+		var account = run.Account;
+		var aggregated = account?.DeliveryRoute == DeliveryRoute.Aggregator;
+		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
+		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
+		publication.AggregatorConnectionId = aggregated && account?.AggregatorKind is { } kind
+			? await this._Db.AggregatorConnection
+				.AsNoTracking()
+				.Where(connection => connection.Kind == kind && !connection.IsDeleted)
+				.Select(connection => connection.Id)
+				.FirstOrDefaultAsync(token)
+			: null;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
 				publication.TenantId,
@@ -447,6 +466,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			),
 			token
 		);
+		if (run.SupersedeOnNextWrite) {
+			// Only now (new row committed, key read done) may the reconciled old row close.
+			await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, token, run.OpenAttempt);
+			run.SupersedeOnNextWrite = false;
+		}
 	}
 
 	private async Task _RecordSegmentAsync(_Run run, CompletedSegment segment, CancellationToken token) {
@@ -493,6 +517,19 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				);
 			case PublishResult.AccountFailure account:
 				await this._PauseForAccountAsync(publication, progress + account.Cause, cancellationToken);
+				return JobOutcome.Succeeded;
+			// The organisation's connection is the problem, not the account: never flip it.
+			case PublishResult.ConnectionFailure connection:
+				var connectionCause = progress + connection.Cause;
+				await this._Transitions.MarkPausedAsync(
+					new MarkPublicationPausedArgs(
+						publication.GetRequiredId(),
+						publication.TenantId,
+						LastErrorSanitiser.Sanitize(connectionCause) ?? connectionCause,
+						PublicationFailureCategory.Reconnect
+					),
+					cancellationToken
+				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
 				return await this._RetryUnresolvedAsync(
@@ -577,6 +614,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 					SegmentPosition = next,
 					Session = session,
 					Provider = provider,
+					TenantId = publication.TenantId,
+					AggregatorConnectionId = publication.AggregatorConnectionId,
 					FirstAttemptAtUtc = entry.First,
 					ExpectedText = effectiveTexts[next],
 					ResendUnderNewKey = true,
@@ -802,10 +841,29 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
+		// An aggregated route's transient outage is the connection's problem: the page and
+		// its key are fine, so never remove it from every publish target (spec N11).
+		if (await this._IsAggregatedAsync(publication, cancellationToken)) {
+			return;
+		}
+
 		var cause =
 			$"publishing kept failing; reconnect the account. Last cause: "
 				+ $"{LastErrorSanitiser.Sanitize(context.LastError ?? "unknown error")}";
 		await this._FlagAccountNeedsReconnectAsync(publication.SocialAccountId, cause, cancellationToken);
+	}
+
+	private async Task<bool> _IsAggregatedAsync(Publication publication, CancellationToken cancellationToken) {
+		if (publication.DeliveryRoute == DeliveryRoute.Aggregator) {
+			return true;
+		}
+
+		// The account may have moved route since the write: never flip it for either side.
+		return await this._Db.SocialAccount
+			.AsNoTracking()
+			.Where(account => account.Id == publication.SocialAccountId)
+			.Select(account => account.DeliveryRoute)
+			.SingleOrDefaultAsync(cancellationToken) == DeliveryRoute.Aggregator;
 	}
 
 	private async Task<JobOutcome> _SucceedAsync(

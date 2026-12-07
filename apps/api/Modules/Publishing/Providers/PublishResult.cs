@@ -22,6 +22,10 @@ public abstract record PublishResult {
 	/// <summary>The credential/session was refused: reconnect the account.</summary>
 	public sealed record AccountFailure(string Cause) : PublishResult;
 
+	/// <summary>The ORGANISATION's connection is refused or blocked (key, plan).</summary>
+	public sealed record ConnectionFailure(string Cause, bool InvalidateKey = false)
+		: PublishResult;
+
 	/// <summary>
 	/// The content itself was refused (e.g. too long): retrying cannot help.
 	/// <paramref name="StatusExists"/> marks a failure found AFTER a status was confirmed live

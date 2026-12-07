@@ -8,6 +8,7 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
@@ -668,6 +669,71 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
 		account.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
 		account.LastError.Should().Contain("reconnect the account");
+	}
+
+	[Fact]
+	public async Task ItShouldNotFlagAnAggregatedAccountWhenATransientChainExhaustsItsAttempts() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Provider = SocialProvider.Facebook;
+		account.DeliveryRoute = DeliveryRoute.Aggregator;
+		account.AggregatorKind = AggregatorKind.Zernio;
+		account.AggregatorAccountId = "z-job-page";
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		publication.DeliveryRoute = DeliveryRoute.Aggregator;
+		publication.AggregatorKind = AggregatorKind.Zernio;
+		publication.AggregatorConnectionId = Guid.NewGuid();
+		await db.SaveChangesAsync();
+		var publishProvider = new FakePublishProvider(
+			new PublishResult.TransientFailure("the aggregator returned 429")
+		);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
+		var payload = new PublishPublicationPayload {
+			PublicationId = seeded.PublicationId,
+			IdempotencyKey = seeded.IdempotencyKey,
+		};
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(payload, attempts: 2), CancellationToken.None
+		);
+		await handler.OnTerminalFailureAsync(
+			PublishPublicationJobHandlerSpec._NewContext(payload, lastError: "429"), CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.PermanentFailure>();
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		var reloaded = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		reloaded.Status.Should().Be(SocialAccountStatus.Active, "the page and its key are fine");
+	}
+
+	[Fact]
+	public async Task ItShouldPauseForAConnectionFailureWithoutFlippingTheSocialAccount() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var publishProvider = new FakePublishProvider(
+			new PublishResult.ConnectionFailure("the Zernio key was rejected", InvalidateKey: true)
+		);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.Reconnect);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Status.Should().Be(SocialAccountStatus.Active);
 	}
 
 	[Fact]
