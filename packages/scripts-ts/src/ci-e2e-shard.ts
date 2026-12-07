@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
-import { ghJson } from './ci-gh-api.ts';
+import { execFileGh, ghJson } from './ci-gh-api.ts';
 import type { GhApiRunner } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
@@ -194,19 +194,15 @@ const readDurationsArtifact = (
 	dir: string,
 	run: { id: string; attempt: string },
 ): Durations | undefined => {
-	const download = spawnSync(
-		'gh',
-		[
-			'run',
-			'download',
-			run.id,
-			'-n',
-			`e2e-file-durations-${run.attempt}`,
-			'-D',
-			dir,
-		],
-		{ encoding: 'utf8' },
-	);
+	const download = execFileGh([
+		'run',
+		'download',
+		run.id,
+		'-n',
+		`e2e-file-durations-${run.attempt}`,
+		'-D',
+		dir,
+	]);
 	if (download.status !== 0) {
 		return undefined;
 	}
@@ -335,15 +331,19 @@ export const downloadPlan = () => {
 	const dir = path.dirname(planFile());
 	mkdirSync(dir, { recursive: true });
 	for (const attempt of planAttempts()) {
-		const download = spawnSync(
-			'gh',
-			['run', 'download', runId, '-n', `e2e-shard-plan-${attempt}`, '-D', dir],
-			{ encoding: 'utf8' },
-		);
+		const download = execFileGh([
+			'run',
+			'download',
+			runId,
+			'-n',
+			`e2e-shard-plan-${attempt}`,
+			'-D',
+			dir,
+		]);
 		if (download.status === 0) {
 			return;
 		}
-		const reason = (download.stderr ?? '').trim().split('\n')[0] ?? '';
+		const reason = download.stderr.trim().split('\n')[0] ?? '';
 		console.log(
 			`::warning::plan artifact e2e-shard-plan-${attempt} is unavailable${reason.length > 0 ? ` (${reason})` : ''}; trying an earlier attempt`,
 		);

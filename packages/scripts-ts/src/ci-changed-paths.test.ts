@@ -80,6 +80,32 @@ test('classifier --lanes CLI writes exactly the six lane outputs', () => {
 	}
 });
 
+test('pull_request CLI throws with the runner message when gh fails', () => {
+	withFakeGh(
+		[
+			'#!/usr/bin/env node',
+			"process.stderr.write('boom');",
+			'process.exit(1);',
+			'',
+		].join('\n'),
+		(dir) => {
+			const result = spawnSync(process.execPath, [classifierPath, '--lanes'], {
+				encoding: 'utf8',
+				env: {
+					...process.env,
+					PATH: `${dir}:${process.env.PATH ?? ''}`,
+					GITHUB_EVENT_NAME: 'pull_request',
+					GH_REPO: 'PublyApp/publyapp',
+					PR_NUMBER: '1',
+					GITHUB_OUTPUT: '',
+				},
+			});
+			assert.notEqual(result.status, 0);
+			assert.match(result.stderr, /gh api failed with status 1: boom/);
+		},
+	);
+});
+
 test('classifier --lanes CLI skips every lane for a certified develop push', () => {
 	const cwd = mkdtempSync(path.join(os.tmpdir(), 'publyapp-classifier-cli-'));
 	const githubOutput = path.join(cwd, 'github-output.txt');
