@@ -179,7 +179,35 @@ const assertClean = (relativePath: string, content: string) => {
 	);
 };
 
-test('guard structure (round 23 B1): every staticString() consumption routes through the three-outcome funnel', async () => {
+const collectFunnelSites = (sourceFile: ts.SourceFile) => {
+	const funnelCalls: ts.CallExpression[] = [];
+	const rawCalls: ts.CallExpression[] = [];
+	let funnelArrow: ts.ArrowFunction | null = null;
+	const visit = (node: ts.Node) => {
+		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+			if (node.expression.text === 'staticStringRaw') {
+				rawCalls.push(node);
+			} else if (node.expression.text === 'staticString') {
+				funnelCalls.push(node);
+			}
+		}
+		if (
+			funnelArrow == null &&
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === 'staticString' &&
+			node.initializer != null &&
+			ts.isArrowFunction(node.initializer)
+		) {
+			funnelArrow = node.initializer;
+		}
+		node.forEachChild(visit);
+	};
+	visit(sourceFile);
+	return { funnelCalls, rawCalls, funnelArrow };
+};
+
+void test('guard structure (round 23 B1): every staticString() consumption routes through the three-outcome funnel', async () => {
 	// Round 21's "every call site was audited" claim failed because an audit
 	// cannot hold a property the code does not enforce: a consumer added
 	// after the audit dropped `staticString()` overflow back onto the benign
@@ -205,30 +233,7 @@ test('guard structure (round 23 B1): every staticString() consumption routes thr
 		// longer an identifier callee and silently escapes this audit.
 		ts.ScriptKind.TS,
 	);
-	const funnelCalls: ts.CallExpression[] = [];
-	const rawCalls: ts.CallExpression[] = [];
-	let funnelArrow: ts.ArrowFunction | null = null;
-	const visit = (node: ts.Node) => {
-		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-			if (node.expression.text === 'staticStringRaw') {
-				rawCalls.push(node);
-			} else if (node.expression.text === 'staticString') {
-				funnelCalls.push(node);
-			}
-		}
-		if (
-			funnelArrow == null &&
-			ts.isVariableDeclaration(node) &&
-			ts.isIdentifier(node.name) &&
-			node.name.text === 'staticString' &&
-			node.initializer != null &&
-			ts.isArrowFunction(node.initializer)
-		) {
-			funnelArrow = node.initializer;
-		}
-		node.forEachChild(visit);
-	};
-	visit(sourceFile);
+	const { funnelCalls, rawCalls, funnelArrow } = collectFunnelSites(sourceFile);
 	const requireFunnel = (value: ts.ArrowFunction | null): ts.ArrowFunction => {
 		assert.ok(value, 'the staticString funnel must exist');
 		return value;
@@ -309,7 +314,7 @@ const isCompiledCssFile = (file: string | null | undefined) =>
 // ---------------------------------------------------------------------------
 // Classifier
 // ---------------------------------------------------------------------------
-test('classifier: every evasion shape is a raw z-index utility', () => {
+void test('classifier: every evasion shape is a raw z-index utility', () => {
 	for (const candidate of [
 		'z-50',
 		'z-0',
@@ -332,7 +337,7 @@ test('classifier: every evasion shape is a raw z-index utility', () => {
 	}
 });
 
-test('classifier: scale-routed and inert utilities are allowed', () => {
+void test('classifier: scale-routed and inert utilities are allowed', () => {
 	for (const candidate of [
 		'z-auto',
 		'z-(--publy-z-raised)',
@@ -356,7 +361,7 @@ test('classifier: scale-routed and inert utilities are allowed', () => {
 	}
 });
 
-test('classifier: unknown scale token is raw outside the canonical app.css scale', () => {
+void test('classifier: unknown scale token is raw outside the canonical app.css scale', () => {
 	const canonicalScaleTokens = new Set(['--publy-z-raised']);
 	assert.equal(
 		classifyZUtility('z-(--publy-z-raised)', canonicalScaleTokens),
@@ -368,7 +373,7 @@ test('classifier: unknown scale token is raw outside the canonical app.css scale
 	);
 });
 
-test('classifier: undeclared scale tokens are raw without an explicit token set', () => {
+void test('classifier: undeclared scale tokens are raw without an explicit token set', () => {
 	for (const candidate of [
 		'z-(--publy-z-not-declared)',
 		'z-[--publy-z-not-declared]',
@@ -379,7 +384,7 @@ test('classifier: undeclared scale tokens are raw without an explicit token set'
 	}
 });
 
-test('e2e: unknown scale utility is rejected while canonical utility stays green', async () => {
+void test('e2e: unknown scale utility is rejected while canonical utility stays green', async () => {
 	const { violations } = await runFixtureGuard({
 		'probe.tsx':
 			'export const view = <div className="z-(--publy-z-raised) ' +
@@ -414,7 +419,7 @@ test('e2e: unknown scale utility is rejected while canonical utility stays green
 	);
 });
 
-test('classifier: non-utilities are null', () => {
+void test('classifier: non-utilities are null', () => {
 	for (const candidate of [
 		'z-index',
 		'--publy-z-menu',
@@ -433,24 +438,24 @@ test('classifier: non-utilities are null', () => {
 // ---------------------------------------------------------------------------
 // Evasions — the withdrawn guard was green on all of these.
 // ---------------------------------------------------------------------------
-test('evasion: template literal with substitution still yields the z-50 candidate', () => {
+void test('evasion: template literal with substitution still yields the z-50 candidate', () => {
 	assertRaw(
 		'fixture.tsx',
 		'const x = "px-2"; export const view = <div className={`fixed z-50 ${x}`} />;',
 	);
 });
 
-test('evasion: @apply terminal and mid tokens are scanned directly', () => {
+void test('evasion: @apply terminal and mid tokens are scanned directly', () => {
 	assertRaw('fixture.css', '.x { @apply block z-50; }');
 	assertRaw('fixture.css', '.x { @apply z-50; }');
 	assertRaw('fixture.css', '.x { @apply block !z-50; }');
 });
 
-test('evasion: cross-module constant class string is a delivery position', () => {
+void test('evasion: cross-module constant class string is a delivery position', () => {
 	assertRaw('constants.ts', "export const layers = 'z-50 fixed top-0';");
 });
 
-test('evasion: important modifier and variants are stripped before classifying', () => {
+void test('evasion: important modifier and variants are stripped before classifying', () => {
 	assertRaw(
 		'fixture.tsx',
 		'<div className="!z-50 z-50! md:z-50 [&:hover]:z-50" />',
@@ -458,7 +463,7 @@ test('evasion: important modifier and variants are stripped before classifying',
 	assertRaw('fixture.tsx', '<div className="hover:-z-10" />');
 });
 
-test('evasion: utility spanning a substitution boundary has no candidate', () => {
+void test('evasion: utility spanning a substitution boundary has no candidate', () => {
 	assertRaw('fixture.tsx', 'const view = <div className={`z-${level}`} />;');
 	assertRaw('fixture.tsx', 'const view = <div className={`z-[${value}]`} />;');
 	assertRaw('fixture.tsx', 'const view = <div className={`-z-${value}`} />;');
@@ -473,7 +478,7 @@ test('evasion: utility spanning a substitution boundary has no candidate', () =>
 	);
 });
 
-test('evasion: literal stylesheet links cannot ship opaque CSS', () => {
+void test('evasion: literal stylesheet links cannot ship opaque CSS', () => {
 	for (const content of [
 		'<link rel="stylesheet" href="data:text/css,.x%7Bz-index%3A99%7D" />',
 		"<link href={'https://cdn.example/theme.css'} rel={'StyleSheet'} />",
@@ -519,7 +524,7 @@ test('evasion: literal stylesheet links cannot ship opaque CSS', () => {
 	}
 });
 
-test('raw sinks: duplicate JSX link attributes obey source-order last-write-wins', () => {
+void test('raw sinks: duplicate JSX link attributes obey source-order last-write-wins', () => {
 	// Every other attribute reader in the guard mirrors React's props
 	// object, where the last duplicate attribute wins;
 	// staticJsxAttributeValues was the only find-first reader (round-15 M1).
@@ -534,7 +539,7 @@ test('raw sinks: duplicate JSX link attributes obey source-order last-write-wins
 	);
 });
 
-test('raw sinks (round 17 I1): JSX link attributes follow the source-ordered spread model', () => {
+void test('raw sinks (round 17 I1): JSX link attributes follow the source-ordered spread model', () => {
 	// Round-16 I1: staticJsxAttributeValues selected the last explicit JSX
 	// attribute but ignored every JsxSpreadAttribute, while
 	// dangerousHtmlPayloadObject resolved static spreads — the readers
@@ -612,7 +617,7 @@ test('raw sinks (round 17 I1): JSX link attributes follow the source-ordered spr
 	);
 });
 
-test('raw sinks (round 19 B1): an overflowing rel/href candidate space is unresolvable, not unknown', () => {
+void test('raw sinks (round 19 B1): an overflowing rel/href candidate space is unresolvable, not unknown', () => {
 	// Round-19 B1: staticStringValues returns `{ overflow: true }` when a
 	// candidate set exceeds the work budget, and staticJsxAttributeValues
 	// previously returned only `values` — overflow became `{ values: null,
@@ -644,7 +649,7 @@ test('raw sinks (round 19 B1): an overflowing rel/href candidate space is unreso
 	);
 });
 
-test('raw sinks (round 19 B1): a 131072-candidate rel that evaluates to stylesheet is red', () => {
+void test('raw sinks (round 19 B1): a 131072-candidate rel that evaluates to stylesheet is red', () => {
 	// The round-19 B1 reproduction: 17 module-scope `true` constants make a
 	// rel expression with 2^17 = 131,072 statically provable values whose
 	// actual runtime value is exactly `stylesheet`. Under the round-19 work
@@ -675,7 +680,7 @@ test('raw sinks (round 19 B1): a 131072-candidate rel that evaluates to styleshe
 	);
 });
 
-test('raw sinks (round 19 B1): an overflowing descriptor rel candidate space is unresolvable, not unknown', () => {
+void test('raw sinks (round 19 B1): an overflowing descriptor rel candidate space is unresolvable, not unknown', () => {
 	// The static link-descriptor object reader drops overflow the same way
 	// the JSX link reader used to: `staticStringValues(...)?.values ?? null`
 	// made an overflowing candidate space look like an ordinary unknown. A
@@ -710,7 +715,7 @@ test('raw sinks (round 19 B1): an overflowing descriptor rel candidate space is 
 	);
 });
 
-test('evasion (round 23 I2): an identifier-supplied head function is a genuine route path', () => {
+void test('evasion (round 23 I2): an identifier-supplied head function is a genuine route path', () => {
 	// The reviewer's genuine direction: `head: routeHead` — a head function
 	// supplied by identifier, a module-scope const arrow — is a normal
 	// TanStack route path, not an exotic one. The guard must follow the
@@ -733,7 +738,7 @@ test('evasion (round 23 I2): an identifier-supplied head function is a genuine r
 	);
 });
 
-test('evasion (round 23 I2): a block-bodied identifier head function is a genuine route path', () => {
+void test('evasion (round 23 I2): a block-bodied identifier head function is a genuine route path', () => {
 	// The same genuine path through a block-bodied function declaration —
 	// `function routeHead() { return {...}; }` — and a const-config object
 	// handed to the route creator by identifier.
@@ -753,7 +758,7 @@ test('evasion (round 23 I2): a block-bodied identifier head function is a genuin
 	);
 });
 
-test('evasion (round 23 I2): createRootRouteWithContext config slots are policed like createRootRoute', () => {
+void test('evasion (round 23 I2): createRootRouteWithContext config slots are policed like createRootRoute', () => {
 	// The real-tree spelling: `createRootRouteWithContext<...>()({...})` — the
 	// config object sits in the outer call of the creator chain, and
 	// `<HeadContent>` renders its links exactly as for `createRootRoute`.
@@ -771,7 +776,7 @@ test('evasion (round 23 I2): createRootRouteWithContext config slots are policed
 	);
 });
 
-test('pair (round 23 I2): a dead head-shaped config object no route consumes stays green', () => {
+void test('pair (round 23 I2): a dead head-shaped config object no route consumes stays green', () => {
 	// The reviewer's false-positive direction: an object with a `head:` slot
 	// that is never handed to a route creator is dead — Chromium measured
 	// `deadLinkCount: 0`. Shape under a property named `head` proves nothing;
@@ -801,7 +806,7 @@ test('pair (round 23 I2): a dead head-shaped config object no route consumes sta
 	);
 });
 
-test('pair (round 21 I2): an ordinary metadata factory with a rel and no consumer stays green', () => {
+void test('pair (round 21 I2): an ordinary metadata factory with a rel and no consumer stays green', () => {
 	// Review-r20 I2's false-positive direction: an ordinary metadata factory
 	// with a 20-choice static `rel`, `payload: 42`, no `href`, and no
 	// consumer is not a link descriptor — it never reaches `<HeadContent>`,
@@ -825,7 +830,7 @@ test('pair (round 21 I2): an ordinary metadata factory with a rel and no consume
 	assertClean('fixture.tsx', content);
 });
 
-test('pair (round 21 I2): a standalone descriptor object with a literal stylesheet href and no sink stays green', () => {
+void test('pair (round 21 I2): a standalone descriptor object with a literal stylesheet href and no sink stays green', () => {
 	// The definite-non-consumer pair for the literal rule: the same
 	// rel/href keys, but no provable framework head sink, so the object is
 	// not policed as a descriptor at all.
@@ -835,14 +840,14 @@ test('pair (round 21 I2): a standalone descriptor object with a literal styleshe
 	assertClean('fixture.tsx', content);
 });
 
-test('pair (round 21 I2): a head-consumed descriptor with a non-stylesheet rel stays green', () => {
+void test('pair (round 21 I2): a head-consumed descriptor with a non-stylesheet rel stays green', () => {
 	const content = [
 		"const head = { head: () => ({ links: [{ rel: 'icon', href: 'data:text/plain,x' }] }) };",
 	].join('\n');
 	assertClean('fixture.tsx', content);
 });
 
-test('pair (round 21 I2): an overflowing href on <link rel="icon"> is inert', () => {
+void test('pair (round 21 I2): an overflowing href on <link rel="icon"> is inert', () => {
 	// The reviewer's I2 aside: an overflowing href on a link whose rel is
 	// provably `icon` cannot load a stylesheet, so it must stay green —
 	// the overflow rule fires only when the rel is not provably free of the
@@ -864,7 +869,7 @@ test('pair (round 21 I2): an overflowing href on <link rel="icon"> is inert', ()
 	assertClean('fixture.tsx', content);
 });
 
-test('evasion (round 21 I2): an overflowing href on a stylesheet-capable rel still reds', () => {
+void test('evasion (round 21 I2): an overflowing href on a stylesheet-capable rel still reds', () => {
 	// The gating control: rel carries the `stylesheet` token, so the
 	// overflowing href is not inert — the link may point at a raw CSS data
 	// URL, and the overflow fails loud.
@@ -889,7 +894,7 @@ test('evasion (round 21 I2): an overflowing href on a stylesheet-capable rel sti
 	);
 });
 
-test('raw sinks (round 19 B1): an overflowing registerProperty name candidate space is unresolvable, not unknown', () => {
+void test('raw sinks (round 19 B1): an overflowing registerProperty name candidate space is unresolvable, not unknown', () => {
 	// The CSS.registerProperty() name reader used to drop overflow the same
 	// way: `nameResult.values` was null on overflow, so the name silently
 	// resolved to nothing — but an over-budget static name may be a reserved
@@ -916,7 +921,7 @@ test('raw sinks (round 19 B1): an overflowing registerProperty name candidate sp
 	);
 });
 
-test('raw sinks (round 19 B1): an overflowing setProperty key candidate space is unresolvable, not unknown', () => {
+void test('raw sinks (round 19 B1): an overflowing setProperty key candidate space is unresolvable, not unknown', () => {
 	// The scale-token-write reader (`recordScaleTokenDefinitionCandidates`)
 	// used to drop overflow the same way: `.values ?? null` made an over-budget
 	// key look like an ordinary unknown. An over-budget static key may write
@@ -940,7 +945,7 @@ test('raw sinks (round 19 B1): an overflowing setProperty key candidate space is
 	);
 });
 
-test('blocker (round 21 B1): an overflowing computed element-access key is unresolvable, not unknown', () => {
+void test('blocker (round 21 B1): an overflowing computed element-access key is unresolvable, not unknown', () => {
 	// The review-r20 B1 reproduction. The computed key is a 20-choice static
 	// template whose candidate space (2^20 strings of ~23 characters each) is
 	// past the work budget, so `staticString` cannot name a member. The
@@ -969,7 +974,7 @@ test('blocker (round 21 B1): an overflowing computed element-access key is unres
 	);
 });
 
-test('pair (round 21 B1): a resolvable element-access key still reads the member and still reds on raw CSS', () => {
+void test('pair (round 21 B1): a resolvable element-access key still reads the member and still reds on raw CSS', () => {
 	// The positive control for the B1 fix: an ordinary static key is NOT an
 	// overflow, so the member read must behave exactly as before — the raw
 	// declaration walks as shipped CSS.
@@ -985,7 +990,7 @@ test('pair (round 21 B1): a resolvable element-access key still reads the member
 	);
 });
 
-test('pair (round 21 B1): a runtime computed key stays in the declared runtime bucket', () => {
+void test('pair (round 21 B1): a runtime computed key stays in the declared runtime bucket', () => {
 	// The green pair: a genuinely runtime key (a parameter — provably not a
 	// static string, not an overflow) resolves no member and stays green,
 	// exactly as #987's runtime bucket declares.
@@ -995,7 +1000,7 @@ test('pair (round 21 B1): a runtime computed key stays in the declared runtime b
 	assertClean('fixture.tsx', content);
 });
 
-test('evasion (round 21 I1): bracket-spelled setProperty on a style declaration is red', () => {
+void test('evasion (round 21 I1): bracket-spelled setProperty on a style declaration is red', () => {
 	// Review-r20 I1's false-negative direction: the pre-fix matcher accepted
 	// only `PropertyAccessExpression`, so `element?.style['setProperty'](...)`
 	// walked straight past it and COMPUTED_Z became 2147483647 while the guard
@@ -1010,7 +1015,7 @@ test('evasion (round 21 I1): bracket-spelled setProperty on a style declaration 
 	);
 });
 
-test('pair (round 21 I1): a method merely named setProperty on an unrelated object stays green', () => {
+void test('pair (round 21 I1): a method merely named setProperty on an unrelated object stays green', () => {
 	// Review-r20 I1's false-positive direction: an ordinary metadata recorder
 	// whose method is merely *named* setProperty is not a CSSOM write, because
 	// its receiver never reaches a CSSStyleDeclaration. The matcher must read
@@ -1022,7 +1027,7 @@ test('pair (round 21 I1): a method merely named setProperty on an unrelated obje
 	assertClean('fixture.tsx', content);
 });
 
-test('pair (round 21 I1): a plain object .style member is data, not the CSSOM accessor', () => {
+void test('pair (round 21 I1): a plain object .style member is data, not the CSSOM accessor', () => {
 	// The same receiver principle one level deeper: `.style` on a provably
 	// plain object literal is an ordinary property, never the CSSOM accessor,
 	// so its setProperty is not a real write.
@@ -1033,7 +1038,7 @@ test('pair (round 21 I1): a plain object .style member is data, not the CSSOM ac
 	assertClean('fixture.tsx', content);
 });
 
-test('evasion (round 21 I1): an aliased style-declaration receiver is still red', () => {
+void test('evasion (round 21 I1): an aliased style-declaration receiver is still red', () => {
 	// The module-scope const alias spelling: `const s = element.style` then
 	// `s.setProperty(...)` reaches the same CSSStyleDeclaration.
 	const content = [
@@ -1046,7 +1051,7 @@ test('evasion (round 21 I1): an aliased style-declaration receiver is still red'
 	);
 });
 
-test('evasion (round 21 I1): a function-local aliased receiver is still red', () => {
+void test('evasion (round 21 I1): a function-local aliased receiver is still red', () => {
 	const content = [
 		'export const probe = (element: HTMLElement) => {',
 		'	const style = element.style;',
@@ -1059,7 +1064,7 @@ test('evasion (round 21 I1): a function-local aliased receiver is still red', ()
 	);
 });
 
-test('pair (round 23 I1): an unbound destructured setProperty never reaches CSSOM', () => {
+void test('pair (round 23 I1): an unbound destructured setProperty never reaches CSSOM', () => {
 	// Round-21 asserted the destructured spelling red: `const { setProperty }
 	// = element.style` then `setProperty('--publy-z-raised', '2147483647')`.
 	// That assertion pinned a binding-pattern descriptor, not a runtime
@@ -1078,7 +1083,7 @@ test('pair (round 23 I1): an unbound destructured setProperty never reaches CSSO
 	);
 });
 
-test('evasion (round 23 I1): a bound setProperty alias reaches CSSOM and is not silent', () => {
+void test('evasion (round 23 I1): a bound setProperty alias reaches CSSOM and is not silent', () => {
 	// The false-negative direction the round-21 classifier left open: a bound
 	// method alias (`element.style.setProperty.bind(element.style)`) is a
 	// real CSSOM write — Chromium measured the computed z-index moving to
@@ -1105,7 +1110,7 @@ test('evasion (round 23 I1): a bound setProperty alias reaches CSSOM and is not 
 	}
 });
 
-test('pair (round 23 I1): a bound setProperty alias with a non-reserved key fails loud unresolved', () => {
+void test('pair (round 23 I1): a bound setProperty alias with a non-reserved key fails loud unresolved', () => {
 	// The same UNRESOLVED receiver with a provably non-reserved key: the key
 	// analysis reports nothing, so the write cannot be waved through — the
 	// named cssom-write-unresolved diagnostic carries the case (round-23
@@ -1122,7 +1127,7 @@ test('pair (round 23 I1): a bound setProperty alias with a non-reserved key fail
 	);
 });
 
-test('evasion (round 23 I1): a destructured-then-bound setProperty alias is red', () => {
+void test('evasion (round 23 I1): a destructured-then-bound setProperty alias is red', () => {
 	// The bound spelling restores the write after the unbound destructure:
 	// `setProperty.bind(element.style)` sets the Web-IDL `this`, so the call
 	// reaches CSSOM exactly like the direct member spelling.
@@ -1139,7 +1144,7 @@ test('evasion (round 23 I1): a destructured-then-bound setProperty alias is red'
 	);
 });
 
-test('pair (round 23 I1): a class instance .style member is data, not the CSSOM accessor', () => {
+void test('pair (round 23 I1): a class instance .style member is data, not the CSSOM accessor', () => {
 	// The reviewer's I1 false positive: `class Recorder { style = {...} }`
 	// then `recorder.style.setProperty(...)` is a data write on an ordinary
 	// class instance — `new Recorder()` never yields the DOM accessor — so
@@ -1157,7 +1162,7 @@ test('pair (round 23 I1): a class instance .style member is data, not the CSSOM 
 	);
 });
 
-test('evasion (round 23 I1): a CSSStyleDeclaration-typed parameter receiver is provably CSSOM', () => {
+void test('evasion (round 23 I1): a CSSStyleDeclaration-typed parameter receiver is provably CSSOM', () => {
 	// A type annotation is a static fact of the source: a parameter typed
 	// `CSSStyleDeclaration` is the accessor itself, so its setProperty write
 	// reds exactly like the direct member spelling (round-23 I1).
@@ -1170,7 +1175,7 @@ test('evasion (round 23 I1): a CSSStyleDeclaration-typed parameter receiver is p
 	);
 });
 
-test('pair (round 23 I1): a DOM-element-typed .style receiver with a benign key stays green', () => {
+void test('pair (round 23 I1): a DOM-element-typed .style receiver with a benign key stays green', () => {
 	// The provable-CSSOM direction must not redden legitimate writes: a
 	// parameter typed `HTMLElement` carries the real accessor under `.style`,
 	// and a non-reserved key is not a scale-token write — green (round-23
@@ -1189,7 +1194,7 @@ test('pair (round 23 I1): a DOM-element-typed .style receiver with a benign key 
 	);
 });
 
-test('evasion (round 23 I1): an unresolvable receiver is UNRESOLVED, not a benign default', () => {
+void test('evasion (round 23 I1): an unresolvable receiver is UNRESOLVED, not a benign default', () => {
 	// Round-21 stayed green on `(handle: unknown) =>
 	// handle.setProperty('--publy-z-raised', ...)` — the receiver's identity
 	// could not be tied to a `.style` accessor, so the call was waved
@@ -1215,7 +1220,7 @@ test('evasion (round 23 I1): an unresolvable receiver is UNRESOLVED, not a benig
 	);
 });
 
-test('evasion: script cannot register a reserved scale token', () => {
+void test('evasion: script cannot register a reserved scale token', () => {
 	for (const content of [
 		"CSS.registerProperty({ name: '--publy-z-raised', syntax: '<integer>', inherits: false, initialValue: '2147483647' });",
 		[
@@ -1249,7 +1254,7 @@ test('evasion: script cannot register a reserved scale token', () => {
 	);
 });
 
-test('innocent: JSX links without a literal stylesheet destination stay clean', () => {
+void test('innocent: JSX links without a literal stylesheet destination stay clean', () => {
 	for (const content of [
 		'<link rel="preload" as="style" href="/theme.css" />',
 		'<link rel="canonical" href="/" />',
@@ -1288,7 +1293,7 @@ test('innocent: JSX links without a literal stylesheet destination stay clean', 
 	);
 });
 
-test('evasion: JSX extensions use a JSX parser', () => {
+void test('evasion: JSX extensions use a JSX parser', () => {
 	assert.deepEqual(
 		violationsFor(
 			'fixture.jsx',
@@ -1298,7 +1303,7 @@ test('evasion: JSX extensions use a JSX parser', () => {
 	);
 });
 
-test('innocent: custom class with -z- mid-token is not a z-index assembly', () => {
+void test('innocent: custom class with -z- mid-token is not a z-index assembly', () => {
 	assertClean(
 		'fixture.tsx',
 		'const view = <div className={`foo-z-${suffix}`} />;',
@@ -1315,7 +1320,7 @@ test('innocent: custom class with -z- mid-token is not a z-index assembly', () =
 // actually ships through the production scanner (the z-50 literals DO emit a
 // `.z-50` rule; only z-auto and the CSS-selector case are green end to end).
 // ---------------------------------------------------------------------------
-test('innocent (source level): type literal in a .d.ts and interface member', () => {
+void test('innocent (source level): type literal in a .d.ts and interface member', () => {
 	assertClean('types.d.ts', "type Layer = 'z-50';");
 	assertClean(
 		'types.ts',
@@ -1323,11 +1328,11 @@ test('innocent (source level): type literal in a .d.ts and interface member', ()
 	);
 });
 
-test('innocent (source level): non-class JSX attributes', () => {
+void test('innocent (source level): non-class JSX attributes', () => {
 	assertClean('fixture.tsx', '<div data-example="z-50" aria-label="z-50" />');
 });
 
-test('innocent (source level): comparand that can never reach className', () => {
+void test('innocent (source level): comparand that can never reach className', () => {
 	assertClean(
 		'fixture.tsx',
 		"const view = <div className={kind === 'z-50' ? 'active' : 'idle'} />;",
@@ -1335,21 +1340,21 @@ test('innocent (source level): comparand that can never reach className', () => 
 	assertClean('fixture.ts', 'export const a = kind !== `z-50`;');
 });
 
-test('innocent (source level): CSS attribute-selector value', () => {
+void test('innocent (source level): CSS attribute-selector value', () => {
 	assertClean('fixture.css', '[data-example=".z-50"] { color: red; }');
 	assertClean('fixture.css', '[data-example="z-50"] { color: red; }');
 });
 
-test('innocent (source level): z-auto is a legitimate non-stacking reset', () => {
+void test('innocent (source level): z-auto is a legitimate non-stacking reset', () => {
 	assertClean('fixture.tsx', '<div className="z-auto" />');
 	assertClean('fixture.css', '.x { @apply z-auto; }');
 });
 
-test('innocent (source level): z-fragment template outside a delivery position', () => {
+void test('innocent (source level): z-fragment template outside a delivery position', () => {
 	assertClean('fixture.tsx', 'const x = <div data-tip={`z-${level}`} />;');
 });
 
-test('innocent (source level): production-candidate membership suppresses non-production candidates', () => {
+void test('innocent (source level): production-candidate membership suppresses non-production candidates', () => {
 	// `getCandidatesWithPositions` (content mode) is a superset of the disk-mode
 	// `scanner.scan()` set the production compiler recognises. The membership
 	// filter is a false-positive suppressor — removing it makes the guard
@@ -1379,7 +1384,7 @@ test('innocent (source level): production-candidate membership suppresses non-pr
 	);
 });
 
-test('innocent (source level): class templates without a z fragment', () => {
+void test('innocent (source level): class templates without a z fragment', () => {
 	assertClean(
 		'fixture.tsx',
 		'const view = <div className={`px-${size} mt-${margin}`} />;',
@@ -1389,7 +1394,7 @@ test('innocent (source level): class templates without a z fragment', () => {
 // ---------------------------------------------------------------------------
 // Comment stripping is string-aware and position-preserving.
 // ---------------------------------------------------------------------------
-test('stripComments: removes comments but not strings or templates', () => {
+void test('stripComments: removes comments but not strings or templates', () => {
 	assert.equal(
 		stripComments('const a = 1; // z-50\nconst b = 2;'),
 		'const a = 1;        \nconst b = 2;',
@@ -1417,7 +1422,7 @@ test('stripComments: removes comments but not strings or templates', () => {
 // Compiled-CSS gate — parsed declarations, canonicalised properties, normalised
 // !important, selector-bound allowlist.
 // ---------------------------------------------------------------------------
-test('compiled-CSS gate: scale-routed, inert, and important-spelled declarations pass', () => {
+void test('compiled-CSS gate: scale-routed, inert, and important-spelled declarations pass', () => {
 	const css = [
 		'.a { z-index: var(--publy-z-menu); }',
 		'.b { z-index: var(--publy-z-raised); }',
@@ -1430,7 +1435,7 @@ test('compiled-CSS gate: scale-routed, inert, and important-spelled declarations
 	assert.deepEqual(checkCompiledCssZIndex(css), []);
 });
 
-test('compiled-CSS gate: unknown scale token references are not on the canonical scale', () => {
+void test('compiled-CSS gate: unknown scale token references are not on the canonical scale', () => {
 	const violations = checkCompiledCssZIndex(
 		'.probe { z-index: var(--publy-z-not-declared); }',
 		KNOWN_RAW_Z_INDEX_DECLARATIONS,
@@ -1448,7 +1453,7 @@ test('compiled-CSS gate: unknown scale token references are not on the canonical
 	);
 });
 
-test('compiled-CSS gate (round 2): omitted canonical set fails closed for tokens and declarations', () => {
+void test('compiled-CSS gate (round 2): omitted canonical set fails closed for tokens and declarations', () => {
 	const undeclaredDeclaration = checkCompiledCssZIndex(
 		'.probe { z-index: var(--publy-z-not-declared); }',
 	);
@@ -1492,7 +1497,7 @@ test('compiled-CSS gate (round 2): omitted canonical set fails closed for tokens
 	);
 });
 
-test('source scan (round 2): static style payload uses the fail-closed canonical fallback', () => {
+void test('source scan (round 2): static style payload uses the fail-closed canonical fallback', () => {
 	const red = violationsFor(
 		'fixture.tsx',
 		"export const probe = <style>{'.probe { z-index: var(--publy-z-not-declared); }'}</style>;",
@@ -1508,7 +1513,7 @@ test('source scan (round 2): static style payload uses the fail-closed canonical
 	);
 });
 
-test('compiled-CSS gate: raw numeric declarations are flagged', () => {
+void test('compiled-CSS gate: raw numeric declarations are flagged', () => {
 	const css = '.a { z-index: 50; }\n.b { z-index: 10; }\n.c { z-index: 60; }';
 	const violations = checkCompiledCssZIndex(css);
 	assert.equal(violations.length, 3);
@@ -1531,7 +1536,7 @@ const STICKY_EMITTED_SELECTOR =
 	'.publy-data-table thead [data-slot=table-selection-cell]';
 const inComponentsLayer = (css: string) => `@layer components { ${css} }`;
 
-test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occurrence count', () => {
+void test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occurrence count', () => {
 	// the one real rule is permitted
 	assert.equal(
 		checkCompiledCssZIndex(
@@ -1581,7 +1586,7 @@ test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occurrenc
 	);
 });
 
-test('compiled-CSS gate: property names are canonicalised (case and escapes)', () => {
+void test('compiled-CSS gate: property names are canonicalised (case and escapes)', () => {
 	// uppercase property is still a z-index declaration
 	assert.equal(checkCompiledCssZIndex('.probe { Z-INDEX: 50; }').length, 1);
 	// escaped `i` in `z-index` (`\69` is `i`) is still a z-index declaration
@@ -1596,7 +1601,7 @@ test('compiled-CSS gate: property names are canonicalised (case and escapes)', (
 	);
 });
 
-test('compiled-CSS gate: only Tailwind exact generated scale selector is accepted', () => {
+void test('compiled-CSS gate: only Tailwind exact generated scale selector is accepted', () => {
 	const definition = '--publy-z-raised: 10;';
 	const generated = `@layer theme { :root, :host { ${definition} } }`;
 	assert.deepEqual(checkCompiledCssZIndex(generated), []);
@@ -1637,7 +1642,7 @@ test('compiled-CSS gate: only Tailwind exact generated scale selector is accepte
 	}
 });
 
-test('compiled-CSS gate: emitted tiers must belong to the canonical app.css scale', () => {
+void test('compiled-CSS gate: emitted tiers must belong to the canonical app.css scale', () => {
 	const css =
 		'@layer theme { :root,:host { --publy-z-dependency-owned: 2147483647; } }';
 	assert.deepEqual(
@@ -1654,7 +1659,7 @@ test('compiled-CSS gate: emitted tiers must belong to the canonical app.css scal
 	);
 });
 
-test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-asset global counter)', () => {
+void test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-asset global counter)', () => {
 	// The emitted duplicate branch (`count > 1`) is the sole detector when a
 	// dependency re-declares an already-canonical tier in Tailwind's accepted
 	// generated form: `canonicalScaleTokens.has()` passes, `isGlobalScaleDefinition`
@@ -1705,7 +1710,7 @@ test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-asset g
 	);
 });
 
-test('compiled-CSS gate: escaped important identifier is decoded before comparison', () => {
+void test('compiled-CSS gate: escaped important identifier is decoded before comparison', () => {
 	// PostCSS strips a plain `!important` into `decl.important`, so the guard's
 	// `stripImportant` only fires on spellings the parser leaves in the value —
 	// the escaped `!\69mportant` form. Green when the value is a scale route,
@@ -1726,7 +1731,7 @@ test('compiled-CSS gate: escaped important identifier is decoded before comparis
 	);
 });
 
-test('compiled-CSS gate: allowlist occurrence count is global across assets', () => {
+void test('compiled-CSS gate: allowlist occurrence count is global across assets', () => {
 	const shared = new Map();
 	const sticky = inComponentsLayer(`${STICKY_HEADER_SELECTOR} { z-index: 5; }`);
 	assert.equal(
@@ -1753,7 +1758,7 @@ test('compiled-CSS gate: allowlist occurrence count is global across assets', ()
 	);
 });
 
-test('e2e (round 7 M2): runZIndexGuard threads one allowlist counter through all emitted assets', async () => {
+void test('e2e (round 7 M2): runZIndexGuard threads one allowlist counter through all emitted assets', async () => {
 	// The unit test above pins the *parameter*; this pins the wiring: one
 	// bound allowlist occurrence is green, the same rule in a second emitted
 	// asset reds because runZIndexGuard passes the same Map to every asset.
@@ -1792,7 +1797,7 @@ test('e2e (round 7 M2): runZIndexGuard threads one allowlist counter through all
 	);
 });
 
-test('e2e (round 7 M3): emitted CSS assets are collected case-insensitively', async () => {
+void test('e2e (round 7 M3): emitted CSS assets are collected case-insensitively', async () => {
 	// `collectCssPaths` folds `.css` names to ASCII lowercase, so an emitted
 	// asset with an uppercase extension cannot skip the compiled gate. A
 	// clean lowercase asset sits beside `FIXTURE.CSS` so the case-folding
@@ -1817,7 +1822,7 @@ test('e2e (round 7 M3): emitted CSS assets are collected case-insensitively', as
 	);
 });
 
-test('e2e (round 7 M3): productionBuild must return array-valued inline/raw path sets', async () => {
+void test('e2e (round 7 M3): productionBuild must return array-valued inline/raw path sets', async () => {
 	for (const [field, badValue] of [
 		['inlineCssPaths', 'nope'],
 		['rawTextPaths', 'nope'],
@@ -1841,7 +1846,7 @@ test('e2e (round 7 M3): productionBuild must return array-valued inline/raw path
 	}
 });
 
-test('CSS gates: @property cannot register a reserved scale token', () => {
+void test('CSS gates: @property cannot register a reserved scale token', () => {
 	const registration = [
 		'@property --publy-z-raised {',
 		"  syntax: '<integer>';",
@@ -1876,7 +1881,7 @@ test('CSS gates: @property cannot register a reserved scale token', () => {
 	);
 });
 
-test('CSS gates: non-registering at-rule params may reference the scale', () => {
+void test('CSS gates: non-registering at-rule params may reference the scale', () => {
 	const references = [
 		'@supports (z-index: var(--publy-z-raised)) {',
 		'  .supports-probe { z-index: var(--publy-z-raised); }',
@@ -1901,7 +1906,7 @@ test('CSS gates: non-registering at-rule params may reference the scale', () => 
 // End-to-end through the production scanner — isolated fixture trees whose
 // throwaway `src/` is compiled exactly as production compiles `apps/front/src`.
 // ---------------------------------------------------------------------------
-test('e2e (round 4 blocker 1): component-imported raw CSS is red in the emitted asset', async () => {
+void test('e2e (round 4 blocker 1): component-imported raw CSS is red in the emitted asset', async () => {
 	const { violations, emittedCssAssets } = await runFixtureGuard(
 		{
 			'component.ts': `import './evil.css';\nexport const component = 'probe';`,
@@ -1924,7 +1929,7 @@ test('e2e (round 4 blocker 1): component-imported raw CSS is red in the emitted 
 	);
 });
 
-test('e2e (round 4 blocker 2): residual data-URL imports fail closed', async () => {
+void test('e2e (round 4 blocker 2): residual data-URL imports fail closed', async () => {
 	const dataImport =
 		'@import url("data:text/css,.evil%7Bposition%3Arelative%3Bz-index%3A997%7D");';
 	const { violations, emittedCssAssets } = await runFixtureGuard(
@@ -1944,7 +1949,7 @@ test('e2e (round 4 blocker 2): residual data-URL imports fail closed', async () 
 	);
 });
 
-test('e2e (round 4 blocker 2): resolved local relative imports stay clean', async () => {
+void test('e2e (round 4 blocker 2): resolved local relative imports stay clean', async () => {
 	const { violations, emittedCssAssets } = await runFixtureGuard(
 		{
 			'component.ts': `import './parent.css';\nexport const component = 'probe';`,
@@ -1971,7 +1976,7 @@ test('e2e (round 4 blocker 2): resolved local relative imports stay clean', asyn
 	);
 });
 
-test('e2e (round 5 provenance): nested CSS imports retain authored filenames', async () => {
+void test('e2e (round 5 provenance): nested CSS imports retain authored filenames', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'component.ts': `import './parent.css';\nexport const component = 'probe';`,
@@ -1995,7 +2000,7 @@ test('e2e (round 5 provenance): nested CSS imports retain authored filenames', a
 	);
 });
 
-test('e2e (round 5 blocker 2): scans the fresh build result instead of stale dist', async () => {
+void test('e2e (round 5 blocker 2): scans the fresh build result instead of stale dist', async () => {
 	const { violations, emittedCssAssets } = await runFixtureGuard(
 		{ 'probe.ts': `export const probe = 'probe';` },
 		'',
@@ -2032,7 +2037,7 @@ test('e2e (round 5 blocker 2): scans the fresh build result instead of stale dis
 	);
 });
 
-test('e2e (round 5 blocker 2): guard-owned output overrides configured Vite outDir', async () => {
+void test('e2e (round 5 blocker 2): guard-owned output overrides configured Vite outDir', async () => {
 	const root = await mkdtemp(path.join(scriptsDir, 'zindex-outdir-'));
 	let buildResult;
 	try {
@@ -2075,7 +2080,7 @@ test('e2e (round 5 blocker 2): guard-owned output overrides configured Vite outD
 	}
 });
 
-test('production-build contract failures still run supplied cleanup', async () => {
+void test('production-build contract failures still run supplied cleanup', async () => {
 	let cleaned = false;
 	await assert.rejects(
 		runFixtureGuard(
@@ -2098,7 +2103,7 @@ test('production-build contract failures still run supplied cleanup', async () =
 	assert.equal(cleaned, true);
 });
 
-test('round 6 M3: an interrupted guard run removes the private build directory', async () => {
+void test('round 6 M3: an interrupted guard run removes the private build directory', async () => {
 	// The `finally` cleanup cannot run when the process is killed, so the CLI
 	// installs SIGINT/SIGTERM handlers that remove the live temp dir before
 	// exiting. Spawn the real CLI, wait for its private build dir to appear,
@@ -2142,7 +2147,7 @@ test('round 6 M3: an interrupted guard run removes the private build directory',
 	assert.deepEqual(remaining, []);
 });
 
-test('e2e (round 5 important 2): unimported CSS samples stay green', async () => {
+void test('e2e (round 5 important 2): unimported CSS samples stay green', async () => {
 	const { violations, emittedCssAssets } = await runFixtureGuard({
 		'probe.ts': `export const probe = 'probe';`,
 		'unshipped-sample.css': '.sample { --publy-z-sample-only: 999; }',
@@ -2156,7 +2161,7 @@ test('e2e (round 5 important 2): unimported CSS samples stay green', async () =>
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 5 audit): unimported script link samples stay green', async () => {
+void test('e2e (round 5 audit): unimported script link samples stay green', async () => {
 	const { violations } = await runFixtureGuard({
 		'probe.ts': `export const probe = 'probe';`,
 		'unshipped-link-sample.tsx': [
@@ -2169,7 +2174,7 @@ test('e2e (round 5 audit): unimported script link samples stay green', async () 
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 6 I1): static JSX <style> element shipping raw z-index is red', async () => {
+void test('e2e (round 6 I1): static JSX <style> element shipping raw z-index is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx':
@@ -2185,7 +2190,7 @@ test('e2e (round 6 I1): static JSX <style> element shipping raw z-index is red',
 	);
 });
 
-test('e2e (round 6 I1): static <style> with harmless scale-routed CSS stays green', async () => {
+void test('e2e (round 6 I1): static <style> with harmless scale-routed CSS stays green', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx':
@@ -2197,7 +2202,7 @@ test('e2e (round 6 I1): static <style> with harmless scale-routed CSS stays gree
 	assert.deepEqual(violations, []);
 });
 
-test('e2e: static String.raw style payloads are scanned by the real guard', async () => {
+void test('e2e: static String.raw style payloads are scanned by the real guard', async () => {
 	for (const payload of [
 		'export const probe = <style>{String.raw`.probe { z-index: 2147483647; }`}</style>;',
 		[
@@ -2216,7 +2221,7 @@ test('e2e: static String.raw style payloads are scanned by the real guard', asyn
 	}
 });
 
-test('e2e (round 2): prefixed globals and const aliases of String.raw are scanned', async () => {
+void test('e2e (round 2): prefixed globals and const aliases of String.raw are scanned', async () => {
 	const redSource = [
 		'const R = String.raw;',
 		'export const probe = <>',
@@ -2260,7 +2265,7 @@ test('e2e (round 2): prefixed globals and const aliases of String.raw are scanne
 	);
 });
 
-test('e2e (round 2): String.raw scans raw template text, not cooked text', async () => {
+void test('e2e (round 2): String.raw scans raw template text, not cooked text', async () => {
 	const escapedSource = [
 		'export const probe = <style>{String.raw`.r2-escaped { z-ind\\',
 		'ex: 9; }`}</style>;',
@@ -2293,7 +2298,7 @@ test('e2e (round 2): String.raw scans raw template text, not cooked text', async
 	);
 });
 
-test('e2e (issue #1120): shadowed String.raw spellings stay in the runtime bucket — fail-closed through the real guard', async () => {
+void test('e2e (issue #1120): shadowed String.raw spellings stay in the runtime bucket — fail-closed through the real guard', async () => {
 	// PR #1118 taught the guard to recognize String.raw through
 	// globalThis/window/self prefixes and module-scope const alias chains,
 	// with the nearestBinding shadow check re-applied at every hop. The
@@ -2431,7 +2436,7 @@ test('e2e (issue #1120): shadowed String.raw spellings stay in the runtime bucke
 	}
 });
 
-test('e2e (round 6 I1): ?inline CSS ships as JS and is red via the authored inline walk', async () => {
+void test('e2e (round 6 I1): ?inline CSS ships as JS and is red via the authored inline walk', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -2453,7 +2458,7 @@ test('e2e (round 6 I1): ?inline CSS ships as JS and is red via the authored inli
 	);
 });
 
-test('e2e (round 7 I2): ?inline on every Vite CSS language extension is red', async () => {
+void test('e2e (round 7 I2): ?inline on every Vite CSS language extension is red', async () => {
 	// The provenance gate uses Vite's own CSS-language set (`isCSSRequest`),
 	// so `.pcss` and `.postcss` — first-class CSS with no preprocessor
 	// dependency — cannot smuggle an inline payload past the walk.
@@ -2496,7 +2501,7 @@ test('e2e (round 7 I2): ?inline on every Vite CSS language extension is red', as
 		/Preprocessor dependency "sugarss" not found/,
 	);
 });
-test('e2e (round 7 I2): ?raw on a non-CSS file holding CSS text is red', async () => {
+void test('e2e (round 7 I2): ?raw on a non-CSS file holding CSS text is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -2518,7 +2523,7 @@ test('e2e (round 7 I2): ?raw on a non-CSS file holding CSS text is red', async (
 	);
 });
 
-test('e2e (round 7 I2): ?raw on plain non-CSS text stays green', async () => {
+void test('e2e (round 7 I2): ?raw on plain non-CSS text stays green', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -2537,7 +2542,7 @@ test('e2e (round 7 I2): ?raw on plain non-CSS text stays green', async () => {
 	);
 });
 
-test('e2e (round 8 I3): ?raw CSS-looking text displayed in <pre> stays green', async () => {
+void test('e2e (round 8 I3): ?raw CSS-looking text displayed in <pre> stays green', async () => {
 	// The imported bytes ARE valid CSS, but the only sink is a text node —
 	// the bytes are displayed as escaped text, never shipped as a
 	// stylesheet. The guard distinguishes by import binding, not by file
@@ -2560,7 +2565,7 @@ test('e2e (round 8 I3): ?raw CSS-looking text displayed in <pre> stays green', a
 	);
 });
 
-test('e2e (round 8 I2): unparseable browser-valid ?raw CSS in a <style> sink is a named diagnostic', async () => {
+void test('e2e (round 8 I2): unparseable browser-valid ?raw CSS in a <style> sink is a named diagnostic', async () => {
 	// CSS's legacy top-level `<!--`/`-->` comment tokens are valid for the
 	// browser but rejected by PostCSS, so the style-sink walk cannot parse
 	// the payload — that is a named diagnostic that fails the guard, never
@@ -2588,7 +2593,7 @@ test('e2e (round 8 I2): unparseable browser-valid ?raw CSS in a <style> sink is 
 	);
 });
 
-test('e2e (round 8 I2/I3): the same unparseable bytes displayed as text stay green', async () => {
+void test('e2e (round 8 I2/I3): the same unparseable bytes displayed as text stay green', async () => {
 	// The paired half of the round-8 I2 fixture: identical imported bytes
 	// that red in a <style> sink stay green when the only sink is a text
 	// node — the two cases are distinguished by the import binding's sink,
@@ -2612,7 +2617,7 @@ test('e2e (round 8 I2/I3): the same unparseable bytes displayed as text stay gre
 	);
 });
 
-test('e2e (round 11 B2): module-scope const aliases of a raw binding reach a style sink', async () => {
+void test('e2e (round 11 B2): module-scope const aliases of a raw binding reach a style sink', async () => {
 	// Round 10 B2(b): the per-file matcher only fired on the literal import
 	// identifier, so a one-line local alias shipped the raw CSS green. The
 	// alias (and an alias-of-alias chain) is the same binding, resolved
@@ -2644,7 +2649,7 @@ test('e2e (round 11 B2): module-scope const aliases of a raw binding reach a sty
 	}
 });
 
-test('e2e (round 11 B2): a template literal sink ships the raw binding bytes', async () => {
+void test('e2e (round 11 B2): a template literal sink ships the raw binding bytes', async () => {
 	// Round 10 B2(b): `` <style>{`${rawCss}`}</style> `` ships the same bytes
 	// as the bare binding; the sink walk must look through the substitution.
 	const { violations } = await runFixtureGuard(
@@ -2668,7 +2673,7 @@ test('e2e (round 11 B2): a template literal sink ships the raw binding bytes', a
 	);
 });
 
-test('e2e (round 11 B2): a Vite root-absolute ?raw specifier resolves against the project root', async () => {
+void test('e2e (round 11 B2): a Vite root-absolute ?raw specifier resolves against the project root', async () => {
 	// Round 10 B2(c): `/src/…?raw` is root-absolute for Vite (project root),
 	// but the round-9 resolver treated it as filesystem-absolute, missed the
 	// recorded module, and returned silently green. The bytes really ship.
@@ -2693,7 +2698,7 @@ test('e2e (round 11 B2): a Vite root-absolute ?raw specifier resolves against th
 	);
 });
 
-test('e2e (round 11 B2): an alias of a raw binding displayed in a text node stays green', async () => {
+void test('e2e (round 11 B2): an alias of a raw binding displayed in a text node stays green', async () => {
 	// The paired green half: the alias is the same binding, and its only
 	// consumer is a text node — displayed escaped text, never a stylesheet —
 	// exactly as the round-8 I3 narrowing protected.
@@ -2716,7 +2721,7 @@ test('e2e (round 11 B2): an alias of a raw binding displayed in a text node stay
 	);
 });
 
-test('e2e (round 13 B2): the raw resolver evaluates the transparent expression family', async () => {
+void test('e2e (round 13 B2): the raw resolver evaluates the transparent expression family', async () => {
 	// Round 12 B2: the resolver followed identifiers and template
 	// substitutions but silently returned no specifier for an object
 	// property, a conditional, or String(rawCss) — all four payloads
@@ -2825,7 +2830,7 @@ test('e2e (round 13 B2): the raw resolver evaluates the transparent expression f
 	);
 });
 
-test('e2e (round 13 B2): a raw binding inside an unhandled style-sink expression is a named diagnostic', async () => {
+void test('e2e (round 13 B2): a raw binding inside an unhandled style-sink expression is a named diagnostic', async () => {
 	// The fail-loud half of the family: a recorded raw binding inside an
 	// expression node the resolver cannot evaluate (a call, a binary) may
 	// ship its bytes as CSS unread — that is a named
@@ -2890,7 +2895,7 @@ test('e2e (round 13 B2): a raw binding inside an unhandled style-sink expression
 	);
 });
 
-test('e2e (round 15 B1): a partial element-access key reaching a recorded raw binding fails loud', async () => {
+void test('e2e (round 15 B1): a partial element-access key reaching a recorded raw binding fails loud', async () => {
 	// 2b0ff1bb returned the static operand of a one-sided `+` as a complete
 	// candidate set, so `styles['cs' + suffix]` resolved member `cs`, found
 	// it absent, and reported nothing — a silent pass while the raw bytes
@@ -2934,7 +2939,7 @@ test('e2e (round 15 B1): a partial element-access key reaching a recorded raw bi
 	);
 });
 
-test('e2e (round 15 B1): a partial element-access key never reads a member the code does not read', async () => {
+void test('e2e (round 15 B1): a partial element-access key never reads a member the code does not read', async () => {
 	// The paired false positive: `o['a' + rt]` provably starts with `'a'`, so
 	// 2b0ff1bb read member `a` and red on its raw z-index — a
 	// z-index-style-element-shipped violation for CSS that never ships (the
@@ -2958,7 +2963,7 @@ test('e2e (round 15 B1): a partial element-access key never reads a member the c
 	);
 });
 
-test('e2e (review B1): a conditional element-access key with a runtime branch never resolves only the static member', async () => {
+void test('e2e (review B1): a conditional element-access key with a runtime branch never resolves only the static member', async () => {
 	// Round-15 taught the one-sided `+` spelling that a partial key must not
 	// resolve its static member. The conditional spelling had the same hole:
 	// `styles[flag ? 'safe' : runtimeKey]` returned the static branch as a
@@ -3008,7 +3013,7 @@ test('e2e (review B1): a conditional element-access key with a runtime branch ne
 	);
 });
 
-test('e2e (round 15 B2/B3): every import binding shape of a ?raw module is recorded and resolved', async () => {
+void test('e2e (round 15 B2/B3): every import binding shape of a ?raw module is recorded and resolved', async () => {
 	// Round-14 B2: rawImportBindings recorded only the default clause or the
 	// namespace clause (an else-if), so `{ default as x }` — the default
 	// under another spelling — was not a recorded binding at all, and a
@@ -3047,7 +3052,7 @@ test('e2e (round 15 B2/B3): every import binding shape of a ?raw module is recor
 	);
 });
 
-test('raw sinks (round 17 I3): a non-default named element is recorded by name, never by omission', () => {
+void test('raw sinks (round 17 I3): a non-default named element is recorded by name, never by omission', () => {
 	// Round-14 B2's other half: a named element that is not `default` is
 	// undefined on a raw module (which only has a default export — the build
 	// cannot even compile such an import), so it must be recorded by name —
@@ -3155,7 +3160,7 @@ test('raw sinks (round 17 I3): a non-default named element is recorded by name, 
 // exactly one function (`classifyModuleKind`), which reads what the build
 // itself produced; the tests below pin the mechanism at the source level.
 // ---------------------------------------------------------------------------
-test('structural (round 17 B1 → round 19 B2): the single classifier and per-ID provenance are asserted behaviourally', async () => {
+void test('structural (round 17 B1 → round 19 B2): the single classifier and per-ID provenance are asserted behaviourally', async () => {
 	// Round-17 B1 claimed the single classifier by scanning the guard's own
 	// source for a handful of query-parsing spellings. Round-19 B2 showed
 	// that is a source-regex stand-in: it reds for the exact `split('?')`
@@ -3262,7 +3267,7 @@ test('structural (round 17 B1 → round 19 B2): the single classifier and per-ID
 	);
 });
 
-test('structural (round 17 B1): the classifier reads Vite-observable signals, never query tokens', () => {
+void test('structural (round 17 B1): the classifier reads Vite-observable signals, never query tokens', () => {
 	// The classifier's raw/inline answer is a pure function of the build's
 	// own transform result, module info marker, and load claim — the
 	// multi-query spelling `?v=1?raw` is raw because Vite transformed it as
@@ -3362,7 +3367,7 @@ test('structural (round 17 B1): the classifier reads Vite-observable signals, ne
 	);
 });
 
-test('e2e (round 17 B1): a second query separator cannot hide a raw module from either classifier', async () => {
+void test('e2e (round 17 B1): a second query separator cannot hide a raw module from either classifier', async () => {
 	// Round-16 B1's exact reproduction: `./x.txt?v=1?raw` is a raw module to
 	// Vite's own `/(?:\?|&)raw(?:&|$)/` test, but the round-15 hand-written
 	// `split('?')` discarded the second query segment and neither the build
@@ -3388,7 +3393,7 @@ test('e2e (round 17 B1): a second query separator cannot hide a raw module from 
 	);
 });
 
-test('e2e (round 17 B1): emitted bytes and recorded provenance agree for multi-query raw modules', async () => {
+void test('e2e (round 17 B1): emitted bytes and recorded provenance agree for multi-query raw modules', async () => {
 	// The B1 "real-build test": the module the build transformed as raw (its
 	// text is in an emitted JS asset) is exactly the module the provenance
 	// record names, for the `?v=1?raw` spelling Vite accepts and the guard
@@ -3446,7 +3451,7 @@ test('e2e (round 17 B1): emitted bytes and recorded provenance agree for multi-q
 	}
 });
 
-test('e2e (round 19 I1): a ?url import of a file that is also ?raw-imported stays green', async () => {
+void test('e2e (round 19 I1): a ?url import of a file that is also ?raw-imported stays green', async () => {
 	// Round-19 I1: the build recorded raw provenance only as a file path, so
 	// two distinct Vite module IDs for the same file (`?raw` and `?url`)
 	// collapsed to one path and the `?url` binding inherited the `?raw`
@@ -3476,7 +3481,7 @@ test('e2e (round 19 I1): a ?url import of a file that is also ?raw-imported stay
 	);
 });
 
-test('e2e (round 13 B2): the static-string family resolves the same transparent expressions', async () => {
+void test('e2e (round 13 B2): the static-string family resolves the same transparent expressions', async () => {
 	// The raw resolver's family is also the static-string family: an object
 	// property, a conditional, String(...), a template substitution, `+`, or
 	// a deep alias chain is just as transparent when the payload is a static
@@ -3573,7 +3578,7 @@ test('e2e (round 13 B2): the static-string family resolves the same transparent 
 	}
 });
 
-test('e2e (round 13 B2): static style text beside runtime children still ships and reds', async () => {
+void test('e2e (round 13 B2): static style text beside runtime children still ships and reds', async () => {
 	// Round 12 returned on the first non-static child, discarding the static
 	// text before it — a static payload beside a runtime child shipped green.
 	// Static JSX text and static expression branches always ship, so each is
@@ -3684,7 +3689,7 @@ test('e2e (round 13 B2): static style text beside runtime children still ships a
 	}
 });
 
-test('e2e (round 15 M2): an uncapped Cartesian product is a named diagnostic, not a hang', async () => {
+void test('e2e (round 15 M2): an uncapped Cartesian product is a named diagnostic, not a hang', async () => {
 	// cartesianStringJoin multiplies substitution candidate sets without a
 	// bound, so a template with several multi-candidate substitutions would
 	// hang the guard. The product has a *work* budget (round-19 I2): a
@@ -3717,7 +3722,7 @@ test('e2e (round 15 M2): an uncapped Cartesian product is a named diagnostic, no
 	);
 });
 
-test('e2e (round 17 I2): the Cartesian bound gates the work, not the legitimacy', async () => {
+void test('e2e (round 17 I2): the Cartesian bound gates the work, not the legitimacy', async () => {
 	// Round-16 I2: the 4096 cap reddened harmless, valid CSS at 13
 	// independent binary choices (2^13 = 8192 candidates) — a bound that
 	// reddens real code is a false positive. The round-19 I2 fix replaces the
@@ -3786,7 +3791,7 @@ test('e2e (round 17 I2): the Cartesian bound gates the work, not the legitimacy'
 	assert.match(above[0].message, /unresolvable payload/);
 });
 
-test('e2e (round 17 B2): overflow is monotone through every expression-family combinator', async () => {
+void test('e2e (round 17 B2): overflow is monotone through every expression-family combinator', async () => {
 	// Round-16 B2: the Cartesian cap is loud only at the top level — an
 	// overflowing candidate set nested in one branch of a conditional was
 	// replaced by the other branch's compliant value, so loud became quiet
@@ -3887,7 +3892,7 @@ test('e2e (round 17 B2): overflow is monotone through every expression-family co
 	}
 });
 
-test('e2e (round 13 B2): conditional rel/href and reserved-token keys are candidate-aware', async () => {
+void test('e2e (round 13 B2): conditional rel/href and reserved-token keys are candidate-aware', async () => {
 	// The same family at the remaining string sites: a conditional `rel` can
 	// provably evaluate to `stylesheet`, a conditional setProperty key or
 	// registerProperty name can provably write a reserved token — each reds
@@ -3939,7 +3944,7 @@ test('e2e (round 13 B2): conditional rel/href and reserved-token keys are candid
 	);
 });
 
-test('e2e (round 13 B2): a style sink with no raw binding stays in the runtime bucket', async () => {
+void test('e2e (round 13 B2): a style sink with no raw binding stays in the runtime bucket', async () => {
 	// The resolver family must not turn ordinary runtime payloads red: a
 	// plain runtime identifier or a member of a runtime owner contains no
 	// recorded raw binding, so the guard reports nothing — the declared
@@ -3961,7 +3966,7 @@ test('e2e (round 13 B2): a style sink with no raw binding stays in the runtime b
 	);
 });
 
-test("raw sinks: the import binding's sink, never the bytes, decides the walk", () => {
+void test("raw sinks: the import binding's sink, never the bytes, decides the walk", () => {
 	// Unit-level pair over `scanZIndexFile`'s sink walk: the same bytes red
 	// through a <style> sink, stay green through a <pre> sink, and red as a
 	// named diagnostic when the style-sink bytes cannot be parsed. A shadowed
@@ -4079,7 +4084,7 @@ test("raw sinks: the import binding's sink, never the bytes, decides the walk", 
 	);
 });
 
-test('e2e (round 13 I1/A2): every PostCSS failure shape is a named diagnostic', async () => {
+void test('e2e (round 13 I1/A2): every PostCSS failure shape is a named diagnostic', async () => {
 	// Round 12 I1-A2: a mutation that keyed the raw style-sink catch on a
 	// single `error.reason` (even the 'Unclosed comment' one) kept all 113
 	// tests green while restoring a silent failure for every other parse
@@ -4114,7 +4119,7 @@ test('e2e (round 13 I1/A2): every PostCSS failure shape is a named diagnostic', 
 	}
 });
 
-test('e2e (round 11 I1/A3): a <style> raw sink with the binding after other children stays red', async () => {
+void test('e2e (round 11 I1/A3): a <style> raw sink with the binding after other children stays red', async () => {
 	// The round-10 A3 mutation walked only the first child of a `<style>`
 	// element's raw-sink scan. A binding that is not the first child — the
 	// second or third — must still red, so a `children.slice(0, 1)`
@@ -4155,7 +4160,7 @@ test('e2e (round 11 I1/A3): a <style> raw sink with the binding after other chil
 	}
 });
 
-test('raw sinks: a style-sink specifier resolving to no recorded module is a named diagnostic', () => {
+void test('raw sinks: a style-sink specifier resolving to no recorded module is a named diagnostic', () => {
 	// The round-10 B2 half: the resolver's miss must fail loud by name, never
 	// the silent compliant default. The build's record contains the module
 	// (the binding exists), but the text map is missing its bytes — the
@@ -4179,7 +4184,7 @@ test('raw sinks: a style-sink specifier resolving to no recorded module is a nam
 	);
 });
 
-test('raw sinks (round 17 audit): an unmappable queried specifier still fails loud by name', () => {
+void test('raw sinks (round 17 audit): an unmappable queried specifier still fails loud by name', () => {
 	// Round-15 was loud for a `?raw`-carrying specifier the guard cannot
 	// resolve to a recorded module (an alias or otherwise unmappable
 	// spelling): z-index-unresolved-raw-import at the style sink. The
@@ -4246,7 +4251,7 @@ test('raw sinks (round 17 audit): an unmappable queried specifier still fails lo
 	);
 });
 
-test('e2e (round 6 M2): scanner over an empty source root fails closed', async () => {
+void test('e2e (round 6 M2): scanner over an empty source root fails closed', async () => {
 	await assert.rejects(
 		runFixtureGuard(
 			{ 'probe.ts': `export const probe = 'probe';` },
@@ -4261,7 +4266,7 @@ test('e2e (round 6 M2): scanner over an empty source root fails closed', async (
 	);
 });
 
-test('e2e (round 6 M2): no emitted CSS assets fails closed', async () => {
+void test('e2e (round 6 M2): no emitted CSS assets fails closed', async () => {
 	await assert.rejects(
 		runFixtureGuard(
 			{ 'probe.ts': `export const probe = 'probe';` },
@@ -4283,7 +4288,7 @@ test('e2e (round 6 M2): no emitted CSS assets fails closed', async () => {
 	);
 });
 
-test('e2e (round 6 M2): app.css missing from build provenance fails closed', async () => {
+void test('e2e (round 6 M2): app.css missing from build provenance fails closed', async () => {
 	await assert.rejects(
 		runFixtureGuard(
 			{ 'probe.ts': `export const probe = 'probe';` },
@@ -4308,7 +4313,7 @@ test('e2e (round 6 M2): app.css missing from build provenance fails closed', asy
 	);
 });
 
-test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a <style> is red', async () => {
+void test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a <style> is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -4329,7 +4334,7 @@ test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a <style> is
 	);
 });
 
-test('e2e (round 19 B3): an EOF-closed <style> in static HTML is walked, not silently skipped', async () => {
+void test('e2e (round 19 B3): an EOF-closed <style> in static HTML is walked, not silently skipped', async () => {
 	// Browser fragment parsing closes an open raw-text style element at EOF
 	// and applies its declarations, so omitting the closing `</style>` does
 	// not make the CSS inert. The static-HTML scanner previously required a
@@ -4357,7 +4362,7 @@ test('e2e (round 19 B3): an EOF-closed <style> in static HTML is walked, not sil
 	);
 });
 
-test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a stylesheet <link> is red', async () => {
+void test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a stylesheet <link> is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -4378,7 +4383,7 @@ test('e2e (round 6 I1): static dangerouslySetInnerHTML payload with a stylesheet
 	);
 });
 
-test('e2e (round 6 I1): static dangerouslySetInnerHTML with harmless HTML stays green', async () => {
+void test('e2e (round 6 I1): static dangerouslySetInnerHTML with harmless HTML stays green', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -4395,7 +4400,7 @@ test('e2e (round 6 I1): static dangerouslySetInnerHTML with harmless HTML stays 
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 7 I1/I4): static <style dangerouslySetInnerHTML> is red in both JSX spellings', async () => {
+void test('e2e (round 7 I1/I4): static <style dangerouslySetInnerHTML> is red in both JSX spellings', async () => {
 	// The `dangerouslySetInnerHTML` spelling of a static `<style>` payload
 	// ships the same raw CSS as the children spelling — including the
 	// self-closing form, whose attributes live on a JsxSelfClosingElement.
@@ -4430,7 +4435,7 @@ test('e2e (round 7 I1/I4): static <style dangerouslySetInnerHTML> is red in both
 	}
 });
 
-test('e2e (round 7 I1): self-closing <style> with scale-routed CSS stays green', async () => {
+void test('e2e (round 7 I1): self-closing <style> with scale-routed CSS stays green', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -4447,7 +4452,7 @@ test('e2e (round 7 I1): self-closing <style> with scale-routed CSS stays green',
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 7 audit): a static literal spread cannot smuggle a style payload', async () => {
+void test('e2e (round 7 audit): a static literal spread cannot smuggle a style payload', async () => {
 	// `{...{dangerouslySetInnerHTML: {__html: …}}}` is the same static
 	// payload spelled through a spread attribute; a static object literal is
 	// transparent through the spread, exactly as the object-literal
@@ -4517,7 +4522,7 @@ test('e2e (round 7 audit): a static literal spread cannot smuggle a style payloa
 	);
 });
 
-test('e2e (round 11 B1): a module-scope const object-literal spread resolves like the literal spelling', async () => {
+void test('e2e (round 11 B1): a module-scope const object-literal spread resolves like the literal spelling', async () => {
 	// `{...props}` whose source is a module-scope `const` bound to an object
 	// literal is the same static payload spelled through a binding — the
 	// payload is raw, so it reds exactly like the non-spread spelling. Round
@@ -4543,7 +4548,7 @@ test('e2e (round 11 B1): a module-scope const object-literal spread resolves lik
 	);
 });
 
-test('e2e (round 13 B1): an opaque-only spread in a provably style-capable position is a named diagnostic', async () => {
+void test('e2e (round 13 B1): an opaque-only spread in a provably style-capable position is a named diagnostic', async () => {
 	// Round 13 policy: an opaque spread fails loud by name wherever the
 	// position is *provably* style-capable — a `<style>` element (any
 	// attribute could be dangerouslySetInnerHTML shipping CSS), a
@@ -4601,7 +4606,7 @@ test('e2e (round 13 B1): an opaque-only spread in a provably style-capable posit
 	);
 });
 
-test('e2e (round 8 I4): a later unresolved spread shadows an earlier static style payload', async () => {
+void test('e2e (round 8 I4): a later unresolved spread shadows an earlier static style payload', async () => {
 	// Source-order last-write-wins, mirrored from real object/JSX semantics:
 	// `{...props}` may carry the attribute, so the earlier raw attribute no
 	// longer reaches the rendered element — the payload moves to the runtime
@@ -4626,7 +4631,7 @@ test('e2e (round 8 I4): a later unresolved spread shadows an earlier static styl
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 8 I4): descriptor spreads obey source-order last-write-wins', async () => {
+void test('e2e (round 8 I4): descriptor spreads obey source-order last-write-wins', async () => {
 	// A later unresolved spread may carry `rel`, so the earlier static
 	// `stylesheet` fact is invalidated and the descriptor leaves the guarded
 	// class. The same spread BEFORE an explicit member does not hide it — the
@@ -4667,7 +4672,7 @@ test('e2e (round 8 I4): descriptor spreads obey source-order last-write-wins', a
 	);
 });
 
-test('e2e (round 8 I4): an explicit raw payload after an unresolved spread stays red', async () => {
+void test('e2e (round 8 I4): an explicit raw payload after an unresolved spread stays red', async () => {
 	// The reverse ordering: the explicit attribute comes after `{...props}`
 	// and wins in JSX semantics, so the raw payload still ships.
 	const { violations } = await runFixtureGuard(
@@ -4692,7 +4697,7 @@ test('e2e (round 8 I4): an explicit raw payload after an unresolved spread stays
 	);
 });
 
-test('e2e (round 11 B1): registerProperty with a resolvable const spread stays red', async () => {
+void test('e2e (round 11 B1): registerProperty with a resolvable const spread stays red', async () => {
 	// Round 9's shared-member clearing disarmed the token-registration rule
 	// with five trailing characters: `{ name: … , ...runtime }` where
 	// `runtime` is a module-scope const object literal. The spread resolves,
@@ -4715,7 +4720,7 @@ test('e2e (round 11 B1): registerProperty with a resolvable const spread stays r
 	);
 });
 
-test('e2e (round 11 B1): a descriptor with a resolvable const spread stays red', async () => {
+void test('e2e (round 11 B1): a descriptor with a resolvable const spread stays red', async () => {
 	// The same shared-member clearing disarmed the stylesheet-link rule: a
 	// module-scope const object literal spread after static `rel`/`href`
 	// facts must not hide them.
@@ -4740,7 +4745,7 @@ test('e2e (round 11 B1): a descriptor with a resolvable const spread stays red',
 	);
 });
 
-test('e2e (round 11 B1): an unresolvable spread shadowing static facts is a named diagnostic', async () => {
+void test('e2e (round 11 B1): an unresolvable spread shadowing static facts is a named diagnostic', async () => {
 	// The paired proof for the genuinely opaque spread: it may carry or
 	// override the member, so the guard cannot verify what ships — that is a
 	// named `z-index-unresolved-spread-shadow` diagnostic, never the silent
@@ -4827,7 +4832,7 @@ test('e2e (round 11 B1): an unresolvable spread shadowing static facts is a name
 	}
 });
 
-test('e2e (round 11 B1): an opaque spread before an explicit member stays red without a diagnostic', async () => {
+void test('e2e (round 11 B1): an opaque spread before an explicit member stays red without a diagnostic', async () => {
 	// Last-write-wins cuts both ways: the explicit member after the spread
 	// re-establishes the fact, so the link is provably a stylesheet and the
 	// guard reports exactly that — no spread diagnostic on a provable value.
@@ -4851,7 +4856,7 @@ test('e2e (round 11 B1): an opaque spread before an explicit member stays red wi
 	);
 });
 
-test('e2e (round 13 B1): const-object alias chains resolve to a fixpoint at any depth', async () => {
+void test('e2e (round 13 B1): const-object alias chains resolve to a fixpoint at any depth', async () => {
 	// Round 12 B1: a two-hop const-object spread (`const b = a; <style
 	// {...b} />` where `a` is a static object literal) looked "genuinely
 	// opaque" to the one-hop resolver and shipped the raw payload green when
@@ -4899,7 +4904,7 @@ test('e2e (round 13 B1): const-object alias chains resolve to a fixpoint at any 
 	}
 });
 
-test('e2e (round 13 B1): a spread const cycle terminates as an opaque named diagnostic', async () => {
+void test('e2e (round 13 B1): a spread const cycle terminates as an opaque named diagnostic', async () => {
 	// A const-alias cycle (`const a = b; const b = a`) and an object-literal
 	// spread cycle (`const a = {...b}; const b = {...a}`) must terminate —
 	// the resolver treats the cycle as opaque and the provably style-capable
@@ -4931,7 +4936,7 @@ test('e2e (round 13 B1): a spread const cycle terminates as an opaque named diag
 	}
 });
 
-test('e2e (round 13 B1): a shadowed module-scope const is not a spread source', async () => {
+void test('e2e (round 13 B1): a shadowed module-scope const is not a spread source', async () => {
 	// `nearestBinding` gates the const resolution: the parameter shadows the
 	// module-scope `const`, so the spread inside the function is genuinely
 	// opaque. Round 11 kept the opaque-only style-element spread green; round
@@ -4957,7 +4962,7 @@ test('e2e (round 13 B1): a shadowed module-scope const is not a spread source', 
 	);
 });
 
-test('e2e (round 11 B1): the round-8 safe-payload reproduction stays green through resolution', async () => {
+void test('e2e (round 11 B1): the round-8 safe-payload reproduction stays green through resolution', async () => {
 	// The legitimate case round 9 was narrowing for: a later resolvable
 	// spread whose payload is scale-routed wins last-write-wins, so the
 	// element ships safe CSS. Round 9 kept it green by clearing; round 11
@@ -4982,7 +4987,7 @@ test('e2e (round 11 B1): the round-8 safe-payload reproduction stays green throu
 	assert.deepEqual(violations, []);
 });
 
-test('e2e (round 11 M1): a non-static dangerouslySetInnerHTML suppresses children inspection', async () => {
+void test('e2e (round 11 M1): a non-static dangerouslySetInnerHTML suppresses children inspection', async () => {
 	// The round-10 M1 probe: the code comment says a non-static dSIH payload
 	// is the runtime bucket — React ignores children whenever dSIH is
 	// present, so the children never ship as CSS. The code now matches the
@@ -5023,7 +5028,7 @@ test('e2e (round 11 M1): a non-static dangerouslySetInnerHTML suppresses childre
 	);
 });
 
-test('e2e (round 11 I1/A1): the transparent wrapper set at the spread member is equivalent', async () => {
+void test('e2e (round 11 I1/A1): the transparent wrapper set at the spread member is equivalent', async () => {
 	// The round-9 fix unwraps the spread member with the full transparent set
 	// (parentheses, `as`, type assertions, non-null, `satisfies`). The round-7
 	// test pins the parenthesized spelling only; this parameterizes the
@@ -5054,7 +5059,7 @@ test('e2e (round 11 I1/A1): the transparent wrapper set at the spread member is 
 	}
 });
 
-test('e2e (round 13 I1/A1): nested transparent wrappers are unwrapped to a fixpoint', async () => {
+void test('e2e (round 13 I1/A1): nested transparent wrappers are unwrapped to a fixpoint', async () => {
 	// Round 12 I1-A1: a mutation that unwrapped at most one semantic wrapper
 	// plus parentheses at the spread-member site kept all 113 tests green
 	// while `((object as const)!)` went silent. The unwrap loops until the
@@ -5133,7 +5138,7 @@ test('e2e (round 13 I1/A1): nested transparent wrappers are unwrapped to a fixpo
 	);
 });
 
-test('e2e (round 13 I1/A3): a raw binding at the last child position reds for any child count', async () => {
+void test('e2e (round 13 I1/A3): a raw binding at the last child position reds for any child count', async () => {
 	// Round 12 I1-A3: a mutation that walked `node.children.slice(0, 3)`
 	// kept all 113 tests green while a raw binding in child four went
 	// silent. The walk iterates every child, so the class assertion
@@ -5170,7 +5175,7 @@ test('e2e (round 13 I1/A3): a raw binding at the last child position reds for an
 	}
 });
 
-test('e2e (round 7 M1): unparseable static <style> payload is a named diagnostic, not a crash', async () => {
+void test('e2e (round 7 M1): unparseable static <style> payload is a named diagnostic, not a crash', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -5190,7 +5195,7 @@ test('e2e (round 7 M1): unparseable static <style> payload is a named diagnostic
 	);
 });
 
-test('e2e (round 7 M1): unparseable static HTML <style> payload is a named diagnostic', async () => {
+void test('e2e (round 7 M1): unparseable static HTML <style> payload is a named diagnostic', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -5211,7 +5216,7 @@ test('e2e (round 7 M1): unparseable static HTML <style> payload is a named diagn
 	assert.match(violations[0].message, /cannot be parsed as CSS \(Unknown word/);
 });
 
-test('e2e (round 7 M1): ?raw CSS that cannot be parsed is a named diagnostic', async () => {
+void test('e2e (round 7 M1): ?raw CSS that cannot be parsed is a named diagnostic', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -5241,7 +5246,7 @@ test('e2e (round 7 M1): ?raw CSS that cannot be parsed is a named diagnostic', a
 	);
 });
 
-test('e2e (round 5 audit): build-reachable static script escapes are red', async () => {
+void test('e2e (round 5 audit): build-reachable static script escapes are red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'../shared/escape.ts': [
@@ -5258,7 +5263,7 @@ test('e2e (round 5 audit): build-reachable static script escapes are red', async
 	);
 });
 
-test('e2e (round 5 policy): a build-reachable second scale stylesheet stays red', async () => {
+void test('e2e (round 5 policy): a build-reachable second scale stylesheet stays red', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.ts': `export const probe = 'probe';`,
@@ -5277,7 +5282,7 @@ test('e2e (round 5 policy): a build-reachable second scale stylesheet stays red'
 	);
 });
 
-test('e2e (round 5 minor 2): identical authored text cannot hide a distinct shipped violation', async () => {
+void test('e2e (round 5 minor 2): identical authored text cannot hide a distinct shipped violation', async () => {
 	const source = '--publy-z-suppression: 999';
 	const { violations } = await runFixtureGuard(
 		{ 'probe.ts': `export const probe = 'probe';` },
@@ -5301,7 +5306,7 @@ test('e2e (round 5 minor 2): identical authored text cannot hide a distinct ship
 	);
 });
 
-test('e2e (blocker 1): @source inline("z-5") + \'z-\' + 5 concatenation is red via the compiled gate', async () => {
+void test('e2e (blocker 1): @source inline("z-5") + \'z-\' + 5 concatenation is red via the compiled gate', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'concat.tsx': `export const view = <div className={'z-' + 5} />;` },
 		`@source inline("z-5");\n`,
@@ -5320,7 +5325,7 @@ test('e2e (blocker 1): @source inline("z-5") + \'z-\' + 5 concatenation is red v
 	);
 });
 
-test('e2e (blocker 1): [z-index:5] arbitrary property is red at source and in the compiled gate', async () => {
+void test('e2e (blocker 1): [z-index:5] arbitrary property is red at source and in the compiled gate', async () => {
 	const { violations } = await runFixtureGuard({
 		'arbitrary.tsx': `export const view = <div className="[z-index:5]" />;`,
 	});
@@ -5340,7 +5345,7 @@ test('e2e (blocker 1): [z-index:5] arbitrary property is red at source and in th
 	);
 });
 
-test('e2e (blocker 2): uppercase Z-INDEX property in an @utility is red', async () => {
+void test('e2e (blocker 2): uppercase Z-INDEX property in an @utility is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': `export const view = <div className="layer-probe" />;` },
 		'@utility layer-probe { Z-INDEX: 50; }\n',
@@ -5354,7 +5359,7 @@ test('e2e (blocker 2): uppercase Z-INDEX property in an @utility is red', async 
 	);
 });
 
-test('e2e (blocker 2): escaped z-\\69ndex property in an @utility is red', async () => {
+void test('e2e (blocker 2): escaped z-\\69ndex property in an @utility is red', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': `export const view = <div className="layer-probe" />;` },
 		'@utility layer-probe { z-\\69ndex: 50; }\n',
@@ -5368,7 +5373,7 @@ test('e2e (blocker 2): escaped z-\\69ndex property in an @utility is red', async
 	);
 });
 
-test('e2e (blocker 3): both !important spellings of a scale utility stay green', async () => {
+void test('e2e (blocker 3): both !important spellings of a scale utility stay green', async () => {
 	const { violations } = await runFixtureGuard({
 		'important-suffix.tsx': `export const view = <div className="z-(--publy-z-raised)!" />;`,
 		'important-prefix.tsx': `export const view = <div className="!z-(--publy-z-raised)" />;`,
@@ -5403,33 +5408,33 @@ const assertAncestryMutationIsRed = async (mutation: string) => {
 	);
 };
 
-test('e2e (round 3 blocker 1): an outer rule changes the allowlisted ancestry', async () => {
+void test('e2e (round 3 blocker 1): an outer rule changes the allowlisted ancestry', async () => {
 	const cleanRule = `${STICKY_HEADER_SELECTOR} { z-index: 5; }`;
 	await assertAncestryMutationIsRed(
 		`@layer components { .evil { ${cleanRule} } }`,
 	);
 });
 
-test('e2e (round 3 blocker 1): @media changes the allowlisted ancestry', async () => {
+void test('e2e (round 3 blocker 1): @media changes the allowlisted ancestry', async () => {
 	const cleanRule = `${STICKY_HEADER_SELECTOR} { z-index: 5; }`;
 	await assertAncestryMutationIsRed(
 		`@layer components { @media (min-width: 1px) { ${cleanRule} } }`,
 	);
 });
 
-test('e2e (round 3 blocker 1): @supports changes the allowlisted ancestry', async () => {
+void test('e2e (round 3 blocker 1): @supports changes the allowlisted ancestry', async () => {
 	const cleanRule = `${STICKY_HEADER_SELECTOR} { z-index: 5; }`;
 	await assertAncestryMutationIsRed(
 		`@layer components { @supports (display: grid) { ${cleanRule} } }`,
 	);
 });
 
-test('e2e (round 3 blocker 1): the allowance requires the expected @layer', async () => {
+void test('e2e (round 3 blocker 1): the allowance requires the expected @layer', async () => {
 	const cleanRule = `${STICKY_HEADER_SELECTOR} { z-index: 5; }`;
 	await assertAncestryMutationIsRed(`@layer utilities { ${cleanRule} }`);
 });
 
-test('e2e (round 3 blocker 2): CSS // custom-property value cannot hide the next declaration', async () => {
+void test('e2e (round 3 blocker 2): CSS // custom-property value cannot hide the next declaration', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		'.probe { --marker: //; z-index: 50; }\n',
@@ -5441,7 +5446,7 @@ test('e2e (round 3 blocker 2): CSS // custom-property value cannot hide the next
 	);
 });
 
-test('e2e (round 3 important 1): braces in a custom-property value stay clean', async () => {
+void test('e2e (round 3 important 1): braces in a custom-property value stay clean', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		'.probe { --payload: { z-index: 50; }; }\n',
@@ -5453,7 +5458,7 @@ test('e2e (round 3 important 1): braces in a custom-property value stay clean', 
 	);
 });
 
-test('e2e (round 3 important 2): CSS keywords and function names are ASCII-case-insensitive', async () => {
+void test('e2e (round 3 important 2): CSS keywords and function names are ASCII-case-insensitive', async () => {
 	const { violations } = await runFixtureGuard({
 		'probe.tsx':
 			'export const probe = <div className="z-[AUTO] z-[InHeRiT] z-[VAR(--publy-z-raised)]" />;',
@@ -5465,7 +5470,7 @@ test('e2e (round 3 important 2): CSS keywords and function names are ASCII-case-
 	);
 });
 
-test('e2e (round 3 important 3): escaped important is decoded before comparison', async () => {
+void test('e2e (round 3 important 3): escaped important is decoded before comparison', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		'.probe { z-index: var(--publy-z-raised) !\\69mportant; }\n',
@@ -5477,7 +5482,7 @@ test('e2e (round 3 important 3): escaped important is decoded before comparison'
 	);
 });
 
-test('e2e (round 3 audit): local scale-token definitions cannot smuggle raw stacking values', async () => {
+void test('e2e (round 3 audit): local scale-token definitions cannot smuggle raw stacking values', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		[
@@ -5498,7 +5503,7 @@ test('e2e (round 3 audit): local scale-token definitions cannot smuggle raw stac
 	);
 });
 
-test('e2e (round 3 audit): adding a tier in the global scale stays clean', async () => {
+void test('e2e (round 3 audit): adding a tier in the global scale stays clean', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		':root { --publy-z-new-tier: 130; }\n.probe { z-index: var(--publy-z-new-tier); }\n',
@@ -5510,7 +5515,7 @@ test('e2e (round 3 audit): adding a tier in the global scale stays clean', async
 	);
 });
 
-test('e2e (round 3 audit): script code cannot shadow a scale token', async () => {
+void test('e2e (round 3 audit): script code cannot shadow a scale token', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx':
@@ -5526,7 +5531,7 @@ test('e2e (round 3 audit): script code cannot shadow a scale token', async () =>
 	);
 });
 
-test('e2e (round 4 blocker 3): module const setProperty key cannot shadow a scale token', async () => {
+void test('e2e (round 4 blocker 3): module const setProperty key cannot shadow a scale token', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'probe.tsx': [
@@ -5545,7 +5550,7 @@ test('e2e (round 4 blocker 3): module const setProperty key cannot shadow a scal
 	);
 });
 
-test('e2e (round 4 important 1): imported root token override is rejected by provenance', async () => {
+void test('e2e (round 4 important 1): imported root token override is rejected by provenance', async () => {
 	const { violations } = await runFixtureGuard(
 		{
 			'component.ts': `import './override.css';\nexport const component = 'probe';`,
@@ -5567,7 +5572,7 @@ test('e2e (round 4 important 1): imported root token override is rejected by pro
 	);
 });
 
-test('e2e (round 4 important 1): duplicate canonical tiers are rejected', async () => {
+void test('e2e (round 4 important 1): duplicate canonical tiers are rejected', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.ts': `export const probe = 'probe';` },
 		':root { --publy-z-raised: 998; }\n',
@@ -5582,7 +5587,7 @@ test('e2e (round 4 important 1): duplicate canonical tiers are rejected', async 
 	);
 });
 
-test('e2e (round 3 audit): escaped and spaced safe values stay clean', async () => {
+void test('e2e (round 3 audit): escaped and spaced safe values stay clean', async () => {
 	const { violations } = await runFixtureGuard(
 		{ 'probe.tsx': 'export const probe = <div />;' },
 		[
@@ -5598,7 +5603,7 @@ test('e2e (round 3 audit): escaped and spaced safe values stay clean', async () 
 	);
 });
 
-test('e2e (innocent #987 scoping): component 1 stays green on the innocent constructs; their shipped pollution is a compiled-gate true positive', async () => {
+void test('e2e (innocent #987 scoping): component 1 stays green on the innocent constructs; their shipped pollution is a compiled-gate true positive', async () => {
 	// Issue #987's "no false positive on the innocent case" acceptance is
 	// scoped to the SOURCE pass, and the round-21 report must say so (I5): a
 	// `z-50` literal in a type literal, a `data-example` attribute, or a
@@ -5653,7 +5658,7 @@ test('e2e (innocent #987 scoping): component 1 stays green on the innocent const
 // ---------------------------------------------------------------------------
 // The live repository check — zero violations on the tree under test.
 // ---------------------------------------------------------------------------
-test('unmodified repository passes with zero violations', async () => {
+void test('unmodified repository passes with zero violations', async () => {
 	// The live-tree check runs one real production build (this is the suite's
 	// "one full scan per run"). The same invocation also pins the round-6 I2
 	// invariant — the build must record both the client and the SSR entry, or

@@ -329,7 +329,6 @@ const SCOPE_EXTRAS = {
 		'pnpm format',
 		'pnpm lint',
 		'node packages/scripts-ts/src/lint-front.ts --quiet',
-		'node packages/scripts-ts/src/check-no-floating-promises.ts',
 		KNP,
 		'just react-doctor',
 	],

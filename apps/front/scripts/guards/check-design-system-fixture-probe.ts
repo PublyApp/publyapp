@@ -11,7 +11,7 @@ import {
 const mode = process.env.FRONT2_DESIGN_GUARD_FIXTURE_PROBE;
 registerFixtureSignalHandlers();
 
-test('fixture probe creates one owned parent', async () => {
+void test('fixture probe creates one owned parent', async () => {
 	await makeFixture({
 		'probe.ts': 'export const probe = true;',
 	});

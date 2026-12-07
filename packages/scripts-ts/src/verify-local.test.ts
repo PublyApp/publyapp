@@ -109,11 +109,6 @@ test('FULL(front) includes the front lint lane CI runs', () => {
 	assert.ok(
 		commands.includes('node packages/scripts-ts/src/lint-front.ts --quiet'),
 	);
-	assert.ok(
-		commands.includes(
-			'node packages/scripts-ts/src/check-no-floating-promises.ts',
-		),
-	);
 });
 
 test('lockfile -> FULL(all) with a one-line reason', () => {
