@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -46,5 +52,21 @@ describe('LanguageSwitchButton', () => {
 		fireEvent.click(await screen.findByTestId('language-switch-fr'));
 
 		expect(mocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
+	});
+
+	test('closes the menu after a choice', async () => {
+		render(<LanguageSwitchButton />);
+
+		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(await screen.findByTestId('language-switch-fr'));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('language-switch-fr')).toBeNull(),
+		);
+		expect(
+			screen
+				.getByTestId('language-switch-button')
+				.getAttribute('aria-expanded'),
+		).toBe('false');
 	});
 });

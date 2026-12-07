@@ -42,6 +42,7 @@ export const LanguageSwitchButton = ({
 						<DropdownMenuRadioItem
 							key={locale}
 							value={locale}
+							closeOnClick
 							disabled={isSwitching}
 							data-testid={`${testIdPrefix}-${locale}`}
 						>

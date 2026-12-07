@@ -117,6 +117,7 @@ export const AppShellUserMenu = () => {
 									<DropdownMenuRadioItem
 										key={locale}
 										value={locale}
+										closeOnClick
 										disabled={language.isSwitching}
 										data-testid={`app-shell-user-menu-language-${locale}`}
 									>

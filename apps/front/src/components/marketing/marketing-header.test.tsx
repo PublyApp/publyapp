@@ -128,6 +128,17 @@ describe('MarketingHeader mega menu — keyboard', () => {
 		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
 	});
 
+	test('closes the language menu after a choice', async () => {
+		await renderHeader();
+
+		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('marketing-language-fr')).toBeNull(),
+		);
+	});
+
 	test('opens on Enter and exposes the panel it controls', async () => {
 		await renderHeader();
 
