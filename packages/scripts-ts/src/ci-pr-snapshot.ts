@@ -269,7 +269,7 @@ export const createPrSnapshot = (input: PrSnapshotInput): PrSnapshot => {
 };
 
 const ghJson = <T>(args: string[]): T =>
-	sharedGhJson<T>(args, undefined, execFileGh);
+	sharedGhJson<T>(args, undefined, execFileGh, `gh ${args.join(' ')}`);
 
 const LIVE_PR_MERGE_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid potentialMergeCommit{oid tree{oid} parents(first:3){nodes{oid}}}}}}`;
 

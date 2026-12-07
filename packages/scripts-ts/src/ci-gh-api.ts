@@ -21,6 +21,8 @@ export const execFileGh = (
 		const stdout = execFileSync('gh', args, {
 			cwd,
 			encoding: 'utf8',
+			// stderr is returned to the caller, never echoed: an expected failure stays silent.
+			stdio: ['ignore', 'pipe', 'pipe'],
 			maxBuffer,
 		});
 		return { status: 0, stdout, stderr: '' };
@@ -46,11 +48,12 @@ export const ghText = (
 	args: string[],
 	maxBuffer: number = DEFAULT_GH_MAX_BUFFER,
 	run: GhApiRunner = execFileGhApi,
+	command = 'gh api',
 ): string => {
 	const result = run(args, maxBuffer);
 	if (result.status !== 0) {
 		throw new Error(
-			`gh api failed with status ${String(result.status)}: ${result.stderr.trim()}`,
+			`${command} failed with status ${String(result.status)}: ${result.stderr.trim()}`,
 		);
 	}
 	return result.stdout;
@@ -60,4 +63,5 @@ export const ghJson = <T = JsonValue>(
 	args: string[],
 	maxBuffer: number = DEFAULT_GH_MAX_BUFFER,
 	run: GhApiRunner = execFileGhApi,
-): T => JSON.parse(ghText(args, maxBuffer, run)) as T;
+	command = 'gh api',
+): T => JSON.parse(ghText(args, maxBuffer, run, command)) as T;
