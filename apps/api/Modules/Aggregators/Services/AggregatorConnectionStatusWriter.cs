@@ -14,8 +14,8 @@ namespace PublyApp.Api.Modules.Aggregators.Services;
 /// filter scopes the statement like every other query on the context.
 /// </summary>
 public static class AggregatorConnectionStatusWriter {
-	/// <summary>True when the row still held <paramref name="protectedKey"/> and was updated.</summary>
-	public static async Task<bool> SetStatusAsync(
+	/// <summary>Writes only while the row still holds <paramref name="protectedKey"/>; otherwise matches nothing.</summary>
+	public static async Task SetStatusAsync(
 		AppDbContext db,
 		AggregatorKind kind,
 		Guid? connectionId,
@@ -25,7 +25,7 @@ public static class AggregatorConnectionStatusWriter {
 		CancellationToken cancellationToken
 	) {
 		var now = DateTime.UtcNow;
-		var updated = await db.AggregatorConnection
+		await db.AggregatorConnection
 			.Where(c => c.Kind == kind
 				&& !c.IsDeleted
 				&& (connectionId == null || c.Id == connectionId)
@@ -38,6 +38,5 @@ public static class AggregatorConnectionStatusWriter {
 					.SetProperty(c => c.UpdatedAt, now),
 				cancellationToken
 			);
-		return updated > 0;
 	}
 }
