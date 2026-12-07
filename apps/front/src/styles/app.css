@@ -2638,17 +2638,6 @@ html.dark {
 		border-radius: var(--publy-radius-control);
 	}
 
-	.publy-data-table-view-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		border-radius: var(--publy-radius-control);
-	}
-
-	.publy-data-table-view-toggle .publy-data-table-view-toggle-item {
-		border-radius: 10px;
-	}
-
 	/* Card frame: table + footer live inside one ring card */
 	.publy-table-card {
 		@apply flex min-h-0 flex-col;

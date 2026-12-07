@@ -17,6 +17,7 @@ describe('Segmented', () => {
 				options={['a', 'b'] as const}
 				label={(code) => code.toUpperCase()}
 				ariaLabel="Vue"
+				itemTestId={(code) => `pick-${code}`}
 				onChange={onChange}
 			/>,
 		);
@@ -28,7 +29,7 @@ describe('Segmented', () => {
 			screen.getByRole('button', { name: 'B' }).getAttribute('aria-pressed'),
 		).toBe('true');
 
-		fireEvent.click(screen.getByRole('button', { name: 'A' }));
+		fireEvent.click(screen.getByTestId('pick-a'));
 		expect(onChange).toHaveBeenCalledWith('a');
 	});
 });
