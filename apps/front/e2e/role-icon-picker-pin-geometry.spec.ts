@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 /**
@@ -39,11 +39,6 @@ type Measurements = {
 	drawerBodyScrollWidth: number;
 	drawerBodyClientWidth: number;
 	pinCenterIsPainted: boolean;
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 /** Same minimal mock set as the contrast spec's sibling helper — tenant

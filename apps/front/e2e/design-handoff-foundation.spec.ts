@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const BASE_STAFF_PATH = '/staff/staff-users';
@@ -12,9 +12,28 @@ const STAFF_USERS_API_PATH = '/staff/users';
 // or rows are silently dropped.
 const HANDOFF_TENANT_ID = '0197b8f0-2222-7bbb-8bbb-bbbbbbbbbbbb';
 
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
+// One GET mock for a staff list endpoint: other methods and paths fall through.
+const mockStaffList = async (
+	page: Page,
+	glob: string,
+	path: string,
+	data: readonly object[],
+): Promise<void> => {
+	await page.route(glob, async (route) => {
+		if (
+			route.request().method() !== 'GET' ||
+			!isApiPath(route.request().url(), path)
+		) {
+			await route.fallback();
+			return;
+		}
+
+		await route.fulfill({
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ data, nextCursor: null }),
+		});
+	});
 };
 
 test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
@@ -147,35 +166,23 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/invitations**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), STAFF_INVITATIONS_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [
-						{
-							id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
-							email: 'member@example.com',
-							roleName: 'Admin',
-							status: 'Pending',
-							expiresAt: '2026-07-09T12:00:00Z',
-							acceptedAt: null,
-							createdAt: '2026-07-09T08:00:00Z',
-							invitedByName: 'Owner User',
-						},
-					],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(
+			page,
+			'**/staff/invitations**',
+			STAFF_INVITATIONS_PATH,
+			[
+				{
+					id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
+					email: 'member@example.com',
+					roleName: 'Admin',
+					status: 'Pending',
+					expiresAt: '2026-07-09T12:00:00Z',
+					acceptedAt: null,
+					createdAt: '2026-07-09T08:00:00Z',
+					invitedByName: 'Owner User',
+				},
+			],
+		);
 
 		await page.goto(STAFF_INVITATIONS_PATH);
 
@@ -193,32 +200,15 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/tenants**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), TENANT_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [
-						{
-							id: HANDOFF_TENANT_ID,
-							name: 'Handoff Tenant',
-							status: 'Active',
-							usersCount: 1,
-							maxUsers: 10,
-						},
-					],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(page, '**/staff/tenants**', TENANT_PATH, [
+			{
+				id: HANDOFF_TENANT_ID,
+				name: 'Handoff Tenant',
+				status: 'Active',
+				usersCount: 1,
+				maxUsers: 10,
+			},
+		]);
 
 		await page.goto(TENANT_PATH);
 
@@ -304,24 +294,7 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/users**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), STAFF_USERS_API_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(page, '**/staff/users**', STAFF_USERS_API_PATH, []);
 
 		await page.goto('/staff/staff-users?q=nonexistent');
 

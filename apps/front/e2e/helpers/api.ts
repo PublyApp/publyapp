@@ -15,6 +15,14 @@ import { API_URL } from './compose-env';
  * the default is the shared-stack URL. */
 export const API_BASE_URL = process.env.E2E_API_BASE_URL ?? API_URL;
 
+/** True when `url` targets the API origin at exactly `path` (query string and
+ * hash ignored). The one mock predicate every spec shares: a fix to the
+ * matching rule must not be repeated in sixteen copies. */
+export const isApiPath = (url: string, path: string): boolean => {
+	const parsed = new URL(url);
+	return parsed.origin === API_BASE_URL && parsed.pathname === path;
+};
+
 /**
  * The session token to put in `X-Session-Token` when a spec calls the API
  * directly (bypassing the app's client), e.g. to prove a server-side guard
