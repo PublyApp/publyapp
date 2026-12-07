@@ -119,9 +119,10 @@ export const partition = (
 	weights: { file: string; weight: number }[],
 	count: number,
 ): string[][] => {
-	// The planner refuses a non-positive count; this wrapper keeps its old
-	// "no shard requested, no files" answer.
-	if (count < 1) {
+	// `Array.from({ length: count })` floored a fractional count and yielded no
+	// shard below one; the planner only accepts integers, so keep that answer.
+	const shardCount = Number.isFinite(count) ? Math.floor(count) : 0;
+	if (shardCount < 1) {
 		return [];
 	}
 	return planWeighted(
@@ -130,7 +131,7 @@ export const partition = (
 			count: 0,
 			recorded: entry.weight,
 		})),
-		count,
+		shardCount,
 		0,
 	).map((shard) => shard.items);
 };

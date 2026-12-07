@@ -37,10 +37,6 @@ const weightOf = (unit: WeightedUnit, fallback: number): number =>
 		? unit.recorded
 		: unit.count * fallback;
 
-// Float sums of millisecond durations differ in the last bits; ties must stay ties.
-const EPSILON = 1e-9;
-const before = (left: number, right: number): boolean => left < right - EPSILON;
-
 type Shard = { lanes: number[]; items: string[]; tests: number; load: number };
 type Placement = {
 	shard: number;
@@ -49,10 +45,12 @@ type Placement = {
 	load: number;
 };
 
+// Exact comparison, like the Playwright partition this planner replaced: an
+// epsilon tie window would merge genuinely distinct plans.
 const lightest = (lanes: readonly number[]): number => {
 	let lane = 0;
 	for (let index = 1; index < lanes.length; index += 1) {
-		if ((lanes[index] ?? 0) < (lanes[lane] ?? 0) - EPSILON) {
+		if ((lanes[index] ?? 0) < (lanes[lane] ?? 0)) {
 			lane = index;
 		}
 	}
@@ -71,10 +69,9 @@ const bestPlacement = (shards: readonly Shard[], weight: number): Placement => {
 		const load = shard.load + weight;
 		if (
 			best === undefined ||
-			before(makespan, best.makespan) ||
-			(!before(best.makespan, makespan) &&
-				(before(load, best.load) ||
-					(!before(best.load, load) && index < best.shard)))
+			makespan < best.makespan ||
+			(makespan === best.makespan &&
+				(load < best.load || (load === best.load && index < best.shard)))
 		) {
 			best = { shard: index, lane, makespan, load };
 		}

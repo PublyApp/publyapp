@@ -171,6 +171,8 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['packages/scripts-ts/src/ci-e2e-cleanup.ts', 'e2e'],
 		['packages/scripts-ts/src/ci-e2e-cleanup.test.ts', 'e2e'],
 		['packages/scripts-ts/src/ci-e2e-rerun-guard.test.ts', 'e2e'],
+		['packages/scripts-ts/src/weighted-shard-plan.ts', 'e2e'],
+		['packages/scripts-ts/src/weighted-shard-plan.test.ts', 'e2e'],
 		['.github/CODEOWNERS', 'quality'],
 		['.oxlintrc.json', 'quality'],
 		['.oxfmtrc.json', 'quality'],
@@ -186,8 +188,6 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['packages/scripts-ts/src/shard-api-tests.test.ts', 'api'],
 		['packages/scripts-ts/src/test-api-shard.ts', 'api'],
 		['packages/scripts-ts/src/api-test-selection.ts', 'api'],
-		['packages/scripts-ts/src/weighted-shard-plan.ts', 'api'],
-		['packages/scripts-ts/src/weighted-shard-plan.test.ts', 'api'],
 		['packages/scripts-ts/src/ci-changed-paths.ts', 'api'],
 		['packages/scripts-ts/src/ci-changed-paths.test.ts', 'api'],
 		['packages/scripts-cs/PublyApp.Codegen/PublyApp.Codegen.csproj', 'api'],
@@ -208,6 +208,18 @@ test('lane patterns cover the complete central trigger classes', () => {
 			`${file} must select the ${lane} lane`,
 		);
 	}
+});
+
+test('the shared planner selects e2e, not api, until the API sharder imports it', () => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2604/merge',
+		files: ['packages/scripts-ts/src/weighted-shard-plan.ts'],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.e2e, 'true');
+	assert.equal(result.outputs.api, 'false');
 });
 
 test('e2e pattern includes flat ci-e2e runtime files without nearby false positives', () => {
