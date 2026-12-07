@@ -184,6 +184,7 @@ const AssignMembersBody = ({
 				<Button
 					type="button"
 					disabled={selection.selectedCount === 0 || assignMutation.isPending}
+					loading={assignMutation.isPending}
 					onClick={() => void submit()}
 				>
 					{t('assign-selected-members', { count: selection.selectedCount })}

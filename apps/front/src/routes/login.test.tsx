@@ -53,7 +53,6 @@ const EN_LABELS: TestLabelMap = {
 	'enter-your-password': 'Enter your password',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
-	'signing-in': 'Signing in…',
 	'session-expired-notice': 'Your session expired. Please sign in again.',
 	'password-reset-success': 'Password reset successfully',
 	'sign-in-to-pick-up-where-you-left-off':
@@ -175,7 +174,11 @@ describe('login route', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /Signing in/ })).toBeTruthy(),
+			expect(
+				screen
+					.getByRole('button', { name: 'Sign in' })
+					.getAttribute('aria-busy'),
+			).toBe('true'),
 		);
 		// jsdom does not emulate the native fieldset-disables-descendants
 		// cascade, so assert on the fieldset itself rather than the inputs.

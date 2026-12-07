@@ -168,7 +168,7 @@ export const IdentityForm = ({
 			</div>
 
 			<FormActionBar>
-				<Button type="submit" disabled={isPending}>
+				<Button type="submit" loading={isPending}>
 					{t('save-changes')}
 				</Button>
 			</FormActionBar>

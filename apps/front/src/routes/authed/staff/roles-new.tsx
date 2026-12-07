@@ -152,6 +152,7 @@ const NewStaffRoleForm = ({
 							type="submit"
 							variant="default"
 							disabled={createRole.isPending || query.isPending}
+							loading={createRole.isPending}
 						>
 							{t('create-role')}
 						</Button>

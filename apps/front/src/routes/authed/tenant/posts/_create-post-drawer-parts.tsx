@@ -44,11 +44,11 @@ export const HandoffPanel = ({
 					type="button"
 					variant="outline"
 					size="sm"
-					disabled={busy}
+					loading={busy}
 					onClick={onRetry}
 					data-testid="tenant-posts-create-image-retry"
 				>
-					{busy ? t('posts:image-retrying') : t('posts:image-retry')}
+					{t('posts:image-retry')}
 				</Button>
 				<Button
 					type="button"
@@ -83,10 +83,10 @@ export const CreatePostActions = ({
 			<Button
 				type="submit"
 				variant="default"
-				disabled={isSubmitting}
+				loading={isSubmitting}
 				data-testid="tenant-posts-create-save"
 			>
-				{isSubmitting ? t('posts:saving') : t('posts:save')}
+				{t('posts:save')}
 			</Button>
 		</div>
 	);

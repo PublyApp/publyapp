@@ -2,7 +2,6 @@ import {
 	IconAlertTriangle,
 	IconBuilding,
 	IconChevronRight,
-	IconLoader2,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { AuthAlert } from '~/components/auth/auth-alert';
@@ -134,14 +133,11 @@ export const TenantPortalPickerView = ({
 			<div className="mt-8 flex justify-start">
 				<Button
 					variant="ghost"
-					disabled={isLoggingOut}
+					loading={isLoggingOut}
 					onClick={() => logout()}
 					className="text-muted-foreground"
 					data-testid="tenant-portal-logout-button"
 				>
-					{isLoggingOut ? (
-						<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
-					) : null}
 					{t('log-out')}
 				</Button>
 			</div>

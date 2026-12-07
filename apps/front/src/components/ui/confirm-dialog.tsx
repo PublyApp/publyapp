@@ -113,7 +113,8 @@ export const ConfirmDialog = ({
 							variant={tone === 'danger' ? 'destructive' : 'default'}
 							className={`${footerButtonClass} font-semibold`}
 							onClick={onConfirm}
-							disabled={isPending || isConfirmDisabled}
+							loading={isPending}
+							disabled={isConfirmDisabled}
 						>
 							{confirmLabel}
 						</Button>

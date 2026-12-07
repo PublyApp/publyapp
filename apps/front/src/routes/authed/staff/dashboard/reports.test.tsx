@@ -182,7 +182,6 @@ const EN_LABELS: TestLabelMap = {
 	'dashboard-col-type': 'Type',
 	'dashboard-col-share': 'Share',
 	'dashboard-export': 'Export',
-	'dashboard-exporting': 'Export…',
 	'dashboard-export-format': 'Export format',
 	'dashboard-export-csv-hint': 'Spreadsheet',
 	'dashboard-export-json-hint': 'Raw data',
@@ -564,7 +563,7 @@ describe('staff dashboard reports', () => {
 		});
 	});
 
-	test('shows the pending label and disables the export while it runs', () => {
+	test('keeps the export label, sets aria-busy and disables the export while it runs', () => {
 		withData();
 		mocks.exportMutation.isPending = true;
 
@@ -574,7 +573,8 @@ describe('staff dashboard reports', () => {
 			'staff-dashboard-export-trigger',
 		) as HTMLButtonElement;
 		expect(trigger.disabled).toBe(true);
-		expect(trigger.textContent).toContain('Export…');
+		expect(trigger.getAttribute('aria-busy')).toBe('true');
+		expect(trigger.textContent).toContain('Export');
 	});
 
 	test('an auth failure on any query logs out through the shared path', () => {
