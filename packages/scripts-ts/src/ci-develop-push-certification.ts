@@ -1,6 +1,6 @@
 import process from 'node:process';
 
-import { execFileGhApi } from './ci-gh-api.ts';
+import { execFileGhApi, ghJson } from './ci-gh-api.ts';
 import type { GhApiRunner } from './ci-gh-api.ts';
 import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
@@ -154,17 +154,15 @@ export const certifyDevelopPush = ({
 export const createGhWorkflowRunsReader =
 	(repository: string, run: GhApiRunner = execFileGhApi): WorkflowRunReader =>
 	(sha: string) => {
-		const result = run([
-			`repos/${repository}/actions/runs?head_sha=${sha}&per_page=${RUNS_PER_PAGE}`,
-			'--jq',
-			'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion}]}',
-		]);
-		if (result.status !== 0) {
-			throw new Error(
-				`gh api failed with status ${String(result.status)}: ${result.stderr.trim()}`,
-			);
-		}
-		const payload: JsonValue = JSON.parse(result.stdout);
+		const payload = ghJson<JsonValue>(
+			[
+				`repos/${repository}/actions/runs?head_sha=${sha}&per_page=${RUNS_PER_PAGE}`,
+				'--jq',
+				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion}]}',
+			],
+			undefined,
+			run,
+		);
 
 		return parseWorkflowRunsPage(payload);
 	};

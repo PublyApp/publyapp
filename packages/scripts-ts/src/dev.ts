@@ -18,6 +18,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { execFileGh } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 const PORTS = [5454, 5000, 5050];
@@ -123,9 +124,10 @@ const worktreeByBranch = (clone) => {
 	return byBranch;
 };
 
+// A failed gh read is an expected miss (null); malformed JSON from a successful read still throws.
 const ghJson = (args, clone) => {
-	const out = tryRun('gh', args, clone);
-	return out === null ? null : JSON.parse(out);
+	const result = execFileGh(args, undefined, clone);
+	return result.status === 0 ? JSON.parse(result.stdout) : null;
 };
 
 // Issue → existing branch, in the spec's order: open PR closing it, branch linked on
