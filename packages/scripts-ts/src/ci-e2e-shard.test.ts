@@ -21,6 +21,7 @@ import {
 	buildPlan,
 	downloadPlan,
 	flattenTests,
+	listSuccessfulMergeQueueRuns,
 	partition,
 } from './ci-e2e-shard.ts';
 import { repoRoot } from './repo-root.ts';
@@ -743,4 +744,36 @@ test('downloadPlan reports a missing gh binary without throwing TypeError', () =
 		process.chdir(cwd);
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test('listSuccessfulMergeQueueRuns keeps runs with a numeric id and attempt', () => {
+	const calls: string[][] = [];
+	const runs = listSuccessfulMergeQueueRuns((args) => {
+		calls.push(args);
+		return {
+			status: 0,
+			stdout: JSON.stringify({
+				workflow_runs: [
+					{ id: 7, run_attempt: 2 },
+					{ id: 8 },
+					{ run_attempt: 1 },
+				],
+			}),
+			stderr: '',
+		};
+	});
+	assert.deepEqual(runs, [{ id: '7', attempt: '2' }]);
+	assert.match(calls[0]?.[0] ?? '', /actions\/workflows\/ci\.yml\/runs/);
+});
+
+test('listSuccessfulMergeQueueRuns throws the shared runner error on a gh failure', () => {
+	assert.throws(
+		() =>
+			listSuccessfulMergeQueueRuns(() => ({
+				status: 4,
+				stdout: '',
+				stderr: 'boom\n',
+			})),
+		/gh api failed with status 4: boom/,
+	);
 });

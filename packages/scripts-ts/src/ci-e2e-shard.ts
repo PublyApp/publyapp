@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
+import { execFileGh, ghJson } from './ci-gh-api.ts';
+import type { GhApiRunner } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
 import { isSecondsMap, planWeighted } from './weighted-shard-plan.ts';
@@ -167,18 +169,18 @@ const reportOf = (file: string): JsonNode =>
  * runs endpoint exposes `id` and `run_attempt` on every run, which is what the
  * `e2e-file-durations-<attempt>` artifact name needs.
  */
-const listSuccessfulMergeQueueRuns = (): { id: string; attempt: string }[] => {
-	const listed = execFileSync(
-		'gh',
+export const listSuccessfulMergeQueueRuns = (
+	run?: GhApiRunner,
+): { id: string; attempt: string }[] => {
+	const parsed = ghJson<{
+		workflow_runs?: { id?: number; run_attempt?: number }[];
+	}>(
 		[
-			'api',
 			'repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=merge_group&status=success&per_page=10',
 		],
-		{ encoding: 'utf8' },
+		undefined,
+		run,
 	);
-	const parsed = JSON.parse(listed) as {
-		workflow_runs?: { id?: number; run_attempt?: number }[];
-	};
 	const runs: { id: string; attempt: string }[] = [];
 	for (const run of parsed.workflow_runs ?? []) {
 		if (typeof run.id !== 'number' || typeof run.run_attempt !== 'number') {
@@ -192,19 +194,15 @@ const readDurationsArtifact = (
 	dir: string,
 	run: { id: string; attempt: string },
 ): Durations | undefined => {
-	const download = spawnSync(
-		'gh',
-		[
-			'run',
-			'download',
-			run.id,
-			'-n',
-			`e2e-file-durations-${run.attempt}`,
-			'-D',
-			dir,
-		],
-		{ encoding: 'utf8' },
-	);
+	const download = execFileGh([
+		'run',
+		'download',
+		run.id,
+		'-n',
+		`e2e-file-durations-${run.attempt}`,
+		'-D',
+		dir,
+	]);
 	if (download.status !== 0) {
 		return undefined;
 	}
@@ -333,15 +331,19 @@ export const downloadPlan = () => {
 	const dir = path.dirname(planFile());
 	mkdirSync(dir, { recursive: true });
 	for (const attempt of planAttempts()) {
-		const download = spawnSync(
-			'gh',
-			['run', 'download', runId, '-n', `e2e-shard-plan-${attempt}`, '-D', dir],
-			{ encoding: 'utf8' },
-		);
+		const download = execFileGh([
+			'run',
+			'download',
+			runId,
+			'-n',
+			`e2e-shard-plan-${attempt}`,
+			'-D',
+			dir,
+		]);
 		if (download.status === 0) {
 			return;
 		}
-		const reason = (download.stderr ?? '').trim().split('\n')[0] ?? '';
+		const reason = download.stderr.trim().split('\n')[0] ?? '';
 		console.log(
 			`::warning::plan artifact e2e-shard-plan-${attempt} is unavailable${reason.length > 0 ? ` (${reason})` : ''}; trying an earlier attempt`,
 		);

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 
@@ -8,6 +7,7 @@ import {
 	isDevelopPush,
 } from './ci-develop-push-certification.ts';
 import type { PushCertification } from './ci-develop-push-certification.ts';
+import { ghText } from './ci-gh-api.ts';
 import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
 import { isDirectRun } from './is-direct-run.ts';
@@ -275,24 +275,19 @@ if (isDirectRun(import.meta.url)) {
 		// `gh api --jq` on a missing property (or a literal `null`) exits 0
 		// with EMPTY stdout — parseChangedFilesTotal() is the strict boundary
 		// that keeps that from becoming a fabricated `0` via blind `Number()`.
-		const changedFilesTotalRaw = execFileSync(
-			'gh',
-			['api', `repos/${repo}/pulls/${prNumber}`, '--jq', '.changed_files'],
-			{ encoding: 'utf8' },
-		);
+		const changedFilesTotalRaw = ghText([
+			`repos/${repo}/pulls/${prNumber}`,
+			'--jq',
+			'.changed_files',
+		]);
 		changedFilesTotal = parseChangedFilesTotal(changedFilesTotalRaw);
 
-		const filesOutput = execFileSync(
-			'gh',
-			[
-				'api',
-				'--paginate',
-				`repos/${repo}/pulls/${prNumber}/files`,
-				'--jq',
-				'.[].filename',
-			],
-			{ encoding: 'utf8' },
-		);
+		const filesOutput = ghText([
+			'--paginate',
+			`repos/${repo}/pulls/${prNumber}/files`,
+			'--jq',
+			'.[].filename',
+		]);
 
 		files = filesOutput
 			.split('\n')
