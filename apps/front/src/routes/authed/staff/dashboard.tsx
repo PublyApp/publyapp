@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import {
 	createFileRoute,
 	Link,
@@ -5,7 +6,6 @@ import {
 	useRouterState,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { getActiveSection } from '~/lib/navigation/active-section';
 
 const TAB_ROUTE_SUFFIXES = ['activity', 'reports'] as const;
@@ -34,40 +34,31 @@ const StaffDashboardPage = () => {
 			</div>
 
 			<Tabs value={activeSection}>
-				<TabsList variant="line">
-					<TabsTrigger
-						value="overview"
-						// The prototype's 4px line-tab padding (#2339 fidelity);
-						// the shared default stays at the other pages' 12px.
-						className="group-data-[variant=line]/tabs-list:px-1"
-						render={<Link to="/staff/dashboard" />}
-					>
+				<Tabs.List variant="underline">
+					<Tabs.Tab value="overview" render={<Link to="/staff/dashboard" />}>
 						{t('overview')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="activity"
-						className="group-data-[variant=line]/tabs-list:px-1"
 						render={<Link to="/staff/dashboard/activity" />}
 					>
 						{t('activity')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="reports"
-						className="group-data-[variant=line]/tabs-list:px-1"
 						render={<Link to="/staff/dashboard/reports" />}
 					>
 						{t('reports')}
-					</TabsTrigger>
-				</TabsList>
+					</Tabs.Tab>
+				</Tabs.List>
 
-				{/* `TabsContent`'s own `text-sm` (14px/20px) overrode the page's
-				   13px/1.45 base for every card inside the tab (#2339 fidelity). */}
-				<TabsContent
+				{/* The page's 13px/1.45 base for every card inside the tab (#2339 fidelity). */}
+				<Tabs.Panel
 					value={activeSection}
 					className="mt-3 text-[13px] leading-[1.45]"
 				>
 					<Outlet />
-				</TabsContent>
+				</Tabs.Panel>
 			</Tabs>
 		</div>
 	);

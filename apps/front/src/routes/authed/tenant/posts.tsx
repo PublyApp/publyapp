@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import {
 	createFileRoute,
 	Link,
@@ -5,7 +6,6 @@ import {
 	useRouterState,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { getActiveSection } from '~/lib/navigation/active-section';
 
 const POSTS_TAB_ROUTE_SUFFIXES = ['drafts', 'history', 'queue'] as const;
@@ -29,30 +29,27 @@ const TenantPostsLayout = () => {
 	return (
 		<div className="space-y-5" data-testid="tenant-posts-page">
 			<Tabs value={activeSection}>
-				<TabsList variant="line">
-					<TabsTrigger value="calendar" render={<Link to="/tenant/posts" />}>
+				<Tabs.List variant="underline">
+					<Tabs.Tab value="calendar" render={<Link to="/tenant/posts" />}>
 						{t('calendar')}
-					</TabsTrigger>
-					<TabsTrigger
-						value="drafts"
-						render={<Link to="/tenant/posts/drafts" />}
-					>
+					</Tabs.Tab>
+					<Tabs.Tab value="drafts" render={<Link to="/tenant/posts/drafts" />}>
 						{t('drafts')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="history"
 						render={<Link to="/tenant/posts/history" />}
 					>
 						{t('history')}
-					</TabsTrigger>
-					<TabsTrigger value="queue" render={<Link to="/tenant/posts/queue" />}>
+					</Tabs.Tab>
+					<Tabs.Tab value="queue" render={<Link to="/tenant/posts/queue" />}>
 						{t('queue')}
-					</TabsTrigger>
-				</TabsList>
+					</Tabs.Tab>
+				</Tabs.List>
 
-				<TabsContent value={activeSection} className="mt-5">
+				<Tabs.Panel value={activeSection} className="mt-5">
 					<Outlet />
-				</TabsContent>
+				</Tabs.Panel>
 			</Tabs>
 		</div>
 	);

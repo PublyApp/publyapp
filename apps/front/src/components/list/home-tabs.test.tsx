@@ -24,17 +24,15 @@ describe('HomeTabs', () => {
 			/>,
 		);
 
-		expect(
-			screen.getByRole('button', { name: /Toutes/ }).textContent,
-		).toContain('11');
-		const active = screen.getByRole('button', { name: /Actives/ });
+		expect(screen.getByRole('tab', { name: /Toutes/ }).textContent).toContain(
+			'11',
+		);
+		const active = screen.getByRole('tab', { name: /Actives/ });
 		expect(active.textContent).toContain('8');
-		expect(active.getAttribute('aria-current')).toBeNull();
+		expect(active.getAttribute('aria-selected')).toBe('false');
 		expect(
-			screen
-				.getByRole('button', { name: /Toutes/ })
-				.getAttribute('aria-current'),
-		).toBe('page');
+			screen.getByRole('tab', { name: /Toutes/ }).getAttribute('aria-selected'),
+		).toBe('true');
 	});
 
 	test('reports a tab pick', () => {
@@ -47,7 +45,7 @@ describe('HomeTabs', () => {
 				onPick={onPick}
 			/>,
 		);
-		fireEvent.click(screen.getByRole('button', { name: /Actives/ }));
+		fireEvent.click(screen.getByRole('tab', { name: /Actives/ }));
 		expect(onPick).toHaveBeenCalledWith('active');
 	});
 
@@ -60,9 +58,9 @@ describe('HomeTabs', () => {
 				onPick={vi.fn()}
 			/>,
 		);
-		expect(
-			screen.getByRole('button', { name: /Toutes/ }).textContent,
-		).toContain('—');
+		expect(screen.getByRole('tab', { name: /Toutes/ }).textContent).toContain(
+			'—',
+		);
 	});
 
 	test('pins under the topbar on both breakpoints via the page-pad variable', () => {
@@ -74,7 +72,7 @@ describe('HomeTabs', () => {
 				onPick={vi.fn()}
 			/>,
 		);
-		const nav = screen.getByRole('navigation', { name: 'Organisations' });
+		const nav = screen.getByRole('tablist', { name: 'Organisations' });
 		expect(nav.className).toContain('top-[calc(var(--page-pad-top)*-1)]');
 		expect(nav.className).not.toContain('top-0');
 	});

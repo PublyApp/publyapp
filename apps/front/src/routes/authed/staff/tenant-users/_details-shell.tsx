@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -12,7 +13,6 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
-import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	toGlobalTenantUserDetails,
@@ -178,8 +178,8 @@ export const TenantUserDetailsShell = ({
 							</div>
 
 							<Tabs value={activeTab}>
-								<TabsList variant="line">
-									<TabsTrigger
+								<Tabs.List variant="underline">
+									<Tabs.Tab
 										value="general"
 										render={
 											<Link
@@ -189,8 +189,8 @@ export const TenantUserDetailsShell = ({
 										}
 									>
 										{t('general')}
-									</TabsTrigger>
-									<TabsTrigger
+									</Tabs.Tab>
+									<Tabs.Tab
 										value="organizations"
 										render={
 											<Link
@@ -200,8 +200,8 @@ export const TenantUserDetailsShell = ({
 										}
 									>
 										{t('organizations')}
-									</TabsTrigger>
-								</TabsList>
+									</Tabs.Tab>
+								</Tabs.List>
 							</Tabs>
 						</div>
 

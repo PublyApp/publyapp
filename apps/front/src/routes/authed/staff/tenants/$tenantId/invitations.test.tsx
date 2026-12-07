@@ -326,19 +326,17 @@ describe('staff tenant invitations route', () => {
 		expect(screen.getByTestId('staff-tenant-invitations-page')).toBeTruthy();
 		expect(screen.getByText('Acme Corporation')).toBeTruthy();
 		expect(
-			screen.getByText('Invitations', {
-				selector: 'span[aria-current="page"]',
-			}),
+			screen.getByRole('tab', { name: 'Invitations', selected: true }),
 		).toBeTruthy();
 		expect(screen.getByRole('heading', { name: /^Invitations/ })).toBeTruthy();
 		expect(
-			screen.getByRole('link', { name: 'Basics' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Basics' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111');
 		expect(
-			screen.getByRole('link', { name: 'Roles' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Roles' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/roles');
 		expect(
-			screen.getByRole('link', { name: 'Users' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Users' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users');
 		expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
 		expect(screen.getByText('alex@example.com')).toBeTruthy();

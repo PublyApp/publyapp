@@ -74,28 +74,6 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => createElement('div', { 'data-testid': 'forbidden-view' }),
 }));
 
-vi.mock('~/components/ui/tabs', () => ({
-	Tabs: ({ children }: { children?: ReactNode }) =>
-		createElement('div', { 'data-testid': 'tabs-root' }, children),
-	TabsList: ({ children }: { children?: ReactNode }) =>
-		createElement('div', { 'data-testid': 'tabs-list' }, children),
-	TabsTrigger: ({
-		children,
-		asChild,
-	}: {
-		children?: ReactNode;
-		asChild?: boolean;
-	}) =>
-		createElement(
-			'div',
-			{
-				'data-testid': 'tabs-trigger',
-				'data-as-child': String(asChild ?? false),
-			},
-			children,
-		),
-}));
-
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: (key: string) => labelMap[mocks.locale]?.[key] ?? key,

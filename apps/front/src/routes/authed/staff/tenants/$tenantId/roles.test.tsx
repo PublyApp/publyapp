@@ -412,7 +412,7 @@ describe('staff tenant roles route', () => {
 		expect(screen.getByTestId('staff-tenant-roles-page')).toBeTruthy();
 		expect(screen.getByText('Acme Corporation')).toBeTruthy();
 		expect(
-			screen.getByText('Roles', { selector: 'span[aria-current="page"]' }),
+			screen.getByRole('tab', { name: 'Roles', selected: true }),
 		).toBeTruthy();
 		expect(screen.getByTestId('staff-tenant-roles-grid-rows')).toBeTruthy();
 		// A renamed default role keeps its own name (display-role.ts): only
@@ -428,10 +428,10 @@ describe('staff tenant roles route', () => {
 		expect(screen.getByText('7 members · 12 permissions')).toBeTruthy();
 		expect(screen.getByText('5 members · 4 permissions')).toBeTruthy();
 		expect(
-			screen.getByRole('link', { name: 'Basics' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Basics' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111');
 		expect(
-			screen.getByRole('link', { name: 'Users' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Users' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users');
 		expect(screen.getByRole('button', { name: /New role/ })).toBeTruthy();
 		expect(mocks.useStaffTenantRolesQuery).toHaveBeenCalledWith(

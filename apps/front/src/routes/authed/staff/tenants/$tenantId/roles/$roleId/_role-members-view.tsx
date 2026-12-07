@@ -1,9 +1,9 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconUsers } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { DataTable } from '~/components/table/data-table';
 import type { useTableController } from '~/components/table/use-table-controller';
 import { Button } from '~/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import type {
 	useStaffTenantRoleMembersQuery,
 	StaffTenantRoleMemberRow,
@@ -62,12 +62,12 @@ export const RoleMembersView = ({
 			</div>
 
 			<Tabs value="members" className="min-h-0 flex-1">
-				<TabsList
-					variant="line"
+				<Tabs.List
+					variant="underline"
 					aria-label={t('staff-tenant-roles:role-sections')}
 					className="shrink-0"
 				>
-					<TabsTrigger
+					<Tabs.Tab
 						value="role"
 						render={
 							<Link
@@ -77,16 +77,22 @@ export const RoleMembersView = ({
 						}
 					>
 						{t('role')}
-					</TabsTrigger>
-					<TabsTrigger value="members">
+					</Tabs.Tab>
+					<Tabs.Tab
+						value="members"
+						render={
+							<Link
+								to="/staff/tenants/$tenantId/roles/$roleId/members"
+								params={{ tenantId, roleId }}
+							/>
+						}
+					>
 						{t('members')}
-						<span className="publy-detail-chip publy-detail-chip--outline">
-							{role.userAccountCount}
-						</span>
-					</TabsTrigger>
-				</TabsList>
+						<Tabs.Count>{role.userAccountCount}</Tabs.Count>
+					</Tabs.Tab>
+				</Tabs.List>
 
-				<TabsContent value="members" className="publy-detail-tab-body min-h-0">
+				<Tabs.Panel value="members" className="publy-detail-tab-body min-h-0">
 					{/* DataTable already renders its own `.publy-table-card` surface —
 					no outer Card here, or it's a card inside a card (#978). */}
 					<div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
@@ -151,7 +157,7 @@ export const RoleMembersView = ({
 						onSearchDraftChange={membersController.search.onDraftChange}
 						searchPlaceholder={t('search-tenant-members')}
 					/>
-				</TabsContent>
+				</Tabs.Panel>
 			</Tabs>
 		</div>
 	);

@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -15,7 +16,6 @@ import {
 	buildTableApiVariables,
 	useTableController,
 } from '~/components/table/use-table-controller';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
 import {
@@ -240,28 +240,31 @@ const StaffRoleUsersPage = () => {
 						</div>
 
 						<Tabs value="users" className="min-h-0 flex-1">
-							<TabsList
-								variant="line"
+							<Tabs.List
+								variant="underline"
 								aria-label={t('staff-role-sections')}
 								className="shrink-0"
 							>
-								<TabsTrigger
+								<Tabs.Tab
 									value="basics"
 									render={
 										<Link to="/staff/roles/$roleId" params={{ roleId }} />
 									}
 								>
 									{t('basics')}
-								</TabsTrigger>
-								<TabsTrigger value="users">
+								</Tabs.Tab>
+								<Tabs.Tab
+									value="users"
+									render={
+										<Link to="/staff/roles/$roleId/users" params={{ roleId }} />
+									}
+								>
 									{t('users')}
-									<span className="ml-2 flex h-5 items-center rounded-[var(--publy-radius-chip)] bg-secondary px-2 text-xs font-medium text-secondary-foreground tabular-nums">
-										{totalCount ?? DASH}
-									</span>
-								</TabsTrigger>
-							</TabsList>
+									<Tabs.Count>{totalCount ?? DASH}</Tabs.Count>
+								</Tabs.Tab>
+							</Tabs.List>
 
-							<TabsContent
+							<Tabs.Panel
 								value="users"
 								className="publy-detail-tab-body min-h-0"
 							>
@@ -322,7 +325,7 @@ const StaffRoleUsersPage = () => {
 									}
 									onTeamSelect={navigateToTeam}
 								/>
-							</TabsContent>
+							</Tabs.Panel>
 						</Tabs>
 					</div>
 				) : (
