@@ -172,16 +172,11 @@ const StaffRoleUsersPage = () => {
 	);
 
 	const detailError = detailQuery.error;
-	if (detailError !== null && shouldLogoutForFailure(detailError)) {
-		return <LogoutRedirect />;
-	}
-
 	const usersError = usersQuery.error;
-	if (usersError !== null && shouldLogoutForFailure(usersError)) {
-		return <LogoutRedirect />;
-	}
-
-	if (shouldLogout) {
+	const sessionLost = [detailError, usersError].some(
+		(error) => error !== null && shouldLogoutForFailure(error),
+	);
+	if (shouldLogout || sessionLost) {
 		return <LogoutRedirect />;
 	}
 
