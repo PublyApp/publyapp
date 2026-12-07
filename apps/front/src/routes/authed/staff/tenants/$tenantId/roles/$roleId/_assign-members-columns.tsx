@@ -1,8 +1,8 @@
-import { Link } from '@tanstack/react-router';
 import type { ColumnDef } from '~/components/table/column-type';
-import { PersonAvatar } from '~/components/ui/person-avatar';
 import { Switch } from '~/components/ui/switch';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
+
+import { MemberIdentityLink } from '../../_member-cells';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -37,30 +37,11 @@ export const makeAssignMembersColumns = (
 		header: t('members'),
 		enableSorting: false,
 		cell: ({ row }) => (
-			<Link
-				to="/staff/tenants/$tenantId/users/$userId"
-				params={{ tenantId, userId: row.original.id }}
-				className="flex min-w-0 items-center gap-2.5 no-underline"
-			>
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="publy-record-link block truncate text-[13px] font-medium"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</Link>
+			<MemberIdentityLink
+				person={row.original}
+				tenantId={tenantId}
+				userId={row.original.id}
+			/>
 		),
 	},
 	{

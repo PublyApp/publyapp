@@ -15,7 +15,6 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
-import { PersonAvatar } from '~/components/ui/person-avatar';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -30,6 +29,8 @@ import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import type { BulkStaffRoleUserAssignActionResult } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+import { MemberIdentity } from '../../tenants/$tenantId/_member-cells';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 20;
@@ -62,28 +63,7 @@ const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
-		cell: ({ row }) => (
-			<span className="flex min-w-0 items-center gap-2.5">
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="block truncate text-[13px] font-medium"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</span>
-		),
+		cell: ({ row }) => <MemberIdentity person={row.original} />,
 	},
 ];
 

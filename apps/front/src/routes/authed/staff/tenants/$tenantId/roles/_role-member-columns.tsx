@@ -1,10 +1,9 @@
-import { Link } from '@tanstack/react-router';
 import type { ColumnDef } from '~/components/table/column-type';
-import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
+import { MemberIdentityLink } from '../_member-cells';
 import {
 	formatMonthYear,
 	formatTenantUserAccessLabel,
@@ -24,30 +23,11 @@ export const makeRoleMemberColumns = (
 		header: t('members'),
 		enableSorting: false,
 		cell: ({ row }) => (
-			<Link
-				to="/staff/tenants/$tenantId/users/$userId"
-				params={{ tenantId, userId: row.original.userId }}
-				className="flex min-w-0 items-center gap-2.5 no-underline"
-			>
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="publy-record-link block truncate text-[13px] font-medium"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</Link>
+			<MemberIdentityLink
+				person={row.original}
+				tenantId={tenantId}
+				userId={row.original.userId}
+			/>
 		),
 	},
 	{

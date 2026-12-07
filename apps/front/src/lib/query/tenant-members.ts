@@ -38,65 +38,62 @@ const toQueryKey = (
 	{ tenantId, cursor, size, sortId, sortOrder }: TenantMembersQueryVariables,
 ): QueryKey => [...key, tenantId, { cursor, size, sortId, sortOrder }];
 
-export const tenantMembersQueryOptions = {
-	queryKey: (variables: TenantMembersQueryVariables): QueryKey =>
-		toQueryKey(TENANT_MEMBERS_QUERY_KEY, variables),
-	fetcher: async ({
-		tenantId,
-		cursor,
-		size,
-		sortId,
-		sortOrder,
-	}: TenantMembersQueryVariables) => {
+/** One fetcher shape for both lists: only the endpoint call, the parameter
+ * builder and the empty-result message differ (Strategy as arguments). */
+type TenantClient = ReturnType<
+	ReturnType<typeof getClientManager>['getOrCreateClient']
+>;
+
+const makeTenantListFetcher =
+	<TParams, TResult>(
+		buildParameters: (variables: TenantMembersQueryVariables) => TParams,
+		call: (
+			client: TenantClient,
+			queryParameters: TParams,
+		) => Promise<TResult | undefined>,
+		emptyMessage: string,
+	) =>
+	async (variables: TenantMembersQueryVariables) => {
 		const client = getClientManager().getOrCreateClient(
-			requireTenantId(tenantId),
+			requireTenantId(variables.tenantId),
 		);
-		const result = await client.users.get({
-			queryParameters: buildFindStaffTenantUsersQueryParameters({
-				cursor,
-				sortId,
-				sortOrder,
-				size: size ?? TENANT_MEMBERS_PAGE_SIZE,
-			}),
-		});
+		const result = await call(client, buildParameters(variables));
 
 		if (!result) {
-			throw new Error('tenant members result was empty');
+			throw new Error(emptyMessage);
 		}
 
 		return result;
-	},
+	};
+
+const withPageSize = (variables: TenantMembersQueryVariables) => ({
+	cursor: variables.cursor,
+	sortId: variables.sortId,
+	sortOrder: variables.sortOrder,
+	size: variables.size ?? TENANT_MEMBERS_PAGE_SIZE,
+});
+
+export const tenantMembersQueryOptions = {
+	queryKey: (variables: TenantMembersQueryVariables): QueryKey =>
+		toQueryKey(TENANT_MEMBERS_QUERY_KEY, variables),
+	fetcher: makeTenantListFetcher(
+		(variables) =>
+			buildFindStaffTenantUsersQueryParameters(withPageSize(variables)),
+		(client, queryParameters) => client.users.get({ queryParameters }),
+		'tenant members result was empty',
+	),
 };
 
 /** Pending only: the API defaults `status` to pending when it is omitted. */
 export const tenantPendingInvitationsQueryOptions = {
 	queryKey: (variables: TenantMembersQueryVariables): QueryKey =>
 		toQueryKey(TENANT_INVITATIONS_QUERY_KEY, variables),
-	fetcher: async ({
-		tenantId,
-		cursor,
-		size,
-		sortId,
-		sortOrder,
-	}: TenantMembersQueryVariables) => {
-		const client = getClientManager().getOrCreateClient(
-			requireTenantId(tenantId),
-		);
-		const result = await client.invitations.get({
-			queryParameters: buildFindStaffTenantInvitationsQueryParameters({
-				cursor,
-				sortId,
-				sortOrder,
-				size: size ?? TENANT_MEMBERS_PAGE_SIZE,
-			}),
-		});
-
-		if (!result) {
-			throw new Error('tenant pending invitations result was empty');
-		}
-
-		return result;
-	},
+	fetcher: makeTenantListFetcher(
+		(variables) =>
+			buildFindStaffTenantInvitationsQueryParameters(withPageSize(variables)),
+		(client, queryParameters) => client.invitations.get({ queryParameters }),
+		'tenant pending invitations result was empty',
+	),
 };
 
 export const useTenantMembersQuery = (variables: TenantMembersQueryVariables) =>

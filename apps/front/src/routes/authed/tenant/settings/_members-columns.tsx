@@ -1,14 +1,16 @@
 import type { ColumnDef } from '~/components/table/column-type';
-import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { normalizeInvitationStatus } from '~/routes/authed/staff/invitations/list-helpers';
+import { formatTenantInvitationStatusLabel } from '~/routes/authed/staff/tenants/$tenantId/_invitation-columns';
 import {
-	formatTenantUserAccessLabel,
-	formatTenantUserStatusLabel,
-} from '~/routes/authed/staff/tenants/$tenantId/_tenant-display';
+	MemberIdentity,
+	MemberRolesChip,
+	MemberStatusPill,
+} from '~/routes/authed/staff/tenants/$tenantId/_member-cells';
+import { formatTenantUserAccessLabel } from '~/routes/authed/staff/tenants/$tenantId/_tenant-display';
 import { formatShortDate } from '~/utils/format-time';
 
 type Translate = (key: string) => string;
@@ -23,42 +25,14 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:members'),
 		enableSorting: false,
-		cell: ({ row }) => (
-			<div className="flex min-w-0 items-center gap-2.5">
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="block truncate text-[13px] font-medium text-foreground"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</div>
-		),
+		cell: ({ row }) => <MemberIdentity person={row.original} />,
 	},
 	{
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
 		meta: { width: '200px', hideBelow: 768 },
-		cell: ({ row }) =>
-			row.original.roles.length > 0 ? (
-				<span className="publy-detail-chip publy-detail-chip--outline">
-					{row.original.roles.join(', ')}
-				</span>
-			) : (
-				NO_VALUE
-			),
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'is_full_access',
@@ -79,11 +53,10 @@ export const makeMemberColumns = (
 		enableSorting: false,
 		meta: { width: '130px' },
 		cell: ({ row }) => (
-			<StatusPill tone={statusPillTone(row.original.status)}>
-				{formatTenantUserStatusLabel(row.original.status, (key) =>
-					t(`common:${key}`),
-				)}
-			</StatusPill>
+			<MemberStatusPill
+				status={row.original.status}
+				t={(key) => t(`common:${key}`)}
+			/>
 		),
 	},
 ];
@@ -136,18 +109,15 @@ export const makeInvitationColumns = (
 		header: t('common:status'),
 		enableSorting: false,
 		meta: { width: '130px' },
-		cell: ({ row }) => {
-			// The API sends the enum name (`Pending`); translate a known,
-			// lowercased status only, never the raw value.
-			const status = normalizeInvitationStatus(row.original.status);
-
-			return (
-				<StatusPill tone={statusPillTone(status)}>
-					{status === 'unknown'
-						? t('common:status-unknown')
-						: t(`common:invitation-status-${status}`)}
-				</StatusPill>
-			);
-		},
+		cell: ({ row }) => (
+			<StatusPill
+				tone={statusPillTone(normalizeInvitationStatus(row.original.status))}
+			>
+				{formatTenantInvitationStatusLabel(
+					normalizeInvitationStatus(row.original.status),
+					(key) => t(`common:${key}`),
+				)}
+			</StatusPill>
+		),
 	},
 ];

@@ -1,9 +1,7 @@
 import { IconMail, IconUsers, type TablerIcon } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import QueryDisplay, {
-	type QueryDisplayQuery,
-} from '~/components/query-display';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import {
@@ -11,7 +9,6 @@ import {
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { StateSurface } from '~/components/ui/state-surface';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
 import { toStaffTenantUserRows } from '~/lib/query/staff-tenant-users';
 import {
@@ -23,7 +20,6 @@ import {
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 import { makeInvitationColumns, makeMemberColumns } from './_members-columns';
-import { MembersTableSkeleton } from './_members-skeleton';
 
 /** The lists have no sort control; the table still wants a sort state. */
 const NO_SORT = {
@@ -80,43 +76,30 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 			<ReadOnlyBadge />
 		</CardHeader>
 		<CardContent>
-			<QueryDisplay
+			<DataTable
+				testId={`${testId}-table`}
+				ariaLabel={tableLabel}
+				columns={columns}
+				rows={query.data ? toRows(query.data) : []}
 				query={query}
-				isEmpty={(page) => toRows(page).length === 0}
-				LoadingSlot={<MembersTableSkeleton testId={`${testId}-skeleton`} />}
-				EmptySlot={
-					<StateSurface
-						icon={Icon}
-						title={emptyTitle}
-						description={emptyDescription}
-						testId={`${testId}-empty`}
-					/>
-				}
-			>
-				{({ data }) => (
-					<DataTable
-						testId={`${testId}-table`}
-						ariaLabel={tableLabel}
-						columns={columns}
-						rows={toRows(data)}
-						query={query}
-						hasActiveSearch={false}
-						pagination={{
-							pageIndex: cursor.pageIndex,
-							hasPreviousPage: cursor.hasPreviousPage,
-							hasNextPage: data.nextCursor != null,
-							isPaginationPending: query.isFetching,
-							onNextPage: () => cursor.advance(data.nextCursor ?? undefined),
-							onPreviousPage: cursor.retreat,
-						}}
-						getRowLabel={(row) => row.id}
-						sort={NO_SORT}
-						onSortChange={() => {}}
-						size={size}
-						onSizeChange={setSize}
-					/>
-				)}
-			</QueryDisplay>
+				hasActiveSearch={false}
+				pagination={{
+					pageIndex: cursor.pageIndex,
+					hasPreviousPage: cursor.hasPreviousPage,
+					hasNextPage: query.data?.nextCursor != null,
+					isPaginationPending: query.isFetching,
+					onNextPage: () => cursor.advance(query.data?.nextCursor ?? undefined),
+					onPreviousPage: cursor.retreat,
+				}}
+				getRowLabel={(row) => row.id}
+				emptyIcon={Icon}
+				emptyTitle={emptyTitle}
+				emptyContent={emptyDescription}
+				sort={NO_SORT}
+				onSortChange={() => {}}
+				size={size}
+				onSizeChange={setSize}
+			/>
 		</CardContent>
 	</Card>
 );

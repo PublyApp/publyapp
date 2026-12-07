@@ -35,6 +35,7 @@ vi.mock('@tanstack/react-router', () => ({
 		...options,
 		options,
 	}),
+	useRouter: () => ({ invalidate: vi.fn(), navigate: vi.fn() }),
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', async () => {
@@ -72,7 +73,7 @@ const EN_LABELS: TestLabelMap = {
 	'common:invitee': 'Invitee',
 	'common:invited-by': 'Invited by',
 	'common:expires': 'Expires',
-	'common:invitation-status-pending': 'Pending',
+	'common:pending': 'Pending',
 	'team-members-empty-title': 'No team members yet',
 	'pending-invitations-empty-title': 'No pending invitations',
 	'read-only': 'Read only',
@@ -162,16 +163,16 @@ describe('TenantSettingsMembersPage', () => {
 		]);
 	});
 
-	test('shows a table-shaped skeleton while each list loads', () => {
+	test('shows the shared table skeleton while each list loads', () => {
 		mocks.members = pending;
 		mocks.invitations = pending;
 		render(<TenantSettingsMembersPage />);
 
 		expect(
-			screen.getByTestId('tenant-settings-team-members-skeleton'),
+			screen.getByTestId('tenant-settings-team-members-table-loading'),
 		).toBeTruthy();
 		expect(
-			screen.getByTestId('tenant-settings-pending-invitations-skeleton'),
+			screen.getByTestId('tenant-settings-pending-invitations-table-loading'),
 		).toBeTruthy();
 		expect(screen.queryAllByRole('grid').length).toBe(0);
 	});
@@ -200,11 +201,26 @@ describe('TenantSettingsMembersPage', () => {
 		render(<TenantSettingsMembersPage />);
 
 		expect(
-			screen.getByTestId('tenant-settings-team-members-empty'),
+			screen.getByTestId('tenant-settings-team-members-table-empty'),
 		).toBeTruthy();
 		expect(
-			screen.getByTestId('tenant-settings-pending-invitations-empty'),
+			screen.getByTestId('tenant-settings-pending-invitations-table-empty'),
 		).toBeTruthy();
+	});
+
+	test('keeps the invitations card when the members list fails', () => {
+		mocks.members = {
+			...settled(undefined),
+			isError: true,
+			error: new Error('boom'),
+		};
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		expect(
+			screen.getByTestId('tenant-settings-team-members-table-error'),
+		).toBeTruthy();
+		expect(screen.getByText('grace@example.com')).toBeTruthy();
 	});
 
 	test('offers no pretend-to-work invite controls', () => {
