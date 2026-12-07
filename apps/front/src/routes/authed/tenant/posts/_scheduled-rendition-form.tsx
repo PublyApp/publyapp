@@ -188,11 +188,12 @@ export const ScheduledRenditionForm = ({
 					type="button"
 					variant="default"
 					size="sm"
+					loading={save.isPending}
 					disabled={isBusy || isPostDirty || problem !== null}
 					data-testid="tenant-posts-rendition-save"
 					onClick={() => void handleSave()}
 				>
-					{save.isPending ? t('posts:saving') : t('posts:rendition-save')}
+					{t('posts:rendition-save')}
 				</Button>
 			</div>
 		</DestinationPanel>

@@ -385,10 +385,10 @@ const NewStaffInvitationsRoute = () => {
 							<Button
 								type="submit"
 								variant="default"
-								disabled={isPending || rolesQuery.isPending}
+								loading={isPending}
+								disabled={rolesQuery.isPending}
 								data-testid="staff-invitations-submit"
 							>
-								{isPending ? <LoadingSpinner /> : null}
 								{t('send-invitations')}
 							</Button>
 						</div>

@@ -356,10 +356,11 @@ const TenantPostEditPage = () => {
 										<Button
 											type="submit"
 											variant="default"
-											disabled={isSaving || isImageWorkPending(unsavedImages)}
+											loading={isSaving}
+											disabled={isImageWorkPending(unsavedImages)}
 											data-testid="tenant-post-edit-save"
 										>
-											{isSaving ? t('posts:saving') : t('posts:save')}
+											{t('posts:save')}
 										</Button>
 										<Button
 											type="button"

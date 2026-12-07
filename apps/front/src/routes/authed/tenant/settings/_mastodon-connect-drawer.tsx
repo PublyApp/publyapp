@@ -148,7 +148,7 @@ export const MastodonConnectDrawer = ({
 						) : null}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="submit" disabled={startMutation.isPending}>
+						<Button type="submit" loading={startMutation.isPending}>
 							{t(copy.submit)}
 						</Button>
 					</DrawerFooter>

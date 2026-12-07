@@ -116,7 +116,7 @@ export const VisibilityDrawer = ({
 						) : null}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="submit" disabled={mutation.isPending}>
+						<Button type="submit" loading={mutation.isPending}>
 							{t('settings:visibility-save')}
 						</Button>
 					</DrawerFooter>
