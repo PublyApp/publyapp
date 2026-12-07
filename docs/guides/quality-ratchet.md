@@ -14,8 +14,10 @@ summary is the AGENTS.md section
   `conventions catalog`, `pnpm check:catalog`, `just ci-catalog`.
 - **Who owns the implementation:** the gate is the `quality` command of the exact-pinned
   `@radandevist/conventions` package (the script it replaced is gone, #2614), so the measurement, its tests and
-  its fail-closed rules are maintained there and this repository only owns the numbers in
-  `quality.config.json`. **The measurement ships Linux x64 binaries only** (`@coderot-ai/cli` and its `jscpd`
+  its fail-closed rules are maintained there. This repository owns the numbers in `quality.config.json` and one
+  small contract test (`packages/scripts-ts/src/quality-gate-contract.test.ts`) that drives the real command on
+  throwaway fixtures and fails if it stops rejecting a size/zone/function/catalog violation.
+  **The measurement ships Linux x64 binaries only** (`@coderot-ai/cli` and its `jscpd`
   sidecar): it runs in Linux CI and on a Linux (or WSL) workstation; on macOS/Windows, CI is authoritative.
 - **Function cap:** every added or modified function is at most `functionCap` (15). The command compares the
   touched functions of the measured tree against the cap directly — it does **not** re-measure the base tree,
@@ -43,5 +45,12 @@ summary is the AGENTS.md section
   also matches non-code files named `*.test.yml` (`apps/front/docker-compose.test.yml`,
   `apps/front/traefik-dynamic.test.yml`), so those lines are exempt from the PR size budget where the retired
   script counted them — a package-side gap, being fixed upstream; do not grow those files in a PR.
+  **Quoted diff paths are a fail-open** (package-side gap, being fixed upstream): the adopted parser does not
+  decode Git's quoted `+++ "b/café.ts"` headers nor strip the trailing tab Git adds to a path containing a space,
+  and `checkFunctionCap` skips a file it has no touch range for, so a new above-cap function under such a path is
+  not judged. The same quoting defeats the exact-suffix size exemptions (snapshots, lockfiles, `openapi.json`
+  under a non-ASCII path) and the count can include those lines; an added line whose content starts with `++ `
+  is read as a file header, dropping the later hunks of that file. Keep new code in ASCII paths without spaces
+  until the package is fixed.
 - **Tightening a palier:** a dedicated PR lowers values by hand from the figures `pnpm check:quality` prints on
   the base branch.

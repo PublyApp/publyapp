@@ -306,15 +306,16 @@ test('51 files -> FULL(all) by the shape rule', () => {
 });
 
 test('sized line budget exceeded -> FULL(all)', () => {
+	// 600 is the committed quality.config.json value, pinned literally on
+	// purpose: deriving the input and the message from the production constant
+	// would keep this green if the cap silently moved to 5000.
+	assert.equal(DIFF_LIMITS.maxSizedLines, 600);
 	const plan = buildPlan({
 		changed: ['apps/front/src/components/ui/avatar.tsx'],
-		sizedLines: DIFF_LIMITS.maxSizedLines + 1,
+		sizedLines: 601,
 	});
 	assert.equal(plan.mode, 'full');
-	assert.match(
-		plan.reason ?? '',
-		new RegExp(`non-test added lines > ${DIFF_LIMITS.maxSizedLines}`),
-	);
+	assert.match(plan.reason ?? '', /non-test added lines > 600/);
 });
 
 test('shared component with 41 direct test importers -> full front vitest', () => {
