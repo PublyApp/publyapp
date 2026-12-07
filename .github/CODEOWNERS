@@ -10,6 +10,8 @@
 /packages/scripts-ts/src/gen-reason-ref.ts @radandevist
 /packages/scripts-ts/src/gen-reason-ref.test.ts @radandevist
 /packages/scripts-ts/src/reason-guard-ref.json @radandevist
+/packages/scripts-ts/src/conventions-quality.ts @radandevist
+/packages/scripts-ts/src/quality-gate-contract.test.ts @radandevist
 /quality.config.json @radandevist
 /packages/scripts-ts/package.json @radandevist
 /package.json @radandevist

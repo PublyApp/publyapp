@@ -8,6 +8,7 @@ import { test } from 'vitest';
 
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
 import { repoRoot } from './repo-root.ts';
+import { commitFixture, gitFixture } from './test-support/git-fixture.ts';
 import {
 	DIFF_LIMITS,
 	FULL_TRIGGERS,
@@ -25,26 +26,6 @@ import {
 
 const ids = (plan: ReturnType<typeof buildPlan>) =>
 	plan.checks.map((check) => check.id);
-
-const git = (cwd: string, args: string[]) => {
-	const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-	assert.equal(result.status, 0, result.stderr);
-	return result.stdout;
-};
-
-const commitAll = (cwd: string, message: string) => {
-	git(cwd, ['add', '-A']);
-	git(cwd, [
-		'-c',
-		'user.name=verify-local',
-		'-c',
-		'user.email=verify-local@example.invalid',
-		'commit',
-		'-q',
-		'-m',
-		message,
-	]);
-};
 
 test('one front file -> format/lint/tsc/depth-1/ratchet + CI front guards', () => {
 	const plan = buildPlan({
@@ -407,11 +388,11 @@ test('modified, renamed and untracked paths are all collected', () => {
 	try {
 		fs.writeFileSync(path.join(cwd, 'a.ts'), 'export const a = 1;\n');
 		fs.writeFileSync(path.join(cwd, 'b.ts'), 'export const b = 1;\n');
-		git(cwd, ['init', '-q']);
-		commitAll(cwd, 'initial');
+		gitFixture(cwd, ['init', '-q']);
+		commitFixture(cwd, 'initial');
 		fs.writeFileSync(path.join(cwd, 'a.ts'), 'export const a = 2;\n');
 		fs.writeFileSync(path.join(cwd, 'c.ts'), 'export const c = 1;\n');
-		git(cwd, ['mv', 'b.ts', 'd.ts']);
+		gitFixture(cwd, ['mv', 'b.ts', 'd.ts']);
 		const collected = collectChanged('HEAD', cwd);
 		assert.deepEqual([...collected.changed].sort(), ['a.ts', 'c.ts', 'd.ts']);
 		assert.deepEqual(collected.deleted, ['b.ts']);
@@ -570,7 +551,7 @@ const linkScratchDeps = (root: string, tree: string): string | null => {
 		}
 	}
 	// dotnet --no-restore needs each project's obj/ assets in the scratch tree.
-	for (const project of git(root, ['ls-files', '*.csproj'])
+	for (const project of gitFixture(root, ['ls-files', '*.csproj'])
 		.split('\n')
 		.filter(Boolean)) {
 		for (const artifact of ['obj', 'bin', '.artifacts']) {

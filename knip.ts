@@ -223,10 +223,6 @@ const config: KnipConfig = {
 				'src/*.ts',
 			],
 			project: ['src/**/*.ts'],
-			// No script here imports it any more: `conventions quality` measures with the copy vendored
-			// in @radandevist/conventions (#2614). Kept installed on purpose so this adoption changes no
-			// dependency but the conventions bump; a separate dependency PR removes it with its lockfile.
-			ignoreDependencies: ['@coderot-ai/cli'],
 		},
 	},
 };

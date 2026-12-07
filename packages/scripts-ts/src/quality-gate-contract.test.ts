@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import {
 	QUALITY_CLI,
 } from './conventions-quality.ts';
 import { repoRoot } from './repo-root.ts';
+import { commitFixture, gitFixture } from './test-support/git-fixture.ts';
 
 // Contract tests for the two `conventions` commands this repo adopted (#2614).
 // They drive the REAL CLI on throwaway git fixtures, so a future package bump
@@ -27,30 +28,6 @@ const CLI = QUALITY_CLI;
 const REPO = repoRoot();
 const measurementAvailable =
 	process.platform === 'linux' && process.arch === 'x64';
-
-const git = (cwd: string, args: string[]): string => {
-	const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-	assert.equal(result.status, 0, result.stderr);
-	return result.stdout;
-};
-
-const commitAll = (cwd: string, message: string): string => {
-	git(cwd, ['add', '-A']);
-	git(cwd, [
-		'-c',
-		'user.name=quality-gate',
-		'-c',
-		'user.email=quality-gate@example.invalid',
-		'-c',
-		'commit.gpgsign=false',
-		'commit',
-		'-q',
-		'--allow-empty',
-		'-m',
-		message,
-	]);
-	return git(cwd, ['rev-parse', 'HEAD']).trim();
-};
 
 // Two identical files produce the valid clone `assertSnapshot` requires; a
 // single tiny file would be refused as an empty scan before any check runs.
@@ -80,6 +57,7 @@ type Thresholds = {
 	duplicationPer1k: number;
 	functionCap: number;
 	prSizeMaxLines: number;
+	ownerApproved: string[];
 };
 
 const config = (thresholds: Partial<Thresholds>): string =>
@@ -97,6 +75,7 @@ const config = (thresholds: Partial<Thresholds>): string =>
 		tolerancePer1k: 0,
 		functionCap: thresholds.functionCap ?? 10_000,
 		prSizeMaxLines: thresholds.prSizeMaxLines ?? 10_000,
+		ownerApproved: thresholds.ownerApproved ?? [],
 	});
 
 interface Result {
@@ -112,6 +91,7 @@ const runOnFixture = (
 	options: {
 		baseSource?: string;
 		config?: Partial<Thresholds>;
+		event?: 'merge_group' | 'pull_request';
 		labels?: string[];
 		withSource?: boolean;
 	} = {},
@@ -119,8 +99,9 @@ const runOnFixture = (
 	const root = fs.mkdtempSync(
 		path.join(os.tmpdir(), `conventions-${command}-`),
 	);
+	const eventName = options.event ?? 'pull_request';
 	try {
-		git(root, ['init', '-q']);
+		gitFixture(root, ['init', '-q']);
 		if (options.withSource !== false) {
 			fs.mkdirSync(path.join(root, 'src'));
 			fs.writeFileSync(
@@ -131,23 +112,27 @@ const runOnFixture = (
 			fs.writeFileSync(path.join(root, 'src/a.ts'), source);
 			fs.writeFileSync(path.join(root, 'src/b.ts'), source);
 		}
-		const base = commitAll(root, 'base');
+		const base = commitFixture(root, 'base');
 		mutate(root);
-		const head = commitAll(root, 'head');
+		const head = commitFixture(root, 'head');
 		const event = path.join(root, 'event.json');
 		fs.writeFileSync(
 			event,
-			JSON.stringify({
-				pull_request: {
-					base: { sha: base },
-					head: { sha: head },
-					labels: (options.labels ?? []).map((name) => ({ name })),
-				},
-			}),
+			JSON.stringify(
+				eventName === 'merge_group'
+					? { merge_group: { base_sha: base } }
+					: {
+							pull_request: {
+								base: { sha: base },
+								head: { sha: head },
+								labels: (options.labels ?? []).map((name) => ({ name })),
+							},
+						},
+			),
 		);
 		const env: NodeJS.ProcessEnv = {
 			...process.env,
-			GITHUB_EVENT_NAME: 'pull_request',
+			GITHUB_EVENT_NAME: eventName,
 			GITHUB_EVENT_PATH: event,
 		};
 		delete env.QUALITY_BASE;
@@ -292,6 +277,53 @@ qualityTest('quality accepts a raised baseline with the owner label', () => {
 	assert.equal(result.status, 0, result.stderr);
 });
 
+qualityTest(
+	'quality accepts a raise approved in ownerApproved (merge queue)',
+	() => {
+		const result = runOnFixture(
+			'quality',
+			(root) => {
+				fs.writeFileSync(
+					path.join(root, 'quality.config.json'),
+					config({
+						ownerApproved: ['prSizeMaxLines=10'],
+						prSizeMaxLines: 10,
+					}),
+				);
+			},
+			{ config: { prSizeMaxLines: 5 }, event: 'merge_group' },
+		);
+		assert.equal(result.status, 0, result.stderr);
+	},
+);
+
+qualityTest(
+	'quality rejects a raise re-authorised by a base ownerApproved entry',
+	() => {
+		const result = runOnFixture(
+			'quality',
+			(root) => {
+				fs.writeFileSync(
+					path.join(root, 'quality.config.json'),
+					config({
+						ownerApproved: ['prSizeMaxLines=10'],
+						prSizeMaxLines: 10,
+					}),
+				);
+			},
+			{
+				config: {
+					ownerApproved: ['prSizeMaxLines=10'],
+					prSizeMaxLines: 5,
+				},
+				event: 'merge_group',
+			},
+		);
+		assert.equal(result.status, 1, result.stderr);
+		assert.match(result.stderr, /BASELINE raised \(prSizeMaxLines 5 -> 10\)/);
+	},
+);
+
 /** Two workspaces share `left-pad`, either through the catalog or pinned inline. */
 const writeCatalogWorkspace = (root: string, catalogued: boolean): void => {
 	for (const name of ['one', 'two']) {
@@ -341,36 +373,61 @@ test('catalog accepts a shared dependency declared through the catalog', () => {
 	assert.match(result.stdout, /catalog OK: 3 manifests/);
 });
 
-test('quality.config.json classifies a representative path in every zone', () => {
+test('quality.config.json classifies every documented subtree', () => {
 	const quality = loadConfig(REPO, 'quality.config.json');
-	// A typo in an include glob (packages/scripts-ts/** -> packages/script-ts/**)
-	// silently leaves that subtree unjudged. One real path per zone pins the
-	// classification the gate relies on, and the key check forces this map to
-	// grow with the config.
-	const representatives = {
-		tooling: 'packages/scripts-ts/src/verify-local.ts',
-		'tests-api': 'apps/api/Data/DbContext/AppDbContextTenantFilter.Spec.cs',
-		'tests-front': 'apps/front/src/components/ui/avatar.test.tsx',
-		api: 'apps/api/Program.cs',
-		front: 'apps/front/src/components/ui/avatar.tsx',
-	} satisfies Record<string, string>;
+	// One row per include glob and for every exclusion the gate relies on. A
+	// dropped include glob or a new `exclude` entry turns its row null, and no
+	// metric test can see it: the PR itself is still measured with the base
+	// config, and from the next PR on the subtree is silently unjudged.
+	// Tooling wins over tests, tests over api/front, through `priority`.
+	const cases = {
+		// tooling, including its precedence over matching test files
+		'packages/scripts-ts/src/verify-local.ts': 'tooling',
+		'packages/scripts-ts/src/verify-local.test.ts': 'tooling',
+		'packages/scripts-cs/Commands/GenerateTranslationKeys.cs': 'tooling',
+		'packages/lint-ts/src/anti-slop/index.ts': 'tooling',
+		'packages/lint-cs/CoalesceThrowAnalyzer.Spec.cs': 'tooling',
+		'apps/front/scripts/ci/__fixtures__/corrupt-fixture.test.ts': 'tooling',
+		'apps/front/tools/ci/node-24-type-stripping-lib.ts': 'tooling',
+		// tests-api
+		'apps/api/Data/DbContext/AppDbContextTenantFilter.Spec.cs': 'tests-api',
+		'apps/api/Lib/Testing/Diagnostics/ProcessRunner.cs': 'tests-api',
+		'apps/api/Tests/AssemblyInfo.cs': 'tests-api',
+		// tests-front, including both brace-glob and __tests__ coverage
+		'apps/front/src/components/ui/avatar.test.tsx': 'tests-front',
+		'apps/front/src/__tests__/h.ts': 'tests-front',
+		'packages/shared-ts/src/lib/logger/__tests__/fixtures/sigterm-child.ts':
+			'tests-front',
+		'packages/shared-ts/src/x.test.ts': 'tests-front',
+		'apps/front/e2e/__tests__/describe-shapes.test.ts': 'tests-front',
+		'apps/front/tests/fixtures/route-loader-guard/lib/query/fake-staff-roles.ts':
+			'tests-front',
+		// sources
+		'apps/api/Program.cs': 'api',
+		'apps/front/src/components/ui/avatar.tsx': 'front',
+		'packages/shared-ts/src/lib/analytics/adapters/memory-analytics-adapter.ts':
+			'front',
+		// excluded, not code, or outside every zone
+		'apps/api/Migrations/M.cs': null,
+		'apps/front/src/routeTree.gen.ts': null,
+		'apps/api/Data/X.g.cs': null,
+		'packages/client-ts/src/apiClient.ts': null,
+		'apps/mobile/src/a.ts': null,
+		'apps/front/deploy/a.test.ts': null,
+		'README.md': null,
+	} satisfies Record<string, string | null>;
 	assert.deepEqual(
-		Object.keys(representatives).sort(),
+		[...new Set(Object.values(cases).filter((zone) => zone !== null))].sort(),
 		quality.zones.map((zone) => zone.name).sort(),
 	);
-	for (const [zone, file] of Object.entries(representatives)) {
-		assert.equal(classifyPath(file, quality)?.name, zone);
+	for (const [file, zone] of Object.entries(cases)) {
+		assert.equal(classifyPath(file, quality)?.name ?? null, zone, file);
 	}
 });
 
 test('every zone include glob matches at least one tracked path', () => {
 	const quality = loadConfig(REPO, 'quality.config.json');
-	const tracked = execFileSync('git', ['ls-files'], {
-		cwd: REPO,
-		encoding: 'utf8',
-	})
-		.trim()
-		.split('\n');
+	const tracked = gitFixture(REPO, ['ls-files']).trim().split('\n');
 	for (const zone of quality.zones) {
 		for (const glob of zone.include) {
 			assert.ok(
