@@ -2,15 +2,18 @@ namespace PublyApp.Api.Lib.Utils;
 
 /// <summary>
 /// The one reading of a provider's « try again later » hint: the standard
-/// <c>Retry-After</c> header (seconds or an HTTP date), capped at one hour.
+/// <c>Retry-After</c> header (seconds or an HTTP date). <see cref="FromHeader"/> reads
+/// it raw, so a caller can tell "header absent" from "header in the past" before it
+/// falls back to another signal; <see cref="Cap"/> is the ONE rule that decides what a
+/// usable delay is (positive, at most one hour).
 /// </summary>
 public static class RetryAfterDelay {
 	private static readonly TimeSpan _Cap = TimeSpan.FromHours(1);
 
-	/// <summary>The header's delay, or null when it is absent or unusable.</summary>
+	/// <summary>The header's delay as sent, or null when the header is absent.</summary>
 	public static TimeSpan? FromHeader(HttpResponseMessage response) {
 		var header = response.Headers.RetryAfter;
-		return RetryAfterDelay.Cap(header?.Delta ?? (header?.Date is { } date ? date - DateTimeOffset.UtcNow : null));
+		return header?.Delta ?? (header?.Date is { } date ? date - DateTimeOffset.UtcNow : null);
 	}
 
 	/// <summary>Null for a missing or non-positive delay, else the delay limited to one hour.</summary>

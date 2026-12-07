@@ -16,6 +16,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 using PublyApp.Api.Modules.Aggregators.Fakes;
+using PublyApp.Api.Modules.Aggregators.Infrastructure;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -207,6 +208,9 @@ public static class ServiceRegistration {
 		}
 		builder.Services.AddScoped<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
+		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
+		// worker reads/refuses one key without taking the drawer's actor surface.
+		builder.Services.AddScoped<IAggregatorKeyStore, PostgresAggregatorKeyStoreAdapter>();
 		builder.Services.AddSingleton<IEmailSender, ResendEmailAdapter>();
 		// Business code depends on the domain email services; the job handlers also send
 		// through the generic IEmailService. Everyone depends on interfaces only.

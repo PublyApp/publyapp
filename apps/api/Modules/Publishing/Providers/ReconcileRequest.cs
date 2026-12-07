@@ -10,6 +10,12 @@ public sealed record ReconcileRequest {
 	public required SocialSession Session { get; init; }
 	public SocialProvider Provider { get; init; } = SocialProvider.Bluesky;
 
+	/// <summary>
+	/// The route that sent the write (the publication's snapshot, #2343): dispatch follows
+	/// THIS first, so an aggregated write is never reconciled by a native provider (N9).
+	/// </summary>
+	public DeliveryRoute? DeliveryRoute { get; init; }
+
 	/// <summary>The aggregator that sent the write, and its post id when stored (#2343).</summary>
 	public Modules.Aggregators.Ports.AggregatorKind? AggregatorKind { get; init; }
 	public string? AggregatorPostId { get; init; }

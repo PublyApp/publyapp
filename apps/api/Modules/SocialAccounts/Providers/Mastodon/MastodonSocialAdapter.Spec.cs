@@ -385,6 +385,29 @@ public sealed class MastodonSocialAdapterSpec {
 	}
 
 	[Fact]
+	public async Task ItShouldNotTurnAPastRetryAfterIntoTheRateLimitResetOnA429() {
+		// "Retry now" is the header's answer: the reset window is only the fallback when
+		// the header is ABSENT, never a replacement for a header that has already passed.
+		var handler = new RecordingHandler(_ => {
+			var response = JsonHttpResponse.Create(429, """{"error":"Throttled"}""");
+			response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(
+				DateTimeOffset.UtcNow.AddMinutes(-5)
+			);
+			response.Headers.Add(
+				"X-RateLimit-Reset",
+				DateTimeOffset.UtcNow.AddMinutes(30).ToString("o", System.Globalization.CultureInfo.InvariantCulture)
+			);
+			return response;
+		});
+
+		var result = await MastodonSocialAdapterSpec._Provider(handler)
+			.PublishAsync(MastodonSocialAdapterSpec._Request(), CancellationToken.None);
+
+		result.Should().BeOfType<PublishResult.TransientFailure>().Which.RetryAfter
+			.Should().BeNull("the Retry-After header already says retry now");
+	}
+
+	[Fact]
 	public async Task ItShouldCapAFarAwayRateLimitReset() {
 		var handler = new RecordingHandler(_ => {
 			var response = JsonHttpResponse.Create(429, "{}");

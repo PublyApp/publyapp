@@ -230,7 +230,8 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 		return SocialAccounts.Lib.LastErrorSanitiser.Sanitize(text) ?? text;
 	}
 
-	// Retry-After (seconds), else the body's retry_after (fractional seconds), capped at an hour.
+	// Retry-After (seconds or an HTTP date), else the body's retry_after (fractional
+	// seconds); one cap for both, never a second constant of its own.
 	private static TimeSpan? _RetryAfter(HttpResponseMessage response, JsonElement? payload) {
 		var delay = RetryAfterDelay.FromHeader(response);
 		if (delay is null
@@ -239,7 +240,7 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 			&& seconds.ValueKind == JsonValueKind.Number
 			&& seconds.TryGetDouble(out var value)
 			&& double.IsFinite(value)) {
-			delay = TimeSpan.FromSeconds(Math.Min(value, TimeSpan.FromHours(1).TotalSeconds));
+			delay = TimeSpan.FromSeconds(value);
 		}
 
 		return RetryAfterDelay.Cap(delay);

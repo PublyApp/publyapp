@@ -8,6 +8,7 @@ using Moq;
 
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Modules.Aggregators.Infrastructure;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Posts.Services;
@@ -44,6 +45,16 @@ public sealed class RequireTenantScopeSpec {
 		);
 	}
 
+	private static IAggregatorKeyStore _KeyStore(AppDbContext db) {
+		var adapter = new Mock<IAggregatorAdapter>();
+		adapter.SetupGet(candidate => candidate.Kind).Returns(AggregatorKind.Zernio);
+		return new PostgresAggregatorKeyStoreAdapter(
+			db,
+			new Mock<ICredentialProtector>().Object,
+			[adapter.Object]
+		);
+	}
+
 	// Delegates are not serializable, so the theory rows carry only the read name: xUnit then
 	// lists every row at discovery, which the CI shard count relies on.
 	private static Dictionary<string, Func<AppDbContext, Task>> _Reads() {
@@ -69,8 +80,8 @@ public sealed class RequireTenantScopeSpec {
 			["AggregatorConnectionService.FindAsync"] = db => RequireTenantScopeSpec._Aggregators(db).FindAsync(CancellationToken.None),
 			["AggregatorConnectionService.SaveAsync"] = db => RequireTenantScopeSpec._Aggregators(db).SaveAsync(AggregatorKind.Zernio, "key", CancellationToken.None),
 			["AggregatorConnectionService.TestAsync"] = db => RequireTenantScopeSpec._Aggregators(db).TestAsync(AggregatorKind.Zernio, CancellationToken.None),
-			["AggregatorConnectionService.ReadKeyAsync"] = db => RequireTenantScopeSpec._Aggregators(db).ReadKeyAsync(AggregatorKind.Zernio, null, CancellationToken.None),
-			["AggregatorConnectionService.FlagInvalidAsync"] = db => RequireTenantScopeSpec._Aggregators(db).FlagInvalidAsync(AggregatorKind.Zernio, null, null, "refused", CancellationToken.None),
+			["PostgresAggregatorKeyStoreAdapter.GetAsync"] = db => RequireTenantScopeSpec._KeyStore(db).GetAsync(AggregatorKind.Zernio, null, CancellationToken.None),
+			["PostgresAggregatorKeyStoreAdapter.FlagInvalidAsync"] = db => RequireTenantScopeSpec._KeyStore(db).FlagInvalidAsync(AggregatorKind.Zernio, null, null, "refused", CancellationToken.None),
 			["AggregatorConnectionService.RemoveAsync"] = db => RequireTenantScopeSpec._Aggregators(db).RemoveAsync(AggregatorKind.Zernio, CancellationToken.None),
 		};
 	}

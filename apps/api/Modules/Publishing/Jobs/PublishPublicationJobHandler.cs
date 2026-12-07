@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Providers;
@@ -33,6 +34,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly IPublicationStatusTransitionService _Transitions;
 	private readonly IPublishAttemptJournal _Journal;
 	private readonly IProviderAvailability _ProviderAvailability;
+	private readonly IAggregatorKeyStore _KeyStore;
 
 	public PublishPublicationJobHandler(
 		AppDbContext db,
@@ -41,7 +43,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		ISocialSessionProvider socialSessionProvider,
 		IPublicationStatusTransitionService transitions,
 		IPublishAttemptJournal journal,
-		IProviderAvailability providerAvailability
+		IProviderAvailability providerAvailability,
+		IAggregatorKeyStore keyStore
 	) {
 		this._Db = db;
 		this._FileStorage = fileStorage;
@@ -50,6 +53,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		this._Transitions = transitions;
 		this._Journal = journal;
 		this._ProviderAvailability = providerAvailability;
+		this._KeyStore = keyStore;
 	}
 
 	public string JobType {
@@ -365,8 +369,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				SegmentPosition = unresolved.SegmentPosition,
 				Session = run.Session,
 				Provider = run.Provider,
-				TenantId = publication.TenantId,
+				DeliveryRoute = publication.DeliveryRoute,
+				AggregatorKind = publication.AggregatorKind,
 				AggregatorConnectionId = publication.AggregatorConnectionId,
+				AggregatorPostId = publication.AggregatorPostId,
+				TenantId = publication.TenantId,
 				FirstAttemptAtUtc = unresolved.FirstAttemptAtUtc,
 				ExpectedText = unresolved.SegmentPosition < run.Texts.Count
 					? run.Texts[unresolved.SegmentPosition]
@@ -446,11 +453,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
 		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
 		publication.AggregatorConnectionId = aggregated && account?.AggregatorKind is { } kind
-			? await this._Db.AggregatorConnection
-				.AsNoTracking()
-				.Where(connection => connection.Kind == kind && !connection.IsDeleted)
-				.Select(connection => connection.Id)
-				.FirstOrDefaultAsync(token)
+			? await this._SnapshotConnectionIdAsync(kind, token)
 			: null;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
@@ -471,6 +474,22 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, token, run.OpenAttempt);
 			run.SupersedeOnNextWrite = false;
 		}
+	}
+
+	/// <summary>
+	/// The connection whose key will send this write. The ambient tenant filter is the
+	/// only scoping here, so an unscoped context must fail loudly instead of matching
+	/// every tenant's connection. Null (never <see cref="Guid.Empty"/>) when none is saved.
+	/// </summary>
+	private async Task<Guid?> _SnapshotConnectionIdAsync(AggregatorKind kind, CancellationToken token) {
+		this._Db.RequireTenantScope();
+		var connection = await this._Db.AggregatorConnection
+			.AsNoTracking()
+			.SingleOrDefaultAsync(
+				candidate => candidate.Kind == kind && !candidate.IsDeleted, token
+			);
+		// Absence stays null: Guid.Empty would read as "a connection sent this write".
+		return connection?.Id;
 	}
 
 	private async Task _RecordSegmentAsync(_Run run, CompletedSegment segment, CancellationToken token) {
@@ -520,15 +539,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				return JobOutcome.Succeeded;
 			// The organisation's connection is the problem, not the account: never flip it.
 			case PublishResult.ConnectionFailure connection:
-				var connectionCause = progress + connection.Cause;
-				await this._Transitions.MarkPausedAsync(
-					new MarkPublicationPausedArgs(
-						publication.GetRequiredId(),
-						publication.TenantId,
-						LastErrorSanitiser.Sanitize(connectionCause) ?? connectionCause,
-						PublicationFailureCategory.Reconnect
-					),
-					cancellationToken
+				await this._PauseForConnectionAsync(
+					publication, progress + connection.Cause, connection.InvalidateKey, cancellationToken
 				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
@@ -552,7 +564,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	/// without ever recording them (journal rows still NotSent, Unknown or Superseded, with
 	/// no stored result): a record found is adopted as this publication's segment, an absent
 	/// one is safe to write, and an uncertain answer parks the publication for review
-	/// instead of risking a duplicate. Returns the job outcome when the run must stop here.
+	/// instead of risking a duplicate. Each lookup carries the EARLIER publication's route
+	/// snapshot, never this one's (spec N9). Returns the job outcome when the run must stop.
 	/// </summary>
 	private async Task<JobOutcome?> _ReconcilePredecessorAsync(
 		Publication publication,
@@ -585,38 +598,47 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				&& (earlier.Status == PublicationStatus.Failed || earlier.IsDeleted)
 				&& attempt.SegmentPosition == next
 				&& !attempt.IsDeleted
-			select attempt
+			// The snapshot that matters is the EARLIER publication's, the one that made
+			// the write: reconcile follows it, never this publication's route (spec N9).
+			select new {
+				Attempt = attempt,
+				earlier.DeliveryRoute,
+				earlier.AggregatorKind,
+				earlier.AggregatorConnectionId,
+				earlier.AggregatorPostId,
+			}
 		).ToListAsync(cancellationToken);
 		var recorded = await (
 			from result in this._Db.PublicationSegmentResult.AsNoTracking()
 			where result.SegmentPosition == next
 				&& !result.IsDeleted
-				&& attempts.Select(attempt => attempt.PublicationId).Contains(result.PublicationId)
+				&& attempts.Select(entry => entry.Attempt.PublicationId).Contains(result.PublicationId)
 			select result.PublicationId
 		).ToListAsync(cancellationToken);
 		var suspicious = attempts
-			.Where(attempt => attempt.SubmissionState is SubmissionState.NotSent
+			.Where(entry => entry.Attempt.SubmissionState is SubmissionState.NotSent
 					or SubmissionState.Unknown
 					or SubmissionState.Superseded
-				&& !recorded.Contains(attempt.PublicationId))
-			.GroupBy(attempt => attempt.IdempotencyKey)
-			.Select(group => new {
-				Key = group.Key,
-				First = group.Min(attempt => attempt.CreatedAt),
-			})
-			.OrderBy(entry => entry.First)
+				&& !recorded.Contains(entry.Attempt.PublicationId))
+			// One row per idempotency key: its FIRST attempt dates the dedupe window.
+			.GroupBy(entry => entry.Attempt.IdempotencyKey)
+			.Select(group => group.OrderBy(entry => entry.Attempt.CreatedAt).First())
+			.OrderBy(entry => entry.Attempt.CreatedAt)
 			.ToList();
 		foreach (var entry in suspicious) {
 			var reconciled = await this._SocialPublish.ReconcileAsync(
 				new ReconcileRequest {
 					PublicationId = publicationId,
-					IdempotencyKey = entry.Key,
+					IdempotencyKey = entry.Attempt.IdempotencyKey,
 					SegmentPosition = next,
 					Session = session,
 					Provider = provider,
+					DeliveryRoute = entry.DeliveryRoute,
+					AggregatorKind = entry.AggregatorKind,
+					AggregatorConnectionId = entry.AggregatorConnectionId,
+					AggregatorPostId = entry.AggregatorPostId,
 					TenantId = publication.TenantId,
-					AggregatorConnectionId = publication.AggregatorConnectionId,
-					FirstAttemptAtUtc = entry.First,
+					FirstAttemptAtUtc = entry.Attempt.CreatedAt,
 					ExpectedText = effectiveTexts[next],
 					ResendUnderNewKey = true,
 				},
@@ -883,6 +905,36 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		);
 		await this._StampAccountLastSuccessAsync(publication.SocialAccountId, cancellationToken);
 		return JobOutcome.Succeeded;
+	}
+
+	/// <summary>
+	/// A refused or blocked organisation connection: pause THIS publication with a
+	/// Reconnect cause and leave the page Active. A refused key (401) also flags the
+	/// connection the snapshot names, so Integrations says why and every retry stops
+	/// before the write; the account is never flipped (spec failure table).
+	/// </summary>
+	private async Task _PauseForConnectionAsync(
+		Publication publication,
+		string rawCause,
+		bool invalidateKey,
+		CancellationToken cancellationToken
+	) {
+		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
+		if (invalidateKey
+			&& publication.AggregatorKind is { } kind
+			&& publication.AggregatorConnectionId is { } connectionId) {
+			await this._KeyStore.FlagInvalidAsync(kind, connectionId, null, cause, cancellationToken);
+		}
+
+		await this._Transitions.MarkPausedAsync(
+			new MarkPublicationPausedArgs(
+				publication.GetRequiredId(),
+				publication.TenantId,
+				cause,
+				PublicationFailureCategory.Reconnect
+			),
+			cancellationToken
+		);
 	}
 
 	private async Task _PauseForAccountAsync(

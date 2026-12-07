@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Aggregators.Entities;
 using PublyApp.Api.Modules.Aggregators.Ports;
-using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Services;
@@ -22,20 +21,6 @@ public abstract record TestAggregatorKeyResult {
 	public sealed record NotFound() : TestAggregatorKeyResult;
 
 	public sealed record Unreachable(string Cause) : TestAggregatorKeyResult;
-}
-
-/// <summary>The decrypted key of a connection, or why it cannot be used.</summary>
-public abstract record AggregatorKeyResult {
-	public sealed record Found(string Key, Guid ConnectionId, string ProtectedKey) : AggregatorKeyResult {
-		// A record's default ToString would print both the key and its protected form.
-		public override string ToString() {
-			return $"{nameof(Found)} {{ Key = [REDACTED], ProtectedKey = [REDACTED], "
-				+ $"ConnectionId = {this.ConnectionId} }}";
-		}
-	}
-
-	/// <summary><paramref name="Cause"/> never contains the key.</summary>
-	public sealed record Unusable(string Cause) : AggregatorKeyResult;
 }
 
 public sealed record AggregatorListItem(
@@ -66,9 +51,10 @@ public abstract record ListAggregatorAccountsResult {
 }
 
 /// <summary>
-/// Save / test / remove an organisation's aggregator key. The key is checked with the
-/// aggregator BEFORE it is stored, encrypted at write, and decrypted only for ONE call
-/// (<see cref="ReadKeyAsync"/>, <see cref="TestAsync"/>, <see cref="ListAccountsAsync"/>).
+/// Save / test / remove the tenant's aggregator key and list its accounts. The key is
+/// checked with the aggregator BEFORE it is stored, encrypted at write, and decrypted
+/// only for ONE call (<see cref="TestAsync"/>, <see cref="ListAccountsAsync"/>).
+/// The publish path reads and flags keys through <c>IAggregatorKeyStore</c>, never here.
 /// Registered manually (not a <c>[Service]</c>): a flow that talks to adapters.
 /// </summary>
 public sealed class AggregatorConnectionService {
@@ -127,7 +113,7 @@ public sealed class AggregatorConnectionService {
 			return new SaveAggregatorKeyResult.Unreachable(unreachable.Cause);
 		}
 
-		var connection = await this._FindAsync(kind, null, cancellationToken);
+		var connection = await this._FindAsync(kind, cancellationToken);
 		if (connection is null) {
 			connection = new AggregatorConnection {
 				TenantId = tenantId,
@@ -152,7 +138,7 @@ public sealed class AggregatorConnectionService {
 		CancellationToken cancellationToken
 	) {
 		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, null, cancellationToken);
+		var connection = await this._FindAsync(kind, cancellationToken);
 		if (connection is null) {
 			return new TestAggregatorKeyResult.NotFound();
 		}
@@ -175,60 +161,6 @@ public sealed class AggregatorConnectionService {
 	}
 
 	/// <summary>
-	/// The key to send one call with (the publish path). Decrypted for that call only; a
-	/// missing, flagged-invalid or unreadable key is an answer, not an exception.
-	/// </summary>
-	public async Task<AggregatorKeyResult> ReadKeyAsync(
-		AggregatorKind kind,
-		Guid? connectionId,
-		CancellationToken cancellationToken
-	) {
-		this._Db.RequireTenantScope();
-		var name = this._Adapters[kind].Describe().DisplayName;
-		var connection = await this._FindAsync(kind, connectionId, cancellationToken);
-		if (connection is null) {
-			return new AggregatorKeyResult.Unusable(connectionId is null
-				? $"no {name} key is saved; add it in Integrations"
-				: $"the {name} connection that sent this post is gone; no key can confirm it");
-		}
-
-		if (connection.Status == AggregatorConnectionStatus.Invalid) {
-			return new AggregatorKeyResult.Unusable($"the {name} key was rejected; update it in Integrations");
-		}
-
-		var plaintext = this._Unprotect(connection, kind);
-		return plaintext is not null
-			? new AggregatorKeyResult.Found(
-				plaintext, connection.GetRequiredId(), connection.ProtectedApiKey
-			)
-			: new AggregatorKeyResult.Unusable($"the stored {name} key can no longer be read; paste it again");
-	}
-
-	/// <summary>
-	/// Flags the connection after the aggregator refused its key at publish time (#2343).
-	/// Only the row and key version the caller actually used are flagged: a rotation that
-	/// landed while the call was in flight stays valid.
-	/// </summary>
-	public async Task FlagInvalidAsync(
-		AggregatorKind kind,
-		Guid? connectionId,
-		string? protectedKey,
-		string cause,
-		CancellationToken cancellationToken
-	) {
-		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, connectionId, cancellationToken);
-		if (connection is null
-			|| (protectedKey is not null && connection.ProtectedApiKey != protectedKey)) {
-			return;
-		}
-		connection.Status = AggregatorConnectionStatus.Invalid;
-		connection.LastCheckedAt = DateTime.UtcNow;
-		connection.LastError = LastErrorSanitiser.Sanitize(cause) ?? cause;
-		await this._Db.SaveChangesAsync(cancellationToken);
-	}
-
-	/// <summary>
 	/// Lists the organisation's platform accounts as the aggregator sees them. A missing
 	/// key is its own answer; a refused key is reported, never stored.
 	/// </summary>
@@ -237,7 +169,7 @@ public sealed class AggregatorConnectionService {
 		CancellationToken cancellationToken
 	) {
 		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, null, cancellationToken);
+		var connection = await this._FindAsync(kind, cancellationToken);
 		if (connection is null) {
 			return new ListAggregatorAccountsResult.NotFound();
 		}
@@ -297,7 +229,7 @@ public sealed class AggregatorConnectionService {
 		CancellationToken cancellationToken
 	) {
 		this._Db.RequireTenantScope();
-		var connection = await this._FindAsync(kind, null, cancellationToken);
+		var connection = await this._FindAsync(kind, cancellationToken);
 		if (connection is null) {
 			return false;
 		}
@@ -319,13 +251,10 @@ public sealed class AggregatorConnectionService {
 
 	private Task<AggregatorConnection?> _FindAsync(
 		AggregatorKind kind,
-		Guid? connectionId,
 		CancellationToken cancellationToken
 	) {
 		return this._Db.AggregatorConnection.FirstOrDefaultAsync(
-			c => c.Kind == kind
-				&& !c.IsDeleted
-				&& (connectionId == null || c.Id == connectionId),
+			c => c.Kind == kind && !c.IsDeleted,
 			cancellationToken
 		);
 	}
