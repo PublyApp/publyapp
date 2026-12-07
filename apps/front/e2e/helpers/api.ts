@@ -17,7 +17,7 @@ export const API_BASE_URL = process.env.E2E_API_BASE_URL ?? API_URL;
 
 /** True when `url` targets the API origin at exactly `path` (query string and
  * hash ignored). The one mock predicate every spec shares: a fix to the
- * matching rule must not be repeated in sixteen copies. */
+ * matching rule must be made once, here. */
 export const isApiPath = (url: string, path: string): boolean => {
 	const parsed = new URL(url);
 	return parsed.origin === API_BASE_URL && parsed.pathname === path;

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { COLOR_SCHEME_STORAGE_KEY } from '../src/lib/store/ui-store';
-import { API_BASE_URL, isApiPath } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin, setLocaleCookie } from './helpers/login';
 
 /**
@@ -669,11 +669,9 @@ test.describe(
 
 			const mockListFailure = async (status: number) => {
 				await page.route('**/staff/tenants**', async (route) => {
-					const url = new URL(route.request().url());
 					if (
 						route.request().method() === 'GET' &&
-						url.origin === API_BASE_URL &&
-						url.pathname === '/staff/tenants'
+						isApiPath(route.request().url(), '/staff/tenants')
 					) {
 						await route.fulfill({
 							status,
