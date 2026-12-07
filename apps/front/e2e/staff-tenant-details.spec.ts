@@ -11,27 +11,20 @@ const PENDING_INVITATION_ID = '0197b8f0-6666-7ccc-8ccc-ffffffffffff';
 const JAMIE_USER_ID = '0197b8f0-4444-7ccc-8ccc-dddddddddddd';
 
 /**
- * The tenant-details "Organization sections" tab set renders its own
- * `aria-current="page"` on the active tab, independently of the app-shell
- * breadcrumb's own `aria-current="page"` on its current crumb (the two are
- * separate `<nav>` landmarks — see `_tenant-details-shell.tsx` and
- * `app-shell.tsx`). A page-global `span[aria-current="page"]` locator
- * resolves to both and trips Playwright strict mode on any tenant-details
- * route where the last breadcrumb segment happens to share the tab's label
- * (e.g. "Users", "Invitations"). Scope to the tab set so the assertion
- * targets the element it actually means.
+ * The tenant-details "Organization sections" bar is a radan-ui tab list whose
+ * tabs render as router links: the active one is the tab with
+ * `aria-selected="true"`.
  *
- * Scoped by test id rather than by `getByRole('navigation', { name })`:
- * every one of these assertions runs while the invite drawer is open, and
- * the drawer is a Base UI modal `Dialog`, which hides everything outside
- * itself from the accessibility tree. A role query therefore resolves to
- * nothing at exactly the moment we need it, while a test-id query — a
- * plain CSS attribute selector — is unaffected. The `aria-label` also
- * carries a translated value, so matching on it by name would break under
- * any locale but English.
+ * Scoped by test id rather than by role: every one of these assertions runs
+ * while the invite drawer is open, and the drawer is a Base UI modal
+ * `Dialog`, which hides everything outside itself from the accessibility
+ * tree. A role query therefore resolves to nothing at exactly that moment,
+ * while a test-id query (a plain CSS attribute selector) is unaffected.
  */
 const currentTenantSectionTab = (page: Page) =>
-	page.getByTestId('tenant-sections-nav').locator('span[aria-current="page"]');
+	page
+		.getByTestId('tenant-sections-nav')
+		.locator('[role="tab"][aria-selected="true"]');
 
 /** Floating bar is portalled to `document.body` and pinned near the viewport
  * bottom — assert it isn't trapped inside `.app-shell-main`'s scroll area. */
@@ -258,7 +251,7 @@ test.describe(
 				(window as { __spaAlive?: boolean } & typeof window).__spaAlive = true;
 			});
 
-			await page.getByRole('link', { name: 'Users' }).click();
+			await page.getByRole('tab', { name: 'Users' }).click();
 
 			await expect(page.getByTestId('staff-tenant-users-page')).toBeVisible();
 			await expect(
@@ -292,15 +285,13 @@ test.describe(
 			// Secondary panel follows the persisted sidebarOpen preference; default open.
 			await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
-			const nav = page.getByRole('navigation', {
+			const nav = page.getByRole('tablist', {
 				name: 'Organization sections',
 			});
 			await expect(nav.getByText('Basics')).toBeVisible();
-			await expect(nav.getByRole('link', { name: 'Roles' })).toBeVisible();
-			await expect(
-				nav.getByRole('link', { name: 'Invitations' }),
-			).toBeVisible();
-			await expect(nav.getByRole('link', { name: 'Users' })).toBeVisible();
+			await expect(nav.getByRole('tab', { name: 'Roles' })).toBeVisible();
+			await expect(nav.getByRole('tab', { name: 'Invitations' })).toBeVisible();
+			await expect(nav.getByRole('tab', { name: 'Users' })).toBeVisible();
 
 			await expect(page.getByText('Danger zone')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible();
