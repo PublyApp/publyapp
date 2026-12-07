@@ -11,6 +11,7 @@ import type {
 	TenantSettingsGeneralResult,
 	UpdateTenantSettingsGeneralBody,
 } from '@org/client-ts/models/index';
+import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
 export type TenantSettingsGeneral = {
 	id: string;
@@ -173,11 +174,7 @@ export const tenantSettingsGeneralQueryOptions = {
 		tenantId,
 	],
 	fetcher: (variables: { tenantId: string | null }) => {
-		if (!variables.tenantId) {
-			throw new Error('tenantId is required for tenant settings general query');
-		}
-
-		return fetchTenantSettingsGeneral(variables.tenantId);
+		return fetchTenantSettingsGeneral(requireTenantId(variables.tenantId));
 	},
 };
 

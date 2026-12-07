@@ -1,11 +1,11 @@
-import { Link } from '@tanstack/react-router';
 import type { ColumnDef } from '~/components/table/column-type';
-import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
-import { formatTenantUserStatusLabel } from './_tenant-details-shell';
+import {
+	MemberIdentityLink,
+	MemberRolesChip,
+	MemberStatusPill,
+} from './_member-cells';
 import { TenantUserRowActions } from './_users-row-actions';
 
 export const makeTenantUserColumns = (
@@ -18,30 +18,11 @@ export const makeTenantUserColumns = (
 		header: t('members'),
 		enableSorting: false,
 		cell: ({ row }) => (
-			<Link
-				to="/staff/tenants/$tenantId/users/$userId"
-				params={{ tenantId, userId: row.original.id }}
-				className="flex min-w-0 items-center gap-2.5 no-underline"
-			>
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="publy-record-link block truncate text-[13px] font-medium"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</Link>
+			<MemberIdentityLink
+				person={row.original}
+				tenantId={tenantId}
+				userId={row.original.id}
+			/>
 		),
 	},
 	{
@@ -49,28 +30,16 @@ export const makeTenantUserColumns = (
 		header: t('list-roles'),
 		accessorKey: 'isFullAccess',
 		meta: { width: '180px', hideBelow: 768 },
-		cell: ({ row }) =>
-			row.original.roles.length > 0 ? (
-				<span className="publy-detail-chip publy-detail-chip--outline">
-					{row.original.roles.join(', ')}
-				</span>
-			) : (
-				<span className="text-muted-foreground">—</span>
-			),
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'status',
 		header: t('status'),
 		accessorKey: 'status',
 		meta: { width: '130px' },
-		cell: ({ getValue }) => {
-			const status = getValue<string | null>();
-			return (
-				<StatusPill tone={statusPillTone(status)}>
-					{formatTenantUserStatusLabel(status, t)}
-				</StatusPill>
-			);
-		},
+		cell: ({ getValue }) => (
+			<MemberStatusPill status={getValue<string | null>()} t={t} />
+		),
 	},
 	{
 		id: 'actions',

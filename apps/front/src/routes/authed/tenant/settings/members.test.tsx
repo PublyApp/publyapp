@@ -1,29 +1,81 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+const pending = {
+	isPending: true,
+	isLoading: true,
+	isFetching: true,
+	isError: false,
+	error: null,
+	data: undefined as unknown,
+	refetch: vi.fn(),
+};
+
+const settled = (data: unknown) => ({
+	...pending,
+	isPending: false,
+	isLoading: false,
+	isFetching: false,
+	data,
+});
+
+const mocks = vi.hoisted(() => ({
+	members: undefined as unknown,
+	invitations: undefined as unknown,
+	memberVariables: [] as { cursor?: string; size?: number }[],
+}));
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
 	}),
+	useRouter: () => ({ invalidate: vi.fn(), navigate: vi.fn() }),
 }));
+
+vi.mock('~/lib/query/tenants-for-picker', async () => {
+	const actual = await vi.importActual<
+		typeof import('~/lib/query/tenants-for-picker')
+	>('~/lib/query/tenants-for-picker');
+	return { ...actual, useResolvedWorkspaceTenantId: () => 'tenant-1' };
+});
+
+vi.mock('~/lib/query/tenant-members', async () => {
+	const actual = await vi.importActual<
+		typeof import('~/lib/query/tenant-members')
+	>('~/lib/query/tenant-members');
+	return {
+		...actual,
+		useTenantMembersQuery: (variables: { cursor?: string; size?: number }) => {
+			mocks.memberVariables.push(variables);
+			return mocks.members;
+		},
+		useTenantPendingInvitationsQuery: () => mocks.invitations,
+	};
+});
 
 const EN_LABELS: TestLabelMap = {
 	members: 'Members',
 	'common:team-members': 'Team members',
 	'common:pending-invitations': 'Pending invitations',
-	'team-members-coming-later-title': 'Team members are coming later',
-	'team-members-coming-later-description':
-		'Member management and invitations will appear here once the members API ships.',
-	'pending-invitations-coming-later-title':
-		'Pending invitations are coming later',
-	'pending-invitations-coming-later-description':
-		"Invitations you've sent will appear here once the members API ships.",
+	'common:full-access': 'Full access',
+	'common:standard-access': 'Standard access',
+	'common:status-active': 'Active',
+	'common:members': 'Members',
+	'common:list-roles': 'Roles',
+	'common:access': 'Access',
+	'common:status': 'Status',
+	'common:invitee': 'Invitee',
+	'common:invited-by': 'Invited by',
+	'common:expires': 'Expires',
+	'common:pending': 'Pending',
+	'team-members-empty-title': 'No team members yet',
+	'pending-invitations-empty-title': 'No pending invitations',
 	'read-only': 'Read only',
 };
 
@@ -39,43 +91,144 @@ import { Route } from './members';
 
 const TenantSettingsMembersPage = routeComponent(Route);
 
+const memberItem = {
+	id: 'user-1',
+	userAccountId: 'account-1',
+	email: 'ada@example.com',
+	firstName: 'Ada',
+	lastName: 'Lovelace',
+	status: 'Active',
+	isFullAccess: true,
+	roles: ['Editor', 'Reviewer'],
+};
+
+const invitationItem = {
+	id: 'invitation-1',
+	email: 'grace@example.com',
+	scope: 'tenant',
+	roles: [],
+	// The API serializes the enum: the real wire casing is the PascalCase name.
+	status: 'Pending',
+	expiresAt: new Date('2026-12-31T00:00:00Z'),
+	createdAt: new Date('2026-12-01T00:00:00Z'),
+	invitedByName: 'Staff Admin',
+};
+
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 });
 
 describe('TenantSettingsMembersPage', () => {
-	test('renders the two read-only members cards', () => {
+	test('renders the real roster and pending invitation rows', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
 		render(<TenantSettingsMembersPage />);
 
 		expect(screen.getByRole('heading', { name: 'Members' })).toBeTruthy();
 		expect(screen.getByText('Team members')).toBeTruthy();
 		expect(screen.getByText('Pending invitations')).toBeTruthy();
 		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(2);
+		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
+		expect(screen.getByText('ada@example.com')).toBeTruthy();
+		expect(screen.getByText('Full access')).toBeTruthy();
+		// The roles the API returns are shown, not just the access flag.
+		expect(screen.getByText('Editor, Reviewer')).toBeTruthy();
+		expect(screen.getByText('grace@example.com')).toBeTruthy();
+		// The inviter and the expiry have their own columns.
+		expect(screen.getByText('Staff Admin')).toBeTruthy();
+		expect(screen.getByText(/2026/)).toBeTruthy();
+		// The PascalCase wire status is normalized before translation.
+		expect(screen.getByText('Pending')).toBeTruthy();
 	});
 
-	test('shows an honest coming-later empty state per card', () => {
+	test('renders both lists as data tables with their columns', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		expect(screen.getAllByRole('grid').length).toBe(2);
+		const headers = screen
+			.getAllByRole('columnheader')
+			.map((h) => h.textContent);
+		expect(headers).toEqual([
+			'Members',
+			'Roles',
+			'Access',
+			'Status',
+			'Invitee',
+			'Invited by',
+			'Expires',
+			'Status',
+		]);
+	});
+
+	test('shows the shared table skeleton while each list loads', () => {
+		mocks.members = pending;
+		mocks.invitations = pending;
 		render(<TenantSettingsMembersPage />);
 
 		expect(
-			screen.getByTestId('tenant-settings-team-members-empty'),
+			screen.getByTestId('tenant-settings-team-members-table-loading'),
 		).toBeTruthy();
 		expect(
-			screen.getByTestId('tenant-settings-pending-invitations-empty'),
+			screen.getByTestId('tenant-settings-pending-invitations-table-loading'),
 		).toBeTruthy();
-		expect(screen.getByText('Team members are coming later')).toBeTruthy();
+		expect(screen.queryAllByRole('grid').length).toBe(0);
+	});
+
+	test('asks for the next cursor page and keeps the page size', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: 'cursor-2' });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		fireEvent.click(
+			screen.getByTestId('tenant-settings-team-members-table-next-page'),
+		);
+
+		expect(mocks.memberVariables.at(-1)).toMatchObject({
+			tenantId: 'tenant-1',
+			cursor: 'cursor-2',
+			size: 50,
+			sortId: 'created_at',
+			sortOrder: 'desc',
+		});
+	});
+
+	test('shows an honest empty state per card when a list is empty', () => {
+		mocks.members = settled({ data: [], nextCursor: null });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
 		expect(
-			screen.getByText('Pending invitations are coming later'),
+			screen.getByTestId('tenant-settings-team-members-table-empty'),
+		).toBeTruthy();
+		expect(
+			screen.getByTestId('tenant-settings-pending-invitations-table-empty'),
 		).toBeTruthy();
 	});
 
-	test('renders no mock member rows or pretend-to-work invite controls', () => {
+	test('keeps the invitations card when the members list fails', () => {
+		mocks.members = {
+			...settled(undefined),
+			isError: true,
+			error: new Error('boom'),
+		};
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
 		render(<TenantSettingsMembersPage />);
 
-		// No fake member names/emails, no disabled invite button, no search
-		// box that pretends to filter.
-		expect(screen.queryByText(/@studio\.io/i)).toBeNull();
-		expect(screen.queryAllByRole('button').length).toBe(0);
+		expect(
+			screen.getByTestId('tenant-settings-team-members-table-error'),
+		).toBeTruthy();
+		expect(screen.getByText('grace@example.com')).toBeTruthy();
+	});
+
+	test('offers no pretend-to-work invite controls', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
 		expect(screen.queryAllByRole('textbox').length).toBe(0);
+		expect(screen.queryByRole('button', { name: /invite/i })).toBeNull();
 	});
 });
