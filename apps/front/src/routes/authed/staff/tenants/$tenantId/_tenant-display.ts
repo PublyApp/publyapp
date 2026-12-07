@@ -30,11 +30,6 @@ export const tenantUserAccessChipClassName = (isFullAccess: boolean): string =>
 		? 'publy-detail-chip publy-detail-chip--amber'
 		: 'publy-detail-chip publy-detail-chip--outline';
 
-export const formatTenantUserAccessLabel = (
-	isFullAccess: boolean,
-	t: (key: string) => string,
-): string => (isFullAccess ? t('full-access') : t('standard-access'));
-
 export {
 	formatDateTime,
 	formatMonthYear,

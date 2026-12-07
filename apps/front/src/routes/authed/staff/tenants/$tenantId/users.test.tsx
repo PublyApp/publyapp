@@ -282,10 +282,7 @@ import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-import {
-	formatTenantUserAccessLabel,
-	tenantUserAccessChipClassName,
-} from './_tenant-details-shell';
+import { tenantUserAccessChipClassName } from './_tenant-details-shell';
 import { makeTenantUserColumns } from './_users-columns';
 import {
 	parseTenantUserRoleFilter,
@@ -1311,13 +1308,6 @@ describe('tenant user access chip mapping', () => {
 	test('maps full access to the amber chip and standard access to the neutral chip', () => {
 		expect(tenantUserAccessChipClassName(true)).toContain('--amber');
 		expect(tenantUserAccessChipClassName(false)).toContain('--outline');
-	});
-
-	test('formats access labels through i18n', () => {
-		expect(formatTenantUserAccessLabel(true, identityT)).toBe('Full access');
-		expect(formatTenantUserAccessLabel(false, identityT)).toBe(
-			'No full access',
-		);
 	});
 });
 

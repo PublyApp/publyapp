@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
+import type { KnownInvitationStatus } from '~/components/members/invitation-status';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import {
@@ -61,7 +62,6 @@ import {
 	toStaffInvitationRows,
 	type InvitationListSearchParamInput,
 	type InvitationListSearchParams,
-	type KnownInvitationStatus,
 } from './list-helpers';
 import { InvitationRowActions } from './table-columns';
 

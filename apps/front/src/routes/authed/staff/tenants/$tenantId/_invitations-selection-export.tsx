@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
+import {
+	formatTenantInvitationStatusLabel,
+	normalizeInvitationStatus,
+} from '~/components/members/invitation-status';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import { type StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import { StaffListExportSelectedAction } from '~/routes/authed/staff/staff-list-export-selected';
 import type { CsvExportColumn } from '~/routes/authed/staff/staff-list-export-selected';
 
-import { normalizeInvitationStatus } from '../../invitations/list-helpers';
-import { formatTenantInvitationStatusLabel } from './_invitation-columns';
 import { formatDateTime } from './_tenant-details-shell';
 
 type TenantInvitationsSelectionExportProps = {

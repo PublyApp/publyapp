@@ -5,6 +5,10 @@ import {
 	IconMail,
 	IconUser,
 } from '@tabler/icons-react';
+import {
+	formatTenantInvitationStatusLabel,
+	normalizeInvitationStatus,
+} from '~/components/members/invitation-status';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { paletteIndex } from '~/components/ui/avatar-initials';
@@ -16,10 +20,6 @@ import {
 	type StaffTenantInvitationRow,
 } from '~/lib/query/staff-tenant-invitations';
 
-import {
-	type InvitationDisplayStatus,
-	normalizeInvitationStatus,
-} from '../../invitations/list-helpers';
 import { formatDateTime } from './_tenant-details-shell';
 
 /**
@@ -38,17 +38,6 @@ export type InvitationColumnArgs = {
 	isRevokePending: boolean;
 	onRevoke: (row: StaffTenantInvitationRow) => void;
 };
-
-/** `list-helpers.ts`'s own `formatInvitationStatusLabel` capitalizes the raw
- * token instead of translating it; its `getInvitationStatusLabelKey` points
- * at `invitation-status-*` keys that don't exist in the locale bundle. Both
- * are shared with the staff invitations list (owned by a different slice),
- * so this route resolves the label locally against the real `pending` /
- * `accepted` / `expired` / `revoked` / `status-unknown` keys instead. */
-export const formatTenantInvitationStatusLabel = (
-	status: InvitationDisplayStatus,
-	t: (key: string) => string,
-): string => (status === 'unknown' ? t('status-unknown') : t(status));
 
 /** Honest "amber emphasis" for a near expiry — computed from the real
  * `expiresAt` value, never a fabricated "Expiring" status. */
