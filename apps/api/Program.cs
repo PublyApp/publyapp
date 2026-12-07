@@ -280,6 +280,8 @@ public class Program {
 		// /test-permission scaffold as the permission-filter probe.
 		tenantGroup.MapAccountEndpointsForTenant();
 		tenantGroup.MapSettingsEndpointsForTenant();
+		tenantGroup.MapUserEndpointsForTenant();
+		tenantGroup.MapInvitationEndpointsForTenant();
 		tenantGroup.MapPostEndpointsForTenant();
 		tenantGroup.MapProjectEndpointsForTenant();
 		tenantGroup.MapSocialAccountEndpointsForTenant();

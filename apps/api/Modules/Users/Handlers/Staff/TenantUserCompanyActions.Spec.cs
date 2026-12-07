@@ -457,8 +457,8 @@ public sealed class TenantUserCompanyActionsSpec
 		);
 	}
 
-	private static Tenant _CreateTenant(string name) {
-		return new Tenant {
+	private static Tenants.Entities.Tenant _CreateTenant(string name) {
+		return new Tenants.Entities.Tenant {
 			Name = name,
 			Code = Guid.NewGuid().ToString("N")[..12],
 			Status = TenantStatus.Active,

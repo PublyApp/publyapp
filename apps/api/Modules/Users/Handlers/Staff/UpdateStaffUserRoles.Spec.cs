@@ -321,7 +321,7 @@ public sealed class UpdateStaffUserRolesSpec : IClassFixture<ApiFixture> {
 	private async Task<string> _CreateTenantRoleAsync() {
 		await using var db = this._Fixture.OpenDb();
 
-		var tenant = new Tenant {
+		var tenant = new Tenants.Entities.Tenant {
 			Code = "tp-" + Guid.NewGuid().ToString("N")[..10],
 			Name = "Test Tenant " + Guid.NewGuid().ToString("N")[..8],
 			MaxUsers = 10,

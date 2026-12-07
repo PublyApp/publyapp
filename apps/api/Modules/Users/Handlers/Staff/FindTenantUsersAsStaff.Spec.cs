@@ -92,7 +92,7 @@ public sealed class FindTenantUsersAsStaffSpec
 
 		await using var db = this._Fixture.OpenDb();
 
-		var tenant = new Tenant {
+		var tenant = new Tenants.Entities.Tenant {
 			Name = $"Tenant Identity Fixture {marker}",
 			Code = Guid.NewGuid().ToString("N")[..10],
 			Status = TenantStatus.Active,
