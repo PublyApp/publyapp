@@ -335,15 +335,6 @@ const RAW_COLOR_RULE_ID = 'no-raw-visual-color';
 const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
-		file: 'src/components/query-display.tsx',
-		sourceIncludes: 'animate-spin rounded-full border-2',
-		reason: 'Legacy loading spinner; spinner cleanup is outside Task 1.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
 		sourceIncludes: '<Bone className="size-[26px] shrink-0 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
@@ -399,7 +390,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/ui/loading-spinner.tsx',
-		sourceIncludes: 'size-4 animate-spin rounded-full',
+		sourceIncludes: 'size-4 shrink-0 animate-spin rounded-full',
 		reason:
 			'Functional spinner circle (a full rotation needs a full circle), not a decorative pill. ' +
 			'An inline `design-system-ignore` comment cannot suppress this: the rule id ' +

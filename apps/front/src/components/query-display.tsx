@@ -3,6 +3,7 @@ import { isValidElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import { Button } from '~/components/ui/button';
+import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import {
 	resolveQueryError,
 	type ResolvedQueryError,
@@ -11,15 +12,6 @@ import {
 import { checkIfEmptyQueryData } from '@org/shared-ts/lib/query/query-state';
 
 type LoadingMode = 'loading' | 'pending' | 'fetching';
-type LoadingSpinnerProps = {
-	size?: 'sm' | 'md' | 'lg';
-	className?: string;
-};
-const LOADING_SPINNER_SIZE_CLASS = {
-	sm: 'size-4',
-	md: 'size-6',
-	lg: 'size-8',
-} satisfies Record<NonNullable<LoadingSpinnerProps['size']>, string>;
 
 type RenderSlot<TProps = object> =
 	| ReactNode
@@ -85,27 +77,20 @@ const renderLoading = (
 				data-testid="query-display-inline-loading"
 				className="inline-flex items-center gap-2 text-sm text-muted-foreground"
 			>
-				<LoadingSpinner {...defaultLoadingProps} label={loadingLabel} />
+				<LoadingSpinner />
 				<span aria-hidden="true">{loadingLabel}</span>
 			</span>
 		);
 	}
-	return <LoadingSpinner {...defaultLoadingProps} label={loadingLabel} />;
+	return (
+		<div
+			data-testid="query-display-page-loading"
+			className="flex w-full justify-center p-8"
+		>
+			<LoadingSpinner className="size-6" />
+		</div>
+	);
 };
-
-const LoadingSpinner = ({
-	size = 'sm',
-	className,
-	label,
-}: LoadingSpinnerProps & { label: string }) => (
-	<span
-		role="status"
-		aria-label={label}
-		className={`${LOADING_SPINNER_SIZE_CLASS[size]} animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground ${
-			className ?? ''
-		}`}
-	/>
-);
 
 const renderDefaultError = (
 	resolved: ResolvedQueryError,
@@ -208,10 +193,6 @@ const renderData = <TData, TError>(
 		return children;
 	}
 	return children;
-};
-
-const defaultLoadingProps: LoadingSpinnerProps = {
-	size: 'sm',
 };
 
 const QueryDisplay = <TData = unknown, TError = Error>({
