@@ -9,43 +9,20 @@ and this repo's adapter at [`.ai/orchestration-adapter.md`](.ai/orchestration-ad
 
 ## Code quality — palier 1 (HARD, owner decision 2026-11-18)
 
-These numbers are a **first step**: each later palier makes them stricter, never looser.
+The rules (zones, function cap, no zone may rise, PR size) are the shared [Code quality — palier 1](https://github.com/radandevist/conventions/blob/main/rules/quality.md)
+rule; never restate them here. This repo's numbers live in the CODEOWNED [`quality.config.json`](quality.config.json)
+and never rise (only the owner may allow a raise). The gate is the shared command `pnpm check:quality`
+(`conventions quality`), wired in the [`justfile`](justfile) and [`ci.yml`](.github/workflows/ci.yml); the local
+procedure, owner labels, known limits and the palier history are in
+[the quality-ratchet guide](docs/guides/quality-ratchet.md). The measurement ships **Linux x64 binaries only**:
+Linux CI is authoritative, and a macOS/Windows workstation runs it under WSL/Linux or leaves it to CI.
 
-**Scope.** C# and TypeScript files in the zones below. Generated files (`*.g.cs`, `routeTree.gen.ts`,
-`packages/client-ts`, `generated/`), EF migrations and vendored code are out of scope everywhere.
+**Admission.** The bespoke script this section used to admit as an exception to the « Bespoke guard admission »
+hard rule is retired by [#2614](https://github.com/PublyApp/publyapp/issues/2614): an off-the-shelf tool now
+enforces the same three rules with the same numbers, which was the recorded retirement condition. The gate is a
+command from the exact-pinned `@radandevist/conventions` package, so it is not a repository-specific guard.
 
-| Zone | Paths |
-|---|---|
-| `api` | `apps/api`, excluding `tests-api` |
-| `front` | `apps/front/src`, `packages/shared-ts`, excluding tests |
-| `tests-api` | `*.Spec.cs` under `apps/api`, `apps/api/Lib/Testing/**`, `apps/api/Tests/**` |
-| `tests-front` | `*.test.*` and `*.spec.*` under `apps/front/src` and `packages/shared-ts`; `apps/front/e2e`; `apps/front/tests` |
-| `tooling` | `packages/scripts-ts`, `packages/scripts-cs`, `packages/lint-ts`, `packages/lint-cs` (their specs included), `apps/front/scripts`, `apps/front/tools` |
-
-Precedence when a file matches two rows: `tooling` first, then the test zones, then `api`/`front`. Anything else (`apps/mobile`, `apps/apphost`) is not judged in palier 1.
-
-1. **Function cap.** Every function you add has a cognitive complexity of **15 or less**. A modified
-   function (the PR diff touches a line in its own body, not only in a nested function) that was at
-   most 15 stays at most 15. A touched function already above 15 passes only if its complexity is
-   **strictly lower than the base commit**; equal or higher fails. Split it otherwise.
-2. **No zone may rise.** Complexity and duplicated lines per 1,000 source lines (SLOC) of each zone stay
-   at or below the committed baseline. Reuse an existing helper instead of copying code, in tests too.
-3. **PR size.** At most **600 added lines** (deleted lines do not count), excluding tests, generated files,
-   migrations, lockfiles and snapshots. Larger work is split into several PRs. Only the owner can
-   allow more, by setting the `size-exception` label on the PR; an agent never sets it.
-
-**Enforcement.** The required CI gate, the committed baseline
-(`packages/scripts-ts/src/quality-baseline.json`), the measurement procedure and the local command
-`pnpm check:quality` are described in [the quality-ratchet guide](docs/guides/quality-ratchet.md) (issue
-[#2438](https://github.com/PublyApp/publyapp/issues/2438)). The measurement uses `@coderot-ai/cli`
-locally; its upload mode `ci` is never used. Run `pnpm check:quality` before pushing.
-
-**Admission.** This gate is an owner-mandated exception to the « Bespoke guard admission » hard rule
-below (owner decision 2026-11-18, palier 1): when the two conflict, this section wins for the quality
-gate only. Retirement condition: the gate is replaced if an off-the-shelf tool enforces the same three
-rules with the same numbers.
-
-**Review severity.** A breach of rules 1–3 is a **blocking QUALITY finding**, outside the usual
+**Review severity.** A breach of the shared rules is a **blocking QUALITY finding**, outside the usual
 CRITICAL/MAJOR/MEDIUM/MINOR user-scenario rubric: it blocks the merge and is never downgraded to MINOR.
 
 Palier 1 targets (end of December 2026) and the 2026-11-18 measurements: issue
@@ -479,9 +456,18 @@ For the complete list of custom lint rules with severity and source, see [`docs/
 
 - Prefer targeted `lodash/*` helpers over built-in JavaScript methods when the lodash helper provides safer runtime handling for nullish or invalid inputs
 - Import specific helpers such as `lodash/map`, `lodash/trim`, `lodash/isEqual`, and `lodash/capitalize` instead of the full `lodash` package (enforced by `publy/prefer-specific-lodash-imports`)
-- **HARD rule (owner, 19/11/2026):** a dependency declared in two or more `package.json` files goes through a pnpm catalog in `pnpm-workspace.yaml`: declared once, at its exact version, and every consuming workspace writes `"<name>": "catalog:"` (never a repeated specifier). Goal: one declaration per version. When versions must differ by platform (e.g. `react` web vs mobile), use the named catalogs `catalogs.web` / `catalogs.mobile` and write `"<name>": "catalog:web"` / `"catalog:mobile"`; every catalog entry is one exact version, and `assert-pinned.ts` resolves `catalog:<name>` like `catalog:`. Peer dependencies count as declarations. A dependency used by a single workspace stays in that workspace's `package.json`. A dependency pinned by root `pnpm.overrides` stays there, not in the catalog — the override wins, so it is written as its exact version directly in each manifest that uses it and appears in no catalog (default or named).
+- **pnpm catalog (HARD, owner 19/11/2026):** the rule is the shared [pnpm catalog rule](https://github.com/radandevist/conventions/blob/main/rules/catalog.md)
+  — one declaration per shared version, named catalogs for platform variants, `pnpm.overrides` pins exact and
+  outside every catalog, single-workspace dependencies left local. This repo enforces it with
+  `pnpm check:catalog` (`conventions catalog`, in `just ci` and CI); `apps/front/scripts/guards/assert-pinned.ts`
+  resolves `catalog:<name>` like `catalog:`.
 
-**Admission (catalog rule).** The workspace-wide test « every dependency shared by 2+ manifests is catalogued » in `packages/scripts-ts/src/dependency-health-pin-location.test.ts`, and the `catalog:<name>` support in `apps/front/scripts/guards/assert-pinned.ts`, are an owner-mandated exception to the « Bespoke guard admission » hard rule below (owner decision 2026-11-19: the catalog rule must be maintained automatically). Red/green proof: the test is red on develop `8bef72c82` (react, react-dom, @types/react, tailwindcss shared outside a catalog) and green after the migration of issue [#2447](https://github.com/PublyApp/publyapp/issues/2447). Invariant: one declaration per shared version, so a bump is one line. Maintenance cost: one test reading the manifests and `pnpm-workspace.yaml` with the `yaml` package. Why not pnpm: `catalogMode` only acts on `pnpm add` (version mismatch against the catalog); pnpm 10 has no install-time mode that requires shared dependencies to be catalogued. Retirement condition: pnpm gains such an install-time mode, and both are then deleted.
+**Admission (catalog rule).** Retired by [#2614](https://github.com/PublyApp/publyapp/issues/2614): the bespoke
+test that enforced this rule (an owner-mandated exception to the « Bespoke guard admission » hard rule, owner
+decision 2026-11-19; red on develop `8bef72c82`, green after [#2447](https://github.com/PublyApp/publyapp/issues/2447))
+is replaced by `conventions catalog`, which carries the same invariant and its own tests in the exact-pinned
+`@radandevist/conventions` package. `assert-pinned.ts`'s `catalog:<name>` support is repo tooling, not a policy
+assertion.
 
 **Admission (tenant predicate guard).** `apps/api/Lib/Architecture/TenantPredicateGuard.Spec.cs` (and the `RequireTenantScope` specs that pin its companion helper) is an owner-mandated exception to the « Bespoke guard admission » hard rule below (owner request in issue [#2460](https://github.com/PublyApp/publyapp/issues/2460), step 3, 21/11/2026). Red/green proof: before the guard, adding `&& p.TenantId == tenantId` to the `where !p.IsDeleted` clause of the `from p in this._DbContext.Post.AsNoTracking()` query in `PostService.FindForTenantAsync` (`PostService.cs`, around line 251) builds and passes the whole suite (the global tenant filter already scopes it, so the predicate is silent duplication); with the guard, that same line fails `ItShouldFindNoUnlistedHandWrittenTenantPredicateOnAFilteredEntity`, and removing a listed predicate fails it too (stale entry). Replay: add the line, run `dotnet test --filter FullyQualifiedName~TenantPredicateGuardSpec` in `apps/api/Tests`, revert. Invariant: tenant scoping lives in one place (`AppDbContext.TenantFilterName`). Maintenance cost: one ~225-line Roslyn syntactic scan plus an exact allow-list (file, predicate text, count, reason; three entries today), updated whenever a justified predicate is added or removed. Why not an existing tool: no compiler or EF analyzer flags a redundant predicate on a filtered entity; a behavioural two-tenant test proves isolation but cannot forbid duplication. Retirement condition: the allow-list holds only the justified ones (the platform job, the staff project count and the two `PermissionService` `UserAccount` columns); the pending step is to move the rule to an analyzer in `packages/lint-cs` or an EF interceptor test, after which this spec is deleted.
 

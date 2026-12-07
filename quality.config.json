@@ -1,0 +1,99 @@
+{
+	"$comment": "PublyApp palier 1 (#2438), read by `conventions quality` from @radandevist/conventions since #2614. The rule is https://github.com/radandevist/conventions/blob/main/rules/quality.md; this file holds only the numbers, and these are the values the retired quality-baseline.json carried — the same tree measured to the same five zones before and after the switch. Zones keep PublyApp's precedence (tooling > tests > api/front) through `priority`. CODEOWNED: a baseline never rises; only the owner may raise one.",
+	"zones": [
+		{
+			"name": "tooling",
+			"priority": 30,
+			"include": [
+				"packages/scripts-ts/**",
+				"packages/scripts-cs/**",
+				"packages/lint-ts/**",
+				"packages/lint-cs/**",
+				"apps/front/scripts/**",
+				"apps/front/tools/**"
+			],
+			"baseline": {
+				"complexityPer1k": 108.8,
+				"duplicationPer1k": 131.1
+			}
+		},
+		{
+			"name": "tests-api",
+			"priority": 20,
+			"include": [
+				"apps/api/**/*.Spec.cs",
+				"apps/api/Lib/Testing/**",
+				"apps/api/Tests/**"
+			],
+			"baseline": {
+				"complexityPer1k": 25.7,
+				"duplicationPer1k": 310.7
+			}
+		},
+		{
+			"name": "tests-front",
+			"priority": 20,
+			"include": [
+				"apps/front/src/**/*.test.*",
+				"apps/front/src/**/*.spec.*",
+				"apps/front/src/**/__tests__/**",
+				"packages/shared-ts/**/*.test.*",
+				"packages/shared-ts/**/*.spec.*",
+				"packages/shared-ts/**/__tests__/**",
+				"apps/front/e2e/**",
+				"apps/front/tests/**"
+			],
+			"baseline": {
+				"complexityPer1k": 49.1,
+				"duplicationPer1k": 219.3
+			}
+		},
+		{
+			"name": "api",
+			"priority": 10,
+			"include": ["apps/api/**"],
+			"baseline": {
+				"complexityPer1k": 94.8,
+				"duplicationPer1k": 161.5
+			}
+		},
+		{
+			"name": "front",
+			"priority": 10,
+			"include": ["apps/front/src/**", "packages/shared-ts/**"],
+			"baseline": {
+				"complexityPer1k": 85.7,
+				"duplicationPer1k": 82.4
+			}
+		}
+	],
+	"exclude": [
+		"**/*.g.cs",
+		"**/routeTree.gen.ts",
+		"**/generated/**",
+		"**/Migrations/**",
+		"packages/client-ts/**",
+		"**/openapi.json",
+		".worktrees/**",
+		"**/node_modules/**",
+		"packages/scripts-ts/src/reason-guard-ref.json"
+	],
+	"tests": [
+		"**/*.test.*",
+		"**/*.spec.*",
+		"**/*.Spec.cs",
+		"**/__tests__/**",
+		"apps/api/Lib/Testing/**",
+		"apps/api/Tests/**",
+		"apps/front/e2e/**",
+		"apps/front/tests/**"
+	],
+	"tolerancePer1k": 0.5,
+	"functionCap": 15,
+	"prSizeMaxLines": 600,
+	"exceptions": [],
+	"ownerApproved": [
+		"tests-api.complexityPer1k=25.7",
+		"tests-front.complexityPer1k=49.1"
+	]
+}

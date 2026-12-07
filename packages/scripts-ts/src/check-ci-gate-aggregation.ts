@@ -360,9 +360,9 @@ const baseJobLaneContracts = {
 			'guards.api-paths-tests',
 			'guards.api-paths',
 		]),
-		contract('guards', 'quality-ratchet', [
-			'guards.quality_ratchet_tests',
+		contract('guards', 'quality-gates', [
 			'guards.quality_ratchet',
+			'guards.catalog',
 		]),
 	],
 	'docs-react': [
