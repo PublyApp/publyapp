@@ -1,0 +1,72 @@
+/** @vitest-environment jsdom */
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+	switchLocale: vi.fn(),
+	isSwitching: false,
+	language: 'en' as string,
+}));
+
+vi.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string) => key,
+		i18n: { resolvedLanguage: mocks.language },
+	}),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: mocks.switchLocale,
+		isSwitching: mocks.isSwitching,
+	}),
+}));
+
+import { LanguageSwitchButton } from './language-switch';
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+	mocks.isSwitching = false;
+	mocks.language = 'en';
+});
+
+describe('LanguageSwitchButton', () => {
+	test('renders an accessible trigger with the given test id prefix', () => {
+		render(<LanguageSwitchButton testIdPrefix="x-language" />);
+
+		const trigger = screen.getByTestId('x-language-button');
+		expect(trigger.getAttribute('aria-label')).toBe('language');
+	});
+
+	test('choosing French calls the shared switch', async () => {
+		render(<LanguageSwitchButton />);
+
+		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(await screen.findByTestId('language-switch-fr'));
+
+		expect(mocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
+	});
+
+	test('closes the menu after a choice', async () => {
+		render(<LanguageSwitchButton />);
+
+		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(await screen.findByTestId('language-switch-fr'));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('language-switch-fr')).toBeNull(),
+		);
+		expect(
+			screen
+				.getByTestId('language-switch-button')
+				.getAttribute('aria-expanded'),
+		).toBe('false');
+	});
+});

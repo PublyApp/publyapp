@@ -1,6 +1,6 @@
 # #2284 — Language switching across the app and e-mails (spec)
 
-Date: 2026-12-02 · Issue: #2284 · Status: proposals; owner decisions D1–D8 open, each with a recommendation. No code changed.
+Date: 2026-12-02 · Issue: #2284 · Status: slice 1 (front) implemented; D1 and D3 decided by the owner on 07/12/2026, D2 and D4–D8 open, each with a recommendation.
 
 ## Goal
 
@@ -557,9 +557,9 @@ validation messages (helps #2284)". Treat it as an accelerator, never a dependen
 
 Each line is a yes/no ratification; the recommendation is the first clause.
 
-- **D1 — first-visit default:** browser language, no cookie until an explicit choice. (Alt: fixed `en`.)
+- **D1 — first-visit default (DECIDED, owner, 07/12/2026):** browser language, no cookie until an explicit choice. (Alt: fixed `en`.)
 - **D2 — persistence and write path:** `users.language`, nullable, written by one session-authenticated `PUT /account/language` used by staff and tenant users, cookie kept in sync. (Alt: cookie only.)
-- **D3 — switcher placement:** one hook, a button in the auth layout, marketing header, marketing mobile nav and tenant picker, plus the existing user-menu sub-menu. (Alt: auth pages only.)
+- **D3 — switcher placement (DECIDED, owner, 07/12/2026):** one hook, a button in the auth layout, public site header and mobile nav (including the landing page header) and tenant picker, plus the existing user-menu sub-menu. (Alt: auth pages only.)
 - **D4 — invitation e-mail language:** inviter's stored language → tenant `default_locale` → request `Accept-Language` → `en`, written once on the invitation. (Alt: tenant default only.)
 - **D5 — e-mail landing pages:** carry `?lang` in every transactional e-mail link (invitation, verification, reset, login) and honour it for that render only — body and SEO tags — never by writing the cookie. (Alt: landing pages follow the browser only.)
 - **D6 — API text:** keys/codes are the user-facing channel; the API never needs a locale header. (Alt: server-side localisation from a header; later, if ever.)

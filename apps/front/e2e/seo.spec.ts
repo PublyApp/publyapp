@@ -156,6 +156,35 @@ test.describe('SEO metadata', { tag: ['@public', '@713'] }, () => {
 		await assertMetaFromHtml(request, '/login');
 	});
 
+	test('renders French SEO metadata on /login when Accept-Language prefers French', async ({
+		request,
+	}) => {
+		const response = await request.get('/login', {
+			headers: { 'accept-language': 'fr-FR,fr;q=0.9' },
+		});
+		const html = await response.text();
+
+		expect(response.status(), '/login status').toBe(200);
+		expect(
+			hasMetaTag(html, {
+				name: 'description',
+				content:
+					'Connectez-vous à votre espace de travail PublyApp pour commencer.',
+			}),
+		).toBe(true);
+		expect(hasMetaTag(html, { property: 'og:locale', content: 'fr_FR' })).toBe(
+			true,
+		);
+		expect(
+			hasMetaTag(html, {
+				property: 'og:locale:alternate',
+				content: 'en_US',
+			}),
+		).toBe(true);
+		expect(hasMetaTag(html, { name: 'language', content: 'fr-FR' })).toBe(true);
+		expect(html).toContain('<title>Connexion à PublyApp</title>');
+	});
+
 	test('does not emit indexable SEO metadata on unknown routes', async ({
 		request,
 	}) => {

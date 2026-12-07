@@ -27,6 +27,17 @@ const marketingFlags = vi.hoisted(() => ({
 	socialProof: false,
 }));
 
+const languageMocks = vi.hoisted(() => ({
+	switchLocale: vi.fn(),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: languageMocks.switchLocale,
+		isSwitching: false,
+	}),
+}));
+
 vi.mock('~/lib/flags', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('~/lib/flags')>();
 
@@ -72,6 +83,7 @@ describe('marketing landing route', () => {
 
 	afterEach(() => {
 		cleanup();
+		vi.clearAllMocks();
 	});
 
 	test('renders core landing sections and copy', () => {
@@ -82,6 +94,17 @@ describe('marketing landing route', () => {
 		expect(screen.getByText('landing-bento-title')).not.toBeNull();
 		expect(screen.getByText('landing-timeline-title')).not.toBeNull();
 		expect(screen.getByText('landing-faq-title')).not.toBeNull();
+	});
+
+	test('offers the language switch in the landing header and flips to French', async () => {
+		renderLandingPage();
+
+		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByTestId('landing-language-button'));
+		fireEvent.click(await screen.findByTestId('landing-language-fr'));
+
+		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
 	});
 
 	test('renders all beta pricing tiers with struck-through prices and signup CTAs', () => {

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '~/components/app-shell/theme/theme-toggle';
+import { LanguageSwitchButton } from '~/components/i18n/language-switch';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { cn } from '~/lib/utils';
 
@@ -54,6 +55,7 @@ export const LandingHeader = () => {
 				</nav>
 				<div className="ml-auto flex items-center gap-2">
 					<ThemeToggle className="hidden sm:inline-flex" />
+					<LanguageSwitchButton testIdPrefix="landing-language" />
 					<Link
 						to="/login"
 						className={cn(

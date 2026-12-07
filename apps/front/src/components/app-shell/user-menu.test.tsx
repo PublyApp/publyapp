@@ -260,6 +260,21 @@ describe('AppShellUserMenu', () => {
 		});
 	});
 
+	test('closes the whole user menu after a language choice', async () => {
+		render(<AppShellUserMenu />);
+
+		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
+		fireEvent.click(await screen.findByTestId('app-shell-user-menu-language'));
+		fireEvent.click(
+			await screen.findByTestId('app-shell-user-menu-language-fr'),
+		);
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('app-shell-user-menu')).toBeNull(),
+		);
+		expect(screen.queryByTestId('app-shell-user-menu-language-fr')).toBeNull();
+	});
+
 	test('selecting the current locale is a no-op', async () => {
 		render(<AppShellUserMenu />);
 
