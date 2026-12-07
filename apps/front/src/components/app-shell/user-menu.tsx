@@ -6,7 +6,6 @@ import {
 	IconSun,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { useLanguageOptions } from '~/components/i18n/language-switch';
 import QueryDisplay from '~/components/query-display';
 import {
 	DropdownMenu,
@@ -24,6 +23,7 @@ import {
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 import { PersonAvatar } from '~/components/ui/person-avatar';
+import { useLanguageOptions } from '~/lib/hooks/use-language-options';
 import { useLogout } from '~/lib/hooks/use-logout';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import type { CurrentUser } from '~/lib/query/auth';

@@ -8,6 +8,12 @@ export const isSupportedLanguage = (
 	value: string | undefined | null,
 ): value is SupportedLanguage => value === 'en' || value === 'fr';
 
+/** The supported language for any value, or the app fallback. */
+export const resolveSupportedLanguage = (
+	value: string | undefined | null,
+): SupportedLanguage =>
+	isSupportedLanguage(value) ? value : FALLBACK_LANGUAGE;
+
 /**
  * Picks the supported language a browser prefers from an `Accept-Language`
  * value (`fr-CA,fr;q=0.9,en;q=0.8`): highest q first, region tags reduced to

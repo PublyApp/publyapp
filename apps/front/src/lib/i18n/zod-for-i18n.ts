@@ -1,9 +1,6 @@
 import type { i18n as I18nInstance } from 'i18next';
 
-import {
-	FALLBACK_LANGUAGE,
-	isSupportedLanguage,
-} from '@org/shared-ts/lib/i18n/shared';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { createZodI18n, type ZodI18n } from '@org/shared-ts/lib/zod/zod-i18n';
 
 /**
@@ -12,9 +9,7 @@ import { createZodI18n, type ZodI18n } from '@org/shared-ts/lib/zod/zod-i18n';
  * with `useMemo(() => …, [i18n])`.
  */
 export const getZodForI18n = (instance: I18nInstance): ZodI18n => {
-	const locale = isSupportedLanguage(instance.language)
-		? instance.language
-		: FALLBACK_LANGUAGE;
+	const locale = resolveSupportedLanguage(instance.language);
 
 	return createZodI18n({
 		i18n: {
