@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '~/components/app-shell/theme/theme-toggle';
+import { LanguageSwitchButton } from '~/components/i18n/language-switch';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { buttonVariants } from '~/components/ui/button.variants';
@@ -379,6 +380,10 @@ export const MarketingHeader = ({
 				<DesktopNav pathname={pathname} triggers={triggers} />
 				<div className="ml-auto flex items-center gap-2">
 					<ThemeToggle className="hidden lg:inline-flex" />
+					<LanguageSwitchButton
+						className="hidden lg:inline-flex"
+						testIdPrefix="marketing-language"
+					/>
 					{/* Fixed reservation (handoff: 244px): resolving auth status
 					    later swaps these two controls for a single "Go to
 					    dashboard" without reflowing the header around it. */}

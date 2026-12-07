@@ -57,6 +57,12 @@ const renderNav = async (onOpenChange = vi.fn()) => {
 afterEach(cleanup);
 
 describe('MarketingMobileNav', () => {
+	test('offers the language switch next to the theme toggle', async () => {
+		await renderNav();
+
+		expect(screen.getByTestId('marketing-mobile-language-button')).toBeTruthy();
+	});
+
 	test('opens as a dialog and moves focus inside it', async () => {
 		await renderNav();
 

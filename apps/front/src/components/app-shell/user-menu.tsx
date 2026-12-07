@@ -6,6 +6,7 @@ import {
 	IconSun,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useLanguageOptions } from '~/components/i18n/language-switch';
 import QueryDisplay from '~/components/query-display';
 import {
 	DropdownMenu,
@@ -24,7 +25,6 @@ import {
 } from '~/components/ui/dropdown-menu';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { useLogout } from '~/lib/hooks/use-logout';
-import { useSwitchLocale } from '~/lib/hooks/use-switch-locale';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import type { CurrentUser } from '~/lib/query/auth';
 import {
@@ -32,19 +32,13 @@ import {
 	withThemeTransitionSuppressed,
 } from '~/lib/store/ui-store';
 
-import {
-	isSupportedLanguage,
-	LOCALE_LABELS,
-	SUPPORTED_LANGUAGES,
-} from '@org/shared-ts/lib/i18n/shared';
-
 export const AppShellUserMenu = () => {
-	const { t, i18n } = useTranslation('common');
+	const { t } = useTranslation('common');
 	// preload-exempt: session-stable current user (staleTime Infinity), fetched once when the shell mounts
 	const userQuery = useCurrentUserQuery();
 	const currentUser = toCurrentUser(userQuery.data);
 	const { logout, isLoggingOut } = useLogout();
-	const { switchLocale, isSwitching } = useSwitchLocale();
+	const language = useLanguageOptions();
 	const colorScheme = useUiStore((state) => state.colorScheme);
 	const toggleColorScheme = useUiStore((state) => state.toggleColorScheme);
 	const isDarkMode = colorScheme === 'dark';
@@ -55,9 +49,6 @@ export const AppShellUserMenu = () => {
 	const accountMenuLabel = currentUser?.displayName
 		? t('account-menu-with-name', { name: displayName })
 		: t('account-menu');
-	const currentLocale = isSupportedLanguage(i18n.resolvedLanguage)
-		? i18n.resolvedLanguage
-		: SUPPORTED_LANGUAGES[0];
 
 	// Today's chip renders the same placeholder before the current user
 	// resolves, so the pending state is that exact chip (no visible change).
@@ -119,24 +110,17 @@ export const AppShellUserMenu = () => {
 					<DropdownMenuPortal>
 						<DropdownMenuSubContent>
 							<DropdownMenuRadioGroup
-								value={currentLocale}
-								onValueChange={(value) => {
-									if (isSwitching || value === currentLocale) {
-										return;
-									}
-									if (isSupportedLanguage(value)) {
-										switchLocale(value);
-									}
-								}}
+								value={language.current}
+								onValueChange={language.select}
 							>
-								{SUPPORTED_LANGUAGES.map((locale) => (
+								{language.options.map(({ locale, label }) => (
 									<DropdownMenuRadioItem
 										key={locale}
 										value={locale}
-										disabled={isSwitching}
+										disabled={language.isSwitching}
 										data-testid={`app-shell-user-menu-language-${locale}`}
 									>
-										{LOCALE_LABELS[locale]}
+										{label}
 									</DropdownMenuRadioItem>
 								))}
 							</DropdownMenuRadioGroup>

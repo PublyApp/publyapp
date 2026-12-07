@@ -72,6 +72,7 @@ import {
 	FALLBACK_LANGUAGE,
 	type I18nResources,
 	isSupportedLanguage,
+	negotiateLanguage,
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 import { buildLoginRedirectSearch } from '@org/shared-ts/lib/login-redirect-search';
@@ -218,6 +219,8 @@ const resolveRootContext = async (
 		locale = cookieLocale;
 	} else if (isSupportedLanguage(document.documentElement.lang)) {
 		locale = document.documentElement.lang;
+	} else {
+		locale = negotiateLanguage(navigator.languages.join(',')) ?? locale;
 	}
 	return loadClientRootContext(locale, namespaces);
 };

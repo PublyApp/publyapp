@@ -105,6 +105,12 @@ afterEach(() => {
 });
 
 describe('MarketingHeader mega menu — keyboard', () => {
+	test('offers the language switch beside the theme toggle', async () => {
+		await renderHeader();
+
+		expect(screen.getByTestId('marketing-language-button')).toBeTruthy();
+	});
+
 	test('opens on Enter and exposes the panel it controls', async () => {
 		await renderHeader();
 

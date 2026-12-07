@@ -17,7 +17,7 @@ import {
 	classifyBadResponse,
 } from './lib/analytics/analytics';
 import { getPublicEnv, getServerEnv, isDevelopmentRuntime } from './lib/env';
-import { resolveLocaleFromCookie } from './lib/i18n/server';
+import { negotiateLocale } from './lib/i18n/server';
 import { applyCspHeaders } from './server/csp';
 import { seo } from './utils/seo';
 
@@ -39,7 +39,10 @@ const getStreamHandlerResponse = (
 };
 
 const resolveLocaleFromRequest = (request: Request): SupportedLanguage => {
-	return resolveLocaleFromCookie(request.headers.get('cookie') ?? undefined);
+	return negotiateLocale(
+		request.headers.get('cookie') ?? undefined,
+		request.headers.get('accept-language'),
+	);
 };
 
 export const escapeHtml = (value: string): string =>
