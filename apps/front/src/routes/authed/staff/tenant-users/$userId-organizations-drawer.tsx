@@ -17,6 +17,7 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { Input } from '~/components/ui/input';
+import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
 	toTenantPickerOptions,
 	useGlobalTenantUsersPickerQuery,
@@ -26,7 +27,6 @@ import {
 	CompaniesPickerError,
 	CompanyOptionsList,
 	EmptyCompanies,
-	toggleSelectedId,
 } from './_link-companies-parts';
 import { useLinkCompaniesSubmit } from './_use-link-companies-submit';
 
@@ -82,9 +82,7 @@ export const LinkCompaniesDrawerHost = ({
 			selectedIds={selectedTenantIds}
 			linkedIds={linkedIds}
 			onToggle={(id, checked) =>
-				setSelectedTenantIds((previous) =>
-					toggleSelectedId(previous, id, checked),
-				)
+				setSelectedTenantIds((previous) => toggleInSet(previous, id, checked))
 			}
 		/>
 	);

@@ -20,6 +20,7 @@ import { PasswordField } from '~/components/auth/password-field';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
+import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { requestPasswordReset, resetPassword } from '~/lib/server/auth-actions';
 
@@ -168,7 +169,7 @@ type SetNewPasswordFailureHandlers = {
 	onInvalidToken: () => void;
 	setFieldError: (
 		field: keyof SetNewPasswordFormValues,
-		message: string,
+		error: { message: string },
 	) => void;
 	setErrorMessage: (message: string) => void;
 };
@@ -188,16 +189,11 @@ const handleSetNewPasswordFailure = (
 		return;
 	}
 
-	let mappedToField = false;
-	if (failure.kind === 'validation') {
-		for (const field of SET_NEW_PASSWORD_FIELDS) {
-			const message = failure.fieldErrors[field]?.[0];
-			if (message) {
-				handlers.setFieldError(field, message);
-				mappedToField = true;
-			}
-		}
-	}
+	const mappedToField = applyValidationFailure(
+		failure,
+		SET_NEW_PASSWORD_FIELDS,
+		handlers.setFieldError,
+	);
 	if (!mappedToField) {
 		handlers.setErrorMessage(
 			getFailureMessage(failure, { fallback: handlers.fallbackMessage }),
@@ -301,7 +297,7 @@ export const SetNewPasswordForm = ({
 			handleSetNewPasswordFailure(error, {
 				fallbackMessage: t('common:an-error-occurred'),
 				onInvalidToken,
-				setFieldError: (field, message) => setError(field, { message }),
+				setFieldError: setError,
 				setErrorMessage,
 			});
 		}

@@ -13,20 +13,6 @@ import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-details-sh
 
 export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 
-export const toggleSelectedId = (
-	selected: ReadonlySet<string>,
-	id: string,
-	checked: boolean,
-): Set<string> => {
-	const next = new Set(selected);
-	if (checked) {
-		next.add(id);
-	} else {
-		next.delete(id);
-	}
-	return next;
-};
-
 export const CompanyOptionsList = ({
 	options,
 	selectedIds,
