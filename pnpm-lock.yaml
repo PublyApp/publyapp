@@ -174,8 +174,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared-ts
       '@radandevist/radan-ui':
-        specifier: 0.15.0
-        version: 0.15.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 0.19.0
+        version: 0.19.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@tabler/icons-react':
         specifier: 3.50.0
         version: 3.50.0(react@19.3.1)
@@ -2411,8 +2411,8 @@ packages:
     engines: {node: '>=22.18.0'}
     hasBin: true
 
-  '@radandevist/radan-ui@0.15.0':
-    resolution: {integrity: sha512-9BB0UR507Swt6hbpvEkJQIiI93HLUYqeSlZIUtTtgJqPdMW3GXpNV47UbXTxwIK8IMVX5D1iNo44nq0Kh8oQIA==}
+  '@radandevist/radan-ui@0.19.0':
+    resolution: {integrity: sha512-tfa3fKdHz2FJfxkTo3onXRIQK6HG1Amp0llzYK2c9ibJ8334c9qznKL7nV4s8JQMlO4OlqKXMDirKRopxK5w9Q==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2432,7 +2432,7 @@ packages:
       react: '>=19'
       react-dom: '>=19'
       react-native: '>=0.81'
-      react-native-css: '>=3.1.0-rc.1'
+      react-native-css: '>=3.1.0-rc.1 || >=4.0.0-rc.1'
       sonner: '>=2.0.0'
     peerDependenciesMeta:
       '@base-ui/react':
@@ -8257,7 +8257,7 @@ snapshots:
       '@coderot-ai/cli': 1.5.0
       yaml: 2.9.1
 
-  '@radandevist/radan-ui@0.15.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@radandevist/radan-ui@0.19.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       class-variance-authority: 0.7.1
       tailwind-merge: 3.7.0
