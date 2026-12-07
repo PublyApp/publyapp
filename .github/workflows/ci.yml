@@ -392,6 +392,7 @@ jobs:
       - name: Test CI contracts
         id: ci_contract_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
+        timeout-minutes: 10
         continue-on-error: true
         run: node packages/scripts-ts/src/run-ci-contract-tests.ts
       - name: Check CI drift

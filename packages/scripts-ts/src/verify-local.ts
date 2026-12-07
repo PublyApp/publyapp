@@ -3,19 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-// The conventions package ships the quality gate as a CLI and keeps its modules importable. This plan
-// reuses that one implementation to decide which changed files the ratchet judges and how many added
-// lines count, instead of keeping a second copy of the zone globs (#2614). The package is exact-pinned,
-// so a moved module fails here loudly at import time; it never silently stops judging a file.
-import { countSizedLines } from '@radandevist/conventions/dist/quality/checks.js';
-import { loadConfig } from '@radandevist/conventions/dist/quality/config.js';
-import {
-	classifyPath,
-	isSizeExempt,
-} from '@radandevist/conventions/dist/quality/zones.js';
-
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
 import { runCommand } from './command-runner.ts';
+import {
+	classifyPath,
+	countSizedLines,
+	isSizeExempt,
+	loadConfig,
+} from './conventions-quality.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 

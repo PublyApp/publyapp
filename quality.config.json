@@ -34,11 +34,9 @@
 			"name": "tests-front",
 			"priority": 20,
 			"include": [
-				"apps/front/src/**/*.test.*",
-				"apps/front/src/**/*.spec.*",
+				"apps/front/src/**/*.{test,spec}.*",
 				"apps/front/src/**/__tests__/**",
-				"packages/shared-ts/**/*.test.*",
-				"packages/shared-ts/**/*.spec.*",
+				"packages/shared-ts/**/*.{test,spec}.*",
 				"packages/shared-ts/**/__tests__/**",
 				"apps/front/e2e/**",
 				"apps/front/tests/**"
@@ -79,10 +77,6 @@
 		"packages/scripts-ts/src/reason-guard-ref.json"
 	],
 	"tests": [
-		"**/*.test.*",
-		"**/*.spec.*",
-		"**/*.Spec.cs",
-		"**/__tests__/**",
 		"apps/api/Lib/Testing/**",
 		"apps/api/Tests/**",
 		"apps/front/e2e/**",

@@ -25,7 +25,7 @@
 		"test:nuget-audit": "pnpm --filter scripts-ts exec vitest run src/nuget-audit.test.ts"
 	},
 	"devDependencies": {
-		"@radandevist/conventions": "0.3.0",
+		"@radandevist/conventions": "0.5.0",
 		"@types/node": "catalog:",
 		"knip": "6.44.1",
 		"lint-staged": "^17.6.0",
