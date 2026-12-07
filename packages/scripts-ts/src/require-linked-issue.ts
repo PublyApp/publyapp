@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
+import { execFileGh } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 // Verifies that a pull request declares a real issue relationship, against the
@@ -63,15 +63,12 @@ export const isClosingRelationship = (relationship: string): boolean =>
  * Runs `gh`, returning stdout, or null when it exits non-zero (the shell
  * version's `if ! x=$(gh …)`). stderr is dropped, exactly as the step did.
  */
-const gh = (args: string[]): string | null => {
-	try {
-		return execFileSync('gh', args, {
-			encoding: 'utf8',
-			stdio: ['ignore', 'pipe', 'ignore'],
-		});
-	} catch {
-		return null;
-	}
+export const gh = (
+	args: string[],
+	run: typeof execFileGh = execFileGh,
+): string | null => {
+	const result = run(args);
+	return result.status === 0 ? result.stdout : null;
 };
 
 const readLiveRecord = (path: string): LivePullRequestRecord => {

@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
+import { ghJson } from './ci-gh-api.ts';
+import type { GhApiRunner } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
 import { isSecondsMap, planWeighted } from './weighted-shard-plan.ts';
@@ -167,18 +169,18 @@ const reportOf = (file: string): JsonNode =>
  * runs endpoint exposes `id` and `run_attempt` on every run, which is what the
  * `e2e-file-durations-<attempt>` artifact name needs.
  */
-const listSuccessfulMergeQueueRuns = (): { id: string; attempt: string }[] => {
-	const listed = execFileSync(
-		'gh',
+export const listSuccessfulMergeQueueRuns = (
+	run?: GhApiRunner,
+): { id: string; attempt: string }[] => {
+	const parsed = ghJson<{
+		workflow_runs?: { id?: number; run_attempt?: number }[];
+	}>(
 		[
-			'api',
 			'repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=merge_group&status=success&per_page=10',
 		],
-		{ encoding: 'utf8' },
+		undefined,
+		run,
 	);
-	const parsed = JSON.parse(listed) as {
-		workflow_runs?: { id?: number; run_attempt?: number }[];
-	};
 	const runs: { id: string; attempt: string }[] = [];
 	for (const run of parsed.workflow_runs ?? []) {
 		if (typeof run.id !== 'number' || typeof run.run_attempt !== 'number') {

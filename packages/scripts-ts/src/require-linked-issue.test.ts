@@ -10,6 +10,7 @@ import { parse } from 'yaml';
 import { repoRoot } from './repo-root.ts';
 import {
 	CLOSING_REFERENCES_QUERY,
+	gh,
 	isClosingRelationship,
 	parseRelationships,
 	waivesIssueRequirement,
@@ -447,4 +448,15 @@ test('the real workflow FAILS (exit 1) for a body closing two PRs and no real is
 	});
 
 	assert.equal(code, 1);
+});
+
+test('gh returns stdout on success and null on a non-zero exit', () => {
+	assert.equal(
+		gh(['x'], () => ({ status: 0, stdout: '1\n', stderr: '' })),
+		'1\n',
+	);
+	assert.equal(
+		gh(['x'], () => ({ status: 1, stdout: '', stderr: 'no' })),
+		null,
+	);
 });
