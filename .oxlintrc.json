@@ -1,8 +1,6 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"extends": [
-		"./apps/front/node_modules/@radandevist/radan-ui/lint/oxlint.json"
-	],
+	"extends": ["./node_modules/@radandevist/conventions/lint/oxlint-react.json"],
 	"plugins": ["unicorn", "typescript", "oxc", "react"],
 	"jsPlugins": ["./packages/lint-ts/src/index.ts"],
 	"options": {
@@ -93,7 +91,7 @@
 		"house/no-never-any-casts": "off",
 		"house/prefer-early-return": "off",
 		"vitest/require-mock-type-parameters": "off",
-		"typescript/no-floating-promises": "off",
+		"typescript/no-floating-promises": "warn",
 		"typescript/no-base-to-string": "off",
 		"vitest/expect-expect": "off",
 		"vitest/no-conditional-expect": "off",

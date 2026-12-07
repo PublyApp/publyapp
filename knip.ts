@@ -51,8 +51,7 @@ const config: KnipConfig = {
 			// dependency tracing, so the real usage is declared here. The
 			// lint-staged plugin still resolves oxfmt/dotnet from
 			// .lintstagedrc.ts, so those stay covered.
-			// Referenced by the oxlint config `extends` in .oxlintrc.json; installed and declared in apps/front.
-			ignoreDependencies: ['lint-staged', '@radandevist/radan-ui'],
+			ignoreDependencies: ['lint-staged'],
 		},
 		'apps/front': {
 			// Required peer of @tanstack/router-ssr-query-core (dependency of @tanstack/react-router-ssr-query), declared because peers are not auto-installed (#2445).

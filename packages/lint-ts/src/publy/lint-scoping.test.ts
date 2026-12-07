@@ -6,7 +6,7 @@
  * - Portable rules still cover apps/front source paths.
  * - Dead old-front fixtures no longer trigger their former rule.
  * - Root .oxlintrc.json pins the surviving publy/* rules at error.
- * - Plugin wiring is mutation-guarded: removing the radan-ui `extends`
+ * - Plugin wiring is mutation-guarded: removing the conventions `extends`
  *   (which loads the shared anti-slop plugin) from .oxlintrc.json silences every enabled
  *   `anti-slop/*` rule, and this suite must go RED when that happens.
  */
@@ -320,10 +320,10 @@ describe('rule scoping matrix', () => {
 
 			// Fail BEFORE any temp file/dir is created so a missing extends
 			// cannot leave residue behind. The anti-slop plugin now comes from the
-			// shared radan-ui config pulled in through `extends`.
+			// shared conventions config pulled in through `extends`.
 			assert.ok(
-				(config.extends ?? []).some((entry) => entry.includes('radan-ui')),
-				'.oxlintrc.json must extend the radan-ui oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
+				(config.extends ?? []).some((entry) => entry.includes('conventions')),
+				'.oxlintrc.json must extend the conventions oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
 			);
 
 			const fixtureDir = mkdtempSync(
@@ -336,7 +336,7 @@ describe('rule scoping matrix', () => {
 			);
 
 			// Control = byte-equivalent config; mutant = same config with the
-			// radan-ui `extends` removed (so the anti-slop plugin is not loaded). Both copies live at the
+			// conventions `extends` removed (so the anti-slop plugin is not loaded). Both copies live at the
 			// workspace root so their relative jsPlugins specifiers resolve
 			// exactly like the real config's do.
 			const mutant = structuredClone(config);
@@ -384,7 +384,7 @@ describe('rule scoping matrix', () => {
 				if (mutantRejectedConfig) {
 					assert.ok(
 						true,
-						'removing the radan-ui extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
+						'removing the conventions extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
 					);
 				} else {
 					const unwiredAntiSlopCodes = unwiredDiagnostics
@@ -394,7 +394,7 @@ describe('rule scoping matrix', () => {
 					assert.deepStrictEqual(
 						unwiredAntiSlopCodes,
 						[],
-						'removing the radan-ui extends must silence enabled anti-slop/* rules',
+						'removing the conventions extends must silence enabled anti-slop/* rules',
 					);
 				}
 			} finally {

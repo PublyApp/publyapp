@@ -8,7 +8,7 @@
  *
  * This package hosts the house plugin:
  *   - `publy`     — house rules (`src/publy/*`), default export of this module.
- *   - `anti-slop` — shared plugin from `@radandevist/radan-ui`, loaded through
+ *   - `anti-slop` — shared plugin from `@radandevist/conventions`, loaded through
  *     the `extends` of `.oxlintrc.json`; NOT part of this package.
  *
  * Plugin names are stable contract: `.oxlintrc.json` rule ids
