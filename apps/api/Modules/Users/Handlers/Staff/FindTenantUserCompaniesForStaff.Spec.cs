@@ -632,7 +632,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		// values are fully under our control (seed data may not be ordered).
 		var tenantIds = new List<Guid> { acmeTenantId };
 		for (var i = 0; i < 2; i++) {
-			var tenant = new Tenant {
+			var tenant = new Tenants.Entities.Tenant {
 				Name = $"Company Walk {i} {Guid.NewGuid():N}",
 				Code = Guid.NewGuid().ToString("N")[..10],
 				Status = TenantStatus.Active,

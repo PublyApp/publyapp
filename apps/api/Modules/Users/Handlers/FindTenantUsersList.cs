@@ -11,7 +11,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
-namespace PublyApp.Api.Modules.Users.Handlers.Staff;
+namespace PublyApp.Api.Modules.Users.Handlers;
 
 public class TenantUserItem {
 	public Guid Id { get; set; }
@@ -95,6 +95,31 @@ public sealed class FindTenantUsersAsStaff {
 			);
 		}
 
+		return await FindTenantUsersList.FindAsync(
+			tenantIdGuid,
+			query,
+			userService,
+			cancellationToken
+		);
+	}
+}
+
+/// <summary>
+/// Shared list pipeline for the staff and tenant self-service roster
+/// endpoints: one cursor/sort/filter translation, one row mapping.
+/// </summary>
+public static class FindTenantUsersList {
+	public static async Task<
+		Results<
+			Ok<FindTenantUsersAsStaffResult>,
+			AppBadRequestHttpResult
+		>
+	> FindAsync(
+		Guid tenantIdGuid,
+		FindTenantUsersAsStaffQuery query,
+		ITenantUserQueryService userService,
+		CancellationToken cancellationToken
+	) {
 		var cursor = query.GetCursor();
 		var cursorGuid = Guid.Empty;
 

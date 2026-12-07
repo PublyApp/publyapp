@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 using PublyApp.Api.Modules.Users.Entities;
 
-namespace PublyApp.Api.Modules.Users.Handlers.Staff;
+namespace PublyApp.Api.Modules.Users.Handlers;
 
 /// <summary>
 /// Shared query-filter parsing and validator allowlists for every endpoint that

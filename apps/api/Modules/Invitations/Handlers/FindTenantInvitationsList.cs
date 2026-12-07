@@ -11,7 +11,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 
-namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
+namespace PublyApp.Api.Modules.Invitations.Handlers;
 
 public class FindInvitationsForTenantAsStaffResult : CursorPaginatedResult<StaffTenantInvitationListItem> {
 }
@@ -100,6 +100,29 @@ public sealed class FindInvitationsForTenantAsStaff {
 			return TypedProblems.BadRequest("Invalid tenant ID", ResponseKeys.BadRequest);
 		}
 
+		return await FindTenantInvitationsList.FindAsync(
+			tenantGuid,
+			query,
+			invitationQueryService,
+			defaultStatuses: null,
+			cancellationToken
+		);
+	}
+}
+
+/// <summary>
+/// Shared list pipeline for the staff and tenant self-service invitation
+/// endpoints. <c>defaultStatuses</c> applies when the caller
+/// sends no <c>status</c> filter.
+/// </summary>
+public static class FindTenantInvitationsList {
+	public static async Task<Results<Ok<FindInvitationsForTenantAsStaffResult>, AppBadRequestHttpResult>> FindAsync(
+		Guid tenantGuid,
+		FindInvitationsForTenantAsStaffQuery query,
+		IInvitationQueryService invitationQueryService,
+		IReadOnlySet<InvitationEffectiveStatus>? defaultStatuses,
+		CancellationToken cancellationToken
+	) {
 		var cursor = query.GetCursor();
 		var cursorGuid = Guid.Empty;
 
@@ -120,7 +143,7 @@ public sealed class FindInvitationsForTenantAsStaff {
 			SortOrder = sortOrder,
 			Filters = new FindTenantInvitationsFilters {
 				Search = query.Search.ToTrimmedOrNull(),
-				Status = query.GetStatusesOrNull(),
+				Status = query.GetStatusesOrNull() ?? defaultStatuses,
 			},
 		};
 
