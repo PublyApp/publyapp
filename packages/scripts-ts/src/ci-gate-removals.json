@@ -1494,6 +1494,11 @@
 			"step_id": "ci.yml::quality-dotnet::Materialize .env.development",
 			"reason": "#2561: the step only copied the template to .env.development, and no remaining step in this lane reads it. Restore, build, package audit and analyzer tests run without app environment, so the copy was a dead failure surface.",
 			"removed_at": "2026-12-06"
+		},
+		{
+			"step_id": "ci.yml::guards::Test quality ratchet",
+			"reason": "#2614: check-quality-ratchet.ts and its vitest suite were replaced by the shared `conventions quality` command, which owns the measurement and its tests in the exact-pinned @radandevist/conventions package. The step in the same lane now runs that command on the same tree; no check was dropped, only its test process left this repository.",
+			"removed_at": "2026-12-07"
 		}
 	]
 }

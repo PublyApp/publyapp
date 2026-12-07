@@ -176,6 +176,7 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['.github/CODEOWNERS', 'quality'],
 		['.oxlintrc.json', 'quality'],
 		['.oxfmtrc.json', 'quality'],
+		['quality.config.json', 'quality'],
 		['.gitignore', 'quality'],
 		['knip.ts', 'quality'],
 		['docs/guides/dependency-health.md', 'quality'],

@@ -358,11 +358,18 @@ ci-dockerignore-shadow:
   pnpm --filter scripts-ts exec vitest run src/check-dockerignore-shadow.test.ts
   node ./packages/scripts-ts/src/check-dockerignore-shadow.ts
 
-# #2438 quality gate (measures COMMITTED code). Mirrors ci.yml::guards::Check quality ratchet; see docs/guides/quality-ratchet.md.
+# #2438 quality gate (measures COMMITTED code), now the shared package command. Mirrors
+# ci.yml::guards::Check quality ratchet; see docs/guides/quality-ratchet.md.
 ci-quality-ratchet:
   @echo "=== [gate] quality ratchet (#2438) ==="
-  pnpm --filter scripts-ts exec vitest run src/check-quality-ratchet.test.ts
-  node packages/scripts-ts/src/check-quality-ratchet.ts
+  pnpm check:quality
+
+# pnpm catalog rule (one declaration per shared dependency version). Mirrors
+# ci.yml::guards::Check pnpm catalog; the rule is the package's
+# https://github.com/radandevist/conventions/blob/main/rules/catalog.md
+ci-catalog:
+  @echo "=== [gate] pnpm catalog rule ==="
+  pnpm check:catalog
 
 # Install exactly as CI does (supply-chain policy: frozen + no lifecycle scripts)
 ci-install:
@@ -571,7 +578,7 @@ e2e-smoke:
 
 
 # Everyday pre-push gate (no e2e). Fails on the first red sub-gate.
-ci: ci-drift ci-migration-expand-contract ci-doc-links ci-conventions-sync ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
+ci: ci-drift ci-migration-expand-contract ci-doc-links ci-conventions-sync ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-catalog ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
   @echo ""
   @echo "=== just ci: PASSED ==="
   @echo "Not covered here: the two e2e suites (run 'just ci-full')."

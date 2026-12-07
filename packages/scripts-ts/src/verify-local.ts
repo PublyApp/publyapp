@@ -3,18 +3,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { runCommand } from './command-runner.ts';
 import {
 	classifyPath,
 	countSizedLines,
 	isSizeExempt,
-} from './check-quality-ratchet.ts';
-import { LANE_PATTERNS } from './ci-changed-paths.ts';
-import { runCommand } from './command-runner.ts';
+	loadConfig,
+} from './conventions-quality.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 export const DEFAULT_BASE = 'origin/develop';
-export const DIFF_LIMITS = { maxFiles: 50, maxSizedLines: 600 } as const;
+
+/** The committed zone rules and thresholds the ratchet CLI itself reads. */
+const QUALITY_CONFIG = loadConfig(repoRoot(), 'quality.config.json');
+
+export const DIFF_LIMITS = {
+	maxFiles: 50,
+	maxSizedLines: QUALITY_CONFIG.prSizeMaxLines,
+} as const;
 export type Scope = 'all' | 'front' | 'api' | 'tooling';
 
 const TRIGGER_ROWS = [
@@ -142,7 +150,7 @@ export const laneOf = (
 	if (DOCS.test(file)) {
 		return 'docs';
 	}
-	const zone = classifyPath(file);
+	const zone = classifyPath(file, QUALITY_CONFIG)?.name;
 	if (zone === 'front' || zone === 'tests-front') {
 		return 'front';
 	}
@@ -299,7 +307,7 @@ const subsetPlan = (
 	if (lanes.has('api')) {
 		apiPlan(changed, add);
 	}
-	if (changed.some((file) => classifyPath(file) !== null)) {
+	if (changed.some((file) => classifyPath(file, QUALITY_CONFIG) !== null)) {
 		add('ratchet', 'ratchet', RATCHET);
 	}
 	if ([...changed, ...deleted].some(isDocs)) {
@@ -457,8 +465,11 @@ export const collectChanged = (base: string, cwd = repoRoot()): PlanInput => {
 	changed.push(...untracked);
 	let sizedLines = countSizedLines(
 		git(['diff', '--numstat', '-M', mergeBase], cwd),
+		QUALITY_CONFIG,
 	);
-	for (const file of untracked.filter((entry) => !isSizeExempt(entry))) {
+	for (const file of untracked.filter(
+		(entry) => !isSizeExempt(entry, QUALITY_CONFIG),
+	)) {
 		sizedLines += countLines(file, cwd);
 	}
 	return { changed, deleted, sizedLines };

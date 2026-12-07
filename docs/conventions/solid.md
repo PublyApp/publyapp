@@ -1,4 +1,4 @@
-<!-- Verbatim copy of @radandevist/conventions 0.2.0 rules/architecture/solid.md. Do not edit here: change the rule in radandevist/conventions, release, bump the package, then run pnpm conventions:sync. -->
+<!-- Verbatim copy of @radandevist/conventions 0.5.0 rules/architecture/solid.md. Do not edit here: change the rule in radandevist/conventions, release, bump the package, then run pnpm conventions:sync. -->
 
 # SOLID
 
