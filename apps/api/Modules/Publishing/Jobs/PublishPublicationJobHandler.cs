@@ -453,7 +453,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
 		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
 		publication.AggregatorConnectionId = aggregated && account?.AggregatorKind is { } kind
-			? await this._SnapshotConnectionIdAsync(kind, token)
+			? await this._KeyStore.CurrentConnectionIdAsync(kind, token)
 			: null;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
@@ -474,22 +474,6 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, token, run.OpenAttempt);
 			run.SupersedeOnNextWrite = false;
 		}
-	}
-
-	/// <summary>
-	/// The connection whose key will send this write. The ambient tenant filter is the
-	/// only scoping here, so an unscoped context must fail loudly instead of matching
-	/// every tenant's connection. Null (never <see cref="Guid.Empty"/>) when none is saved.
-	/// </summary>
-	private async Task<Guid?> _SnapshotConnectionIdAsync(AggregatorKind kind, CancellationToken token) {
-		this._Db.RequireTenantScope();
-		var connection = await this._Db.AggregatorConnection
-			.AsNoTracking()
-			.SingleOrDefaultAsync(
-				candidate => candidate.Kind == kind && !candidate.IsDeleted, token
-			);
-		// Absence stays null: Guid.Empty would read as "a connection sent this write".
-		return connection?.Id;
 	}
 
 	private async Task _RecordSegmentAsync(_Run run, CompletedSegment segment, CancellationToken token) {
@@ -540,7 +524,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			// The organisation's connection is the problem, not the account: never flip it.
 			case PublishResult.ConnectionFailure connection:
 				await this._PauseForConnectionAsync(
-					publication, progress + connection.Cause, connection.InvalidateKey, cancellationToken
+					publication, progress + connection.Cause, connection, cancellationToken
 				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
@@ -916,14 +900,16 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task _PauseForConnectionAsync(
 		Publication publication,
 		string rawCause,
-		bool invalidateKey,
+		PublishResult.ConnectionFailure failure,
 		CancellationToken cancellationToken
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
-		if (invalidateKey
+		if (failure.InvalidateKey
 			&& publication.AggregatorKind is { } kind
 			&& publication.AggregatorConnectionId is { } connectionId) {
-			await this._KeyStore.FlagInvalidAsync(kind, connectionId, null, cause, cancellationToken);
+			await this._KeyStore.FlagInvalidAsync(
+				kind, connectionId, failure.ProtectedKey, cause, cancellationToken
+			);
 		}
 
 		await this._Transitions.MarkPausedAsync(

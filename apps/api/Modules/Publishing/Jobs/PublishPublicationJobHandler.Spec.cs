@@ -169,7 +169,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			new PublicationStatusTransitionService(db),
 			new PublishAttemptJournal(db),
 			availability ?? new AllEnabled(),
-			keyStore ?? new RecordingAggregatorKeyStore()
+			keyStore ?? new RecordingAggregatorKeyStore(db)
 		);
 	}
 
@@ -789,9 +789,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
 		var connection = await PublishPublicationJobHandlerSpec._AggregateAsync(db, seeded);
-		var keyStore = new RecordingAggregatorKeyStore();
+		var keyStore = new RecordingAggregatorKeyStore(db);
 		var publishProvider = new FakePublishProvider(
-			new PublishResult.ConnectionFailure("the aggregator key was rejected", InvalidateKey: true),
+			new PublishResult.ConnectionFailure("the aggregator key was rejected", InvalidateKey: true, ProtectedKey: "v1-protected"),
 			beforeWrite: true
 		);
 		var handler = PublishPublicationJobHandlerSpec._NewHandler(
@@ -814,6 +814,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var flag = keyStore.Flags.Should().ContainSingle().Subject;
 		flag.Kind.Should().Be(AggregatorKind.Zernio);
 		flag.ConnectionId.Should().Be(connection.GetRequiredId());
+		flag.ProtectedKey.Should().Be("v1-protected", "only the key version the call used is flagged");
 		flag.Cause.Should().Contain("rejected");
 	}
 
@@ -2480,7 +2481,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		}
 	}
 
-	private sealed class RecordingAggregatorKeyStore : IAggregatorKeyStore {
+	private sealed class RecordingAggregatorKeyStore(AppDbContext db) : IAggregatorKeyStore {
 		public List<(AggregatorKind Kind, Guid? ConnectionId, string? ProtectedKey, string Cause)> Flags { get; } = [];
 
 		public Task<AggregatorKeyResult> GetAsync(
@@ -2489,6 +2490,13 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			CancellationToken cancellationToken
 		) {
 			throw new InvalidOperationException("no key read expected in the publish job spec");
+		}
+
+		public Task<Guid?> CurrentConnectionIdAsync(AggregatorKind kind, CancellationToken cancellationToken) {
+			return db.AggregatorConnection
+				.Where(c => c.Kind == kind && !c.IsDeleted)
+				.Select(c => c.Id)
+				.FirstOrDefaultAsync(cancellationToken);
 		}
 
 		public Task FlagInvalidAsync(

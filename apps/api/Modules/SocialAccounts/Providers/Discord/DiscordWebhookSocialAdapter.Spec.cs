@@ -187,6 +187,16 @@ public sealed class DiscordWebhookSocialAdapterSpec {
 	}
 
 	[Fact]
+	public async Task ItShouldCapAnAbsurdBodyRetryAfterInsteadOfOverflowing() {
+		var huge = new RecordingHandler(_ => JsonHttpResponse.Create(429, """{"message":"You are being rate limited.","retry_after":1e12}"""));
+
+		var result = await DiscordWebhookSocialAdapterSpec._Provider(huge)
+			.PublishAsync(DiscordWebhookSocialAdapterSpec._Request(), CancellationToken.None);
+
+		result.Should().BeOfType<PublishResult.TransientFailure>().Which.RetryAfter.Should().Be(TimeSpan.FromHours(1));
+	}
+
+	[Fact]
 	public async Task ItShouldTreatServerAndTransportErrorsOnTheWriteAsAmbiguous() {
 		var server = new RecordingHandler(_ => JsonHttpResponse.Create(502, "{}"));
 		var transport = new RecordingHandler(_ => throw new HttpRequestException($"reset {DiscordWebhookSocialAdapterSpec._Url}"));

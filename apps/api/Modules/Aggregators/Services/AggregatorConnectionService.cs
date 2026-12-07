@@ -59,7 +59,6 @@ public abstract record ListAggregatorAccountsResult {
 /// </summary>
 public sealed class AggregatorConnectionService {
 	private const int _HintLength = 4;
-	private const string _UnreadableCause = "The stored key can no longer be read. Paste it again.";
 
 	private readonly AppDbContext _Db;
 	private readonly ICredentialProtector _Protector;
@@ -143,10 +142,10 @@ public sealed class AggregatorConnectionService {
 			return new TestAggregatorKeyResult.NotFound();
 		}
 
-		var plaintext = this._Unprotect(connection, kind);
+		var plaintext = AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind);
 		var check = plaintext is not null
 			? await this._Adapters[kind].CheckKeyAsync(plaintext, cancellationToken)
-			: new KeyCheck.Rejected(AggregatorConnectionService._UnreadableCause);
+			: new KeyCheck.Rejected(AggregatorKeyCipher.UnreadableCause);
 		if (check is KeyCheck.Unreachable unreachable) {
 			return new TestAggregatorKeyResult.Unreachable(unreachable.Cause);
 		}
@@ -174,10 +173,10 @@ public sealed class AggregatorConnectionService {
 			return new ListAggregatorAccountsResult.NotFound();
 		}
 
-		var plaintext = this._Unprotect(connection, kind);
+		var plaintext = AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind);
 		if (plaintext is null) {
 			return new ListAggregatorAccountsResult.Rejected(
-				AggregatorConnectionService._UnreadableCause
+				AggregatorKeyCipher.UnreadableCause
 			);
 		}
 
@@ -239,14 +238,6 @@ public sealed class AggregatorConnectionService {
 		connection.DeletedAt = DateTime.UtcNow;
 		await this._Db.SaveChangesAsync(cancellationToken);
 		return true;
-	}
-
-	// ONE unprotect-and-check for the three readers: a failed decrypt is never a usable key.
-	private string? _Unprotect(AggregatorConnection connection, AggregatorKind kind) {
-		var key = this._Protector.Unprotect(
-			connection.ProtectedApiKey, AggregatorConnectionService.PurposeFor(kind)
-		);
-		return key.Outcome == UnprotectOutcome.Ok ? key.Plaintext : null;
 	}
 
 	private Task<AggregatorConnection?> _FindAsync(

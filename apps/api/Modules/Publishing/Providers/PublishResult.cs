@@ -22,8 +22,12 @@ public abstract record PublishResult {
 	/// <summary>The credential/session was refused: reconnect the account.</summary>
 	public sealed record AccountFailure(string Cause) : PublishResult;
 
-	/// <summary>The ORGANISATION's connection is refused or blocked (key, plan).</summary>
-	public sealed record ConnectionFailure(string Cause, bool InvalidateKey = false)
+	/// <summary>
+	/// The ORGANISATION's connection is refused or blocked (key, plan).
+	/// <paramref name="ProtectedKey"/> is the key version the refused call used, so a
+	/// rotation that landed in flight is not flagged.
+	/// </summary>
+	public sealed record ConnectionFailure(string Cause, bool InvalidateKey = false, string? ProtectedKey = null)
 		: PublishResult;
 
 	/// <summary>

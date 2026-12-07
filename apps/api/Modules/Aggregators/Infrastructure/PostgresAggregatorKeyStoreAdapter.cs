@@ -47,12 +47,22 @@ public sealed class PostgresAggregatorKeyStoreAdapter : IAggregatorKeyStore {
 			return new AggregatorKeyResult.Unusable($"the {name} key was rejected; update it in Integrations");
 		}
 
-		var plaintext = this._Unprotect(connection, kind);
+		var plaintext = AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind);
 		return plaintext is not null
 			? new AggregatorKeyResult.Found(
 				plaintext, connection.GetRequiredId(), connection.ProtectedApiKey
 			)
-			: new AggregatorKeyResult.Unusable($"the stored {name} key can no longer be read; paste it again");
+			: new AggregatorKeyResult.Unusable($"the stored {name} key can no longer be read; paste the key again");
+	}
+
+	public async Task<Guid?> CurrentConnectionIdAsync(
+		AggregatorKind kind,
+		CancellationToken cancellationToken
+	) {
+		this._Db.RequireTenantScope();
+		var connection = await this._FindAsync(kind, null, cancellationToken);
+		// Absence stays null: Guid.Empty would read as "a connection sent this write".
+		return connection?.Id;
 	}
 
 	public async Task FlagInvalidAsync(
@@ -72,14 +82,6 @@ public sealed class PostgresAggregatorKeyStoreAdapter : IAggregatorKeyStore {
 		connection.LastCheckedAt = DateTime.UtcNow;
 		connection.LastError = LastErrorSanitiser.Sanitize(cause) ?? cause;
 		await this._Db.SaveChangesAsync(cancellationToken);
-	}
-
-	// A failed decrypt is never a usable key.
-	private string? _Unprotect(AggregatorConnection connection, AggregatorKind kind) {
-		var key = this._Protector.Unprotect(
-			connection.ProtectedApiKey, AggregatorConnectionService.PurposeFor(kind)
-		);
-		return key.Outcome == UnprotectOutcome.Ok ? key.Plaintext : null;
 	}
 
 	private Task<AggregatorConnection?> _FindAsync(

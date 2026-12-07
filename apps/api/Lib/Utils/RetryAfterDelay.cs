@@ -8,7 +8,10 @@ namespace PublyApp.Api.Lib.Utils;
 /// usable delay is (positive, at most one hour).
 /// </summary>
 public static class RetryAfterDelay {
-	private static readonly TimeSpan _Cap = TimeSpan.FromHours(1);
+	/// <summary>The cap in seconds, for callers that convert a raw number to a delay.</summary>
+	public const double MaxSeconds = 3600;
+
+	private static readonly TimeSpan _Cap = TimeSpan.FromSeconds(RetryAfterDelay.MaxSeconds);
 
 	/// <summary>The header's delay as sent, or null when the header is absent.</summary>
 	public static TimeSpan? FromHeader(HttpResponseMessage response) {

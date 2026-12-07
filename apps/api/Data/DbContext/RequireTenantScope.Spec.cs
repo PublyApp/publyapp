@@ -81,6 +81,7 @@ public sealed class RequireTenantScopeSpec {
 			["AggregatorConnectionService.SaveAsync"] = db => RequireTenantScopeSpec._Aggregators(db).SaveAsync(AggregatorKind.Zernio, "key", CancellationToken.None),
 			["AggregatorConnectionService.TestAsync"] = db => RequireTenantScopeSpec._Aggregators(db).TestAsync(AggregatorKind.Zernio, CancellationToken.None),
 			["PostgresAggregatorKeyStoreAdapter.GetAsync"] = db => RequireTenantScopeSpec._KeyStore(db).GetAsync(AggregatorKind.Zernio, null, CancellationToken.None),
+			["PostgresAggregatorKeyStoreAdapter.CurrentConnectionIdAsync"] = db => RequireTenantScopeSpec._KeyStore(db).CurrentConnectionIdAsync(AggregatorKind.Zernio, CancellationToken.None),
 			["PostgresAggregatorKeyStoreAdapter.FlagInvalidAsync"] = db => RequireTenantScopeSpec._KeyStore(db).FlagInvalidAsync(AggregatorKind.Zernio, null, null, "refused", CancellationToken.None),
 			["AggregatorConnectionService.RemoveAsync"] = db => RequireTenantScopeSpec._Aggregators(db).RemoveAsync(AggregatorKind.Zernio, CancellationToken.None),
 		};

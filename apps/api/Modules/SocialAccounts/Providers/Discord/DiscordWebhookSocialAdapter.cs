@@ -240,7 +240,8 @@ public sealed class DiscordWebhookSocialAdapter : ISocialPublisher {
 			&& seconds.ValueKind == JsonValueKind.Number
 			&& seconds.TryGetDouble(out var value)
 			&& double.IsFinite(value)) {
-			delay = TimeSpan.FromSeconds(value);
+			// Cap before converting: an absurd finite value would overflow TimeSpan.
+			delay = TimeSpan.FromSeconds(Math.Min(value, RetryAfterDelay.MaxSeconds));
 		}
 
 		return RetryAfterDelay.Cap(delay);
