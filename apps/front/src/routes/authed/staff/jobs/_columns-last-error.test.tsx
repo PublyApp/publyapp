@@ -163,7 +163,7 @@ describe('dead-letter last_error column on the row (brief #1720)', () => {
 		// rendered text will be English — the assertion against the French label
 		// fails, and the spy confirms t('common:no-cause') was actually called.
 		const CAUSE_MARKER_FR = 'Aucune cause enregistrée';
-		const t_fr = vi.fn((key: string): string => {
+		const t_fr = vi.fn<(key: string) => string>((key: string): string => {
 			if (key === 'common:no-cause') {
 				return CAUSE_MARKER_FR;
 			}

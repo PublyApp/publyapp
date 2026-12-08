@@ -6,6 +6,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type QueryStub = {
+	isPending: boolean;
+	isError: boolean;
+	error: Error | null;
+	data: Record<string, unknown> | undefined;
+	refetch: () => Promise<void>;
+};
+
 type ActivitySearch = {
 	q?: string;
 	period?: string;
@@ -20,7 +30,7 @@ const mocks = vi.hoisted(() => ({
 		isFetching: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	actionsQuery: {
 		isError: false,
@@ -29,13 +39,14 @@ const mocks = vi.hoisted(() => ({
 			| { actions: string[] }
 			| undefined,
 	},
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
 	search: {} as ActivitySearch,
-	navigate: vi.fn(),
+	navigate:
+		vi.fn<(options: { to: string; params: { logId: string } }) => void>(),
 }));
 
-const useStaffAuditLogsQuery = vi.hoisted(() => vi.fn());
-const useStaffTenantsQuery = vi.hoisted(() => vi.fn());
+const useStaffAuditLogsQuery = vi.hoisted(() => vi.fn<() => QueryStub>());
+const useStaffTenantsQuery = vi.hoisted(() => vi.fn<() => QueryStub>());
 
 vi.mock('~/lib/query/staff-audit-logs', async (importOriginal) => {
 	const actual =
@@ -44,7 +55,9 @@ vi.mock('~/lib/query/staff-audit-logs', async (importOriginal) => {
 	return {
 		...actual,
 		useStaffAuditLogsQuery,
-		useAuditLogActionsQuery: vi.fn(() => mocks.actionsQuery),
+		useAuditLogActionsQuery: vi.fn<() => typeof mocks.actionsQuery>(
+			() => mocks.actionsQuery,
+		),
 	};
 });
 
@@ -185,7 +198,7 @@ useStaffTenantsQuery.mockImplementation(() => ({
 		nextCursor: null,
 		counts: { total: 2, active: 2, pending: 0, suspended: 0, members: 0 },
 	},
-	refetch: vi.fn(),
+	refetch: vi.fn<() => Promise<void>>(),
 }));
 
 resetMocks();
@@ -205,7 +218,7 @@ afterEach(() => {
 			nextCursor: null,
 			counts: { total: 2, active: 2, pending: 0, suspended: 0, members: 0 },
 		},
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	}));
 
 	resetMocks();

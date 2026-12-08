@@ -11,9 +11,9 @@ import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	onOpenSuspendDialog: vi.fn(),
-	onOpenDeleteDialog: vi.fn(),
-	onRetryRoles: vi.fn(),
+	onOpenSuspendDialog: vi.fn<() => void>(),
+	onOpenDeleteDialog: vi.fn<() => void>(),
+	onRetryRoles: vi.fn<StaffUserOverviewContextValue['query']['refetch']>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

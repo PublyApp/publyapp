@@ -19,14 +19,30 @@ import {
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateStaffRoles,
+	useUpdateStaffRoleMutation,
+} from '~/lib/query/staff-roles';
+import type { RoleEditDetailsDrawerProps } from '~/lib/roles/use-role-edit-details-form';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type UpdateRoleMutate = ReturnType<
+	typeof useUpdateStaffRoleMutation
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	updateRoleMutation: vi.fn(),
-	useUpdateStaffRoleMutation: vi.fn(),
-	invalidateStaffRoles: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	displayLocalMutationFailure: vi.fn(),
+	updateRoleMutation: vi.fn<UpdateRoleMutate>(),
+	useUpdateStaffRoleMutation:
+		vi.fn<() => { mutateAsync: UpdateRoleMutate; isPending: boolean }>(),
+	invalidateStaffRoles: vi
+		.fn<typeof invalidateStaffRoles>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -224,10 +240,10 @@ const renderDrawer = (
 			icon: null,
 			tone: null,
 		},
-		onOpenChange: vi.fn(),
-		onSaved: vi.fn(),
-		onSessionExpired: vi.fn(),
-		onDirtyChange: vi.fn(),
+		onOpenChange: vi.fn<RoleEditDetailsDrawerProps['onOpenChange']>(),
+		onSaved: vi.fn<RoleEditDetailsDrawerProps['onSaved']>(),
+		onSessionExpired: vi.fn<RoleEditDetailsDrawerProps['onSessionExpired']>(),
+		onDirtyChange: vi.fn<(isDirty: boolean) => void>(),
 		...overrides,
 	};
 

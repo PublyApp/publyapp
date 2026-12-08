@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
 		<a href={to} {...props}>
 			{children}
@@ -79,7 +79,7 @@ describe('role users page state views (moved out of the users route file)', () =
 	});
 
 	test('any other problem renders the retry view with a working retry action', () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<() => void>();
 		render(<RoleDetailsError error={{ status: 500 }} onRetry={onRetry} />);
 
 		expect(screen.getByTestId('staff-role-users-error')).toBeTruthy();

@@ -8,9 +8,11 @@ import {
 	screen,
 	within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 type DashboardSearch = { period?: string; scope?: string };
 
@@ -19,7 +21,7 @@ type QueryMock = {
 	isError: boolean;
 	error: Error | null;
 	data: Record<string, unknown> | undefined;
-	refetch: ReturnType<typeof vi.fn>;
+	refetch: Mock<() => Promise<void>>;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -28,101 +30,114 @@ const mocks = vi.hoisted(() => ({
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	latestTenantsQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	pendingInvitationsQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	invitationOutcomesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	auditQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	seriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	growthQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	previousSeriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	heatmapQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	membersSeriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	previousMembersSeriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	pendingSeriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	previousPendingSeriesQuery: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	search: {} as DashboardSearch,
-	navigate: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	navigate:
+		vi.fn<(options: { search: DashboardSearch; replace: boolean }) => void>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
 }));
 
-const useStaffTenantsQuery = vi.hoisted(() => vi.fn());
-const useStaffInvitationsQuery = vi.hoisted(() => vi.fn());
-const useStaffAuditLogsQuery = vi.hoisted(() => vi.fn());
-const useStaffDashboardSeriesQuery = vi.hoisted(() => vi.fn());
+const useStaffTenantsQuery = vi.hoisted(() =>
+	vi.fn<(variables: { size?: number }) => QueryMock>(),
+);
+const useStaffInvitationsQuery = vi.hoisted(() =>
+	vi.fn<(variables: { status?: string }) => QueryMock>(),
+);
+const useStaffAuditLogsQuery = vi.hoisted(() => vi.fn<() => QueryMock>());
+const useStaffDashboardSeriesQuery = vi.hoisted(() =>
+	vi.fn<
+		(variables: {
+			metric: string;
+			startDate: string;
+			endDate: string;
+		}) => QueryMock
+	>(),
+);
 
 vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 	const actual =
@@ -164,7 +179,7 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

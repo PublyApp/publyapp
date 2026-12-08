@@ -45,7 +45,16 @@ import {
 	addChildrenOf,
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	BulkRevokeStaffInvitationsInput,
+	invalidateStaffInvitations,
+	StaffInvitationActionVariables,
+	StaffInvitationsQueryVariables,
+} from '~/lib/query/staff-invitations';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type ToastFn = (message: string, description?: string) => void;
 
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
 const ACCEPTED_B = '22222222-2222-2222-2222-222222222222';
@@ -54,15 +63,33 @@ const LIST_ROUTE_PATH = '/staff/invitations';
 const STAFF_INVITATIONS_SCOPED_KEY = ['staff', 'staff-invitations'];
 
 const mocks = vi.hoisted(() => ({
-	useStaffInvitationsQuery: vi.fn(),
-	toInvitationRows: vi.fn(),
-	useBulkRevokeMutation: vi.fn(),
-	bulkRevoke: vi.fn(),
-	invalidateStaffInvitations: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	useStaffInvitationsQuery:
+		vi.fn<
+			(
+				variables: StaffInvitationsQueryVariables,
+			) => ReturnType<typeof settledQuery>
+		>(),
+	useBulkRevokeMutation: vi.fn<
+		() => {
+			mutateAsync: (
+				input: BulkRevokeStaffInvitationsInput,
+			) => Promise<BulkStaffInvitationActionResult>;
+			isPending: boolean;
+		}
+	>(),
+	bulkRevoke:
+		vi.fn<
+			(
+				input: BulkRevokeStaffInvitationsInput,
+			) => Promise<BulkStaffInvitationActionResult>
+		>(),
+	invalidateStaffInvitations: vi.fn<typeof invalidateStaffInvitations>(),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastWarning: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -87,11 +114,13 @@ vi.mock('~/lib/query/staff-invitations', () => ({
 	invalidateStaffInvitations: mocks.invalidateStaffInvitations,
 	useStaffInvitationsQuery: mocks.useStaffInvitationsQuery,
 	useResendStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<(input: StaffInvitationActionVariables) => Promise<void>>(),
 		isPending: false,
 	}),
 	useRevokeStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<(input: StaffInvitationActionVariables) => Promise<void>>(),
 		isPending: false,
 	}),
 	useBulkRevokeStaffInvitationsMutation: mocks.useBulkRevokeMutation,
@@ -409,14 +438,12 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		// The mocked module-level invalidation delegates to whatever QueryClient
 		// the caller passes (the page passes the harness's real one), so the
 		// post-success test can observe GENUINE cache invalidation state.
-		mocks.invalidateStaffInvitations.mockImplementation(
-			(queryClient: QueryClient) =>
-				queryClient.invalidateQueries({
-					queryKey: STAFF_INVITATIONS_SCOPED_KEY,
-				}),
+		mocks.invalidateStaffInvitations.mockImplementation((queryClient) =>
+			queryClient.invalidateQueries({
+				queryKey: STAFF_INVITATIONS_SCOPED_KEY,
+			}),
 		);
 
-		mocks.toInvitationRows.mockImplementation((rows: unknown) => rows);
 		mocks.useStaffInvitationsQuery.mockImplementation(() =>
 			settledQuery(invitationPayload()),
 		);

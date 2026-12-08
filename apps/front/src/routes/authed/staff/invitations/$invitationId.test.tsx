@@ -11,18 +11,54 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateStaffInvitations,
+	StaffInvitationDetailsVariables,
+	useResendStaffInvitationMutation,
+	useRevokeStaffInvitationMutation,
+	useStaffInvitationLinkMutation,
+} from '~/lib/query/staff-invitations';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type LinkMutateAsync = ReturnType<
+	typeof useStaffInvitationLinkMutation
+>['mutateAsync'];
+type ResendMutateAsync = ReturnType<
+	typeof useResendStaffInvitationMutation
+>['mutateAsync'];
+type RevokeMutateAsync = ReturnType<
+	typeof useRevokeStaffInvitationMutation
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	useStaffInvitationDetailsQuery: vi.fn(),
-	useStaffInvitationLinkMutation: vi.fn(),
-	useResendStaffInvitationMutation: vi.fn(),
-	useRevokeStaffInvitationMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastInfo: vi.fn(),
-	invalidateStaffInvitations: vi.fn().mockResolvedValue(undefined),
+	useStaffInvitationDetailsQuery:
+		vi.fn<
+			(
+				variables: StaffInvitationDetailsVariables,
+			) => ReturnType<typeof buildQueryResult>
+		>(),
+	useStaffInvitationLinkMutation:
+		vi.fn<() => { mutateAsync: Mock<LinkMutateAsync>; isPending: boolean }>(),
+	useResendStaffInvitationMutation:
+		vi.fn<() => { mutateAsync: Mock<ResendMutateAsync>; isPending: boolean }>(),
+	useRevokeStaffInvitationMutation:
+		vi.fn<() => { mutateAsync: Mock<RevokeMutateAsync>; isPending: boolean }>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	toastInfo: vi.fn<(typeof toastLocalMutationResult)['info']>(),
+	invalidateStaffInvitations: vi
+		.fn<typeof invalidateStaffInvitations>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -145,22 +181,22 @@ describe('StaffInvitationDetailsPage', () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		Object.assign(globalThis.navigator, {
 			clipboard: {
-				writeText: vi.fn().mockResolvedValue(undefined),
+				writeText: vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined),
 			},
 		});
 
 		mocks.useStaffInvitationLinkMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({
+			mutateAsync: vi.fn<LinkMutateAsync>().mockResolvedValue({
 				link: 'https://front.localhost/invitations/accept/token',
 			}),
 			isPending: false,
 		});
 		mocks.useResendStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<ResendMutateAsync>().mockResolvedValue({}),
 			isPending: false,
 		});
 		mocks.useRevokeStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<RevokeMutateAsync>().mockResolvedValue({}),
 			isPending: false,
 		});
 	});
@@ -252,7 +288,7 @@ describe('StaffInvitationDetailsPage', () => {
 	});
 
 	test('renders the logout redirect for a 401 resend action failure', async () => {
-		const resend = vi.fn().mockRejectedValue({
+		const resend = vi.fn<ResendMutateAsync>().mockRejectedValue({
 			status: 401,
 			responseStatusCode: 401,
 			title: 'Unauthorized',
@@ -291,7 +327,7 @@ describe('StaffInvitationDetailsPage', () => {
 	});
 
 	test('relies on central feedback for a forbidden resend without rendering an alert', async () => {
-		const resend = vi.fn().mockRejectedValue({
+		const resend = vi.fn<ResendMutateAsync>().mockRejectedValue({
 			status: 403,
 			responseStatusCode: 403,
 			title: 'Forbidden',
@@ -329,7 +365,7 @@ describe('StaffInvitationDetailsPage', () => {
 
 	test('toasts copy success only after the clipboard write completes', async () => {
 		let finishWrite: (() => void) | undefined;
-		const writeText = vi.fn(
+		const writeText = vi.fn<Clipboard['writeText']>(
 			() =>
 				new Promise<void>((resolve) => {
 					finishWrite = resolve;
@@ -379,7 +415,9 @@ describe('StaffInvitationDetailsPage', () => {
 	test('delegates a copy failure to the local mutation failure adapter once', async () => {
 		const error = new Error('clipboard failed');
 		Object.assign(globalThis.navigator, {
-			clipboard: { writeText: vi.fn().mockRejectedValue(error) },
+			clipboard: {
+				writeText: vi.fn<Clipboard['writeText']>().mockRejectedValue(error),
+			},
 		});
 		mocks.useStaffInvitationDetailsQuery.mockReturnValue(
 			buildQueryResult({ data: pendingInvitation }),
@@ -406,7 +444,7 @@ describe('StaffInvitationDetailsPage', () => {
 		};
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 		mocks.useStaffInvitationLinkMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockRejectedValue(error),
+			mutateAsync: vi.fn<LinkMutateAsync>().mockRejectedValue(error),
 			isPending: false,
 		});
 		mocks.useStaffInvitationDetailsQuery.mockReturnValue(
@@ -427,7 +465,7 @@ describe('StaffInvitationDetailsPage', () => {
 	test('keeps an aborted copy toast-silent through the local policy adapter', async () => {
 		const error = new DOMException('Aborted', 'AbortError');
 		mocks.useStaffInvitationLinkMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockRejectedValue(error),
+			mutateAsync: vi.fn<LinkMutateAsync>().mockRejectedValue(error),
 			isPending: false,
 		});
 		mocks.useStaffInvitationDetailsQuery.mockReturnValue(
@@ -448,8 +486,8 @@ describe('StaffInvitationDetailsPage', () => {
 	});
 
 	test('revokes with central feedback ownership while retaining refresh and dialog closure', async () => {
-		const revoke = vi.fn().mockResolvedValue({});
-		const refetch = vi.fn().mockResolvedValue(undefined);
+		const revoke = vi.fn<RevokeMutateAsync>().mockResolvedValue({});
+		const refetch = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
 		mocks.useRevokeStaffInvitationMutation.mockReturnValue({
 			mutateAsync: revoke,
 			isPending: false,

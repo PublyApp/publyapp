@@ -27,6 +27,16 @@ import {
 } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateStaffRoles,
+	useBulkDeleteStaffRolesMutation,
+} from '~/lib/query/staff-roles';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 const ROLE_A = 'aaaaaaaa-1111-1111-1111-111111111111';
 const ROLE_B = 'bbbbbbbb-2222-2222-2222-222222222222';
@@ -35,13 +45,20 @@ const ROLE_B = 'bbbbbbbb-2222-2222-2222-222222222222';
 const STALE_ID = 'cccccccc-3333-3333-3333-333333333333';
 
 const mocks = vi.hoisted(() => ({
-	bulkDelete: vi.fn(),
-	invalidateStaffRoles: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	toastWarning: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	shouldLogoutForFailure: vi.fn().mockReturnValue(false),
+	bulkDelete:
+		vi.fn<ReturnType<typeof useBulkDeleteStaffRolesMutation>['mutateAsync']>(),
+	invalidateStaffRoles: vi
+		.fn<typeof invalidateStaffRoles>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	toastError: vi.fn<(typeof toastLocalMutationResult)['error']>(),
+	toastWarning: vi.fn<(typeof toastLocalMutationResult)['warning']>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	shouldLogoutForFailure: vi
+		.fn<typeof shouldLogoutForFailure>()
+		.mockReturnValue(false),
 }));
 
 vi.mock('~/lib/query/staff-roles', () => ({
@@ -198,7 +215,7 @@ describe('#1386 RolesListBulkActions', () => {
 
 	test('confirmed delete scopes ids to selected rows and clears selection after success', async () => {
 		mocks.bulkDelete.mockResolvedValue({ succeededCount: 2, failedCount: 0 });
-		const clearSelection = vi.fn();
+		const clearSelection = vi.fn<() => void>();
 		const selection = {
 			...buildRowSelection([ROLE_A, ROLE_B]),
 			clearSelection,
@@ -371,7 +388,7 @@ describe('#1386 RolesListBulkActions', () => {
 
 	test('a 401-shaped failure routes to onSessionExpired instead of a toast', async () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<() => void>();
 		mocks.bulkDelete.mockRejectedValue(new Error('unauthorized'));
 
 		renderBulkActions({ onSessionExpired });

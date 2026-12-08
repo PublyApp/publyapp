@@ -18,11 +18,30 @@ import type {
 } from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffJobsModule = typeof import('~/lib/query/staff-jobs');
+type StaffDeadLetterRowType =
+	import('~/lib/query/staff-jobs').StaffDeadLetterRow;
+type StaffJobQueueRowType = import('~/lib/query/staff-jobs').StaffJobQueueRow;
+type RequeueMutate = ReturnType<
+	StaffJobsModule['useStaffRequeueDeadLetterMutation']
+>['mutateAsync'];
+type GetFailureMessage =
+	typeof import('@org/shared-ts/lib/api-failure/to-api-failure').getFailureMessage;
+type ListQueryResult<Row> = {
+	data: { data: Row[]; nextCursor: undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: null;
+};
+type DetailQueryResult = Record<string, unknown>;
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
-	useStaffJobQueueQuery: vi.fn(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffDeadLettersQuery:
+		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
+	useStaffDeadLetterDetailQuery: vi.fn<() => DetailQueryResult>(),
+	useStaffJobQueueQuery: vi.fn<() => ListQueryResult<StaffJobQueueRowType>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -31,7 +50,10 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries:
+				vi.fn<
+					import('@tanstack/react-query').QueryClient['invalidateQueries']
+				>(),
 		}),
 		useQuery: () => ({
 			data: null,
@@ -104,12 +126,23 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		invalidateStaffJobsQueries: vi.fn(),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
-		toStaffJobQueueRows: vi.fn((items) => items ?? []),
+		invalidateStaffJobsQueries:
+			vi.fn<StaffJobsModule['invalidateStaffJobsQueries']>(),
+		toStaffDeadLetterRows: vi.fn<
+			(
+				items: StaffDeadLetterRowType[] | null | undefined,
+			) => StaffDeadLetterRowType[]
+		>((items) => items ?? []),
+		toStaffJobQueueRows: vi.fn<
+			(
+				items: StaffJobQueueRowType[] | null | undefined,
+			) => StaffJobQueueRowType[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
-			mutateAsync: vi.fn(),
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => { mutateAsync: RequeueMutate; isPending: boolean }
+		>(() => ({
+			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
 		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
@@ -127,11 +160,10 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<GetFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<(error: unknown) => { status: number }>((error) => ({
 		status: (error as { status?: number })?.status ?? 500,
 	})),
 }));

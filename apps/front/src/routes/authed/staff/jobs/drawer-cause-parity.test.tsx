@@ -1,3 +1,4 @@
+import type { QueryClient, UseQueryOptions } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  *
@@ -34,7 +35,17 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
+import type {
+	invalidateStaffJobsQueries,
+	StaffDeadLetterRow,
+	StaffDeadLettersQueryVariables,
+	useStaffRequeueDeadLetterMutation,
+} from '~/lib/query/staff-jobs';
+
+import type {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
@@ -44,13 +55,17 @@ import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 const NO_DETAIL = { data: null, isPending: false, isError: false } as const;
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffDeadLettersQuery:
+		vi.fn<
+			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
+		>(),
+	useStaffDeadLetterDetailQuery:
+		vi.fn<(deadLetterId: string | undefined) => Record<string, unknown>>(),
 	// `useStaffDeadLetterDetailQuery` est defini LOCALEMENT dans dead-letter.tsx :
 	// le mock de module ci-dessus ne l'atteint pas. La seule couture reelle est le
 	// `useQuery` qu'il enveloppe, et c'est le seul appel a useQuery du fichier.
-	useQuery: vi.fn(),
+	useQuery: vi.fn<(options: UseQueryOptions) => Record<string, unknown>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
 	// (e.g. 'common:no-cause') is passed through, not just the literal output.
@@ -64,9 +79,9 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 		}),
-		useQuery: (...args: unknown[]) => mocks.useQuery(...args),
+		useQuery: (options: UseQueryOptions) => mocks.useQuery(options),
 	};
 });
 
@@ -91,11 +106,21 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		invalidateStaffJobsQueries: vi.fn(),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
+		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
+		toStaffDeadLetterRows: vi.fn<
+			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
-			mutateAsync: vi.fn(),
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffRequeueDeadLetterMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(() => ({
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useStaffRequeueDeadLetterMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		})),
 		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
@@ -112,12 +137,15 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<typeof toApiFailure>((error) => ({
+		kind: 'problem',
 		status: (error as { status?: number })?.status ?? 500,
+		translationKey: undefined,
+		detail: undefined,
+		title: undefined,
 	})),
 }));
 

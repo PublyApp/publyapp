@@ -45,6 +45,7 @@ import {
 	addChildrenOf,
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
+import type { useUpdateGlobalTenantUserIdentityMutation } from '~/lib/query/staff-global-tenant-users';
 
 const USER_ID = '7f9c24e8-3b12-4c5d-9e8f-1a2b3c4d5e6f';
 const DETAILS_BASE = `/staff/tenant-users/details/${USER_ID}`;
@@ -65,14 +66,20 @@ const mocks = vi.hoisted(() => ({
 		displayName: 'Ada Lovelace',
 	},
 	companies: [] as unknown[],
-	updateIdentity: vi.fn().mockResolvedValue(undefined),
+	updateIdentity: vi
+		.fn<
+			ReturnType<
+				typeof useUpdateGlobalTenantUserIdentityMutation
+			>['mutateAsync']
+		>()
+		.mockResolvedValue(undefined),
 }));
 
 import { settledQuery } from '~/test-helpers/build-query-result';
 
 const settledMutation = (mutateAsync: unknown) => ({
 	isPending: false,
-	mutate: vi.fn(),
+	mutate: vi.fn<() => void>(),
 	mutateAsync,
 });
 

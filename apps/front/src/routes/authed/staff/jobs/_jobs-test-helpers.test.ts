@@ -3,8 +3,12 @@ import { describe, expect, test, vi } from 'vitest';
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
 const buildMocks = () => ({
-	useStaffDeadLetterDetailQuery: { mockReturnValue: vi.fn() },
-	useQuery: { mockReturnValue: vi.fn() },
+	useStaffDeadLetterDetailQuery: {
+		mockReturnValue: vi.fn<(value: Record<string, unknown>) => void>(),
+	},
+	useQuery: {
+		mockReturnValue: vi.fn<(value: Record<string, unknown>) => void>(),
+	},
 });
 
 describe('setDeadLetterDetailQuery', () => {

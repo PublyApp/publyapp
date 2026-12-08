@@ -17,7 +17,9 @@ import {
 import { Route as DashboardRoute } from '~/routes/authed/staff/dashboard/activity';
 
 const mocks = vi.hoisted(() => ({
-	respond: vi.fn((_call: FakeClientCall): FakeResponse => ({})),
+	respond: vi.fn<(call: FakeClientCall) => FakeResponse>(
+		(_call: FakeClientCall): FakeResponse => ({}),
+	),
 }));
 
 vi.mock('~/lib/api-client/client-manager', async () => {

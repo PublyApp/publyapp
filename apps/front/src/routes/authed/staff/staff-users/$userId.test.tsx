@@ -3,27 +3,44 @@
  */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	StaffUserDetailsQueryVariables,
+	StaffUserRolesQueryVariables,
+	toAssignedStaffRoles,
+	toStaffUserDetails,
+} from '~/lib/query/staff-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import { useStaffUserOverviewContext } from './$userId/_overview-context';
 
+type MutateAsync = (variables: StaffUserDetailsQueryVariables) => Promise<void>;
+type FakeMutationHook = () => ReturnType<typeof buildMutationResult>;
+type FakeQueryHook = (
+	variables: StaffUserDetailsQueryVariables | StaffUserRolesQueryVariables,
+) => ReturnType<typeof buildQueryResult>;
+
 const mocks = vi.hoisted(() => ({
-	toAssignedStaffRoles: vi.fn(),
-	toStaffUserDetails: vi.fn(),
-	useStaffUserRolesQuery: vi.fn(),
-	useStaffUserDetailsQuery: vi.fn(),
-	useDeleteStaffUserMutation: vi.fn(),
-	deleteMutateAsync: vi.fn().mockResolvedValue(undefined),
-	useReactivateStaffUserMutation: vi.fn(),
-	useSuspendStaffUserMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
-	navigate: vi.fn().mockResolvedValue(undefined),
+	toAssignedStaffRoles: vi.fn<typeof toAssignedStaffRoles>(),
+	toStaffUserDetails: vi.fn<typeof toStaffUserDetails>(),
+	useStaffUserRolesQuery: vi.fn<FakeQueryHook>(),
+	useStaffUserDetailsQuery: vi.fn<FakeQueryHook>(),
+	useDeleteStaffUserMutation: vi.fn<FakeMutationHook>(),
+	deleteMutateAsync: vi.fn<MutateAsync>().mockResolvedValue(undefined),
+	useReactivateStaffUserMutation: vi.fn<FakeMutationHook>(),
+	useSuspendStaffUserMutation: vi.fn<FakeMutationHook>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
+	toastSuccess: vi.fn<(message: string, description?: string) => void>(),
+	navigate: vi
+		.fn<(options: { to: string }) => Promise<void>>()
+		.mockResolvedValue(undefined),
 	pathname: '/staff/staff-users/11111111-1111-1111-1111-111111111111/',
 	queryClient: {
-		invalidateQueries: vi.fn().mockResolvedValue(undefined),
-		removeQueries: vi.fn(),
+		invalidateQueries: vi
+			.fn<(options: { queryKey: unknown[] }) => Promise<void>>()
+			.mockResolvedValue(undefined),
+		removeQueries: vi.fn<(options: { queryKey: unknown[] }) => void>(),
 	},
 }));
 
@@ -33,7 +50,7 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -171,7 +188,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => mocks.queryClient,
 }));
 
@@ -226,8 +243,8 @@ const BASE_PATH = `/staff/staff-users/${USER_ID}`;
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 const buildMutationResult = (overrides: Record<string, unknown> = {}) => ({
-	mutate: vi.fn(),
-	mutateAsync: vi.fn().mockResolvedValue(undefined),
+	mutate: vi.fn<(variables: StaffUserDetailsQueryVariables) => void>(),
+	mutateAsync: vi.fn<MutateAsync>().mockResolvedValue(undefined),
 	isPending: false,
 	isError: false,
 	isSuccess: false,
@@ -352,7 +369,9 @@ describe('staff user details route shell', () => {
 	});
 
 	test('the context retry callback refetches the roles query, not the details query', () => {
-		const rolesRefetch = vi.fn().mockResolvedValue(undefined);
+		const rolesRefetch = vi
+			.fn<() => Promise<void>>()
+			.mockResolvedValue(undefined);
 		mocks.useStaffUserRolesQuery.mockReturnValue(
 			buildQueryResult({
 				data: { assignedRoles: [], maxRolesPerUser: 5 },
@@ -539,7 +558,9 @@ describe('staff user details route shell', () => {
 	// (rendered here by the Outlet stub via the shared overview context) — the
 	// header no longer carries a Suspend control.
 	test('ItShouldCallSuspendMutationWhenSuspendConfirmed', async () => {
-		const suspendMutateAsync = vi.fn().mockResolvedValue(undefined);
+		const suspendMutateAsync = vi
+			.fn<MutateAsync>()
+			.mockResolvedValue(undefined);
 		mocks.useSuspendStaffUserMutation.mockReturnValue(
 			buildMutationResult({ mutateAsync: suspendMutateAsync }),
 		);
@@ -586,7 +607,9 @@ describe('staff user details route shell', () => {
 			displayName: 'Owner User',
 		});
 
-		const reactivateMutateAsync = vi.fn().mockResolvedValue(undefined);
+		const reactivateMutateAsync = vi
+			.fn<MutateAsync>()
+			.mockResolvedValue(undefined);
 		mocks.useReactivateStaffUserMutation.mockReturnValue(
 			buildMutationResult({ mutateAsync: reactivateMutateAsync }),
 		);
@@ -614,7 +637,7 @@ describe('staff user details route shell', () => {
 	// (rendered here by the Outlet stub via the shared overview context) — the
 	// header ⋯ menu no longer carries a Delete item.
 	test('ItShouldCallDeleteMutationAndNavigateWhenDeleteConfirmed', async () => {
-		const deleteMutateAsync = vi.fn().mockResolvedValue(undefined);
+		const deleteMutateAsync = vi.fn<MutateAsync>().mockResolvedValue(undefined);
 		mocks.useDeleteStaffUserMutation.mockReturnValue(
 			buildMutationResult({ mutateAsync: deleteMutateAsync }),
 		);
