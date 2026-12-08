@@ -19,6 +19,9 @@ import {
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
+import type { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import type { staffUsersQueryOptions } from '~/lib/query/staff-users';
 
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
@@ -32,28 +35,26 @@ const mocks = vi.hoisted(() => ({
 	// The real builders are exercised by their own modules; here we only need
 	// the key/fetcher pair the team overview calls.
 	staffUsersQueryOptions: {
-		queryKey: vi.fn((variables: QueryArgumentRecord) => [
-			'staff',
-			'staff-users',
-			variables,
-		]),
-		fetcher: vi.fn(),
+		queryKey: vi.fn<typeof staffUsersQueryOptions.queryKey>(
+			(variables: QueryArgumentRecord) => ['staff', 'staff-users', variables],
+		),
+		fetcher: vi.fn<typeof staffUsersQueryOptions.fetcher>(),
 	},
 	staffInvitationsQueryOptions: {
-		queryKey: vi.fn((variables: QueryArgumentRecord) => [
-			'staff',
-			'staff-invitations',
-			variables,
-		]),
-		fetcher: vi.fn(),
+		queryKey: vi.fn<typeof staffInvitationsQueryOptions.queryKey>(
+			(variables: QueryArgumentRecord) => [
+				'staff',
+				'staff-invitations',
+				variables,
+			],
+		),
+		fetcher: vi.fn<typeof staffInvitationsQueryOptions.fetcher>(),
 	},
 	staffRolesQueryOptions: {
-		queryKey: vi.fn((variables: QueryArgumentRecord) => [
-			'staff',
-			'staff-roles',
-			variables,
-		]),
-		fetcher: vi.fn(),
+		queryKey: vi.fn<typeof staffRolesQueryOptions.queryKey>(
+			(variables: QueryArgumentRecord) => ['staff', 'staff-roles', variables],
+		),
+		fetcher: vi.fn<typeof staffRolesQueryOptions.fetcher>(),
 	},
 }));
 

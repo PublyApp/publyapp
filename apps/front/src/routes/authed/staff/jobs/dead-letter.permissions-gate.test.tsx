@@ -33,7 +33,7 @@ vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
-		useNavigate: () => vi.fn(),
+		useNavigate: () => vi.fn<(options: { to: string }) => void>(),
 		useSearch: () => ({}),
 	}),
 }));

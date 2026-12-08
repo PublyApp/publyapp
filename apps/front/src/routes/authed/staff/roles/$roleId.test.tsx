@@ -9,14 +9,51 @@ import {
 	within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffRoleUserRow,
+	StaffRoleUsersQueryVariables,
+} from '~/lib/query/staff-role-users';
+import type {
+	StaffPermissionCatalogQueryVariables,
+	StaffRoleDetailsQueryVariables,
+	StaffRolePermissionKeysQueryVariables,
+	toAssignedStaffPermissionGroups,
+	toStaffRoleDetails,
+} from '~/lib/query/staff-roles';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 const mocks = vi.hoisted(() => ({
-	useStaffRoleDetailsQuery: vi.fn(),
-	useStaffRolePermissionKeysQuery: vi.fn(),
-	useStaffPermissionCatalogQuery: vi.fn(),
-	useStaffRoleUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn((..._args: unknown[]) => false),
-	navigate: vi.fn(),
+	useStaffRoleDetailsQuery:
+		vi.fn<
+			(variables: StaffRoleDetailsQueryVariables) => Record<string, unknown>
+		>(),
+	useStaffRolePermissionKeysQuery:
+		vi.fn<
+			(
+				variables: StaffRolePermissionKeysQueryVariables,
+			) => Record<string, unknown>
+		>(),
+	useStaffPermissionCatalogQuery:
+		vi.fn<
+			(
+				variables: StaffPermissionCatalogQueryVariables,
+			) => Record<string, unknown>
+		>(),
+	useStaffRoleUsersQuery:
+		vi.fn<
+			(
+				variables: StaffRoleUsersQueryVariables,
+				options?: { enabled?: boolean },
+			) => Record<string, unknown>
+		>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	navigate:
+		vi.fn<
+			(options: {
+				search: (previous: Record<string, unknown>) => Record<string, unknown>;
+			}) => void
+		>(),
 	search: {},
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
@@ -94,10 +131,14 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 			queryKey: () => ['staffPermissionCatalogQueryOptions'],
 			fetcher: () => Promise.resolve({}),
 		},
-		toAssignedStaffPermissionGroups: vi.fn(() => []),
+		toAssignedStaffPermissionGroups: vi.fn<
+			typeof toAssignedStaffPermissionGroups
+		>(() => []),
 		// #980: the real mapper derives the fallback style, so the identity-tile
 		// tests below exercise the production mapping path, not a mock.
-		toStaffRoleDetails: vi.fn(actual.toStaffRoleDetails),
+		toStaffRoleDetails: vi.fn<typeof toStaffRoleDetails>(
+			actual.toStaffRoleDetails,
+		),
 		useStaffRoleDetailsQuery: mocks.useStaffRoleDetailsQuery,
 		useStaffRolePermissionKeysQuery: mocks.useStaffRolePermissionKeysQuery,
 		useStaffPermissionCatalogQuery: mocks.useStaffPermissionCatalogQuery,
@@ -111,9 +152,9 @@ vi.mock('~/lib/query/staff-role-users', () => ({
 		queryKey: () => ['staffRoleUsersQueryOptions'],
 		fetcher: () => Promise.resolve({}),
 	},
-	toStaffRoleUserRows: vi.fn(
-		(users: unknown[] | null | undefined) => users ?? [],
-	),
+	toStaffRoleUserRows: vi.fn<
+		(users: StaffRoleUserRow[] | null | undefined) => StaffRoleUserRow[]
+	>((users) => users ?? []),
 	useStaffRoleUsersQuery: mocks.useStaffRoleUsersQuery,
 }));
 
@@ -628,7 +669,7 @@ describe('staff role details route — edit drawer (#819)', () => {
 	test('shows the unsaved-changes dialog when blocked, and Leave page proceeds', () => {
 		mocks.search = { edit: 1 };
 		mocks.blockerResolver.status = 'blocked';
-		mocks.blockerResolver.proceed = vi.fn();
+		mocks.blockerResolver.proceed = vi.fn<() => void>();
 		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('confirm-dialog')).toBeTruthy();

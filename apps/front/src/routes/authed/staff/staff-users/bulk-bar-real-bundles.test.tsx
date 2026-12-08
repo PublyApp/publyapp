@@ -9,6 +9,15 @@ vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useBulkDeleteStaffUsersMutation,
+	useBulkReactivateStaffUsersMutation,
+	useBulkSuspendStaffUsersMutation,
+} from '~/lib/query/staff-users';
 import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 /**
@@ -45,16 +54,18 @@ import {
 import { StaffUsersListBulkActions } from './_list-bulk-actions';
 
 const mocks = vi.hoisted(() => ({
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	toastError: vi.fn<(typeof toastLocalMutationResult)['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
-		warning: vi.fn(),
+		warning: vi.fn<(typeof toastLocalMutationResult)['warning']>(),
 		error: mocks.toastError,
 	},
 }));
@@ -66,15 +77,24 @@ vi.mock('~/lib/query/staff-users', async (importOriginal) => {
 		...actual,
 		useStaffUsersQuery: () => ({ data: undefined, isPending: false }),
 		useBulkSuspendStaffUsersMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useBulkSuspendStaffUsersMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		}),
 		useBulkReactivateStaffUsersMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useBulkReactivateStaffUsersMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		}),
 		useBulkDeleteStaffUsersMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useBulkDeleteStaffUsersMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		}),
 	};

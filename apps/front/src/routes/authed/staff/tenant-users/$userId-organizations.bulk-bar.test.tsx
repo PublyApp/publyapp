@@ -56,20 +56,57 @@ vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	GlobalTenantUserCompaniesBulkUnlinkInput,
+	GlobalTenantUserCompaniesLinkInput,
+	GlobalTenantUserCompaniesQueryVariables,
+	GlobalTenantUserCompanyRow,
+	toGlobalTenantUserCompanyRows,
+} from '~/lib/query/staff-global-tenant-users';
 
+import type { TenantUserCompanyBulkActionResult } from '@org/client-ts/models/index';
 import {
 	type I18nResources,
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 
+type ToastFn = (message: string, description?: string) => void;
+
+/** Fake query result: only the fields the tab reads, rows already mapped. */
+type FakeCompaniesQuery = {
+	data: { data: GlobalTenantUserCompanyRow[]; nextCursor: string | null };
+	error: Error | null;
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	refetch: () => Promise<void>;
+};
+
 const mocks = vi.hoisted(() => ({
-	toGlobalTenantUserCompanyRows: vi.fn(),
-	useGlobalTenantUserCompaniesQuery: vi.fn(),
-	useBulkUnlinkGlobalTenantUserCompaniesMutation: vi.fn(),
-	bulkUnlink: vi.fn().mockResolvedValue({ succeededCount: 1, failedCount: 0 }),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
+	toGlobalTenantUserCompanyRows: vi.fn<typeof toGlobalTenantUserCompanyRows>(),
+	useGlobalTenantUserCompaniesQuery:
+		vi.fn<
+			(variables: GlobalTenantUserCompaniesQueryVariables) => FakeCompaniesQuery
+		>(),
+	useBulkUnlinkGlobalTenantUserCompaniesMutation: vi.fn<
+		() => {
+			mutateAsync: (
+				input: GlobalTenantUserCompaniesBulkUnlinkInput,
+			) => Promise<TenantUserCompanyBulkActionResult>;
+			isPending: boolean;
+		}
+	>(),
+	bulkUnlink: vi
+		.fn<
+			(
+				input: GlobalTenantUserCompaniesBulkUnlinkInput,
+			) => Promise<TenantUserCompanyBulkActionResult>
+		>()
+		.mockResolvedValue({ succeededCount: 1, failedCount: 0 }),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastWarning: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
@@ -97,7 +134,12 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 		isPending: false,
 	}),
 	useLinkGlobalTenantUserCompaniesMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				(
+					input: GlobalTenantUserCompaniesLinkInput,
+				) => Promise<TenantUserCompanyBulkActionResult>
+			>(),
 		isPending: false,
 	}),
 	useBulkUnlinkGlobalTenantUserCompaniesMutation:
@@ -128,7 +170,9 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
 		warning: mocks.toastWarning,
@@ -157,7 +201,7 @@ const USER_ID = '11111111-1111-1111-1111-111111111111';
 const TENANT_ID = '22222222-2222-2222-2222-222222222222';
 
 // Same shape `toGlobalTenantUserCompanyRows` produces (itself mocked here).
-const companyRows = [
+const companyRows: GlobalTenantUserCompanyRow[] = [
 	{
 		id: TENANT_ID,
 		name: 'Acme Corp',

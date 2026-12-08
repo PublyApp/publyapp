@@ -4,9 +4,35 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+type GlobalTenantUsersModule =
+	typeof import('~/lib/query/staff-global-tenant-users');
+
+/** The members of a query result the drawer reads. */
+type PickerQueryStub = {
+	data: unknown;
+	isPending: boolean;
+	isLoading: boolean;
+	isFetching: boolean;
+	isError: boolean;
+	error: unknown;
+	refetch: () => void;
+};
+
 const mocks = vi.hoisted(() => ({
-	useGlobalTenantUsersPickerQuery: vi.fn(),
-	linkMutateAsync: vi.fn(),
+	useGlobalTenantUsersPickerQuery:
+		vi.fn<
+			(
+				...args: Parameters<
+					GlobalTenantUsersModule['useGlobalTenantUsersPickerQuery']
+				>
+			) => PickerQueryStub
+		>(),
+	linkMutateAsync:
+		vi.fn<
+			ReturnType<
+				GlobalTenantUsersModule['useLinkGlobalTenantUserCompaniesMutation']
+			>['mutateAsync']
+		>(),
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
@@ -33,7 +59,7 @@ const pickerOf = (rows: unknown[]) => ({
 	isFetching: false,
 	isError: false,
 	error: null,
-	refetch: vi.fn(),
+	refetch: vi.fn<() => void>(),
 });
 
 // A failed *refetch* keeps the last good data (TanStack v5 flips
@@ -53,7 +79,7 @@ const renderHost = () =>
 			createElement(LinkCompaniesDrawerHost, {
 				userId: 'user-1',
 				isOpen: true,
-				onOpenChange: vi.fn(),
+				onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 			}),
 		),
 	);
@@ -137,7 +163,7 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 				createElement(LinkCompaniesDrawerHost, {
 					userId: 'user-1',
 					isOpen: true,
-					onOpenChange: vi.fn(),
+					onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 				}),
 			),
 		);
@@ -157,7 +183,7 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 				createElement(LinkCompaniesDrawerHost, {
 					userId: 'user-1',
 					isOpen: true,
-					onOpenChange: vi.fn(),
+					onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 				}),
 			),
 		);

@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { UseNavigateResult } from '@tanstack/react-router';
 /**
  * @vitest-environment jsdom
  */
@@ -16,25 +18,69 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 const USER_A = '11111111-1111-1111-1111-111111111111';
 const USER_B = '22222222-2222-2222-2222-222222222222';
 
+type StaffUsersQueryModule = typeof import('~/lib/query/staff-users');
+type StaffRolesQueryModule = typeof import('~/lib/query/staff-roles');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type StubQueryResult = ReturnType<typeof buildSettledQueryResult>;
+type UpdateStaffUserFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserMutation']
+>['mutateAsync'];
+type UpdateStaffUserRolesFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserRolesMutation']
+>['mutateAsync'];
+type UpdateStaffUserEmailFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserEmailMutation']
+>['mutateAsync'];
+
+const ROLE_ROW_DEFAULTS = {
+	description: null,
+	userAccountCount: null,
+	isFullAccess: false,
+	icon: 'shield',
+	iconTone: 'neutral',
+};
+
 const mocks = vi.hoisted(() => ({
-	toStaffUserDetails: vi.fn(),
-	toAssignedStaffRoles: vi.fn(),
-	toStaffRoleRows: vi.fn(),
-	useStaffUserDetailsQuery: vi.fn(),
-	useStaffUserRolesQuery: vi.fn(),
-	useStaffRolesQuery: vi.fn(),
-	useUpdateStaffUserMutation: vi.fn(),
-	useUpdateStaffUserRolesMutation: vi.fn(),
-	useUpdateStaffUserEmailMutation: vi.fn(),
-	updateStaffUser: vi.fn(),
-	updateStaffUserRoles: vi.fn(),
-	updateStaffUserEmail: vi.fn(),
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
+	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
+	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
+	toStaffRoleRows: vi.fn<StaffRolesQueryModule['toStaffRoleRows']>(),
+	useStaffUserDetailsQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffUsersQueryModule['useStaffUserDetailsQuery']>
+			) => StubQueryResult
+		>(),
+	useStaffUserRolesQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffUsersQueryModule['useStaffUserRolesQuery']>
+			) => StubQueryResult
+		>(),
+	useStaffRolesQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRolesQueryModule['useStaffRolesQuery']>
+			) => StubQueryResult
+		>(),
+	useUpdateStaffUserMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserFn; isPending: boolean }>(),
+	useUpdateStaffUserRolesMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserRolesFn; isPending: boolean }>(),
+	useUpdateStaffUserEmailMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserEmailFn; isPending: boolean }>(),
+	updateStaffUser: vi.fn<UpdateStaffUserFn>(),
+	updateStaffUserRoles: vi.fn<UpdateStaffUserRolesFn>(),
+	updateStaffUserEmail: vi.fn<UpdateStaffUserEmailFn>(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	navigate: vi.fn<UseNavigateResult<string>>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
+	toastSuccess:
+		vi.fn<MutationToastModule['toastLocalMutationResult']['success']>(),
+	toastError: vi.fn<MutationToastModule['toastLocalMutationResult']['error']>(),
 	deferredRoleSearch: undefined as string | undefined,
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
@@ -454,27 +500,23 @@ describe('staff user edit route', () => {
 			isPending: false,
 		});
 
-		mocks.toStaffUserDetails.mockImplementation(({ id }: { id: string }) =>
-			getUserDetails(id),
+		mocks.toStaffUserDetails.mockImplementation((result) =>
+			getUserDetails(result?.id ?? ''),
 		);
-		mocks.toAssignedStaffRoles.mockImplementation(
-			(
-				payload: { assignedRoles?: Array<{ id: string }> } | undefined | null,
-			) => {
-				const roles = payload?.assignedRoles;
-				if (!roles) {
-					return [];
-				}
-				return roles.map((role) => ({
-					id: role.id,
-					name: role.id === 'role-1' ? 'Publishing' : 'Billing',
-					description: null,
-				}));
-			},
-		);
+		mocks.toAssignedStaffRoles.mockImplementation((payload) => {
+			const roles = payload?.assignedRoles;
+			if (!roles) {
+				return [];
+			}
+			return roles.map((role) => ({
+				id: role.id ?? '',
+				name: role.id === 'role-1' ? 'Publishing' : 'Billing',
+				description: null,
+			}));
+		});
 		mocks.toStaffRoleRows.mockReturnValue([
-			{ id: 'role-1', name: 'Publishing', description: null },
-			{ id: 'role-2', name: 'Billing', description: null },
+			{ ...ROLE_ROW_DEFAULTS, id: 'role-1', name: 'Publishing' },
+			{ ...ROLE_ROW_DEFAULTS, id: 'role-2', name: 'Billing' },
 		]);
 
 		setDetailState(USER_A, {
@@ -874,9 +916,7 @@ describe('staff user edit route', () => {
 	});
 
 	test('reaches and assigns a role beyond the first page', async () => {
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 		mocks.useStaffRolesQuery.mockImplementation(
 			({ cursor }: { cursor?: string }) =>
 				cursor === 'cursor-2'
@@ -1048,9 +1088,7 @@ describe('staff user edit route', () => {
 		mocks.toAssignedStaffRoles.mockReturnValue([
 			{ id: 'role-101', name: 'Archive', description: null },
 		]);
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 
 		renderRouteComponent(Route);
 
@@ -1085,9 +1123,7 @@ describe('staff user edit route', () => {
 		mocks.toAssignedStaffRoles.mockReturnValue([
 			{ id: 'role-101', name: 'Archive', description: null },
 		]);
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 
 		renderRouteComponent(Route);
 
@@ -1118,9 +1154,7 @@ describe('staff user edit route', () => {
 			{ id: 'role-1', name: 'Publishing', description: null },
 			{ id: 'role-2', name: 'Billing', description: null },
 		]);
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 
 		renderRouteComponent(Route);
 
@@ -1162,9 +1196,7 @@ describe('staff user edit route', () => {
 		mocks.updateStaffUser.mockResolvedValue({
 			id: '11111111-1111-1111-1111-111111111111',
 		});
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
@@ -1255,7 +1287,7 @@ describe('staff user edit route', () => {
 
 		// A retry must not resend the already-committed identity write.
 		mocks.updateStaffUser.mockClear();
-		mocks.updateStaffUserRoles.mockResolvedValue({ assignedRoles: [] });
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 		fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
 		await waitFor(() =>
@@ -1305,8 +1337,8 @@ describe('staff user edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -1320,8 +1352,8 @@ describe('staff user edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;

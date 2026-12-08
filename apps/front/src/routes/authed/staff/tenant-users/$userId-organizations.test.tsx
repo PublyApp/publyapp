@@ -8,9 +8,10 @@ import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	formatTenantStatusLabel: vi.fn(
-		(status: string | null, t: (key: string) => string) =>
-			status ? t(`status-${status.toLowerCase()}`) : t('status-unknown'),
+	formatTenantStatusLabel: vi.fn<
+		(status: string | null, t: (key: string) => string) => string
+	>((status: string | null, t: (key: string) => string) =>
+		status ? t(`status-${status.toLowerCase()}`) : t('status-unknown'),
 	),
 }));
 

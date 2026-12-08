@@ -13,9 +13,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffJobQueueRow } from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffJobQueueRowType = import('~/lib/query/staff-jobs').StaffJobQueueRow;
+type ListQueryResult<Row> = {
+	data: { data: Row[]; nextCursor: undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: null;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffJobQueueQuery: vi.fn(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffJobQueueQuery: vi.fn<() => ListQueryResult<StaffJobQueueRowType>>(),
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -23,7 +32,10 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries:
+				vi.fn<
+					import('@tanstack/react-query').QueryClient['invalidateQueries']
+				>(),
 		}),
 		useQuery: () => ({
 			data: null,
@@ -84,13 +96,17 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		toStaffJobQueueRows: vi.fn((items) => items ?? []),
+		toStaffJobQueueRows: vi.fn<
+			(
+				items: StaffJobQueueRowType[] | null | undefined,
+			) => StaffJobQueueRowType[]
+		>((items) => items ?? []),
 		useStaffJobQueueQuery: mocks.useStaffJobQueueQuery,
 	};
 });
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('~/components/ui/button', () => ({

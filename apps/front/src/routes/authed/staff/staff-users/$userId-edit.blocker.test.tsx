@@ -55,16 +55,31 @@ const DETAIL_ROUTE_PATH = '/staff/staff-users/$userId';
 const editUrl = (userId: string) => `/staff/staff-users/${userId}/edit`;
 const detailUrl = (userId: string) => `/staff/staff-users/${userId}`;
 
+type StaffUsersQueryModule = typeof import('~/lib/query/staff-users');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type UpdateStaffUserFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserMutation']
+>['mutateAsync'];
+type UpdateStaffUserRolesFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserRolesMutation']
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	toStaffUserDetails: vi.fn(),
-	toAssignedStaffRoles: vi.fn(),
-	useUpdateStaffUserMutation: vi.fn(),
-	useUpdateStaffUserRolesMutation: vi.fn(),
-	updateStaffUser: vi.fn(),
-	updateStaffUserRoles: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
+	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
+	useUpdateStaffUserMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserFn; isPending: boolean }>(),
+	useUpdateStaffUserRolesMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserRolesFn; isPending: boolean }>(),
+	updateStaffUser: vi.fn<UpdateStaffUserFn>(),
+	updateStaffUserRoles: vi.fn<UpdateStaffUserRolesFn>(),
+	toastSuccess:
+		vi.fn<MutationToastModule['toastLocalMutationResult']['success']>(),
+	toastError: vi.fn<MutationToastModule['toastLocalMutationResult']['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -316,14 +331,16 @@ describe('#1314-r1 staff-user edit nav guard (real router)', () => {
 			isFullAccess: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
+			createdAt: null,
+			updatedAt: null,
+			displayName: 'Alex User',
 		}));
-		mocks.toAssignedStaffRoles.mockImplementation(
-			(payload: { assignedRoles?: Array<{ id: string }> } | undefined | null) =>
-				(payload?.assignedRoles ?? []).map((role) => ({
-					id: role.id,
-					name: role.id === 'role-1' ? 'Publishing' : 'Billing',
-					description: null,
-				})),
+		mocks.toAssignedStaffRoles.mockImplementation((payload) =>
+			(payload?.assignedRoles ?? []).map((role) => ({
+				id: role.id ?? '',
+				name: role.id === 'role-1' ? 'Publishing' : 'Billing',
+				description: null,
+			})),
 		);
 		mocks.useUpdateStaffUserMutation.mockReturnValue({
 			mutateAsync: mocks.updateStaffUser,
@@ -334,9 +351,7 @@ describe('#1314-r1 staff-user edit nav guard (real router)', () => {
 			isPending: false,
 		});
 		mocks.updateStaffUser.mockResolvedValue({ id: USER_A });
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [{ id: 'role-1' }],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 	});
 
 	afterEach(() => {

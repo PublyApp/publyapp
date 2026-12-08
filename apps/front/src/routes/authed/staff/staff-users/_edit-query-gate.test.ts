@@ -10,7 +10,7 @@ const ok = (error: unknown = null) => ({
 	isError: false,
 	isPending: false,
 	error,
-	refetch: vi.fn(),
+	refetch: vi.fn<() => void>(),
 });
 
 const base = () => ({

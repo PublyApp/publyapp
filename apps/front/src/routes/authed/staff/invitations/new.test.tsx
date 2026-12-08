@@ -10,16 +10,38 @@ import {
 } from 'react';
 import { Controller, FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { displayMutationFeedback } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	BulkCreateStaffInvitationsInput,
+	invalidateStaffInvitations,
+} from '~/lib/query/staff-invitations';
+import type { StaffRolesQueryVariables } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type FakeBulkCreateMutation = {
+	mutateAsync: (
+		input: BulkCreateStaffInvitationsInput,
+	) => Promise<{ created: number }>;
+	isPending: boolean;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useBulkCreateStaffInvitationsMutation: vi.fn(),
-	useStaffRolesQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateStaffInvitations: vi.fn().mockResolvedValue(undefined),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useBulkCreateStaffInvitationsMutation: vi.fn<() => FakeBulkCreateMutation>(),
+	useStaffRolesQuery:
+		vi.fn<
+			(
+				variables: StaffRolesQueryVariables,
+			) => ReturnType<typeof buildRolesQuery>
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	invalidateStaffInvitations: vi
+		.fn<typeof invalidateStaffInvitations>()
+		.mockResolvedValue(undefined),
 	queryClient: { fake: 'query-client' },
-	displayMutationFeedback: vi.fn().mockResolvedValue(undefined),
+	displayMutationFeedback: vi
+		.fn<typeof displayMutationFeedback>()
+		.mockResolvedValue(undefined),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -238,7 +260,9 @@ describe('staff invitation create route', () => {
 
 		mocks.useStaffRolesQuery.mockReturnValue(buildRolesQuery());
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({ created: 1 }),
+			mutateAsync: vi
+				.fn<FakeBulkCreateMutation['mutateAsync']>()
+				.mockResolvedValue({ created: 1 }),
 			isPending: false,
 		});
 		mocks.invalidateStaffInvitations.mockResolvedValue(undefined);
@@ -279,7 +303,9 @@ describe('staff invitation create route', () => {
 	});
 
 	test('navigates to the staff invitations list after a successful submit', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
@@ -316,12 +342,14 @@ describe('staff invitation create route', () => {
 	});
 
 	test('keeps server validation inline', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 422,
-			responseStatusCode: 422,
-			title: 'Validation failed',
-			errors: { email: ['Pending invitation already exists'] },
-		});
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockRejectedValue({
+				status: 422,
+				responseStatusCode: 422,
+				title: 'Validation failed',
+				errors: { email: ['Pending invitation already exists'] },
+			});
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -343,12 +371,14 @@ describe('staff invitation create route', () => {
 	});
 
 	test('relies on central feedback for ordinary failures without rendering a general error block', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 500,
-			responseStatusCode: 500,
-			title: 'Server error',
-			detail: 'Could not send invitations',
-		});
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockRejectedValue({
+				status: 500,
+				responseStatusCode: 500,
+				title: 'Server error',
+				detail: 'Could not send invitations',
+			});
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -368,7 +398,9 @@ describe('staff invitation create route', () => {
 	});
 
 	test('invalidates the staff invitations list query so the sent invitations are not hidden by a fresh cache entry', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
@@ -396,7 +428,9 @@ describe('staff invitation create route', () => {
 	// `useBlocker`, so Back/route navigation discarded a dirty draft with no
 	// confirmation.
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the submit resets the form', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -420,8 +454,8 @@ describe('staff invitation create route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;

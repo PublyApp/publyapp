@@ -16,15 +16,41 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
+import type {
+	StaffDeadLetterRow,
+	StaffDeadLettersQueryVariables,
+	StaffRequeueDeadLetterInput,
+} from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
+
+/** Fake query result: only the fields the page reads, with rows already mapped
+ * (`toStaffDeadLetterRows` is mocked as identity below). */
+type FakeDeadLettersQuery = {
+	data: { data: StaffDeadLetterRow[]; nextCursor: string | undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: Error | null;
+};
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	requeueMutation: { mutateAsync: vi.fn(), isPending: false },
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
+	useQuery: vi.fn<() => Record<string, unknown>>(),
+	invalidateQueries:
+		vi.fn<(filters: { queryKey: unknown[] }) => Promise<void>>(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	requeueMutation: {
+		mutateAsync:
+			vi.fn<
+				(input: StaffRequeueDeadLetterInput) => Promise<{ jobId: string }>
+			>(),
+		isPending: false,
+	},
+	useStaffDeadLettersQuery:
+		vi.fn<
+			(variables: StaffDeadLettersQueryVariables) => FakeDeadLettersQuery
+		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -35,11 +61,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 		useQueryClient: () => ({
 			invalidateQueries: mocks.invalidateQueries,
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -105,13 +127,19 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			queryClient.invalidateQueries({
 				queryKey: ['staff', 'staff-jobs'],
 			}),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
+		toStaffDeadLetterRows: vi.fn<
+			(rows: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => {
+				mutateAsync: typeof mocks.requeueMutation.mutateAsync;
+				isPending: boolean;
+			}
+		>(() => ({
 			mutateAsync: mocks.requeueMutation.mutateAsync,
 			isPending: mocks.requeueMutation.isPending,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
 				'staff',
@@ -125,11 +153,10 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<(error: unknown) => { status: number }>((error) => ({
 		status: (error as { status?: number })?.status ?? 500,
 	})),
 }));
@@ -370,6 +397,8 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -382,7 +411,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});

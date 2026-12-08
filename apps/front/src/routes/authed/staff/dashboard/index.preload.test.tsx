@@ -25,7 +25,7 @@ import {
 } from './_dashboard-filters';
 
 const mocks = vi.hoisted(() => ({
-	respond: vi.fn((_call: FakeClientCall): FakeResponse => ({})),
+	respond: vi.fn<(call: FakeClientCall) => FakeResponse>(() => ({})),
 }));
 
 vi.mock('~/lib/api-client/client-manager', async () => {
