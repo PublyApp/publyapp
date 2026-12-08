@@ -368,8 +368,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			new MarkPublicationFailedArgs(
 				seeded.PublicationId,
 				seeded.TenantId,
-				"publishing did not succeed after 3 attempts: timeout",
-				PublicationFailureCategory.RetryLater
+				"timeout",
+				PublicationFailureCategory.RetryLater,
+				PublicationFailureReason.AttemptsExhausted
 			),
 			CancellationToken.None
 		);
@@ -582,7 +583,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Paused);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.Reconnect);
-		publication.LastError.Should().Contain("needs reconnecting");
+		publication.FailureReason.Should().Be(PublicationFailureReason.AccountNeedsReconnect);
 
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
 		account.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
@@ -686,7 +687,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
 		publication.Attempts.Should().Be(3);
-		publication.LastError.Should().Contain("did not succeed after 3 attempts");
+		publication.FailureReason.Should().Be(PublicationFailureReason.AttemptsExhausted);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
 
 		// The engine invokes the terminal hook INSIDE the DLQ transaction; the account
@@ -1405,7 +1406,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 				PublicationStatus.Paused,
 				"scheduled siblings of a broken account must not stay queued behind dead credentials"
 			);
-			sibling.LastError.Should().Contain("needs reconnecting");
+			sibling.FailureReason.Should().Be(PublicationFailureReason.AccountNeedsReconnect);
 		}
 
 		// A different account's publication is nobody else's failure.
@@ -1917,6 +1918,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
 		publication.Status.Should().Be(PublicationStatus.Paused);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
 		publication.LastError.Should().Contain("mark it published or retry");
 	}
 

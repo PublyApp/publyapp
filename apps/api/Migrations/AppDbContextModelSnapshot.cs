@@ -1547,6 +1547,10 @@ namespace PublyApp.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failure_category");
 
+                    b.Property<int?>("FailureReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_reason");
+
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1612,6 +1616,8 @@ namespace PublyApp.Api.Migrations
                     b.ToTable("publications", t =>
                         {
                             t.HasCheckConstraint("CK_Publication_FailureCategory", "failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_Publication_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6)");
 
                             t.HasCheckConstraint("CK_Publication_Status", "status IN (10, 20, 30, 40, 50)");
                         });

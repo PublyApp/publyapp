@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	accountProfileUrl,
 	failureCauseMessageKey,
+	failureCauseText,
 	publicationFailurePresentation,
 	retryAvailability,
 } from './publication-failure';
@@ -132,5 +133,45 @@ describe('failureCauseMessageKey', () => {
 		expect(failureCauseMessageKey('paused', null)).toBe(
 			'posts:publication-category-message-reconnect',
 		);
+	});
+});
+
+describe('failureCauseText', () => {
+	const base = { status: 'failed', category: 'retry_later' };
+
+	test('a known reason code gives its sentence and keeps the provider text', () => {
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'attempts_exhausted',
+				cause: ' 503 ',
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-attempts-exhausted',
+			cause: '503',
+		});
+	});
+
+	test('no provider text and no reason gives the category message', () => {
+		expect(
+			failureCauseText({ ...base, reason: null, cause: '\u200B' }),
+		).toEqual({
+			messageKey: 'posts:publication-category-message-retry-later',
+			cause: null,
+		});
+	});
+
+	test('provider text alone shows as received; a new reason code is ignored', () => {
+		const expected = { messageKey: null, cause: 'Bluesky said no' };
+		expect(
+			failureCauseText({ ...base, reason: null, cause: 'Bluesky said no' }),
+		).toEqual(expected);
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'brand_new',
+				cause: 'Bluesky said no',
+			}),
+		).toEqual(expected);
 	});
 });

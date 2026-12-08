@@ -25,16 +25,18 @@ public sealed record MarkPublicationPublishedArgs(
 public sealed record MarkPublicationFailedArgs(
 	Guid PublicationId,
 	Guid TenantId,
-	string Cause,
-	PublicationFailureCategory? Category = null
+	string? Cause,
+	PublicationFailureCategory? Category = null,
+	PublicationFailureReason? Reason = null
 );
 
 /// <summary><paramref name="Category"/> defaults to Reconnect when omitted (#647).</summary>
 public sealed record MarkPublicationPausedArgs(
 	Guid PublicationId,
 	Guid TenantId,
-	string Cause,
-	PublicationFailureCategory? Category = null
+	string? Cause,
+	PublicationFailureCategory? Category = null,
+	PublicationFailureReason? Reason = null
 );
 
 /// <summary>#647: re-queue a Failed/Paused publication under its existing idempotency key.</summary>
@@ -182,6 +184,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.InProgress;
 		publication.LastError = null;
 		publication.FailureCategory = null;
+		publication.FailureReason = null;
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -204,6 +207,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.AggregatorPostId = args.AggregatorPostId ?? publication.AggregatorPostId;
 		publication.LastError = null;
 		publication.FailureCategory = null;
+		publication.FailureReason = null;
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -244,6 +248,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Published;
 		publication.LastError = null;
 		publication.FailureCategory = null;
+		publication.FailureReason = null;
 		// The user confirmed the write landed: the journal rows are delivered.
 		await PublicationStatusTransitionService._CloseOpenAttemptsAsync(
 			this._Db, publicationId, SubmissionState.Accepted, cancellationToken
@@ -281,6 +286,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			args.TenantId,
 			args.Cause,
 			args.Category,
+			args.Reason,
 			PublicationStatus.Failed,
 			PublicationFailureCategory.Unknown,
 			cancellationToken
@@ -296,6 +302,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			args.TenantId,
 			args.Cause,
 			args.Category,
+			args.Reason,
 			PublicationStatus.Paused,
 			PublicationFailureCategory.Reconnect,
 			cancellationToken
@@ -305,8 +312,9 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 	private async Task<bool> _MarkAsync(
 		Guid publicationId,
 		Guid tenantId,
-		string cause,
+		string? cause,
 		PublicationFailureCategory? category,
+		PublicationFailureReason? reason,
 		PublicationStatus targetStatus,
 		PublicationFailureCategory defaultCategory,
 		CancellationToken cancellationToken
@@ -320,6 +328,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		var resolvedCategory = category ?? defaultCategory;
 		publication.Status = targetStatus;
 		publication.FailureCategory = resolvedCategory;
+		publication.FailureReason = reason;
 		publication.LastError = PublicationFailureCategoryWire.CauseOrNull(cause);
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
@@ -343,6 +352,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.ScheduledTimeZone = scheduledTimeZone;
 		publication.LastError = null;
 		publication.FailureCategory = null;
+		publication.FailureReason = null;
 		publication.ExternalRecordId = null;
 		publication.ExternalUrl = null;
 	}
@@ -397,6 +407,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Scheduled;
 		publication.LastError = null;
 		publication.FailureCategory = null;
+		publication.FailureReason = null;
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);

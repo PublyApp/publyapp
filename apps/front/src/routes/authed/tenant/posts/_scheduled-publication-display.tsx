@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { StatusPill } from '~/components/ui/product-page';
-import { isVisuallyBlank } from '~/lib/is-visually-blank';
-import { failureCauseMessageKey } from '~/lib/publishing/publication-failure';
 import { publicationStatusPresentation } from '~/lib/publishing/publication-status';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
+
+import { PublicationFailureCauseText } from './_publication-failure-cause-text';
 
 export type StatusRow = Pick<
 	ScheduledPublicationRow,
@@ -146,12 +146,15 @@ export const ScheduledPublicationCause = ({
 	status,
 	cause,
 	category,
+	reason,
 	superseded = false,
 }: {
 	status: string | null;
 	cause: string | null;
 	/** Failure category wire value; names the message when there is no cause. */
 	category: string | null;
+	/** Stable code of the sentence the failure carries, else null. */
+	reason: string | null;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
@@ -161,10 +164,14 @@ export const ScheduledPublicationCause = ({
 		return null;
 	}
 
-	const shownCause =
-		cause === null || isVisuallyBlank(cause)
-			? t(failureCauseMessageKey(status, category))
-			: cause;
+	const text = (
+		<PublicationFailureCauseText
+			status={status}
+			category={category}
+			reason={reason}
+			cause={cause}
+		/>
+	);
 
 	if (status === 'paused') {
 		return (
@@ -173,9 +180,7 @@ export const ScheduledPublicationCause = ({
 				title={t('posts:publication-paused-next-action')}
 				data-testid="tenant-posts-publication-cause"
 			>
-				<span>
-					{t('posts:publication-paused-cause', { cause: shownCause })}
-				</span>{' '}
+				<span>{text}</span>{' '}
 				<Link
 					to="/tenant/settings/integrations"
 					className="publy-record-link"
@@ -192,7 +197,7 @@ export const ScheduledPublicationCause = ({
 			className="text-xs text-muted-foreground"
 			data-testid="tenant-posts-publication-cause"
 		>
-			{t('posts:publication-failed-cause', { cause: shownCause })}
+			{text}
 		</p>
 	);
 };

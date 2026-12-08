@@ -356,7 +356,9 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 			new MarkPublicationPausedArgs(
 				seeded.GetRequiredId(),
 				seeded.TenantId,
-				"the social account needs reconnecting"
+				"the provider refused the credentials",
+				PublicationFailureCategory.Reconnect,
+				PublicationFailureReason.AccountNeedsReconnect
 			),
 			CancellationToken.None
 		);
@@ -368,7 +370,8 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 		reloaded.ScheduledAtUtc.Should().BeCloseTo(
 			seeded.ScheduledAtUtc, TimeSpan.FromSeconds(5)
 		); // instant preserved so a later resume can restore it
-		reloaded.LastError.Should().BeNull("a provider that gave no cause stores none (#2653)");
+		reloaded.LastError.Should().Be("the provider refused the credentials");
+		reloaded.FailureReason.Should().Be(PublicationFailureReason.AccountNeedsReconnect);
 	}
 
 	[Fact]

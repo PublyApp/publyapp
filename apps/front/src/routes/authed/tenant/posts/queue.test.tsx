@@ -85,6 +85,8 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-open-post': 'Open post',
 	'posts:publication-category-message-reconnect': 'Account needs reconnecting.',
 	'posts:publication-category-message-unknown': 'Outcome unclassified.',
+	'posts:publication-reason-post-deleted': 'The post was deleted.',
+	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
 	'posts:publication-paused-next-action':
@@ -460,6 +462,34 @@ describe('TenantPostsQueuePage', () => {
 			expect.stringContaining('Paused: Account needs reconnecting.'),
 			'Failed: Outcome unclassified.',
 		]);
+	});
+
+	test('a reason code shows its translated sentence in the queue', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-r',
+					postId: 'post-r',
+					postBodyPreview: 'Failed with a reason',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: null,
+					failureCategory: 'fix_content',
+					failureReason: 'post_deleted',
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Failed with a reason');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Failed: The post was deleted.');
 	});
 
 	test('shows the transparent pause cause with a reconnect next action under the status', async () => {

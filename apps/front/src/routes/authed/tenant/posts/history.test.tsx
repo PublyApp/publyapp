@@ -133,6 +133,9 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-category-message-fix-content': 'Provider refused content.',
 	'posts:publication-category-message-retry-later': 'Provider kept failing.',
 	'posts:publication-category-message-unknown': 'Outcome unclassified.',
+	'posts:publication-reason-already-maybe-published':
+		'It may already be on the provider.',
+	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-action-reconnect': 'Reconnect account',
 	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-attempts': 'attempts',
@@ -168,6 +171,7 @@ const translate = (
 	key: string,
 	options?: {
 		cause?: string;
+		message?: string;
 		count?: number;
 		published?: number;
 		total?: number;
@@ -182,7 +186,9 @@ const translate = (
 	if (options?.count !== undefined) {
 		return `${options.count} ${value}`;
 	}
-	return options?.cause ? value.replace('{{cause}}', options.cause) : value;
+	return value
+		.replace('{{message}}', options?.message ?? '{{message}}')
+		.replace('{{cause}}', options?.cause ?? '{{cause}}');
 };
 
 vi.mock('react-i18next', () => ({
@@ -207,6 +213,7 @@ const row = (overrides: Record<string, unknown>): TenantPublicationRow => ({
 	externalUrl: 'https://bsky.app/role/team.publyapp.dev/post/1',
 	lastError: null,
 	failureCategory: null,
+	failureReason: null,
 	attempts: 0,
 	accountUsable: true,
 	superseded: false,
@@ -467,6 +474,23 @@ describe('TenantPostsHistoryPage', () => {
 			'Failed: Provider refused content.',
 			'Failed: Outcome unclassified.',
 		]);
+	});
+
+	test('a reason code shows its translated sentence, with the provider text after it', () => {
+		mocks.rows = [
+			row({
+				status: 'paused',
+				externalUrl: null,
+				failureCategory: 'needs_review',
+				failureReason: 'already_maybe_published',
+				lastError: 'timeout',
+			}),
+		];
+		render(<TenantPostsHistoryPage />);
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Paused: It may already be on the provider. (timeout)');
 	});
 
 	test('legacy rows without a category read as unknown (failed) or reconnect (paused)', () => {

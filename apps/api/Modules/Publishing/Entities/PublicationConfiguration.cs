@@ -15,6 +15,11 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 			"failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5)"
 		));
 
+		builder.ToTable(table => table.HasCheckConstraint(
+			"CK_Publication_FailureReason",
+			"failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6)"
+		));
+
 		// One ACTIVE delivery per (post, account). Partial so a cancelled-and-recreated
 		// pair is free again (soft-deleted rows leave the constraint), and so a
 		// TERMINAL FAILED row frees the pair for a fresh attempt (round-2 MEDIUM fix:

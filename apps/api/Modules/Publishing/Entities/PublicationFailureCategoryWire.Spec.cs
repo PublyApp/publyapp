@@ -38,4 +38,42 @@ public sealed class PublicationFailureCategoryWireSpec {
 		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, PublicationFailureCategory.NeedsReview)
 			.Should().Be("needs_review");
 	}
+
+	[Theory]
+	[InlineData("the post behind this publication no longer exists", PublicationFailureReason.PostDeleted, null)]
+	[InlineData("its social account was disconnected", PublicationFailureReason.AccountDisconnected, null)]
+	[InlineData(
+		"it was not published at its scheduled time because the account needed reconnection; retry to publish it now, or choose a new time",
+		PublicationFailureReason.MissedWhilePaused,
+		null
+	)]
+	[InlineData(
+		"it may already be on the provider, so it was not sent again: timeout. Check the role, then mark it published or retry",
+		PublicationFailureReason.AlreadyMaybePublished,
+		"timeout"
+	)]
+	[InlineData("publishing did not succeed after 3 attempts: 503 from host", PublicationFailureReason.AttemptsExhausted, "503 from host")]
+	[InlineData("the social account needs reconnecting: token expired", PublicationFailureReason.AccountNeedsReconnect, "token expired")]
+	public void ItShouldReadALegacyEnglishSentenceAsItsReasonCode(
+		string stored, PublicationFailureReason reason, string? cause
+	) {
+		var resolved = PublicationFailureCategoryWire.Resolve(stored, null);
+
+		resolved.Reason.Should().Be(reason);
+		resolved.Cause.Should().Be(cause);
+	}
+
+	[Fact]
+	public void ItShouldPreferTheStoredReasonAndKeepTheProviderCause() {
+		var resolved = PublicationFailureCategoryWire.Resolve("timeout", PublicationFailureReason.AttemptsExhausted);
+
+		resolved.Should().Be(new PublicationFailureCause(PublicationFailureReason.AttemptsExhausted, "timeout"));
+		PublicationFailureCategoryWire.FormatReason(resolved.Reason).Should().Be("attempts_exhausted");
+	}
+
+	[Fact]
+	public void ItShouldCarryNeitherReasonNorCauseOutsideFailureStatuses() {
+		PublicationFailureCategoryWire.ResolveForStatus(PublicationStatus.Scheduled, "stale", PublicationFailureReason.PostDeleted)
+			.Should().Be(new PublicationFailureCause(null, null));
+	}
 }

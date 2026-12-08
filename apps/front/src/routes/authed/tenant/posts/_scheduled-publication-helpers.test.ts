@@ -31,6 +31,7 @@ const ROW = (
 	timeZone: overrides.timeZone ?? 'Europe/Paris',
 	lastError: overrides.lastError ?? null,
 	failureCategory: overrides.failureCategory ?? null,
+	failureReason: overrides.failureReason ?? null,
 });
 
 describe('nextPollingDelayMs', () => {

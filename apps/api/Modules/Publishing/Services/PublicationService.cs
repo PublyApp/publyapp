@@ -138,6 +138,8 @@ public sealed class ScheduledPublicationItem {
 	public string? LastError { get; init; }
 	/// <summary>Failure category wire value on Failed/Paused rows, else null (#2653).</summary>
 	public string? FailureCategory { get; init; }
+	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
+	public string? FailureReason { get; init; }
 }
 
 /// <summary>Arguments for the queue/calendar list (D3 Task 4).</summary>
@@ -973,6 +975,9 @@ public sealed class PublicationService : IPublicationService {
 			var body = RenditionResolver.EffectiveRootText(sourceBody, textsJson);
 			var summary = summaries.GetValueOrDefault(postId, PostStatusSummaryQuery.Empty);
 
+			var failure = PublicationFailureCategoryWire.ResolveForStatus(
+				publication.Status, publication.LastError, publication.FailureReason
+			);
 			items.Add(new ScheduledPublicationItem {
 				PublicationId = publication.GetRequiredId(),
 				PostId = postId,
@@ -997,10 +1002,8 @@ public sealed class PublicationService : IPublicationService {
 				// through LastErrorSanitiser.Sanitize (transparent-failure rule). Keep
 				// stale data off the wire even if an old row predates the transition
 				// service's clear-on-resume invariant.
-				LastError = publication.Status is PublicationStatus.Failed
-					or PublicationStatus.Paused
-					? PublicationFailureCategoryWire.CauseOrNull(publication.LastError)
-					: null,
+				LastError = failure.Cause,
+				FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
 				FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
 					publication.Status, publication.FailureCategory
 				),

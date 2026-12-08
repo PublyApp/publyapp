@@ -65,6 +65,8 @@ export type ScheduledPublicationRow = {
 	lastError: string | null;
 	/** Failure category wire value on Failed/Paused rows, else null (#2653). */
 	failureCategory: string | null;
+	/** Stable code of the sentence the failure carries, else null (#2653). */
+	failureReason: string | null;
 };
 
 const normalizeString = (
@@ -186,6 +188,7 @@ const toScheduledPublicationRow = (
 		timeZone: normalizeNullableString(item.timeZone),
 		lastError: normalizeNullableString(item.lastError),
 		failureCategory: normalizeNullableString(item.failureCategory),
+		failureReason: normalizeNullableString(item.failureReason),
 	};
 };
 

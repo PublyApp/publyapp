@@ -1,3 +1,5 @@
+import { isVisuallyBlank } from '~/lib/is-visually-blank';
+
 /**
  * Failure taxonomy for Failed / Paused publications (#647): every such row
  * carries exactly one category and therefore exactly one primary action.
@@ -90,6 +92,60 @@ export const failureCauseMessageKey = (
 	status: string,
 	category: string | null,
 ): string => baseFailurePresentation(status, category).messageKey;
+
+/** The sentence each stable reason code stands for (the API sends the code,
+ * never the sentence). */
+const FAILURE_REASON_MESSAGE_KEYS = new Map([
+	['post_deleted', 'posts:publication-reason-post-deleted'],
+	['account_disconnected', 'posts:publication-reason-account-disconnected'],
+	['missed_while_paused', 'posts:publication-reason-missed-while-paused'],
+	[
+		'already_maybe_published',
+		'posts:publication-reason-already-maybe-published',
+	],
+	['attempts_exhausted', 'posts:publication-reason-attempts-exhausted'],
+	[
+		'account_needs_reconnect',
+		'posts:publication-reason-account-needs-reconnect',
+	],
+]);
+
+export type FailureCauseText = {
+	/** Translation key of the sentence to show, null when the provider text is shown alone. */
+	messageKey: string | null;
+	/** Provider-written cause, null when it gave none. */
+	cause: string | null;
+};
+
+/** What to show for a Failed/Paused row's cause: the sentence of its reason
+ * code, else (no provider text) the category's message, else the provider text.
+ * One rule for history, queue and calendar. */
+export const failureCauseText = ({
+	status,
+	category,
+	reason,
+	cause,
+}: {
+	status: string;
+	category: string | null;
+	reason: string | null;
+	cause: string | null;
+}): FailureCauseText => {
+	const providerCause =
+		cause === null || isVisuallyBlank(cause) ? null : cause.trim();
+	const reasonKey =
+		reason === null ? undefined : FAILURE_REASON_MESSAGE_KEYS.get(reason);
+	if (reasonKey !== undefined) {
+		return { messageKey: reasonKey, cause: providerCause };
+	}
+	if (providerCause === null) {
+		return {
+			messageKey: failureCauseMessageKey(status, category),
+			cause: null,
+		};
+	}
+	return { messageKey: null, cause: providerCause };
+};
 
 /** An account that is not Active cannot publish, so a "Retry now" primary
  * action would only pause the row again: offer the reconnect action instead. */

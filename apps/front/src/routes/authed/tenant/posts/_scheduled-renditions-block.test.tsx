@@ -177,6 +177,7 @@ const rowOf = (
 	timeZone: 'Europe/Paris',
 	lastError: null,
 	failureCategory: null,
+	failureReason: null,
 	...overrides,
 });
 

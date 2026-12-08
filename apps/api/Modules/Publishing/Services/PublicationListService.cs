@@ -29,6 +29,8 @@ public record PublicationListItem {
 	public required DateTime UpdatedAt { get; init; }
 	/// <summary>Failure category wire value on Failed/Paused rows, else null (#647).</summary>
 	public string? FailureCategory { get; init; }
+	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
+	public string? FailureReason { get; init; }
 	/// <summary>Delivery attempts since the last retry (#647).</summary>
 	public int Attempts { get; init; }
 	/// <summary>True while the publication's account is Active and usable (#647).</summary>
@@ -179,16 +181,12 @@ public sealed class PublicationListService : IPublicationListService {
 		);
 	}
 
-	// Failed/Paused rows carry a category; the cause is provider text or null (#2653).
-	private static string? _CauseFor(Publication publication) {
-		return publication.Status is PublicationStatus.Failed or PublicationStatus.Paused
-			? PublicationFailureCategoryWire.CauseOrNull(publication.LastError)
-			: publication.LastError;
-	}
-
 	internal static PublicationListItem ToListItem(PublicationRow row, bool superseded, PostStatusSummary summary) {
 		// The excerpt shows what this destination publishes: post + its rendition.
 		var postBody = RenditionResolver.EffectiveRootText(row.PostBody, row.RenditionTexts);
+		var failure = PublicationFailureCategoryWire.ResolveForStatus(
+			row.Publication.Status, row.Publication.LastError, row.Publication.FailureReason
+		);
 		return new PublicationListItem {
 			Id = row.Publication.GetRequiredId(),
 			PostId = row.Publication.PostId,
@@ -199,7 +197,8 @@ public sealed class PublicationListService : IPublicationListService {
 			SocialAccountId = row.Publication.SocialAccountId,
 			AccountLabel = row.AccountHandle,
 			ExternalUrl = row.Publication.ExternalUrl,
-			LastError = PublicationListService._CauseFor(row.Publication),
+			LastError = failure.Cause,
+			FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
 			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(row.Publication.Status, row.Publication.FailureCategory),
 			Attempts = row.Publication.Attempts,
 			AccountUsable = row.AccountUsable,

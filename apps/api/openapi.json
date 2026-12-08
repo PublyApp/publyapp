@@ -21209,6 +21209,13 @@
             ],
             "description": "Failure category wire value on Failed/Paused rows, else null (#647)."
           },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code for the sentence the failure carries (#2653), else null."
+          },
           "attempts": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
@@ -21934,6 +21941,13 @@
               "string"
             ],
             "description": "Failure category wire value on Failed/Paused rows, else null (#2653)."
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code for the sentence the failure carries (#2653), else null."
           }
         },
         "description": "One wire row of the scheduled-publications list (D3 Task 4): the publication\nplus its account/post context and the DST-aware zone-local ISO string."
