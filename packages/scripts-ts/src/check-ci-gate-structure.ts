@@ -17,7 +17,7 @@ import {
 } from './check-ci-gate-aggregation.ts';
 import type { JobContract } from './check-ci-gate-aggregation.ts';
 import { isDirectRun } from './is-direct-run.ts';
-import { isRecord } from './json-value.ts';
+import { isRecord, jsonText } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 import { toPosixPath } from './path-utils.ts';
 
@@ -1446,12 +1446,12 @@ const expandedCentralNames = (jobs: CentralJobs): string[] => {
 		if (Array.isArray(shards)) {
 			for (const shard of shards) {
 				labels.push(
-					String(job.name).replace('${{ matrix.shard }}', String(shard)),
+					jsonText(job.name).replace('${{ matrix.shard }}', String(shard)),
 				);
 			}
 			continue;
 		}
-		const name = String(job.name);
+		const name = jsonText(job.name);
 		labels.push(name.includes('ci-final-gate') ? 'ci-final-gate' : name);
 	}
 	return labels;
@@ -1468,7 +1468,7 @@ const readLaneSpecs = (
 	job: CentralJob,
 ): Record<string, string[]> | undefined => {
 	const collector = (Array.isArray(job?.steps) ? job.steps : []).find((step) =>
-		String(step.name).includes('Collect ci-lane-result'),
+		jsonText(step.name).includes('Collect ci-lane-result'),
 	);
 	const raw = collector?.env?.CI_LANE_SPECS;
 	if (typeof raw !== 'string') {
@@ -1719,11 +1719,13 @@ const checkGateWiring = (
 		);
 	}
 	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Aggregate upstream artifacts'),
+		jsonText(step.name).includes('Aggregate upstream artifacts'),
 	);
 	let parentResults: JsonValue | undefined;
 	try {
-		parentResults = JSON.parse(String(gateAggregate?.env?.CI_CENTRAL_RESULTS));
+		parentResults = JSON.parse(
+			jsonText(gateAggregate?.env?.CI_CENTRAL_RESULTS),
+		);
 	} catch {
 		parentResults = undefined;
 	}
@@ -1960,8 +1962,8 @@ const checkClassifierStepTransition = ({
 	step: CentralStep;
 	findings: string[];
 }): void => {
-	const actualStepId = String(step.id ?? '');
-	const condition = String(step.if ?? '');
+	const actualStepId = jsonText(step.id ?? '');
+	const condition = jsonText(step.if ?? '');
 	const isSentinel = expectedStepId.endsWith('.not-applicable');
 	const isFailureOnly =
 		expectedStepId.endsWith('.report_upload') ||
@@ -2089,12 +2091,12 @@ const checkCollectorClassifierOutputs = (
 		EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS,
 	)) {
 		const collector = (jobs[jobId]?.steps ?? []).find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
+			jsonText(step.name).includes('Collect ci-lane-result'),
 		);
 		let actual: JsonValue | undefined;
 		try {
 			const parsed: JsonValue = JSON.parse(
-				String(collector?.env?.CI_CLASSIFIER_OUTPUTS),
+				jsonText(collector?.env?.CI_CLASSIFIER_OUTPUTS),
 			);
 			actual = isRecord(parsed) ? parsed : undefined;
 		} catch {
@@ -2142,10 +2144,10 @@ const checkCentralStepEvidence = (
 	for (const step of steps) {
 		if (
 			step['continue-on-error'] === true &&
-			!String(step.if).startsWith('always()')
+			!jsonText(step.if).startsWith('always()')
 		) {
 			findings.push(
-				`${jobName}: tolerated step ${String(step.name)} must retain an always() condition`,
+				`${jobName}: tolerated step ${jsonText(step.name)} must retain an always() condition`,
 			);
 		}
 	}
@@ -2153,7 +2155,7 @@ const checkCentralStepEvidence = (
 		!steps.some(
 			(step) =>
 				step.if === 'always()' &&
-				String(step.name).includes('Collect ci-lane-result'),
+				jsonText(step.name).includes('Collect ci-lane-result'),
 		)
 	) {
 		findings.push(`${jobName}: missing if: always() ci-lane-result collector`);
@@ -2172,7 +2174,7 @@ const checkCentralStepEvidence = (
 		jobContracts?.some((lane) => lane.expectedSteps.includes(lane.sentinel)) ??
 		false;
 	const carriesSentinel = steps.some((step) =>
-		String(step.name).includes('CI lane not applicable'),
+		jsonText(step.name).includes('CI lane not applicable'),
 	);
 	if (expectsSentinel && !carriesSentinel) {
 		findings.push(`${jobName}: missing CI lane not applicable sentinel`);
@@ -2184,7 +2186,7 @@ const checkCentralStepEvidence = (
 	}
 	if (
 		!steps.some((step) =>
-			String(step.uses).includes('actions/upload-artifact@'),
+			jsonText(step.uses).includes('actions/upload-artifact@'),
 		)
 	) {
 		findings.push(`${jobName}: missing result artifact upload`);
@@ -2192,11 +2194,74 @@ const checkCentralStepEvidence = (
 	if (
 		!steps.some(
 			(step) =>
-				String(step.name).includes('Collect ci-lane-result') &&
+				jsonText(step.name).includes('Collect ci-lane-result') &&
 				step.env?.CI_STEP_RESULTS,
 		)
 	) {
 		findings.push(`${jobName}: collector must record actual CI step outcomes`);
+	}
+};
+
+const checkCentralJobLaneContract = (
+	jobId: string,
+	key: string,
+	job: CentralJobs[string],
+	steps: CentralStep[],
+	findings: string[],
+): void => {
+	const actual = readLaneSpecs(job);
+	const contractsForJob: JobContract[] =
+		EXPECTED_JOB_LANES[key as keyof typeof EXPECTED_JOB_LANES];
+	const expected = Object.fromEntries(
+		contractsForJob.map((lane) => [lane.lane, lane.expectedSteps]),
+	);
+	if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+		findings.push(
+			`${jobId}: CI_LANE_SPECS do not match the exact artifact contract`,
+		);
+	}
+	const collector = steps.find((step) =>
+		jsonText(step.name).includes('Collect ci-lane-result'),
+	);
+	let stepResults: Record<string, unknown> | undefined;
+	try {
+		const parsed: JsonValue = JSON.parse(
+			jsonText(collector?.env?.CI_STEP_RESULTS),
+		);
+		stepResults = isRecord(parsed)
+			? (parsed as Record<string, unknown>)
+			: undefined;
+	} catch {
+		// The missing/invalid shape is reported below as a dataflow failure.
+	}
+	const expectedStepIds = Object.values(actual ?? {}).flat();
+	const observedStepIds = Object.keys(stepResults ?? {});
+	if (
+		stepResults === undefined ||
+		JSON.stringify([...new Set(observedStepIds)].sort()) !==
+			JSON.stringify([...new Set(expectedStepIds)].sort()) ||
+		new Set(observedStepIds).size !== observedStepIds.length
+	) {
+		findings.push(
+			`${jobId}: CI_STEP_RESULTS must equal the ordered lane step set`,
+		);
+	}
+	for (const expectedStepId of expectedStepIds) {
+		const actualStepId = findWorkflowStepId(expectedStepId, steps);
+		if (actualStepId === undefined) {
+			findings.push(
+				`${jobId}: workflow step for ${expectedStepId} is not bound to the collector`,
+			);
+			continue;
+		}
+		const observed = stepResults?.[expectedStepId];
+		const observedOutcome = isRecord(observed) ? observed.outcome : undefined;
+		const expectedOutcome = `\${{ steps.${actualStepId}.outcome }}`;
+		if (observedOutcome !== expectedOutcome) {
+			findings.push(
+				`${jobId}: CI_STEP_RESULTS.${expectedStepId}.outcome must be exactly ${JSON.stringify(expectedOutcome)}`,
+			);
+		}
 	}
 };
 
@@ -2208,7 +2273,7 @@ const checkCentralLaneEvidence = (
 	for (const job of upstreamJobs) {
 		const steps = Array.isArray(job.steps) ? job.steps : [];
 		const jobId = CENTRAL_JOB_IDS.find((id) => jobs[id] === job);
-		checkCentralStepEvidence(String(job.name), jobId, steps, findings);
+		checkCentralStepEvidence(jsonText(job.name), jobId, steps, findings);
 		if (jobId === undefined) {
 			continue;
 		}
@@ -2220,67 +2285,14 @@ const checkCentralLaneEvidence = (
 		) {
 			continue;
 		}
-		const actual = readLaneSpecs(job);
-		const contractsForJob: JobContract[] =
-			EXPECTED_JOB_LANES[key as keyof typeof EXPECTED_JOB_LANES];
-		const expected = Object.fromEntries(
-			contractsForJob.map((lane) => [lane.lane, lane.expectedSteps]),
-		);
-		if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-			findings.push(
-				`${jobId}: CI_LANE_SPECS do not match the exact artifact contract`,
-			);
-		}
-		const collector = steps.find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
-		);
-		let stepResults: Record<string, unknown> | undefined;
-		try {
-			const parsed: JsonValue = JSON.parse(
-				String(collector?.env?.CI_STEP_RESULTS),
-			);
-			stepResults = isRecord(parsed)
-				? (parsed as Record<string, unknown>)
-				: undefined;
-		} catch {
-			// The missing/invalid shape is reported below as a dataflow failure.
-		}
-		const expectedStepIds = Object.values(actual ?? {}).flat();
-		const observedStepIds = Object.keys(stepResults ?? {});
-		if (
-			stepResults === undefined ||
-			JSON.stringify([...new Set(observedStepIds)].sort()) !==
-				JSON.stringify([...new Set(expectedStepIds)].sort()) ||
-			new Set(observedStepIds).size !== observedStepIds.length
-		) {
-			findings.push(
-				`${jobId}: CI_STEP_RESULTS must equal the ordered lane step set`,
-			);
-		}
-		for (const expectedStepId of expectedStepIds) {
-			const actualStepId = findWorkflowStepId(expectedStepId, steps);
-			if (actualStepId === undefined) {
-				findings.push(
-					`${jobId}: workflow step for ${expectedStepId} is not bound to the collector`,
-				);
-				continue;
-			}
-			const observed = stepResults?.[expectedStepId];
-			const observedOutcome = isRecord(observed) ? observed.outcome : undefined;
-			const expectedOutcome = `\${{ steps.${actualStepId}.outcome }}`;
-			if (observedOutcome !== expectedOutcome) {
-				findings.push(
-					`${jobId}: CI_STEP_RESULTS.${expectedStepId}.outcome must be exactly ${JSON.stringify(expectedOutcome)}`,
-				);
-			}
-		}
+		checkCentralJobLaneContract(jobId, key, job, steps, findings);
 	}
 	if (
 		upstreamJobs.some((job) =>
 			(Array.isArray(job.steps) ? job.steps : []).some(
 				(step) =>
 					step['continue-on-error'] === true &&
-					String(step.name).includes('Collect'),
+					jsonText(step.name).includes('Collect'),
 			),
 		)
 	) {
@@ -2290,42 +2302,16 @@ const checkCentralLaneEvidence = (
 	}
 };
 
-const checkCentralVerificationSpecifics = (
-	document: CentralDocument,
+// The serial `verification` job was split into the parallel jobs below.
+// Every check formerly pinned against that one job is still pinned, now
+// against the whole split set so no part can quietly lose its guarantees.
+const checkCentralCheckoutDepth = (
 	jobs: CentralJobs,
 	findings: string[],
-	rootDir: string,
 ): void => {
-	if (JSON.stringify(jobs.gate ?? {}).includes('continue-on-error')) {
-		findings.push('gate: final reducer may not use continue-on-error');
-	}
-	if (!JSON.stringify(document).includes('run-non-vitest-report-all.ts')) {
-		findings.push(
-			'ci.yml: verification must invoke the durable report-all runner',
-		);
-	}
-	if (JSON.stringify(document).includes('CI_EXPECTED_STEPS')) {
-		findings.push(
-			'ci.yml: legacy CI_EXPECTED_STEPS artifact contract is not allowed',
-		);
-	}
-	// The serial `verification` job was split into the parallel jobs below.
-	// Every check formerly pinned against that one job is still pinned, now
-	// against the whole split set so no part can quietly lose its guarantees.
 	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
 		(jobId) => [jobId, jobs[jobId]] as const,
 	);
-	const verificationSteps = verificationJobs.flatMap(([, job]) =>
-		Array.isArray(job?.steps) ? job.steps : [],
-	);
-	const frontReportStep = (jobs[FRONT_REPORT_JOB_ID]?.steps ?? []).find(
-		(step) => String(step.run).includes('run-non-vitest-report-all.ts'),
-	);
-	if (frontReportStep?.['working-directory'] !== 'apps/front') {
-		findings.push(
-			`${FRONT_REPORT_JOB_ID}: report-all runner must execute with apps/front as its working directory`,
-		);
-	}
 	for (const [jobId, job] of verificationJobs) {
 		const checkout = (Array.isArray(job?.steps) ? job.steps : []).find(
 			(step) => step.id === 'checkout',
@@ -2336,6 +2322,15 @@ const checkCentralVerificationSpecifics = (
 			);
 		}
 	}
+};
+
+const checkCentralIndependentSteps = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
+		(jobId) => [jobId, jobs[jobId]] as const,
+	);
 	for (const [jobId, job] of verificationJobs) {
 		for (const step of Array.isArray(job?.steps) ? job.steps : []) {
 			if (step['continue-on-error'] !== true) {
@@ -2343,14 +2338,26 @@ const checkCentralVerificationSpecifics = (
 			}
 			if (
 				step.if !== 'always()' &&
-				!String(step.if).startsWith('always() &&')
+				!jsonText(step.if).startsWith('always() &&')
 			) {
 				findings.push(
-					`${jobId}: independent step ${String(step.name)} must have an always() condition`,
+					`${jobId}: independent step ${jsonText(step.name)} must have an always() condition`,
 				);
 			}
 		}
 	}
+};
+
+const checkCentralTrackedFileGuards = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
+		(jobId) => [jobId, jobs[jobId]] as const,
+	);
+	const verificationSteps = verificationJobs.flatMap(([, job]) =>
+		Array.isArray(job?.steps) ? job.steps : [],
+	);
 	for (const name of [
 		'Check no ignored tracked files',
 		'Check no dockerignore shadow files',
@@ -2366,7 +2373,44 @@ const checkCentralVerificationSpecifics = (
 			);
 		}
 	}
+};
 
+const checkCentralVerificationSteps = (
+	document: CentralDocument,
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	if (JSON.stringify(jobs.gate ?? {}).includes('continue-on-error')) {
+		findings.push('gate: final reducer may not use continue-on-error');
+	}
+	if (!JSON.stringify(document).includes('run-non-vitest-report-all.ts')) {
+		findings.push(
+			'ci.yml: verification must invoke the durable report-all runner',
+		);
+	}
+	if (JSON.stringify(document).includes('CI_EXPECTED_STEPS')) {
+		findings.push(
+			'ci.yml: legacy CI_EXPECTED_STEPS artifact contract is not allowed',
+		);
+	}
+	const frontReportStep = (jobs[FRONT_REPORT_JOB_ID]?.steps ?? []).find(
+		(step) => jsonText(step.run).includes('run-non-vitest-report-all.ts'),
+	);
+	if (frontReportStep?.['working-directory'] !== 'apps/front') {
+		findings.push(
+			`${FRONT_REPORT_JOB_ID}: report-all runner must execute with apps/front as its working directory`,
+		);
+	}
+	checkCentralCheckoutDepth(jobs, findings);
+	checkCentralIndependentSteps(jobs, findings);
+	checkCentralTrackedFileGuards(jobs, findings);
+};
+
+const checkCentralClassifier = (
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
 	const classifierRun = (jobs.classify?.steps ?? []).find(
 		(step) => step.id === 'classifier',
 	);
@@ -2374,7 +2418,7 @@ const checkCentralVerificationSpecifics = (
 	// now; pin BOTH the one-line call and the behaviour inside the script.
 	const classifierScript = readCentralScript(rootDir, 'ci-classify.ts');
 	if (
-		!String(classifierRun?.run).includes('ci-classify.ts') ||
+		!jsonText(classifierRun?.run).includes('ci-classify.ts') ||
 		!classifierScript.includes('CI_CLASSIFIER_ABI_VERSION = 2') ||
 		!classifierScript.includes("'--lanes'")
 	) {
@@ -2388,13 +2432,34 @@ const checkCentralVerificationSpecifics = (
 		);
 	}
 
+	const classifyCheckout = (jobs.classify?.steps ?? []).find(
+		(step) => step.id === 'checkout',
+	);
+	if (
+		classifyCheckout?.uses === undefined ||
+		classifyCheckout.with?.path !== undefined
+	) {
+		findings.push(
+			'classify: a full current-revision checkout is required for collector execution',
+		);
+	}
+};
+
+const checkCentralReactDoctor = (
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
+	const verificationSteps = EXPECTED_VERIFICATION_JOB_KEYS.flatMap((jobId) =>
+		Array.isArray(jobs[jobId]?.steps) ? jobs[jobId].steps : [],
+	);
 	const resolveReactBase = verificationSteps.find(
 		(step) => step.id === 'resolve_react_base',
 	);
 	const reactDoctor = verificationSteps.find(
 		(step) => step.id === 'react_doctor',
 	);
-	const resolveReactRun = `${String(resolveReactBase?.run)}\n${readCentralScript(
+	const resolveReactRun = `${jsonText(resolveReactBase?.run)}\n${readCentralScript(
 		rootDir,
 		'ci-react-doctor-base.ts',
 	)}`;
@@ -2415,23 +2480,38 @@ const checkCentralVerificationSpecifics = (
 	if (
 		reactDoctor?.env?.CI_REACT_DOCTOR_BASE !==
 			'${{ steps.resolve_react_base.outputs.base }}' ||
-		!String(reactDoctor?.run).includes('--base "$CI_REACT_DOCTOR_BASE"')
+		!jsonText(reactDoctor?.run).includes('--base "$CI_REACT_DOCTOR_BASE"')
 	) {
 		findings.push(
 			'verification: React Doctor must use the one validated resolved base value',
 		);
 	}
+};
 
-	const classifyCheckout = (jobs.classify?.steps ?? []).find(
-		(step) => step.id === 'checkout',
-	);
-	if (
-		classifyCheckout?.uses === undefined ||
-		classifyCheckout.with?.path !== undefined
-	) {
-		findings.push(
-			'classify: a full current-revision checkout is required for collector execution',
-		);
+const checkCentralVerificationSpecifics = (
+	document: CentralDocument,
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
+	checkCentralVerificationSteps(document, jobs, findings);
+	checkCentralClassifier(jobs, findings, rootDir);
+	checkCentralReactDoctor(jobs, findings, rootDir);
+};
+
+const checkSentinelCondition = (
+	job: CentralJobs[string],
+	findings: string[],
+): void => {
+	for (const step of Array.isArray(job.steps) ? job.steps : []) {
+		if (!jsonText(step.name).includes('CI lane not applicable')) {
+			continue;
+		}
+		if (!jsonText(step.if).includes("needs.classify.result == 'success'")) {
+			findings.push(
+				`${jsonText(job.name)}: classifier failure must never run a not-applicable sentinel`,
+			);
+		}
 	}
 };
 
@@ -2442,7 +2522,7 @@ const checkCentralProvenance = (
 	const upstreamJobs = Object.values(jobs).filter((job) => job !== jobs.gate);
 	for (const job of upstreamJobs) {
 		const collector = (Array.isArray(job.steps) ? job.steps : []).find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
+			jsonText(step.name).includes('Collect ci-lane-result'),
 		);
 		if (
 			collector?.env?.CI_WORKFLOW_PATH !== '.github/workflows/ci.yml' ||
@@ -2450,20 +2530,10 @@ const checkCentralProvenance = (
 			collector?.env?.CI_WORKFLOW_EVENT !== '${{ github.event_name }}'
 		) {
 			findings.push(
-				`${String(job.name)}: collector workflow provenance must use github.workflow_ref`,
+				`${jsonText(job.name)}: collector workflow provenance must use github.workflow_ref`,
 			);
 		}
-		for (const step of Array.isArray(job.steps) ? job.steps : []) {
-			if (!String(step.name).includes('CI lane not applicable')) {
-				continue;
-			}
-			const condition = String(step.if);
-			if (!condition.includes("needs.classify.result == 'success'")) {
-				findings.push(
-					`${String(job.name)}: classifier failure must never run a not-applicable sentinel`,
-				);
-			}
-		}
+		checkSentinelCondition(job, findings);
 	}
 };
 
@@ -2473,7 +2543,7 @@ const collectUploadSteps = (
 	const uploads: Array<{ jobId: string; step: CentralStep }> = [];
 	for (const [jobId, job] of Object.entries(jobs)) {
 		for (const step of job.steps ?? []) {
-			if (String(step.uses).startsWith('actions/upload-artifact@')) {
+			if (jsonText(step.uses).startsWith('actions/upload-artifact@')) {
 				uploads.push({ jobId, step });
 			}
 		}
@@ -2652,12 +2722,12 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 	const actualUploads = collectUploadSteps(jobs);
 	const actualCounts = new Map<string, number>();
 	for (const { jobId, step } of actualUploads) {
-		const key = `${jobId}::${String(step.name)}`;
+		const key = `${jobId}::${jsonText(step.name)}`;
 		actualCounts.set(key, (actualCounts.get(key) ?? 0) + 1);
 		const contract = expectedByKey.get(key);
 		if (contract === undefined) {
 			findings.push(
-				`${jobId}::${String(step.name)}: unexpected upload-artifact producer; every upload must match the closed producer allowlist exactly`,
+				`${jobId}::${jsonText(step.name)}: unexpected upload-artifact producer; every upload must match the closed producer allowlist exactly`,
 			);
 			continue;
 		}
@@ -2689,10 +2759,10 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		}
 	}
 	const gateDownload = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Download exact upstream result artifacts'),
+		jsonText(step.name).includes('Download exact upstream result artifacts'),
 	);
 	if (
-		!String(gateDownload?.uses).startsWith('actions/download-artifact@') ||
+		!jsonText(gateDownload?.uses).startsWith('actions/download-artifact@') ||
 		gateDownload?.with?.['merge-multiple'] !== undefined ||
 		gateDownload?.with?.path !== 'ci-results' ||
 		typeof gateDownload?.with?.pattern !== 'string'
@@ -2717,7 +2787,7 @@ const checkCentralDiagnosticUploads = (
 		const step = (jobs[jobId]?.steps ?? []).find(
 			(candidate) => candidate.name === stepName,
 		);
-		const condition = String(step?.if ?? '');
+		const condition = jsonText(step?.if ?? '');
 		const expectedCondition = `always() && (steps.${stepId}.outcome == 'failure' || steps.${stepId}.outcome == 'cancelled')`;
 		if (condition !== expectedCondition) {
 			findings.push(
@@ -2767,7 +2837,7 @@ const checkCentralLivePrAndE2e = (
 	);
 	// #2306: the relationship policy moved into require-linked-issue.ts, so
 	// the evidence is the step's one-line call PLUS that script's body.
-	const linkedIssueEvidence = `${String(linkedIssue?.run)}\n${readCentralScript(
+	const linkedIssueEvidence = `${jsonText(linkedIssue?.run)}\n${readCentralScript(
 		rootDir,
 		'require-linked-issue.ts',
 	)}`;
@@ -2780,18 +2850,18 @@ const checkCentralLivePrAndE2e = (
 		);
 	}
 	if (
-		!String(readLive?.run).includes('ci-pr-snapshot.ts') ||
+		!jsonText(readLive?.run).includes('ci-pr-snapshot.ts') ||
 		readLive?.env?.CI_PR_PHASE !== 'read' ||
 		readLive?.env?.CI_LIVE_PR_RECORD_PATH !== 'ci-live-pr-record.json' ||
 		readLive?.env?.GITHUB_SHA !== '${{ github.sha }}' ||
 		readLive?.env?.GITHUB_EVENT_NAME !== '${{ github.event_name }}' ||
-		!String(linkedIssue?.run).includes('require-linked-issue.ts') ||
+		!jsonText(linkedIssue?.run).includes('require-linked-issue.ts') ||
 		!linkedIssueEvidence.includes('CI_LIVE_PR_RECORD_PATH') ||
 		!linkedIssueEvidence.includes('pr_number') ||
 		!linkedIssueEvidence.includes('author_login') ||
 		!linkedIssueEvidence.includes('pr.body') ||
-		String(linkedIssue?.run).includes('github.event.pull_request.body') ||
-		!String(writeLive?.run).includes('ci-pr-snapshot.ts') ||
+		jsonText(linkedIssue?.run).includes('github.event.pull_request.body') ||
+		!jsonText(writeLive?.run).includes('ci-pr-snapshot.ts') ||
 		writeLive?.env?.CI_PR_PHASE !== 'snapshot' ||
 		writeLive?.env?.CI_LIVE_PR_RECORD_PATH !== 'ci-live-pr-record.json' ||
 		writeLive?.env?.GITHUB_SHA !== '${{ github.sha }}' ||

@@ -137,7 +137,7 @@ test('the docs lane takes the prune walk only when its own inputs change', () =>
 	] as const) {
 		const plan = buildPlan({ changed: [...changed], deleted: [...deleted] });
 		const doc = plan.checks.find((entry) => entry.id === 'doc-links');
-		assert.ok(doc, `${changed.join()} ${deleted.join()}: ${ids(plan)}`);
+		assert.ok(doc, `${changed.join()} ${deleted.join()}: ${ids(plan).join()}`);
 		assert.deepEqual(doc.command, ['just', 'ci-doc-links']);
 	}
 });
@@ -179,7 +179,7 @@ test('FULL(front) and FULL(api) keep the judgement ratchet CI runs', () => {
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'full');
 		assert.equal(plan.scope, scope);
-		assert.ok(ids(plan).includes('ratchet'), `${scope}: ${ids(plan)}`);
+		assert.ok(ids(plan).includes('ratchet'), `${scope}: ${ids(plan).join()}`);
 	}
 });
 
@@ -231,9 +231,12 @@ test('design guards excluded from front Vitest get the non-vitest lane', () => {
 	]) {
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'subset', changed);
-		assert.ok(!ids(plan).includes('vitest-front'), `${changed}: ${ids(plan)}`);
+		assert.ok(
+			!ids(plan).includes('vitest-front'),
+			`${changed}: ${ids(plan).join()}`,
+		);
 		const lane = plan.checks.find((entry) => entry.id === 'non-vitest');
-		assert.ok(lane, `${changed}: ${ids(plan)}`);
+		assert.ok(lane, `${changed}: ${ids(plan).join()}`);
 		assert.deepEqual(lane.command, [
 			'pnpm',
 			'--filter',
@@ -252,7 +255,10 @@ test('node:test files under scripts/ci widen to the lane that runs them', () => 
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'full', changed);
 		assert.equal(plan.scope, 'front', changed);
-		assert.ok(!ids(plan).includes('vitest-front'), `${changed}: ${ids(plan)}`);
+		assert.ok(
+			!ids(plan).includes('vitest-front'),
+			`${changed}: ${ids(plan).join()}`,
+		);
 	}
 });
 

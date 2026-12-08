@@ -198,6 +198,11 @@ const renderComposer = (props: HarnessProps = {}) =>
 		</QueryClientProvider>,
 	);
 
+const publishedDestinations = () => {
+	const [first] = mocks.publishNow.mock.calls[0] ?? [];
+	return first.destinations;
+};
+
 const block = () => screen.getByTestId('tenant-posts-publish-on-block');
 const panel = () => screen.getByTestId('tenant-posts-destination-panel');
 const blockCounter = () =>
@@ -633,8 +638,7 @@ describe('submitting', () => {
 				{ socialAccountId: TARGET_B },
 			],
 		});
-		for (const destination of mocks.publishNow.mock.calls[0]?.[0]
-			.destinations as object[]) {
+		for (const destination of publishedDestinations() as object[]) {
 			expect(destination).not.toHaveProperty('overrides');
 		}
 	});
@@ -859,8 +863,7 @@ describe('images per destination', () => {
 		await waitFor(() => {
 			expect(mocks.publishNow).toHaveBeenCalledTimes(1);
 		});
-		for (const destination of mocks.publishNow.mock.calls[0]?.[0]
-			.destinations as object[]) {
+		for (const destination of publishedDestinations() as object[]) {
 			expect(destination).not.toHaveProperty('overrides');
 		}
 	});
@@ -884,7 +887,7 @@ describe('images per destination', () => {
 		await waitFor(() => {
 			expect(mocks.publishNow).toHaveBeenCalledTimes(1);
 		});
-		const [acme] = mocks.publishNow.mock.calls[0]?.[0].destinations;
+		const [acme] = publishedDestinations();
 		expect(acme.overrides.media).toEqual({
 			altTexts: [{ assetId: 'img-2', altText: 'A cat' }],
 		});

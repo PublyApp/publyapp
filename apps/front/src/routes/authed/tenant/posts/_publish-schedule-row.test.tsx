@@ -43,6 +43,11 @@ afterEach(() => {
 	lang.current = 'fr';
 });
 
+const scheduledDate = (onSchedule: ReturnType<typeof vi.fn>): Date => {
+	const [first] = onSchedule.mock.calls[0] ?? [];
+	return first as Date;
+};
+
 describe('PublishScheduleRow (#2410)', () => {
 	test('shows the French date placeholder, not the browser mm/dd/yyyy', () => {
 		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
@@ -166,7 +171,7 @@ describe('PublishScheduleRow (#2410)', () => {
 		await user.click(screen.getByTestId('tenant-posts-schedule-submit'));
 
 		expect(onSchedule).toHaveBeenCalledTimes(1);
-		expect((onSchedule.mock.calls[0]?.[0] as Date).toISOString()).toBe(
+		expect(scheduledDate(onSchedule).toISOString()).toBe(
 			'2099-01-02T10:30:00.000Z',
 		);
 	});
@@ -199,7 +204,7 @@ describe('PublishScheduleRow (#2410)', () => {
 		expect((time as HTMLInputElement).value).toBe('10:30 PM');
 		fireEvent.click(screen.getByTestId('tenant-posts-schedule-submit'));
 
-		expect((onSchedule.mock.calls[0]?.[0] as Date).toISOString()).toBe(
+		expect(scheduledDate(onSchedule).toISOString()).toBe(
 			'2099-01-02T22:30:00.000Z',
 		);
 	});
@@ -253,7 +258,7 @@ describe('PublishScheduleRow (#2410)', () => {
 		fireEvent.click(screen.getByTestId('tenant-posts-schedule-submit'));
 
 		expect(onSchedule).toHaveBeenCalledTimes(1);
-		expect((onSchedule.mock.calls[0]?.[0] as Date).toISOString()).toBe(
+		expect(scheduledDate(onSchedule).toISOString()).toBe(
 			'2099-01-02T11:30:00.000Z',
 		);
 	});

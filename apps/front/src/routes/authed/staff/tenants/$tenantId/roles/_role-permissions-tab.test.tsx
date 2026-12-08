@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 	useAssignStaffTenantRolePermissionMutation: vi.fn(),
 	useUnassignStaffTenantRolePermissionMutation: vi.fn(),
 	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
+	shouldLogoutForFailure: vi.fn(() => false),
 	toastSuccess: vi.fn(),
 	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
 	permissionKeysQueryData: { permissionKeys: ['posts.view'] },

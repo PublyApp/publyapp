@@ -402,16 +402,8 @@ const createCompilerHost = (): ts.CompilerHost => {
 	return host;
 };
 
-export const scanUtilityBoundaries = (
-	sourceDir: string = defaultSourceDir,
-): UtilityBoundaryFinding[] => {
-	const root = validateSourceDir(sourceDir);
-	const files = walkSource(root);
-	if (files.length === 0) {
-		throw new Error(`no TypeScript source files found under ${root}`);
-	}
-
-	const program = ts.createProgram(
+const createUtilityProgram = (files: readonly string[]): ts.Program =>
+	ts.createProgram(
 		[...files, globalDeclarationsFile],
 		{
 			allowJs: true,
@@ -425,6 +417,78 @@ export const scanUtilityBoundaries = (
 		},
 		createCompilerHost(),
 	);
+
+/** The origin checks of a property/element access, in precedence order (Strategy as a table). */
+const ACCESS_ORIGIN_CHECKS: readonly {
+	kind: UtilityBoundaryFinding['kind'];
+	matches: (
+		node: ts.PropertyAccessExpression | ts.ElementAccessExpression,
+		globals: GlobalSymbols,
+		checker: ts.TypeChecker,
+	) => boolean;
+}[] = [
+	{ kind: 'date-time', matches: isDateTimeOrigin },
+	{ kind: 'clipboard', matches: isClipboardWriteOrigin },
+];
+
+const scanSourceFile = (
+	file: string,
+	root: string,
+	sourceFile: ts.SourceFile,
+	globals: GlobalSymbols,
+	checker: ts.TypeChecker,
+): UtilityBoundaryFinding[] => {
+	const findings: UtilityBoundaryFinding[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isBindingElement(node)) {
+			const kind = isProtectedBinding(node, globals, checker);
+			if (kind) {
+				findings.push(findingFor(file, root, sourceFile, node, kind));
+			}
+		}
+		if (
+			ts.isPropertyAccessExpression(node) ||
+			ts.isElementAccessExpression(node)
+		) {
+			const origin = ACCESS_ORIGIN_CHECKS.find((check) =>
+				check.matches(node, globals, checker),
+			);
+			if (origin) {
+				findings.push(findingFor(file, root, sourceFile, node, origin.kind));
+			}
+		}
+		node.forEachChild(visit);
+	};
+	sourceFile.forEachChild(visit);
+	return findings;
+};
+
+const assertParsesCleanly = (
+	program: ts.Program,
+	file: string,
+	root: string,
+	sourceFile: ts.SourceFile,
+): void => {
+	if (isTestFile(path.resolve(file), root)) {
+		return;
+	}
+	for (const diagnostic of program.getSyntacticDiagnostics(sourceFile)) {
+		throw new Error(
+			`unparseable production source: ${file} (${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')})`,
+		);
+	}
+};
+
+export const scanUtilityBoundaries = (
+	sourceDir: string = defaultSourceDir,
+): UtilityBoundaryFinding[] => {
+	const root = validateSourceDir(sourceDir);
+	const files = walkSource(root);
+	if (files.length === 0) {
+		throw new Error(`no TypeScript source files found under ${root}`);
+	}
+
+	const program = createUtilityProgram(files);
 	const checker = program.getTypeChecker();
 	const globalSourceFile = program.getSourceFile(globalDeclarationsFile);
 	if (!globalSourceFile) {
@@ -436,38 +500,13 @@ export const scanUtilityBoundaries = (
 		if (!sourceFile) {
 			throw new Error(`unknown source file in TypeScript program: ${file}`);
 		}
-		for (const diagnostic of program.getSyntacticDiagnostics(sourceFile)) {
-			if (!isTestFile(path.resolve(file), root)) {
-				throw new Error(
-					`unparseable production source: ${file} (${diagnostic.messageText})`,
-				);
-			}
-		}
+		assertParsesCleanly(program, file, root, sourceFile);
 		const relativePath = path.relative(root, file).split(path.sep).join('/');
 		if (isTestFile(file, root) || canonicalFiles.has(relativePath)) {
 			continue;
 		}
 		const globals = globalSymbolsFor(checker, globalSourceFile);
-		const visit = (node: ts.Node): void => {
-			if (ts.isBindingElement(node)) {
-				const kind = isProtectedBinding(node, globals, checker);
-				if (kind) {
-					findings.push(findingFor(file, root, sourceFile, node, kind));
-				}
-			}
-			if (
-				ts.isPropertyAccessExpression(node) ||
-				ts.isElementAccessExpression(node)
-			) {
-				if (isDateTimeOrigin(node, globals, checker)) {
-					findings.push(findingFor(file, root, sourceFile, node, 'date-time'));
-				} else if (isClipboardWriteOrigin(node, globals, checker)) {
-					findings.push(findingFor(file, root, sourceFile, node, 'clipboard'));
-				}
-			}
-			node.forEachChild(visit);
-		};
-		sourceFile.forEachChild(visit);
+		findings.push(...scanSourceFile(file, root, sourceFile, globals, checker));
 	}
 
 	return findings.sort(

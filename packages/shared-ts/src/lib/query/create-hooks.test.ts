@@ -52,7 +52,7 @@ test('tenant query resolves tenantId from variables and uses tenant client', asy
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
-				`${client.scope}-${vars.tenantId}-${vars.limit}`,
+				`${client.scope}-${vars.tenantId}-${Number(vars.limit)}`,
 		},
 		createScopeOptions(accessor),
 	);
@@ -95,7 +95,7 @@ test('tenant query resolves blank tenantId via handler fallback', async () => {
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
-				`${client.scope}-${vars.tenantId}-${vars.limit}`,
+				`${client.scope}-${vars.tenantId}-${Number(vars.limit)}`,
 			handlers: {
 				resolveTenant: () => ' tenant-fallback ',
 			},
@@ -118,7 +118,7 @@ test('tenant query key includes tenant and query variables', () => {
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
-				`${client.scope}-${vars.tenantId}-${vars.limit}`,
+				`${client.scope}-${vars.tenantId}-${Number(vars.limit)}`,
 		},
 		createScopeOptions(accessor),
 	);
@@ -137,7 +137,7 @@ test('tenant query key sorts query variable keys consistently', () => {
 		{
 			queryKeyFn: () => ['tenant:tenant'],
 			fetcher: async (client, vars) =>
-				`${client.scope}-${vars.tenantId}-${vars.limit}-${vars.page}`,
+				`${client.scope}-${vars.tenantId}-${Number(vars.limit)}-${Number(vars.page)}`,
 		},
 		createScopeOptions(accessor),
 	);
