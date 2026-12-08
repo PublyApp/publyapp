@@ -83,6 +83,14 @@ const baseFailurePresentation = (
 	return FAILURE_PRESENTATION.unknown;
 };
 
+/** Translation key of the sentence shown when the API sends no provider cause
+ * (the API sends the category, never an English default). An unknown or new
+ * category reads as the generic message of its status. */
+export const failureCauseMessageKey = (
+	status: string,
+	category: string | null,
+): string => baseFailurePresentation(status, category).messageKey;
+
 /** An account that is not Active cannot publish, so a "Retry now" primary
  * action would only pause the row again: offer the reconnect action instead. */
 export const publicationFailurePresentation = (

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	accountProfileUrl,
+	failureCauseMessageKey,
 	publicationFailurePresentation,
 	retryAvailability,
 } from './publication-failure';
@@ -111,4 +112,25 @@ describe('accountProfileUrl', () => {
 			expect(accountProfileUrl(label)).toBeNull();
 		},
 	);
+});
+
+describe('failureCauseMessageKey', () => {
+	test.each([
+		['reconnect', 'posts:publication-category-message-reconnect'],
+		['fix_content', 'posts:publication-category-message-fix-content'],
+		['retry_later', 'posts:publication-category-message-retry-later'],
+		['unknown', 'posts:publication-category-message-unknown'],
+		['needs_review', 'posts:publication-category-message-needs-review'],
+	])('%s has its own translated message', (category, key) => {
+		expect(failureCauseMessageKey('failed', category)).toBe(key);
+	});
+
+	test('a new or missing category falls back to the generic message of its status', () => {
+		expect(failureCauseMessageKey('failed', 'brand_new')).toBe(
+			'posts:publication-category-message-unknown',
+		);
+		expect(failureCauseMessageKey('paused', null)).toBe(
+			'posts:publication-category-message-reconnect',
+		);
+	});
 });

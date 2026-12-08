@@ -368,7 +368,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 		reloaded.ScheduledAtUtc.Should().BeCloseTo(
 			seeded.ScheduledAtUtc, TimeSpan.FromSeconds(5)
 		); // instant preserved so a later resume can restore it
-		reloaded.LastError.Should().Contain("reconnecting");
+		reloaded.LastError.Should().BeNull("a provider that gave no cause stores none (#2653)");
 	}
 
 	[Fact]

@@ -5830,6 +5830,7 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "accountDisplayHandle": n => { scheduledPublicationItem.accountDisplayHandle = n.getStringValue(); },
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
+        "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -8890,7 +8891,11 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     destinationCount?: number | null;
     /**
-     * Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
+     * Failure category wire value on Failed/Paused rows, else null (#2653).
+     */
+    failureCategory?: string | null;
+    /**
+     * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
     lastError?: string | null;
     /**
@@ -11545,6 +11550,7 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeStringValue("accountDisplayHandle", scheduledPublicationItem.accountDisplayHandle);
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
+    writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);

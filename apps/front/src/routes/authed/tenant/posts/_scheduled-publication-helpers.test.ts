@@ -30,6 +30,7 @@ const ROW = (
 	scheduledAtLocal: overrides.scheduledAtLocal ?? '2026-08-31T20:30:00+02:00',
 	timeZone: overrides.timeZone ?? 'Europe/Paris',
 	lastError: overrides.lastError ?? null,
+	failureCategory: overrides.failureCategory ?? null,
 });
 
 describe('nextPollingDelayMs', () => {

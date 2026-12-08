@@ -63,6 +63,8 @@ export type ScheduledPublicationRow = {
 	 * queue/calendar surfaces it verbatim to render a truthful next
 	 * action (transparent failure cause — owner product rule). */
 	lastError: string | null;
+	/** Failure category wire value on Failed/Paused rows, else null (#2653). */
+	failureCategory: string | null;
 };
 
 const normalizeString = (
@@ -183,6 +185,7 @@ const toScheduledPublicationRow = (
 		scheduledAtLocal,
 		timeZone: normalizeNullableString(item.timeZone),
 		lastError: normalizeNullableString(item.lastError),
+		failureCategory: normalizeNullableString(item.failureCategory),
 	};
 };
 

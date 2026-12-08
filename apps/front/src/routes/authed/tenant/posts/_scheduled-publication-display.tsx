@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { StatusPill } from '~/components/ui/product-page';
+import { isVisuallyBlank } from '~/lib/is-visually-blank';
+import { failureCauseMessageKey } from '~/lib/publishing/publication-failure';
 import { publicationStatusPresentation } from '~/lib/publishing/publication-status';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
@@ -143,23 +145,26 @@ export const MutedWhenSuperseded = ({
 export const ScheduledPublicationCause = ({
 	status,
 	cause,
+	category,
 	superseded = false,
 }: {
 	status: string | null;
 	cause: string | null;
+	/** Failure category wire value; names the message when there is no cause. */
+	category: string | null;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
 	const { t } = useTranslation('posts');
 
-	if (
-		superseded ||
-		cause === null ||
-		cause === '' ||
-		(status !== 'failed' && status !== 'paused')
-	) {
+	if (superseded || (status !== 'failed' && status !== 'paused')) {
 		return null;
 	}
+
+	const shownCause =
+		cause === null || isVisuallyBlank(cause)
+			? t(failureCauseMessageKey(status, category))
+			: cause;
 
 	if (status === 'paused') {
 		return (
@@ -168,7 +173,9 @@ export const ScheduledPublicationCause = ({
 				title={t('posts:publication-paused-next-action')}
 				data-testid="tenant-posts-publication-cause"
 			>
-				<span>{t('posts:publication-paused-cause', { cause })}</span>{' '}
+				<span>
+					{t('posts:publication-paused-cause', { cause: shownCause })}
+				</span>{' '}
 				<Link
 					to="/tenant/settings/integrations"
 					className="publy-record-link"
@@ -185,7 +192,7 @@ export const ScheduledPublicationCause = ({
 			className="text-xs text-muted-foreground"
 			data-testid="tenant-posts-publication-cause"
 		>
-			{t('posts:publication-failed-cause', { cause })}
+			{t('posts:publication-failed-cause', { cause: shownCause })}
 		</p>
 	);
 };

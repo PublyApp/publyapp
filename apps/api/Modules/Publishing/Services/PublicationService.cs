@@ -127,7 +127,8 @@ public sealed class ScheduledPublicationItem {
 	public required string TimeZone { get; init; }
 	public required string Status { get; init; }
 	/// <summary>
-	/// Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.
+	/// Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when the
+	/// provider gave none (the client then shows the category's translated message, #2653).
 	/// Surfaces verbatim through the wire so the queue/calendar/history UI can
 	/// show a plain-words reason plus a truthful next action (transparent
 	/// failure cause). Null on every other status — the entity invariant
@@ -135,6 +136,8 @@ public sealed class ScheduledPublicationItem {
 	/// sanitised by LastErrorSanitiser before storage.
 	/// </summary>
 	public string? LastError { get; init; }
+	/// <summary>Failure category wire value on Failed/Paused rows, else null (#2653).</summary>
+	public string? FailureCategory { get; init; }
 }
 
 /// <summary>Arguments for the queue/calendar list (D3 Task 4).</summary>
@@ -996,8 +999,11 @@ public sealed class PublicationService : IPublicationService {
 				// service's clear-on-resume invariant.
 				LastError = publication.Status is PublicationStatus.Failed
 					or PublicationStatus.Paused
-					? publication.LastError
+					? PublicationFailureCategoryWire.CauseOrNull(publication.LastError)
 					: null,
+				FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
+					publication.Status, publication.FailureCategory
+				),
 			});
 		}
 

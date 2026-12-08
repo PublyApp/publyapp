@@ -41,38 +41,48 @@ public static class PublicationFailureCategoryWire {
 	}
 
 	/// <summary>
-	/// Plain-words cause used when a provider supplied nothing visible (#2013):
-	/// Failed/Paused rows never store a blank cause.
+	/// The category a Failed/Paused row is shown under, as its wire value; null on every
+	/// other status. Rows that failed before categories existed read as Reconnect
+	/// (Paused) or Unknown (Failed) (#647). One rule for every publication list.
 	/// </summary>
-	public static string GenericCause(PublicationFailureCategory category) {
-		return category switch {
-			PublicationFailureCategory.Reconnect =>
-				"the social account needs reconnecting",
-			PublicationFailureCategory.FixContent =>
-				"the provider refused the post content",
-			PublicationFailureCategory.RetryLater =>
-				"the provider could not be reached; try again later",
-			PublicationFailureCategory.Unknown =>
-				"the outcome could not be classified",
-			PublicationFailureCategory.NeedsReview =>
-				"it may already be on the provider; check the role, then mark it published or retry",
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(category), category, "Unhandled PublicationFailureCategory"
-			),
-		};
-	}
-
-	/// <summary>
-	/// The sanitised cause, or the category's generic sentence when nothing visible
-	/// survives (empty, whitespace, control or invisible characters only — #2013).
-	/// </summary>
-	public static string CauseOrGeneric(string? cause, PublicationFailureCategory category) {
-		var sanitised = LastErrorSanitiser.Sanitize(cause);
-		if (sanitised is not null && PublicationFailureCategoryWire._HasVisibleText(sanitised)) {
-			return sanitised;
+	public static string? FormatForStatus(PublicationStatus status, PublicationFailureCategory? stored) {
+		if (status is not (PublicationStatus.Failed or PublicationStatus.Paused)) {
+			return null;
 		}
 
-		return PublicationFailureCategoryWire.GenericCause(category);
+		return PublicationFailureCategoryWire.Format(
+			stored ?? (status == PublicationStatus.Paused
+				? PublicationFailureCategory.Reconnect
+				: PublicationFailureCategory.Unknown)
+		);
+	}
+
+	// English sentences older versions stored as the cause when a provider supplied
+	// nothing visible (#2013). They are never sent or stored any more: the client
+	// translates the category instead (#2653). Rows that still hold one read as no cause.
+	private static readonly string[] _LegacyDefaultCauses = [
+		"the social account needs reconnecting",
+		"the provider refused the post content",
+		"the provider could not be reached; try again later",
+		"the outcome could not be classified",
+		"it may already be on the provider; check the role, then mark it published or retry",
+	];
+
+	/// <summary>
+	/// The sanitised provider-written cause, or null when nothing visible survives
+	/// (empty, whitespace, control or invisible characters only), or when it is one of
+	/// the legacy default sentences. The client shows the translated category message
+	/// for a null cause (#2653).
+	/// </summary>
+	public static string? CauseOrNull(string? cause) {
+		var sanitised = LastErrorSanitiser.Sanitize(cause);
+		if (sanitised is null || !PublicationFailureCategoryWire._HasVisibleText(sanitised)) {
+			return null;
+		}
+
+		return PublicationFailureCategoryWire._LegacyDefaultCauses.Contains(
+			sanitised.Trim(), StringComparer.OrdinalIgnoreCase
+		) ? null : sanitised;
 	}
 
 	private static bool _HasVisibleText(string? text) {

@@ -176,6 +176,7 @@ const rowOf = (
 	scheduledAtLocal: '2026-11-02T10:30:00+01:00',
 	timeZone: 'Europe/Paris',
 	lastError: null,
+	failureCategory: null,
 	...overrides,
 });
 

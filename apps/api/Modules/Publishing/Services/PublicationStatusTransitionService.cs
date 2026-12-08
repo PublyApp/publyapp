@@ -320,7 +320,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		var resolvedCategory = category ?? defaultCategory;
 		publication.Status = targetStatus;
 		publication.FailureCategory = resolvedCategory;
-		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(cause, resolvedCategory);
+		publication.LastError = PublicationFailureCategoryWire.CauseOrNull(cause);
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);

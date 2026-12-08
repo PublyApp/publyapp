@@ -179,31 +179,10 @@ public sealed class PublicationListService : IPublicationListService {
 		);
 	}
 
-	// Rows that failed before categories existed read as Reconnect (Paused) or
-	// Unknown (Failed) (#647).
-	private static PublicationFailureCategory _EffectiveCategory(Publication publication) {
-		return publication.FailureCategory ?? (
-			publication.Status == PublicationStatus.Paused
-				? PublicationFailureCategory.Reconnect
-				: PublicationFailureCategory.Unknown
-		);
-	}
-
-	private static bool _IsFailureStatus(Publication publication) {
-		return publication.Status is PublicationStatus.Failed or PublicationStatus.Paused;
-	}
-
-	private static string? _CategoryFor(Publication publication) {
-		return PublicationListService._IsFailureStatus(publication)
-			? PublicationFailureCategoryWire.Format(PublicationListService._EffectiveCategory(publication))
-			: null;
-	}
-
-	// Failed/Paused rows never show a blank cause (#2013), even legacy ones.
+	// Failed/Paused rows carry a category; the cause is provider text or null (#2653).
 	private static string? _CauseFor(Publication publication) {
-		return PublicationListService._IsFailureStatus(publication)
-			? PublicationFailureCategoryWire.CauseOrGeneric(
-				publication.LastError, PublicationListService._EffectiveCategory(publication))
+		return publication.Status is PublicationStatus.Failed or PublicationStatus.Paused
+			? PublicationFailureCategoryWire.CauseOrNull(publication.LastError)
 			: publication.LastError;
 	}
 
@@ -221,7 +200,7 @@ public sealed class PublicationListService : IPublicationListService {
 			AccountLabel = row.AccountHandle,
 			ExternalUrl = row.Publication.ExternalUrl,
 			LastError = PublicationListService._CauseFor(row.Publication),
-			FailureCategory = PublicationListService._CategoryFor(row.Publication),
+			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(row.Publication.Status, row.Publication.FailureCategory),
 			Attempts = row.Publication.Attempts,
 			AccountUsable = row.AccountUsable,
 			Superseded = superseded,

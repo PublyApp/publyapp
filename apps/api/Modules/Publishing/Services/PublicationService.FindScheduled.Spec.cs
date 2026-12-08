@@ -206,6 +206,42 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 	}
 
 	[Fact]
+	public async Task ItShouldSendTheCategoryAndNoCauseForALegacyDefaultSentence() {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
+		var scheduledAt = new DateTime(2100, 1, 10, 10, 0, 0, DateTimeKind.Utc);
+		var publication = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
+			db,
+			tenantId,
+			accountId,
+			userId,
+			scheduledAt,
+			seedStatus: PublicationStatus.Failed
+		);
+		publication.FailureCategory = PublicationFailureCategory.NeedsReview;
+		publication.LastError =
+			"it may already be on the provider; check the role, then mark it published or retry";
+		await db.SaveChangesAsync();
+		db.ScopeToTenant(tenantId);
+		var service = PublicationServiceFindScheduledSpec._NewService(db);
+
+		var result = await service.FindScheduledAsync(
+			new FindScheduledPublicationsArgs(
+				FromUtc: new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+				ToUtc: new DateTime(2100, 1, 31, 0, 0, 0, DateTimeKind.Utc),
+				Statuses: null,
+				Cursor: null,
+				Limit: 50
+			)
+		);
+
+		var page = ((FindScheduledResult.Success)result).Page;
+		page.Data.Should().ContainSingle();
+		page.Data[0].FailureCategory.Should().Be("needs_review");
+		page.Data[0].LastError.Should().BeNull();
+	}
+
+	[Fact]
 	public async Task ItShouldHideStaleLastErrorForNonFailureRows() {
 		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
