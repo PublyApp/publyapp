@@ -187,7 +187,6 @@ const StaffInvitationsPage = () => {
 		ids: roleFilter.ids,
 		canRewrite: roleFilter.canRewrite,
 		search,
-		navigate,
 	});
 
 	const listCounts = buildInvitationListCounts(

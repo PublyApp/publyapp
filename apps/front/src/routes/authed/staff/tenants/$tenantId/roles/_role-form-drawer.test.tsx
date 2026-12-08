@@ -11,12 +11,7 @@ import {
 	within,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import {
-	FormProvider,
-	useForm,
-	useFormContext,
-	type UseFormReturn,
-} from 'react-hook-form';
+import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
@@ -325,15 +320,13 @@ import {
  * minimal owner component — the hook must run inside a render, and each
  * `renderDrawer` call re-creates the store so tests never share form state.
  */
-let methods: UseFormReturn<RoleFormValues>;
-
 const DrawerHarness = (
 	props: Partial<Parameters<typeof RoleFormDrawer>[0]> & {
 		isOpen?: boolean;
 	},
 ): ReactNode => {
 	const { t } = useTranslation('common');
-	methods = useForm<RoleFormValues>({
+	const methods = useForm<RoleFormValues>({
 		resolver: roleFormResolver(t),
 		defaultValues: getRoleFormValues(),
 	});

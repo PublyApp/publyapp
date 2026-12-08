@@ -533,6 +533,33 @@ describe('staff role create route', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
+	test('shows a rejected save with no field detail as the inline root banner', async () => {
+		const mutateAsync = vi.fn<CreateStaffRoleFn>().mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The role could not be saved.',
+		});
+		mocks.useCreateStaffRoleMutation.mockReturnValue({
+			mutateAsync,
+			isPending: false,
+		});
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
+			target: { value: 'Platform admin' },
+		});
+		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
+		);
+
+		expect(
+			await screen.findByText('The role could not be saved.'),
+		).toBeTruthy();
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
 	// users-auth-r1-F4: this Back-link-only create route had no `useBlocker`,
 	// so a Back click discarded a dirty draft with no confirmation.
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {

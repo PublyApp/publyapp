@@ -2,14 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { startTransition, useDeferredValue, useEffect, useState } from 'react';
 import {
-	startTransition,
-	useDeferredValue,
-	useEffect,
-	useMemo,
-	useState,
-} from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+	useFieldArray,
+	useForm,
+	useWatch,
+	type Resolver,
+} from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -129,18 +128,22 @@ const NewStaffInvitationsRoute = () => {
 	// a flag, and the effect below owns the timer (and its cleanup). A ref
 	// write inside onSubmit taints it for React Compiler, skipping the whole
 	// component.
-	const [redirectCountdown, setRedirectCountdown] = useState(0);
+	const [isRedirectArmed, setIsRedirectArmed] = useState(false);
 	// Known role names, accumulated as state. The render reads this map
-	// directly (a ref read here made React Compiler skip the component); the
-	// effect below folds each page of fetched roles into it idempotently.
+	// directly (a ref read here made React Compiler skip the component) and
+	// folds each page of fetched roles into it idempotently.
 	const [knownRoleNamesState, setKnownRoleNamesState] = useState(
 		() => new Map<string, string>(),
 	);
 
-	const resolver = useMemo(
-		() => zodResolver(getBulkCreateInvitationsSchema(getZodForI18n(i18n))),
-		[i18n, i18n.language],
-	);
+	// The schema is built at validation time, so its messages always follow
+	// the live language without a memo keyed on it.
+	const resolver: Resolver<InvitationFormValues> = (values, context, options) =>
+		zodResolver(getBulkCreateInvitationsSchema(getZodForI18n(i18n)))(
+			values,
+			context,
+			options,
+		);
 
 	const methods = useForm<InvitationFormValues>({
 		resolver,
@@ -174,46 +177,28 @@ const NewStaffInvitationsRoute = () => {
 	const createInvitations = useBulkCreateStaffInvitationsMutation();
 
 	useEffect(() => {
-		if (redirectCountdown === 0) {
+		if (!isRedirectArmed) {
 			return;
 		}
-		const remaining = redirectCountdown - Date.now();
-		const timeout = setTimeout(
-			() => {
-				startTransition(() => {
-					void navigate({
-						to: STAFF_INVITATIONS_INDEX_PATH,
-					});
+		const timeout = setTimeout(() => {
+			startTransition(() => {
+				void navigate({
+					to: STAFF_INVITATIONS_INDEX_PATH,
 				});
-			},
-			Math.max(remaining, 0),
-		);
+			});
+		}, REDIRECT_DELAY_MS);
 		return () => {
 			clearTimeout(timeout);
 		};
-	}, [navigate, redirectCountdown]);
+	}, [navigate, isRedirectArmed]);
 
-	useEffect(() => {
-		if (rolesQuery.data === undefined) {
-			return;
-		}
-		setKnownRoleNamesState((previous) => {
-			const next = new Map(previous);
-			rememberStaffRoleNames(next, rolesQuery.data?.data);
-			if (next.size === previous.size) {
-				return previous;
-			}
-			return next;
-		});
-	}, [rolesQuery.data]);
-
-	// Fresh page rows are unioned synchronously so an option label never lags
-	// one render behind its data; the accumulated map only carries history.
-	const knownRoleNames = useMemo(() => {
-		const merged = new Map(knownRoleNamesState);
-		rememberStaffRoleNames(merged, rolesQuery.data?.data);
-		return merged;
-	}, [knownRoleNamesState, rolesQuery.data]);
+	// Fresh page rows are unioned while rendering so an option label never lags
+	// one render behind its data; the accumulated state only carries history.
+	const knownRoleNames = new Map(knownRoleNamesState);
+	rememberStaffRoleNames(knownRoleNames, rolesQuery.data?.data);
+	if (knownRoleNames.size !== knownRoleNamesState.size) {
+		setKnownRoleNamesState(knownRoleNames);
+	}
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;
@@ -247,7 +232,7 @@ const NewStaffInvitationsRoute = () => {
 			methods.reset(DEFAULT_VALUES);
 
 			// Arm the post-success redirect; the effect below owns the timer.
-			setRedirectCountdown(Date.now() + REDIRECT_DELAY_MS);
+			setIsRedirectArmed(true);
 		} catch (error) {
 			const failure = toApiFailure(error);
 			if (failure.kind === 'validation') {

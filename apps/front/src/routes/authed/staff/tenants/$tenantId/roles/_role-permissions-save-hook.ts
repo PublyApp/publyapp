@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -35,6 +35,75 @@ const areKeySetsEqual = (left: Set<string>, right: Set<string>): boolean => {
 	}
 
 	return true;
+};
+
+type PermissionOperation = {
+	permissionKey: string;
+	kind: 'assign' | 'unassign';
+};
+
+// Keep each settled result correlated with the exact operation that produced
+// it, so the baseline can be advanced per key that actually persisted — a
+// partial save must not re-count (or retry) keys the server already accepted.
+const diffPermissionOperations = (
+	staged: Set<string>,
+	baseline: Set<string>,
+): PermissionOperation[] => {
+	const operations: PermissionOperation[] = [];
+	for (const permissionKey of staged) {
+		if (!baseline.has(permissionKey)) {
+			operations.push({ permissionKey, kind: 'assign' });
+		}
+	}
+	for (const permissionKey of baseline) {
+		if (!staged.has(permissionKey)) {
+			operations.push({ permissionKey, kind: 'unassign' });
+		}
+	}
+	return operations;
+};
+
+type SettledBaseline = {
+	nextBaseline: Set<string>;
+	fulfilledCount: number;
+};
+
+/** Advances the baseline only for operations that actually persisted: their
+ * keys stop counting as unsaved, while failed/aborted operations stay dirty
+ * for retry. */
+const settleBaseline = (
+	baseline: Set<string>,
+	operations: PermissionOperation[],
+	results: PromiseSettledResult<unknown>[],
+): SettledBaseline => {
+	const nextBaseline = new Set(baseline);
+	let fulfilledCount = 0;
+	for (const [index, result] of results.entries()) {
+		if (result.status !== 'fulfilled') {
+			continue;
+		}
+
+		fulfilledCount += 1;
+		const operation = operations[index];
+		if (operation.kind === 'assign') {
+			nextBaseline.add(operation.permissionKey);
+		} else {
+			nextBaseline.delete(operation.permissionKey);
+		}
+	}
+	return { nextBaseline, fulfilledCount };
+};
+
+/** Whatever succeeded is now server truth — refetch so the granted keys,
+ * glance and stat cards reflect it. A refresh failure must NOT be reported as
+ * a save failure: the writes already persisted, so query-level retry/refetch
+ * own surfacing any staleness. */
+const refreshAfterWrites = async (queryClient: QueryClient): Promise<void> => {
+	try {
+		await invalidateAllStaffTenantScopes(queryClient);
+	} catch {
+		// Persistence succeeded; only the cache refresh failed.
+	}
 };
 
 export type RolePermissionsSaveApi = {
@@ -166,6 +235,137 @@ export const useRolePermissionsSave = ({
 		onFocusActionBarClose();
 	};
 
+	const closeSaveGeneration = (saveGeneration: number): void => {
+		if (openSaveGenerationRef.current === saveGeneration) {
+			openSaveGenerationRef.current = null;
+		}
+	};
+
+	const runOperation = async (
+		operation: PermissionOperation,
+	): Promise<void> => {
+		const variables = {
+			tenantId,
+			roleId,
+			permissionKey: operation.permissionKey,
+		};
+		if (operation.kind === 'assign') {
+			await assignPermission.mutateAsync(variables);
+			return;
+		}
+		await unassignPermission.mutateAsync(variables);
+	};
+
+	// After the writes settled and the cache refresh was attempted: either keep
+	// suppressing the cache revision that may predate our writes, or adopt the
+	// newer server truth when nothing else is staged.
+	const reconcileGrantedTruth = (
+		suppressionBoundaryRevision: number | null,
+		nextBaseline: Set<string>,
+	): void => {
+		const snapshot = getStaffTenantRolePermissionKeysCacheSnapshot(
+			queryClient,
+			{ tenantId, roleId },
+		);
+		if (snapshot === null) {
+			return;
+		}
+		if (
+			suppressionBoundaryRevision !== null &&
+			snapshot.revision <= suppressionBoundaryRevision
+		) {
+			suppressedThroughGrantedRevisionRef.current = suppressionBoundaryRevision;
+			appliedGrantedRevisionRef.current = Math.max(
+				appliedGrantedRevisionRef.current,
+				suppressionBoundaryRevision,
+			);
+			return;
+		}
+		if (
+			snapshot.revision > appliedGrantedRevisionRef.current &&
+			areKeySetsEqual(stagedKeys, nextBaseline)
+		) {
+			const next = new Set(snapshot.permissionKeys);
+			setBaselineKeys(next);
+			setStagedKeys(next);
+			appliedGrantedRevisionRef.current = snapshot.revision;
+			suppressedThroughGrantedRevisionRef.current = null;
+		}
+	};
+
+	const reportSaveOutcome = (
+		rejected: PromiseRejectedResult[],
+		fulfilledCount: number,
+	): void => {
+		const visibleFailures = rejected.filter(
+			(result) => toApiFailure(result.reason).kind !== 'abort',
+		);
+
+		if (visibleFailures.length > 0) {
+			setSaveErrorText(
+				t('permissions-save-partial', {
+					saved: t('permissions-saved-count', {
+						count: fulfilledCount,
+					}),
+					failed: t('permissions-failed-count', {
+						count: visibleFailures.length,
+					}),
+				}),
+			);
+			return;
+		}
+
+		if (rejected.length > 0) {
+			// Only aborted requests remain; their keys stayed dirty for retry.
+			return;
+		}
+
+		toastLocalMutationResult.success(t('common:role-updated-successfully'));
+		onDirtyChange(false);
+		onFocusActionBarClose();
+	};
+
+	const persistOperations = async (
+		saveGeneration: number,
+		operations: PermissionOperation[],
+	): Promise<void> => {
+		const results = await Promise.allSettled(operations.map(runOperation));
+		// This exact scoped cache revision is the last one that may predate the
+		// settled writes. Invalidation can advance the cache while it is awaited,
+		// so generation close must never widen this suppression boundary.
+		const suppressionBoundaryRevision =
+			getStaffTenantRolePermissionKeysCacheSnapshot(queryClient, {
+				tenantId,
+				roleId,
+			})?.revision ?? null;
+
+		const rejected = results.filter(
+			(result): result is PromiseRejectedResult => result.status === 'rejected',
+		);
+		if (rejected.some((result) => shouldLogoutForFailure(result.reason))) {
+			closeSaveGeneration(saveGeneration);
+			onSessionExpired();
+			return;
+		}
+
+		const { nextBaseline, fulfilledCount } = settleBaseline(
+			baselineKeys,
+			operations,
+			results,
+		);
+		setBaselineKeys(nextBaseline);
+		await refreshAfterWrites(queryClient);
+
+		if (openSaveGenerationRef.current === saveGeneration) {
+			if (fulfilledCount > 0) {
+				reconcileGrantedTruth(suppressionBoundaryRevision, nextBaseline);
+			}
+			openSaveGenerationRef.current = null;
+		}
+
+		reportSaveOutcome(rejected, fulfilledCount);
+	};
+
 	const handleSave = async (): Promise<void> => {
 		if (!isDirty || isSaving) {
 			return;
@@ -177,162 +377,15 @@ export const useRolePermissionsSave = ({
 		nextSaveGenerationRef.current = saveGeneration;
 		openSaveGenerationRef.current = saveGeneration;
 
-		// Keep each settled result correlated with the exact operation that
-		// produced it, so the baseline can be advanced per key that actually
-		// persisted — a partial save must not re-count (or retry) keys the
-		// server already accepted.
-		const addedKeys = [...stagedKeys].filter((key) => !baselineKeys.has(key));
-		const removedKeys = [...baselineKeys].filter((key) => !stagedKeys.has(key));
-		const operations = [
-			...addedKeys.map((permissionKey) => ({
-				permissionKey,
-				kind: 'assign' as const,
-			})),
-			...removedKeys.map((permissionKey) => ({
-				permissionKey,
-				kind: 'unassign' as const,
-			})),
-		];
-
-		try {
-			const results = await Promise.allSettled(
-				operations.map((operation) =>
-					operation.kind === 'assign'
-						? assignPermission.mutateAsync({
-								tenantId,
-								roleId,
-								permissionKey: operation.permissionKey,
-							})
-						: unassignPermission.mutateAsync({
-								tenantId,
-								roleId,
-								permissionKey: operation.permissionKey,
-							}),
-				),
-			);
-			// This exact scoped cache revision is the last one that may predate the
-			// settled writes. Invalidation can advance the cache while it is awaited,
-			// so generation close must never widen this suppression boundary.
-			const cacheSnapshotAtWriteSettlement =
-				getStaffTenantRolePermissionKeysCacheSnapshot(queryClient, {
-					tenantId,
-					roleId,
-				});
-			const suppressionBoundaryRevision =
-				cacheSnapshotAtWriteSettlement?.revision ?? null;
-
-			const rejected = results.filter(
-				(result): result is PromiseRejectedResult =>
-					result.status === 'rejected',
-			);
-			if (rejected.some((result) => shouldLogoutForFailure(result.reason))) {
-				if (openSaveGenerationRef.current === saveGeneration) {
-					openSaveGenerationRef.current = null;
-				}
-				onSessionExpired();
-				return;
-			}
-
-			// Advance the baseline only for operations that actually persisted:
-			// their keys stop counting as unsaved (and are never retried on the
-			// next Save), while failed/aborted operations stay dirty for retry.
-			const nextBaseline = new Set(baselineKeys);
-			let fulfilledCount = 0;
-			for (const [index, result] of results.entries()) {
-				if (result.status !== 'fulfilled') {
-					continue;
-				}
-
-				fulfilledCount += 1;
-				const operation = operations[index];
-				if (operation.kind === 'assign') {
-					nextBaseline.add(operation.permissionKey);
-				} else {
-					nextBaseline.delete(operation.permissionKey);
-				}
-			}
-			setBaselineKeys(nextBaseline);
-
-			// Whatever succeeded is now server truth — refetch so the granted keys,
-			// glance and stat cards reflect it. A refresh failure must NOT be reported
-			// as a save failure: the writes already persisted, so let query-level
-			// retry/refetch own surfacing any staleness.
-			try {
-				await invalidateAllStaffTenantScopes(queryClient);
-			} catch {
-				// Persistence succeeded; only the cache refresh failed. Swallow so
-				// the success/partial reporting below reflects the actual write
-				// outcome.
-			}
-
-			if (openSaveGenerationRef.current === saveGeneration) {
-				if (fulfilledCount > 0) {
-					const cacheSnapshotAtGenerationClose =
-						getStaffTenantRolePermissionKeysCacheSnapshot(queryClient, {
-							tenantId,
-							roleId,
-						});
-					if (
-						suppressionBoundaryRevision !== null &&
-						cacheSnapshotAtGenerationClose !== null &&
-						cacheSnapshotAtGenerationClose.revision <=
-							suppressionBoundaryRevision
-					) {
-						suppressedThroughGrantedRevisionRef.current =
-							suppressionBoundaryRevision;
-						appliedGrantedRevisionRef.current = Math.max(
-							appliedGrantedRevisionRef.current,
-							suppressionBoundaryRevision,
-						);
-					} else if (
-						cacheSnapshotAtGenerationClose !== null &&
-						cacheSnapshotAtGenerationClose.revision >
-							appliedGrantedRevisionRef.current &&
-						areKeySetsEqual(stagedKeys, nextBaseline)
-					) {
-						const next = new Set(cacheSnapshotAtGenerationClose.permissionKeys);
-						setBaselineKeys(next);
-						setStagedKeys(next);
-						appliedGrantedRevisionRef.current =
-							cacheSnapshotAtGenerationClose.revision;
-						suppressedThroughGrantedRevisionRef.current = null;
-					}
-				}
-				openSaveGenerationRef.current = null;
-			}
-
-			const visibleFailures = rejected.filter(
-				(result) => toApiFailure(result.reason).kind !== 'abort',
-			);
-
-			if (visibleFailures.length > 0) {
-				setSaveErrorText(
-					t('permissions-save-partial', {
-						saved: t('permissions-saved-count', {
-							count: fulfilledCount,
-						}),
-						failed: t('permissions-failed-count', {
-							count: visibleFailures.length,
-						}),
-					}),
-				);
-				return;
-			}
-
-			if (rejected.length > 0) {
-				// Only aborted requests remain; their keys stayed dirty for retry.
-				return;
-			}
-
-			toastLocalMutationResult.success(t('common:role-updated-successfully'));
-			onDirtyChange(false);
-			onFocusActionBarClose();
-		} finally {
-			// The loading flag must clear on every path — success, partial,
-			// abort, session-expiry, and any pathological throw — so a rejected
-			// await can never leave the bar stuck saving.
+		// The loading flag must clear on every path — success, partial, abort,
+		// session-expiry, and any pathological throw — so a rejected await can
+		// never leave the bar stuck saving.
+		await persistOperations(
+			saveGeneration,
+			diffPermissionOperations(stagedKeys, baselineKeys),
+		).finally(() => {
 			setIsSaving(false);
-		}
+		});
 	};
 
 	const handleUnexpectedSaveError = (error: unknown): void => {

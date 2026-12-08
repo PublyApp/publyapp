@@ -6,7 +6,12 @@ import {
 	formatWeekdayShort,
 } from '~/utils/format-time';
 
-import { UNKNOWN_VALUE, formatCount, formatShare } from './_dashboard-format';
+import {
+	UNKNOWN_VALUE,
+	formatCount,
+	formatShare,
+	precedingSums,
+} from './_dashboard-format';
 
 /**
  * The dashboard's chart set (§5.2): the prototype draws its figures as inline
@@ -71,11 +76,15 @@ export const DonutChart = ({
 		);
 	}
 
-	let offset = 0;
-	const circles = segments.map((segment) => {
-		// A real empty collection draws the bare track and a real 0 in the
-		// middle — never « — », which means "the API has no such series".
-		const share = total > 0 ? (segment.value / total) * 100 : 0;
+	// A real empty collection draws the bare track and a real 0 in the
+	// middle — never « — », which means "the API has no such series".
+	const shares = segments.map((segment) =>
+		total > 0 ? (segment.value / total) * 100 : 0,
+	);
+	const offsets = precedingSums(shares);
+	const circles = segments.map((segment, index) => {
+		const share = shares[index] ?? 0;
+		const offset = offsets[index] ?? 0;
 		const circle = (
 			<circle
 				key={segment.label}
@@ -93,7 +102,6 @@ export const DonutChart = ({
 				<title>{`${segment.label} · ${formatCount(segment.value, locale)} · ${formatShare(segment.value, total, locale)}`}</title>
 			</circle>
 		);
-		offset += share;
 		return circle;
 	});
 
