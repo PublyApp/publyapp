@@ -7,18 +7,30 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationResult = object | undefined;
+type MutationStub = {
+	mutateAsync: () => Promise<MutationResult>;
+	isPending: boolean;
+};
+type MutationHook = () => MutationStub;
+type QueryHook = () => Record<string, unknown>;
+type ToastFn = (message: string) => void;
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	updateTenantUserMutation: vi.fn(),
-	useUpdateStaffTenantUserMutation: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	useStaffTenantUserDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	toStaffTenantUserDetails: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	navigate: vi.fn<NavigateFn>(),
+	updateTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
+	useUpdateStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	useStaffTenantUserDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantDetails: vi.fn<() => Record<string, unknown>>(),
+	toStaffTenantUserDetails: vi.fn<() => Record<string, unknown> | null>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
+	displayLocalMutationFailure: vi.fn<FailureToastFn>(),
+	toastSuccess: vi.fn<ToastFn>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -354,7 +366,7 @@ describe('staff tenant user edit route', () => {
 
 	test('submits editable identity fields and navigates back to tenant user details on success', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
@@ -428,7 +440,7 @@ describe('staff tenant user edit route', () => {
 
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
@@ -453,8 +465,8 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -468,8 +480,8 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -482,7 +494,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('rejects an invalid avatar URL client-side without firing the mutation', async () => {
-		const mutateAsync = vi.fn();
+		const mutateAsync = vi.fn<() => Promise<MutationResult>>();
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -508,15 +520,17 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('marks the avatar URL field invalid on a server 422 for avatarUrl, not the generic form error', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 422,
-			responseStatusCode: 422,
-			title: 'Validation failed',
-			detail: 'The avatar URL must be an absolute http(s) URL.',
-			errors: {
-				AvatarUrl: ['The avatar URL must be an absolute http(s) URL.'],
-			},
-		});
+		const mutateAsync = vi
+			.fn<() => Promise<MutationResult>>()
+			.mockRejectedValue({
+				status: 422,
+				responseStatusCode: 422,
+				title: 'Validation failed',
+				detail: 'The avatar URL must be an absolute http(s) URL.',
+				errors: {
+					AvatarUrl: ['The avatar URL must be an absolute http(s) URL.'],
+				},
+			});
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -544,16 +558,18 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('shows both the avatar error and root summary for mixed validation fields', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 422,
-			responseStatusCode: 422,
-			title: 'Validation failed',
-			detail: 'Validation failed',
-			errors: {
-				AvatarUrl: ['The avatar URL must be an absolute http(s) URL.'],
-				FirstName: ['First name is too long.'],
-			},
-		});
+		const mutateAsync = vi
+			.fn<() => Promise<MutationResult>>()
+			.mockRejectedValue({
+				status: 422,
+				responseStatusCode: 422,
+				title: 'Validation failed',
+				detail: 'Validation failed',
+				errors: {
+					AvatarUrl: ['The avatar URL must be an absolute http(s) URL.'],
+					FirstName: ['First name is too long.'],
+				},
+			});
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
@@ -581,7 +597,7 @@ describe('staff tenant user edit route', () => {
 
 	test('sends null for cleared nullable fields on success', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
@@ -655,7 +671,9 @@ describe('staff tenant user edit route', () => {
 	])(
 		'keeps only handled validation inline for submit failure status %s',
 		async ({ error, message }) => {
-			const mutateAsync = vi.fn().mockRejectedValue(error);
+			const mutateAsync = vi
+				.fn<() => Promise<MutationResult>>()
+				.mockRejectedValue(error);
 			mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 				mutateAsync,
 				isPending: false,
@@ -682,12 +700,14 @@ describe('staff tenant user edit route', () => {
 	);
 
 	test('redirects to logout only for submit 401 failures', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 401,
-			responseStatusCode: 401,
-			title: 'Unauthorized',
-			detail: 'Session expired',
-		});
+		const mutateAsync = vi
+			.fn<() => Promise<MutationResult>>()
+			.mockRejectedValue({
+				status: 401,
+				responseStatusCode: 401,
+				title: 'Unauthorized',
+				detail: 'Session expired',
+			});
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,

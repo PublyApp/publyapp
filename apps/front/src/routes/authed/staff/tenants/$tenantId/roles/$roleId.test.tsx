@@ -58,35 +58,67 @@ const sectionSwitchBlockerArgs: BlockerArgs = {
 	action: 'PUSH',
 };
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationResult = object | undefined;
+type MutationStub = {
+	mutateAsync: () => Promise<MutationResult>;
+	isPending: boolean;
+};
+type MutationHook = () => MutationStub;
+type QueryHook = () => Record<string, unknown>;
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type PermissionCatalogOption = {
+	key: string;
+	description: string | null;
+	label: string;
+};
+type PermissionCatalogBuilder = (
+	additionalData: Record<
+		string,
+		Record<string, { key?: string; description?: string | null }>
+	>,
+) => PermissionCatalogOption[];
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
+	navigate: vi.fn<NavigateFn>(),
 	search: {},
 	pathname: '',
 	/** Rendered in place of the router's `<Outlet />`; the suite swaps in a
 	 * probe that consumes the REAL details context the layout publishes. */
 	renderOutlet: undefined as (() => JSX.Element) | undefined,
 	queryClient: {
-		invalidateQueries: vi.fn().mockResolvedValue(undefined),
+		invalidateQueries: vi
+			.fn<(filters: unknown) => Promise<void>>()
+			.mockResolvedValue(undefined),
 	},
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	buildStaffTenantPermissionCatalogOptions: vi.fn(),
-	useStaffTenantRoleDetailsQuery: vi.fn(),
-	toStaffTenantRoleDetails: vi.fn(),
-	useStaffTenantRolePermissionKeysQuery: vi.fn(),
-	toStaffTenantRolePermissionKeys: vi.fn(),
-	useStaffTenantRoleMembersQuery: vi.fn(),
-	toStaffTenantRoleMemberRows: vi.fn(),
-	useStaffTenantPermissionCatalogQuery: vi.fn(),
-	useDeleteStaffTenantRoleMutation: vi.fn(),
-	useAssignStaffTenantRolePermissionMutation: vi.fn(),
-	useUnassignStaffTenantRolePermissionMutation: vi.fn(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantDetails: vi.fn<() => Record<string, unknown>>(),
+	buildStaffTenantPermissionCatalogOptions: vi.fn<PermissionCatalogBuilder>(),
+	useStaffTenantRoleDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantRoleDetails: vi.fn<() => Record<string, unknown> | null>(),
+	useStaffTenantRolePermissionKeysQuery: vi.fn<QueryHook>(),
+	toStaffTenantRolePermissionKeys: vi.fn<() => string[]>(),
+	useStaffTenantRoleMembersQuery: vi.fn<QueryHook>(),
+	toStaffTenantRoleMemberRows: vi.fn<() => Record<string, unknown>[]>(),
+	useStaffTenantPermissionCatalogQuery: vi.fn<QueryHook>(),
+	useDeleteStaffTenantRoleMutation: vi.fn<MutationHook>(),
+	useAssignStaffTenantRolePermissionMutation: vi.fn<MutationHook>(),
+	useUnassignStaffTenantRolePermissionMutation: vi.fn<MutationHook>(),
 	// #851: the awaited route loader resolves entities through these two
 	// fetchers (the real query-options exports, re-implemented by the mock
 	// factory below as thin wrappers around these spies).
-	staffTenantDetailsFetcher: vi.fn(),
-	staffTenantRoleDetailsFetcher: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	staffTenantDetailsFetcher:
+		vi.fn<
+			(variables: { tenantId: string }) => Promise<Record<string, unknown>>
+		>(),
+	staffTenantRoleDetailsFetcher:
+		vi.fn<
+			(variables: {
+				tenantId: string;
+				roleId: string;
+			}) => Promise<Record<string, unknown>>
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -102,7 +134,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -593,7 +625,7 @@ describe('staff tenant role details route', () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
 			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue({
+			mutateAsync: vi.fn<() => Promise<MutationResult>>().mockResolvedValue({
 				key: 'tenant-role-deleted-success',
 				message: 'Tenant role deleted successfully',
 			}),
@@ -730,11 +762,15 @@ describe('staff tenant role details route', () => {
 		);
 		mocks.useAssignStaffTenantRolePermissionMutation.mockReturnValue({
 			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue(undefined),
+			mutateAsync: vi
+				.fn<() => Promise<MutationResult>>()
+				.mockResolvedValue(undefined),
 		});
 		mocks.useUnassignStaffTenantRolePermissionMutation.mockReturnValue({
 			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue(undefined),
+			mutateAsync: vi
+				.fn<() => Promise<MutationResult>>()
+				.mockResolvedValue(undefined),
 		});
 	});
 
@@ -1053,10 +1089,12 @@ describe('staff tenant role details route', () => {
 			isDefault: false,
 			userAccountCount: 7,
 		});
-		const mutateAsync = vi.fn().mockResolvedValue({
-			key: 'tenant-role-deleted-success',
-			message: 'Tenant role deleted successfully',
-		});
+		const mutateAsync = vi
+			.fn<() => Promise<MutationResult>>()
+			.mockResolvedValue({
+				key: 'tenant-role-deleted-success',
+				message: 'Tenant role deleted successfully',
+			});
 		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
 			isPending: false,
 			mutateAsync,
@@ -1100,13 +1138,15 @@ describe('staff tenant role details route', () => {
 			isDefault: false,
 			userAccountCount: 7,
 		});
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 400,
-			responseStatusCode: 400,
-			title: 'Bad Request',
-			detail: 'Default tenant role cannot be deleted',
-			translationKey: 'tenant-role-default-delete-not-allowed',
-		});
+		const mutateAsync = vi
+			.fn<() => Promise<MutationResult>>()
+			.mockRejectedValue({
+				status: 400,
+				responseStatusCode: 400,
+				title: 'Bad Request',
+				detail: 'Default tenant role cannot be deleted',
+				translationKey: 'tenant-role-default-delete-not-allowed',
+			});
 		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
 			isPending: false,
 			mutateAsync,
@@ -1339,8 +1379,8 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation away from a dirty edit drawer', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.search = { edit: 1 };
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;

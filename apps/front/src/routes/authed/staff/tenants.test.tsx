@@ -19,30 +19,42 @@ import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 /** The URL search the route mock resolves (only what these tests set). */
 type MockSearch = { status?: string };
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationStub = {
+	mutateAsync: () => Promise<void>;
+	isPending: boolean;
+};
+type MutationHook = () => MutationStub;
+type ToastFn = (message: string) => void;
+
 const mocks = vi.hoisted(() => ({
 	search: {} as MockSearch,
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	useStaffTenantsQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	downloadFile: vi.fn(),
-	suspendTenantMutation: vi.fn(),
-	useSuspendStaffTenantMutation: vi.fn(),
-	useReactivateStaffTenantMutation: vi.fn(),
-	useDeleteStaffTenantMutation: vi.fn(),
-	useBulkSuspendStaffTenantsMutation: vi.fn(),
-	useBulkReactivateStaffTenantsMutation: vi.fn(),
-	useBulkDeleteStaffTenantsMutation: vi.fn(),
-	toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	useStaffTenantsQuery: vi.fn<() => Record<string, unknown>>(),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
+	downloadFile: vi.fn<(payload: { data: string; fileName: string }) => void>(),
+	suspendTenantMutation: vi.fn<() => Promise<void>>(),
+	useSuspendStaffTenantMutation: vi.fn<MutationHook>(),
+	useReactivateStaffTenantMutation: vi.fn<MutationHook>(),
+	useDeleteStaffTenantMutation: vi.fn<MutationHook>(),
+	useBulkSuspendStaffTenantsMutation: vi.fn<MutationHook>(),
+	useBulkReactivateStaffTenantsMutation: vi.fn<MutationHook>(),
+	useBulkDeleteStaffTenantsMutation: vi.fn<MutationHook>(),
+	toast: {
+		success: vi.fn<ToastFn>(),
+		error: vi.fn<ToastFn>(),
+		warning: vi.fn<ToastFn>(),
+	},
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -231,7 +243,9 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<(error: unknown) => Promise<void>>()
+		.mockResolvedValue(undefined),
 	toastLocalMutationResult: mocks.toast,
 }));
 
@@ -320,23 +334,23 @@ describe('staff tenants route (organisations list)', () => {
 			isPending: false,
 		});
 		mocks.useReactivateStaffTenantMutation.mockReturnValue({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<() => Promise<void>>(),
 			isPending: false,
 		});
 		mocks.useDeleteStaffTenantMutation.mockReturnValue({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<() => Promise<void>>(),
 			isPending: false,
 		});
 		mocks.useBulkSuspendStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<() => Promise<void>>(),
 			isPending: false,
 		});
 		mocks.useBulkReactivateStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<() => Promise<void>>(),
 			isPending: false,
 		});
 		mocks.useBulkDeleteStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<() => Promise<void>>(),
 			isPending: false,
 		});
 	});

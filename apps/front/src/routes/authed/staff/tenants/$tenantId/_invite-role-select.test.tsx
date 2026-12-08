@@ -13,8 +13,9 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	useStaffTenantRolesQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	useStaffTenantRolesQuery:
+		vi.fn<(variables: { cursor?: string }) => Record<string, unknown>>(),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 }));
 
 vi.mock('react-i18next', () => ({

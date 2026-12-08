@@ -15,23 +15,40 @@ import type {
 	TestLabelMap,
 } from '~/lib/testing/test-label-map';
 
+/** What the mocked query hooks return (the members the route reads). */
+type QueryStub = ReturnType<typeof buildQueryResult>;
+type QueryHook = (
+	variables: Record<string, unknown>,
+	options?: { enabled?: boolean },
+) => QueryStub;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
 	search: {},
-	navigate: vi.fn(),
-	downloadFile: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	downloadFile:
+		vi.fn<
+			(file: { data: BlobPart; fileName: string; mimeType: string }) => void
+		>(),
 	tenantId: '11111111-1111-1111-1111-111111111111',
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantInvitationRows: vi.fn(),
-	useStaffTenantInvitationsQuery: vi.fn(),
-	useRevokeStaffTenantInvitationMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
+	toStaffTenantDetails:
+		vi.fn<(result: unknown) => Record<string, unknown> | null>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantInvitationRows:
+		vi.fn<(items: unknown) => Array<Record<string, unknown>>>(),
+	useStaffTenantInvitationsQuery: vi.fn<QueryHook>(),
+	useRevokeStaffTenantInvitationMutation:
+		vi.fn<() => { mutateAsync: () => Promise<object>; isPending: boolean }>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<(queryClient: unknown) => Promise<void>>()
+		.mockResolvedValue(undefined),
 	inviteHostIsOpen: false,
 	inviteHostOnOpenChange: (_isOpen: boolean) => {},
 	inviteHostOnInvited: () => {},
-	displayMutationFeedback: vi.fn().mockResolvedValue(undefined),
+	displayMutationFeedback: vi
+		.fn<(intent: { kind: string }) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 
 let currentLanguage = 'en';
@@ -50,14 +67,14 @@ const translationsByLanguage: TestLocaleLabelMap = {
 };
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -262,10 +279,10 @@ describe('staff tenant invitations route', () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.inviteHostIsOpen = false;
-		mocks.inviteHostOnOpenChange = vi.fn();
-		mocks.inviteHostOnInvited = vi.fn();
+		mocks.inviteHostOnOpenChange = vi.fn<(isOpen: boolean) => void>();
+		mocks.inviteHostOnInvited = vi.fn<() => void>();
 		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<() => Promise<object>>().mockResolvedValue({}),
 			isPending: false,
 		});
 		mocks.toStaffTenantDetails.mockReturnValue({
@@ -514,10 +531,12 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('revokes a pending invitation with one central success toast and no status banner', async () => {
-		const revoke = vi.fn().mockImplementation(async () => {
-			await mocks.displayMutationFeedback({ kind: 'success' });
-			return {};
-		});
+		const revoke = vi
+			.fn<() => Promise<object>>()
+			.mockImplementation(async () => {
+				await mocks.displayMutationFeedback({ kind: 'success' });
+				return {};
+			});
 		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
 			mutateAsync: revoke,
 			isPending: false,
@@ -554,10 +573,12 @@ describe('staff tenant invitations route', () => {
 			title: 'Forbidden',
 			detail: 'Forbidden',
 		};
-		const revoke = vi.fn().mockImplementation(async () => {
-			await mocks.displayMutationFeedback({ kind: 'error' });
-			throw failure;
-		});
+		const revoke = vi
+			.fn<() => Promise<object>>()
+			.mockImplementation(async () => {
+				await mocks.displayMutationFeedback({ kind: 'error' });
+				throw failure;
+			});
 		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
 			mutateAsync: revoke,
 			isPending: false,
@@ -581,7 +602,7 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('redirects to logout for a revoke 401 failure', async () => {
-		const revoke = vi.fn().mockRejectedValue({
+		const revoke = vi.fn<() => Promise<object>>().mockRejectedValue({
 			status: 401,
 			responseStatusCode: 401,
 			title: 'Unauthorized',

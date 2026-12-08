@@ -11,16 +11,25 @@ import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationStub = {
+	mutateAsync: (
+		body: Record<string, unknown>,
+	) => Promise<{ id?: string; name?: string }>;
+	isPending: boolean;
+};
+type ToastFn = (message: string) => void;
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	mutateAsync: vi.fn(),
-	updateTenantMutateAsync: vi.fn(),
-	useCreateStaffTenantMutation: vi.fn(),
-	useUpdateStaffTenantMutation: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	mutateAsync: vi.fn<MutationStub['mutateAsync']>(),
+	updateTenantMutateAsync: vi.fn<MutationStub['mutateAsync']>(),
+	useCreateStaffTenantMutation: vi.fn<() => MutationStub>(),
+	useUpdateStaffTenantMutation: vi.fn<() => MutationStub>(),
 	shouldLogoutForFailure: vi.fn<(_: unknown) => boolean>(() => false),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -1459,7 +1468,9 @@ describe('staff tenant create route', () => {
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
 		Object.defineProperty(file, 'size', { value: 3_000_000 });
-		const textSpy = vi.fn(() => Promise.resolve(csvContent));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve(csvContent),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1480,7 +1491,9 @@ describe('staff tenant create route', () => {
 		const file = new File(['%PDF-1.4'], 'members.pdf', {
 			type: 'application/pdf',
 		});
-		const textSpy = vi.fn(() => Promise.resolve('%PDF-1.4'));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve('%PDF-1.4'),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1500,7 +1513,9 @@ describe('staff tenant create route', () => {
 		const file = new File(['not-real-xlsx-bytes'], 'members.xlsx', {
 			type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 		});
-		const textSpy = vi.fn(() => Promise.resolve('not-real-xlsx-bytes'));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve('not-real-xlsx-bytes'),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1520,7 +1535,9 @@ describe('staff tenant create route', () => {
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
 		Object.defineProperty(file, 'size', { value: 3_000_000 });
-		const textSpy = vi.fn(() => Promise.resolve(csvContent));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve(csvContent),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		fireEvent.drop(screen.getByTestId('tenant-member-dropzone'), {
@@ -1580,8 +1597,8 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -1595,8 +1612,8 @@ describe('staff tenant create route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;

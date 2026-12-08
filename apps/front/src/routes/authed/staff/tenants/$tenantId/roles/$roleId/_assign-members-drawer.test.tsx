@@ -12,14 +12,30 @@ import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What the mocked query hooks return (only the members the drawer reads). */
+type QueryStub = Record<string, unknown>;
+type QueryHook = (
+	variables: Record<string, unknown>,
+	options?: { enabled?: boolean },
+) => QueryStub;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn().mockResolvedValue(undefined),
-	useStaffTenantUsersQuery: vi.fn(),
-	useStaffTenantRoleMemberAssignmentResolutionQuery: vi.fn(),
-	resolutionRefetch: vi.fn(),
-	assignMutateAsync: vi.fn(),
-	unassignMutateAsync: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	invalidateQueries: vi
+		.fn<(filters: unknown) => Promise<void>>()
+		.mockResolvedValue(undefined),
+	useStaffTenantUsersQuery: vi.fn<QueryHook>(),
+	useStaffTenantRoleMemberAssignmentResolutionQuery:
+		vi.fn<
+			(
+				variables: { generation?: number; [key: string]: unknown },
+				options?: { enabled?: boolean },
+			) => QueryStub
+		>(),
+	resolutionRefetch: vi.fn<() => Promise<void>>(),
+	assignMutateAsync: vi.fn<(body: Record<string, unknown>) => Promise<void>>(),
+	unassignMutateAsync:
+		vi.fn<(body: Record<string, unknown>) => Promise<void>>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -187,8 +203,8 @@ const renderDrawer = (
 		tenantId: TENANT_ID,
 		roleId: 'role-1',
 		isOpen: true,
-		onOpenChange: vi.fn(),
-		onSessionExpired: vi.fn(),
+		onOpenChange: vi.fn<(isOpen: boolean) => void>(),
+		onSessionExpired: vi.fn<() => void>(),
 		...overrides,
 	};
 
@@ -217,7 +233,7 @@ beforeEach(() => {
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	});
 	mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 		resolvedUnassigned(),
@@ -501,7 +517,9 @@ describe('AssignMembersDrawer', () => {
 		const generationAfter = callsAfter.at(-1)?.[0]?.generation;
 
 		expect(callsAfter.length).toBeGreaterThan(callsBefore);
-		expect(generationAfter).toBeGreaterThan(generationBefore);
+		expect(generationAfter ?? Number.NaN).toBeGreaterThan(
+			generationBefore ?? Number.NaN,
+		);
 	});
 
 	// step4b-rereview MAJOR 2: resolved truth is scoped to the CURRENT result
@@ -522,7 +540,7 @@ describe('AssignMembersDrawer', () => {
 			isPending: false,
 			isError: false,
 			isFetching: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
 			data: undefined,
@@ -591,7 +609,7 @@ describe('AssignMembersDrawer', () => {
 			isPending: false,
 			isError: false,
 			isFetching: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
 			data: undefined,
@@ -626,7 +644,7 @@ describe('AssignMembersDrawer', () => {
 			isPending: false,
 			isError: false,
 			isFetching: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			pageAResolved,
@@ -689,7 +707,7 @@ describe('AssignMembersDrawer', () => {
 			isPending: false,
 			isError: false,
 			isFetching: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			resolvedUnassigned([{ userAccountId: 'account-3', isAssigned: false }]),
@@ -716,7 +734,7 @@ describe('AssignMembersDrawer', () => {
 			isPending: false,
 			isError: false,
 			isFetching: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			resolvedUnassigned(),
@@ -763,7 +781,7 @@ describe('AssignMembersDrawer', () => {
 	});
 
 	test('calls onOpenChange(false) when the footer Close button is clicked', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		renderDrawer({ onOpenChange });
 
 		fireEvent.click(screen.getByText('Close'));

@@ -6,22 +6,37 @@ import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What the mocked query hooks return (only the members the route reads). */
+type QueryStub = Record<string, unknown>;
+type QueryHook = (
+	variables: Record<string, unknown>,
+	options?: { enabled?: boolean },
+) => QueryStub;
+type ToRecord = (result: unknown) => Record<string, unknown> | null;
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	search: {},
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantRoleDetailsQuery: vi.fn(),
-	toStaffTenantRoleDetails: vi.fn(),
-	useStaffTenantRoleMembersQuery: vi.fn(),
-	toStaffTenantRoleMemberRows: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantDetails: vi.fn<ToRecord>(),
+	useStaffTenantRoleDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantRoleDetails: vi.fn<ToRecord>(),
+	useStaffTenantRoleMembersQuery:
+		vi.fn<
+			(
+				variables: { q?: string; pageIndex: number; [key: string]: unknown },
+				options?: { enabled?: boolean },
+			) => QueryStub
+		>(),
+	toStaffTenantRoleMemberRows:
+		vi.fn<(items: unknown) => Array<Record<string, unknown>>>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	drawerIsOpen: false,
 	drawerOnOpenChange: (_isOpen: boolean) => {},
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -269,14 +284,14 @@ beforeEach(() => {
 		data: TENANT,
 		isPending: false,
 		isError: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	});
 	mocks.toStaffTenantDetails.mockReturnValue(TENANT);
 	mocks.useStaffTenantRoleDetailsQuery.mockReturnValue({
 		data: ROLE,
 		isPending: false,
 		isError: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	});
 	mocks.toStaffTenantRoleDetails.mockReturnValue(ROLE);
 	mocks.useStaffTenantRoleMembersQuery.mockReturnValue(
@@ -398,7 +413,7 @@ describe('StaffTenantRoleMembersPage', () => {
 			data: undefined,
 			isPending: true,
 			isError: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		renderRouteComponent(Route);
@@ -422,7 +437,7 @@ describe('StaffTenantRoleMembersPage', () => {
 			isPending: false,
 			isError: true,
 			error: new Error('session expired'),
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
@@ -522,7 +537,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	});
 
 	test('renders the error state with a retry action when the members query fails', () => {
-		const refetch = vi.fn();
+		const refetch = vi.fn<() => Promise<void>>();
 		mocks.useStaffTenantRoleMembersQuery.mockReturnValue(
 			buildMembersQueryResult({
 				data: undefined,

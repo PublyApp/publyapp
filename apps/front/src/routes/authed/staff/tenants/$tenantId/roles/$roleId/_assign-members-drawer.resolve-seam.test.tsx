@@ -32,9 +32,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
-	useStaffTenantUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	getOrCreateStaffClient: vi.fn<() => Record<string, unknown>>(),
+	useStaffTenantUsersQuery:
+		vi.fn<
+			(
+				variables: Record<string, unknown>,
+				options?: { enabled?: boolean },
+			) => Record<string, unknown>
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -154,9 +160,14 @@ const RESOLUTION_QUERY_KEY_PREFIX = [
 ];
 
 const buildFakeClient = () => {
-	const byUserAccountIdPost = vi.fn().mockResolvedValue(undefined);
-	const byUserAccountIdDelete = vi.fn().mockResolvedValue(undefined);
-	const assignmentResolutionPost = vi.fn();
+	const byUserAccountIdPost = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const byUserAccountIdDelete = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const assignmentResolutionPost =
+		vi.fn<(body: unknown) => Promise<Record<string, unknown>>>();
 
 	const byUserAccountId = (userAccountId: string) => ({
 		post: () => byUserAccountIdPost(userAccountId),
@@ -219,7 +230,7 @@ beforeEach(() => {
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	});
 	queryClient = new QueryClient({
 		defaultOptions: {

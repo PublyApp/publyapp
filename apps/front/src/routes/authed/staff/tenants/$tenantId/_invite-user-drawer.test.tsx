@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -12,19 +13,38 @@ import {
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type { useResolveTenantRoleNamesMutation } from '~/lib/query/staff-tenant-roles';
+import type { useBulkInviteTenantUsersMutation } from '~/lib/query/staff-tenant-users';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type { downloadFile } from '~/utils/download-file';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type BulkInviteMutation = ReturnType<typeof useBulkInviteTenantUsersMutation>;
+type ResolveNamesMutation = ReturnType<
+	typeof useResolveTenantRoleNamesMutation
+>;
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	inviteMutation: vi.fn(),
-	resolveNamesMutation: vi.fn(),
-	useBulkInviteTenantUsersMutation: vi.fn(),
-	useResolveTenantRoleNamesMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
-	downloadFile: vi.fn(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	inviteMutation: vi.fn<BulkInviteMutation['mutateAsync']>(),
+	resolveNamesMutation: vi.fn<ResolveNamesMutation['mutateAsync']>(),
+	useBulkInviteTenantUsersMutation:
+		vi.fn<() => Pick<BulkInviteMutation, 'mutateAsync' | 'isPending'>>(),
+	useResolveTenantRoleNamesMutation:
+		vi.fn<() => Pick<ResolveNamesMutation, 'mutateAsync' | 'isPending'>>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	downloadFile: vi.fn<typeof downloadFile>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -365,9 +385,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen={false}
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -379,9 +399,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -393,14 +413,14 @@ describe('InviteTenantUserDrawer', () => {
 	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop —
 	// dirty edits must not be discarded silently.
 	test('Cancel closes immediately when the form is pristine', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -411,14 +431,14 @@ describe('InviteTenantUserDrawer', () => {
 	});
 
 	test('Cancel on a dirty form asks for confirmation instead of discarding silently, and Leave page proceeds', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -440,12 +460,12 @@ describe('InviteTenantUserDrawer', () => {
 	// so the host learns the state synchronously — including the clean
 	// snapshot a freshly opened session replays over a stale parent flag.
 	test('reports dirtiness synchronously and re-syncs a clean state on reopen', () => {
-		const onDirtyChange = vi.fn();
+		const onDirtyChange = vi.fn<(isDirty: boolean) => void>();
 		const baseProps = {
 			tenantId: 'tenant-1',
-			onOpenChange: vi.fn(),
-			onInvited: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<(isOpen: boolean) => void>(),
+			onInvited: vi.fn<() => void>(),
+			onSessionExpired: vi.fn<() => void>(),
 		};
 		const { rerender } = render(
 			<InviteTenantUserDrawer
@@ -489,15 +509,15 @@ describe('InviteTenantUserDrawer', () => {
 			failedCount: 0,
 			failedItems: [],
 		});
-		const onInvited = vi.fn();
+		const onInvited = vi.fn<() => void>();
 
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
 				onInvited={onInvited}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -539,9 +559,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -603,15 +623,15 @@ describe('InviteTenantUserDrawer', () => {
 			],
 		});
 
-		const onDirtyChange = vi.fn();
-		const onOpenChange = vi.fn();
+		const onDirtyChange = vi.fn<(isDirty: boolean) => void>();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 				onDirtyChange={onDirtyChange}
 			/>,
 		);
@@ -657,9 +677,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -691,9 +711,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -738,9 +758,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -778,9 +798,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -810,9 +830,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -843,14 +863,14 @@ describe('InviteTenantUserDrawer', () => {
 			title: 'Unauthorized',
 		});
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<() => void>();
 
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
 				onSessionExpired={onSessionExpired}
 			/>,
 		);
@@ -875,9 +895,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -911,9 +931,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -938,9 +958,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -961,9 +981,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -1035,9 +1055,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -1070,9 +1090,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -1097,9 +1117,9 @@ describe('InviteTenantUserDrawer', () => {
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 

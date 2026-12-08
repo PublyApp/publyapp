@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 		data: undefined as
 			| { data: Array<Record<string, unknown>>; nextCursor: string | null }
 			| undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	detailsQuery: {
 		isPending: false,
@@ -35,16 +35,16 @@ const mocks = vi.hoisted(() => ({
 					createdAt?: Date | null;
 			  }
 			| undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 	lastActivityVariables: undefined as
 		| {
 				tenantId: string;
 				cursor?: string;
 		  }
 		| undefined,
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	search: {} as TableSearchWireParams,
 }));
 
@@ -54,12 +54,15 @@ vi.mock('~/lib/query/staff-tenant-activity', async (importOriginal) => {
 
 	return {
 		...actual,
-		useTenantActivityQuery: vi.fn(
-			(variables: { tenantId: string; cursor?: string }) => {
-				mocks.lastActivityVariables = variables;
-				return mocks.activityQuery;
-			},
-		),
+		useTenantActivityQuery: vi.fn<
+			(variables: {
+				tenantId: string;
+				cursor?: string;
+			}) => typeof mocks.activityQuery
+		>((variables: { tenantId: string; cursor?: string }) => {
+			mocks.lastActivityVariables = variables;
+			return mocks.activityQuery;
+		}),
 	};
 });
 
@@ -69,7 +72,9 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 
 	return {
 		...actual,
-		useStaffTenantDetailsQuery: vi.fn(() => mocks.detailsQuery),
+		useStaffTenantDetailsQuery: vi.fn<() => typeof mocks.detailsQuery>(
+			() => mocks.detailsQuery,
+		),
 	};
 });
 
@@ -82,7 +87,7 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

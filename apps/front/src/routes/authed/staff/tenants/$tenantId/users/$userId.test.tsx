@@ -5,22 +5,34 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationResult = object | undefined;
+type MutationStub = {
+	mutateAsync: () => Promise<MutationResult>;
+	isPending: boolean;
+};
+type MutationHook = () => MutationStub;
+type QueryHook = () => Record<string, unknown>;
+type ToastFn = (message: string) => void;
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	suspendTenantUserMutation: vi.fn(),
-	reactivateTenantUserMutation: vi.fn(),
-	removeTenantUserMutation: vi.fn(),
-	navigate: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	toStaffTenantUserDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	useStaffTenantUserDetailsQuery: vi.fn(),
-	useSuspendStaffTenantUserMutation: vi.fn(),
-	useReactivateStaffTenantUserMutation: vi.fn(),
-	useRemoveStaffTenantUserMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	suspendTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
+	reactivateTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
+	removeTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
+	navigate: vi.fn<NavigateFn>(),
+	toStaffTenantDetails: vi.fn<() => Record<string, unknown>>(),
+	toStaffTenantUserDetails: vi.fn<() => Record<string, unknown> | null>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	useStaffTenantUserDetailsQuery: vi.fn<QueryHook>(),
+	useSuspendStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useReactivateStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useRemoveStaffTenantUserMutation: vi.fn<MutationHook>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	displayLocalMutationFailure: vi.fn<FailureToastFn>(),
+	toastSuccess: vi.fn<ToastFn>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({

@@ -8,10 +8,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantUsage: vi.fn(),
-	useStaffTenantUsageQuery: vi.fn(),
+	toStaffTenantDetails: vi.fn<(data: unknown) => Record<string, unknown>>(),
+	useStaffTenantDetailsQuery: vi.fn<() => Record<string, unknown>>(),
+	toStaffTenantUsage: vi.fn<(data: unknown) => Record<string, unknown>>(),
+	useStaffTenantUsageQuery: vi.fn<() => Record<string, unknown>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -116,7 +116,7 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 }));
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 }));
 
 import { buildQueryResult } from '~/test-helpers/build-query-result';

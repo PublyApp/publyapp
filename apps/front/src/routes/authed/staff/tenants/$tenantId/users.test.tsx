@@ -13,29 +13,48 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
 
+/** What each mocked mutation hook returns (only the members the route reads). */
+type MutationResult = object | undefined;
+type MutationStub = {
+	mutateAsync: () => Promise<MutationResult>;
+	isPending: boolean;
+};
+type MutationHook = () => MutationStub;
+type QueryHook = () => Record<string, unknown>;
+type ToastFn = (message: string) => void;
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
+
 const mocks = vi.hoisted(() => ({
 	search: {},
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantUserRows: vi.fn(),
-	useStaffTenantUsersQuery: vi.fn(),
-	suspendMutation: vi.fn(),
-	reactivateMutation: vi.fn(),
-	removeMutation: vi.fn(),
-	bulkRemoveMutation: vi.fn(),
-	exportMutation: vi.fn(),
-	useSuspendStaffTenantUserMutation: vi.fn(),
-	useReactivateStaffTenantUserMutation: vi.fn(),
-	useRemoveStaffTenantUserMutation: vi.fn(),
-	useBulkRemoveStaffTenantUsersMutation: vi.fn(),
-	useExportStaffTenantUsersMutation: vi.fn(),
-	downloadFile: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
+	navigate: vi.fn<NavigateFn>(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	toStaffTenantDetails: vi.fn<() => Record<string, unknown>>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantUserRows: vi.fn<() => Record<string, unknown>[]>(),
+	useStaffTenantUsersQuery: vi.fn<QueryHook>(),
+	suspendMutation: vi.fn<() => Promise<MutationResult>>(),
+	reactivateMutation: vi.fn<() => Promise<MutationResult>>(),
+	removeMutation: vi.fn<() => Promise<MutationResult>>(),
+	bulkRemoveMutation: vi.fn<() => Promise<MutationResult>>(),
+	exportMutation: vi.fn<() => Promise<MutationResult>>(),
+	useSuspendStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useReactivateStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useRemoveStaffTenantUserMutation: vi.fn<MutationHook>(),
+	useBulkRemoveStaffTenantUsersMutation: vi.fn<MutationHook>(),
+	useExportStaffTenantUsersMutation: vi.fn<MutationHook>(),
+	downloadFile:
+		vi.fn<
+			(payload: { data: BlobPart; fileName: string; mimeType: string }) => void
+		>(),
+	displayLocalMutationFailure: vi
+		.fn<FailureToastFn>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
+	invalidateAllStaffTenantScopes: vi
+		.fn<() => Promise<void>>()
+		.mockResolvedValue(undefined),
 	inviteHostIsOpen: false,
 	inviteHostOnOpenChange: (_isOpen: boolean) => {},
 	inviteHostOnInvited: () => {},
@@ -53,14 +72,14 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -223,8 +242,8 @@ vi.mock('~/lib/query/staff-tenant-users', () => ({
 		failedCount: result?.failedCount ?? 0,
 		failedItems: result?.failedItems ?? [],
 	}),
-	useInviteTenantUserMutation: vi.fn(() => ({
-		mutateAsync: vi.fn(),
+	useInviteTenantUserMutation: vi.fn<MutationHook>(() => ({
+		mutateAsync: vi.fn<() => Promise<MutationResult>>(),
 		isPending: false,
 	})),
 }));
@@ -297,8 +316,8 @@ describe('staff tenant users route', () => {
 		vi.clearAllMocks();
 		mocks.search = {};
 		mocks.inviteHostIsOpen = false;
-		mocks.inviteHostOnOpenChange = vi.fn();
-		mocks.inviteHostOnInvited = vi.fn();
+		mocks.inviteHostOnOpenChange = vi.fn<(isOpen: boolean) => void>();
+		mocks.inviteHostOnInvited = vi.fn<() => void>();
 		mocks.inviteHostOnDirtyChange = undefined;
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.useSuspendStaffTenantUserMutation.mockReturnValue({

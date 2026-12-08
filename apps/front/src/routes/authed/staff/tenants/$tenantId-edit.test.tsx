@@ -8,15 +8,26 @@ import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What the mocked query hooks return (only the members the route reads). */
+type QueryHook = (
+	variables: Record<string, unknown>,
+	options?: { enabled?: boolean },
+) => Record<string, unknown>;
+type UpdateTenant = (
+	body: Record<string, unknown>,
+) => Promise<Record<string, unknown>>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	updateTenantMutation: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useUpdateStaffTenantMutation: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	updateTenantMutation: vi.fn<UpdateTenant>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	toStaffTenantDetails:
+		vi.fn<(result: unknown) => Record<string, unknown> | null>(),
+	useUpdateStaffTenantMutation:
+		vi.fn<() => { mutateAsync: UpdateTenant; isPending: boolean }>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	useBlocker: vi.fn(),
+	useBlocker: vi.fn<(opts: { shouldBlockFn: () => boolean }) => void>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -893,8 +904,8 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -908,8 +919,8 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;

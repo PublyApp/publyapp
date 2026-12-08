@@ -13,25 +13,38 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+/** What the mocked query hooks return (only the members the route reads). */
+type QueryStub = Record<string, unknown>;
+type QueryHook = (
+	variables: Record<string, unknown>,
+	options?: { enabled?: boolean },
+) => QueryStub;
+type MutationStub = {
+	mutateAsync: (input: { tenantId: string }) => Promise<void>;
+	isPending: boolean;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	removeQueries: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	suspendTenantMutation: vi.fn(),
-	reactivateTenantMutation: vi.fn(),
-	deleteTenantMutation: vi.fn(),
-	useSuspendStaffTenantMutation: vi.fn(),
-	useReactivateStaffTenantMutation: vi.fn(),
-	useDeleteStaffTenantMutation: vi.fn(),
-	toStaffTenantUserRows: vi.fn(),
-	useStaffTenantUsersQuery: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	removeQueries: vi.fn<(filters: unknown) => void>(),
+	toStaffTenantDetails:
+		vi.fn<(result: unknown) => Record<string, unknown> | null>(),
+	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	suspendTenantMutation: vi.fn<MutationStub['mutateAsync']>(),
+	reactivateTenantMutation: vi.fn<MutationStub['mutateAsync']>(),
+	deleteTenantMutation: vi.fn<MutationStub['mutateAsync']>(),
+	useSuspendStaffTenantMutation: vi.fn<() => MutationStub>(),
+	useReactivateStaffTenantMutation: vi.fn<() => MutationStub>(),
+	useDeleteStaffTenantMutation: vi.fn<() => MutationStub>(),
+	toStaffTenantUserRows:
+		vi.fn<(items: unknown[]) => Array<Record<string, unknown>>>(),
+	useStaffTenantUsersQuery: vi.fn<QueryHook>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 		removeQueries: mocks.removeQueries,
@@ -39,7 +52,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

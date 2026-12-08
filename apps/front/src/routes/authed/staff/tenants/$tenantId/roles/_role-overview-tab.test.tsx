@@ -196,7 +196,7 @@ const renderTab = (
 			membersPending={false}
 			membersError={false}
 			locale="en"
-			onDeleteRequest={vi.fn()}
+			onDeleteRequest={vi.fn<() => void>()}
 			isDeletePending={false}
 			{...overrides}
 		/>,
@@ -416,7 +416,7 @@ describe('RoleOverviewTab', () => {
 	});
 
 	test('shows a delete action in the danger zone for non-default roles', () => {
-		const onDeleteRequest = vi.fn();
+		const onDeleteRequest = vi.fn<() => void>();
 		renderTab({ onDeleteRequest });
 
 		const deleteButton = screen.getByRole('button', { name: 'Delete role' });
