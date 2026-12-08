@@ -385,7 +385,6 @@ test('quality.config.json classifies every documented subtree', () => {
 		'packages/scripts-ts/src/verify-local.ts': 'tooling',
 		'packages/scripts-ts/src/verify-local.test.ts': 'tooling',
 		'packages/scripts-cs/Commands/GenerateTranslationKeys.cs': 'tooling',
-		'packages/lint-ts/src/anti-slop/index.ts': 'tooling',
 		'packages/lint-cs/CoalesceThrowAnalyzer.Spec.cs': 'tooling',
 		'apps/front/scripts/ci/__fixtures__/corrupt-fixture.test.ts': 'tooling',
 		'apps/front/tools/ci/node-24-type-stripping-lib.ts': 'tooling',

@@ -2506,15 +2506,15 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		...EXPECTED_VERIFICATION_JOB_KEYS.map((jobId) => laneUpload(jobId, jobId)),
 		laneUpload('audit-development', 'audit-development'),
 		laneUpload('audit-production', 'audit-production'),
-		laneUpload('api', 'api-\${{ matrix.shard }}'),
+		laneUpload('api', 'api-${{ matrix.shard }}'),
 		laneUpload('api-contract', 'api-contract'),
 		{
-			...laneUpload('front-vitest', 'front-vitest-\${{ matrix.shard }}'),
+			...laneUpload('front-vitest', 'front-vitest-${{ matrix.shard }}'),
 		},
 		laneUpload('e2e-build', 'e2e-build'),
 		laneUpload('e2e-smoke', 'e2e-smoke'),
 		{
-			...laneUpload('e2e-test', 'e2e-test-\${{ matrix.shard }}'),
+			...laneUpload('e2e-test', 'e2e-test-${{ matrix.shard }}'),
 		},
 		laneUpload('e2e-cleanup', 'e2e-cleanup'),
 		{
@@ -2524,7 +2524,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.suite.outcome == 'failure' || steps.suite.outcome == 'cancelled')",
 			with: {
-				name: 'api-test-results-\${{ github.run_id }}-\${{ matrix.shard }}',
+				name: 'api-test-results-${{ github.run_id }}-${{ matrix.shard }}',
 				path: 'apps/api/Tests/TestResults/\napps/api/.artifacts/logs/\n',
 				'if-no-files-found': 'ignore',
 				'retention-days': 5,
@@ -2537,7 +2537,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.vitest.outcome == 'failure' || steps.vitest.outcome == 'cancelled')",
 			with: {
-				name: 'front-ci-vitest-report-\${{ matrix.shard }}-of-4',
+				name: 'front-ci-vitest-report-${{ matrix.shard }}-of-4',
 				path: 'apps/front/test-results',
 				'if-no-files-found': 'ignore',
 			},
@@ -2549,7 +2549,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'trivy-image-scan-\${{ github.run_attempt }}',
+				name: 'trivy-image-scan-${{ github.run_attempt }}',
 				path: 'trivy-*.sarif',
 				'retention-days': 7,
 				'if-no-files-found': 'error',
@@ -2562,7 +2562,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork == 'true' && steps.images.outcome == 'success'",
 			with: {
-				name: 'e2e-stack-images-\${{ steps.image-tag.outputs.tag }}',
+				name: 'e2e-stack-images-${{ steps.image-tag.outputs.tag }}',
 				path: '/tmp/e2e-images/*.tar.gz',
 				'retention-days': 1,
 				'compression-level': 0,
@@ -2576,7 +2576,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.playwright.outcome == 'failure' || steps.playwright.outcome == 'cancelled')",
 			with: {
-				name: 'front-e2e-playwright-report-\${{ matrix.shard }}-of-6',
+				name: 'front-e2e-playwright-report-${{ matrix.shard }}-of-6',
 				path: 'apps/front/playwright-report\napps/front/test-results\n',
 				'if-no-files-found': 'ignore',
 			},
@@ -2600,8 +2600,8 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-shard-report-\${{ matrix.shard }}-\${{ github.run_attempt }}',
-				path: 'e2e-artifacts/playwright-\${{ matrix.shard }}-of-6.json',
+				name: 'e2e-shard-report-${{ matrix.shard }}-${{ github.run_attempt }}',
+				path: 'e2e-artifacts/playwright-${{ matrix.shard }}-of-6.json',
 				'if-no-files-found': 'ignore',
 			},
 		},
@@ -2612,7 +2612,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-shard-plan-\${{ github.run_attempt }}',
+				name: 'e2e-shard-plan-${{ github.run_attempt }}',
 				path: 'apps/front/e2e-artifacts/e2e-shard-plan.json',
 				'retention-days': 7,
 				'if-no-files-found':
@@ -2626,7 +2626,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-file-durations-\${{ github.run_attempt }}',
+				name: 'e2e-file-durations-${{ github.run_attempt }}',
 				path: 'e2e-artifacts/playwright-file-durations.json',
 				'retention-days': 30,
 				'if-no-files-found': 'ignore',
@@ -2637,7 +2637,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			stepName: 'Upload live PR snapshot',
 			condition: "github.event_name == 'pull_request'",
 			with: {
-				name: 'ci-pr-snapshot-\${{ github.run_id }}-\${{ github.run_attempt }}',
+				name: 'ci-pr-snapshot-${{ github.run_id }}-${{ github.run_attempt }}',
 				path: 'ci-results/ci-pr-snapshot.json',
 				'if-no-files-found': 'error',
 			},

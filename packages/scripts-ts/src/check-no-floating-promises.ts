@@ -153,7 +153,7 @@ const countWarningsFromJson = (
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(output);
-	} catch (_error) {
+	} catch {
 		throw new Error(
 			'oxlint output is not valid JSON — ' +
 				'expected JSON from `--format json`, but parsing failed. ' +
