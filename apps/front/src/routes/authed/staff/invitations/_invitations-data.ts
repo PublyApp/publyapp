@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useStaffInvitationsQuery } from '~/lib/query/staff-invitations';
 import type { StaffInvitationsQueryVariables } from '~/lib/query/staff-invitations';
@@ -130,23 +131,22 @@ export const useRoleFilterUrlRewrite = ({
 	ids,
 	canRewrite,
 	search,
-	navigate,
 }: {
 	values: readonly string[];
 	ids: readonly string[];
 	canRewrite: boolean;
 	search: InvitationListSearchParams;
-	navigate: (options: {
-		search: InvitationListSearchParams;
-		replace: boolean;
-	}) => Promise<void> | void;
 }): void => {
+	// The hook owns its navigation (no callback received from a parent): it
+	// rewrites the current location in place.
+	const navigate = useNavigate();
 	const valuesKey = values.join(',');
 	const idsKey = ids.join(',');
-	// `search`/`navigate` are read at fire time, not triggers: an effect event
-	// sees the latest of both without re-arming the effect.
+	// `search` is read at fire time, not a trigger: an effect event sees the
+	// latest without re-arming the effect.
 	const rewrite = useEffectEvent(() => {
 		void navigate({
+			to: '.',
 			search: serializeInvitationListSearchParams({
 				...search,
 				role: serializeInvitationRoleFilter(idsKey.split(',').filter(Boolean)),

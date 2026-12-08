@@ -1,66 +1,71 @@
 /** @vitest-environment jsdom */
 import { renderHook } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { useRoleFilterUrlRewrite } from './_invitations-data';
 import type { InvitationListSearchParams } from './list-helpers';
 
-type Navigate = Parameters<typeof useRoleFilterUrlRewrite>[0]['navigate'];
+type Navigate = (options: { to: string; replace: boolean }) => void;
+
+const mocks = vi.hoisted(() => ({
+	navigate: vi.fn<Navigate>(),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+	useNavigate: () => mocks.navigate,
+}));
+
+import { useRoleFilterUrlRewrite } from './_invitations-data';
 
 const search = {} as InvitationListSearchParams;
 
 describe('useRoleFilterUrlRewrite', () => {
+	beforeEach(() => {
+		mocks.navigate.mockReset();
+	});
+
 	test('rewrites the URL once the filter values differ from the effective ids', () => {
-		const navigate = vi.fn<Navigate>();
 		renderHook(() =>
 			useRoleFilterUrlRewrite({
 				values: ['legacy-name'],
 				ids: ['role-1'],
 				canRewrite: true,
 				search,
-				navigate,
 			}),
 		);
 
-		expect(navigate).toHaveBeenCalledTimes(1);
-		expect(navigate).toHaveBeenCalledWith(
+		expect(mocks.navigate).toHaveBeenCalledTimes(1);
+		expect(mocks.navigate).toHaveBeenCalledWith(
 			expect.objectContaining({ replace: true }),
 		);
 	});
 
-	test('a new navigate or search alone never re-fires the rewrite, and the latest navigate is used', () => {
-		const first = vi.fn<Navigate>();
-		const second = vi.fn<Navigate>();
+	test('a new search object alone never re-fires the rewrite', () => {
 		const { rerender } = renderHook(
-			({ navigate }) =>
+			({ current }) =>
 				useRoleFilterUrlRewrite({
 					values: ['legacy-name'],
 					ids: ['role-1'],
 					canRewrite: false,
-					search,
-					navigate,
+					search: current,
 				}),
-			{ initialProps: { navigate: first } },
+			{ initialProps: { current: search } },
 		);
-		expect(first).not.toHaveBeenCalled();
 
-		rerender({ navigate: second });
-		expect(first).not.toHaveBeenCalled();
-		expect(second).not.toHaveBeenCalled();
+		rerender({ current: {} as InvitationListSearchParams });
+
+		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
 	test('does nothing when the values already match the ids', () => {
-		const navigate = vi.fn<Navigate>();
 		renderHook(() =>
 			useRoleFilterUrlRewrite({
 				values: ['role-1'],
 				ids: ['role-1'],
 				canRewrite: true,
 				search,
-				navigate,
 			}),
 		);
 
-		expect(navigate).not.toHaveBeenCalled();
+		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 });

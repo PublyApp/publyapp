@@ -48,14 +48,20 @@ type PermissionOperation = {
 const diffPermissionOperations = (
 	staged: Set<string>,
 	baseline: Set<string>,
-): PermissionOperation[] => [
-	...[...staged]
-		.filter((key) => !baseline.has(key))
-		.map((permissionKey) => ({ permissionKey, kind: 'assign' as const })),
-	...[...baseline]
-		.filter((key) => !staged.has(key))
-		.map((permissionKey) => ({ permissionKey, kind: 'unassign' as const })),
-];
+): PermissionOperation[] => {
+	const operations: PermissionOperation[] = [];
+	for (const permissionKey of staged) {
+		if (!baseline.has(permissionKey)) {
+			operations.push({ permissionKey, kind: 'assign' });
+		}
+	}
+	for (const permissionKey of baseline) {
+		if (!staged.has(permissionKey)) {
+			operations.push({ permissionKey, kind: 'unassign' });
+		}
+	}
+	return operations;
+};
 
 type SettledBaseline = {
 	nextBaseline: Set<string>;
