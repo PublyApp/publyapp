@@ -100,7 +100,7 @@ const EN_LABELS: TestLabelMap = {
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => EN_LABELS[key.replace(/^common:/, '')] ?? key,
+		t: (key: string) => EN_LABELS[key.replace(/^(common|account):/, '')] ?? key,
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),
 }));

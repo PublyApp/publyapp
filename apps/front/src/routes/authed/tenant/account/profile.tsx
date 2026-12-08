@@ -1,58 +1,39 @@
-import { IconAlertCircle } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
-import { Field, Form } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
-import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import {
-	EntityHeaderSkeleton,
-	FieldRowsSkeleton,
-} from '~/components/ui/detail-skeleton';
-import { PersonAvatar } from '~/components/ui/person-avatar';
-import { ErrorStateSurface } from '~/components/ui/state-surface';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
-import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	accountProfileQueryOptions,
 	toAccountProfile,
 	useAccountProfileQuery,
-	useUpdateAccountProfileMutation,
-	invalidateAccountProfileQuery,
-	type AccountProfileUpdateInput,
 } from '~/lib/query/tenant-account-profile';
 import {
 	resolveWorkspaceTenantIdFromCache,
 	tenantsForPickerQueryOptions,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
-import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import {
 	LOCALE_LABELS,
 	isSupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { WorkspacePageHeader } from '../_workspace-page-parts';
 import {
-	WorkspacePageHeader,
-	ReadOnlyBadge,
-	ReadOnlyFieldRow,
-	ReadOnlyValue,
-} from '../_workspace-page-parts';
+	ProfileErrorCard,
+	ProfileIdentityCard,
+	ProfileLoadingCard,
+	ProfilePreferencesCard,
+} from './_profile-cards';
+import {
+	type AccountProfileValues,
+	getAccountProfileSchema,
+} from './_profile-form';
+import { useProfileSave } from './_use-profile-save';
 
 /** The page's queries: the profile plus the picker `useResolvedWorkspaceTenantId`
  * reads (the shell observes it, so the helper never fetches it). */
@@ -70,15 +51,11 @@ const accountProfileQueries = ({ tenantId }: { tenantId: string | null }) => ({
  */
 const AccountProfilePage = () => {
 	const { t, i18n } = useTranslation(['account', 'common']);
-	const queryClient = useQueryClient();
 	const tenantId = useResolvedWorkspaceTenantId();
 	const queries = accountProfileQueries({ tenantId });
 	const query = useAccountProfileQuery(queries.profile.variables.tenantId);
 	const { refetch } = query;
 	const profile = toAccountProfile(query.data);
-	const updateProfile = useUpdateAccountProfileMutation();
-	const [serverError, setServerError] = useState('');
-	const [shouldLogout, setShouldLogout] = useState(false);
 
 	const localeLabel = isSupportedLanguage(i18n.resolvedLanguage)
 		? LOCALE_LABELS[i18n.resolvedLanguage]
@@ -103,10 +80,7 @@ const AccountProfilePage = () => {
 		},
 	});
 
-	const {
-		formState: { dirtyFields, isSubmitting },
-		reset,
-	} = methods;
+	const { reset } = methods;
 
 	// `useForm` captures defaultValues at first render, when the query is still
 	// unresolved (skeletons are showing), so the fields would otherwise stay
@@ -134,59 +108,8 @@ const AccountProfilePage = () => {
 		hydratedTenantIdRef.current = tenantId;
 	}, [query.isSuccess, profile, tenantId, reset]);
 
-	const isSubmittingForm = isSubmitting || updateProfile.isPending;
-
-	const onSubmit = methods.handleSubmit(async (values) => {
-		if (!tenantId) {
-			return;
-		}
-
-		const updateInput: AccountProfileUpdateInput = { tenantId };
-		if (dirtyFields.firstName) {
-			updateInput.firstName = values.firstName.trim() || null;
-		}
-		if (dirtyFields.lastName) {
-			updateInput.lastName = values.lastName.trim() || null;
-		}
-		if (dirtyFields.avatarUrl) {
-			updateInput.avatarUrl = values.avatarUrl.trim() || null;
-		}
-		const hasChanges = Object.keys(updateInput).length > 1;
-
-		if (!hasChanges) {
-			return;
-		}
-
-		setServerError('');
-
-		try {
-			await updateProfile.mutateAsync(updateInput);
-		} catch (error) {
-			if (shouldLogoutForFailure(error)) {
-				setShouldLogout(true);
-				return;
-			}
-
-			setServerError(
-				getFailureMessage(toApiFailure(error), {
-					fallback: t('unknown-error'),
-				}),
-			);
-			await displayLocalMutationFailure(error, t('unknown-error'));
-			return;
-		}
-
-		// The write is durable — mark only the committed fields clean at their
-		// new values so a retry cannot resend already-saved values, then
-		// refetch so the header identity block shows the updated profile.
-		for (const field of EDITABLE_FIELDS) {
-			if (dirtyFields[field]) {
-				methods.resetField(field, { defaultValue: values[field] });
-			}
-		}
-		await invalidateAccountProfileQuery(queryClient, tenantId);
-		toastLocalMutationResult.success(t('profile-updated-success'));
-	});
+	const { onSubmit, serverError, shouldLogout, isSubmittingForm } =
+		useProfileSave(methods, tenantId);
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
@@ -198,139 +121,20 @@ const AccountProfilePage = () => {
 
 			<QueryDisplay
 				query={query}
-				LoadingSlot={
-					<Card>
-						<CardHeader>
-							<CardTitle>{t('personal-information')}</CardTitle>
-						</CardHeader>
-						<CardContent>
-							<div className="space-y-4">
-								<EntityHeaderSkeleton
-									tileClassName="size-14 rounded-[10px]"
-									lines={['h-4 w-40', 'h-3 w-56']}
-								/>
-								<FieldRowsSkeleton count={3} />
-							</div>
-						</CardContent>
-					</Card>
-				}
-				ErrorSlot={
-					<Card>
-						<CardHeader>
-							<CardTitle>{t('personal-information')}</CardTitle>
-						</CardHeader>
-						<CardContent>
-							<ErrorStateSurface
-								icon={IconAlertCircle}
-								title={t('failed-to-load-profile')}
-								description={t('failed-to-load-profile-description')}
-								testId="tenant-account-profile-error"
-								actions={
-									<Button
-										variant="default"
-										type="button"
-										onClick={() => void refetch()}
-									>
-										{t('common:retry')}
-									</Button>
-								}
-							/>
-						</CardContent>
-					</Card>
-				}
+				LoadingSlot={<ProfileLoadingCard />}
+				ErrorSlot={<ProfileErrorCard onRetry={() => void refetch()} />}
 			>
 				{() => (
 					<>
-						<Card>
-							<CardHeader>
-								<CardTitle>{t('personal-information')}</CardTitle>
-							</CardHeader>
-							<CardContent>
-								<div className="mb-5 flex items-center gap-4">
-									<PersonAvatar
-										name={avatarSeed}
-										avatarUrl={profile?.avatarUrl}
-										size="lg"
-									/>
-									<div className="min-w-0">
-										<p className="truncate text-sm font-medium text-foreground">
-											{profile?.displayName ?? t('common:un-named')}
-										</p>
-										<p className="truncate text-xs text-muted-foreground">
-											{profile?.email}
-										</p>
-									</div>
-								</div>
-
-								{serverError ? (
-									<p
-										role="alert"
-										className="mb-4 rounded-[var(--publy-radius-input)] bg-destructive/10 px-3 py-2 text-sm text-destructive"
-									>
-										{serverError}
-									</p>
-								) : null}
-
-								<Form methods={methods} onSubmit={onSubmit}>
-									<div className="grid gap-4 md:grid-cols-2">
-										<Field.Text
-											name="firstName"
-											label={t('common:first-name')}
-											placeholder={t('common:first-name')}
-											isDisabled={isSubmittingForm}
-										/>
-										<Field.Text
-											name="lastName"
-											label={t('common:last-name')}
-											placeholder={t('common:last-name')}
-											isDisabled={isSubmittingForm}
-										/>
-										<Field.Email
-											name="email"
-											label={t('common:email-address')}
-											isDisabled
-										/>
-										<Field.Text
-											name="avatarUrl"
-											label={t('common:avatar-url')}
-											placeholder="https://example.com/avatar.png"
-											isDisabled={isSubmittingForm}
-										/>
-									</div>
-
-									<div className="flex items-center gap-3 pt-2">
-										<Button
-											type="submit"
-											variant="default"
-											disabled={isSubmittingForm}
-										>
-											{t('save-changes')}
-										</Button>
-									</div>
-								</Form>
-							</CardContent>
-						</Card>
-
-						<Card>
-							<CardHeader>
-								<CardTitle>{t('preferences')}</CardTitle>
-								<ReadOnlyBadge />
-							</CardHeader>
-							<CardContent className="space-y-1">
-								<ReadOnlyFieldRow
-									label={t('common:language')}
-									description={t('language-description')}
-								>
-									<ReadOnlyValue>{localeLabel}</ReadOnlyValue>
-								</ReadOnlyFieldRow>
-								<ReadOnlyFieldRow
-									label={t('timezone')}
-									description={t('timezone-description')}
-								>
-									<ReadOnlyValue />
-								</ReadOnlyFieldRow>
-							</CardContent>
-						</Card>
+						<ProfileIdentityCard
+							profile={profile}
+							avatarSeed={avatarSeed}
+							serverError={serverError}
+							methods={methods}
+							onSubmit={onSubmit}
+							isSubmittingForm={isSubmittingForm}
+						/>
+						<ProfilePreferencesCard localeLabel={localeLabel} />
 					</>
 				)}
 			</QueryDisplay>
@@ -358,23 +162,3 @@ export const Route = createFileRoute('/_authed-layout/tenant/account/')({
 	},
 	component: AccountProfilePage,
 });
-
-const getAccountProfileSchema = (t: (key: string) => string) =>
-	z.object({
-		firstName: z.string().trim().max(128).or(z.literal('')),
-		lastName: z.string().trim().max(128).or(z.literal('')),
-		avatarUrl: z
-			.string()
-			.trim()
-			.max(1024)
-			.refine(
-				(value) => !value || isAbsoluteHttpUrl(value),
-				t('invalid-avatar-url'),
-			),
-		// Read-only display field; never submitted to the PATCH endpoint.
-		email: z.string().trim().pipe(z.email()).or(z.literal('')),
-	});
-
-type AccountProfileValues = z.infer<ReturnType<typeof getAccountProfileSchema>>;
-
-const EDITABLE_FIELDS = ['firstName', 'lastName', 'avatarUrl'] as const;
