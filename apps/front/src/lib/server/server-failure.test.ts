@@ -2,6 +2,8 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { logger } from '@org/shared-ts/lib/logger';
+import { redactMeta } from '@org/shared-ts/lib/logger/log-redaction';
+import type { LogMeta } from '@org/shared-ts/lib/logger/logger.types';
 
 import {
 	ServerFailure,
@@ -54,7 +56,7 @@ describe('ServerFailure', () => {
 });
 
 describe('an unknown failure', () => {
-	test('sends the browser no internal text, only a generic detail and a correlation id', () => {
+	test('sends the browser no internal text, and the log line keeps the same correlation id', () => {
 		const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
 		const raw = 'connect ECONNREFUSED internal-db.corp.local:5432';
 
@@ -64,14 +66,14 @@ describe('an unknown failure', () => {
 		const serialized = serverFailureAdapter.toSerializable(
 			thrown as ServerFailure,
 		);
+		const meta = logged.mock.calls[0]?.[1] as LogMeta;
+		const written = redactMeta(meta);
+		logged.mockRestore();
 
 		expect(JSON.stringify(serialized)).not.toContain('internal-db');
 		expect(serialized.detail).toBe('An unexpected error occurred');
-		expect(serialized.traceId).toMatch(/^[0-9a-f-]{36}$/);
-		expect(logged).toHaveBeenCalledWith(
-			expect.any(String),
-			expect.objectContaining({ traceId: serialized.traceId }),
-		);
-		logged.mockRestore();
+		expect(serialized.traceId).toMatch(/^front-[0-9a-f-]{36}$/);
+		expect(written.traceId).toBe(serialized.traceId);
+		expect(JSON.stringify(written)).toContain('internal-db');
 	});
 });
