@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useNow } from '~/lib/hooks/use-now';
 
 import { MarketingBrand } from './marketing-brand';
 import { MarketingContainer } from './marketing-container';
@@ -26,6 +27,7 @@ export const MarketingFooter = ({
 	onManageCookiePreferences: () => void;
 }) => {
 	const { t } = useTranslation('common');
+	const now = useNow();
 	const renderableColumns = routedFooterColumns(columns);
 
 	return (
@@ -67,7 +69,7 @@ export const MarketingFooter = ({
 				<div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-(--publy-border) pt-6">
 					<p className="publy-type-helper text-(--publy-foreground-muted)">
 						{t('marketing-footer-copyright', {
-							year: new Date().getFullYear(),
+							year: now.getFullYear(),
 						})}
 					</p>
 					{/* Not a link: cookie preferences are a client-side consent

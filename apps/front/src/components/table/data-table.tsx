@@ -348,6 +348,8 @@ type DataTablePaginationState = {
 	totalCount?: number | null;
 };
 
+const rowIdLabel = (row: { id: string }): string => row.id;
+
 // The pager state stays a grouped object so the public prop list stays clear
 // of scattered booleans (`no-many-boolean-props`) (#1291 rung 1).
 export const DataTable = <TData extends { id: string }>({
@@ -387,7 +389,7 @@ export const DataTable = <TData extends { id: string }>({
 	searchPlaceholder,
 	rowHeight,
 	density,
-	getRowLabel = (row) => row.id,
+	getRowLabel = rowIdLabel,
 }: DataTableProps<TData>) => {
 	// "use no memo" — the table instance from `useReactTable` is MUTABLE and
 	// identity-stable across renders; its row model updates in place when the

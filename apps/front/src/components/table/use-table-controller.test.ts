@@ -43,10 +43,10 @@ afterEach(() => {
 });
 
 const renderTableController = (options: UseTableControllerOptions) => {
-	let latest: UseTableControllerResult | undefined;
+	const onValue = vi.fn<(value: UseTableControllerResult) => void>();
 
 	const Probe = (props: { options: UseTableControllerOptions }): null => {
-		latest = useTableController(props.options);
+		onValue(useTableController(props.options));
 		return null;
 	};
 
@@ -65,10 +65,11 @@ const renderTableController = (options: UseTableControllerOptions) => {
 	return {
 		rerender: renderWith,
 		result: () => {
-			if (!latest) {
+			const lastCall = onValue.mock.lastCall;
+			if (!lastCall) {
 				throw new Error('useTableController did not render');
 			}
-			return latest;
+			return lastCall[0];
 		},
 	};
 };

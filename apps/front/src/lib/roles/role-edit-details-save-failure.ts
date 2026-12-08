@@ -1,3 +1,4 @@
+import type { FieldPath, FieldValues, UseFormSetError } from 'react-hook-form';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
 
 import {
@@ -74,4 +75,33 @@ export const resolveRoleSaveFailure = <Field extends string>({
 	}
 
 	return { kind: 'not-form-owned' };
+};
+
+/**
+ * Writes a form-owned outcome onto the form: mapped fields get their message,
+ * unmappable ones (and a bare 422) land in `root.server`. Returns `false` for
+ * `not-form-owned` (nothing written) so the caller can fall back to its toast.
+ */
+export const applyRoleSaveFailureToForm = <TValues extends FieldValues>(
+	setError: UseFormSetError<TValues>,
+	outcome: RoleSaveFailureOutcome<FieldPath<TValues>>,
+): boolean => {
+	if (outcome.kind === 'field-errors') {
+		for (const [field, message] of outcome.fieldErrors) {
+			setError(field, { type: 'server', message });
+		}
+		if (outcome.rootMessages.length > 0) {
+			setError('root.server', {
+				type: 'server',
+				message: outcome.rootMessages.join(' '),
+			});
+		}
+		return true;
+	}
+	if (outcome.kind === 'root-message') {
+		setError('root.server', { type: 'server', message: outcome.message });
+		return true;
+	}
+
+	return false;
 };
