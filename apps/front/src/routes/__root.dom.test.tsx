@@ -44,10 +44,14 @@ describe('ThemeHydrationListener', () => {
 
 describe('buildThemeInitScript', () => {
 	const runScript = () => {
-		// eslint-disable-next-line no-new-func -- exercising the exact string shipped inline in <head>
-		new Function(
-			buildThemeInitScript(COLOR_SCHEME_STORAGE_KEY, SIDEBAR_OPEN_STORAGE_KEY),
-		)();
+		// Run the exact string shipped inline in <head>, as the browser would.
+		const script = document.createElement('script');
+		script.textContent = buildThemeInitScript(
+			COLOR_SCHEME_STORAGE_KEY,
+			SIDEBAR_OPEN_STORAGE_KEY,
+		);
+		document.head.appendChild(script);
+		script.remove();
 	};
 
 	beforeEach(() => {

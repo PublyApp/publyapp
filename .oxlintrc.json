@@ -111,8 +111,6 @@
 		"house/no-iife": "off",
 		"house/no-never-any-casts": "off",
 		"house/prefer-early-return": "off",
-		"typescript/await-thenable": "off",
-		"typescript/no-implied-eval": "off",
 		"react/set-state-in-effect": "off",
 		"react/exhaustive-effect-dependencies": "off",
 		"react/todo": "off",
