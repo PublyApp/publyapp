@@ -1,8 +1,14 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { logger } from '@org/shared-ts/lib/logger';
 
-import { ServerFailure, throwServerFailurePayload } from './server-failure';
+import {
+	ServerFailure,
+	throwServerFailure,
+	throwServerFailurePayload,
+} from './server-failure';
+import { serverFailureAdapter } from './server-failure-adapter';
 
 const catchThrown = (run: () => void): Error | undefined => {
 	try {
@@ -44,5 +50,28 @@ describe('ServerFailure', () => {
 			status: 403,
 			detail: 'user has no accessible scope',
 		});
+	});
+});
+
+describe('an unknown failure', () => {
+	test('sends the browser no internal text, only a generic detail and a correlation id', () => {
+		const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
+		const raw = 'connect ECONNREFUSED internal-db.corp.local:5432';
+
+		const thrown = catchThrown(() =>
+			throwServerFailure(new Error(raw), 'fallback'),
+		);
+		const serialized = serverFailureAdapter.toSerializable(
+			thrown as ServerFailure,
+		);
+
+		expect(JSON.stringify(serialized)).not.toContain('internal-db');
+		expect(serialized.detail).toBe('An unexpected error occurred');
+		expect(serialized.traceId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(logged).toHaveBeenCalledWith(
+			expect.any(String),
+			expect.objectContaining({ traceId: serialized.traceId }),
+		);
+		logged.mockRestore();
 	});
 });

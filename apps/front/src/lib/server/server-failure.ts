@@ -1,4 +1,5 @@
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import type { JsonObject } from '@org/shared-ts/types/json.types';
 
 export type ServerFailurePayload = {
@@ -20,6 +21,28 @@ const readTraceId = (
 		return undefined;
 	}
 	return traceId.trim();
+};
+
+/**
+ * The text the browser gets for a failure nobody classified. The raw message
+ * (it can name an internal host or carry a stack) stays in the server log,
+ * next to the correlation id the browser receives as `traceId`.
+ */
+const UNKNOWN_FAILURE_DETAIL = 'An unexpected error occurred';
+
+const toUnknownFailurePayload = (error: unknown) => {
+	const traceId = crypto.randomUUID();
+	logger.error('server failure of unknown kind', {
+		traceId,
+		error: toLogError(error),
+	});
+	return {
+		responseStatusCode: 500,
+		status: 500,
+		title: 'Request failed',
+		detail: UNKNOWN_FAILURE_DETAIL,
+		traceId,
+	} satisfies ServerFailurePayload;
 };
 
 const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
@@ -54,13 +77,8 @@ const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
 		};
 	}
 
-	if (failure.kind === 'unknown' && failure.message) {
-		return {
-			responseStatusCode: 500,
-			status: 500,
-			title: 'Request failed',
-			detail: failure.message,
-		};
+	if (failure.kind === 'unknown') {
+		return toUnknownFailurePayload(error);
 	}
 
 	return {

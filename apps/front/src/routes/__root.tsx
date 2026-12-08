@@ -35,7 +35,7 @@ import {
 	hasExactAuthedRouteMatch,
 	isTenantPortalPath,
 } from '~/lib/navigation/route-shell';
-import { ServerFailure } from '~/lib/server/server-failure';
+import { ServerFailure, throwServerFailure } from '~/lib/server/server-failure';
 import { getServerSessionAction } from '~/lib/server/session-actions';
 import { subscribeToSessionInvalidated } from '~/lib/session/session-invalidation-channel';
 import {
@@ -164,6 +164,9 @@ const parseRedirectCode = async (
 		return result?.redirectCode ?? null;
 	} catch (error: unknown) {
 		const failure = toApiFailure(error);
+		if (failure.kind === 'unknown') {
+			return throwServerFailure(error, 'failed to resolve redirect code');
+		}
 		if (failure.kind !== 'problem') {
 			throw error;
 		}
