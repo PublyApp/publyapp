@@ -1,16 +1,19 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+type ToastFn = (message: string, options?: Record<string, unknown>) => void;
+
 const mocks = vi.hoisted(() => ({
-	loggerError: vi.fn(),
+	loggerError:
+		vi.fn<(message: string, context?: Record<string, unknown>) => void>(),
 	sonnerImportCount: 0,
 	rejectSonnerImport: false,
-	toastDefault: vi.fn(),
+	toastDefault: vi.fn<ToastFn>(),
 	toast: {
-		error: vi.fn(),
-		info: vi.fn(),
-		success: vi.fn(),
-		warning: vi.fn(),
+		error: vi.fn<ToastFn>(),
+		info: vi.fn<ToastFn>(),
+		success: vi.fn<ToastFn>(),
+		warning: vi.fn<ToastFn>(),
 	},
 }));
 

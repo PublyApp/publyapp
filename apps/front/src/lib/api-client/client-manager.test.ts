@@ -6,12 +6,12 @@ describe('buildCustomFetch', () => {
 	test('passes an attempt cancellation signal to the underlying request', async () => {
 		const controller = new AbortController();
 		let receivedSignal: AbortSignal | null | undefined;
-		const fetchImpl = vi.fn(
-			async (_input: RequestInfo | URL, init?: RequestInit) => {
-				receivedSignal = init?.signal;
-				return new Response(null, { status: 204 });
-			},
-		);
+		const fetchImpl = vi.fn<
+			(_input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+		>(async (_input, init) => {
+			receivedSignal = init?.signal;
+			return new Response(null, { status: 204 });
+		});
 		const request = buildCustomFetch({
 			apiBaseUrl: 'https://api.example.test',
 			fetchImpl,

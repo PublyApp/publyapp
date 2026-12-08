@@ -9,7 +9,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
 	const state = {
-		imagePost: vi.fn(),
+		imagePost: vi.fn<(body: unknown) => Promise<void>>(),
 		/** Which list each call addressed: the post's own or a segment's. */
 		calls: [] as string[],
 	};
@@ -51,7 +51,7 @@ const mocks = vi.hoisted(() => {
 					},
 					__postId: postId,
 				}),
-				patch: vi.fn(),
+				patch: vi.fn<() => void>(),
 			},
 		},
 	};

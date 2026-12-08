@@ -28,6 +28,7 @@ import type { i18n as I18nInstance } from 'i18next';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 
 vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
@@ -94,7 +95,7 @@ const renderTable = (
 					isError: false,
 					error: null,
 					data: undefined,
-					refetch: vi.fn(),
+					refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 				},
 				hasActiveSearch: false,
 				pagination: {
@@ -210,7 +211,7 @@ describe('DataTable range counter — the #282 state matrix (real bundles)', () 
 						isError: false,
 						error: null,
 						data: undefined,
-						refetch: vi.fn(),
+						refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 					},
 					hasActiveSearch: false,
 					pagination: {

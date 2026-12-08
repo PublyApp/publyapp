@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	get: vi.fn(),
-	getOrCreateClient: vi.fn(),
+	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({

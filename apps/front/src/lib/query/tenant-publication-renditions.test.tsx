@@ -6,9 +6,10 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Mock } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -62,6 +63,11 @@ const parseRendition = (
 		createRenditionResponseFromDiscriminatorValue,
 	) as RenditionResponse;
 };
+
+type PutFn = (
+	publicationId: string,
+	body: SetPublicationRenditionBody,
+) => Promise<object>;
 
 interface RenditionMethods {
 	get?: Mock;
@@ -235,7 +241,9 @@ describe('toTenantPublicationRendition', () => {
 
 describe('tenantPublicationRenditionQueryOptions', () => {
 	test('reads GET rendition of exactly that publication, under a tenant-scoped key', async () => {
-		const get = vi.fn().mockResolvedValue({ publicationId: 'pub-1' });
+		const get = vi
+			.fn<(publicationId: string) => Promise<object>>()
+			.mockResolvedValue({ publicationId: 'pub-1' });
 		stubClient({ get });
 
 		const key = tenantPublicationRenditionQueryOptions.queryKey({
@@ -256,7 +264,7 @@ describe('tenantPublicationRenditionQueryOptions', () => {
 
 describe('useSavePublicationRenditionMutation', () => {
 	test('PUTs the overrides and refreshes the rendition, the queue/calendar and history', async () => {
-		const put = vi.fn().mockResolvedValue({});
+		const put = vi.fn<PutFn>().mockResolvedValue({});
 		stubClient({ put });
 		const { result, invalidate } = renderWithClient(() =>
 			useSavePublicationRenditionMutation(),
@@ -298,7 +306,7 @@ describe('useSavePublicationRenditionMutation', () => {
 	});
 
 	test('a media override without an image list sends alt texts only (the destination keeps inheriting the images)', async () => {
-		const put = vi.fn().mockResolvedValue({});
+		const put = vi.fn<PutFn>().mockResolvedValue({});
 		stubClient({ put });
 		const { result } = renderWithClient(() =>
 			useSavePublicationRenditionMutation(),
@@ -318,7 +326,7 @@ describe('useSavePublicationRenditionMutation', () => {
 	});
 
 	test('no overrides at all is an empty PUT body (the destination follows the shared post)', async () => {
-		const put = vi.fn().mockResolvedValue({});
+		const put = vi.fn<PutFn>().mockResolvedValue({});
 		stubClient({ put });
 		const { result } = renderWithClient(() =>
 			useSavePublicationRenditionMutation(),
@@ -336,7 +344,7 @@ describe('useSavePublicationRenditionMutation', () => {
 
 	test('a refused PUT (409/422) rejects so the editor can show the cause inline', async () => {
 		const refusal = { responseStatusCode: 409 };
-		stubClient({ put: vi.fn().mockRejectedValue(refusal) });
+		stubClient({ put: vi.fn<PutFn>().mockRejectedValue(refusal) });
 		const { result } = renderWithClient(() =>
 			useSavePublicationRenditionMutation(),
 		);
@@ -353,7 +361,9 @@ describe('useSavePublicationRenditionMutation', () => {
 
 describe('useResetPublicationRenditionMutation', () => {
 	test('DELETEs the rendition of exactly that publication and refreshes the same families', async () => {
-		const del = vi.fn().mockResolvedValue({});
+		const del = vi
+			.fn<(publicationId: string) => Promise<object>>()
+			.mockResolvedValue({});
 		stubClient({ delete: del });
 		const { result, invalidate } = renderWithClient(() =>
 			useResetPublicationRenditionMutation(),

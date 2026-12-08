@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 				meta?: { skipAuthedErrorBackstop?: boolean };
 		  }
 		| undefined,
-	userAuthDataGet: vi.fn(),
+	userAuthDataGet: vi.fn<() => Promise<object>>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({

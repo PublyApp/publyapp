@@ -5,7 +5,7 @@ import {
 	buildScopedQueryOptions,
 	scopedKey,
 } from './create-hooks';
-
+import type { OnLogout, OnToast } from './types';
 type FakeClient = {
 	scope: 'tenant' | 'staff' | 'anonymous';
 	tenantId?: string;
@@ -19,13 +19,17 @@ type Accessor = {
 };
 
 const createAccessor = () => ({
-	getOrCreateClient: vi.fn((tenantId: string) => ({
+	getOrCreateClient: vi.fn<(tenantId: string) => FakeClient>((tenantId) => ({
 		scope: 'tenant' as const,
 		tenantId,
 	})),
-	getOrCreateStaffClient: vi.fn(() => ({ scope: 'staff' as const })),
-	getOrCreateTenantScopeClient: vi.fn(() => ({ scope: 'tenant' as const })),
-	getOrCreateAnonymousClient: vi.fn(() => ({ scope: 'anonymous' as const })),
+	getOrCreateStaffClient: vi.fn<() => FakeClient>(() => ({ scope: 'staff' })),
+	getOrCreateTenantScopeClient: vi.fn<() => FakeClient>(() => ({
+		scope: 'tenant',
+	})),
+	getOrCreateAnonymousClient: vi.fn<() => FakeClient>(() => ({
+		scope: 'anonymous',
+	})),
 });
 
 // The generated `onError` forwards any thrown value to `toApiFailure(unknown)`,
@@ -269,8 +273,8 @@ test('anonymous query key includes variables for cache separation', () => {
 });
 
 test('tenant onError triggers onLogout for 401 and skips toast', async () => {
-	const onLogout = vi.fn();
-	const onToast = vi.fn();
+	const onLogout = vi.fn<OnLogout>();
+	const onToast = vi.fn<OnToast>();
 	const options = buildScopedQueryOptions(
 		'tenant',
 		{
@@ -289,9 +293,9 @@ test('tenant onError triggers onLogout for 401 and skips toast', async () => {
 });
 
 test('non-401 errors trigger onToast for tenant scope', async () => {
-	const onLogout = vi.fn();
-	const onToast = vi.fn();
-	const onError = vi.fn();
+	const onLogout = vi.fn<OnLogout>();
+	const onToast = vi.fn<OnToast>();
+	const onError = vi.fn<(error: Error) => void>();
 	const options = buildScopedQueryOptions(
 		'tenant',
 		{
@@ -313,7 +317,7 @@ test('non-401 errors trigger onToast for tenant scope', async () => {
 });
 
 test('local onError is called even when generated handler throws', () => {
-	const onError = vi.fn();
+	const onError = vi.fn<(error: Error) => void>();
 	const options = buildScopedQueryOptions(
 		'tenant',
 		{
@@ -338,8 +342,8 @@ test('local onError is called even when generated handler throws', () => {
 });
 
 test('anonymous auth errors do not trigger onLogout for 401', async () => {
-	const onLogout = vi.fn();
-	const onToast = vi.fn();
+	const onLogout = vi.fn<OnLogout>();
+	const onToast = vi.fn<OnToast>();
 	const options = buildScopedQueryOptions(
 		'anonymous',
 		{
@@ -369,8 +373,8 @@ test('scopedKey prepends the scope prefix a query factory produces', () => {
 });
 
 test('auth query errors follow anonymous-style 401 handling (no onLogout)', async () => {
-	const onLogout = vi.fn();
-	const onToast = vi.fn();
+	const onLogout = vi.fn<OnLogout>();
+	const onToast = vi.fn<OnToast>();
 	const options = buildScopedQueryOptions(
 		'auth',
 		{

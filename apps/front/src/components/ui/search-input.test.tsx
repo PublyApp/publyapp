@@ -28,7 +28,7 @@ describe('SearchInput', () => {
 	});
 
 	test('reports typed values and empties, fires the change handler, and refocuses on clear', () => {
-		const onValueChange = vi.fn();
+		const onValueChange = vi.fn<(value: string) => void>();
 		const { rerender } = render(
 			<SearchInput
 				value=""
@@ -69,7 +69,7 @@ describe('SearchInput', () => {
 		const { rerender } = render(
 			<SearchInput
 				value=""
-				onValueChange={vi.fn()}
+				onValueChange={vi.fn<(value: string) => void>()}
 				aria-label="Search"
 				clearLabel="Clear search"
 			/>,
@@ -82,7 +82,7 @@ describe('SearchInput', () => {
 		rerender(
 			<SearchInput
 				value="ada"
-				onValueChange={vi.fn()}
+				onValueChange={vi.fn<(value: string) => void>()}
 				aria-label="Search"
 				clearLabel="Clear search"
 			/>,
@@ -100,7 +100,7 @@ describe('SearchInput', () => {
 		render(
 			<SearchInput
 				value="ada"
-				onValueChange={vi.fn()}
+				onValueChange={vi.fn<(value: string) => void>()}
 				aria-label="Search"
 				clearLabel="Clear search"
 			/>,
@@ -118,7 +118,7 @@ describe('SearchInput', () => {
 		render(
 			<SearchInput
 				value=""
-				onValueChange={vi.fn()}
+				onValueChange={vi.fn<(value: string) => void>()}
 				aria-label="Search"
 				className="mt-2"
 			/>,
@@ -133,7 +133,11 @@ describe('SearchInput', () => {
 
 	test('defaults to type=search (implicit searchbox role), not a text type swap', () => {
 		render(
-			<SearchInput value="" onValueChange={vi.fn()} aria-label="Search" />,
+			<SearchInput
+				value=""
+				onValueChange={vi.fn<(value: string) => void>()}
+				aria-label="Search"
+			/>,
 		);
 
 		const input = screen.getByRole('searchbox', { name: 'Search' });
@@ -194,7 +198,11 @@ describe('SearchInput', () => {
 		});
 
 		render(
-			<SearchInput value="" onValueChange={vi.fn()} aria-label="Search" />,
+			<SearchInput
+				value=""
+				onValueChange={vi.fn<(value: string) => void>()}
+				aria-label="Search"
+			/>,
 		);
 		const input = screen.getByRole('searchbox', { name: 'Search' });
 		// The rule's selector requires BOTH of these on the real element — if
@@ -430,7 +438,7 @@ describe('SearchInput', () => {
 		render(
 			<SearchInput
 				value=""
-				onValueChange={vi.fn()}
+				onValueChange={vi.fn<(value: string) => void>()}
 				aria-label="Search"
 				size="table"
 			/>,

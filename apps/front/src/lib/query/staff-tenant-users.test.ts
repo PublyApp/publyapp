@@ -19,6 +19,7 @@ import {
 	toStaffTenantUserDetails,
 	toStaffTenantUserRows,
 } from '~/lib/query/staff-tenant-users';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import { TenantUserStatusObject } from '@org/client-ts/models/index';
 import type {
@@ -28,14 +29,24 @@ import type {
 	TenantUserItem,
 } from '@org/client-ts/models/index';
 
+type StubOptions = Record<string, unknown>;
+
+type BulkOutcome = {
+	succeededCount: number;
+	failedCount: number;
+	failedItems: unknown[];
+};
+
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
-	useMutation: vi.fn((options: unknown) => options),
+	getOrCreateStaffClient: vi.fn<(tenantId?: string) => StubApiClient>(),
+	useMutation: vi.fn<(options: StubOptions) => StubOptions>(
+		(options) => options,
+	),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
 	useMutation: mocks.useMutation,
-	useQuery: vi.fn(),
+	useQuery: vi.fn<(options: StubOptions) => void>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -216,12 +227,14 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 
 describe('bulkCreateStaffTenantInvitationsMutationOptions', () => {
 	test('uses the generated tenant bulk invitation endpoint with local feedback ownership', async () => {
-		const post = vi.fn().mockResolvedValue({
-			succeededCount: 1,
-			failedCount: 0,
-			failedItems: [],
-		});
-		const byTenantId = vi.fn(() => ({
+		const post = vi
+			.fn<(body: unknown) => Promise<BulkOutcome>>()
+			.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 0,
+				failedItems: [],
+			});
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
 			users: { invitations: { bulk: { post } } },
 		}));
 		mocks.getOrCreateStaffClient.mockReturnValue({
@@ -482,18 +495,20 @@ describe('toStaffTenantUserDetails', () => {
 
 describe('removeStaffTenantUserMutationOptions', () => {
 	test('calls the generated delete mutation for tenant-user removal', async () => {
-		const removeUser = vi.fn().mockResolvedValue({
-			key: 'tenant-user-removed-success',
-			message: 'Tenant user was removed',
-		});
-		const byUserId = vi.fn((userId: string) => ({
+		const removeUser = vi
+			.fn<() => Promise<{ key: string; message: string }>>()
+			.mockResolvedValue({
+				key: 'tenant-user-removed-success',
+				message: 'Tenant user was removed',
+			});
+		const byUserId = vi.fn<(userId: string) => object>((userId) => ({
 			delete: removeUser,
 			userId,
 		}));
 		const users = {
 			byUserId,
 		};
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			users,
 			tenantId,
 		}));
@@ -599,13 +614,18 @@ describe('toStaffTenantUserBulkActionSummary', () => {
 
 describe('bulkRemoveStaffTenantUsersMutationOptions', () => {
 	test('calls the generated bulk-remove mutation with wrapped user ids', async () => {
-		const bulkRemovePost = vi.fn().mockResolvedValue({
-			succeededCount: 1,
-			failedCount: 0,
-			failedItems: [],
-		});
+		const bulkRemovePost = vi
+			.fn<(body: unknown) => Promise<BulkOutcome>>()
+			.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 0,
+				failedItems: [],
+			});
 		const users = { bulkRemove: { post: bulkRemovePost } };
-		const byTenantId = vi.fn((tenantId: string) => ({ users, tenantId }));
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
+			users,
+			tenantId,
+		}));
 
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { tenants: { byTenantId } },
@@ -632,9 +652,14 @@ describe('bulkRemoveStaffTenantUsersMutationOptions', () => {
 describe('exportStaffTenantUsersMutationOptions', () => {
 	test('calls the generated export endpoint with the selected ids', async () => {
 		const buffer = new ArrayBuffer(4);
-		const exportGet = vi.fn().mockResolvedValue(buffer);
+		const exportGet = vi
+			.fn<(config: unknown) => Promise<ArrayBuffer>>()
+			.mockResolvedValue(buffer);
 		const users = { exportEscaped: { get: exportGet } };
-		const byTenantId = vi.fn((tenantId: string) => ({ users, tenantId }));
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
+			users,
+			tenantId,
+		}));
 
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { tenants: { byTenantId } },
@@ -655,7 +680,7 @@ describe('exportStaffTenantUsersMutationOptions', () => {
 
 describe('invalidateStaffTenantUsers', () => {
 	test('invalidates the shared staff-tenant-users scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantUsers({ invalidateQueries } satisfies Pick<
 			QueryClient,

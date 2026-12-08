@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 describe('ListCard', () => {
 	test('renders the header, title and foot and opens the row', () => {
-		const onOpen = vi.fn();
+		const onOpen = vi.fn<() => void>();
 		render(
 			<ListCard
 				onOpen={onOpen}
@@ -34,7 +34,7 @@ describe('ListCard', () => {
 	test('shows the e-mail once when the code repeats the sub line', () => {
 		render(
 			<ListCard
-				onOpen={vi.fn()}
+				onOpen={vi.fn<() => void>()}
 				openLabel="Ouvrir Demo Staff 6"
 				code="demo.staff6@example.com"
 				title="Demo Staff 6"
@@ -48,7 +48,7 @@ describe('ListCard', () => {
 	test('renders a card with no code', () => {
 		render(
 			<ListCard
-				onOpen={vi.fn()}
+				onOpen={vi.fn<() => void>()}
 				openLabel="Ouvrir Demo Staff 6"
 				title="Demo Staff 6"
 				sub="demo.staff6@example.com"

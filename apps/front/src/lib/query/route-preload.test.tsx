@@ -27,7 +27,10 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 import QueryDisplay from '~/components/query-display';
+import type { displayMutationFeedback } from '~/lib/mutation-feedback/mutation-toast';
 import { handleAuthedQueryError } from '~/router';
+
+import type { Logger } from '@org/shared-ts/lib/logger';
 
 import {
 	preloadRouteQueries,
@@ -37,16 +40,16 @@ import {
 } from './route-preload';
 
 const mocks = vi.hoisted(() => ({
-	loggerWarn: vi.fn(),
-	triggerSessionInvalidated: vi.fn(),
+	loggerWarn: vi.fn<Logger['warn']>(),
+	triggerSessionInvalidated: vi.fn<() => void>(),
 }));
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
 	logger: {
 		warn: mocks.loggerWarn,
-		error: vi.fn(),
-		info: vi.fn(),
-		debug: vi.fn(),
+		error: vi.fn<Logger['error']>(),
+		info: vi.fn<Logger['info']>(),
+		debug: vi.fn<Logger['debug']>(),
 	},
 	toLogError: (error: unknown) =>
 		error instanceof Error ? error : new Error(String(error)),
@@ -57,7 +60,9 @@ vi.mock('~/lib/session/session-invalidation-channel', () => ({
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayMutationFeedback: vi.fn(() => Promise.resolve()),
+	displayMutationFeedback: vi.fn<typeof displayMutationFeedback>(() =>
+		Promise.resolve(),
+	),
 }));
 
 vi.mock('react-i18next', async (importOriginal) => {
@@ -180,7 +185,9 @@ afterEach(() => {
 
 describe('preloadRouteQueries', () => {
 	test('a cold hover fetches the destination query exactly once, without navigating', async () => {
-		const fetcher = vi.fn(async () => ({ ok: true }));
+		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
+			ok: true,
+		}));
 		const options: RouteQueryOptions = {
 			queryKey: () => ['preload-cold'],
 			fetcher,
@@ -201,7 +208,9 @@ describe('preloadRouteQueries', () => {
 	});
 
 	test('a warm hover does not refetch when the factory declares no staleTime (C1)', async () => {
-		const fetcher = vi.fn(async () => ({ ok: true }));
+		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
+			ok: true,
+		}));
 		const options: RouteQueryOptions = {
 			queryKey: () => ['preload-warm'],
 			fetcher,
@@ -226,7 +235,7 @@ describe('preloadRouteQueries', () => {
 	});
 
 	test('a failing preload is silent, then the page shows its own error', async () => {
-		const fetcher = vi.fn(async () => {
+		const fetcher = vi.fn<() => Promise<never>>(async () => {
 			throw new Error('boom');
 		});
 		const options: RouteQueryOptions = {
@@ -268,9 +277,9 @@ describe('preloadRouteQueries', () => {
 
 	test('an expired session does not log out on hover, but does when the click lands during the pending preload', async () => {
 		const pending: DeferredRejection = {};
-		const fetcher = vi.fn(
+		const fetcher = vi.fn<() => Promise<object>>(
 			() =>
-				new Promise<unknown>((_resolve, reject) => {
+				new Promise<never>((_resolve, reject) => {
 					pending.reject = reject;
 				}),
 		);
@@ -306,9 +315,9 @@ describe('preloadRouteQueries', () => {
 
 	test('an expired session on a hover with nothing rendered stays silent', async () => {
 		const pending: DeferredRejection = {};
-		const fetcher = vi.fn(
+		const fetcher = vi.fn<() => Promise<object>>(
 			() =>
-				new Promise<unknown>((_resolve, reject) => {
+				new Promise<never>((_resolve, reject) => {
 					pending.reject = reject;
 				}),
 		);
@@ -333,7 +342,7 @@ describe('preloadRouteQueries', () => {
 	});
 
 	test('a query an already-mounted page observes is never re-warmed (M3)', async () => {
-		const fetcher = vi.fn(async () => {
+		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => {
 			if (fetcher.mock.calls.length > 1) {
 				throw UNAUTHORIZED;
 			}
@@ -375,7 +384,9 @@ describe('preloadRouteQueries', () => {
 	});
 
 	test('a staleTime: Infinity factory is never refetched (M2)', async () => {
-		const fetcher = vi.fn(async () => ({ ok: true }));
+		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
+			ok: true,
+		}));
 		const options: RouteQueryOptions = {
 			queryKey: () => ['preload-session-stable'],
 			fetcher,
@@ -428,13 +439,16 @@ describe('preloadRouteQueries', () => {
 	});
 
 	test('an infinite entry warms the { pages, pageParams } shape with the page signal', async () => {
-		const fetcher = vi.fn(
-			async (
+		const fetcher = vi.fn<
+			(
 				_variables: Record<string, never>,
 				pageParam: unknown,
 				signal?: AbortSignal,
-			) => ({ pageParam, aborted: signal?.aborted ?? null }),
-		);
+			) => Promise<{ pageParam: unknown; aborted: boolean | null }>
+		>(async (_variables, pageParam, signal) => ({
+			pageParam,
+			aborted: signal?.aborted ?? null,
+		}));
 		const options: RouteInfiniteQueryOptions = {
 			queryKey: () => ['preload-infinite'],
 			fetcher,

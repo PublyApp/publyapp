@@ -250,7 +250,7 @@ describe('isStaffTenantInvitationRevocable', () => {
 
 describe('invalidateStaffTenantInvitations', () => {
 	test('invalidates the shared staff-tenant-invitations scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantInvitations({ invalidateQueries } satisfies Pick<
 			QueryClient,
