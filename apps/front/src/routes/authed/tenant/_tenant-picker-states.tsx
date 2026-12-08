@@ -53,14 +53,11 @@ export const TenantPortalErrorState = ({
 					<Button
 						variant="ghost"
 						type="button"
-						disabled={isLoggingOut}
+						loading={isLoggingOut}
 						onClick={() => logout()}
 						className="text-muted-foreground"
 						data-testid="tenant-portal-error-logout-button"
 					>
-						{isLoggingOut ? (
-							<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
-						) : null}
 						{t('log-out')}
 					</Button>
 				</>
@@ -98,13 +95,10 @@ export const TenantPortalEmptyState = ({
 				actions={
 					<Button
 						variant="outline"
-						disabled={isLoggingOut}
+						loading={isLoggingOut}
 						onClick={() => logout()}
 						data-testid="tenant-portal-logout-button"
 					>
-						{isLoggingOut ? (
-							<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
-						) : null}
 						{t('log-out')}
 					</Button>
 				}

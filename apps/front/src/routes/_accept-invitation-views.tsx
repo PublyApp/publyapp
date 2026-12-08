@@ -130,7 +130,7 @@ export const AuthLookupErrorView = ({
 			<Button
 				type="button"
 				variant="outline"
-				disabled={isRetrying}
+				loading={isRetrying}
 				onClick={onRetry}
 			>
 				{t('common:try-again')}
@@ -294,6 +294,7 @@ export const NewUserForm = ({
 						type="submit"
 						variant="default"
 						disabled={!isHydrated || isSubmitting}
+						loading={isSubmitting}
 						className="h-12 w-full text-sm lg:h-11"
 					>
 						{t('create-account')}
@@ -363,6 +364,7 @@ export const ExistingMatchView = ({
 				type="button"
 				variant="default"
 				disabled={isSubmitting || isLoggingOut}
+				loading={isSubmitting}
 				className="h-12 w-full text-sm lg:h-11"
 				onClick={() => submit({ mode: 'existing-account' })}
 			>
@@ -502,7 +504,7 @@ export const MismatchView = ({
 			<Button
 				type="button"
 				variant="default"
-				disabled={isLoggingOut}
+				loading={isLoggingOut}
 				className="h-12 w-full text-sm lg:h-11"
 				onClick={() => logout({ redirectTo })}
 			>

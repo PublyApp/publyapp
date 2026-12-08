@@ -345,7 +345,6 @@ const EN_LABELS: TestLabelMap = {
 	'posts:unsaved-changes-title': 'Unsaved changes',
 	'posts:unsaved-changes-description':
 		'You have unsaved changes. Leave without saving?',
-	'posts:saving': 'Saving...',
 	'posts:save': 'Save',
 	'common:cancel': 'Cancel',
 	'common:leave': 'Leave',

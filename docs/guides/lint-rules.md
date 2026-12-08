@@ -100,7 +100,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Shipped in / Enforced in:** #1303 (22 baseline offenders across 12 files extracted in the same PR → 0 at enforcement).
 - **Re-measured in:** #1327 after peeling conditional/logical callees — 0 offenders across `apps/front/src`, `packages/**`, `apps/front/scripts` (config-copy method, oxlint 1.79.0, plugin firing verified by an injected probe file).
 
-## Anti-slop rules (`packages/lint-ts/src/anti-slop/`, vendored from dmmulroy/anti-slop)
+## Anti-slop rules (shared plugin from `@radandevist/conventions`, loaded through the `extends` of `.oxlintrc.json`)
 
 The 15 `anti-slop/*` rules are installed **neutral** (all `off`) and released as a **ladder**: one rule per PR, switched straight to `error` with every violation in the repo fixed in that same PR — never a `warn` stage, never a baseline of tolerated hits. The measured baseline per rule lives on issue #1160; pick the next rung from it. A PR that enables a rule must show `pnpm lint` green repo-wide at its tip.
 
@@ -398,3 +398,7 @@ do not scaffold the rule.
 
 If the cleanup is too broad to land safely with the rule, stop. Land the independently justified
 code cleanup first, then propose the guard only after the tree is clean.
+
+## Shared conventions rules switched off (counted exceptions)
+
+`.oxlintrc.json` extends the conventions oxlint config (`lint/oxlint-react.json`). Shared rules that fire on existing code are turned `off` in the root `rules` block (tests-only noise: `vitest/*`, `typescript/no-base-to-string`, `typescript/restrict-template-expressions`, `typescript/require-array-sort-compare`, `typescript/await-thenable`; React compiler rules: `react/set-state-in-effect`, `react/exhaustive-effect-dependencies`, `react/todo`, `react/purity`, and others). Each one is a follow-up to fix and re-enable, not a decision. The `house/*` rules that duplicate our `publy/*` rules are also off: one copy of each check.

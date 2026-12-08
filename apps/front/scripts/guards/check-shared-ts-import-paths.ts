@@ -401,8 +401,6 @@ const scriptKindForPath = (relativePath: string): ts.ScriptKind => {
 		case '.tsx':
 			return ts.ScriptKind.TSX;
 		case '.ts':
-			return ts.ScriptKind.External;
-		case '.ts':
 		default:
 			return ts.ScriptKind.TS;
 	}

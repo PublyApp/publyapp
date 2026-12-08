@@ -158,10 +158,10 @@ export const AuditLogExportDrawer = ({
 						onClick={() => {
 							void handleExport();
 						}}
-						disabled={isExporting}
+						loading={isExporting}
 					>
 						<IconDownload aria-hidden="true" className="size-4" />
-						{isExporting ? t('exporting') : t('export')}
+						{t('export')}
 					</Button>
 				</DrawerFooter>
 			</DrawerContent>

@@ -24,7 +24,7 @@ describe('CreatePostActions', () => {
 });
 
 describe('HandoffPanel', () => {
-	test('the retry button says images are being sent, not that the post is saving (#2408)', () => {
+	test('a busy retry button keeps its label and shows aria-busy (#2634)', () => {
 		const props = { cause: '', onRetry: vi.fn(), onDiscard: vi.fn() };
 		const { rerender } = render(<HandoffPanel {...props} busy={false} />);
 		expect(
@@ -34,6 +34,11 @@ describe('HandoffPanel', () => {
 		rerender(<HandoffPanel {...props} busy />);
 		expect(
 			screen.getByTestId('tenant-posts-create-image-retry').textContent,
-		).toBe('posts:image-retrying');
+		).toBe('posts:image-retry');
+		expect(
+			screen
+				.getByTestId('tenant-posts-create-image-retry')
+				.getAttribute('aria-busy'),
+		).toBe('true');
 	});
 });

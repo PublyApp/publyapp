@@ -73,7 +73,7 @@ export const SettingsGeneralIdentityCard = ({
 				/>
 
 				<div className="flex items-center gap-3 pt-2">
-					<Button type="submit" variant="default" disabled={isSubmittingForm}>
+					<Button type="submit" variant="default" loading={isSubmittingForm}>
 						{t('common:save-changes')}
 					</Button>
 				</div>

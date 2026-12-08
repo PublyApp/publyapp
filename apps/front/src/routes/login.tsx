@@ -3,7 +3,6 @@ import {
 	IconAlertCircle,
 	IconCircleCheck,
 	IconClockExclamation,
-	IconLoader2,
 	IconLock,
 } from '@tabler/icons-react';
 import {
@@ -324,12 +323,10 @@ const LoginRoute = () => {
 						type="submit"
 						variant="default"
 						disabled={isDisabled}
+						loading={isSubmitting}
 						className="h-12 w-full text-sm lg:h-11"
 					>
-						{isSubmitting ? (
-							<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
-						) : null}
-						{isSubmitting ? t('signing-in') : t('common:sign-in')}
+						{t('common:sign-in')}
 					</Button>
 				</fieldset>
 			</form>

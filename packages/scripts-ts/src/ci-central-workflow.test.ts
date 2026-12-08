@@ -455,7 +455,7 @@ const assertE2eImageEnvPropagation = (
 			? {
 					...baseEnv,
 					PLAYWRIGHT_JSON_OUTPUT:
-						'\${{ github.workspace }}/e2e-artifacts/playwright-\${{ matrix.shard }}-of-6.json',
+						'${{ github.workspace }}/e2e-artifacts/playwright-${{ matrix.shard }}-of-6.json',
 				}
 			: baseEnv;
 	assert.deepEqual(
@@ -2042,7 +2042,7 @@ const executableWorkflowLines = (run: string): string[] =>
 			(line) =>
 				line.length > 0 &&
 				!line.startsWith('#') &&
-				!/^set -e/.test(line) &&
+				!line.startsWith('set -e') &&
 				!['then', 'else', 'fi', 'done', 'esac', ';;', 'do'].includes(line),
 		);
 

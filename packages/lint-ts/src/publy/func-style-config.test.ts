@@ -430,6 +430,60 @@ const gitIgnoreCheckerForWorkspace = (): GitIgnoreChecker | null => {
 	};
 };
 
+const TEXT_EXTENSIONS = new Set([
+	'.ts',
+	'.tsx',
+	'.mjs',
+	'.mts',
+	'.js',
+	'.jsx',
+	'.cts',
+	'.cjs',
+]);
+
+// Replicate the ignorePatterns from .oxlintrc.json so we scan the same
+// paths oxlint lints.
+const IGNORED_PREFIXES = [
+	'**/node_modules',
+	'**/build',
+	'**/dist',
+	'**/.turbo',
+	'**/.react-router',
+	'**/routeTree.gen.ts',
+	'packages/client-ts',
+	'apps/api/openapi',
+	'apps/api/Migrations',
+	'apps/api/bin',
+	'.config/dotnet-tools.json',
+	'apps/api/Generated',
+	'.dump',
+	'.mcp.json',
+	'.claude/settings.local.json',
+	'.agent/**',
+	'.agents/**',
+	'.claude/**',
+	'.codex/**',
+	'.continue/**',
+	'.cursor/**',
+	'.gemini/**',
+	'.opencode/**',
+	'.pi/**',
+	'.roo/**',
+	'.windsurf/**',
+	'.tmp',
+	// Exclude this test file from suppression scanning — it contains suppression
+	// patterns in string literals (fixture content) that are not actual suppressions.
+	'packages/lint-ts/src/publy/func-style-config.test.ts',
+];
+
+const isIgnored = (path: string): boolean => {
+	// Normalize to forward slashes
+	const normalized = path.replace(/\\/g, '/');
+	return IGNORED_PREFIXES.some((pattern) =>
+		matchGlobPattern(pattern, normalized),
+	);
+};
+
 // Finds every suppression comment across all text files in a directory tree.
 // This mirrors the exact paths oxlint lints: it scans the workspace root
 // and respects the same ignore patterns oxlint uses, so the inventory stays
@@ -446,64 +500,6 @@ const scanFuncStyleSuppressions = async (
 	walkRoots: readonly string[] = [rootDir],
 ): Promise<FuncStyleSuppressionEntry[]> => {
 	const entries: FuncStyleSuppressionEntry[] = [];
-	const TEXT_EXTENSIONS = new Set([
-		'.ts',
-		'.tsx',
-		'.mjs',
-		'.mts',
-		'.js',
-		'.jsx',
-		'.cts',
-		'.cjs',
-	]);
-
-	// Replicate the ignorePatterns from .oxlintrc.json so we scan the same
-	// paths oxlint lints.
-	const IGNORED_PREFIXES = [
-		'**/node_modules',
-		'**/build',
-		'**/dist',
-		'**/.turbo',
-		'**/.react-router',
-		'**/routeTree.gen.ts',
-		'packages/client-ts',
-		'apps/api/openapi',
-		'apps/api/Migrations',
-		'apps/api/bin',
-		'.config/dotnet-tools.json',
-		'apps/api/Generated',
-		'.dump',
-		'.mcp.json',
-		'.claude/settings.local.json',
-		'.agent/**',
-		'.agents/**',
-		'.claude/**',
-		'.codex/**',
-		'.continue/**',
-		'.cursor/**',
-		'.gemini/**',
-		'.opencode/**',
-		'.pi/**',
-		'.roo/**',
-		'.windsurf/**',
-		'packages/lint-ts/src/anti-slop/**',
-		'.tmp',
-		// Exclude this test file from suppression scanning — it contains suppression
-		// patterns in string literals (fixture content) that are not actual suppressions.
-		'packages/lint-ts/src/publy/func-style-config.test.ts',
-	];
-
-	const isIgnored = (path: string): boolean => {
-		// Normalize to forward slashes
-		const normalized = path.replace(/\\/g, '/');
-		for (const pattern of IGNORED_PREFIXES) {
-			if (matchGlobPattern(pattern, normalized)) {
-				return true;
-			}
-		}
-		return false;
-	};
-
 	// git's own ignore set is the authority for what the walk skips (issue
 	// #1909), united with the gate's static prefix list above. One batched
 	// `git check-ignore --stdin -z` per tree level, not one spawn per file.
@@ -742,7 +738,6 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 				'.pi/**',
 				'.roo/**',
 				'.windsurf/**',
-				'packages/lint-ts/src/anti-slop/**',
 			];
 
 			const currentPatterns = ROOT_CONFIG.ignorePatterns ?? [];
