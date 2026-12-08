@@ -7,12 +7,23 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidate: vi.fn(),
+	navigate:
+		vi.fn<(options: { to: string; replace: boolean }) => Promise<void>>(),
+	invalidate: vi.fn<() => Promise<void>>(),
 	searchStr: '',
-	login: vi.fn(),
-	completeLoginRedirect: vi.fn(),
-	postBroadcast: vi.fn(),
+	login:
+		vi.fn<
+			(input: {
+				data: { email: string; password: string };
+			}) => Promise<{ sessionExpiresAt: string }>
+		>(),
+	completeLoginRedirect:
+		vi.fn<
+			(input: {
+				data: { sessionExpiresAt: string };
+			}) => Promise<{ targetPath: string }>
+		>(),
+	postBroadcast: vi.fn<(channelName: string, data: { type: string }) => void>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

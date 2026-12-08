@@ -50,7 +50,12 @@ const scheduledDate = (onSchedule: ReturnType<typeof vi.fn>): Date => {
 
 describe('PublishScheduleRow (#2410)', () => {
 	test('shows the French date placeholder, not the browser mm/dd/yyyy', () => {
-		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 
 		const date = screen.getByTestId('tenant-posts-schedule-date');
 		expect(date.getAttribute('placeholder')).toBe('jj/mm/aaaa');
@@ -61,7 +66,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('reads a French date and the time into one instant', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		const date = screen.getByTestId('tenant-posts-schedule-date');
@@ -79,7 +84,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('an invalid date edit blocks Schedule instead of reusing the previous valid date', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		const date = screen.getByTestId('tenant-posts-schedule-date');
@@ -112,7 +117,12 @@ describe('PublishScheduleRow (#2410)', () => {
 	};
 
 	test('shows the time in 24 h in French, whatever 12 h convention was typed', () => {
-		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 
 		fill('tenant-posts-schedule-time', '10:30 pm');
 
@@ -123,7 +133,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('an invalid time blocks Schedule and shows one message under the fields', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -146,7 +156,12 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('both fields invalid: both point at the one rendered message', () => {
-		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 
 		fill('tenant-posts-schedule-date', '31/02/2099');
 		fill('tenant-posts-schedule-time', '25:99');
@@ -163,7 +178,7 @@ describe('PublishScheduleRow (#2410)', () => {
 
 	test('typing a valid time then clicking Schedule works without a prior blur', async () => {
 		const user = userEvent.setup();
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -178,7 +193,7 @@ describe('PublishScheduleRow (#2410)', () => {
 
 	test('typing an invalid time then clicking Schedule shows the error and sends nothing', async () => {
 		const user = userEvent.setup();
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -193,7 +208,7 @@ describe('PublishScheduleRow (#2410)', () => {
 
 	test('English: 10:30 PM is shown as typed and stored as 22:30', () => {
 		lang.current = 'en';
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		const time = screen.getByTestId('tenant-posts-schedule-time');
@@ -210,7 +225,12 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('French keeps the numeric keypad', () => {
-		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 		expect(
 			screen
 				.getByTestId('tenant-posts-schedule-time')
@@ -219,7 +239,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('clicking Schedule with only a date shows the incomplete message, never a silent no-op', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -232,7 +252,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('clicking Schedule with only an uncommitted time also asks for both', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fireEvent.change(screen.getByTestId('tenant-posts-schedule-time'), {
@@ -247,7 +267,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('retyping a committed time and clicking without a blur schedules what the field shows', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -264,7 +284,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('an invalid retype without a blur is refused, not replaced by the old committed time', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		render(<PublishScheduleRow disabled={false} onSchedule={onSchedule} />);
 
 		fill('tenant-posts-schedule-date', '02/01/2099');
@@ -288,7 +308,7 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('a language round-trip drops the typed text, so Schedule cannot submit what the fields no longer show', () => {
-		const onSchedule = vi.fn();
+		const onSchedule = vi.fn<(at: Date) => void>();
 		const { rerender } = render(
 			<PublishScheduleRow disabled={false} onSchedule={onSchedule} />,
 		);
@@ -320,13 +340,21 @@ describe('PublishScheduleRow (#2410)', () => {
 
 	test('a language change clears the refused-entry marking and message', () => {
 		const { rerender } = render(
-			<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />,
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
 		);
 		fill('tenant-posts-schedule-time', '25:99');
 		expect(screen.getByRole('alert')).toBeTruthy();
 
 		lang.current = 'en';
-		rerender(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		rerender(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(
@@ -337,7 +365,12 @@ describe('PublishScheduleRow (#2410)', () => {
 	});
 
 	test('typing again clears the marking and message before the next commit', () => {
-		render(<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />);
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
 		fill('tenant-posts-schedule-time', '25:99');
 		const time = screen.getByTestId('tenant-posts-schedule-time');
 		expect(time.getAttribute('aria-invalid')).toBe('true');
@@ -350,7 +383,10 @@ describe('PublishScheduleRow (#2410)', () => {
 
 	test('a refusal does not come back on an empty field after fr → en → fr', () => {
 		const ui = () => (
-			<PublishScheduleRow disabled={false} onSchedule={vi.fn()} />
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>
 		);
 		const { rerender } = render(ui());
 		fill('tenant-posts-schedule-time', '25:99');

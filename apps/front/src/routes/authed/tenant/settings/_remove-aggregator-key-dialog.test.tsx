@@ -45,7 +45,7 @@ describe('remove aggregator key dialog', () => {
 		render(
 			<RemoveAggregatorKeyDialog
 				aggregator={ROW}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);
@@ -57,8 +57,8 @@ describe('remove aggregator key dialog', () => {
 	});
 
 	test('ItShouldRemoveTheKeyOnlyAfterTheUserConfirms', async () => {
-		removeImpl = vi.fn().mockResolvedValue(undefined);
-		const onOpenChange = vi.fn();
+		removeImpl = vi.fn<typeof removeImpl>().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 
 		render(
 			<RemoveAggregatorKeyDialog
@@ -83,7 +83,7 @@ describe('remove aggregator key dialog', () => {
 		render(
 			<RemoveAggregatorKeyDialog
 				aggregator={null}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);

@@ -27,7 +27,7 @@ vi.mock('@tanstack/react-router', () => ({
 		...options,
 		options,
 	}),
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	Link: ({ children, to }: { children?: ReactNode; to: string }) => (
 		<a href={to}>{children}</a>
 	),
@@ -75,7 +75,10 @@ describe('authed layout 500 branch renders a translated code, not a hardcoded En
 
 		render(
 			<I18nextProvider i18n={i18n}>
-				<AuthedLayoutErrorBoundary error={new Error('boom')} reset={vi.fn()} />
+				<AuthedLayoutErrorBoundary
+					error={new Error('boom')}
+					reset={vi.fn<() => void>()}
+				/>
 			</I18nextProvider>,
 		);
 
@@ -89,7 +92,10 @@ describe('authed layout 500 branch renders a translated code, not a hardcoded En
 	test('French: paints the French 500 title, not the hardcoded English literal', () => {
 		render(
 			<I18nextProvider i18n={buildI18n('fr')}>
-				<AuthedLayoutErrorBoundary error={new Error('boom')} reset={vi.fn()} />
+				<AuthedLayoutErrorBoundary
+					error={new Error('boom')}
+					reset={vi.fn<() => void>()}
+				/>
 			</I18nextProvider>,
 		);
 

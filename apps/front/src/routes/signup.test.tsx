@@ -7,9 +7,25 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	registerAndRequestEmailVerification: vi.fn(),
-	guard: vi.fn(),
+	navigate:
+		vi.fn<
+			(options: { to: string; search?: Record<string, unknown> }) => void
+		>(),
+	registerAndRequestEmailVerification: vi.fn<
+		(input: {
+			data: {
+				firstName: string;
+				lastName: string;
+				email: string;
+				password: string;
+			};
+		}) => Promise<{
+			status: 'sent' | 'failed';
+			email: string;
+			cause?: Record<string, unknown>;
+		}>
+	>(),
+	guard: vi.fn<() => Promise<void>>(),
 	signupsEnabled: false,
 }));
 

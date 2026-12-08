@@ -18,6 +18,7 @@ import resourceEn from '~/i18n/locales/en';
 import resourceFr from '~/i18n/locales/fr';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { translateEnBundles } from '~/lib/testing/translate-en-bundles';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
@@ -31,20 +32,30 @@ const mocks = vi.hoisted(() => ({
 	walk: {
 		isPending: false,
 		error: null as Error | null,
-		restart: vi.fn(),
+		restart: vi.fn<() => void>(),
 	},
-	rendition: vi.fn(),
-	save: vi.fn(),
-	reset: vi.fn(),
+	rendition: vi.fn<() => Record<string, unknown>>(),
+	save: vi.fn<
+		(input: {
+			overrides: Record<string, unknown> | null;
+			[key: string]: unknown;
+		}) => Promise<void>
+	>(),
+	reset:
+		vi.fn<
+			(input: { tenantId: string; publicationId: string }) => Promise<void>
+		>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
-	getClientManager: () => ({ getOrCreateClient: vi.fn() }),
+	getClientManager: () => ({
+		getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
+	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	Link: ({ children }: { children: unknown }) => children,
 }));
 
@@ -179,7 +190,7 @@ const loaded = (rendition: {
 		isLoading: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 
@@ -328,12 +339,12 @@ describe('ScheduledRenditionsBlock stored overrides survive a round trip', () =>
 		await waitFor(() => {
 			expect(mocks.save).toHaveBeenCalledTimes(1);
 		});
-		const [[{ overrides }] = []] = mocks.save.mock.calls;
+		const overrides = mocks.save.mock.calls[0]?.[0]?.overrides;
 		// Later images keep flowing, and a text-only save never rewrites the media.
 		expect(overrides).toEqual({
 			media: { altTexts: [{ assetId: 'img-1', altText: 'Described' }] },
 		});
-		expect(overrides.media).not.toHaveProperty('assetIds');
+		expect(overrides?.media).not.toHaveProperty('assetIds');
 	});
 
 	// #2209: Kiota deserializes the API's `media: null` into an empty object.
@@ -708,7 +719,7 @@ describe('ScheduledRenditionsBlock', () => {
 				responseStatusCode: 404,
 				body: { status: 404, detail: 'Publication not found' },
 			},
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		renderBlock();

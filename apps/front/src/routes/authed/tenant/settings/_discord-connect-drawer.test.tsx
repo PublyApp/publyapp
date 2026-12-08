@@ -46,8 +46,8 @@ afterEach(() => {
 
 describe('discord connect drawer', () => {
 	test('ItShouldSendThePastedUrlAndCloseOnSuccess', async () => {
-		connectImpl = vi.fn().mockResolvedValue(undefined);
-		const onOpenChange = vi.fn();
+		connectImpl = vi.fn<typeof connectImpl>().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 
 		render(
 			<DiscordConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
@@ -68,12 +68,12 @@ describe('discord connect drawer', () => {
 	});
 
 	test('ItShouldSendTheAccountIdWhenReconnecting', async () => {
-		connectImpl = vi.fn().mockResolvedValue(undefined);
+		connectImpl = vi.fn<typeof connectImpl>().mockResolvedValue(undefined);
 
 		render(
 			<DiscordConnectDrawer
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 				account={{
 					id: 'a1',
@@ -107,7 +107,13 @@ describe('discord connect drawer', () => {
 	});
 
 	test('ItShouldKeepTheUrlMaskedAsAPasswordField', () => {
-		render(<DiscordConnectDrawer open onOpenChange={vi.fn()} tenantId="t1" />);
+		render(
+			<DiscordConnectDrawer
+				open
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+				tenantId="t1"
+			/>,
+		);
 
 		expect(
 			(screen.getByTestId('discord-webhook-url') as HTMLInputElement).type,
@@ -115,12 +121,12 @@ describe('discord connect drawer', () => {
 	});
 
 	test('ItShouldShowTheServersReasonOnTheUrlFieldAndNotCloseWhenRefused', async () => {
-		connectImpl = vi.fn().mockRejectedValue({
+		connectImpl = vi.fn<typeof connectImpl>().mockRejectedValue({
 			status: 422,
 			translationKey: 'discord-webhook-refused',
 			errors: { webhookUrl: ['Discord does not recognise this webhook.'] },
 		});
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 
 		render(
 			<DiscordConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
@@ -142,7 +148,7 @@ describe('discord connect drawer', () => {
 		render(
 			<DiscordConnectDrawer
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 				account={{
 					id: 'a1',

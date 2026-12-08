@@ -68,7 +68,7 @@ describe('disconnect dialog', () => {
 			<DisconnectDialog
 				account={ACCOUNT}
 				isOpen
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);
@@ -82,8 +82,10 @@ describe('disconnect dialog', () => {
 
 	test('ItShouldCallDisconnectOnlyAfterExplicitConfirmation', async () => {
 		const user = userEvent.setup();
-		const onOpenChange = vi.fn();
-		disconnectImpl = vi.fn().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		disconnectImpl = vi
+			.fn<typeof disconnectImpl>()
+			.mockResolvedValue(undefined);
 
 		render(
 			<DisconnectDialog
