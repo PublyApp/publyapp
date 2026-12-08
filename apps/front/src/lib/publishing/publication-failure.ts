@@ -15,7 +15,11 @@ const PUBLICATION_FAILURE_CATEGORIES = [
 type PublicationFailureCategory =
 	(typeof PUBLICATION_FAILURE_CATEGORIES)[number];
 
-type PublicationFailureAction = 'reconnect' | 'edit' | 'retry' | 'review';
+export type PublicationFailureAction =
+	| 'reconnect'
+	| 'edit'
+	| 'retry'
+	| 'review';
 
 export type PublicationFailurePresentation = {
 	tone: 'danger' | 'info' | 'neutral' | 'primary' | 'success' | 'warning';
