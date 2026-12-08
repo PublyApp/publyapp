@@ -8,7 +8,7 @@ describe('computeActionBarStatus', () => {
 			return 'Unsaved changes';
 		}
 		if (key === 'staff-users:fields-need-attention') {
-			return `${opts?.count ?? 0} fields need attention`;
+			return `${JSON.stringify(opts?.count ?? 0)} fields need attention`;
 		}
 		return key;
 	};

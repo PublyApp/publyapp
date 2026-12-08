@@ -328,7 +328,7 @@ describe('ScheduledRenditionsBlock stored overrides survive a round trip', () =>
 		await waitFor(() => {
 			expect(mocks.save).toHaveBeenCalledTimes(1);
 		});
-		const { overrides } = mocks.save.mock.calls[0]?.[0];
+		const [[{ overrides }] = []] = mocks.save.mock.calls;
 		// Later images keep flowing, and a text-only save never rewrites the media.
 		expect(overrides).toEqual({
 			media: { altTexts: [{ assetId: 'img-1', altText: 'Described' }] },

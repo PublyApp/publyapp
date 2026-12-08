@@ -26,8 +26,10 @@ const make = () => {
 	return { out, hooks, kill, adapter: new StdoutJsonLoggerAdapter(out, hooks) };
 };
 
-const lines = (out: ReturnType<typeof vi.fn>): string[] =>
-	(out.mock.calls[0]?.[0] as string).trim().split('\n');
+const lines = (out: ReturnType<typeof vi.fn>): string[] => {
+	const [first] = out.mock.calls[0] ?? [];
+	return (first as string).trim().split('\n');
+};
 
 describe('StdoutJsonLoggerAdapter', () => {
 	it('writes one parseable JSON line with time, level, message, meta', async () => {

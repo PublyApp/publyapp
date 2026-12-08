@@ -37,7 +37,9 @@ describe('CI shard project scheduling', () => {
 			(project) => project.use?.storageState !== undefined,
 		);
 		assert.deepEqual(
-			sessionReaders.map((project) => project.name).sort(),
+			sessionReaders
+				.map((project) => project.name)
+				.sort((left, right) => (left ?? '').localeCompare(right ?? '')),
 			['chromium', 'chromium-hermetic-counter'],
 			'unexpected set of projects reading the saved session',
 		);

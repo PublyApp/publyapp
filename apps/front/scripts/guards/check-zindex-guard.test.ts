@@ -2824,7 +2824,7 @@ void test('e2e (round 13 B2): the raw resolver evaluates the transparent express
 				(violation) => violation.ruleId === 'z-index-declaration-not-on-scale',
 			)
 			.map((violation) => violation.file)
-			.sort(),
+			.sort((left, right) => (left ?? '').localeCompare(right ?? '')),
 		['src/other.txt', 'src/overlay.txt'],
 		`both conditional branches must be walked: ${JSON.stringify(bothBranches)}`,
 	);
@@ -2856,7 +2856,7 @@ void test('e2e (round 13 B2): a raw binding inside an unhandled style-sink expre
 			'<style>{makeCss(rawCss).text}</style>',
 			['z-index-unresolved-raw-expression'],
 		],
-	]) {
+	] satisfies [string, string, string[]][]) {
 		const { violations } = await runFixtureGuard(
 			{
 				'probe.tsx': [
@@ -3046,7 +3046,7 @@ void test('e2e (round 15 B2/B3): every import binding shape of a ?raw module is 
 				(violation) => violation.ruleId === 'z-index-declaration-not-on-scale',
 			)
 			.map((violation) => violation.file)
-			.sort(),
+			.sort((left, right) => (left ?? '').localeCompare(right ?? '')),
 		['src/mixed.txt', 'src/named.txt', 'src/queried.txt'],
 		`every import binding shape must red at its raw file: ${JSON.stringify(violations)}`,
 	);

@@ -11,8 +11,8 @@ import {
 import type { LaneResultMode } from './ci-lane-result.ts';
 import { NON_VITEST_COMMANDS } from './ci-non-vitest-manifest.ts';
 import { isDirectRun } from './is-direct-run.ts';
-import { isRecord } from './json-value.ts';
-import type { JsonValue } from './json-value.ts';
+import { isRecord, jsonText } from './json-value.ts';
+import type { JsonObject, JsonValue } from './json-value.ts';
 
 /** The classifier's lane set; aliased to the one lane source, never re-listed. */
 export const CLASSIFIER_LANES = LANE_OUTPUTS;
@@ -1107,6 +1107,82 @@ const validateFrontReport = (
 	}
 };
 
+const validateStrictProvenance = (
+	value: JsonObject,
+	context: CiLaneResultContext,
+	failures: string[],
+): void => {
+	for (const field of [
+		'workflow_path',
+		'workflow_ref',
+		'workflow_event',
+		'artifact_name',
+		'artifact_filename',
+	] as const) {
+		if (typeof value[field] !== 'string' || value[field].length === 0) {
+			push(failures, `result artifact has malformed ${field}`);
+		}
+	}
+	if (value.workflow_path !== context.workflowPath) {
+		push(failures, 'result artifact workflow path does not match');
+	}
+	if (value.workflow_ref !== context.workflowRef) {
+		push(failures, 'result artifact workflow ref does not match');
+	}
+	if (value.workflow_event !== context.eventName) {
+		push(failures, 'result artifact workflow event does not match');
+	}
+};
+
+const validateStrictJobIdentity = (
+	value: JsonObject,
+	job: JsonObject,
+	jobKey: string,
+	jobId: string,
+	context: CiLaneResultContext,
+	failures: string[],
+): void => {
+	const runAttempt = value.run_attempt;
+	validateExactKeys(
+		job,
+		['key', 'id', 'conclusion', 'lanes'],
+		['matrix', 'report'],
+		`${jobKey}: job`,
+		failures,
+	);
+	const expectedArtifactKey = jobKey.replace('/', '-');
+	if (value.artifact_filename !== `${expectedArtifactKey}.json`) {
+		push(failures, `${jobKey}: artifact filename does not match job key`);
+	}
+	if (
+		value.artifact_name !==
+		`ci-lane-result-${context.runId}-${jsonText(runAttempt)}-${expectedArtifactKey}`
+	) {
+		push(failures, `${jobKey}: artifact name does not match job key`);
+	}
+	if (typeof job.conclusion !== 'string') {
+		push(failures, `${jobKey}: malformed conclusion`);
+	} else if (!['success', 'failure'].includes(job.conclusion)) {
+		push(failures, `${jobKey}: unsupported conclusion`);
+	}
+	if (jobId !== jobKey.split('/')[0]) {
+		push(failures, `${jobKey}: job id does not match job key`);
+	}
+	if (job.matrix !== undefined) {
+		if (!jobKey.includes('/') || !isRecord(job.matrix)) {
+			push(failures, `${jobKey}: malformed matrix identity`);
+		} else {
+			validateExactKeys(
+				job.matrix,
+				['shard'],
+				[],
+				`${jobKey}: matrix`,
+				failures,
+			);
+		}
+	}
+};
+
 export function validateCiLaneResult(
 	value: JsonValue,
 	context: CiLaneResultContext,
@@ -1197,26 +1273,7 @@ export function validateCiLaneResult(
 		push(failures, 'result artifact has no event_sha');
 	}
 	if (strict) {
-		for (const field of [
-			'workflow_path',
-			'workflow_ref',
-			'workflow_event',
-			'artifact_name',
-			'artifact_filename',
-		] as const) {
-			if (typeof value[field] !== 'string' || value[field].length === 0) {
-				push(failures, `result artifact has malformed ${field}`);
-			}
-		}
-		if (value.workflow_path !== context.workflowPath) {
-			push(failures, 'result artifact workflow path does not match');
-		}
-		if (value.workflow_ref !== context.workflowRef) {
-			push(failures, 'result artifact workflow ref does not match');
-		}
-		if (value.workflow_event !== context.eventName) {
-			push(failures, 'result artifact workflow event does not match');
-		}
+		validateStrictProvenance(value, context, failures);
 	}
 	const job = value.job;
 	if (
@@ -1228,44 +1285,7 @@ export function validateCiLaneResult(
 		return false;
 	}
 	if (strict) {
-		validateExactKeys(
-			job,
-			['key', 'id', 'conclusion', 'lanes'],
-			['matrix', 'report'],
-			`${job.key}: job`,
-			failures,
-		);
-		const expectedArtifactKey = job.key.replace('/', '-');
-		if (value.artifact_filename !== `${expectedArtifactKey}.json`) {
-			push(failures, `${job.key}: artifact filename does not match job key`);
-		}
-		if (
-			value.artifact_name !==
-			`ci-lane-result-${context.runId}-${String(runAttempt)}-${expectedArtifactKey}`
-		) {
-			push(failures, `${job.key}: artifact name does not match job key`);
-		}
-		if (typeof job.conclusion !== 'string') {
-			push(failures, `${job.key}: malformed conclusion`);
-		} else if (!['success', 'failure'].includes(job.conclusion)) {
-			push(failures, `${job.key}: unsupported conclusion`);
-		}
-		if (job.id !== job.key.split('/')[0]) {
-			push(failures, `${job.key}: job id does not match job key`);
-		}
-		if (job.matrix !== undefined) {
-			if (!job.key.includes('/') || !isRecord(job.matrix)) {
-				push(failures, `${job.key}: malformed matrix identity`);
-			} else {
-				validateExactKeys(
-					job.matrix,
-					['shard'],
-					[],
-					`${job.key}: matrix`,
-					failures,
-				);
-			}
-		}
+		validateStrictJobIdentity(value, job, job.key, job.id, context, failures);
 	}
 	if (job.report !== undefined && job.id !== FRONT_REPORT_JOB_ID) {
 		push(

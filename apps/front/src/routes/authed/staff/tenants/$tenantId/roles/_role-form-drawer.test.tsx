@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 	useCreateStaffTenantRoleMutation: vi.fn(),
 	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
 	toastSuccess: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
+	shouldLogoutForFailure: vi.fn(() => false),
 	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
 }));
 
