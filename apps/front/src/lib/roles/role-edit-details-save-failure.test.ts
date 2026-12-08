@@ -1,3 +1,4 @@
+import type { UseFormSetError } from 'react-hook-form';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -183,7 +184,7 @@ describe('applyRoleSaveFailureToForm', () => {
 	type Values = { name: string; description: string };
 
 	test('writes field errors and a joined root banner, returns true', () => {
-		const setError = vi.fn();
+		const setError = vi.fn<UseFormSetError<Values>>();
 
 		const handled = applyRoleSaveFailureToForm<Values>(setError, {
 			kind: 'field-errors',
@@ -203,7 +204,7 @@ describe('applyRoleSaveFailureToForm', () => {
 	});
 
 	test('a bare 422 lands in root.server', () => {
-		const setError = vi.fn();
+		const setError = vi.fn<UseFormSetError<Values>>();
 
 		expect(
 			applyRoleSaveFailureToForm<Values>(setError, {
@@ -218,7 +219,7 @@ describe('applyRoleSaveFailureToForm', () => {
 	});
 
 	test('a failure the form does not own writes nothing', () => {
-		const setError = vi.fn();
+		const setError = vi.fn<UseFormSetError<Values>>();
 
 		expect(
 			applyRoleSaveFailureToForm<Values>(setError, {

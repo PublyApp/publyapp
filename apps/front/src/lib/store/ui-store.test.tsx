@@ -29,7 +29,7 @@ afterEach(cleanup);
  */
 describe('zustand selector stability', () => {
 	test('an object-returning selector does not re-render on unrelated state changes', () => {
-		const onRender = vi.fn();
+		const onRender = vi.fn<() => void>();
 
 		const SidebarProbe = () => {
 			onRender();
@@ -64,7 +64,7 @@ describe('zustand selector stability', () => {
 	});
 
 	test('a stored-reference object selector does not re-render on unrelated state changes', () => {
-		const onRender = vi.fn();
+		const onRender = vi.fn<() => void>();
 
 		const ConsentProbe = () => {
 			onRender();

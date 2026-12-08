@@ -143,7 +143,7 @@ describe('useMediaQuery', () => {
 		// multiple renders of the *same* mounted component tells them apart:
 		// only the resubscribing version calls addEventListener more than
 		// once.
-		const onRender = vi.fn();
+		const onRender = vi.fn<() => void>();
 		const Probe = (): null => {
 			onRender();
 			useMediaQuery('(min-width: 1024px)');
