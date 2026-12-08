@@ -2,14 +2,16 @@ import {
 	filterLabelOrAll,
 	toggleFilterValue,
 } from '~/components/list/list-types';
+import {
+	formatTenantInvitationStatusLabel,
+	type KnownInvitationStatus,
+} from '~/components/members/invitation-status';
 import type { useRowSelection } from '~/components/table/use-row-selection';
 
 import {
-	type KnownInvitationStatus,
 	parseInvitationStatusFilter,
 	serializeInvitationStatusFilter,
 } from '../../invitations/list-helpers';
-import { formatTenantInvitationStatusLabel } from './_invitation-columns';
 import type { InvitationRouteSearchParams } from './_invitations-route-search';
 
 /** Row-selection state returned by `useRowSelection`. */

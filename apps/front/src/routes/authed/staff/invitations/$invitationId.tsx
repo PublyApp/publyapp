@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { View403 } from '~/components/error-views/View403';
+import { normalizeInvitationStatus } from '~/components/members/invitation-status';
 import QueryDisplay from '~/components/query-display';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -40,10 +41,7 @@ import { formatDateTime } from '~/utils/format-time';
 import type { StaffInvitationDetails } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import {
-	getInvitationStatusLabelKey,
-	normalizeInvitationStatus,
-} from './list-helpers';
+import { getInvitationStatusLabelKey } from './list-helpers';
 
 type InvitationDetailsCardProps = {
 	invitationId: string;
