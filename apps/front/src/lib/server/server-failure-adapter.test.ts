@@ -1,11 +1,14 @@
 import { createRequire } from 'node:module';
 
+import { JsonParseNode } from '@microsoft/kiota-serialization-json';
 import {
 	createDefaultSerovalPlugins,
 	makeSerovalPlugin,
 } from '@tanstack/router-core/ssr/client';
 import { describe, expect, test } from 'vitest';
+import { startInstance } from '~/start';
 
+import { createValidationProblemDetailsFromDiscriminatorValue } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { applyValidationFailure } from '../forms/apply-validation-failure';
@@ -45,18 +48,24 @@ const overTheWire = async (error: unknown, adapters: boolean) => {
 	return received.error;
 };
 
-// A 422 as the Kiota client surfaces it, thrown the way the server functions do.
+// A 422 body parsed by the generated Kiota deserializer, as the client throws it
+// (the field names end up under `errors.additionalData`).
+const kiota422 = (errors: Record<string, string[]>) => {
+	const problem = new JsonParseNode({
+		title: 'Validation',
+		status: 422,
+		detail: 'Request body validation failed',
+		errors,
+	}).getObjectValue(createValidationProblemDetailsFromDiscriminatorValue);
+	return Object.assign(new Error('Request body validation failed'), problem, {
+		responseStatusCode: 422,
+	});
+};
+
+// What a server function does with it.
 const thrown422 = (errors: Record<string, string[]>) => {
 	try {
-		throwServerFailure(
-			{
-				status: 422,
-				title: 'Validation',
-				detail: 'Request body validation failed',
-				errors,
-			},
-			'fallback',
-		);
+		throwServerFailure(kiota422(errors), 'fallback');
 	} catch (error) {
 		return error;
 	}
@@ -70,6 +79,12 @@ const fieldMessages = (error: unknown, fields: readonly string[]) => {
 	expect(mapped).toBe(true);
 	return Object.fromEntries(messages);
 };
+
+test('start.ts registers the ServerFailure adapter', async () => {
+	const options = await startInstance.getOptions();
+
+	expect(options.serializationAdapters).toContain(serverFailureAdapter);
+});
 
 describe('ServerFailure over the server-function transport', () => {
 	test('without the adapter the status and field errors are lost', async () => {
@@ -104,11 +119,8 @@ describe('ServerFailure over the server-function transport', () => {
 		});
 	});
 
-	test('staff identity: the server message lands under the first name field', async () => {
-		const received = await overTheWire(
-			thrown422({ FirstName: ['required'] }),
-			true,
-		);
+	test('staff identity (browser calls the API directly): the Kiota error maps under the first name field', () => {
+		const received = kiota422({ FirstName: ['required'] });
 
 		expect(fieldMessages(received, ['firstName', 'lastName'])).toEqual({
 			firstName: 'required',
