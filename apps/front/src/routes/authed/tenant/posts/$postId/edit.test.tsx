@@ -1136,7 +1136,7 @@ describe('TenantPostEditPage', () => {
 			fireEvent.click(screen.getByTestId('tenant-posts-segment-add'));
 			fireEvent.click(screen.getByTestId('stub-pick'));
 
-			await screen.findByTestId('logout-redirect');
+			expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 			expect(
 				screen.queryByTestId('tenant-posts-segment-images-failure'),
 			).toBeNull();
@@ -1375,7 +1375,7 @@ describe('TenantPostEditPage', () => {
 
 			fireEvent.submit(screen.getByTestId('form-stub'));
 
-			await screen.findByTestId('logout-redirect');
+			expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 			consoleError.mockRestore();
 		});
 
@@ -1420,7 +1420,7 @@ describe('TenantPostEditPage', () => {
 			fireEvent.click(screen.getByTestId('tenant-posts-segment-add'));
 			fireEvent.click(screen.getByTestId('stub-pick'));
 
-			await screen.findByTestId('logout-redirect');
+			expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 			consoleError.mockRestore();
 		});
 	});

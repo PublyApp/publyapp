@@ -302,7 +302,7 @@ describe('SearchInput', () => {
 
 		expect(() =>
 			resolveEffectiveDeclarations(decoyCss, SEARCH_CANCEL_SELECTOR),
-		).toThrow();
+		).toThrow('No rule found for selector');
 	});
 
 	// NOTE: the assertions above are a source-level supplement, not a

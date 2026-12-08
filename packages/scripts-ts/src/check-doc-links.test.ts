@@ -235,7 +235,7 @@ test('the audit decision table is exempt: it maps the pre-prune tree', async () 
 	assert.equal(result.status, 0, result.stderr);
 });
 
-test('test fixtures are exempt: preserved historical artifacts', async () => {
+test('fixtures under a test directory are exempt: preserved historical artifacts', async () => {
 	const root = await makeRepo({
 		'packages/scripts-ts/src/fixtures/historical-runbook.md':
 			'Companion: [design](../production-deployment-design.md) and [runbook](../production-deploy-runbook.md).\n',

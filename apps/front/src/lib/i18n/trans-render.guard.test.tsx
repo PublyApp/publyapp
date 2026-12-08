@@ -1201,39 +1201,34 @@ describe('real-<Trans> render guard over the real route files (#1285)', () => {
 				});
 				const found = sites.filter((site) => site.file === relative);
 
-				if (!expectDiscovered) {
-					// Precision case: a spread on a plain element must contribute
-					// zero call sites — discovery matches Trans tags only.
-					expect(found).toEqual([]);
-					return;
-				}
-
-				expect(found.length, `${relative} must be discovered`).toBe(1);
-
-				if (expectStaticIdentity) {
-					expect(found[0]?.i18nKey).toBe('auth.proof');
-					expect(found[0]?.namespace).toBe('auth');
-				} else {
-					// A spread-only element carries no static i18nKey/ns identity
-					// to pin (#1333): the site is still discovered, and below it
-					// still flows through the STANDING unpinned list — so the
-					// guard goes red naming `file:line`, exactly like any other
-					// uncovered call site, until a spec covers it.
-					expect(found[0]?.i18nKey).toBeNull();
-					expect(found[0]?.namespace).toBeNull();
-				}
-
-				const unpinned = standingUnpinnedEntries(sites);
+				// Precision case (`expectDiscovered` false): a spread on a plain
+				// element must contribute zero call sites — discovery matches Trans
+				// tags only. A spread-only element carries no static i18nKey/ns
+				// identity to pin (#1333): the site is still discovered, and below
+				// it still flows through the STANDING unpinned list — so the guard
+				// goes red naming `file:line`, exactly like any other uncovered call
+				// site, until a spec covers it.
+				const staticIdentity = { i18nKey: 'auth.proof', namespace: 'auth' };
+				const spreadIdentity = { i18nKey: null, namespace: null };
+				const expectedIdentities = !expectDiscovered
+					? []
+					: [expectStaticIdentity ? staticIdentity : spreadIdentity];
 				expect(
-					unpinned,
-					`${relative} must land in the standing unpinned list (the guard goes red naming it)`,
-				).toHaveLength(1);
-				const [unpinnedFile, unpinnedLine] = (unpinned[0] ?? ':').split(':');
-				expect(unpinnedFile, 'red must name the planted file').toBe(relative);
+					found.map(({ i18nKey, namespace }) => ({ i18nKey, namespace })),
+					`${relative} discovery`,
+				).toEqual(expectedIdentities);
+
+				const unpinned = standingUnpinnedEntries(sites).map((entry) =>
+					entry.split(':'),
+				);
 				expect(
-					Number(unpinnedLine),
+					unpinned.map(([unpinnedFile]) => unpinnedFile),
+					'red must name the planted file (and only it) in the standing unpinned list',
+				).toEqual(expectDiscovered ? [relative] : []);
+				expect(
+					unpinned.every(([, unpinnedLine]) => Number(unpinnedLine) > 0),
 					'red must name a real line number',
-				).toBeGreaterThan(0);
+				).toBe(true);
 			} finally {
 				unlinkSync(fixturePath(relative));
 			}
@@ -1267,7 +1262,9 @@ describe('real-<Trans> render guard over the real route files (#1285)', () => {
 			unlinkSync(fixturePath(relative));
 		}
 	});
+});
 
+describe('real-<Trans> render guard over the real route files (#1285)', () => {
 	test('skips a source file deleted after discovery and before read (#1484)', () => {
 		const relative = 'routes/_trans-disappearing-mid-scan-proof.tsx';
 		const filePath = fixturePath(relative);
@@ -1486,7 +1483,9 @@ describe('real-<Trans> render guard over the real route files (#1285)', () => {
 			).toBeTypeOf('string');
 		}
 	});
+});
 
+describe('real-<Trans> render guard over the real route files (#1285)', () => {
 	for (const language of ['en', 'fr'] as const) {
 		describe(language, () => {
 			for (const spec of CALL_SITES) {
@@ -1510,7 +1509,9 @@ describe('real-<Trans> render guard over the real route files (#1285)', () => {
 			}
 		});
 	}
+});
 
+describe('real-<Trans> render guard over the real route files (#1285)', () => {
 	for (const language of ['en', 'fr'] as const) {
 		describe(`${language} (bare resource, no components map)`, () => {
 			for (const spec of CALL_SITES) {

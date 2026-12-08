@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 
 import {
 	classifyPath,
@@ -153,176 +153,12 @@ const runOnFixture = (
 	}
 };
 
-const qualityTest = (name: string, run: () => void) =>
-	test.skipIf(!measurementAvailable)(name, { timeout: 70_000 }, run);
-
 /** A function whose cognitive complexity is one per top-level `if`. */
 const cappedSource = (conditions: number): string =>
 	`export function capped(value: number): number {\n\tlet total = 0;\n${Array.from(
 		{ length: conditions },
 		(_, index) => `\tif (value > ${index}) {\n\t\ttotal += 1;\n\t}\n`,
 	).join('')}\treturn total;\n}\n`;
-
-qualityTest('quality rejects a PR over the configured size cap', () => {
-	const result = runOnFixture(
-		'quality',
-		(root) => {
-			fs.writeFileSync(
-				path.join(root, 'notes.md'),
-				Array.from({ length: 10 }, (_, index) => `line ${index}`).join('\n') +
-					'\n',
-			);
-		},
-		{ config: { prSizeMaxLines: 5 } },
-	);
-	assert.equal(result.status, 1, result.stderr);
-	assert.match(result.stderr, /SIZE 10 added lines .* > 5\./);
-});
-
-qualityTest('quality rejects a zone metric above its baseline', () => {
-	const result = runOnFixture('quality', () => {}, {
-		config: { complexityPer1k: 0 },
-	});
-	assert.equal(result.status, 1, result.stderr);
-	assert.match(result.stderr, /RATCHET app\.complexityPer1k: .* > baseline 0 /);
-});
-
-qualityTest('quality rejects a new function above the cap', () => {
-	const result = runOnFixture(
-		'quality',
-		(root) => {
-			fs.writeFileSync(
-				path.join(root, 'src/c.ts'),
-				`export function delta(value: number): number {\n\tif (value > 10) {\n\t\treturn 1;\n\t}\n\tif (value > 20) {\n\t\treturn 2;\n\t}\n\tif (value > 30) {\n\t\treturn 3;\n\t}\n\treturn 0;\n}\n`,
-			);
-		},
-		{ config: { functionCap: 1 } },
-	);
-	assert.equal(result.status, 1, result.stderr);
-	assert.match(
-		result.stderr,
-		/FUNCTION src\/c\.ts:\d+ delta: cognitive complexity 3 > 1\./,
-	);
-});
-
-qualityTest(
-	'quality accepts a touched above-cap function that strictly decreases',
-	() => {
-		const result = runOnFixture(
-			'quality',
-			(root) => {
-				fs.writeFileSync(path.join(root, 'src/a.ts'), cappedSource(16));
-				fs.writeFileSync(path.join(root, 'src/b.ts'), cappedSource(16));
-			},
-			{ baseSource: cappedSource(17), config: { functionCap: 15 } },
-		);
-		assert.equal(result.status, 0, result.stderr);
-	},
-);
-
-qualityTest(
-	'quality rejects a touched above-cap function that does not go down',
-	() => {
-		const result = runOnFixture(
-			'quality',
-			(root) => {
-				const source = cappedSource(17).replace('value > 3', 'value > 4');
-				fs.writeFileSync(path.join(root, 'src/a.ts'), source);
-				fs.writeFileSync(path.join(root, 'src/b.ts'), source);
-			},
-			{ baseSource: cappedSource(17), config: { functionCap: 15 } },
-		);
-		assert.equal(result.status, 1, result.stderr);
-		assert.match(
-			result.stderr,
-			/FUNCTION src\/a\.ts:1 capped: cognitive complexity 17 \(was 17\) > 15\. A function above the cap must go down/,
-		);
-	},
-);
-
-qualityTest('quality accepts a PR under every threshold', () => {
-	const result = runOnFixture('quality', (root) => {
-		fs.writeFileSync(path.join(root, 'notes.md'), 'one\ntwo\nthree\n');
-	});
-	assert.equal(result.status, 0, result.stderr);
-	assert.match(result.stdout, /"app":\{"complexityPer1k":/);
-});
-
-qualityTest('quality rejects a raised baseline without the owner label', () => {
-	const result = runOnFixture(
-		'quality',
-		(root) => {
-			fs.writeFileSync(
-				path.join(root, 'quality.config.json'),
-				config({ prSizeMaxLines: 10 }),
-			);
-		},
-		{ config: { prSizeMaxLines: 5 } },
-	);
-	assert.equal(result.status, 1, result.stderr);
-	assert.match(result.stderr, /BASELINE raised \(prSizeMaxLines 5 -> 10\)/);
-});
-
-qualityTest('quality accepts a raised baseline with the owner label', () => {
-	const result = runOnFixture(
-		'quality',
-		(root) => {
-			fs.writeFileSync(
-				path.join(root, 'quality.config.json'),
-				config({ prSizeMaxLines: 10 }),
-			);
-		},
-		{ config: { prSizeMaxLines: 5 }, labels: ['quality-baseline-exception'] },
-	);
-	assert.equal(result.status, 0, result.stderr);
-});
-
-qualityTest(
-	'quality accepts a raise approved in ownerApproved (merge queue)',
-	() => {
-		const result = runOnFixture(
-			'quality',
-			(root) => {
-				fs.writeFileSync(
-					path.join(root, 'quality.config.json'),
-					config({
-						ownerApproved: ['prSizeMaxLines=10'],
-						prSizeMaxLines: 10,
-					}),
-				);
-			},
-			{ config: { prSizeMaxLines: 5 }, event: 'merge_group' },
-		);
-		assert.equal(result.status, 0, result.stderr);
-	},
-);
-
-qualityTest(
-	'quality rejects a raise re-authorised by a base ownerApproved entry',
-	() => {
-		const result = runOnFixture(
-			'quality',
-			(root) => {
-				fs.writeFileSync(
-					path.join(root, 'quality.config.json'),
-					config({
-						ownerApproved: ['prSizeMaxLines=10'],
-						prSizeMaxLines: 10,
-					}),
-				);
-			},
-			{
-				config: {
-					ownerApproved: ['prSizeMaxLines=10'],
-					prSizeMaxLines: 5,
-				},
-				event: 'merge_group',
-			},
-		);
-		assert.equal(result.status, 1, result.stderr);
-		assert.match(result.stderr, /BASELINE raised \(prSizeMaxLines 5 -> 10\)/);
-	},
-);
 
 /** Two workspaces share `left-pad`, either through the catalog or pinned inline. */
 const writeCatalogWorkspace = (root: string, catalogued: boolean): void => {
@@ -349,6 +185,168 @@ const writeCatalogWorkspace = (root: string, catalogued: boolean): void => {
 		JSON.stringify({ name: 'fixture', private: true }),
 	);
 };
+
+describe.skipIf(!measurementAvailable)(
+	'quality gate measured against a fixture repo',
+	{ timeout: 70_000 },
+	() => {
+		test('quality rejects a PR over the configured size cap', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'notes.md'),
+						Array.from({ length: 10 }, (_, index) => `line ${index}`).join(
+							'\n',
+						) + '\n',
+					);
+				},
+				{ config: { prSizeMaxLines: 5 } },
+			);
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(result.stderr, /SIZE 10 added lines .* > 5\./);
+		});
+
+		test('quality rejects a zone metric above its baseline', () => {
+			const result = runOnFixture('quality', () => {}, {
+				config: { complexityPer1k: 0 },
+			});
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(
+				result.stderr,
+				/RATCHET app\.complexityPer1k: .* > baseline 0 /,
+			);
+		});
+
+		test('quality rejects a new function above the cap', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'src/c.ts'),
+						`export function delta(value: number): number {\n\tif (value > 10) {\n\t\treturn 1;\n\t}\n\tif (value > 20) {\n\t\treturn 2;\n\t}\n\tif (value > 30) {\n\t\treturn 3;\n\t}\n\treturn 0;\n}\n`,
+					);
+				},
+				{ config: { functionCap: 1 } },
+			);
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(
+				result.stderr,
+				/FUNCTION src\/c\.ts:\d+ delta: cognitive complexity 3 > 1\./,
+			);
+		});
+
+		test('quality accepts a touched above-cap function that strictly decreases', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(path.join(root, 'src/a.ts'), cappedSource(16));
+					fs.writeFileSync(path.join(root, 'src/b.ts'), cappedSource(16));
+				},
+				{ baseSource: cappedSource(17), config: { functionCap: 15 } },
+			);
+			assert.equal(result.status, 0, result.stderr);
+		});
+
+		test('quality rejects a touched above-cap function that does not go down', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					const source = cappedSource(17).replace('value > 3', 'value > 4');
+					fs.writeFileSync(path.join(root, 'src/a.ts'), source);
+					fs.writeFileSync(path.join(root, 'src/b.ts'), source);
+				},
+				{ baseSource: cappedSource(17), config: { functionCap: 15 } },
+			);
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(
+				result.stderr,
+				/FUNCTION src\/a\.ts:1 capped: cognitive complexity 17 \(was 17\) > 15\. A function above the cap must go down/,
+			);
+		});
+
+		test('quality accepts a PR under every threshold', () => {
+			const result = runOnFixture('quality', (root) => {
+				fs.writeFileSync(path.join(root, 'notes.md'), 'one\ntwo\nthree\n');
+			});
+			assert.equal(result.status, 0, result.stderr);
+			assert.match(result.stdout, /"app":\{"complexityPer1k":/);
+		});
+
+		test('quality rejects a raised baseline without the owner label', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'quality.config.json'),
+						config({ prSizeMaxLines: 10 }),
+					);
+				},
+				{ config: { prSizeMaxLines: 5 } },
+			);
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(result.stderr, /BASELINE raised \(prSizeMaxLines 5 -> 10\)/);
+		});
+
+		test('quality accepts a raised baseline with the owner label', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'quality.config.json'),
+						config({ prSizeMaxLines: 10 }),
+					);
+				},
+				{
+					config: { prSizeMaxLines: 5 },
+					labels: ['quality-baseline-exception'],
+				},
+			);
+			assert.equal(result.status, 0, result.stderr);
+		});
+
+		test('quality accepts a raise approved in ownerApproved (merge queue)', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'quality.config.json'),
+						config({
+							ownerApproved: ['prSizeMaxLines=10'],
+							prSizeMaxLines: 10,
+						}),
+					);
+				},
+				{ config: { prSizeMaxLines: 5 }, event: 'merge_group' },
+			);
+			assert.equal(result.status, 0, result.stderr);
+		});
+
+		test('quality rejects a raise re-authorised by a base ownerApproved entry', () => {
+			const result = runOnFixture(
+				'quality',
+				(root) => {
+					fs.writeFileSync(
+						path.join(root, 'quality.config.json'),
+						config({
+							ownerApproved: ['prSizeMaxLines=10'],
+							prSizeMaxLines: 10,
+						}),
+					);
+				},
+				{
+					config: {
+						ownerApproved: ['prSizeMaxLines=10'],
+						prSizeMaxLines: 5,
+					},
+					event: 'merge_group',
+				},
+			);
+			assert.equal(result.status, 1, result.stderr);
+			assert.match(result.stderr, /BASELINE raised \(prSizeMaxLines 5 -> 10\)/);
+		});
+	},
+);
 
 test('catalog rejects a dependency pinned outside the catalog', () => {
 	const result = runOnFixture(

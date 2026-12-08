@@ -416,14 +416,16 @@ describe('staff tenant user details route', () => {
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
 			const view = screen.getByTestId(errorViewTestId);
 			expect(view).toBeTruthy();
-			if (name === '404') {
-				// The French UI shows its translated sentence, never the API's
-				// English `detail`.
-				expect(view.textContent).toContain(
-					'This tenant user does not exist, or you no longer have access to this tenant-user identity.',
-				);
-				expect(view.textContent).not.toContain('Missing user');
-			}
+			// For the 404 case the French UI shows its translated sentence, never
+			// the API's English `detail`.
+			const text = view.textContent ?? '';
+			expect(
+				name !== '404' ||
+					text.includes(
+						'This tenant user does not exist, or you no longer have access to this tenant-user identity.',
+					),
+			).toBe(true);
+			expect(name !== '404' || !text.includes('Missing user')).toBe(true);
 		},
 	);
 

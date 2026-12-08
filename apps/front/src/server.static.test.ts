@@ -79,10 +79,8 @@ describe('staticMiddleware — path traversal and dotfile guard (A2)', () => {
 		);
 
 		// If a response is returned, it should not contain the contents of package.json
-		if (response && response.ok) {
-			const text = await response.text();
-			expect(text).not.toContain('"name": "publyapp"');
-		}
+		const text = response?.ok ? await response.text() : '';
+		expect(text).not.toContain('"name": "publyapp"');
 	});
 
 	test('dotfile .env is not served', async () => {
@@ -113,10 +111,8 @@ describe('staticMiddleware — path traversal and dotfile guard (A2)', () => {
 		);
 
 		// The middleware should not serve .git files
-		if (response && response.ok) {
-			const text = await response.text();
-			expect(text).not.toContain('[core]');
-		}
+		const text = response?.ok ? await response.text() : '';
+		expect(text).not.toContain('[core]');
 	});
 
 	test('.well-known/security.txt IS served (allowlisted dotfile)', async () => {
@@ -133,10 +129,7 @@ describe('staticMiddleware — path traversal and dotfile guard (A2)', () => {
 		);
 
 		// .well-known is the default allowlisted dotfile
-		expect(response).toBeDefined();
-		if (response && response.ok) {
-			const text = await response.text();
-			expect(text).toContain('Contact: security@example.com');
-		}
+		expect(response?.ok).toBe(true);
+		expect(await response?.text()).toContain('Contact: security@example.com');
 	});
 });

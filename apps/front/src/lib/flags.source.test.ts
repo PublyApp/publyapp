@@ -39,6 +39,142 @@ const isProcessEnv = (node: ts.Node): node is ts.PropertyAccessExpression => {
 	);
 };
 
+type FlagSourceFacts = {
+	importMetaEnvAccesses: ts.PropertyAccessExpression[];
+	computedEnvAccesses: ts.ElementAccessExpression[];
+	memberEnvAccesses: ts.PropertyAccessExpression[];
+	processEnvReferences: ts.PropertyAccessExpression[];
+	readFlagCalls: ts.CallExpression[];
+	flagProperties: ts.PropertyAssignment[];
+	unrecognisedRegistryMembers: ts.ObjectLiteralElementLike[];
+	readFlag: ts.ArrowFunction | undefined;
+};
+
+const isVariableNamed = (
+	node: ts.Node,
+	name: string,
+): node is ts.VariableDeclaration =>
+	ts.isVariableDeclaration(node) &&
+	ts.isIdentifier(node.name) &&
+	node.name.text === name;
+
+const collectEnvAccesses = (node: ts.Node, facts: FlagSourceFacts): void => {
+	if (isImportMetaEnv(node)) {
+		facts.importMetaEnvAccesses.push(node);
+	}
+
+	if (ts.isElementAccessExpression(node) && isImportMetaEnv(node.expression)) {
+		facts.computedEnvAccesses.push(node);
+	}
+
+	if (ts.isPropertyAccessExpression(node) && isImportMetaEnv(node.expression)) {
+		facts.memberEnvAccesses.push(node);
+	}
+
+	if (isProcessEnv(node)) {
+		facts.processEnvReferences.push(node);
+	}
+};
+
+const collectReadFlag = (node: ts.Node, facts: FlagSourceFacts): void => {
+	if (
+		isVariableNamed(node, 'readFlag') &&
+		node.initializer &&
+		ts.isArrowFunction(node.initializer)
+	) {
+		facts.readFlag = node.initializer;
+	}
+
+	if (
+		ts.isCallExpression(node) &&
+		ts.isIdentifier(node.expression) &&
+		node.expression.text === 'readFlag'
+	) {
+		facts.readFlagCalls.push(node);
+	}
+};
+
+const registryLiteralOf = (
+	node: ts.VariableDeclaration,
+): ts.ObjectLiteralExpression | undefined => {
+	const registry = ts.isAsExpression(node.initializer ?? node)
+		? (node.initializer as ts.AsExpression).expression
+		: node.initializer;
+
+	if (registry !== undefined && ts.isObjectLiteralExpression(registry)) {
+		return registry;
+	}
+
+	return undefined;
+};
+
+// Every leaf of the FEATURES registry, collected independently of how
+// it is initialized — so a flag whose value comes from anywhere other
+// than a direct `readFlag(...)` call is still counted here and fails
+// the equality below. Counting only `readFlag` callees would let an
+// aliased `const rf = readFlag; rf(...)` shrink both sides at once.
+//
+// Every member is walked unconditionally and anything that is not a
+// plain `key: value` property is recorded as unrecognised rather than
+// skipped. Skipping shrinks the leaf count and the call count together,
+// which is the same escape one level down: `...{ socialProof: rf(k, X) }`
+// is not a PropertyAssignment, so an earlier version of this walk let it
+// through with both sides equal.
+const collectRegistryBand = (
+	band: ts.ObjectLiteralElementLike,
+	facts: FlagSourceFacts,
+): void => {
+	if (
+		!ts.isPropertyAssignment(band) ||
+		!ts.isObjectLiteralExpression(band.initializer)
+	) {
+		facts.unrecognisedRegistryMembers.push(band);
+		return;
+	}
+
+	for (const flag of band.initializer.properties) {
+		if (ts.isPropertyAssignment(flag)) {
+			facts.flagProperties.push(flag);
+		} else {
+			facts.unrecognisedRegistryMembers.push(flag);
+		}
+	}
+};
+
+const collectRegistry = (node: ts.Node, facts: FlagSourceFacts): void => {
+	if (
+		!isVariableNamed(node, 'FEATURES') ||
+		(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) === 0
+	) {
+		return;
+	}
+
+	for (const band of registryLiteralOf(node)?.properties ?? []) {
+		collectRegistryBand(band, facts);
+	}
+};
+
+const collectFlagSourceFacts = (sourceFile: ts.SourceFile): FlagSourceFacts => {
+	const facts: FlagSourceFacts = {
+		importMetaEnvAccesses: [],
+		computedEnvAccesses: [],
+		memberEnvAccesses: [],
+		processEnvReferences: [],
+		readFlagCalls: [],
+		flagProperties: [],
+		unrecognisedRegistryMembers: [],
+		readFlag: undefined,
+	};
+
+	visitSourceNodes(sourceFile, (node) => {
+		collectEnvAccesses(node, facts);
+		collectReadFlag(node, facts);
+		collectRegistry(node, facts);
+	});
+
+	return facts;
+};
+
 describe('feature flag source contract', () => {
 	test('keeps every build-time default explicit and isolated', async () => {
 		const source = await readFile(flagsPath, 'utf8');
@@ -49,99 +185,16 @@ describe('feature flag source contract', () => {
 			true,
 			ts.ScriptKind.TS,
 		);
-		const importMetaEnvAccesses: ts.PropertyAccessExpression[] = [];
-		const computedEnvAccesses: ts.ElementAccessExpression[] = [];
-		const memberEnvAccesses: ts.PropertyAccessExpression[] = [];
-		const processEnvReferences: ts.PropertyAccessExpression[] = [];
-		const readFlagCalls: ts.CallExpression[] = [];
-		const flagProperties: ts.PropertyAssignment[] = [];
-		const unrecognisedRegistryMembers: ts.ObjectLiteralElementLike[] = [];
-		let readFlag: ts.ArrowFunction | undefined;
-
-		visitSourceNodes(sourceFile, (node) => {
-			if (isImportMetaEnv(node)) {
-				importMetaEnvAccesses.push(node);
-			}
-
-			if (
-				ts.isElementAccessExpression(node) &&
-				isImportMetaEnv(node.expression)
-			) {
-				computedEnvAccesses.push(node);
-			}
-
-			if (
-				ts.isPropertyAccessExpression(node) &&
-				isImportMetaEnv(node.expression)
-			) {
-				memberEnvAccesses.push(node);
-			}
-
-			if (isProcessEnv(node)) {
-				processEnvReferences.push(node);
-			}
-
-			if (
-				ts.isVariableDeclaration(node) &&
-				ts.isIdentifier(node.name) &&
-				node.name.text === 'readFlag' &&
-				node.initializer &&
-				ts.isArrowFunction(node.initializer)
-			) {
-				readFlag = node.initializer;
-			}
-
-			if (
-				ts.isCallExpression(node) &&
-				ts.isIdentifier(node.expression) &&
-				node.expression.text === 'readFlag'
-			) {
-				readFlagCalls.push(node);
-			}
-
-			// Every leaf of the FEATURES registry, collected independently of how
-			// it is initialized — so a flag whose value comes from anywhere other
-			// than a direct `readFlag(...)` call is still counted here and fails
-			// the equality below. Counting only `readFlag` callees would let an
-			// aliased `const rf = readFlag; rf(...)` shrink both sides at once.
-			//
-			// Every member is walked unconditionally and anything that is not a
-			// plain `key: value` property is recorded as unrecognised rather than
-			// skipped. Skipping shrinks the leaf count and the call count together,
-			// which is the same escape one level down: `...{ socialProof: rf(k, X) }`
-			// is not a PropertyAssignment, so an earlier version of this walk let it
-			// through with both sides equal.
-			if (
-				ts.isVariableDeclaration(node) &&
-				ts.isIdentifier(node.name) &&
-				node.name.text === 'FEATURES' &&
-				(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) !== 0
-			) {
-				const registry = ts.isAsExpression(node.initializer ?? node)
-					? (node.initializer as ts.AsExpression).expression
-					: node.initializer;
-				if (registry !== undefined && ts.isObjectLiteralExpression(registry)) {
-					for (const band of registry.properties) {
-						if (
-							!ts.isPropertyAssignment(band) ||
-							!ts.isObjectLiteralExpression(band.initializer)
-						) {
-							unrecognisedRegistryMembers.push(band);
-							continue;
-						}
-
-						for (const flag of band.initializer.properties) {
-							if (!ts.isPropertyAssignment(flag)) {
-								unrecognisedRegistryMembers.push(flag);
-								continue;
-							}
-
-							flagProperties.push(flag);
-						}
-					}
-				}
-			}
-		});
+		const {
+			importMetaEnvAccesses,
+			computedEnvAccesses,
+			memberEnvAccesses,
+			processEnvReferences,
+			readFlagCalls,
+			flagProperties,
+			unrecognisedRegistryMembers,
+			readFlag,
+		} = collectFlagSourceFacts(sourceFile);
 
 		expect(importMetaEnvAccesses).toHaveLength(1);
 		expect(computedEnvAccesses).toHaveLength(1);
@@ -172,17 +225,16 @@ describe('feature flag source contract', () => {
 
 		const computedEnvAccess = computedEnvAccesses[0];
 		expect(computedEnvAccess).toBeDefined();
-		if (computedEnvAccess !== undefined) {
-			expect(
+		expect(
+			computedEnvAccess !== undefined &&
 				computedEnvAccess.pos >= readFlag.pos &&
-					computedEnvAccess.end <= readFlag.end,
-			).toBe(true);
-			expect(
-				computedEnvAccess.argumentExpression &&
-					ts.isIdentifier(computedEnvAccess.argumentExpression) &&
-					computedEnvAccess.argumentExpression.text === 'envKey',
-			).toBe(true);
-		}
+				computedEnvAccess.end <= readFlag.end,
+		).toBe(true);
+		expect(
+			computedEnvAccess?.argumentExpression !== undefined &&
+				ts.isIdentifier(computedEnvAccess.argumentExpression) &&
+				computedEnvAccess.argumentExpression.text === 'envKey',
+		).toBe(true);
 
 		for (const call of readFlagCalls) {
 			expect(call.arguments.length).toBeGreaterThanOrEqual(2);

@@ -855,25 +855,33 @@ describe('mutation-module discovery integrity (#359)', () => {
 
 // ── Per-module audits ──────────────────────────────────────────────
 
-describe('mutation modules invalidate their list query family (#359)', () => {
-	for (const [file, entry] of Object.entries(REGISTRY)) {
-		if (!discoveredMutationModules.includes(file)) {
-			// The drift detector above already reddens; skip so we don't double-count.
-			continue;
-		}
+// The drift detector above already reddens for modules missing from the
+// registry; only registered, discovered modules are audited here.
+const auditedModules: Array<[string, RegistryEntry]> = Object.entries(
+	REGISTRY,
+).filter(([file]) => discoveredMutationModules.includes(file));
 
-		if (entry.kind === 'list-family') {
-			test(`${file} (${entry.kind}) — ${entry.helperName} covers its list family and detail line`, async () => {
-				await entry.run();
-			});
-		} else {
-			test(`${file} (${entry.kind}) — registered and imported`, async () => {
-				// The module loads for real; its no-list classification is documented
-				// in REGISTRY[file].reason and reviewable, not an invisible hole.
-				const mod = await entry.load();
-				expect(mod).toBeTypeOf('object');
-			});
-		}
+const auditTitle = (file: string, entry: RegistryEntry): string =>
+	entry.kind === 'list-family'
+		? `${file} (${entry.kind}) — ${entry.helperName} covers its list family and detail line`
+		: `${file} (${entry.kind}) — registered and imported`;
+
+const assertModuleAudit = async (entry: RegistryEntry): Promise<void> => {
+	if (entry.kind === 'list-family') {
+		await entry.run();
+		return;
+	}
+	// The module loads for real; its no-list classification is documented
+	// in REGISTRY[file].reason and reviewable, not an invisible hole.
+	const mod = await entry.load();
+	expect(mod).toBeTypeOf('object');
+};
+
+describe('mutation modules invalidate their list query family (#359)', () => {
+	for (const [file, entry] of auditedModules) {
+		test(auditTitle(file, entry), async () => {
+			await assertModuleAudit(entry);
+		});
 	}
 });
 
@@ -1288,12 +1296,10 @@ describe('no-list classification is proven (no owned list query) (#1610, part 2)
 				`${file} is classified 'no-list' but owns ${owned} list query/queries (cursor/keyset-paginated build*QueryOptions factory). The coherence rule then requires its mutation to invalidate that family, so this module belongs in 'list-family', not 'no-list'. If a read-only list is intentional, record it via knownListQuery and re-review.`,
 			).toBe(expected);
 
-			if (entry.knownListQuery) {
-				expect(
-					source.includes(entry.knownListQuery),
-					`${file} declares knownListQuery '${entry.knownListQuery}' but that factory is not present in the source — the recorded claim is stale and must be reconciled.`,
-				).toBe(true);
-			}
+			expect(
+				!entry.knownListQuery || source.includes(entry.knownListQuery),
+				`${file} declares knownListQuery '${entry.knownListQuery}' but that factory is not present in the source — the recorded claim is stale and must be reconciled.`,
+			).toBe(true);
 		});
 	}
 

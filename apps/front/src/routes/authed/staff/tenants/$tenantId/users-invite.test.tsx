@@ -29,7 +29,9 @@ describe('staff tenant users/invite legacy route', () => {
 			beforeLoad({
 				params: { tenantId: '11111111-1111-1111-1111-111111111111' },
 			}),
-		).toThrow();
+		).toThrow(
+			expect.objectContaining({ to: '/staff/tenants/$tenantId/users' }),
+		);
 
 		expect(mocks.redirect).toHaveBeenCalledWith({
 			to: '/staff/tenants/$tenantId/users',

@@ -722,11 +722,13 @@ describe('staff tenant user edit route', () => {
 			);
 
 			await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-			if (message) {
-				await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
-			} else {
-				expect(screen.queryByText(error.detail)).toBeNull();
-			}
+			// With a mapped message it must appear; without one, the API detail
+			// must never reach the screen.
+			await waitFor(() =>
+				expect(screen.queryByText(message || error.detail) !== null).toBe(
+					Boolean(message),
+				),
+			);
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
 			expect(mocks.navigate).not.toHaveBeenCalled();
 			expect(mocks.invalidateQueries).not.toHaveBeenCalled();

@@ -25,7 +25,7 @@ const fixture = (name: string, code: string): string => {
 	return filePath;
 };
 
-describe('describe shape recognition', () => {
+describe('recognition of test.describe shapes', () => {
 	it('test.describe.serial missing @ticket → red', () => {
 		const file = fixture(
 			'serial-no-ticket.spec.ts',

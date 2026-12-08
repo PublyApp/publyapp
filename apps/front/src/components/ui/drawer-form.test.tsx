@@ -7581,6 +7581,28 @@ const UNVERIFIABLE_TAG = Symbol('drawer-tag-unverifiable');
 
 type DrawerTagNameResult = string | null | typeof UNVERIFIABLE_TAG;
 
+/** Resolves every JSX tag of `sourceFile` whose text passes `include`, as
+ * `[text, result]` pairs in document order. An absent file yields no pairs, so
+ * the caller's own assertions on the pairs fail loudly instead of the scan
+ * being skipped. */
+const resolveJsxTagNames = (
+	sourceFile: SourceFile | undefined,
+	project: Project,
+	reassignedNamesByFile: Map<string, Set<string>>,
+	include: (text: string) => boolean,
+): Array<[string, DrawerTagNameResult]> =>
+	[
+		...(sourceFile?.getDescendantsOfKind(SyntaxKind.JsxOpeningElement) ?? []),
+		...(sourceFile?.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement) ??
+			[]),
+	]
+		.map((node) => node.getTagNameNode())
+		.filter((tagNameNode) => include(tagNameNode.getText()))
+		.map((tagNameNode) => [
+			tagNameNode.getText(),
+			resolveDrawerTagName(tagNameNode, project, reassignedNamesByFile),
+		]);
+
 /**
  * True when the name is bound by an assignment anywhere in the file —
  * `let Form = DrawerForm; if (x) Form = Div;` renders a binding whose
@@ -10891,7 +10913,9 @@ describe('drawer surface flex chain guard (#990)', () => {
 			unlinkSync(TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_PATH);
 		}
 	});
+});
 
+describe('drawer surface flex chain guard (#990)', () => {
 	test('a children passthrough as a direct child of the form is unverifiable and reddens', () => {
 		// The round-12 fail-loud boundary: parts arriving at runtime through
 		// `{children}` cannot be checked, so the file must not be green. This
@@ -11453,56 +11477,38 @@ describe('drawer surface flex chain guard (#990)', () => {
 		// the scan.
 		const project = getScanProject();
 		const reassignedNamesByFile = new Map<string, Set<string>>();
-		const resolvedByRelPath = new Map<string, DrawerTagNameResult>();
-
 		const appShell = project.getSourceFile(
 			path.join(FRONT_ROOT, 'src/components/app-shell/app-shell.tsx'),
 		);
-		expect(appShell).not.toBeNull();
-		if (appShell) {
-			for (const node of [
-				...appShell.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...appShell.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				const text = node.getTagNameNode().getText();
-				if (resolvedByRelPath.has(text)) {
-					continue;
-				}
-				resolvedByRelPath.set(
-					text,
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				);
+		expect(appShell).toBeDefined();
+		const resolvedByRelPath = new Map<string, DrawerTagNameResult>();
+		for (const [text, result] of resolveJsxTagNames(
+			appShell,
+			project,
+			reassignedNamesByFile,
+			() => true,
+		)) {
+			if (!resolvedByRelPath.has(text)) {
+				resolvedByRelPath.set(text, result);
 			}
-			expect(resolvedByRelPath.get('DrawerContent')).toBe('DrawerContent');
-			expect(resolvedByRelPath.get('Icon')).toBe(null);
 		}
+		expect(resolvedByRelPath.get('DrawerContent')).toBe('DrawerContent');
+		expect(resolvedByRelPath.get('Icon')).toBe(null);
 
 		const colorPicker = project.getSourceFile(
 			path.join(FRONT_ROOT, 'src/components/ui/icon-color-picker.tsx'),
 		);
-		expect(colorPicker).not.toBeNull();
-		if (colorPicker) {
-			for (const node of [
-				...colorPicker.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...colorPicker.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				const text = node.getTagNameNode().getText();
-				if (text !== 'option.Icon') {
-					continue;
-				}
-				expect(
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				).toBe(null);
-			}
-		}
+		expect(colorPicker).toBeDefined();
+		const optionIcons = resolveJsxTagNames(
+			colorPicker,
+			project,
+			reassignedNamesByFile,
+			(text) => text === 'option.Icon',
+		);
+		expect(optionIcons.length).toBeGreaterThan(0);
+		expect(optionIcons.map(([, result]) => result)).toEqual(
+			optionIcons.map(() => null),
+		);
 
 		const scan = scanDrawerSurfaces();
 		expect(scan.discovered).toContain('src/components/app-shell/app-shell.tsx');
@@ -11543,24 +11549,17 @@ describe('drawer surface flex chain guard (#990)', () => {
 			const child = project.getSourceFile(
 				fixturePath(TEMPORARY_CROSSFILE_KIT_CHILD_FILE),
 			);
-			expect(child).not.toBeNull();
-			if (child) {
-				for (const node of [
-					...child.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-					...child.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-				]) {
-					const text = node.getTagNameNode().getText();
-					if (text.startsWith('kit.')) {
-						expect(
-							resolveDrawerTagName(
-								node.getTagNameNode(),
-								project,
-								reassignedNamesByFile,
-							),
-						).toBe(UNVERIFIABLE_TAG);
-					}
-				}
-			}
+			expect(child).toBeDefined();
+			const kitTags = resolveJsxTagNames(
+				child,
+				project,
+				reassignedNamesByFile,
+				(text) => text.startsWith('kit.'),
+			);
+			expect(kitTags.length).toBeGreaterThan(0);
+			expect(kitTags.map(([, result]) => result)).toEqual(
+				kitTags.map(() => UNVERIFIABLE_TAG),
+			);
 
 			const scan = scanDrawerSurfaces();
 			expect(scan.discovered).toContain(
@@ -11659,7 +11658,9 @@ describe('drawer surface flex chain guard (#990)', () => {
 			unlinkSync(TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_PATH);
 		}
 	});
+});
 
+describe('drawer surface flex chain guard (#990)', () => {
 	test('a cross-file const-kit pair whose kit holds only local components produces no drawer noise', () => {
 		// The BLOCKER 1 control: the SAME `const kit` spelling, but every
 		// property is a real local component. The value-side walk resolves
@@ -12411,7 +12412,9 @@ describe('drawer surface flex chain guard (#990)', () => {
 			unlinkSync(TEMPORARY_NS_BARREL_PATH);
 		}
 	});
+});
 
+describe('drawer surface flex chain guard (#990)', () => {
 	test('a drawer whose surface, form, body and footer are local identity aliases of the shared components is discovered and rejected', () => {
 		// Round 13's BLOCKER 1, verbatim: `const Surface = DrawerContent;
 		// const Form = DrawerForm; const Body = DrawerBody; const Footer =

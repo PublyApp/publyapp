@@ -409,7 +409,7 @@ test('staff mutation preserves explicit feedback metadata', () => {
 });
 
 test('staff mutation requires feedback metadata', () => {
-	buildScopedMutationOptions(
+	const options = buildScopedMutationOptions(
 		'staff',
 		// @ts-expect-error Mutation factories require explicit feedback metadata.
 		{
@@ -418,4 +418,6 @@ test('staff mutation requires feedback metadata', () => {
 		},
 		createScopeOptions(accessor),
 	);
+
+	expect(options.meta).toBeUndefined();
 });

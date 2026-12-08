@@ -316,13 +316,11 @@ describe('marketing landing route', () => {
 			const panel = container.querySelector(
 				`#tour-accordion-panel-${id}`,
 			) as HTMLDivElement;
-			if (id === 'calendar') {
-				expect(panel.hidden).toBe(false);
-				expect(panel.getAttribute('aria-hidden')).toBe('false');
-			} else {
-				expect(panel.hidden).toBe(true);
-				expect(panel.getAttribute('aria-hidden')).toBe('true');
-			}
+			const expanded = id === 'calendar';
+			expect([panel.hidden, panel.getAttribute('aria-hidden')]).toEqual([
+				!expanded,
+				String(!expanded),
+			]);
 		}
 	});
 });

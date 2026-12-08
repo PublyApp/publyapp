@@ -596,7 +596,7 @@ describe('PublishOnBlock', () => {
 
 		await user.click(screen.getByTestId('tenant-posts-publish-now'));
 
-		await screen.findByTestId('logout-redirect');
+		expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 		consoleError.mockRestore();
 		cleanup();
 
@@ -630,7 +630,7 @@ describe('PublishOnBlock', () => {
 		fireEvent.blur(time);
 		await user.click(screen.getByTestId('tenant-posts-schedule-submit'));
 
-		await screen.findByTestId('logout-redirect');
+		expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 		consoleError.mockRestore();
 	});
 });

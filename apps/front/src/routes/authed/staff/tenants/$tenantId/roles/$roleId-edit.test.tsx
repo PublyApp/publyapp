@@ -36,7 +36,11 @@ describe('staff tenant roles/$roleId/edit legacy route', () => {
 					roleId: '22222222-2222-2222-2222-222222222222',
 				},
 			}),
-		).toThrow();
+		).toThrow(
+			expect.objectContaining({
+				to: '/staff/tenants/$tenantId/roles/$roleId',
+			}),
+		);
 
 		expect(mocks.redirect).toHaveBeenCalledWith({
 			to: '/staff/tenants/$tenantId/roles/$roleId',
