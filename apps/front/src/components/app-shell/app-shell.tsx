@@ -164,6 +164,48 @@ const SecondaryPanelHeader = ({ title }: { title: string | null }) => (
 	</div>
 );
 
+/**
+ * The mobile nav drawer's open state. A navigation must not reopen into a
+ * stale drawer: it closes during render when the URL changes (adjusting state
+ * on a prop change), not in an effect.
+ */
+const useMobileNavDrawer = (pathname: string) => {
+	const [isOpen, setIsOpen] = useState(false);
+	const [drawerPathname, setDrawerPathname] = useState(pathname);
+	if (drawerPathname !== pathname) {
+		setDrawerPathname(pathname);
+		setIsOpen(false);
+	}
+
+	return [isOpen, setIsOpen] as const;
+};
+
+/**
+ * `true` two animation frames after hydration, so the panel's open/close
+ * transition never plays for the initial server-rendered state.
+ */
+const usePanelMotionReady = (): boolean => {
+	const [isReady, setIsReady] = useState(false);
+
+	useEffect(() => {
+		let readyFrameId: number | null = null;
+		const hydrationFrameId = window.requestAnimationFrame(() => {
+			readyFrameId = window.requestAnimationFrame(() => {
+				setIsReady(true);
+			});
+		});
+
+		return () => {
+			window.cancelAnimationFrame(hydrationFrameId);
+			if (readyFrameId !== null) {
+				window.cancelAnimationFrame(readyFrameId);
+			}
+		};
+	}, []);
+
+	return isReady;
+};
+
 // Pre-existing size finding (~310 lines before C3 added two). Splitting the
 // workspace shell is a standalone maintainability change with its own
 // regression surface — deliberately NOT bundled into the C3 feature.
@@ -180,8 +222,8 @@ const AuthedWorkspaceShell = ({
 	const { t } = useTranslation('common');
 	const sidebarOpen = useUiStore((state) => state.sidebarOpen);
 	const toggleSidebarOpen = useUiStore((state) => state.toggleSidebarOpen);
-	const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-	const [isPanelMotionReady, setIsPanelMotionReady] = useState(false);
+	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
+	const isPanelMotionReady = usePanelMotionReady();
 	const isTenantSurface = getShellScope(pathname) === 'tenant';
 	// preload-exempt: the shell mounts the workspace picker itself (observer present) and the /tenant layout spec declares it
 	const workspaceTenantId = useResolvedWorkspaceTenantId({
@@ -283,30 +325,6 @@ const AuthedWorkspaceShell = ({
 	const hasSecondaryPanel = isDesktop && secondaryItems.length >= 2;
 	const isSecondaryPanelOpenForToggle = sidebarOpen;
 	const handleToggleSecondaryPanel = toggleSidebarOpen;
-
-	useEffect(() => {
-		// Deliberate prop-change reset: closing the mobile nav drawer whenever
-		// the URL changes IS the desired behaviour (a navigation must not
-		// reopen into a stale drawer). An imperative close, not derived state.
-		// react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- deliberate navigation-triggered reset
-		setIsMobileNavOpen(false);
-	}, [pathname]);
-
-	useEffect(() => {
-		let readyFrameId: number | null = null;
-		const hydrationFrameId = window.requestAnimationFrame(() => {
-			readyFrameId = window.requestAnimationFrame(() => {
-				setIsPanelMotionReady(true);
-			});
-		});
-
-		return () => {
-			window.cancelAnimationFrame(hydrationFrameId);
-			if (readyFrameId !== null) {
-				window.cancelAnimationFrame(readyFrameId);
-			}
-		};
-	}, []);
 
 	const closeMobileNav = () => setIsMobileNavOpen(false);
 

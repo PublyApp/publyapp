@@ -71,10 +71,10 @@ beforeEach(() => {
 });
 
 const renderUseMediaQuery = (query: string) => {
-	let latest: boolean | undefined;
+	const onValue = vi.fn<(value: boolean) => void>();
 
 	const Probe = (): null => {
-		latest = useMediaQuery(query);
+		onValue(useMediaQuery(query));
 		return null;
 	};
 
@@ -88,10 +88,11 @@ const renderUseMediaQuery = (query: string) => {
 
 	return {
 		result: () => {
-			if (latest === undefined) {
+			const lastCall = onValue.mock.lastCall;
+			if (!lastCall) {
 				throw new Error('useMediaQuery did not render');
 			}
-			return latest;
+			return lastCall[0];
 		},
 	};
 };
@@ -142,9 +143,9 @@ describe('useMediaQuery', () => {
 		// multiple renders of the *same* mounted component tells them apart:
 		// only the resubscribing version calls addEventListener more than
 		// once.
-		let renderCount = 0;
+		const onRender = vi.fn();
 		const Probe = (): null => {
-			renderCount += 1;
+			onRender();
 			useMediaQuery('(min-width: 1024px)');
 			return null;
 		};
@@ -164,7 +165,7 @@ describe('useMediaQuery', () => {
 			root.render(createElement(Probe));
 		});
 
-		expect(renderCount).toBe(3);
+		expect(onRender).toHaveBeenCalledTimes(3);
 		expect(mql.addEventListenerCallCount).toBe(1);
 		expect(mql.removeEventListenerCallCount).toBe(0);
 	});

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { useShallow } from 'zustand/shallow';
 
 import {
@@ -29,10 +29,10 @@ afterEach(cleanup);
  */
 describe('zustand selector stability', () => {
 	test('an object-returning selector does not re-render on unrelated state changes', () => {
-		let renderCount = 0;
+		const onRender = vi.fn();
 
 		const SidebarProbe = () => {
-			renderCount += 1;
+			onRender();
 			// `useShallow` is REQUIRED here under v5: the selector builds a
 			// fresh object per call, and the default equality became
 			// `Object.is` (migration guide: "Requiring stable selector
@@ -47,27 +47,27 @@ describe('zustand selector stability', () => {
 		};
 
 		render(<SidebarProbe />);
-		expect(renderCount).toBe(1);
+		expect(onRender).toHaveBeenCalledTimes(1);
 
 		// Unrelated slice changes: the probe selected only `sidebarOpen`,
 		// so it must not re-render.
 		act(() => {
 			useUiStore.setState({ colorScheme: 'dark' });
 		});
-		expect(renderCount).toBe(1);
+		expect(onRender).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			useUiStore.setState({ sidebarOpen: false });
 		});
-		expect(renderCount).toBe(2);
+		expect(onRender).toHaveBeenCalledTimes(2);
 		expect(useUiStore.getState().sidebarOpen).toBe(false);
 	});
 
 	test('a stored-reference object selector does not re-render on unrelated state changes', () => {
-		let renderCount = 0;
+		const onRender = vi.fn();
 
 		const ConsentProbe = () => {
-			renderCount += 1;
+			onRender();
 			// Property access on the state object: the returned reference is
 			// stable until an action replaces `consent` via `set()`.
 			const consent = useCookieConsentStore((state) => state.consent);
@@ -77,17 +77,17 @@ describe('zustand selector stability', () => {
 		};
 
 		render(<ConsentProbe />);
-		expect(renderCount).toBe(1);
+		expect(onRender).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			useCookieConsentStore.setState({ isHydrated: true });
 		});
-		expect(renderCount).toBe(1);
+		expect(onRender).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			useCookieConsentStore.getState().acceptAll();
 		});
-		expect(renderCount).toBe(2);
+		expect(onRender).toHaveBeenCalledTimes(2);
 		expect(useCookieConsentStore.getState().hasDecision).toBe(true);
 	});
 });

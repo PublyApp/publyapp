@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useClientSnapshot } from '~/lib/hooks/use-hydrated';
 
 export type ListPanelEntry = {
 	key: string;
@@ -66,14 +67,12 @@ export const ListFilterPanel = ({
 	groups: ListPanelGroup[];
 	targetId: string;
 }) => {
-	const [target, setTarget] = useState<HTMLElement | null>(null);
-
-	// The shell's slot is committed before this page's effect runs: portal
-	// after mount, never during a render that cannot yet see it.
-	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect -- the portal target must exist in the committed DOM
-		setTarget(document.getElementById(targetId));
-	}, [targetId]);
+	// The shell's slot only exists in the committed DOM: read it after
+	// hydration, never during a render that cannot yet see it.
+	const target = useClientSnapshot(
+		() => document.getElementById(targetId),
+		null,
+	);
 
 	if (!target) {
 		return null;

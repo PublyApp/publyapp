@@ -10,7 +10,7 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -120,6 +120,7 @@ const ImageUploadHarness = ({
 	helperText?: string;
 } = {}) => {
 	const methods = useForm({ defaultValues: { logoUrl: '' } });
+	const logoUrl = useWatch({ control: methods.control, name: 'logoUrl' });
 
 	return (
 		<Form methods={methods} onSubmit={methods.handleSubmit(() => undefined)}>
@@ -129,7 +130,7 @@ const ImageUploadHarness = ({
 				previewName="Acme"
 				helperText={helperText}
 			/>
-			<output data-testid="logo-url-value">{methods.watch('logoUrl')}</output>
+			<output data-testid="logo-url-value">{logoUrl}</output>
 			<output data-testid="is-dirty">
 				{String(methods.formState.isDirty)}
 			</output>
