@@ -50,8 +50,23 @@ describe('buildThemeInitScript', () => {
 			COLOR_SCHEME_STORAGE_KEY,
 			SIDEBAR_OPEN_STORAGE_KEY,
 		);
-		document.head.appendChild(script);
-		script.remove();
+		// jsdom reports an error thrown by an inline script to window 'error'
+		// instead of the caller: collect it and rethrow so a throwing script fails.
+		const errors: unknown[] = [];
+		const onError = (event: ErrorEvent) => {
+			event.preventDefault();
+			errors.push(event.error);
+		};
+		window.addEventListener('error', onError);
+		try {
+			document.head.appendChild(script);
+		} finally {
+			window.removeEventListener('error', onError);
+			script.remove();
+		}
+		if (errors.length > 0) {
+			throw errors[0];
+		}
 	};
 
 	beforeEach(() => {
