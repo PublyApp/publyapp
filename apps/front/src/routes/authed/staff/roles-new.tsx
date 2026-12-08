@@ -3,12 +3,7 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import {
-	useWatch,
-	useForm,
-	type Resolver,
-	type UseFormReturn,
-} from 'react-hook-form';
+import { useWatch, useForm, type Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -27,7 +22,10 @@ import {
 	staffPermissionCatalogQueryOptions,
 	useStaffPermissionCatalogQuery,
 } from '~/lib/query/staff-roles';
-import { resolveRoleSaveFailure } from '~/lib/roles/role-edit-details-save-failure';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from '~/lib/roles/role-edit-details-save-failure';
 
 import {
 	getFailureMessage,
@@ -56,39 +54,6 @@ const isStaffRoleFormField = (
 	field: string,
 ): field is (typeof STAFF_ROLE_FORM_FIELDS)[number] =>
 	STAFF_ROLE_FORM_FIELDS.some((candidate) => candidate === field);
-
-/** Puts a form-owned save failure on the form (field errors, or the root
- * banner); any other failure is left to the global handler. Classified by the
- * same resolver as both role-edit drawers. */
-const applyRoleSaveFailure = (
-	methods: UseFormReturn<NewStaffRoleValues>,
-	error: unknown,
-	fallbackMessage: string,
-): void => {
-	const outcome = resolveRoleSaveFailure({
-		error,
-		isKnownField: isStaffRoleFormField,
-		fallbackMessage,
-	});
-	if (outcome.kind === 'field-errors') {
-		for (const [field, message] of outcome.fieldErrors) {
-			methods.setError(field, { type: 'server', message });
-		}
-		if (outcome.rootMessages.length > 0) {
-			methods.setError('root.server', {
-				type: 'server',
-				message: outcome.rootMessages.join(' '),
-			});
-		}
-		return;
-	}
-	if (outcome.kind === 'root-message') {
-		methods.setError('root.server', {
-			type: 'server',
-			message: outcome.message,
-		});
-	}
-};
 
 const DEFAULT_VALUES: NewStaffRoleValues = {
 	name: '',
@@ -285,7 +250,14 @@ const NewStaffRoleRoute = () => {
 				return;
 			}
 
-			applyRoleSaveFailure(methods, error, t('role-save-failed'));
+			applyRoleSaveFailureToForm(
+				methods.setError,
+				resolveRoleSaveFailure({
+					error,
+					isKnownField: isStaffRoleFormField,
+					fallbackMessage: t('role-save-failed'),
+				}),
+			);
 			return;
 		}
 

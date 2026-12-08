@@ -5,11 +5,13 @@ import { describe, expect, test, vi } from 'vitest';
 import { useRoleFilterUrlRewrite } from './_invitations-data';
 import type { InvitationListSearchParams } from './list-helpers';
 
+type Navigate = Parameters<typeof useRoleFilterUrlRewrite>[0]['navigate'];
+
 const search = {} as InvitationListSearchParams;
 
 describe('useRoleFilterUrlRewrite', () => {
 	test('rewrites the URL once the filter values differ from the effective ids', () => {
-		const navigate = vi.fn();
+		const navigate = vi.fn<Navigate>();
 		renderHook(() =>
 			useRoleFilterUrlRewrite({
 				values: ['legacy-name'],
@@ -27,8 +29,8 @@ describe('useRoleFilterUrlRewrite', () => {
 	});
 
 	test('a new navigate or search alone never re-fires the rewrite, and the latest navigate is used', () => {
-		const first = vi.fn();
-		const second = vi.fn();
+		const first = vi.fn<Navigate>();
+		const second = vi.fn<Navigate>();
 		const { rerender } = renderHook(
 			({ navigate }) =>
 				useRoleFilterUrlRewrite({
@@ -48,7 +50,7 @@ describe('useRoleFilterUrlRewrite', () => {
 	});
 
 	test('does nothing when the values already match the ids', () => {
-		const navigate = vi.fn();
+		const navigate = vi.fn<Navigate>();
 		renderHook(() =>
 			useRoleFilterUrlRewrite({
 				values: ['role-1'],
