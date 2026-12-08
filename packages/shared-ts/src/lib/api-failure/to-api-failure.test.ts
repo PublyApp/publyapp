@@ -358,3 +358,22 @@ test('does not classify an unrelated TypeError as a network failure', () => {
 		'network',
 	);
 });
+
+describe('toApiFailure field errors in Kiota shape', () => {
+	test('reads errors held under additionalData like the plain shape', () => {
+		const kiota = toApiFailure({
+			responseStatusCode: 422,
+			errors: { additionalData: { FirstName: ['required'] } },
+		});
+		const plain = toApiFailure({
+			responseStatusCode: 422,
+			errors: { FirstName: ['required'] },
+		});
+
+		expect(kiota).toMatchObject({
+			kind: 'validation',
+			fieldErrors: { firstName: ['required'] },
+		});
+		expect(plain).toMatchObject({ kind: 'validation' });
+	});
+});

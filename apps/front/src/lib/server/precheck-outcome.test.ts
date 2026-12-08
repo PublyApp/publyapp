@@ -1,4 +1,7 @@
+import { JsonParseNode } from '@microsoft/kiota-serialization-json';
 import { describe, expect, test } from 'vitest';
+
+import { createValidationProblemDetailsFromDiscriminatorValue } from '@org/client-ts/models/index';
 
 import { classifyPrecheckFailure } from './precheck-outcome';
 
@@ -29,6 +32,20 @@ describe('classifyPrecheckFailure', () => {
 				title: 'Unprocessable',
 				errors: {},
 			}),
+		).toBe('invalid');
+	});
+
+	test('classifies a real Kiota 422 with field errors (garbage id/token) as invalid', () => {
+		const problem = new JsonParseNode({
+			title: 'Validation',
+			status: 422,
+			errors: { Id: ['malformed'] },
+		}).getObjectValue(createValidationProblemDetailsFromDiscriminatorValue);
+
+		expect(
+			classifyPrecheckFailure(
+				Object.assign(new Error('x'), problem, { responseStatusCode: 422 }),
+			),
 		).toBe('invalid');
 	});
 
