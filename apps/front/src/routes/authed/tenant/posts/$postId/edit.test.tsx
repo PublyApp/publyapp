@@ -51,33 +51,56 @@ const mocks = vi.hoisted(() => ({
 	blockProps: { current: undefined as CapturedProps | undefined },
 	shouldBlock: { current: undefined as (() => boolean) | undefined },
 	beforeUnload: { current: undefined as (() => boolean) | undefined },
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
 	canGoBack: true,
-	useParams: vi.fn(() => ({ postId: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa' })),
-	invalidateQueries: vi.fn(),
-	useTenantPostDetailsQuery: vi.fn((): TenantPostDetailsQueryResultMock => ({
+	useParams: vi.fn<() => { postId: string }>(() => ({
+		postId: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+	})),
+	invalidateQueries:
+		vi.fn<(filters: { queryKey: readonly unknown[] }) => Promise<void>>(),
+	useTenantPostDetailsQuery: vi.fn<() => TenantPostDetailsQueryResultMock>(
+		() => ({
+			data: undefined,
+			isPending: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		}),
+	),
+	useTenantProjectsQuery: vi.fn<() => ProjectsQueryStub>(() => ({
 		data: undefined,
 		isPending: true,
-		isError: false,
-		error: null,
-		refetch: vi.fn(),
-		isFetching: false,
 	})),
-	useTenantProjectsQuery: vi.fn((): ProjectsQueryStub => ({
-		data: undefined,
-		isPending: true,
-	})),
-	useDeleteTenantPostMutation: vi.fn(() => ({
-		mutateAsync: vi.fn(),
+	useDeleteTenantPostMutation: vi.fn<
+		() => { mutateAsync: () => Promise<void>; isPending: boolean }
+	>(() => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	})),
-	savePost: vi.fn().mockResolvedValue({}),
-	readCreatedSegments: vi.fn(),
-	attachMutateAsync: vi.fn(),
-	altMutateAsync: vi.fn(),
-	invalidateTenantPosts: vi.fn().mockResolvedValue(undefined),
-	invalidateTenantScheduledPublications: vi.fn().mockResolvedValue(undefined),
-	invalidateTenantPublications: vi.fn().mockResolvedValue(undefined),
+	savePost: vi
+		.fn<(input: Record<string, unknown>) => Promise<Record<string, unknown>>>()
+		.mockResolvedValue({}),
+	readCreatedSegments:
+		vi.fn<
+			(tenantId: string, postId: string) => Promise<Record<string, unknown>[]>
+		>(),
+	attachMutateAsync:
+		vi.fn<(input: Record<string, unknown>) => Promise<{ id: string }>>(),
+	altMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	invalidateTenantPosts: vi
+		.fn<typeof import('~/lib/query/tenant-posts').invalidateTenantPosts>()
+		.mockResolvedValue(undefined),
+	invalidateTenantScheduledPublications: vi
+		.fn<
+			typeof import('~/lib/query/tenant-scheduled-publications').invalidateTenantScheduledPublications
+		>()
+		.mockResolvedValue(undefined),
+	invalidateTenantPublications: vi
+		.fn<
+			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
+		>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -138,7 +161,7 @@ vi.mock('~/lib/query/tenant-post-images', () => ({
 		mutateAsync: mocks.altMutateAsync,
 		isPending: false,
 	}),
-	useInvalidatePostImageCaches: () => vi.fn(),
+	useInvalidatePostImageCaches: () => vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -169,7 +192,10 @@ vi.mock('@tanstack/react-router', () => ({
 		);
 	},
 	useCanGoBack: () => mocks.canGoBack,
-	useRouter: () => ({ invalidate: vi.fn(), navigate: mocks.navigate }),
+	useRouter: () => ({
+		invalidate: vi.fn<() => Promise<void>>(),
+		navigate: mocks.navigate,
+	}),
 	useBlocker: ({
 		shouldBlockFn,
 		enableBeforeUnload,
@@ -229,31 +255,34 @@ vi.mock('~/lib/query/tenant-posts', async (importOriginal) => ({
 	savePost: mocks.savePost,
 	readCreatedSegments: mocks.readCreatedSegments,
 	invalidateTenantPosts: mocks.invalidateTenantPosts,
-	toTenantPostDetails: vi.fn((data: unknown) => {
-		if (!data) {
-			return null;
-		}
-		const d = data as Record<string, unknown>;
-		return {
-			id: (d.id as string) ?? 'test-id',
-			body: (d.body as string) ?? '',
-			projectId: d.projectId ?? null,
-			status: d.status ?? null,
-			createdAt: null,
-			updatedAt: null,
-			images: (d.images as unknown[]) ?? [],
-			segments: (d.segments as unknown[]) ?? [],
-			publishedSegmentCount: (d.publishedSegmentCount as number) ?? 0,
-		};
-	}),
-	tenantPostCrumbQuery: vi.fn(),
-	selectTenantPostCrumbName: vi.fn(),
+	toTenantPostDetails: vi.fn<(data: unknown) => Record<string, unknown> | null>(
+		(data) => {
+			if (!data) {
+				return null;
+			}
+			const d = data as Record<string, unknown>;
+			return {
+				id: (d.id as string) ?? 'test-id',
+				body: (d.body as string) ?? '',
+				projectId: d.projectId ?? null,
+				status: d.status ?? null,
+				createdAt: null,
+				updatedAt: null,
+				images: (d.images as unknown[]) ?? [],
+				segments: (d.segments as unknown[]) ?? [],
+				publishedSegmentCount: (d.publishedSegmentCount as number) ?? 0,
+			};
+		},
+	),
+	tenantPostCrumbQuery:
+		vi.fn<typeof import('~/lib/query/tenant-posts').tenantPostCrumbQuery>(),
+	selectTenantPostCrumbName: vi.fn<(data: unknown) => string>(),
 }));
 
 vi.mock('~/lib/query/tenant-projects', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useTenantProjectsQuery: mocks.useTenantProjectsQuery,
-	toTenantProjectItems: vi.fn(() => []),
+	toTenantProjectItems: vi.fn<() => never[]>(() => []),
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
@@ -388,7 +417,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -405,7 +434,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: false,
 			isError: true,
 			error: new Error('network failure'),
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -425,7 +454,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -447,7 +476,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -467,7 +496,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -501,7 +530,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -530,7 +559,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		mocks.savePost.mockResolvedValue({
@@ -585,7 +614,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		mocks.canGoBack = false;
@@ -632,7 +661,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		mocks.savePost.mockClear();
@@ -664,7 +693,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		mocks.savePost.mockRejectedValue({
@@ -694,7 +723,7 @@ describe('TenantPostEditPage', () => {
 				isSuccess: true,
 				isError: false,
 				error: null,
-				refetch: vi.fn(),
+				refetch: vi.fn<() => void>(),
 				isFetching: false,
 			});
 		loadedPost([]);
@@ -748,7 +777,7 @@ describe('TenantPostEditPage', () => {
 				isSuccess: true,
 				isError: false,
 				error: null,
-				refetch: vi.fn(),
+				refetch: vi.fn<() => void>(),
 				isFetching: false,
 			});
 		loadedPost([]);
@@ -784,7 +813,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		render(<TenantPostEditPage />);
@@ -808,7 +837,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		render(<TenantPostEditPage />);
@@ -847,7 +876,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -891,7 +920,7 @@ describe('TenantPostEditPage', () => {
 			isSuccess: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -919,7 +948,7 @@ describe('TenantPostEditPage', () => {
 				isSuccess: true,
 				isError: false,
 				error: null,
-				refetch: vi.fn(),
+				refetch: vi.fn<() => void>(),
 				isFetching: false,
 			});
 			mocks.savePost.mockClear();
@@ -1023,7 +1052,7 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('publishing and the post own images wait while the save and upload run (N2, N5, N7)', async () => {
-			let finish: (value: unknown) => void = () => undefined;
+			let finish: (value: Record<string, unknown>) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1110,7 +1139,8 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('leaving the page aborts the save and upload in flight: nothing is read, attached or reset afterwards', async () => {
-			let finishSave: (value: unknown) => void = () => undefined;
+			let finishSave: (value: Record<string, unknown>) => void = () =>
+				undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1171,10 +1201,10 @@ describe('TenantPostEditPage', () => {
 				isSuccess: true,
 				isError: false,
 				error: null,
-				refetch: vi.fn(),
+				refetch: vi.fn<() => void>(),
 				isFetching: false,
 			});
-			let finish: (value: unknown) => void = () => undefined;
+			let finish: (value: Record<string, unknown>) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1203,7 +1233,7 @@ describe('TenantPostEditPage', () => {
 				data: { items: [] },
 				isPending: false,
 			});
-			let finish: (value: unknown) => void = () => undefined;
+			let finish: (value: Record<string, unknown>) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1346,7 +1376,8 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('the page showing another post aborts the first one save: nothing of it is read, attached or reset (residual)', async () => {
-			let finishSave: (value: unknown) => void = () => undefined;
+			let finishSave: (value: Record<string, unknown>) => void = () =>
+				undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {

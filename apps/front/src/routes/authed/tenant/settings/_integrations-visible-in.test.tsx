@@ -28,7 +28,7 @@ const queryOf = (state: {
 		isError: state.isError ?? false,
 		error: state.isError ? new Error('boom') : null,
 		data: state.data,
-		refetch: vi.fn(),
+		refetch: vi.fn<ReturnType<typeof useTenantProjectsQuery>['refetch']>(),
 	});
 
 describe('IntegrationsVisibleIn', () => {

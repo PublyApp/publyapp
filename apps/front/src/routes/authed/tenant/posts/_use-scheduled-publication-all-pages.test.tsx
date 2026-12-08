@@ -35,10 +35,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { getClientManager } from '~/lib/api-client/client-manager';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	get: vi.fn(),
+	get: vi.fn<
+		ReturnType<
+			ReturnType<typeof getClientManager>['getOrCreateClient']
+		>['posts']['publications']['get']
+	>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -49,6 +54,8 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
+
+type ScheduledPage = NonNullable<Awaited<ReturnType<typeof mocks.get>>>;
 
 const WINDOW = {
 	from: new Date('2026-08-01T00:00:00.000Z'),
@@ -481,8 +488,8 @@ describe('useScheduledPublicationAllPages (#2053)', () => {
 		// Tenant A: page 1 returns a row, page 2 will be in-flight when the
 		// switch happens. We must NOT resolve those late responses against
 		// the new tenant B.
-		let resolvePage1A: ((value: unknown) => void) | undefined;
-		let resolvePage2A: ((value: unknown) => void) | undefined;
+		let resolvePage1A: ((value: ScheduledPage) => void) | undefined;
+		let resolvePage2A: ((value: ScheduledPage) => void) | undefined;
 		mocks.get
 			.mockImplementationOnce(
 				() =>

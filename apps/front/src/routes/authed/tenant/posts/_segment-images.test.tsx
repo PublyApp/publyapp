@@ -14,11 +14,12 @@ import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	attachMutateAsync: vi.fn(),
-	removeMutateAsync: vi.fn(),
-	reorderMutateAsync: vi.fn(),
-	altMutateAsync: vi.fn(),
-	invalidateFn: vi.fn(),
+	attachMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	removeMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	reorderMutateAsync:
+		vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	altMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	invalidateFn: vi.fn<() => void>(),
 }));
 
 vi.mock('~/lib/query/tenant-post-images', () => ({
@@ -517,8 +518,8 @@ describe('StoredSegmentImages (edit page)', () => {
 
 	test('Enter in an alt field commits it and never submits the surrounding form', async () => {
 		const user = userEvent.setup();
-		const onSubmit = vi.fn((event: { preventDefault: () => void }) =>
-			event.preventDefault(),
+		const onSubmit = vi.fn<(event: { preventDefault: () => void }) => void>(
+			(event) => event.preventDefault(),
 		);
 		render(
 			<form onSubmit={onSubmit}>
@@ -545,7 +546,7 @@ describe('StoredSegmentImages (edit page)', () => {
 
 describe('UnsavedSegmentImagesFailure', () => {
 	test('names the cause and offers the retry that finishes the job', async () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<() => void>();
 		render(
 			<UnsavedSegmentImagesFailure cause="The save failed" onRetry={onRetry} />,
 		);

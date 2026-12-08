@@ -56,8 +56,8 @@ afterEach(() => {
 
 describe('aggregator key drawer', () => {
 	test('ItShouldSendThePastedKeyAndCloseOnSuccess', async () => {
-		saveImpl = vi.fn().mockResolvedValue(undefined);
-		const onOpenChange = vi.fn();
+		saveImpl = vi.fn<typeof saveImpl>().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 
 		render(
 			<AggregatorKeyDrawer
@@ -83,7 +83,7 @@ describe('aggregator key drawer', () => {
 		render(
 			<AggregatorKeyDrawer
 				aggregator={ROW}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);
@@ -94,12 +94,12 @@ describe('aggregator key drawer', () => {
 	});
 
 	test('ItShouldShowTheLocalisedRefusalOnTheKeyFieldNotTheRawServerSentence', async () => {
-		saveImpl = vi.fn().mockRejectedValue({
+		saveImpl = vi.fn<typeof saveImpl>().mockRejectedValue({
 			status: 422,
 			translationKey: 'aggregator-key-refused',
 			errors: { apiKey: ['Raw English sentence from the server.'] },
 		});
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 
 		render(
 			<AggregatorKeyDrawer
@@ -121,12 +121,12 @@ describe('aggregator key drawer', () => {
 	});
 
 	test('ItShouldRefuseAKeyThatIsTooShortWithoutCallingTheServer', async () => {
-		saveImpl = vi.fn();
+		saveImpl = vi.fn<typeof saveImpl>();
 
 		render(
 			<AggregatorKeyDrawer
 				aggregator={ROW}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);

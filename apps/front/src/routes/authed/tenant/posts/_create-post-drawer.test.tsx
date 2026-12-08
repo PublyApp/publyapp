@@ -13,6 +13,19 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	useAttachPostImageMutation,
+	useInvalidatePostImageCaches,
+	useRemovePostImageMutation,
+	useReorderPostImagesMutation,
+	useUpdatePostImageAltMutation,
+} from '~/lib/query/tenant-post-images';
+import type {
+	invalidateTenantPosts,
+	readCreatedSegments,
+	savePost,
+	TenantPostDetails,
+} from '~/lib/query/tenant-posts';
 
 const mocks = vi.hoisted(() => ({
 	/** The props the publish block was last rendered with. */
@@ -29,16 +42,49 @@ const mocks = vi.hoisted(() => ({
 			  }
 			| undefined,
 	},
-	attachMutateAsync: vi.fn(),
-	removeMutateAsync: vi.fn(),
-	reorderMutateAsync: vi.fn(),
-	altMutateAsync: vi.fn(),
-	invalidatePostImageCaches: vi.fn(),
-	savePost: vi.fn(),
-	readCreatedSegments: vi.fn(),
-	invalidateTenantPosts: vi.fn(),
+	attachMutateAsync:
+		vi.fn<ReturnType<typeof useAttachPostImageMutation>['mutateAsync']>(),
+	removeMutateAsync:
+		vi.fn<ReturnType<typeof useRemovePostImageMutation>['mutateAsync']>(),
+	reorderMutateAsync:
+		vi.fn<ReturnType<typeof useReorderPostImagesMutation>['mutateAsync']>(),
+	altMutateAsync:
+		vi.fn<ReturnType<typeof useUpdatePostImageAltMutation>['mutateAsync']>(),
+	invalidatePostImageCaches:
+		vi.fn<ReturnType<typeof useInvalidatePostImageCaches>>(),
+	savePost: vi.fn<typeof savePost>(),
+	readCreatedSegments: vi.fn<typeof readCreatedSegments>(),
+	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
 	projectsState: 'success' as 'success' | 'pending' | 'error' | 'stale-error',
 }));
+
+/** A complete saved post: tests override only what they assert on. */
+const savedPost = (
+	overrides: Partial<TenantPostDetails> = {},
+): TenantPostDetails => ({
+	id: 'post-1',
+	body: '',
+	projectId: null,
+	status: null,
+	createdByUserId: null,
+	createdAt: null,
+	updatedAt: null,
+	image: null,
+	images: [],
+	segments: [],
+	publishedSegmentCount: 0,
+	...overrides,
+});
+
+const storedSegment = (
+	id: string,
+	number: number,
+): TenantPostDetails['segments'][number] => ({
+	id,
+	number,
+	body: '',
+	images: [],
+});
 
 /** Shared react-hook-form state so tests can reset between renders. */
 const rhf = vi.hoisted(() => {
@@ -75,7 +121,7 @@ const rhf = vi.hoisted(() => {
 });
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+	useQueryClient: () => ({ invalidateQueries: vi.fn<() => void>() }),
 }));
 
 // D2's "Publish on" block joined the drawer footer in the merge with develop.
@@ -162,7 +208,7 @@ vi.mock('~/lib/query/tenant-projects', () => ({
 
 // The authed route boundary the thrown 401 ends in.
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -437,7 +483,7 @@ beforeEach(() => {
 	rhf.resetAll();
 	rhf.segments = [];
 	mocks.projectsState = 'success';
-	mocks.savePost.mockResolvedValue({ id: 'post-1' });
+	mocks.savePost.mockResolvedValue(savedPost());
 	mocks.attachMutateAsync.mockResolvedValue({ id: 'asset-1' });
 	mocks.altMutateAsync.mockResolvedValue(undefined);
 	mocks.invalidateTenantPosts.mockResolvedValue(undefined);
@@ -519,7 +565,7 @@ describe('CreatePostDrawer publish preparation (#2172)', () => {
 	});
 
 	test('a publish that failed is retried on the SAME post, with the same asset ids and no second upload', async () => {
-		mocks.savePost.mockResolvedValue({ id: 'post-1', body: 'publish body' });
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		renderDrawer(vi.fn());
 		await fillBodyAndPickImage('publish body');
 		const [localKey] = mocks.publishBlockProps.current?.imageKeys ?? [];
@@ -560,7 +606,7 @@ describe('CreatePostDrawer publish preparation (#2172)', () => {
 		};
 
 		beforeEach(() => {
-			mocks.savePost.mockResolvedValue({ id: 'post-1', body: 'publish body' });
+			mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		});
 
 		test('an alt text edit keeps the post and the upload, and re-sends the alt text', async () => {
@@ -816,7 +862,7 @@ describe('CreatePostDrawer publish preparation (#2172)', () => {
 
 describe('CreatePostDrawer deferred image handoff', () => {
 	test('attaches the picked image after creation and forwards its alt text through the per-image PATCH', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		renderDrawer(onOpenChange);
 
 		await fillBodyAndPickImage('draft body');
@@ -868,7 +914,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('create succeeds but attach is rejected: drawer stays open, names the cause, post stays consistent', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		mocks.attachMutateAsync.mockRejectedValueOnce(UNSUPPORTED_TYPE_PROBLEM);
 		renderDrawer(onOpenChange);
 
@@ -904,7 +950,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('retrying the failed attach attaches the image and closes the drawer', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		mocks.attachMutateAsync
 			.mockRejectedValueOnce(TOO_LARGE_PROBLEM)
 			.mockResolvedValueOnce({ id: 'asset-1' });
@@ -938,8 +984,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('retrying after a failed attach that stopped a publish resumes the publish instead of closing (#2179)', async () => {
-		const onOpenChange = vi.fn();
-		const resume = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		const resume = vi.fn<() => void>();
 		mocks.attachMutateAsync
 			.mockRejectedValueOnce(TOO_LARGE_PROBLEM)
 			.mockResolvedValueOnce({ id: 'asset-1' });
@@ -975,8 +1021,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('cancelling the drawer drops the publish intent: nothing is resumed and no handoff is left (#2179)', async () => {
-		const onOpenChange = vi.fn();
-		const resume = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		const resume = vi.fn<() => void>();
 		mocks.attachMutateAsync.mockRejectedValueOnce(TOO_LARGE_PROBLEM);
 		renderDrawer(onOpenChange);
 		await fillBodyAndPickImage('draft body');
@@ -997,8 +1043,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('a stop that was not caused by the attach does not become a resume (#2179)', async () => {
-		const onOpenChange = vi.fn();
-		const resume = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		const resume = vi.fn<() => void>();
 		mocks.attachMutateAsync
 			.mockRejectedValueOnce(TOO_LARGE_PROBLEM)
 			.mockResolvedValue({ id: 'asset-1' });
@@ -1032,8 +1078,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('a later Publish whose attach works clears the stale handoff, and a later Try again never publishes the old one (#2179)', async () => {
-		const onOpenChange = vi.fn();
-		const resumeA = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		const resumeA = vi.fn<() => void>();
 		mocks.attachMutateAsync
 			.mockRejectedValueOnce(TOO_LARGE_PROBLEM)
 			.mockResolvedValue({ id: 'asset-1' });
@@ -1080,9 +1126,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('Cancel works during preparation and the publish never goes out (#2179)', async () => {
-		const onOpenChange = vi.fn();
-		let finishSave: (post: { id: string; body: string }) => void = () =>
-			undefined;
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		let finishSave: (post: TenantPostDetails) => void = () => undefined;
 		mocks.savePost.mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {
@@ -1113,7 +1158,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 
 		let prepared: unknown;
 		await act(async () => {
-			finishSave({ id: 'post-1', body: 'draft body' });
+			finishSave(savedPost({ body: 'draft body' }));
 			prepared = await preparation;
 		});
 		expect(prepared).toBeNull();
@@ -1121,8 +1166,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('unmounting during preparation cancels it: nothing is uploaded or published (#2179)', async () => {
-		let finishSave: (post: { id: string; body: string }) => void = () =>
-			undefined;
+		let finishSave: (post: TenantPostDetails) => void = () => undefined;
 		mocks.savePost.mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {
@@ -1141,7 +1185,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 		view.unmount();
 		let prepared: unknown;
 		await act(async () => {
-			finishSave({ id: 'post-1', body: 'draft body' });
+			finishSave(savedPost({ body: 'draft body' }));
 			prepared = await preparation;
 		});
 
@@ -1152,7 +1196,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	test('a stalled save ends in a visible error and Cancel still works (#2179)', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		try {
-			const onOpenChange = vi.fn();
+			const onOpenChange = vi.fn<(open: boolean) => void>();
 			mocks.savePost.mockImplementationOnce(() => new Promise(() => undefined));
 			renderDrawer(onOpenChange);
 			await fillBodyAndPickImage('draft body');
@@ -1196,7 +1240,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 						}),
 				)
 				.mockResolvedValueOnce({ id: 'asset-c' });
-			const onOpenChange = vi.fn();
+			const onOpenChange = vi.fn<(open: boolean) => void>();
 			renderDrawer(onOpenChange);
 			setFieldValue('tenant-posts-create-body', 'three pictures');
 			await userEvent.upload(
@@ -1245,7 +1289,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 			mocks.attachMutateAsync
 				.mockResolvedValueOnce({ id: 'asset-a' })
 				.mockImplementationOnce(() => new Promise(() => undefined));
-			const onOpenChange = vi.fn();
+			const onOpenChange = vi.fn<(open: boolean) => void>();
 			renderDrawer(onOpenChange);
 			setFieldValue('tenant-posts-create-body', 'two pictures');
 			await userEvent.upload(
@@ -1289,7 +1333,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('discarding the failed image keeps the created post and closes cleanly', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		mocks.attachMutateAsync.mockRejectedValueOnce(TOO_LARGE_PROBLEM);
 		renderDrawer(onOpenChange);
 
@@ -1311,7 +1355,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('attaches several images in the picked order, each followed by its own alt text', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		mocks.attachMutateAsync
 			.mockResolvedValueOnce({ id: 'asset-a' })
 			.mockResolvedValueOnce({ id: 'asset-b' });
@@ -1339,7 +1383,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	});
 
 	test('a failure on the second image keeps it in the handoff and a retry never re-attaches the first', async () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
 		mocks.attachMutateAsync
 			.mockResolvedValueOnce({ id: 'asset-a' })
 			.mockRejectedValueOnce(TOO_LARGE_PROBLEM)
@@ -1377,7 +1421,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		{ id: 'draft-a', text: 'second' },
 		{ id: 'draft-b', text: 'third' },
 	];
-	const STORED = [{ id: 'stored-a' }, { id: 'stored-b' }];
+	const STORED = [storedSegment('stored-a', 2), storedSegment('stored-b', 3)];
 
 	test('a segment error is cleared when a reorder would move it to another block (round 4)', async () => {
 		rhf.errors.segments = [{ text: { message: 'too long' } }];
@@ -1417,8 +1461,8 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		// an update (PATCH) answers without any.
 		mocks.savePost.mockImplementation(async (input: { postId?: string }) =>
 			input.postId === undefined
-				? { id: 'post-1', body: 'publish body', segments: STORED }
-				: { id: 'post-1', body: 'publish body', segments: [] },
+				? savedPost({ body: 'publish body', segments: STORED })
+				: savedPost({ body: 'publish body' }),
 		);
 		mocks.readCreatedSegments.mockResolvedValue(STORED);
 	});
@@ -1499,11 +1543,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		await pickIn(0, PNG_FILE);
 		// Segment A is removed before the publish.
 		rhf.segments = [FOLLOW_UPS[1] as (typeof FOLLOW_UPS)[number]];
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [STORED[1]],
-		});
+		mocks.savePost.mockResolvedValue(
+			savedPost({ body: 'publish body', segments: [STORED[1]] }),
+		);
 
 		const prepared = await prepare();
 
@@ -1556,11 +1598,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('never sends unknown stored ids as nulls: a thread whose ids could not be read is saved positionally (M1)', async () => {
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [],
-		});
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		mocks.readCreatedSegments.mockResolvedValue([]);
 		renderDrawer(vi.fn());
 		setFieldValue('tenant-posts-create-body', 'publish body');
@@ -1573,11 +1611,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Try again binds by the order the post was saved in, not the composer order now (M3)', async () => {
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [],
-		});
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		mocks.readCreatedSegments
 			.mockResolvedValueOnce([])
 			.mockResolvedValue(STORED);
@@ -1606,11 +1640,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Cancel during the id look-up of a retry: nothing is attached afterwards (M2)', async () => {
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [],
-		});
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		// Every read waits until the test settles it.
 		const reads: ((value: typeof STORED) => void)[] = [];
 		const settleReads = (value: typeof STORED) => {
@@ -1648,7 +1678,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('while a save is in flight nothing can be picked or typed (M6)', async () => {
-		let finish: (value: unknown) => void = () => undefined;
+		let finish: (value: TenantPostDetails) => void = () => undefined;
 		mocks.savePost.mockImplementation(
 			() =>
 				new Promise((resolve) => {
@@ -1685,7 +1715,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			).readOnly,
 		).toBe(true);
 		await act(async () => {
-			finish({ id: 'post-1', body: 'publish body', segments: STORED });
+			finish(savedPost({ body: 'publish body', segments: STORED }));
 			await pending;
 		});
 	});
@@ -1710,11 +1740,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('a follow-up whose stored id could not be read stops the publish with a plain cause, post kept', async () => {
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [],
-		});
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		mocks.readCreatedSegments.mockResolvedValue([]);
 		renderDrawer(vi.fn());
 		setFieldValue('tenant-posts-create-body', 'publish body');
@@ -1732,11 +1758,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Try again after a missing follow-up id reads the ids again and attaches to the right segment', async () => {
-		mocks.savePost.mockResolvedValue({
-			id: 'post-1',
-			body: 'publish body',
-			segments: [],
-		});
+		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
 		// The read-back after the create fails; the retry's read works.
 		mocks.readCreatedSegments
 			.mockResolvedValueOnce([])
@@ -1776,7 +1798,11 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			.mockImplementation(() => undefined);
 		render(
 			<AuthedRouteBoundary>
-				<CreatePostDrawer open onOpenChange={vi.fn()} tenantId="tenant-1" />
+				<CreatePostDrawer
+					open
+					onOpenChange={vi.fn<(open: boolean) => void>()}
+					tenantId="tenant-1"
+				/>
 			</AuthedRouteBoundary>,
 		);
 		setFieldValue('tenant-posts-create-body', 'publish body');
@@ -1799,7 +1825,11 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			.mockImplementation(() => undefined);
 		render(
 			<AuthedRouteBoundary>
-				<CreatePostDrawer open onOpenChange={vi.fn()} tenantId="tenant-1" />
+				<CreatePostDrawer
+					open
+					onOpenChange={vi.fn<(open: boolean) => void>()}
+					tenantId="tenant-1"
+				/>
 			</AuthedRouteBoundary>,
 		);
 		setFieldValue('tenant-posts-create-body', 'publish body');

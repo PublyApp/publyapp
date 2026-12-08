@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
 			isSuccess: true,
 			error: undefined as unknown,
 			data: pickerData,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		},
 	};
 });

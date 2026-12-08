@@ -24,9 +24,13 @@ const mocks = vi.hoisted(() => ({
 	// window stays off until a fetch lands).
 	dataUpdatedAt: 0,
 	language: 'en',
-	invalidateTenantPublications: vi.fn(),
-	retry: vi.fn(),
-	markPublished: vi.fn(),
+	invalidateTenantPublications:
+		vi.fn<
+			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
+		>(),
+	retry: vi.fn<(input: { tenantId: string; publicationId: string }) => void>(),
+	markPublished:
+		vi.fn<(input: { tenantId: string; publicationId: string }) => void>(),
 	canPublish: true,
 }));
 
@@ -37,7 +41,7 @@ vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 		isPending: false,
 		isError: false,
 		error: mocks.queryError,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 		dataUpdatedAt: mocks.dataUpdatedAt,
 	}),
@@ -68,7 +72,7 @@ vi.mock('~/lib/query/tenant-permissions', async (importOriginal) => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+	useQueryClient: () => ({ invalidateQueries: vi.fn<() => Promise<void>>() }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

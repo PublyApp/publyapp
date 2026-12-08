@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => ({
 		error: undefined,
 		isError: false,
 		isLoading: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	}),
 	tokens: {} as ParsedSessionTokens,
 	location: {
@@ -52,8 +52,9 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 	redirect: (opts: unknown) => opts,
 	useLocation: () => mocks.location,
-	useNavigate: () => vi.fn(),
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useNavigate: () =>
+		vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 	Outlet: () => <div data-testid="outlet-stub" />,
 }));
@@ -224,7 +225,7 @@ describe('AuthedRouteLayout surface-redirect-code query', () => {
 			error: undefined,
 			isError: false,
 			isLoading: true,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 		renderLayout();
 
@@ -240,7 +241,7 @@ describe('AuthedRouteLayout render gating', () => {
 			error: undefined,
 			isError: false,
 			isLoading: true,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 		const { rerender } = renderLayout();
 
@@ -252,7 +253,7 @@ describe('AuthedRouteLayout render gating', () => {
 			error: undefined,
 			isError: false,
 			isLoading: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 		rerender(
 			<SessionSurfaceValidationProvider value={mocks.queryResult}>
@@ -269,7 +270,7 @@ describe('AuthedRouteLayout render gating', () => {
 			error: undefined,
 			isError: false,
 			isLoading: false,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 		renderLayout();
 

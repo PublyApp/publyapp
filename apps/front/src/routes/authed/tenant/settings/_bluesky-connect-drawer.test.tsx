@@ -66,8 +66,8 @@ afterEach(() => {
 describe('bluesky connect drawer', () => {
 	test('ItShouldSubmitIdentifierAndPasswordAndCloseOnSuccess', async () => {
 		const user = userEvent.setup();
-		const onOpenChange = vi.fn();
-		connectImpl = vi.fn().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		connectImpl = vi.fn<typeof connectImpl>().mockResolvedValue(undefined);
 
 		render(
 			<BlueskyConnectDrawer
@@ -101,7 +101,7 @@ describe('bluesky connect drawer', () => {
 		// record carrying the RFC 7807 body fields that `toApiFailure`
 		// parses (`translationKey` + per-field `errors`), NOT a fake
 		// `{ status, responseMessageKey }` shape.
-		connectImpl = vi.fn().mockRejectedValue({
+		connectImpl = vi.fn<typeof connectImpl>().mockRejectedValue({
 			status: 422,
 			translationKey: 'credentials-refused',
 			errors: {
@@ -115,7 +115,7 @@ describe('bluesky connect drawer', () => {
 			<BlueskyConnectDrawer
 				mode="connect"
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 			/>,
 		);
@@ -143,8 +143,8 @@ describe('bluesky connect drawer', () => {
 
 	test('ItShouldPrefillHandleAndCallReconnectInReconnectMode', async () => {
 		const user = userEvent.setup();
-		const onOpenChange = vi.fn();
-		reconnectImpl = vi.fn().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		reconnectImpl = vi.fn<typeof reconnectImpl>().mockResolvedValue(undefined);
 
 		render(
 			<BlueskyConnectDrawer

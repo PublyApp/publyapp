@@ -6,22 +6,22 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('~/lib/query/tenant-post-images', () => ({
 	useAttachPostImageMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
 		isPending: false,
 	}),
 	useRemovePostImageMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
 		isPending: false,
 	}),
 	useReorderPostImagesMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
 		isPending: false,
 	}),
 	useUpdatePostImageAltMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
 		isPending: false,
 	}),
-	useInvalidatePostImageCaches: () => vi.fn(),
+	useInvalidatePostImageCaches: () => vi.fn<() => void>(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -34,6 +34,7 @@ vi.mock('react-i18next', () => ({
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { PostEditSegments } from './_post-edit-segments';
+import type { PostSegmentsEditorProps } from './_post-segments-editor';
 import type { EditSegmentImagesState } from './_use-edit-segment-images';
 
 afterEach(cleanup);
@@ -64,9 +65,9 @@ describe('PostEditSegments partial attach', () => {
 			],
 			error: 'boom',
 			isWorking: false,
-			dismissFormNotice: vi.fn(),
-			retry: vi.fn(),
-			onPick: vi.fn(),
+			dismissFormNotice: vi.fn<EditSegmentImagesState['dismissFormNotice']>(),
+			retry: vi.fn<EditSegmentImagesState['retry']>(),
+			onPick: vi.fn<EditSegmentImagesState['onPick']>(),
 		};
 
 		render(
@@ -90,7 +91,7 @@ describe('PostEditSegments partial attach', () => {
 				segments={[{ id: 'draft-a', text: 'one', serverId: 'seg-a' }]}
 				publishedSegmentCount={0}
 				destinations={[]}
-				onChange={vi.fn()}
+				onChange={vi.fn<PostSegmentsEditorProps['onChange']>()}
 			/>,
 		);
 

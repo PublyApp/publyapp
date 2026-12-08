@@ -9,18 +9,26 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
 	search: {},
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	useTenantPostsQuery: vi.fn(() => ({
+	navigate:
+		vi.fn<
+			(options: {
+				to: string;
+				params?: Record<string, string>;
+			}) => Promise<void>
+		>(),
+	invalidateQueries:
+		vi.fn<(filters?: { queryKey?: readonly unknown[] }) => Promise<void>>(),
+	useTenantPostsQuery: vi.fn<() => Record<string, unknown>>(() => ({
 		data: undefined,
 		isPending: true,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 		isFetching: false,
 	})),
-	useDeleteTenantPostMutation: vi.fn(() => ({
-		mutateAsync: vi.fn(),
+	useDeleteTenantPostMutation: vi.fn<() => Record<string, unknown>>(() => ({
+		mutateAsync:
+			vi.fn<(input: { postId: string; tenantId: string }) => Promise<void>>(),
 		isPending: false,
 	})),
 }));
@@ -64,8 +72,11 @@ vi.mock('~/lib/query/tenant-posts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useTenantPostsQuery: mocks.useTenantPostsQuery,
 	useDeleteTenantPostMutation: mocks.useDeleteTenantPostMutation,
-	toTenantPostRows: vi.fn(() => []),
-	invalidateTenantPosts: vi.fn(),
+	toTenantPostRows: vi.fn<
+		typeof import('~/lib/query/tenant-posts').toTenantPostRows
+	>(() => []),
+	invalidateTenantPosts:
+		vi.fn<typeof import('~/lib/query/tenant-posts').invalidateTenantPosts>(),
 }));
 
 vi.mock('./_create-post-drawer', () => ({

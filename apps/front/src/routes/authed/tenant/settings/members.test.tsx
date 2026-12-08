@@ -13,7 +13,7 @@ const pending = {
 	isError: false,
 	error: null,
 	data: undefined as unknown,
-	refetch: vi.fn(),
+	refetch: vi.fn<() => void>(),
 };
 
 const settled = (data: unknown) => ({
@@ -35,7 +35,10 @@ vi.mock('@tanstack/react-router', () => ({
 		...options,
 		options,
 	}),
-	useRouter: () => ({ invalidate: vi.fn(), navigate: vi.fn() }),
+	useRouter: () => ({
+		invalidate: vi.fn<() => Promise<void>>(),
+		navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	}),
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', async () => {

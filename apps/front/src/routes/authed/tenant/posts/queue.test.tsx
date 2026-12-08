@@ -9,7 +9,14 @@ import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	get: vi.fn(),
+	get: vi.fn<
+		(options?: {
+			queryParameters?: { from?: string; to?: string };
+		}) => Promise<{
+			data: Record<string, unknown>[];
+			nextCursor: string | null;
+		}>
+	>(),
 	shouldLogout: false,
 	language: 'en',
 }));

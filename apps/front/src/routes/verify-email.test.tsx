@@ -17,13 +17,23 @@ type VerifyEmailLoaderData =
 
 const mocks = vi.hoisted(() => ({
 	loaderData: { view: 'request' } as VerifyEmailLoaderData,
-	redirect: vi.fn((opts: Record<string, unknown>) => ({
-		isRedirect: true,
-		...opts,
-	})),
-	checkEmailVerificationToken: vi.fn(),
-	requestEmailVerification: vi.fn(),
-	guard: vi.fn(),
+	redirect: vi.fn<(opts: Record<string, unknown>) => Record<string, unknown>>(
+		(opts) => ({
+			isRedirect: true,
+			...opts,
+		}),
+	),
+	checkEmailVerificationToken:
+		vi.fn<
+			(input: {
+				data: { id: string; token: string };
+			}) => Promise<{ ok: boolean; resetPasswordUrl?: string; reason?: string }>
+		>(),
+	requestEmailVerification:
+		vi.fn<
+			(input: { data: { email: string } }) => Promise<{ status: string }>
+		>(),
+	guard: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

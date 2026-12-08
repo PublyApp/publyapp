@@ -24,7 +24,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
 		getOrCreateClient: () => ({
-			posts: { publications: { get: vi.fn() } },
+			posts: {
+				publications: {
+					get: vi.fn<
+						(config?: {
+							queryParameters?: Record<string, unknown>;
+						}) => Promise<void>
+					>(),
+				},
+			},
 		}),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
@@ -39,7 +47,7 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -72,7 +80,7 @@ const allPagesMock = vi.hoisted(() => ({
 	isAggregating: false,
 	shouldLogout: false,
 	error: null as Error | null,
-	restart: vi.fn(),
+	restart: vi.fn<() => void>(),
 }));
 
 vi.mock('./_use-scheduled-publication-all-pages', () => ({

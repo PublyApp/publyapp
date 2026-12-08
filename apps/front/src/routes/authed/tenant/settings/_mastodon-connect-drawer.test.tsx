@@ -40,7 +40,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 
-const assign = vi.fn();
+const assign = vi.fn<(url: string) => void>();
 
 afterEach(() => {
 	cleanup();
@@ -56,10 +56,16 @@ describe('mastodon connect drawer', () => {
 	test('ItShouldSendTheBrowserToTheInstanceAuthorizeUrl', async () => {
 		stubLocation();
 		startImpl = vi
-			.fn()
+			.fn<typeof startImpl>()
 			.mockResolvedValue('https://social.example/oauth/authorize?state=s1');
 
-		render(<MastodonConnectDrawer open onOpenChange={vi.fn()} tenantId="t1" />);
+		render(
+			<MastodonConnectDrawer
+				open
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+				tenantId="t1"
+			/>,
+		);
 		await userEvent
 			.setup()
 			.type(screen.getByTestId('mastodon-instance'), 'social.example');
@@ -82,13 +88,13 @@ describe('mastodon connect drawer', () => {
 	test('ItShouldStartAPixelfedFlowWithItsOwnCopyAndProvider', async () => {
 		stubLocation();
 		startImpl = vi
-			.fn()
+			.fn<typeof startImpl>()
 			.mockResolvedValue('https://pix.example/oauth/authorize?state=s2');
 
 		render(
 			<MastodonConnectDrawer
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 				provider="pixelfed"
 			/>,
@@ -115,7 +121,7 @@ describe('mastodon connect drawer', () => {
 
 	test('ItShouldShowTheServersReasonOnTheInstanceFieldWhenTheHostIsRefused', async () => {
 		stubLocation();
-		startImpl = vi.fn().mockRejectedValue({
+		startImpl = vi.fn<typeof startImpl>().mockRejectedValue({
 			status: 422,
 			translationKey: 'mastodon-instance-invalid',
 			errors: {
@@ -123,7 +129,13 @@ describe('mastodon connect drawer', () => {
 			},
 		});
 
-		render(<MastodonConnectDrawer open onOpenChange={vi.fn()} tenantId="t1" />);
+		render(
+			<MastodonConnectDrawer
+				open
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+				tenantId="t1"
+			/>,
+		);
 		await userEvent
 			.setup()
 			.type(screen.getByTestId('mastodon-instance'), 'localhost');
@@ -140,13 +152,13 @@ describe('mastodon connect drawer', () => {
 	test('ItShouldAskTheFlowToComeBackAsTheSameAccountOnReconnect', async () => {
 		stubLocation();
 		startImpl = vi
-			.fn()
+			.fn<typeof startImpl>()
 			.mockResolvedValue('https://social.example/oauth/authorize?state=s3');
 
 		render(
 			<MastodonConnectDrawer
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 				account={{
 					id: 'a1',
@@ -181,7 +193,7 @@ describe('mastodon connect drawer', () => {
 		render(
 			<MastodonConnectDrawer
 				open
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 				tenantId="t1"
 				account={{
 					id: 'a1',

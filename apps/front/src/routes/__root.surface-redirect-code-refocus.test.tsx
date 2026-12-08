@@ -65,7 +65,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 				isLoading: false,
 				isError: false,
 				error: undefined,
-				refetch: vi.fn(),
+				refetch: vi.fn<() => Promise<void>>(),
 			};
 		},
 	};

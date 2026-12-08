@@ -33,26 +33,40 @@ type CurrentUserQueryState = {
 	error?: CurrentUserLookupProblem;
 	data?: { email?: string };
 	isFetching?: boolean;
-	refetch?: ReturnType<typeof vi.fn>;
+	refetch?: () => void;
 };
 
 const mocks = vi.hoisted(() => ({
 	loaderData: { view: 'invalid' } as InvitationLoaderData,
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	pathname: '/accept-invitation',
 	searchStr: '?id=enc-id&token=tok',
-	loadInvitationInfo: vi.fn(),
-	acceptInvitation: vi.fn(),
-	completeLoginRedirect: vi.fn(),
-	postBroadcast: vi.fn(),
-	hasBrowserSessionCookie: vi.fn(),
-	currentUserQueryRefetch: vi.fn(),
+	loadInvitationInfo: vi.fn<
+		(input: Record<string, unknown>) => Promise<{
+			ok: boolean;
+			email?: string;
+			roleName?: string;
+			userExists?: boolean;
+		}>
+	>(),
+	acceptInvitation:
+		vi.fn<
+			(input: Record<string, unknown>) => Promise<{ sessionExpiresAt: string }>
+		>(),
+	completeLoginRedirect:
+		vi.fn<
+			(input: Record<string, unknown>) => Promise<{ targetPath: string }>
+		>(),
+	postBroadcast:
+		vi.fn<(channel: string, message: Record<string, unknown>) => void>(),
+	hasBrowserSessionCookie: vi.fn<() => boolean>(),
+	currentUserQueryRefetch: vi.fn<() => Promise<void>>(),
 	currentUserQuery: {
 		isSuccess: false,
 		isError: false,
 		data: undefined as { email?: string } | undefined,
 	} as CurrentUserQueryState,
-	logout: vi.fn(),
+	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
 }));
 
@@ -365,7 +379,7 @@ describe('accept-invitation route', () => {
 				error: { status: 500, detail: 'Session service unavailable' },
 				data: undefined,
 			};
-			const reloadSpy = vi.fn();
+			const reloadSpy = vi.fn<() => void>();
 			const originalLocation = window.location;
 			// `Object.assign` cannot install `reload` here: Location's own
 			// `reload` is non-writable, so assigning through the prototype

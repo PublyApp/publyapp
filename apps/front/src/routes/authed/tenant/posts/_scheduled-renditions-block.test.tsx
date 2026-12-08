@@ -31,20 +31,30 @@ const mocks = vi.hoisted(() => ({
 	walk: {
 		isPending: false,
 		error: null as Error | null,
-		restart: vi.fn(),
+		restart: vi.fn<() => void>(),
 	},
-	rendition: vi.fn(),
-	save: vi.fn(),
-	reset: vi.fn(),
+	rendition: vi.fn<() => Record<string, unknown>>(),
+	save: vi.fn<
+		(input: {
+			overrides: Record<string, unknown> | null;
+			[key: string]: unknown;
+		}) => Promise<void>
+	>(),
+	reset:
+		vi.fn<
+			(input: { tenantId: string; publicationId: string }) => Promise<void>
+		>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
-	getClientManager: () => ({ getOrCreateClient: vi.fn() }),
+	getClientManager: () => ({
+		getOrCreateClient: vi.fn<(tenantId: string) => Record<string, unknown>>(),
+	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	Link: ({ children }: { children: unknown }) => children,
 }));
 
@@ -179,7 +189,7 @@ const loaded = (rendition: {
 		isLoading: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 
@@ -333,7 +343,7 @@ describe('ScheduledRenditionsBlock stored overrides survive a round trip', () =>
 		expect(overrides).toEqual({
 			media: { altTexts: [{ assetId: 'img-1', altText: 'Described' }] },
 		});
-		expect(overrides.media).not.toHaveProperty('assetIds');
+		expect(overrides?.media).not.toHaveProperty('assetIds');
 	});
 
 	// #2209: Kiota deserializes the API's `media: null` into an empty object.
@@ -708,7 +718,7 @@ describe('ScheduledRenditionsBlock', () => {
 				responseStatusCode: 404,
 				body: { status: 404, detail: 'Publication not found' },
 			},
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 		renderBlock();

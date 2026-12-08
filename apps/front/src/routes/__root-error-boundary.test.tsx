@@ -27,26 +27,39 @@ vi.unmock('react-i18next');
 // observe from the DOM side. Server-rendered markup is the only vantage
 // point that actually contains it.)
 const mocks = vi.hoisted(() => ({
-	getServerSessionAction: vi.fn(),
-	loadI18nForRequest: vi.fn(),
+	getServerSessionAction: vi.fn<() => Promise<ServerSessionAction>>(),
+	loadI18nForRequest:
+		vi.fn<
+			(input: {
+				data: unknown;
+			}) => Promise<ReturnType<typeof makeRootI18nContext>>
+		>(),
 }));
 
 vi.mock('~/lib/server/session-actions', () => ({
-	clearSession: vi.fn(),
+	clearSession: vi.fn<() => Promise<void>>(),
 	getServerSessionAction: mocks.getServerSessionAction,
 }));
 
 vi.mock('~/server/i18n-locale', () => ({
 	loadI18nForRequest: mocks.loadI18nForRequest,
-	setLocale: vi.fn(),
+	setLocale:
+		vi.fn<
+			(input: {
+				data: { locale: SupportedLanguage };
+			}) => Promise<{ locale: SupportedLanguage }>
+		>(),
 }));
 
 vi.mock('~/lib/i18n/client', () => ({
-	initI18nOnClient: vi.fn(async () => undefined),
+	initI18nOnClient: vi.fn<(instance: unknown) => Promise<void>>(
+		async () => undefined,
+	),
 }));
 
 import enResource from '~/i18n/locales/en';
 import frResource from '~/i18n/locales/fr';
+import type { ServerSessionAction } from '~/lib/session/session-scope';
 
 import { GLOBAL_I18N_NAMESPACES } from '@org/shared-ts/lib/i18n/namespaces';
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';

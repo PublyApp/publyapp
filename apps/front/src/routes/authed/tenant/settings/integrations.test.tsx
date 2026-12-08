@@ -83,7 +83,7 @@ vi.mock('~/lib/query/needs-reconnect-accounts', async () => {
 				})),
 			},
 			isSuccess: true,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		}),
 	};
 });
@@ -102,7 +102,7 @@ vi.mock('~/lib/query/tenant-projects', async (importOriginal) => ({
 		isFetching: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	}),
 	toTenantProjectItems: () => [{ id: 'p1', name: 'Acme' }],
 }));
@@ -165,7 +165,7 @@ vi.mock('./_use-mastodon-callback', () => ({
 	useMastodonCallback: () => ({
 		denied: mocks.mastodonDenied,
 		mismatch: mocks.mismatch,
-		dismissMismatch: vi.fn(),
+		dismissMismatch: vi.fn<() => void>(),
 	}),
 	validateMastodonCallbackSearch: () => ({}),
 }));

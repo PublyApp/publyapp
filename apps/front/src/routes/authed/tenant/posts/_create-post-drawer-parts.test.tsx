@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 describe('CreatePostActions', () => {
 	test('Cancel always works, even while a save or publish is in flight (#2179)', () => {
-		render(<CreatePostActions isSubmitting onCancel={vi.fn()} />);
+		render(<CreatePostActions isSubmitting onCancel={vi.fn<() => void>()} />);
 
 		expect(
 			(screen.getByText('common:cancel') as HTMLButtonElement).disabled,
@@ -25,7 +25,11 @@ describe('CreatePostActions', () => {
 
 describe('HandoffPanel', () => {
 	test('a busy retry button keeps its label and shows aria-busy (#2634)', () => {
-		const props = { cause: '', onRetry: vi.fn(), onDiscard: vi.fn() };
+		const props = {
+			cause: '',
+			onRetry: vi.fn<() => void>(),
+			onDiscard: vi.fn<() => void>(),
+		};
 		const { rerender } = render(<HandoffPanel {...props} busy={false} />);
 		expect(
 			screen.getByTestId('tenant-posts-create-image-retry').textContent,

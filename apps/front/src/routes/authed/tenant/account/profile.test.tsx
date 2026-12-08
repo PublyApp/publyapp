@@ -19,18 +19,33 @@ const mocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	},
 	workspaceTenantId: 'tenant-1',
 	mutation: {
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+			>(),
 		isPending: false,
 	},
-	invalidateAccountProfileQuery: vi.fn(),
-	displayLocalMutationFailure: vi.fn(),
+	invalidateAccountProfileQuery:
+		vi.fn<
+			typeof import('~/lib/query/tenant-account-profile').invalidateAccountProfileQuery
+		>(),
+	displayLocalMutationFailure:
+		vi.fn<
+			typeof import('~/lib/mutation-feedback/mutation-toast').displayLocalMutationFailure
+		>(),
 	toastLocalMutationResult: {
-		success: vi.fn(),
-		error: vi.fn(),
+		success:
+			vi.fn<
+				(message: string, description?: string, durationMs?: number) => void
+			>(),
+		error:
+			vi.fn<
+				(message: string, description?: string, durationMs?: number) => void
+			>(),
 	},
 }));
 

@@ -3,7 +3,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	hydrateFromStorage: vi.fn(),
+	hydrateFromStorage: vi.fn<() => void>(),
 }));
 
 vi.mock('~/lib/store/ui-store', async () => {

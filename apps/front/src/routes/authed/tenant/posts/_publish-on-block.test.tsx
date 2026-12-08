@@ -26,12 +26,25 @@ const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	mutationFn: vi.fn(),
-	scheduleFn: vi.fn(),
-	invalidateTenantPublications: vi.fn().mockResolvedValue(undefined),
-	useTenantPermissions: vi.fn(),
-	useTargetsQuery: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	mutationFn:
+		vi.fn<
+			(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+		>(),
+	scheduleFn:
+		vi.fn<
+			(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+		>(),
+	invalidateTenantPublications: vi
+		.fn<
+			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
+		>()
+		.mockResolvedValue(undefined),
+	useTenantPermissions:
+		vi.fn<
+			() => { permissions: string[]; hasPermission: (key: string) => boolean }
+		>(),
+	useTargetsQuery: vi.fn<() => Record<string, unknown>>(),
 }));
 
 vi.mock('~/lib/query/tenant-permissions', () => ({
@@ -54,7 +67,9 @@ vi.mock('~/lib/query/tenant-publications', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-posts', () => ({
-	invalidateTenantPosts: vi.fn().mockResolvedValue(undefined),
+	invalidateTenantPosts: vi
+		.fn<typeof import('~/lib/query/tenant-posts').invalidateTenantPosts>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', () => ({
@@ -63,7 +78,7 @@ vi.mock('~/lib/query/tenants-for-picker', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
 	useNavigate: () => mocks.navigate,
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 }));
 
 const EN_LABELS: TestLabelMap = {
@@ -133,7 +148,7 @@ const stubTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 };
@@ -159,7 +174,7 @@ const stubFediverseTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 };
@@ -201,7 +216,7 @@ const stubLimitedTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 };
@@ -302,7 +317,7 @@ describe('PublishOnBlock', () => {
 			isPending: false,
 			isError: true,
 			error: new Error('publish targets refused'),
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
 
@@ -449,8 +464,8 @@ describe('PublishOnBlock', () => {
 		stubTargets();
 		let resolvePublish: (() => void) | undefined;
 		mocks.mutationFn.mockReturnValue(
-			new Promise<void>((resolve) => {
-				resolvePublish = resolve;
+			new Promise<Record<string, unknown>>((resolve) => {
+				resolvePublish = () => resolve({});
 			}),
 		);
 		const user = userEvent.setup();

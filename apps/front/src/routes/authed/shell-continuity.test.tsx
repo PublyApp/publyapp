@@ -1,3 +1,4 @@
+import type { useNavigate } from '@tanstack/react-router';
 /**
  * @vitest-environment jsdom
  */
@@ -29,7 +30,7 @@ const mocks = vi.hoisted(() => ({
 	matchedPathname: '/staff',
 	notFound: false,
 	isHydrated: true,
-	navigate: vi.fn(),
+	navigate: vi.fn<ReturnType<typeof useNavigate>>(),
 	outletPhase: 'loading' as 'loading' | 'settled',
 	sessionQueryState: {
 		data: 'staff' as string | null | undefined,
@@ -39,7 +40,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQuery: () => mocks.sessionQueryState,
 }));
 
@@ -49,7 +50,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 	return {
 		...actual,
-		useRouter: () => ({ invalidate: vi.fn() }),
+		useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
 		),
@@ -359,7 +360,7 @@ describe('authenticated shell continuity', () => {
 			error: { responseStatusCode: 500, status: 500 },
 			status: 'error',
 		};
-		const retry = vi.fn();
+		const retry = vi.fn<() => void>();
 		const user = userEvent.setup();
 
 		render(
