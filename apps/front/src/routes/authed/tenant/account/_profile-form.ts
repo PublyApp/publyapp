@@ -13,7 +13,7 @@ export const getAccountProfileSchema = (t: (key: string) => string) =>
 			.max(1024)
 			.refine(
 				(value) => !value || isAbsoluteHttpUrl(value),
-				t('invalid-avatar-url'),
+				t('account:invalid-avatar-url'),
 			),
 		// Read-only display field; never submitted to the PATCH endpoint.
 		email: z.string().trim().pipe(z.email()).or(z.literal('')),

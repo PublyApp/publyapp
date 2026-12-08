@@ -11,9 +11,11 @@ export const buildDirtyPatch = <F extends string>(
 	dirtyFields: DirtyFlags,
 	fields: readonly F[],
 ): DirtyPatch<F> => {
-	const entries = fields
-		.filter((field) => dirtyFields[field])
-		.map((field) => [field, (values[field] ?? '').trim() || null] as const);
+	const entries = fields.flatMap((field) =>
+		dirtyFields[field]
+			? [[field, (values[field] ?? '').trim() || null] as const]
+			: [],
+	);
 
 	return Object.fromEntries(entries) as DirtyPatch<F>;
 };
