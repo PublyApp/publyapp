@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
 describe('downloadFile', () => {
-	const createObjectURL = vi.fn(() => 'blob:mock-url');
-	const revokeObjectURL = vi.fn();
+	const createObjectURL = vi.fn<() => string>(() => 'blob:mock-url');
+	const revokeObjectURL = vi.fn<(url: string) => void>();
 
 	beforeEach(() => {
 		createObjectURL.mockClear();

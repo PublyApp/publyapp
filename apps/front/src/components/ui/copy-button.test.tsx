@@ -10,15 +10,22 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { Logger } from '@org/shared-ts/lib/logger';
+
 import { CopyButton } from './copy-button';
 
 type ClipboardExecutor = {
-	resolve: (value?: unknown) => void;
+	resolve: (value: void | PromiseLike<void>) => void;
 	reject: (error: Error) => void;
 };
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
-	logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+	logger: {
+		warn: vi.fn<Logger['warn']>(),
+		error: vi.fn<Logger['error']>(),
+		info: vi.fn<Logger['info']>(),
+		debug: vi.fn<Logger['debug']>(),
+	},
 	toLogError: (error: unknown) =>
 		error instanceof Error ? error : new Error(String(error)),
 }));
@@ -38,7 +45,9 @@ describe('CopyButton', () => {
 	// silent again after the feedback window instead of re-announcing "copy".
 	test('the live region is silent on mount, announces only the copy result, and goes silent again after reset', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 
 		render(<CopyButton value="secret" label="Copy" />);
@@ -60,7 +69,9 @@ describe('CopyButton', () => {
 
 	test('copies the value, updates the announceable status text, and flips the icon back after the feedback window', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 
 		const { container } = render(<CopyButton value="secret" label="Copy" />);
@@ -87,7 +98,9 @@ describe('CopyButton', () => {
 
 	test('a second click before the feedback window elapses re-arms the timer instead of stacking it', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 
 		const { container } = render(<CopyButton value="secret" label="Copy" />);
@@ -131,7 +144,9 @@ describe('CopyButton', () => {
 
 	test('a rejected clipboard write does not throw, logs a warning, and flips the status text to failed', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockRejectedValue(new Error('denied'));
 		Object.assign(navigator, { clipboard: { writeText } });
 		const { logger } = await import('@org/shared-ts/lib/logger');
 		const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -169,7 +184,9 @@ describe('CopyButton', () => {
 
 	test('the tooltip trigger never closes on click, so failure feedback stays visible', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 
 		render(<CopyButton value="secret" label="Copy" />);
@@ -220,9 +237,9 @@ describe('CopyButton', () => {
 
 		const createWriteText = () => {
 			const writes = [first, second];
-			return vi.fn().mockImplementation(
+			return vi.fn<(text: string) => Promise<void>>().mockImplementation(
 				() =>
-					new Promise((resolve, reject) => {
+					new Promise<void>((resolve, reject) => {
 						const write = writes.shift();
 						if (write) {
 							write.resolve = resolve;
@@ -265,7 +282,9 @@ describe('CopyButton', () => {
 
 	test('unmounting mid-feedback-window does not throw (pending timeout is cleared)', async () => {
 		vi.useFakeTimers();
-		const writeText = vi.fn().mockResolvedValue(undefined);
+		const writeText = vi
+			.fn<(text: string) => Promise<void>>()
+			.mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 
 		const { unmount } = render(<CopyButton value="secret" label="Copy" />);

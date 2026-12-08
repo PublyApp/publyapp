@@ -15,9 +15,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type UploadOptions = {
+	onSuccess: (result: { url?: string }) => void;
+	onError: (error: unknown) => void;
+};
+type UploadMutate = (variables: { file: File }, options: UploadOptions) => void;
+
 const mocks = vi.hoisted(() => ({
-	useUploadStaffImageMutation: vi.fn(),
-	toastSuccess: vi.fn(),
+	useUploadStaffImageMutation:
+		vi.fn<() => { mutate: UploadMutate; isPending: boolean }>(),
+	toastSuccess: vi.fn<(message: string) => void>(),
 	API_ORIGIN: 'https://api.test.example',
 }));
 
@@ -163,7 +170,7 @@ describe('Field.ImageUpload', () => {
 	// field's touched state never flipped on blur.
 	test('RHF focuses the file input on a submit-time validation error', async () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 
@@ -178,7 +185,7 @@ describe('Field.ImageUpload', () => {
 
 	test('carries the RHF field name and marks the field touched on blur', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 
@@ -193,7 +200,7 @@ describe('Field.ImageUpload', () => {
 	});
 
 	test('rejects a file with a disallowed MIME type without uploading', () => {
-		const mutate = vi.fn();
+		const mutate = vi.fn<UploadMutate>();
 		mocks.useUploadStaffImageMutation.mockReturnValue({
 			mutate,
 			isPending: false,
@@ -215,7 +222,7 @@ describe('Field.ImageUpload', () => {
 	});
 
 	test('rejects a file over the 2 MB size limit without uploading', () => {
-		const mutate = vi.fn();
+		const mutate = vi.fn<UploadMutate>();
 		mocks.useUploadStaffImageMutation.mockReturnValue({
 			mutate,
 			isPending: false,
@@ -406,7 +413,7 @@ describe('Field.ImageUpload', () => {
 
 	test('shows a busy state while the upload is pending', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: true,
 		});
 
@@ -420,7 +427,7 @@ describe('Field.ImageUpload', () => {
 
 	test('renders the passed helperText when there is neither a field error nor a local error', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 

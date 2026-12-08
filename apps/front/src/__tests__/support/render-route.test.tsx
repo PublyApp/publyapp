@@ -28,7 +28,9 @@ describe('renderRouteComponent', () => {
 });
 
 describe('routeValidateSearch', () => {
-	const validateSearch = vi.fn((search: Record<string, unknown>) => ({
+	const validateSearch = vi.fn<
+		(search: Record<string, unknown>) => { q: unknown }
+	>((search) => ({
 		q: search.q ?? 'default',
 	}));
 
@@ -43,11 +45,13 @@ describe('routeValidateSearch', () => {
 
 describe('routeLoader', () => {
 	test('returns the real loader and resolves its result', async () => {
-		const loader = vi.fn(
-			async ({ location }: { location: { searchStr: string } }) => ({
-				searchStr: location.searchStr,
-			}),
-		);
+		const loader = vi.fn<
+			(args: {
+				location: { searchStr: string };
+			}) => Promise<{ searchStr: string }>
+		>(async ({ location }) => ({
+			searchStr: location.searchStr,
+		}));
 		const read = routeLoader<{ searchStr: string }>({ options: { loader } });
 
 		await expect(read({ location: { searchStr: '?id=1' } })).resolves.toEqual({

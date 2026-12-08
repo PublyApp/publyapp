@@ -14,8 +14,8 @@ import { logger } from '@org/shared-ts/lib/logger';
 
 // Mock the env module so resolveOrigin works without a real runtime env —
 // SERVER_API_BASE_URL would otherwise fail Zod validation and throw.
-const mockGetServerEnv = vi.fn();
-const mockGetPublicEnv = vi.fn();
+const mockGetServerEnv = vi.fn<typeof import('./lib/env').getServerEnv>();
+const mockGetPublicEnv = vi.fn<typeof import('./lib/env').getPublicEnv>();
 vi.mock('./lib/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./lib/env')>();
 	return {
@@ -444,7 +444,14 @@ describe('trust-proxy universal CIDR rejection (r7)', () => {
 	// the injected lookup stub. A stub resolves traefik → 10.0.0.9.
 	test('E2E_DISCOVER_TRUSTED_PROXY resolves Traefik via injected lookup', async () => {
 		process.env.E2E_DISCOVER_TRUSTED_PROXY = 'true';
-		const fakeLookup = vi.fn().mockResolvedValue({ address: '10.0.0.9' });
+		const fakeLookup = vi
+			.fn<
+				(
+					hostname: string,
+					options: { family: number },
+				) => Promise<{ address: string }>
+			>()
+			.mockResolvedValue({ address: '10.0.0.9' });
 		const result = await resolveTrustProxyFromEnv({ lookup: fakeLookup });
 		expect(fakeLookup).toHaveBeenCalledWith('traefik', { family: 4 });
 		expect(result).toEqual(['10.0.0.9']);
@@ -452,7 +459,14 @@ describe('trust-proxy universal CIDR rejection (r7)', () => {
 
 	test('E2E_DISCOVER_TRUSTED_PROXY falls back to loopback when lookup fails', async () => {
 		process.env.E2E_DISCOVER_TRUSTED_PROXY = 'true';
-		const fakeLookup = vi.fn().mockRejectedValue(new Error('NXDOMAIN'));
+		const fakeLookup = vi
+			.fn<
+				(
+					hostname: string,
+					options: { family: number },
+				) => Promise<{ address: string }>
+			>()
+			.mockRejectedValue(new Error('NXDOMAIN'));
 		const result = await resolveTrustProxyFromEnv({ lookup: fakeLookup });
 		expect(result).toEqual(['127.0.0.1', '::1']);
 	});

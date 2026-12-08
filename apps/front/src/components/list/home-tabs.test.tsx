@@ -20,7 +20,7 @@ describe('HomeTabs', () => {
 				tabs={tabs}
 				current="all"
 				label="Organisations"
-				onPick={vi.fn()}
+				onPick={vi.fn<(key: string) => void>()}
 			/>,
 		);
 
@@ -36,7 +36,7 @@ describe('HomeTabs', () => {
 	});
 
 	test('reports a tab pick', () => {
-		const onPick = vi.fn();
+		const onPick = vi.fn<(key: string) => void>();
 		render(
 			<HomeTabs
 				tabs={tabs}
@@ -55,7 +55,7 @@ describe('HomeTabs', () => {
 				tabs={[{ key: 'all', label: 'Toutes', count: null }]}
 				current="all"
 				label="Organisations"
-				onPick={vi.fn()}
+				onPick={vi.fn<(key: string) => void>()}
 			/>,
 		);
 		expect(screen.getByRole('tab', { name: /Toutes/ }).textContent).toContain(
@@ -69,7 +69,7 @@ describe('HomeTabs', () => {
 				tabs={tabs}
 				current="all"
 				label="Organisations"
-				onPick={vi.fn()}
+				onPick={vi.fn<(key: string) => void>()}
 			/>,
 		);
 		const nav = screen.getByRole('tablist', { name: 'Organisations' });

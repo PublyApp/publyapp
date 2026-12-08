@@ -14,6 +14,6 @@ export const fakeQuery = (
 	isError: false,
 	error: null,
 	data: undefined,
-	refetch: vi.fn(),
+	refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 	...overrides,
 });

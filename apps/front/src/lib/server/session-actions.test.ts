@@ -1,11 +1,25 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
+import type { ApiResponse } from '@org/client-ts/models/index';
+
 const mocks = vi.hoisted(() => ({
-	createClient: vi.fn(),
-	readSessionTokensFromCookie: vi.fn(),
-	revokeSessionPost: vi.fn(),
-	setCookie: vi.fn(),
-	setResponseHeader: vi.fn(),
+	createClient:
+		vi.fn<
+			(
+				...args: Parameters<
+					typeof import('../api-client/client-manager').createClient
+				>
+			) => DeepPartial<ApiClient>
+		>(),
+	readSessionTokensFromCookie:
+		vi.fn<
+			typeof import('./session-cookie-utils').readSessionTokensFromCookie
+		>(),
+	revokeSessionPost: vi.fn<() => Promise<ApiResponse | undefined>>(),
+	setCookie: vi.fn<typeof import('@tanstack/react-start/server').setCookie>(),
+	setResponseHeader:
+		vi.fn<typeof import('@tanstack/react-start/server').setResponseHeader>(),
 }));
 
 type ServerFnStub = {
@@ -37,9 +51,12 @@ vi.mock('../api-client/client-manager', () => ({
 }));
 
 vi.mock('./session-cookie-utils', () => ({
-	buildTenantSessionCookie: vi.fn(),
-	getCookieOptions: vi.fn(),
-	readSessionCookieValue: vi.fn(),
+	buildTenantSessionCookie:
+		vi.fn<typeof import('./session-cookie-utils').buildTenantSessionCookie>(),
+	getCookieOptions:
+		vi.fn<typeof import('./session-cookie-utils').getCookieOptions>(),
+	readSessionCookieValue:
+		vi.fn<typeof import('./session-cookie-utils').readSessionCookieValue>(),
 	readSessionTokensFromCookie: mocks.readSessionTokensFromCookie,
 }));
 
@@ -54,7 +71,7 @@ describe('clearSession', () => {
 		mocks.createClient.mockReturnValue({
 			auth: { revokeSession: { post: mocks.revokeSessionPost } },
 		});
-		mocks.revokeSessionPost.mockResolvedValue({ status: 'success' });
+		mocks.revokeSessionPost.mockResolvedValue({ message: 'success' });
 	});
 
 	test('revokes every session the cookie presents before clearing the cookie', async () => {

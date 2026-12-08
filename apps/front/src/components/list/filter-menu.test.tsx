@@ -51,8 +51,8 @@ describe('FilterMenu', () => {
 				filters={filters}
 				active={{ status: ['active'] }}
 				counts={{ status: { active: 3, pending: 1 } }}
-				onToggle={vi.fn()}
-				onClear={vi.fn()}
+				onToggle={vi.fn<(key: string, value: string) => void>()}
+				onClear={vi.fn<(key: string) => void>()}
 			/>,
 		);
 
@@ -64,14 +64,14 @@ describe('FilterMenu', () => {
 	});
 
 	test('opens the categories and reports a toggle', () => {
-		const onToggle = vi.fn();
+		const onToggle = vi.fn<(key: string, value: string) => void>();
 		render(
 			<FilterMenu
 				filters={filters}
 				active={{}}
 				counts={{ status: { active: 3, pending: 1 } }}
 				onToggle={onToggle}
-				onClear={vi.fn()}
+				onClear={vi.fn<(key: string) => void>()}
 			/>,
 		);
 
@@ -85,8 +85,8 @@ describe('FilterMenu', () => {
 
 describe('FilterChips', () => {
 	test('renders one removable chip per active value and clears all from two', () => {
-		const onToggle = vi.fn();
-		const onClearAll = vi.fn();
+		const onToggle = vi.fn<(key: string, value: string) => void>();
+		const onClearAll = vi.fn<() => void>();
 		render(
 			<FilterChips
 				filters={filters}
@@ -110,8 +110,8 @@ describe('FilterChips', () => {
 			<FilterChips
 				filters={filters}
 				active={{}}
-				onToggle={vi.fn()}
-				onClearAll={vi.fn()}
+				onToggle={vi.fn<(key: string, value: string) => void>()}
+				onClearAll={vi.fn<() => void>()}
 			/>,
 		);
 		expect(container.firstChild).toBeNull();

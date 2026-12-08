@@ -95,7 +95,7 @@ describe('buildBulkRevokeStaffInvitationsBody', () => {
 
 describe('invalidateStaffInvitations', () => {
 	test('invalidates the shared staff-invitations scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffInvitations({ invalidateQueries } satisfies Pick<
 			QueryClient,

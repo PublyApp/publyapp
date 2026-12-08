@@ -71,7 +71,7 @@ describe('broadcast-sync', () => {
 
 	test('delivers a broadcast from another tab to the listener', async () => {
 		const { useBroadcastSync } = await import('./broadcast-sync');
-		const onMessage = vi.fn();
+		const onMessage = vi.fn<(data: unknown) => void>();
 		renderHook(() => useBroadcastSync(CHANNEL, onMessage));
 
 		// A fresh module instance simulates a genuinely separate tab: resetting
@@ -87,7 +87,7 @@ describe('broadcast-sync', () => {
 	test('drops an envelope this same tab broadcast (self-filter)', async () => {
 		const { postBroadcast, useBroadcastSync } =
 			await import('./broadcast-sync');
-		const onMessage = vi.fn();
+		const onMessage = vi.fn<(data: unknown) => void>();
 		renderHook(() => useBroadcastSync(CHANNEL, onMessage));
 
 		postBroadcast(CHANNEL, { hello: 'self' });
@@ -97,7 +97,7 @@ describe('broadcast-sync', () => {
 
 	test('closes its channel and stops receiving after unmount', async () => {
 		const { useBroadcastSync } = await import('./broadcast-sync');
-		const onMessage = vi.fn();
+		const onMessage = vi.fn<(data: unknown) => void>();
 		const { unmount } = renderHook(() => useBroadcastSync(CHANNEL, onMessage));
 		unmount();
 
@@ -118,7 +118,7 @@ describe('broadcast-sync', () => {
 	test('useBroadcastSync subscribes without throwing when BroadcastChannel is unavailable', async () => {
 		vi.stubGlobal('BroadcastChannel', undefined);
 		const { useBroadcastSync } = await import('./broadcast-sync');
-		const onMessage = vi.fn();
+		const onMessage = vi.fn<(data: unknown) => void>();
 
 		expect(() =>
 			renderHook(() => useBroadcastSync(CHANNEL, onMessage)),

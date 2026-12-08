@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	checkGet: vi.fn(),
-	detailsGet: vi.fn(),
+	checkGet:
+		vi.fn<
+			(config: {
+				queryParameters: { id: string; token: string };
+			}) => Promise<{ userExists: boolean } | undefined>
+		>(),
+	detailsGet:
+		vi.fn<
+			() => Promise<{ email: string | null; roleName?: string } | undefined>
+		>(),
 }));
 
 vi.mock('../api-client/client-manager', () => ({

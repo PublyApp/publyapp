@@ -7,8 +7,8 @@ import {
 
 describe('session-invalidation-channel', () => {
 	test('notifies every subscribed listener when triggered', () => {
-		const listenerA = vi.fn();
-		const listenerB = vi.fn();
+		const listenerA = vi.fn<() => void>();
+		const listenerB = vi.fn<() => void>();
 		subscribeToSessionInvalidated(listenerA);
 		subscribeToSessionInvalidated(listenerB);
 
@@ -19,7 +19,7 @@ describe('session-invalidation-channel', () => {
 	});
 
 	test('stops notifying a listener after it unsubscribes', () => {
-		const listener = vi.fn();
+		const listener = vi.fn<() => void>();
 		const unsubscribe = subscribeToSessionInvalidated(listener);
 
 		unsubscribe();

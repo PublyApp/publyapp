@@ -13,7 +13,7 @@ afterEach(cleanup);
 describe('ListToolbar', () => {
 	test('pins against the real page padding and publishes its height', () => {
 		const top = createRef<HTMLElement>();
-		const onHeightChange = vi.fn();
+		const onHeightChange = vi.fn<(height: number) => void>();
 		const { container } = render(
 			<div>
 				<ListToolbar

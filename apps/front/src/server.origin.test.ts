@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { logger } from '@org/shared-ts/lib/logger';
 
 // Mock the env module so we can control PUBLIC_ORIGIN per test
-const mockGetServerEnv = vi.fn();
-const mockGetPublicEnv = vi.fn();
+const mockGetServerEnv = vi.fn<typeof import('./lib/env').getServerEnv>();
+const mockGetPublicEnv = vi.fn<typeof import('./lib/env').getPublicEnv>();
 vi.mock('./lib/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./lib/env')>();
 	return {

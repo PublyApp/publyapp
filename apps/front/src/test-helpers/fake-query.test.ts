@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 
 import { fakeQuery } from './fake-query';
 
@@ -18,7 +19,7 @@ describe('fakeQuery', () => {
 	});
 
 	test('applies overrides over the defaults', () => {
-		const refetch = vi.fn();
+		const refetch = vi.fn<QueryDisplayQuery['refetch']>();
 
 		expect(
 			fakeQuery({ isError: true, error: new Error('boom'), refetch }),

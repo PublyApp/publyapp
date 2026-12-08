@@ -7,7 +7,7 @@ import { addChildrenOf, pathEndsWith, widenOptions } from './preload-harness';
 
 describe('addChildrenOf', () => {
 	test('returns the route addChildren bound to that route', () => {
-		const addChildren = vi.fn();
+		const addChildren = vi.fn<(children: unknown[]) => void>();
 		const add = addChildrenOf({ addChildren });
 
 		add([{ id: 'child' }]);

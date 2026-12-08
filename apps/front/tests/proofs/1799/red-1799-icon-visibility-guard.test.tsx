@@ -35,6 +35,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { QueryDisplayQuery } from '../../../src/components/query-display';
 import type { ColumnDef } from '../../../src/components/table/column-type';
 import { DataTable } from '../../../src/components/table/data-table';
 import { assertIconIsVisible } from '../../../src/components/table/data-table-icon-visibility-guard';
@@ -127,8 +128,8 @@ const createSelection = (
 	),
 	selectedCount: Object.values(rowSelection).filter(Boolean).length,
 	isSelectionMode: Object.values(rowSelection).some(Boolean),
-	onSelectionChange: vi.fn(),
-	clearSelection: vi.fn(),
+	onSelectionChange: vi.fn<UseRowSelectionResult['onSelectionChange']>(),
+	clearSelection: vi.fn<UseRowSelectionResult['clearSelection']>(),
 });
 
 const renderAllSelected = (): HTMLElement => {
@@ -150,7 +151,7 @@ const renderAllSelected = (): HTMLElement => {
 				isError: false,
 				error: null,
 				data: undefined,
-				refetch: vi.fn(),
+				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
 			hasActiveSearch={false}
 			pagination={{

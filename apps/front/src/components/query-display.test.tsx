@@ -466,7 +466,9 @@ describe('QueryDisplay variants', () => {
 	});
 
 	test('inline error retry calls refetch', () => {
-		const refetch = vi.fn().mockResolvedValue(errorQuery);
+		const refetch = vi
+			.fn<typeof errorQuery.refetch>()
+			.mockResolvedValue(errorQuery);
 		render(
 			<QueryDisplay query={{ ...errorQuery, refetch }} variant="inline">
 				{() => 'data'}
