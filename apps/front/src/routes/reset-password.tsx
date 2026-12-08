@@ -1,5 +1,5 @@
 import { createFileRoute, useLoaderData } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InvalidLinkView } from '~/components/auth/invalid-link-view';
 import { PrecheckUnavailableView } from '~/components/auth/precheck-unavailable-view';
@@ -68,11 +68,11 @@ const ResetPasswordRoute = () => {
 	// same-route "Request a new link" navigation (which re-runs the loader
 	// but does not remount this component) still reaches the request form
 	// instead of getting stuck on "Invalid link" forever (see F3).
-	const [tokenRejected, setTokenRejected] = useState(false);
-
-	useEffect(() => {
-		setTokenRejected(false);
-	}, [loaderData]);
+	// The rejection is remembered against the loader result it answered, so a
+	// fresh loader run (new object) is no longer rejected: derived, no reset.
+	const [rejectedLoaderData, setRejectedLoaderData] =
+		useState<ResetPasswordLoaderData | null>(null);
+	const tokenRejected = rejectedLoaderData === loaderData;
 
 	const view = tokenRejected ? 'invalid' : loaderData.view;
 
@@ -99,7 +99,7 @@ const ResetPasswordRoute = () => {
 				token={loaderData.token}
 				email={loaderData.email}
 				fromEmailVerification={loaderData.fromEmailVerification}
-				onInvalidToken={() => setTokenRejected(true)}
+				onInvalidToken={() => setRejectedLoaderData(loaderData)}
 			/>
 		);
 	}

@@ -130,11 +130,18 @@ export const useAttachDeferredImages = (tenantId: string) => {
 		/** The stored id of each follow-up, by composer key. */
 		segmentIds: ReadonlyMap<string, string> = new Map<string, string>(),
 	): Promise<AttachDeferredImagesOutcome> => {
-		try {
-			await attachInOrder(postId, images, progress, isCurrent, segmentIds);
-			return { ok: true, assetIds: progress.assetIds };
-		} catch (error) {
-			return {
+		const outcome = await attachInOrder(
+			postId,
+			images,
+			progress,
+			isCurrent,
+			segmentIds,
+		).then(
+			(): AttachDeferredImagesOutcome => ({
+				ok: true,
+				assetIds: progress.assetIds,
+			}),
+			(error: unknown): AttachDeferredImagesOutcome => ({
 				ok: false,
 				remaining: progress.remaining,
 				assetIds: progress.assetIds,
@@ -143,10 +150,10 @@ export const useAttachDeferredImages = (tenantId: string) => {
 					error instanceof SegmentImageTargetMissingError
 						? t('posts:segment-image-target-missing')
 						: imageUploadFailureMessage(error),
-			};
-		} finally {
-			invalidateCaches();
-		}
+			}),
+		);
+		invalidateCaches();
+		return outcome;
 	};
 
 	return {

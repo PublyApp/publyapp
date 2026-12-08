@@ -95,8 +95,7 @@ export const useMastodonCallback = (
 			navigate({ to: INTEGRATIONS_PATH, search: {}, replace: true });
 		if (!code || !state) {
 			// The user declined on the instance: say so instead of clearing silently.
-			setDenied(Boolean(error));
-			void clear();
+			void clear().finally(() => setDenied(Boolean(error)));
 			return;
 		}
 		mutateAsync({ tenantId, code, state })

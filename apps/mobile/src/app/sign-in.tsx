@@ -32,14 +32,12 @@ const SignInScreen = () => {
 	const onSubmit = async () => {
 		setErrorMessage(null);
 		setIsSubmitting(true);
-		try {
-			await signIn(email.trim(), password);
-			router.replace('/');
-		} catch (error) {
-			setErrorMessage(toMessageSpec(error, 'mobile-sign-in-failed'));
-		} finally {
-			setIsSubmitting(false);
-		}
+		await signIn(email.trim(), password)
+			.then(() => router.replace('/'))
+			.catch((error: unknown) => {
+				setErrorMessage(toMessageSpec(error, 'mobile-sign-in-failed'));
+			});
+		setIsSubmitting(false);
 	};
 
 	return (

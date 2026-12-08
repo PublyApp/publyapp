@@ -4,7 +4,7 @@ import {
 	IconPhoto,
 	IconX,
 } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
@@ -13,23 +13,41 @@ import { Label } from '~/components/ui/label';
 /** Blob preview for a not-yet-uploaded file. One effect owns create/revoke so
  * every object URL dies with the card (or is replaced), never leaking. */
 export const useFilePreview = (file: File | null): string | null => {
-	const [objectUrl, setObjectUrl] = useState<string | null>(null);
+	const store = useMemo(() => createObjectUrlStore(file), [file]);
+	return useSyncExternalStore(
+		store.subscribe,
+		store.getSnapshot,
+		store.getServerSnapshot,
+	);
+};
 
-	useEffect(() => {
-		if (!file) {
-			setObjectUrl(null);
-			return;
-		}
+const noUrl = () => null;
+const noSubscription = () => noUrl;
 
-		const url = URL.createObjectURL(file);
-		setObjectUrl(url);
-
-		return () => {
-			URL.revokeObjectURL(url);
+/** One object URL per file, owned by its subscription: created when the
+ * card subscribes, revoked when it unsubscribes or the file changes. */
+const createObjectUrlStore = (file: File | null) => {
+	if (!file) {
+		return {
+			subscribe: noSubscription,
+			getSnapshot: noUrl,
+			getServerSnapshot: noUrl,
 		};
-	}, [file]);
-
-	return objectUrl;
+	}
+	let url: string | null = null;
+	return {
+		subscribe: (onChange: () => void) => {
+			const created = URL.createObjectURL(file);
+			url = created;
+			onChange();
+			return () => {
+				URL.revokeObjectURL(created);
+				url = null;
+			};
+		},
+		getSnapshot: () => url,
+		getServerSnapshot: noUrl,
+	};
 };
 
 export type PostImageCardProps = {

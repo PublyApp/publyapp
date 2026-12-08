@@ -6,7 +6,7 @@ import {
 	useNavigate,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InvalidLinkView } from '~/components/auth/invalid-link-view';
 import { PrecheckUnavailableView } from '~/components/auth/precheck-unavailable-view';
@@ -213,11 +213,14 @@ const useAcceptInvitationSubmit = (token: string) => {
 		replace: boolean;
 	} | null>(null);
 
+	// Each committed redirect navigates once: remembering the last one handled
+	// (a ref, not state) keeps a changing `navigate` identity from replaying it.
+	const navigatedRedirect = useRef<typeof pendingRedirect>(null);
 	useEffect(() => {
-		if (!pendingRedirect) {
+		if (!pendingRedirect || navigatedRedirect.current === pendingRedirect) {
 			return;
 		}
-		setPendingRedirect(null);
+		navigatedRedirect.current = pendingRedirect;
 		void navigate(pendingRedirect);
 	}, [pendingRedirect, navigate]);
 

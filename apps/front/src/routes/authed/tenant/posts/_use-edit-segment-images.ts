@@ -76,9 +76,18 @@ export const useEditSegmentImages = ({
 	// One attempt per save-and-upload: leaving the page (a confirmed leave, a
 	// back-link, unmount) supersedes it, so nothing more is saved, attached or
 	// reset on its behalf (same scope as the drawer's, #2179).
-	const [attempts] = useState(() => createAttemptRegistry());
-	// Also when the page shows another post: its save must not touch this one.
-	useEffect(() => attempts.invalidate, [attempts, postId]);
+	// Also when the page shows another post: a fresh registry replaces the
+	// previous one (derived during render), and the old one is invalidated when
+	// the effect below releases it, so its save must not touch this post.
+	const [scope, setScope] = useState(() => ({
+		postId,
+		attempts: createAttemptRegistry(),
+	}));
+	if (scope.postId !== postId) {
+		setScope({ postId, attempts: createAttemptRegistry() });
+	}
+	const { attempts } = scope;
+	useEffect(() => attempts.invalidate, [attempts]);
 
 	// A remove or reorder clears the highlighted fields: the "fix the
 	// highlighted fields" notice goes with them (an attach failure stays).
@@ -137,6 +146,47 @@ export const useEditSegmentImages = ({
 		return true;
 	};
 
+	const attemptRun = async (images: DeferredImageSelection[]) => {
+		const attempt = attempts.begin();
+		const isUnsaved = images.some(
+			(image) =>
+				methods
+					.getValues('segments')
+					.find((draft) => draft.id === image.segmentKey)?.serverId ===
+				undefined,
+		);
+		if (isUnsaved && !(await saveFirst(attempt))) {
+			return;
+		}
+		const segmentIds = new Map(
+			methods
+				.getValues('segments')
+				.flatMap((draft) =>
+					draft.serverId === undefined
+						? []
+						: [[draft.id, draft.serverId] as const],
+				),
+		);
+		const outcome = await attempt.run(
+			attachAll(
+				postId,
+				images,
+				attempt.isCurrent,
+				{ remaining: images, assetIds: new Map<string, string>() },
+				segmentIds,
+			),
+		);
+		if (!attempt.isCurrent()) {
+			return;
+		}
+		if (outcome.ok) {
+			setQueued([]);
+		} else if (!raiseSessionEnd(outcome.error)) {
+			setQueued(outcome.remaining);
+			setError(outcome.cause);
+		}
+	};
+
 	const run = async (images: DeferredImageSelection[]) => {
 		if (workingRef.current || images.length === 0) {
 			return;
@@ -144,54 +194,14 @@ export const useEditSegmentImages = ({
 		workingRef.current = true;
 		setIsWorking(true);
 		setError('');
-		const attempt = attempts.begin();
-		try {
-			const isUnsaved = images.some(
-				(image) =>
-					methods
-						.getValues('segments')
-						.find((draft) => draft.id === image.segmentKey)?.serverId ===
-					undefined,
-			);
-			if (isUnsaved && !(await saveFirst(attempt))) {
-				return;
-			}
-			const segmentIds = new Map(
-				methods
-					.getValues('segments')
-					.flatMap((draft) =>
-						draft.serverId === undefined
-							? []
-							: [[draft.id, draft.serverId] as const],
-					),
-			);
-			const outcome = await attempt.run(
-				attachAll(
-					postId,
-					images,
-					attempt.isCurrent,
-					{ remaining: images, assetIds: new Map<string, string>() },
-					segmentIds,
-				),
-			);
-			if (!attempt.isCurrent()) {
-				return;
-			}
-			if (outcome.ok) {
-				setQueued([]);
-			} else if (!raiseSessionEnd(outcome.error)) {
-				setQueued(outcome.remaining);
-				setError(outcome.cause);
-			}
-		} catch (cause) {
+		await attemptRun(images).catch((cause: unknown) => {
 			if (cause instanceof AttemptCancelledError || raiseSessionEnd(cause)) {
 				return;
 			}
 			setError(causeText(cause));
-		} finally {
-			workingRef.current = false;
-			setIsWorking(false);
-		}
+		});
+		workingRef.current = false;
+		setIsWorking(false);
 	};
 
 	return {

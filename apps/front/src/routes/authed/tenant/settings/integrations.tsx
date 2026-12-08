@@ -419,6 +419,7 @@ const TenantSettingsIntegrationsPage = () => {
 	).filter((account) => !disabledProviders.has(account.provider));
 
 	const rows = toSocialAccountRows(socialAccountsQuery.data);
+	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const columns = useMemo(
 		() =>
 			buildColumns({
@@ -450,7 +451,6 @@ const TenantSettingsIntegrationsPage = () => {
 		isPending: tenantId === null || accountsPending,
 	};
 
-	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const closeDrawerUi = () => setDrawerUi(IDLE_DRAWER_UI);
 
 	// The instance sends the browser back here with `code` and `state` (#2174).

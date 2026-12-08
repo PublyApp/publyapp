@@ -99,19 +99,23 @@ const PostsScreen = () => {
 		return `/posts?${params.toString()}`;
 	}, []);
 
-	const load = useCallback(async () => {
-		setErrorMessage(null);
-		nextCursorRef.current = null;
-		setLoadMoreError(false);
-		try {
-			const result = await request<PostsResponse>(buildUrl(null));
-			setPosts(result.data);
-			nextCursorRef.current = result.nextCursor;
-		} catch (error) {
-			setPosts([]);
-			setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
-		}
-	}, [request, buildUrl]);
+	// Starts from the initial state (no error, no cursor); `restart` resets it
+	// from the retry handler, so nothing here sets state before its first await.
+	// A promise chain, not an async body: state is only set from its callbacks.
+	const load = useCallback(
+		() =>
+			request<PostsResponse>(buildUrl(null)).then(
+				(result) => {
+					setPosts(result.data);
+					nextCursorRef.current = result.nextCursor;
+				},
+				(error: unknown) => {
+					setPosts([]);
+					setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
+				},
+			),
+		[request, buildUrl],
+	);
 
 	useEffect(() => {
 		void load();
@@ -130,18 +134,16 @@ const PostsScreen = () => {
 		loadingMoreRef.current = true;
 		setIsLoadingMore(true);
 		setLoadMoreError(false);
-		try {
-			const result = await request<PostsResponse>(buildUrl(nextCursor));
-			setPosts((prev) =>
-				prev === null ? result.data : [...prev, ...result.data],
-			);
-			nextCursorRef.current = result.nextCursor;
-		} catch {
-			setLoadMoreError(true);
-		} finally {
-			setIsLoadingMore(false);
-			loadingMoreRef.current = false;
-		}
+		await request<PostsResponse>(buildUrl(nextCursor))
+			.then((result) => {
+				setPosts((prev) =>
+					prev === null ? result.data : [...prev, ...result.data],
+				);
+				nextCursorRef.current = result.nextCursor;
+			})
+			.catch(() => setLoadMoreError(true));
+		setIsLoadingMore(false);
+		loadingMoreRef.current = false;
 	}, [posts, request, buildUrl]);
 
 	if (posts === null) {
@@ -153,6 +155,9 @@ const PostsScreen = () => {
 			<ErrorState
 				message={messageText(errorMessage)}
 				onRetry={() => {
+					setErrorMessage(null);
+					nextCursorRef.current = null;
+					setLoadMoreError(false);
 					setPosts(null);
 					void load();
 				}}
