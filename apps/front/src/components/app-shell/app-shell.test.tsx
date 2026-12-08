@@ -549,6 +549,25 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		).toBeTruthy();
 	});
 
+	test('a navigation closes the open mobile drawer', () => {
+		const { rerender } = render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+
+		fireEvent.click(screen.getByTestId('app-shell-mobile-nav-toggle'));
+		expect(screen.getByTestId('drawer-root')).toBeTruthy();
+
+		rerender(
+			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
+				content
+			</AppShell>,
+		);
+
+		expect(screen.queryByTestId('drawer-root')).toBeNull();
+	});
+
 	test('the shell renders no SimpleBar wrapper — native styled scrollbars own the main area', () => {
 		const { container } = render(
 			<AppShell mode="authed" pathname={LIST_ROUTE}>

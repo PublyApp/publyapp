@@ -1,7 +1,8 @@
 import { IconX } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browserStorage } from '~/lib/browser-storage/browser-storage-instance';
+import { useClientSnapshot } from '~/lib/hooks/use-hydrated';
 import { cn } from '~/lib/utils';
 
 import { MarketingContainer } from './marketing-container';
@@ -65,14 +66,12 @@ export const AnnouncementBar = ({
 	tone?: AnnouncementTone;
 }) => {
 	const { t } = useTranslation('common');
-	const [isDismissed, setIsDismissed] = useState(false);
-
-	// Read after mount, not during render: the server cannot know a per-visitor
-	// dismissal, and rendering the bar first keeps SSR markup and the first
-	// hydrated paint identical.
-	useEffect(() => {
-		setIsDismissed(readDismissed(id));
-	}, [id]);
+	const [dismissedId, setDismissedId] = useState<string | null>(null);
+	// Read after hydration, not during the server render: the server cannot
+	// know a per-visitor dismissal, and rendering the bar first keeps SSR
+	// markup and the first hydrated paint identical.
+	const isStoredDismissed = useClientSnapshot(() => readDismissed(id), false);
+	const isDismissed = isStoredDismissed || dismissedId === id;
 
 	if (isDismissed) {
 		return null;
@@ -105,7 +104,7 @@ export const AnnouncementBar = ({
 					data-testid="marketing-announcement-dismiss"
 					onClick={() => {
 						writeDismissed(id);
-						setIsDismissed(true);
+						setDismissedId(id);
 					}}
 					className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-[var(--publy-radius-small-control)] text-current outline-none hover:bg-(--publy-surface-hover) focus-visible:ring-3 focus-visible:ring-ring lg:self-center"
 				>

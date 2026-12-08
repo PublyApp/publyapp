@@ -1,11 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import type { UseFormSetError } from 'react-hook-form';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-import { resolveRoleSaveFailure } from './role-edit-details-save-failure';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from './role-edit-details-save-failure';
 
 // Type-guard-shaped stand-ins for the drawers' `isRoleEditDetailsField`
 // (`() => false` alone cannot satisfy a type-predicate signature).
@@ -173,5 +177,55 @@ describe('resolveRoleSaveFailure', () => {
 		expect(getFailureMessage(failure, { fallback: 'FALLBACK' })).toBe(
 			'Request body validation failed',
 		);
+	});
+});
+
+describe('applyRoleSaveFailureToForm', () => {
+	type Values = { name: string; description: string };
+
+	test('writes field errors and a joined root banner, returns true', () => {
+		const setError = vi.fn<UseFormSetError<Values>>();
+
+		const handled = applyRoleSaveFailureToForm<Values>(setError, {
+			kind: 'field-errors',
+			fieldErrors: new Map([['name', 'Taken']]),
+			rootMessages: ['a', 'b'],
+		});
+
+		expect(handled).toBe(true);
+		expect(setError).toHaveBeenCalledWith('name', {
+			type: 'server',
+			message: 'Taken',
+		});
+		expect(setError).toHaveBeenCalledWith('root.server', {
+			type: 'server',
+			message: 'a b',
+		});
+	});
+
+	test('a bare 422 lands in root.server', () => {
+		const setError = vi.fn<UseFormSetError<Values>>();
+
+		expect(
+			applyRoleSaveFailureToForm<Values>(setError, {
+				kind: 'root-message',
+				message: 'Rejected',
+			}),
+		).toBe(true);
+		expect(setError).toHaveBeenCalledWith('root.server', {
+			type: 'server',
+			message: 'Rejected',
+		});
+	});
+
+	test('a failure the form does not own writes nothing', () => {
+		const setError = vi.fn<UseFormSetError<Values>>();
+
+		expect(
+			applyRoleSaveFailureToForm<Values>(setError, {
+				kind: 'not-form-owned',
+			}),
+		).toBe(false);
+		expect(setError).not.toHaveBeenCalled();
 	});
 });

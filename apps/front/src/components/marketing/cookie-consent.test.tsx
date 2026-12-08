@@ -207,6 +207,29 @@ describe('CookiePrefsDrawer', () => {
 		expect(useCookieConsentStore.getState().hasDecision).toBe(false);
 	});
 
+	test('reopening the drawer re-seeds the draft from the stored decision', async () => {
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		const { rerender } = await renderMarketing(
+			<CookiePrefsDrawer open onOpenChange={onOpenChange} />,
+		);
+
+		fireEvent.click(await screen.findByTestId('cookie-category-marketing'));
+		expect(
+			screen
+				.getByTestId('cookie-category-marketing')
+				.getAttribute('data-checked'),
+		).not.toBeNull();
+
+		rerender(<CookiePrefsDrawer open={false} onOpenChange={onOpenChange} />);
+		rerender(<CookiePrefsDrawer open onOpenChange={onOpenChange} />);
+
+		expect(
+			(await screen.findByTestId('cookie-category-marketing')).getAttribute(
+				'data-checked',
+			),
+		).toBeNull();
+	});
+
 	test('Reject all inside the drawer persists a refusal', async () => {
 		await renderMarketing(
 			<CookiePrefsDrawer
