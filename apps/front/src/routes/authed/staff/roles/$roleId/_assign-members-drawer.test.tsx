@@ -6,19 +6,26 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import type { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useBulkAssignStaffRoleUsersMutation } from '~/lib/query/staff-role-users';
+import type { StaffUsersQueryVariables } from '~/lib/query/staff-users';
 
 const mocks = vi.hoisted(() => ({
-	useUsersQuery: vi.fn(),
-	mutateAsync: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
+	useUsersQuery:
+		vi.fn<(variables: StaffUsersQueryVariables) => Record<string, unknown>>(),
+	mutateAsync:
+		vi.fn<
+			ReturnType<typeof useBulkAssignStaffRoleUsersMutation>['mutateAsync']
+		>(),
+	toastSuccess: vi.fn<(typeof toast)['success']>(),
+	toastError: vi.fn<(typeof toast)['error']>(),
 }));
 
 vi.mock('sonner', () => ({
-	toast: Object.assign(vi.fn(), {
+	toast: Object.assign(vi.fn<typeof toast>(), {
 		success: mocks.toastSuccess,
-		warning: vi.fn(),
+		warning: vi.fn<(typeof toast)['warning']>(),
 		error: mocks.toastError,
 	}),
 }));
@@ -61,16 +68,19 @@ const queryResult = (data: unknown[], nextCursor: string | null = null) => ({
 	isFetching: false,
 	isError: false,
 	error: null,
-	refetch: vi.fn(),
+	refetch: vi.fn<() => Promise<void>>(),
 });
 
-const renderDrawer = (isOpen = true, onOpenChange = vi.fn()) => {
+const renderDrawer = (
+	isOpen = true,
+	onOpenChange = vi.fn<(isOpen: boolean) => void>(),
+) => {
 	render(
 		<AssignMembersDrawer
 			roleId={ROLE_ID}
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
-			onSessionExpired={vi.fn()}
+			onSessionExpired={vi.fn<() => void>()}
 		/>,
 	);
 	return onOpenChange;

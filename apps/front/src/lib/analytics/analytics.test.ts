@@ -2,19 +2,24 @@ import { createHash } from 'node:crypto';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { AnalyticsEvent } from '@org/shared-ts/lib/analytics/analytics.types';
+import type { LogMeta } from '@org/shared-ts/lib/logger/logger.types';
+
+type LogFn = (message: string, meta?: LogMeta) => void;
+
 const mocks = vi.hoisted(() => ({
-	debug: vi.fn(),
-	error: vi.fn(),
-	isProductionRuntime: vi.fn(() => true),
-	send: vi.fn(async () => true),
-	warn: vi.fn(),
+	debug: vi.fn<LogFn>(),
+	error: vi.fn<LogFn>(),
+	isProductionRuntime: vi.fn<() => boolean>(() => true),
+	send: vi.fn<(event: AnalyticsEvent) => Promise<boolean>>(async () => true),
+	warn: vi.fn<LogFn>(),
 }));
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
 	logger: {
 		debug: mocks.debug,
 		error: mocks.error,
-		info: vi.fn(),
+		info: vi.fn<LogFn>(),
 		warn: mocks.warn,
 	},
 }));

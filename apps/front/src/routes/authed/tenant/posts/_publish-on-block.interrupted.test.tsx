@@ -20,10 +20,11 @@ const TARGET = '01890a5d-ac96-774b-bcce-b302099a8057';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	publishNow: vi.fn(),
-	schedule: vi.fn(),
-	invalidatePublications: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	publishNow: vi.fn<(variables: Record<string, unknown>) => Promise<void>>(),
+	schedule: vi.fn<(variables: Record<string, unknown>) => Promise<void>>(),
+	invalidatePublications:
+		vi.fn<(qc: unknown, tenantId: string) => Promise<void>>(),
 }));
 
 vi.mock('~/lib/query/tenant-permissions', () => ({
@@ -40,10 +41,14 @@ vi.mock('~/lib/query/tenant-publications', () => ({
 	invalidateTenantPublications: mocks.invalidatePublications,
 }));
 vi.mock('~/lib/query/tenant-scheduled-publications', () => ({
-	invalidateTenantScheduledPublications: vi.fn().mockResolvedValue(undefined),
+	invalidateTenantScheduledPublications: vi
+		.fn<(qc: unknown, tenantId: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 vi.mock('~/lib/query/tenant-posts', () => ({
-	invalidateTenantPosts: vi.fn().mockResolvedValue(undefined),
+	invalidateTenantPosts: vi
+		.fn<(qc: unknown, tenantId: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 vi.mock('~/lib/query/tenants-for-picker', () => ({
 	useResolvedWorkspaceTenantId: () => TENANT_ID,
@@ -140,10 +145,10 @@ afterEach(() => {
 describe('PublishOnBlock interruption (#2179)', () => {
 	test('a stopped Publish now hands back a resume that publishes once the cause is fixed', async () => {
 		let fixed = false;
-		const onBeforePublish = vi.fn(async () =>
-			fixed ? { postId: POST_ID } : null,
+		const onBeforePublish = vi.fn<() => Promise<PreparedPost | null>>(
+			async () => (fixed ? { postId: POST_ID } : null),
 		);
-		const onPublishInterrupted = vi.fn();
+		const onPublishInterrupted = vi.fn<(resume: () => void) => void>();
 		renderBlock({ onBeforePublish, onPublishInterrupted });
 
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
@@ -163,10 +168,10 @@ describe('PublishOnBlock interruption (#2179)', () => {
 
 	test('a stopped Schedule resumes as a schedule at the same instant', async () => {
 		let fixed = false;
-		const onBeforePublish = vi.fn(async () =>
-			fixed ? { postId: POST_ID } : null,
+		const onBeforePublish = vi.fn<() => Promise<PreparedPost | null>>(
+			async () => (fixed ? { postId: POST_ID } : null),
 		);
-		const onPublishInterrupted = vi.fn();
+		const onPublishInterrupted = vi.fn<(resume: () => void) => void>();
 		renderBlock({ onBeforePublish, onPublishInterrupted });
 
 		fireEvent.click(screen.getByTestId('stub-schedule'));
@@ -184,7 +189,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 	});
 
 	test('no resume is offered when the request was not stopped', async () => {
-		const onPublishInterrupted = vi.fn();
+		const onPublishInterrupted = vi.fn<(resume: () => void) => void>();
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID }),
 			onPublishInterrupted,
@@ -241,7 +246,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 				registry.invalidate();
 				return { postId: POST_ID, attempt };
 			},
-			onPublishInterrupted: vi.fn(),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
 
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
@@ -262,7 +267,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		mocks.publishNow.mockImplementationOnce(() => new Promise(() => undefined));
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
-			onPublishInterrupted: vi.fn(),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
 
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
@@ -285,7 +290,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		mocks.publishNow.mockImplementationOnce(() => new Promise(() => undefined));
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
-			onPublishInterrupted: vi.fn(),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
 		await waitFor(() => expect(mocks.publishNow).toHaveBeenCalledTimes(1));
@@ -309,7 +314,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		);
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
-			onPublishInterrupted: vi.fn(),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
 		await waitFor(() =>
@@ -334,7 +339,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		mocks.publishNow.mockImplementationOnce(() => new Promise(() => undefined));
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
-			onPublishInterrupted: vi.fn(),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
 
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));

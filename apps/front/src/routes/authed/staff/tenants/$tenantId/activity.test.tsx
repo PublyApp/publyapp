@@ -5,9 +5,14 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
-import type { TenantActivityRow } from '~/lib/query/staff-tenant-activity';
+import type {
+	TenantActivityRow,
+	useTenantActivityQuery,
+} from '~/lib/query/staff-tenant-activity';
+import type { useStaffTenantDetailsQuery } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { TableSearchWireParams } from '~/lib/url-state/table-search-params';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
 	activityQuery: {
@@ -19,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 		data: undefined as
 			| { data: Array<Record<string, unknown>>; nextCursor: string | null }
 			| undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	detailsQuery: {
 		isPending: false,
@@ -35,16 +40,16 @@ const mocks = vi.hoisted(() => ({
 					createdAt?: Date | null;
 			  }
 			| undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 	lastActivityVariables: undefined as
 		| {
 				tenantId: string;
 				cursor?: string;
 		  }
 		| undefined,
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	search: {} as TableSearchWireParams,
 }));
 
@@ -54,10 +59,12 @@ vi.mock('~/lib/query/staff-tenant-activity', async (importOriginal) => {
 
 	return {
 		...actual,
-		useTenantActivityQuery: vi.fn(
-			(variables: { tenantId: string; cursor?: string }) => {
+		useTenantActivityQuery: vi.fn<typeof useTenantActivityQuery>(
+			(variables) => {
 				mocks.lastActivityVariables = variables;
-				return mocks.activityQuery;
+				return stubHookResult<typeof useTenantActivityQuery>(
+					mocks.activityQuery,
+				);
 			},
 		),
 	};
@@ -69,7 +76,9 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 
 	return {
 		...actual,
-		useStaffTenantDetailsQuery: vi.fn(() => mocks.detailsQuery),
+		useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(() =>
+			stubHookResult<typeof useStaffTenantDetailsQuery>(mocks.detailsQuery),
+		),
 	};
 });
 
@@ -82,7 +91,7 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

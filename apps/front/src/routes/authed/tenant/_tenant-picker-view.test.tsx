@@ -16,7 +16,10 @@ import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 vi.mock('~/lib/hooks/use-logout', () => ({
-	useLogout: () => ({ logout: vi.fn(), isLoggingOut: false }),
+	useLogout: () => ({
+		logout: vi.fn<() => Promise<void>>(),
+		isLoggingOut: false,
+	}),
 }));
 
 const EN_LABELS: TestLabelMap = {

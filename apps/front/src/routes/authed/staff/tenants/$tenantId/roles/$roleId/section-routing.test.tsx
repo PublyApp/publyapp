@@ -98,17 +98,23 @@ const mocks = vi.hoisted(() => ({
 			},
 		},
 	},
-	deleteRole: vi.fn().mockResolvedValue(undefined),
-	assignPermission: vi.fn().mockResolvedValue(undefined),
-	unassignPermission: vi.fn().mockResolvedValue(undefined),
-	updateRole: vi.fn().mockResolvedValue(undefined),
+	deleteRole: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+	assignPermission: vi
+		.fn<(permissionKey: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
+	unassignPermission: vi
+		.fn<(permissionKey: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
+	updateRole: vi
+		.fn<(body: Record<string, unknown>) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 
 import { settledQuery } from '~/test-helpers/build-query-result';
 
 const settledMutation = (mutateAsync: unknown) => ({
 	isPending: false,
-	mutate: vi.fn(),
+	mutate: vi.fn<() => void>(),
 	mutateAsync,
 });
 

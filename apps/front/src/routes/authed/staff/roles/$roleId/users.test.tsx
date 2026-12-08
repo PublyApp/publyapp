@@ -1,3 +1,4 @@
+import type { UseNavigateResult } from '@tanstack/react-router';
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -5,16 +6,41 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffRolesQueryModule = typeof import('~/lib/query/staff-roles');
+type StaffRoleUsersQueryModule = typeof import('~/lib/query/staff-role-users');
+type StaffListTeamModule = typeof import('../../_staff-list-team');
+
+/** The members of a query result this route reads; `data` stays `unknown`
+ * because the suite feeds deliberately malformed payloads. */
+type QueryStub = {
+	data: unknown;
+	error: unknown;
+	isPending: boolean;
+	isError: boolean;
+	isFetching?: boolean;
+	refetch: () => void;
+};
+
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	statusPillTone: vi.fn((value: string | null) =>
-		value?.toLowerCase() === 'active' ? 'success' : 'warning',
-	),
-	navigate: vi.fn(),
-	useStaffRoleDetailsQuery: vi.fn(),
-	useStaffRoleUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	useStaffTeamOverview: vi.fn(),
+	statusPillTone: vi.fn<
+		(typeof import('~/components/ui/status-tone'))['statusPillTone']
+	>((value) => (value?.toLowerCase() === 'active' ? 'success' : 'warning')),
+	navigate: vi.fn<UseNavigateResult<string>>(),
+	useStaffRoleDetailsQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRolesQueryModule['useStaffRoleDetailsQuery']>
+			) => QueryStub
+		>(),
+	useStaffRoleUsersQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRoleUsersQueryModule['useStaffRoleUsersQuery']>
+			) => QueryStub
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	useStaffTeamOverview: vi.fn<StaffListTeamModule['useStaffTeamOverview']>(),
 	listPageProps: null as Record<string, unknown> | null,
 }));
 
@@ -191,7 +217,7 @@ beforeEach(() => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	});
 	mocks.useStaffRoleUsersQuery.mockReturnValue({
 		data: { users: [], count: 3 },
@@ -199,12 +225,12 @@ beforeEach(() => {
 		isError: false,
 		isFetching: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	});
 	mocks.useStaffTeamOverview.mockReturnValue({
 		counts: { staff: 10, invitations: 10, roles: 7 },
-		staff: [],
-		invitations: [],
+		staffCounts: null,
+		invitationCounts: null,
 		roles: [],
 	});
 });
@@ -329,7 +355,7 @@ describe('staff role users page', () => {
 			isPending: false,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 
 		renderRouteComponent(Route);
@@ -345,7 +371,7 @@ describe('staff role users page', () => {
 			isError: true,
 			isFetching: false,
 			error: { status: 403, responseStatusCode: 403 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 
 		renderRouteComponent(Route);

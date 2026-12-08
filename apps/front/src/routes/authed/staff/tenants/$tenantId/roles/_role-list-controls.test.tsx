@@ -9,12 +9,13 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { RoleViewToggle } from './_role-list-controls';
+import type { StaffTenantRolesViewMode } from './_roles-search-params';
 
 afterEach(cleanup);
 
 describe('RoleViewToggle', () => {
 	test('shows the current view pressed and reports a pick', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: StaffTenantRolesViewMode) => void>();
 		render(<RoleViewToggle view="cards" onChange={onChange} testId="roles" />);
 
 		expect(

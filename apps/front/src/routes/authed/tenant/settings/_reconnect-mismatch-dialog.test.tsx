@@ -37,7 +37,7 @@ const mismatch = {
 	instance: 'social.example',
 };
 
-const assign = vi.fn();
+const assign = vi.fn<(url: string) => void>();
 
 afterEach(() => {
 	cleanup();
@@ -52,7 +52,7 @@ describe('reconnect mismatch dialog', () => {
 			<ReconnectMismatchDialog
 				mismatch={mismatch}
 				tenantId="t1"
-				onClose={vi.fn()}
+				onClose={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -68,13 +68,13 @@ describe('reconnect mismatch dialog', () => {
 	test('ItShouldConnectTheOtherAccountAsNewWithoutAReconnectTarget', async () => {
 		vi.stubGlobal('location', { assign, href: '', origin: 'http://localhost' });
 		startImpl = vi
-			.fn()
+			.fn<typeof startImpl>()
 			.mockResolvedValue('https://social.example/oauth/authorize?state=s9');
 		render(
 			<ReconnectMismatchDialog
 				mismatch={mismatch}
 				tenantId="t1"
-				onClose={vi.fn()}
+				onClose={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -99,7 +99,7 @@ describe('reconnect mismatch dialog', () => {
 	});
 
 	test('ItShouldLeaveTheOldAccountAloneWhenTheUserKeepsIt', async () => {
-		const onClose = vi.fn();
+		const onClose = vi.fn<() => void>();
 		render(
 			<ReconnectMismatchDialog
 				mismatch={mismatch}
@@ -121,7 +121,7 @@ describe('reconnect mismatch dialog', () => {
 	});
 
 	test('ItShouldSayWhyWhenStartingTheNewConnectionFails', async () => {
-		startImpl = vi.fn().mockRejectedValue({
+		startImpl = vi.fn<typeof startImpl>().mockRejectedValue({
 			status: 429,
 			detail: 'Too many new servers were connected recently.',
 		});
@@ -129,7 +129,7 @@ describe('reconnect mismatch dialog', () => {
 			<ReconnectMismatchDialog
 				mismatch={mismatch}
 				tenantId="t1"
-				onClose={vi.fn()}
+				onClose={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -149,7 +149,7 @@ describe('reconnect mismatch dialog', () => {
 			<ReconnectMismatchDialog
 				mismatch={null}
 				tenantId="t1"
-				onClose={vi.fn()}
+				onClose={vi.fn<() => void>()}
 			/>,
 		);
 

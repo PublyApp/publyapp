@@ -45,30 +45,59 @@ import {
 	addChildrenOf,
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	StaffUsersQueryVariables,
+	toStaffUserRows,
+	useBulkDeleteStaffUsersMutation,
+	useBulkReactivateStaffUsersMutation,
+	useBulkSuspendStaffUsersMutation,
+} from '~/lib/query/staff-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type BulkSuspendMutateAsync = ReturnType<
+	typeof useBulkSuspendStaffUsersMutation
+>['mutateAsync'];
+type BulkReactivateMutateAsync = ReturnType<
+	typeof useBulkReactivateStaffUsersMutation
+>['mutateAsync'];
+type BulkDeleteMutateAsync = ReturnType<
+	typeof useBulkDeleteStaffUsersMutation
+>['mutateAsync'];
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
 const LIST_ROUTE_PATH = '/staff/staff-users';
 
 const mocks = vi.hoisted(() => ({
-	useStaffUsersQuery: vi.fn(),
-	toStaffUserRows: vi.fn(),
-	useBulkSuspendMutation: vi.fn(),
-	useBulkReactivateMutation: vi.fn(),
-	useBulkDeleteMutation: vi.fn(),
-	bulkSuspend: vi.fn(),
-	bulkReactivate: vi.fn(),
-	bulkDelete: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	useStaffUsersQuery:
+		vi.fn<(variables: StaffUsersQueryVariables) => Record<string, unknown>>(),
+	toStaffUserRows: vi.fn<typeof toStaffUserRows>(),
+	useBulkSuspendMutation:
+		vi.fn<() => { mutateAsync: BulkSuspendMutateAsync; isPending: boolean }>(),
+	useBulkReactivateMutation:
+		vi.fn<
+			() => { mutateAsync: BulkReactivateMutateAsync; isPending: boolean }
+		>(),
+	useBulkDeleteMutation:
+		vi.fn<() => { mutateAsync: BulkDeleteMutateAsync; isPending: boolean }>(),
+	bulkSuspend: vi.fn<BulkSuspendMutateAsync>(),
+	bulkReactivate: vi.fn<BulkReactivateMutateAsync>(),
+	bulkDelete: vi.fn<BulkDeleteMutateAsync>(),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	toastError: vi.fn<(typeof toastLocalMutationResult)['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
-		warning: vi.fn(),
+		warning: vi.fn<(typeof toastLocalMutationResult)['warning']>(),
 		error: mocks.toastError,
 	},
 }));
@@ -279,33 +308,22 @@ describe('#820 staff-users selection-mode bulk actions (real router)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 
-		mocks.toStaffUserRows.mockImplementation(
-			(
-				items:
-					| Array<{
-							id: string;
-							email: string;
-							firstName: string | null;
-							lastName: string | null;
-							isFullAccess: boolean;
-							roles: string[];
-							status: string | null;
-					  }>
-					| null
-					| undefined,
-			) =>
-				(items ?? []).map((item) => ({
-					id: item.id,
-					email: item.email,
-					firstName: item.firstName,
-					lastName: item.lastName,
-					avatarUrl: null,
-					isFullAccess: item.isFullAccess,
-					roles: item.roles,
-					status: item.status,
-					displayName: `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim(),
-					roleNames: [],
-				})),
+		mocks.toStaffUserRows.mockImplementation((items) =>
+			(items ?? []).map((item) => ({
+				id: item.id ?? '',
+				email: item.email ?? '',
+				firstName: item.firstName ?? null,
+				lastName: item.lastName ?? null,
+				avatarUrl: null,
+				isFullAccess: item.isFullAccess ?? false,
+				roles: item.roles ?? [],
+				status: item.status ?? null,
+				displayName: `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim(),
+				openSessions: 0,
+				lastSignInAt: null,
+				invitedByName: null,
+				createdAt: null,
+			})),
 		);
 		mocks.useStaffUsersQuery.mockImplementation(() =>
 			settledQuery(staffUserPayload()),

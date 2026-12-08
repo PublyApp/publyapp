@@ -17,13 +17,34 @@ type ResetPasswordLoaderData =
 			fromEmailVerification: boolean;
 	  };
 
+type ServerCall<TData, TResult> = (input: { data: TData }) => Promise<TResult>;
+
 const mocks = vi.hoisted(() => ({
 	loaderData: { view: 'request' } as ResetPasswordLoaderData,
-	checkResetPasswordToken: vi.fn(),
-	requestEmailVerification: vi.fn(),
-	requestPasswordReset: vi.fn(),
-	resetPassword: vi.fn(),
-	guard: vi.fn(),
+	checkResetPasswordToken:
+		vi.fn<
+			ServerCall<
+				{ id: string; token: string },
+				| { ok: true; email: string }
+				| { ok: false; reason: 'invalid' | 'unavailable' }
+			>
+		>(),
+	requestEmailVerification:
+		vi.fn<ServerCall<{ email: string }, { status: 'sent' }>>(),
+	requestPasswordReset:
+		vi.fn<ServerCall<{ email: string }, { status: 'sent' }>>(),
+	resetPassword: vi.fn<
+		ServerCall<
+			{
+				id: string;
+				token: string;
+				newPassword: string;
+				confirmPassword: string;
+			},
+			{ status: 'success' }
+		>
+	>(),
+	guard: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -458,7 +479,10 @@ describe('reset-password loader', () => {
 	});
 
 	test('returns the invalid view when the token check fails', async () => {
-		mocks.checkResetPasswordToken.mockResolvedValue({ ok: false });
+		mocks.checkResetPasswordToken.mockResolvedValue({
+			ok: false,
+			reason: 'invalid',
+		});
 
 		await expect(
 			loader({ location: { searchStr: '?id=enc-id&token=tok' } }),

@@ -4,7 +4,10 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ fetcher: vi.fn() }));
+type PermissionsFetcher =
+	(typeof import('~/lib/query/staff-jobs'))['staffJobPermissionsQueryOptions']['fetcher'];
+
+const mocks = vi.hoisted(() => ({ fetcher: vi.fn<PermissionsFetcher>() }));
 
 vi.mock('~/lib/query/staff-jobs', () => ({
 	staffJobPermissionsQueryOptions: {
@@ -21,7 +24,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 	</QueryClientProvider>
 );
 
-const can = async (payload: unknown): Promise<boolean> => {
+const can = async (
+	payload: Awaited<ReturnType<PermissionsFetcher>>,
+): Promise<boolean> => {
 	mocks.fetcher.mockResolvedValue(payload);
 	const { result } = renderHook(() => useCanAssignStaffRoleMembers(), {
 		wrapper,

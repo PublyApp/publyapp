@@ -1,3 +1,17 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffSystemJobDefinitionRow,
+	StaffSystemJobDefinitionsQueryVariables,
+	useStaffTriggerSystemJobMutation,
+	useStaffUpdateSystemJobCronMutation,
+	useStaffUpdateSystemJobEnabledMutation,
+} from '~/lib/query/staff-jobs';
+import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
 /**
  * @vitest-environment jsdom
  *
@@ -17,23 +31,59 @@
  * The dead-letter requeue mutation is tested via the dead-letter page test
  * (dead-letter.test.tsx), not here.
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffSystemJobDefinitionRow } from '~/lib/query/staff-jobs';
-import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	enabledMutation: { mutateAsync: vi.fn() },
-	cronMutation: { mutateAsync: vi.fn() },
-	triggerMutation: { mutateAsync: vi.fn() },
-	useStaffSystemJobDefinitionsQuery: vi.fn(),
-	useStaffUpdateSystemJobEnabledMutation: vi.fn(),
-	useStaffUpdateSystemJobCronMutation: vi.fn(),
-	useStaffTriggerSystemJobMutation: vi.fn(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	enabledMutation: {
+		mutateAsync:
+			vi.fn<
+				ReturnType<typeof useStaffUpdateSystemJobEnabledMutation>['mutateAsync']
+			>(),
+	},
+	cronMutation: {
+		mutateAsync:
+			vi.fn<
+				ReturnType<typeof useStaffUpdateSystemJobCronMutation>['mutateAsync']
+			>(),
+	},
+	triggerMutation: {
+		mutateAsync:
+			vi.fn<
+				ReturnType<typeof useStaffTriggerSystemJobMutation>['mutateAsync']
+			>(),
+	},
+	useStaffSystemJobDefinitionsQuery:
+		vi.fn<
+			(
+				variables: StaffSystemJobDefinitionsQueryVariables,
+			) => Record<string, unknown>
+		>(),
+	useStaffUpdateSystemJobEnabledMutation:
+		vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffUpdateSystemJobEnabledMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(),
+	useStaffUpdateSystemJobCronMutation:
+		vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffUpdateSystemJobCronMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(),
+	useStaffTriggerSystemJobMutation:
+		vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffTriggerSystemJobMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -111,7 +161,11 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			queryClient.invalidateQueries({
 				queryKey: ['staff', 'staff-jobs'],
 			}),
-		toStaffSystemJobDefinitionRows: vi.fn((items) => items ?? []),
+		toStaffSystemJobDefinitionRows: vi.fn<
+			(
+				items: StaffSystemJobDefinitionRow[] | null | undefined,
+			) => StaffSystemJobDefinitionRow[]
+		>((items) => items ?? []),
 		useStaffSystemJobDefinitionsQuery: mocks.useStaffSystemJobDefinitionsQuery,
 		useStaffUpdateSystemJobEnabledMutation:
 			mocks.useStaffUpdateSystemJobEnabledMutation,
@@ -122,12 +176,15 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<typeof toApiFailure>((error) => ({
+		kind: 'problem',
 		status: (error as { status?: number })?.status ?? 500,
+		translationKey: undefined,
+		detail: undefined,
+		title: undefined,
 	})),
 }));
 

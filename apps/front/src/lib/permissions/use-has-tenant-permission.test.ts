@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	workspaceTenantId: undefined as string | null | undefined,
-	userAuthDataGet: vi.fn(),
+	userAuthDataGet:
+		vi.fn<(args: unknown) => Promise<{ tenantPermissionKeys: string[] }>>(),
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', () => ({

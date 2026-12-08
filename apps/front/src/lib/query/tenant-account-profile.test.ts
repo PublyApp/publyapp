@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { untypedToJson } from '~/lib/testing/untyped-node-json';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import {
 	accountProfileQueryOptions,
@@ -9,7 +10,7 @@ import {
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
-		getOrCreateClient: vi.fn(),
+		getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));

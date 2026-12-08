@@ -17,12 +17,12 @@ const mocks = vi.hoisted(() => ({
 		isSuccess: true,
 		error: undefined as unknown,
 		data: undefined as TenantsForPickerData | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	},
-	logout: vi.fn(),
+	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
-	shouldLogoutForFailure: vi.fn(() => false),
-	navigate: vi.fn(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
 	pathname: '/tenant',
 	// Committed-location override for the mid-flight-navigation regression
 	// test; undefined falls back to `pathname` (no navigation pending).

@@ -9,10 +9,12 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 vi.unmock('react-i18next');
 
 const languageMocks = vi.hoisted(() => ({
-	switchLocale: vi.fn(),
+	switchLocale: vi.fn<(locale: SupportedLanguage) => void>(),
 }));
 
 vi.mock('~/lib/hooks/use-switch-locale', () => ({
@@ -101,7 +103,7 @@ const renderHeader = (locale: 'en' | 'fr' = 'en') =>
 	renderMarketing(
 		<MarketingHeader
 			pathname="/"
-			onOpenMobileNav={vi.fn()}
+			onOpenMobileNav={vi.fn<() => void>()}
 			triggers={TEST_TRIGGERS}
 		/>,
 		{ locale },

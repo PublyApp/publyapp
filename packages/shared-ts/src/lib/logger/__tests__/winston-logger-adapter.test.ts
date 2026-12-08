@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { WinstonLoggerAdapter } from '../adapters/winston-logger-adapter';
+import type { LogValue } from '../logger.types';
 
 describe('WinstonLoggerAdapter', () => {
 	it('only translates the entry into a winston log call', () => {
-		const log = vi.fn();
+		const log = vi.fn<(entry: Record<string, LogValue>) => void>();
 		const adapter = new WinstonLoggerAdapter({ log });
 		adapter.write({
 			level: 'warn',
@@ -21,7 +22,7 @@ describe('WinstonLoggerAdapter', () => {
 	});
 
 	it('does not let meta spoof level, message or timestamp', () => {
-		const log = vi.fn();
+		const log = vi.fn<(entry: Record<string, LogValue>) => void>();
 		new WinstonLoggerAdapter({ log }).write({
 			level: 'info',
 			message: 'm',

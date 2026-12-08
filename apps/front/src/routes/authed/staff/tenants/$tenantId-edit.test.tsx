@@ -6,17 +6,25 @@ import type { ReactNode, SubmitEventHandler } from 'react';
 import { createElement } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantDetails,
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+	useUpdateStaffTenantMutation,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	updateTenantMutation: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useUpdateStaffTenantMutation: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	updateTenantMutation:
+		vi.fn<ReturnType<typeof useUpdateStaffTenantMutation>['mutateAsync']>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useUpdateStaffTenantMutation: vi.fn<typeof useUpdateStaffTenantMutation>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	useBlocker: vi.fn(),
+	useBlocker: vi.fn<(opts: { shouldBlockFn: () => boolean }) => void>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -380,7 +388,9 @@ import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import { Route } from './$tenantId-edit';
 
-const buildTenant = (overrides: Record<string, unknown> = {}) => ({
+const buildTenant = (
+	overrides: Partial<StaffTenantDetails> = {},
+): StaffTenantDetails => ({
 	id: '11111111-1111-1111-1111-111111111111',
 	name: 'Acme Corporation',
 	code: 'ACME',
@@ -388,6 +398,9 @@ const buildTenant = (overrides: Record<string, unknown> = {}) => ({
 	usersCount: 12,
 	maxUsers: 12,
 	ownersCount: 2,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 0,
 	logoUrl: 'https://cdn.example.com/acme.png',
 	legalName: 'Acme Corporation Ltd',
 	description: 'A social media platform',
@@ -414,15 +427,19 @@ describe('staff tenant edit route', () => {
 		mocks.capturedShouldBlockFn = undefined;
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
-		mocks.useUpdateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.updateTenantMutation,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantMutation>({
+				mutateAsync: mocks.updateTenantMutation,
+				isPending: false,
+			}),
+		);
 		mocks.toStaffTenantDetails.mockImplementation(() => buildTenant());
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: buildTenant(),
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: buildTenant(),
+				}),
+			),
 		);
 	});
 
@@ -432,16 +449,18 @@ describe('staff tenant edit route', () => {
 
 	test('renders the not-found view without logging out for a malformed id', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Invalid tenantId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Invalid tenantId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -452,15 +471,17 @@ describe('staff tenant edit route', () => {
 
 	test('renders a local not found view for 404 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 404,
-					responseStatusCode: 404,
-					title: 'Not Found',
-					detail: 'Missing tenant',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 404,
+						responseStatusCode: 404,
+						title: 'Not Found',
+						detail: 'Missing tenant',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -471,15 +492,17 @@ describe('staff tenant edit route', () => {
 
 	test('renders forbidden without logging out for 403 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Forbidden',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Forbidden',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -490,15 +513,17 @@ describe('staff tenant edit route', () => {
 
 	test('renders the details error view without logging out for ordinary problem failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 500,
-					responseStatusCode: 500,
-					title: 'Server Error',
-					detail: 'Unexpected failure',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 500,
+						responseStatusCode: 500,
+						title: 'Server Error',
+						detail: 'Unexpected failure',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -540,7 +565,9 @@ describe('staff tenant edit route', () => {
 		const refetchedTenant = buildTenant({ maxUsers: 40 });
 		mocks.toStaffTenantDetails.mockImplementation(() => refetchedTenant);
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({ data: refetchedTenant }),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({ data: refetchedTenant }),
+			),
 		);
 
 		renderResult.rerender(<RouteComponent />);
@@ -893,8 +920,8 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
@@ -908,8 +935,8 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;

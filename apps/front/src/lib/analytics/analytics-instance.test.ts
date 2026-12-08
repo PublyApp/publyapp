@@ -1,27 +1,30 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AnalyticsEvent } from '@org/shared-ts/lib/analytics/analytics.types';
+import type { LogMeta } from '@org/shared-ts/lib/logger/logger.types';
+
+type LogFn = (message: string, meta?: LogMeta) => void;
 
 const mocks = vi.hoisted(() => ({
-	browserConstruct: vi.fn(),
-	browserSend: vi.fn(),
+	browserConstruct: vi.fn<(apiKey: string) => void>(),
+	browserSend: vi.fn<(event: AnalyticsEvent) => void>(),
 	consent: {
 		value: { functional: true, analytics: false, marketing: false },
 	},
-	error: vi.fn(),
-	info: vi.fn(),
+	error: vi.fn<LogFn>(),
+	info: vi.fn<LogFn>(),
 	isServer: { value: false },
-	nodeConstruct: vi.fn(),
-	nodeSend: vi.fn(),
+	nodeConstruct: vi.fn<(apiKey: string) => void>(),
+	nodeSend: vi.fn<(event: AnalyticsEvent) => void>(),
 	token: { value: 'browser-token' as string | undefined },
 }));
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
 	logger: {
-		debug: vi.fn(),
+		debug: vi.fn<LogFn>(),
 		error: mocks.error,
 		info: mocks.info,
-		warn: vi.fn(),
+		warn: vi.fn<LogFn>(),
 	},
 }));
 

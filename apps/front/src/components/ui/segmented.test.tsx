@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 describe('Segmented', () => {
 	test('marks the current option pressed and reports a pick', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: 'a' | 'b') => void>();
 		render(
 			<Segmented
 				value="b"

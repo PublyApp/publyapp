@@ -31,16 +31,42 @@ const USER_A = '11111111-1111-1111-1111-111111111111';
 const USER_B = '22222222-2222-2222-2222-222222222222';
 const USER_C = '33333333-3333-3333-3333-333333333333';
 
+type StaffUsersQueryModule = typeof import('~/lib/query/staff-users');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type ToastMethods = MutationToastModule['toastLocalMutationResult'];
+
 const mocks = vi.hoisted(() => ({
-	bulkSuspend: vi.fn(),
-	bulkReactivate: vi.fn(),
-	bulkDelete: vi.fn(),
-	invalidateStaffUsers: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	shouldLogoutForFailure: vi.fn().mockReturnValue(false),
+	bulkSuspend:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkSuspendStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	bulkReactivate:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkReactivateStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	bulkDelete:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkDeleteStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	invalidateStaffUsers: vi
+		.fn<StaffUsersQueryModule['invalidateStaffUsers']>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<ToastMethods['success']>(),
+	toastWarning: vi.fn<ToastMethods['warning']>(),
+	toastError: vi.fn<ToastMethods['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
+	shouldLogoutForFailure: vi
+		.fn<(error: unknown) => boolean>()
+		.mockReturnValue(false),
 }));
 
 vi.mock('~/lib/query/staff-users', () => ({
@@ -280,7 +306,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 	});
 
 	test('confirmed suspend scopes ids to eligible rows and clears selection after success', async () => {
-		const clearSelection = vi.fn();
+		const clearSelection = vi.fn<() => void>();
 		const selection = {
 			...buildRowSelection([USER_A, USER_B]),
 			clearSelection,
@@ -411,7 +437,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 	test('a 401-shaped failure routes to onSessionExpired instead of a toast', async () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<() => void>();
 		mocks.bulkSuspend.mockRejectedValue(new Error('unauthorized'));
 
 		renderBulkActions({ selectedIds: [USER_A], onSessionExpired });

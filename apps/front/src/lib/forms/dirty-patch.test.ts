@@ -2,12 +2,15 @@
 import { renderHook } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
 
 import { buildDirtyPatch, commitDirtyFields } from './dirty-patch';
 import { saveDirtyPatch } from './save-dirty-patch';
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn(async () => undefined),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(
+		async () => undefined,
+	),
 }));
 
 describe('buildDirtyPatch', () => {
@@ -39,9 +42,9 @@ describe('commitDirtyFields', () => {
 
 describe('saveDirtyPatch', () => {
 	const run = (send: () => Promise<undefined>) => {
-		const onSaved = vi.fn(async () => undefined);
-		const setServerError = vi.fn();
-		const setShouldLogout = vi.fn();
+		const onSaved = vi.fn<() => Promise<undefined>>(async () => undefined);
+		const setServerError = vi.fn<(message: string) => void>();
+		const setShouldLogout = vi.fn<(shouldLogout: boolean) => void>();
 		const done = saveDirtyPatch({
 			send,
 			onSaved,

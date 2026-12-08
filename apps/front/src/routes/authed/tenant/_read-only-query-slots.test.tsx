@@ -56,7 +56,7 @@ describe('TenantReadOnlyCardError (#2043)', () => {
 	});
 
 	test('invokes a direct retry callback without fabricating a query result', () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<() => void>();
 
 		render(
 			<TenantReadOnlyCardError

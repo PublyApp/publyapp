@@ -5,13 +5,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { invalidateTenantPublications } from '~/lib/query/tenant-publications';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
+
+import type { UpdatePostBody } from '@org/client-ts/models/index';
 
 const mocks = vi.hoisted(() => ({
-	patch: vi.fn(),
-	get: vi.fn(),
-	clientFor: vi.fn(),
-	delete: vi.fn(),
-	invalidateTenantPublications: vi.fn(),
+	patch: vi.fn<(body: UpdatePostBody) => Promise<PostDetail | undefined>>(),
+	get: vi.fn<() => Promise<object>>(),
+	clientFor: vi.fn<(tenantId: string) => void>(),
+	delete: vi.fn<() => Promise<void>>(),
+	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -229,9 +233,7 @@ describe('thread segments', () => {
 			tenantId: TENANT_ID,
 		});
 
-		const ids = mocks.patch.mock.calls[0]?.[0].segmentIds
-			.getValue()
-			.map((node: { getValue: () => string | null }) => node.getValue());
+		const ids = untypedToJson(mocks.patch.mock.calls[0]?.[0].segmentIds);
 		expect(ids).toEqual(['seg-4', null]);
 	});
 
@@ -343,13 +345,12 @@ describe('thread segments', () => {
 			tenantId: TENANT_ID,
 		});
 
-		const sent = mocks.patch.mock.calls[0]?.[0].segments;
-		expect(
-			sent
-				.getValue()
-				.map((node: { getValue: () => string }) => node.getValue()),
-		).toEqual(['two', '  ', 'three']);
-		expect(mocks.patch.mock.calls[1]?.[0].segments.getValue()).toEqual([]);
+		expect(untypedToJson(mocks.patch.mock.calls[0]?.[0].segments)).toEqual([
+			'two',
+			'  ',
+			'three',
+		]);
+		expect(untypedToJson(mocks.patch.mock.calls[1]?.[0].segments)).toEqual([]);
 	});
 });
 

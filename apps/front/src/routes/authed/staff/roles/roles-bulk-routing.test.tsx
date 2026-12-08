@@ -51,15 +51,31 @@ import {
 const ROLE_A = 'aaaaaaaa-1111-1111-1111-111111111111';
 const LIST_ROUTE_PATH = '/staff/roles';
 
+type StaffRolesQueryModule = typeof import('~/lib/query/staff-roles');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type BulkDeleteRolesFn = ReturnType<
+	StaffRolesQueryModule['useBulkDeleteStaffRolesMutation']
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	useStaffRolesQuery: vi.fn(),
-	toStaffRoleRows: vi.fn(),
-	useBulkDeleteMutation: vi.fn(),
-	bulkDelete: vi.fn(),
-	invalidateStaffRoles: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	useStaffRolesQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRolesQueryModule['useStaffRolesQuery']>
+			) => ReturnType<typeof settledQuery>
+		>(),
+	toStaffRoleRows: vi.fn<StaffRolesQueryModule['toStaffRoleRows']>(),
+	useBulkDeleteMutation:
+		vi.fn<() => { mutateAsync: BulkDeleteRolesFn; isPending: boolean }>(),
+	bulkDelete: vi.fn<BulkDeleteRolesFn>(),
+	invalidateStaffRoles: vi.fn<StaffRolesQueryModule['invalidateStaffRoles']>(),
+	toastSuccess:
+		vi.fn<MutationToastModule['toastLocalMutationResult']['success']>(),
+	toastError: vi.fn<MutationToastModule['toastLocalMutationResult']['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -273,16 +289,16 @@ describe('#1386 staff roles selection-mode bulk delete (real router)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 
-		mocks.toStaffRoleRows.mockImplementation(
-			(items: Array<{ id: string; name: string }> | null | undefined) =>
-				(items ?? []).map((item) => ({
-					id: item.id,
-					name: item.name,
-					description: null,
-					userAccountCount: 3,
-					icon: 'briefcase',
-					iconTone: 'neutral',
-				})),
+		mocks.toStaffRoleRows.mockImplementation((items) =>
+			(items ?? []).map((item) => ({
+				id: item.id ?? '',
+				name: item.name ?? '',
+				description: null,
+				userAccountCount: 3,
+				isFullAccess: false,
+				icon: 'briefcase',
+				iconTone: 'neutral',
+			})),
 		);
 		mocks.useStaffRolesQuery.mockImplementation(() =>
 			settledQuery(staffRolesPayload()),

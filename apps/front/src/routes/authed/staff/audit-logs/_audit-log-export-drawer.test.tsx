@@ -1,11 +1,16 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StaffAuditLogExportInput } from '~/lib/query/staff-audit-logs';
+import type { downloadFile } from '~/utils/download-file';
 
 const mocks = vi.hoisted(() => ({
-	mutateAsync: vi.fn(),
-	downloadFile: vi.fn(),
-	toastError: vi.fn(),
-	toastSuccess: vi.fn(),
+	mutateAsync:
+		vi.fn<
+			(input: StaffAuditLogExportInput) => Promise<ArrayBuffer | undefined>
+		>(),
+	downloadFile: vi.fn<typeof downloadFile>(),
+	toastError: vi.fn<(message: string, description?: string) => void>(),
+	toastSuccess: vi.fn<(message: string, description?: string) => void>(),
 }));
 
 vi.mock('~/lib/query/staff-audit-logs', () => ({
@@ -23,8 +28,10 @@ vi.mock('~/utils/download-file', () => ({
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: async () => undefined,
 	toastLocalMutationResult: {
-		error: (...args: unknown[]) => mocks.toastError(...args),
-		success: (...args: unknown[]) => mocks.toastSuccess(...args),
+		error: (message: string, description?: string) =>
+			mocks.toastError(message, description),
+		success: (message: string, description?: string) =>
+			mocks.toastSuccess(message, description),
 	},
 }));
 

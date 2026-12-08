@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { IconBuilding } from '@tabler/icons-react';
+import type { SortingState } from '@tanstack/react-table';
 import {
 	cleanup,
 	fireEvent,
@@ -25,7 +26,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { ListPage } from './list-page';
-import type { ListColumn, ListFilter } from './list-types';
+import type { ListColumn, ListFilter, ListFiltersValue } from './list-types';
 
 afterEach(() => {
 	cleanup();
@@ -105,12 +106,12 @@ const renderPage = (
 				defaultColumns={['name', 'members']}
 				lockedColumn="name"
 				sorting={[]}
-				onSortingChange={vi.fn()}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
 				q={options.q ?? ''}
-				onSearch={vi.fn()}
+				onSearch={vi.fn<(q: string | undefined) => void>()}
 				filters={options.filters ?? filters}
 				filtersValue={active}
-				onFiltersChange={vi.fn()}
+				onFiltersChange={vi.fn<(next: ListFiltersValue) => void>()}
 				countsKnown={options.countsKnown ?? true}
 				countRows={options.countRows}
 				totalsKnown={options.totalsKnown}
@@ -121,17 +122,17 @@ const renderPage = (
 						['members', '15 membres'],
 					])
 				}
-				onOpen={vi.fn()}
+				onOpen={vi.fn<(row: Row) => void>()}
 				openLabel={(row) => `Ouvrir ${row.name}`}
 				mobileCard={(row) => ({ code: row.status, title: row.name })}
 				cards={<div data-testid="stats" />}
-				onExport={options.headerActions ? vi.fn() : undefined}
+				onExport={options.headerActions ? vi.fn<() => void>() : undefined}
 				newAction={
 					options.headerActions
 						? {
 								label: 'Create role',
 								icon: IconBuilding,
-								onSelect: vi.fn(),
+								onSelect: vi.fn<() => void>(),
 							}
 						: undefined
 				}

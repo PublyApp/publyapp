@@ -14,7 +14,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
 		),
-		useRouter: () => ({ invalidate: vi.fn() }),
+		useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	};
 });
 

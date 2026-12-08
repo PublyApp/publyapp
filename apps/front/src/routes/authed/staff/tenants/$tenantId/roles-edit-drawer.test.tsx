@@ -43,7 +43,25 @@ import {
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useBulkDeleteStaffTenantRolesMutation,
+	useCreateStaffTenantRoleMutation,
+	useDeleteStaffTenantRoleMutation,
+	useUpdateStaffTenantRoleMutation,
+} from '~/lib/query/staff-tenant-roles';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type UpdateRoleMutation = ReturnType<typeof useUpdateStaffTenantRoleMutation>;
+type DeleteRoleMutation = ReturnType<typeof useDeleteStaffTenantRoleMutation>;
+type CreateRoleMutation = ReturnType<typeof useCreateStaffTenantRoleMutation>;
+type BulkDeleteRolesMutation = ReturnType<
+	typeof useBulkDeleteStaffTenantRolesMutation
+>;
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const APPROVERS_ID = '0198c0de-1111-7000-8000-aaaaaaaaaaaa';
@@ -83,14 +101,18 @@ const buildRows = (): RoleRow[] => [
 
 const mocks = vi.hoisted(() => ({
 	rows: [] as RoleRow[],
-	updateRoleMutation: vi.fn(),
-	deleteRoleMutation: vi.fn(),
-	bulkDeleteRoleMutation: vi.fn(),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	toastWarning: vi.fn(),
+	updateRoleMutation: vi.fn<UpdateRoleMutation['mutateAsync']>(),
+	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
+	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	toastError: vi.fn<typeof toastLocalMutationResult.error>(),
+	toastWarning: vi.fn<typeof toastLocalMutationResult.warning>(),
 }));
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
@@ -114,7 +136,7 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn().mockResolvedValue(undefined),
+		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 	}),
 	useUpdateStaffTenantRoleMutation: () => ({
 		mutateAsync: mocks.updateRoleMutation,
@@ -135,7 +157,7 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	}),
 	// Used by the always-mounted CREATE drawer, which this suite never opens.
 	useCreateStaffTenantRoleMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<CreateRoleMutation['mutateAsync']>(),
 		isPending: false,
 	}),
 	useStaffTenantPermissionCatalogQuery: () => ({
@@ -173,7 +195,7 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn().mockResolvedValue(undefined),
+		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 	}),
 	staffTenantCrumbQuery: () => ({ queryKey: ['tenant'], queryFn: () => ({}) }),
 	selectStaffTenantCrumbName: () => undefined,

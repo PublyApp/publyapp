@@ -2274,7 +2274,7 @@ const deriveManifestEvidence = (
 	step: Record<string, unknown>,
 	commands: Map<string, Set<string>>,
 ): ManifestEvidence => {
-	const name = String(step.name ?? '<unnamed step>');
+	const name = typeof step.name === 'string' ? step.name : '<unnamed step>';
 	if (typeof step.uses === 'string') {
 		return {
 			mirror: null,
@@ -2448,9 +2448,9 @@ test('central manifest evidence mutations are RED for all Sol examples and gener
 
 type WorkflowStep = {
 	run?: string;
-	id?: unknown;
-	name?: unknown;
-	if?: unknown;
+	id?: string;
+	name?: string;
+	if?: string;
 	with?: Record<string, unknown>;
 	'continue-on-error'?: unknown;
 };
@@ -2480,16 +2480,16 @@ test('every e2e job step is bound to a lane contract step', async () => {
 			// outcome, not by the classifier, and are not part of the lane's
 			// transport contract. Their failure still fails the job, so the
 			// aggregate gate stays red without a lane-evidence entry.
-			if (String(step.id).startsWith('attest-')) {
+			if (step.id?.startsWith('attest-')) {
 				continue;
 			}
 			const id =
 				step.id === 'sentinel'
 					? `${jobId}.not-applicable`
-					: `${jobId}.${String(step.id).replaceAll('-', '_')}`;
+					: `${jobId}.${step.id.replaceAll('-', '_')}`;
 			assert.ok(
 				covered.has(id),
-				`${jobId} step ${String(step.id)} is outside the lane contract: a red step would leave the record green`,
+				`${jobId} step ${step.id} is outside the lane contract: a red step would leave the record green`,
 			);
 		}
 	}

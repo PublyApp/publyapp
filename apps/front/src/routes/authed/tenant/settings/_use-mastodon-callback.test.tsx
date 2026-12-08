@@ -8,8 +8,22 @@ type SearchMock = { code?: string; state?: string; error?: string };
 
 const mocks = vi.hoisted(() => ({
 	search: {} as SearchMock,
-	navigate: vi.fn(),
-	complete: vi.fn(),
+	navigate:
+		vi.fn<
+			(options: {
+				to: string;
+				search: object;
+				replace: boolean;
+			}) => Promise<void>
+		>(),
+	complete:
+		vi.fn<
+			(input: {
+				tenantId: string;
+				code: string;
+				state: string;
+			}) => Promise<void>
+		>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

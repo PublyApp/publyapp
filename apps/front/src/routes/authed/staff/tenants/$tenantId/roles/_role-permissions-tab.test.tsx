@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -12,17 +13,45 @@ import {
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useAssignStaffTenantRolePermissionMutation,
+	useUnassignStaffTenantRolePermissionMutation,
+} from '~/lib/query/staff-tenant-roles';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type AssignMutation = ReturnType<
+	typeof useAssignStaffTenantRolePermissionMutation
+>;
+type UnassignMutation = ReturnType<
+	typeof useUnassignStaffTenantRolePermissionMutation
+>;
+
 const mocks = vi.hoisted(() => ({
-	assignMutateAsync: vi.fn().mockResolvedValue(undefined),
-	unassignMutateAsync: vi.fn().mockResolvedValue(undefined),
-	useAssignStaffTenantRolePermissionMutation: vi.fn(),
-	useUnassignStaffTenantRolePermissionMutation: vi.fn(),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
-	toastSuccess: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	assignMutateAsync: vi
+		.fn<AssignMutation['mutateAsync']>()
+		.mockResolvedValue(undefined),
+	unassignMutateAsync: vi
+		.fn<UnassignMutation['mutateAsync']>()
+		.mockResolvedValue(undefined),
+	useAssignStaffTenantRolePermissionMutation:
+		vi.fn<() => Pick<AssignMutation, 'mutateAsync' | 'isPending'>>(),
+	useUnassignStaffTenantRolePermissionMutation:
+		vi.fn<() => Pick<UnassignMutation, 'mutateAsync' | 'isPending'>>(),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 	permissionKeysQueryData: { permissionKeys: ['posts.view'] },
 	permissionKeysQueryUpdatedAt: 1,
 	permissionKeysQueryUpdateCount: 1,
@@ -35,7 +64,7 @@ vi.mock('@tanstack/react-query', () => ({
 			dataUpdatedAt: mocks.permissionKeysQueryUpdatedAt,
 			dataUpdateCount: mocks.permissionKeysQueryUpdateCount,
 		}),
-		invalidateQueries: vi.fn(),
+		invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 	}),
 }));
 
@@ -225,6 +254,8 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 
 import { RolePermissionsTab } from './_role-permissions-tab';
 
+type TabProps = Parameters<typeof RolePermissionsTab>[0];
+
 const PERMISSION_GROUPS = [
 	{
 		moduleKey: 'posts',
@@ -255,8 +286,8 @@ const renderTab = (
 		isCatalogPending: false,
 		isCatalogError: false,
 		catalogError: null,
-		onDirtyChange: vi.fn(),
-		onSessionExpired: vi.fn(),
+		onDirtyChange: vi.fn<TabProps['onDirtyChange']>(),
+		onSessionExpired: vi.fn<TabProps['onSessionExpired']>(),
 		...overrides,
 	};
 	return { props, ...render(<RolePermissionsTab {...props} />) };
@@ -661,7 +692,7 @@ describe('RolePermissionsTab', () => {
 	});
 
 	test('reports not-dirty on unmount so a confirmed leave cannot re-block', () => {
-		const onDirtyChange = vi.fn();
+		const onDirtyChange = vi.fn<TabProps['onDirtyChange']>();
 		const { unmount } = renderTab({ onDirtyChange });
 
 		fireEvent.click(

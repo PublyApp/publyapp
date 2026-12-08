@@ -6,6 +6,7 @@
 // toggle per field, counters per tab), "Reset to shared", and a submit that
 // sends `destinations[]` with overrides only for the customized destinations.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { useNavigate } from '@tanstack/react-router';
 import {
 	cleanup,
 	fireEvent,
@@ -15,8 +16,14 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { invalidateTenantPosts } from '~/lib/query/tenant-posts';
+import type {
+	invalidateTenantPublications,
+	publishNowMutation,
+	schedulePostMutation,
+} from '~/lib/query/tenant-publications';
 import { translateEnBundles } from '~/lib/testing/translate-en-bundles';
 
 const TARGET_A = '01890a5d-ac96-774b-bcce-b302099a8057';
@@ -24,12 +31,23 @@ const TARGET_B = '01890a5d-ac96-774b-bcce-b302099a8058';
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
+type StubbedTargetsQuery = {
+	data: { items: unknown[] };
+	isPending: boolean;
+	isError: boolean;
+	error: null;
+	refetch: () => void;
+	isFetching: boolean;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	publishNow: vi.fn(),
-	schedule: vi.fn(),
-	targets: vi.fn(),
-	invalidatePosts: vi.fn().mockResolvedValue(undefined),
+	navigate: vi.fn<ReturnType<typeof useNavigate>>(),
+	publishNow: vi.fn<NonNullable<typeof publishNowMutation.mutationFn>>(),
+	schedule: vi.fn<NonNullable<typeof schedulePostMutation.mutationFn>>(),
+	targets: vi.fn<() => StubbedTargetsQuery>(),
+	invalidatePosts: vi
+		.fn<typeof invalidateTenantPosts>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/query/tenant-permissions', () => ({
@@ -51,7 +69,9 @@ vi.mock('~/lib/query/tenant-publish-targets', () => ({
 vi.mock('~/lib/query/tenant-publications', () => ({
 	publishNowMutation: { mutationFn: mocks.publishNow },
 	schedulePostMutation: { mutationFn: mocks.schedule },
-	invalidateTenantPublications: vi.fn().mockResolvedValue(undefined),
+	invalidateTenantPublications: vi
+		.fn<typeof invalidateTenantPublications>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/query/tenant-posts', () => ({
@@ -100,7 +120,7 @@ const stubTargets = (items: unknown[]) => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 	});
 };
@@ -197,6 +217,11 @@ const renderComposer = (props: HarnessProps = {}) =>
 			<Harness {...props} />
 		</QueryClientProvider>,
 	);
+
+const publishedDestinations = () => {
+	const [first] = mocks.publishNow.mock.calls[0] ?? [];
+	return first.destinations;
+};
 
 const block = () => screen.getByTestId('tenant-posts-publish-on-block');
 const panel = () => screen.getByTestId('tenant-posts-destination-panel');
@@ -574,7 +599,11 @@ describe('submitting', () => {
 
 	test('a post that could not be prepared sends nothing and shows no made-up error', async () => {
 		const user = userEvent.setup();
-		const onBeforePublish = vi.fn().mockResolvedValue(null);
+		const onBeforePublish = vi
+			.fn<
+				NonNullable<ComponentProps<typeof PublishOnBlock>['onBeforePublish']>
+			>()
+			.mockResolvedValue(null);
 		renderComposer({ initialBody: 'plain', onBeforePublish });
 
 		await user.click(publishNowButton());
@@ -633,8 +662,7 @@ describe('submitting', () => {
 				{ socialAccountId: TARGET_B },
 			],
 		});
-		for (const destination of mocks.publishNow.mock.calls[0]?.[0]
-			.destinations as object[]) {
+		for (const destination of publishedDestinations() as object[]) {
 			expect(destination).not.toHaveProperty('overrides');
 		}
 	});
@@ -859,8 +887,7 @@ describe('images per destination', () => {
 		await waitFor(() => {
 			expect(mocks.publishNow).toHaveBeenCalledTimes(1);
 		});
-		for (const destination of mocks.publishNow.mock.calls[0]?.[0]
-			.destinations as object[]) {
+		for (const destination of publishedDestinations() as object[]) {
 			expect(destination).not.toHaveProperty('overrides');
 		}
 	});
@@ -884,8 +911,8 @@ describe('images per destination', () => {
 		await waitFor(() => {
 			expect(mocks.publishNow).toHaveBeenCalledTimes(1);
 		});
-		const [acme] = mocks.publishNow.mock.calls[0]?.[0].destinations;
-		expect(acme.overrides.media).toEqual({
+		const [acme] = publishedDestinations();
+		expect(acme.overrides?.media).toEqual({
 			altTexts: [{ assetId: 'img-2', altText: 'A cat' }],
 		});
 	});

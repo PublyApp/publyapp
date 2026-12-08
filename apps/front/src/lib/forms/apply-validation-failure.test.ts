@@ -15,7 +15,7 @@ const validation = (fieldErrors: Record<string, string[]>): ApiFailure => ({
 
 describe('applyValidationFailure', () => {
 	it('sets the first message of each listed field and reports a mapping', () => {
-		const set = vi.fn();
+		const set = vi.fn<(field: string, error: { message: string }) => void>();
 		const mapped = applyValidationFailure(
 			validation({ a: ['one', 'two'], b: ['three'], c: ['ignored'] }),
 			['a', 'b'],
@@ -28,7 +28,7 @@ describe('applyValidationFailure', () => {
 	});
 
 	it('reports no mapping for unknown fields or non-validation failures', () => {
-		const set = vi.fn();
+		const set = vi.fn<(field: string, error: { message: string }) => void>();
 		expect(applyValidationFailure(validation({ z: ['x'] }), ['a'], set)).toBe(
 			false,
 		);

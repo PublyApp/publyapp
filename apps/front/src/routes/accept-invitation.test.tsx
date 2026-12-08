@@ -33,26 +33,36 @@ type CurrentUserQueryState = {
 	error?: CurrentUserLookupProblem;
 	data?: { email?: string };
 	isFetching?: boolean;
-	refetch?: ReturnType<typeof vi.fn>;
+	refetch?: () => void;
 };
 
 const mocks = vi.hoisted(() => ({
 	loaderData: { view: 'invalid' } as InvitationLoaderData,
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	pathname: '/accept-invitation',
 	searchStr: '?id=enc-id&token=tok',
-	loadInvitationInfo: vi.fn(),
-	acceptInvitation: vi.fn(),
-	completeLoginRedirect: vi.fn(),
-	postBroadcast: vi.fn(),
-	hasBrowserSessionCookie: vi.fn(),
-	currentUserQueryRefetch: vi.fn(),
+	loadInvitationInfo:
+		vi.fn<
+			(typeof import('~/lib/server/invitation-actions'))['loadInvitationInfo']
+		>(),
+	acceptInvitation:
+		vi.fn<
+			(typeof import('~/lib/server/invitation-actions'))['acceptInvitation']
+		>(),
+	completeLoginRedirect:
+		vi.fn<
+			typeof import('~/lib/server/session-actions').completeLoginRedirect
+		>(),
+	postBroadcast:
+		vi.fn<typeof import('~/lib/tab-sync/broadcast-sync').postBroadcast>(),
+	hasBrowserSessionCookie: vi.fn<() => boolean>(),
+	currentUserQueryRefetch: vi.fn<() => Promise<void>>(),
 	currentUserQuery: {
 		isSuccess: false,
 		isError: false,
 		data: undefined as { email?: string } | undefined,
 	} as CurrentUserQueryState,
-	logout: vi.fn(),
+	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
 }));
 
@@ -365,7 +375,7 @@ describe('accept-invitation route', () => {
 				error: { status: 500, detail: 'Session service unavailable' },
 				data: undefined,
 			};
-			const reloadSpy = vi.fn();
+			const reloadSpy = vi.fn<() => void>();
 			const originalLocation = window.location;
 			// `Object.assign` cannot install `reload` here: Location's own
 			// `reload` is non-writable, so assigning through the prototype
@@ -731,7 +741,10 @@ describe('accept-invitation loader', () => {
 	});
 
 	test('returns the invalid view when the check/details lookup fails', async () => {
-		mocks.loadInvitationInfo.mockResolvedValue({ ok: false });
+		mocks.loadInvitationInfo.mockResolvedValue({
+			ok: false,
+			reason: 'invalid',
+		});
 
 		await expect(
 			loader({ location: { searchStr: '?id=enc-id&token=tok' } }),

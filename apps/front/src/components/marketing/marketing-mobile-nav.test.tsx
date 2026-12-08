@@ -3,10 +3,12 @@ import { IconWorld } from '@tabler/icons-react';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 vi.unmock('react-i18next');
 
 const languageMocks = vi.hoisted(() => ({
-	switchLocale: vi.fn(),
+	switchLocale: vi.fn<(locale: SupportedLanguage) => void>(),
 }));
 
 vi.mock('~/lib/hooks/use-switch-locale', () => ({
@@ -48,7 +50,7 @@ const TEST_TRIGGERS: readonly MarketingNavTrigger[] = [
 	},
 ];
 
-const renderNav = async (onOpenChange = vi.fn()) => {
+const renderNav = async (onOpenChange = vi.fn<(open: boolean) => void>()) => {
 	const rendered = await renderMarketing(
 		<>
 			<button type="button" data-testid="outside-control">

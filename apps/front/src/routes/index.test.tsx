@@ -28,7 +28,7 @@ const marketingFlags = vi.hoisted(() => ({
 }));
 
 const languageMocks = vi.hoisted(() => ({
-	switchLocale: vi.fn(),
+	switchLocale: vi.fn<(locale: string) => Promise<void>>(),
 }));
 
 vi.mock('~/lib/hooks/use-switch-locale', () => ({

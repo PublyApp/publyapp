@@ -221,6 +221,8 @@ import {
 } from 'ts-morph';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { Form } from '~/components/field/form';
+import type { invalidateTenantPosts, savePost } from '~/lib/query/tenant-posts';
+import type { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 
 import {
 	DRAWER_FORM_CALL_SITES,
@@ -248,22 +250,22 @@ vi.mock('~/lib/query/tenant-projects', () => ({
 vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useConnectSocialAccountMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
 	useReconnectSocialAccountMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
 	useSetSocialAccountVisibilityMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
 }));
 
 vi.mock('~/lib/query/tenant-posts', () => ({
-	savePost: vi.fn(),
-	invalidateTenantPosts: vi.fn(),
+	savePost: vi.fn<typeof savePost>(),
+	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
 }));
 
 // The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
@@ -278,7 +280,7 @@ vi.mock('~/lib/query/tenant-permissions', () => ({
 
 vi.mock('~/lib/query/tenant-publications', () => ({
 	publishNowMutation: {},
-	invalidateTenantPublications: vi.fn(),
+	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
@@ -307,8 +309,8 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 		}),
 		useLinkGlobalTenantUserCompaniesMutation: () => ({
 			isPending: false,
-			mutate: vi.fn(),
-			mutateAsync: vi.fn().mockResolvedValue(undefined),
+			mutate: vi.fn<() => void>(),
+			mutateAsync: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 		}),
 	};
 });

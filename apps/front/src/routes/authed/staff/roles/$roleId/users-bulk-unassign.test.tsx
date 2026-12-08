@@ -15,6 +15,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import type { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
@@ -57,7 +58,17 @@ import {
 	addChildrenOf,
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
+import type {
+	toStaffRoleUserRows,
+	useBulkUnassignStaffRoleUsersMutation,
+	useStaffRoleUsersQuery,
+} from '~/lib/query/staff-role-users';
+import type {
+	invalidateStaffRoles,
+	useStaffRoleDetailsQuery,
+} from '~/lib/query/staff-roles';
 
+import type { StaffRoleUserItem } from '@org/client-ts/models/index';
 import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
@@ -65,15 +76,36 @@ const USER_B = '22222222-2222-2222-2222-222222222222';
 const PAGE_ROUTE_PATH = '/staff/roles/role-1/users';
 
 const mocks = vi.hoisted(() => ({
-	useDetailsQuery: vi.fn(),
-	useUsersQuery: vi.fn(),
-	toRows: vi.fn(),
-	useBulkUnassign: vi.fn(),
-	bulkUnassign: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	invalidateStaffRoles: vi.fn().mockResolvedValue(undefined),
+	useDetailsQuery:
+		vi.fn<
+			(
+				variables: Parameters<typeof useStaffRoleDetailsQuery>[0],
+			) => Record<string, unknown>
+		>(),
+	useUsersQuery:
+		vi.fn<
+			(
+				...args: Parameters<typeof useStaffRoleUsersQuery>
+			) => Record<string, unknown>
+		>(),
+	toRows: vi.fn<typeof toStaffRoleUserRows>(),
+	useBulkUnassign:
+		vi.fn<
+			() => Pick<
+				ReturnType<typeof useBulkUnassignStaffRoleUsersMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(),
+	bulkUnassign:
+		vi.fn<
+			ReturnType<typeof useBulkUnassignStaffRoleUsersMutation>['mutateAsync']
+		>(),
+	toastSuccess: vi.fn<typeof toast.success>(),
+	toastWarning: vi.fn<typeof toast.warning>(),
+	toastError: vi.fn<typeof toast.error>(),
+	invalidateStaffRoles: vi
+		.fn<typeof invalidateStaffRoles>()
+		.mockResolvedValue(undefined),
 }));
 
 // #1442: the toast surface is mocked at the seam (sonner), so the REAL
@@ -349,25 +381,14 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 		vi.clearAllMocks();
 
 		mocks.toRows.mockImplementation(
-			(
-				items:
-					| Array<{
-							id: string;
-							email: string;
-							firstName: string | null;
-							lastName: string | null;
-							status: string | null;
-					  }>
-					| null
-					| undefined,
-			) =>
+			(items: StaffRoleUserItem[] | null | undefined) =>
 				(items ?? []).map((item) => ({
-					id: item.id,
-					email: item.email,
-					firstName: item.firstName,
-					lastName: item.lastName,
+					id: item.id ?? '',
+					email: item.email ?? '',
+					firstName: item.firstName ?? null,
+					lastName: item.lastName ?? null,
 					avatarUrl: null,
-					status: item.status,
+					status: item.status ?? null,
 				})),
 		);
 		mocks.useDetailsQuery.mockImplementation(() =>

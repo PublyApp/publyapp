@@ -147,27 +147,30 @@ type InvitationLoaderData =
 			roleName: string;
 			userExists: boolean;
 	  };
+type ServerFn = (arg?: unknown) => Promise<object>;
 
 const mocks = vi.hoisted(() => ({
 	resetPasswordLoaderData: { view: 'request' } as ResetPasswordLoaderData,
 	verifyEmailLoaderData: { view: 'request' } as VerifyEmailLoaderData,
 	invitationLoaderData: { view: 'invalid' } as InvitationLoaderData,
-	navigate: vi.fn(),
-	redirect: vi.fn((opts: Record<string, unknown>) => ({
-		isRedirect: true,
-		...opts,
-	})),
-	checkResetPasswordToken: vi.fn(),
-	requestEmailVerification: vi.fn(),
-	requestPasswordReset: vi.fn(),
-	resetPassword: vi.fn(),
-	checkEmailVerificationToken: vi.fn(),
-	loadInvitationInfo: vi.fn(),
-	acceptInvitation: vi.fn(),
-	completeLoginRedirect: vi.fn(),
-	postBroadcast: vi.fn(),
-	hasBrowserSessionCookie: vi.fn(),
-	logout: vi.fn(),
+	navigate: vi.fn<(opts: unknown) => Promise<void>>(),
+	redirect: vi.fn<(opts: Record<string, unknown>) => Record<string, unknown>>(
+		(opts) => ({
+			isRedirect: true,
+			...opts,
+		}),
+	),
+	checkResetPasswordToken: vi.fn<ServerFn>(),
+	requestEmailVerification: vi.fn<ServerFn>(),
+	requestPasswordReset: vi.fn<ServerFn>(),
+	resetPassword: vi.fn<ServerFn>(),
+	checkEmailVerificationToken: vi.fn<ServerFn>(),
+	loadInvitationInfo: vi.fn<ServerFn>(),
+	acceptInvitation: vi.fn<ServerFn>(),
+	completeLoginRedirect: vi.fn<ServerFn>(),
+	postBroadcast: vi.fn<(channel: string, data: unknown) => void>(),
+	hasBrowserSessionCookie: vi.fn<() => boolean>(),
+	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
 	isHydrated: false,
 	currentUserQuery: {
@@ -246,7 +249,7 @@ vi.mock('~/lib/tab-sync/broadcast-sync', () => ({
 }));
 
 vi.mock('~/lib/auth/auth-route-guard', () => ({
-	redirectAuthenticatedUserAwayFromAuthPage: vi.fn(),
+	redirectAuthenticatedUserAwayFromAuthPage: vi.fn<() => Promise<void>>(),
 	hasBrowserSessionCookie: mocks.hasBrowserSessionCookie,
 }));
 
@@ -260,7 +263,7 @@ vi.mock('~/lib/hooks/use-logout', () => ({
 vi.mock('~/lib/query/auth', () => ({
 	useCurrentUserQuery: () => ({
 		isFetching: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<object>>(),
 		...mocks.currentUserQuery,
 	}),
 }));

@@ -197,7 +197,7 @@ describe('front server shutdown (#2580)', () => {
 	it('drains and exits 0 when SIGTERM arrives', async () => {
 		const { server, origin } = await startServer();
 		const agent = new Agent({ keepAlive: true });
-		const exit = vi.fn();
+		const exit = vi.fn<(code: number) => void>();
 		const dispose = installGracefulShutdown(server, { exit, log: () => {} });
 
 		try {

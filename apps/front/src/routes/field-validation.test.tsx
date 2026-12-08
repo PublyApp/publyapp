@@ -5,11 +5,25 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const toastMocks = vi.hoisted(() => ({
-	default: vi.fn(),
-	error: vi.fn(),
-	info: vi.fn(),
-	success: vi.fn(),
-	warning: vi.fn(),
+	default:
+		vi.fn<
+			(message: string, description?: string, durationMs?: number) => void
+		>(),
+	error:
+		vi.fn<
+			(message: string, description?: string, durationMs?: number) => void
+		>(),
+	info: vi.fn<
+		(message: string, description?: string, durationMs?: number) => void
+	>(),
+	success:
+		vi.fn<
+			(message: string, description?: string, durationMs?: number) => void
+		>(),
+	warning:
+		vi.fn<
+			(message: string, description?: string, durationMs?: number) => void
+		>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

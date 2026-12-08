@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import type { ColumnSpecs } from './list-types';
-import { SortMenu } from './sort-menu';
+import { SortMenu, type ListSort } from './sort-menu';
 
 beforeAll(() => {
 	Object.defineProperty(window, 'innerWidth', {
@@ -24,7 +24,7 @@ const columns: ColumnSpecs = new Map([
 
 describe('SortMenu', () => {
 	test('offers the default order then each criterion both ways', () => {
-		const onSort = vi.fn();
+		const onSort = vi.fn<(next: ListSort[]) => void>();
 		render(
 			<SortMenu
 				sort={undefined}
@@ -49,7 +49,7 @@ describe('SortMenu', () => {
 		render(
 			<SortMenu
 				sort={{ id: 'name', desc: true }}
-				onSort={vi.fn()}
+				onSort={vi.fn<(next: ListSort[]) => void>()}
 				columns={columns}
 				ids={['name']}
 				defaultLabel="Ordre par défaut"

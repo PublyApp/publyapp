@@ -3,6 +3,7 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import type { ColumnDef } from './column-type';
@@ -96,8 +97,8 @@ const createSelection = (
 	),
 	selectedCount: Object.values(rowSelection).filter(Boolean).length,
 	isSelectionMode: Object.values(rowSelection).some(Boolean),
-	onSelectionChange: vi.fn(),
-	clearSelection: vi.fn(),
+	onSelectionChange: vi.fn<UseRowSelectionResult['onSelectionChange']>(),
+	clearSelection: vi.fn<UseRowSelectionResult['clearSelection']>(),
 });
 
 const renderDataTableWithSelection = (selectionMap: RowSelectionMap) => {
@@ -115,7 +116,7 @@ const renderDataTableWithSelection = (selectionMap: RowSelectionMap) => {
 				isError: false,
 				error: null,
 				data: undefined,
-				refetch: vi.fn(),
+				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
 			hasActiveSearch={false}
 			pagination={{

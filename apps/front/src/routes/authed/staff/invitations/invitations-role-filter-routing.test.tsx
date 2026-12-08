@@ -27,14 +27,39 @@ import {
 	addChildrenOf,
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
+import type {
+	invalidateStaffInvitations,
+	StaffInvitationsQueryVariables,
+	useBulkRevokeStaffInvitationsMutation,
+	useResendStaffInvitationMutation,
+	useRevokeStaffInvitationMutation,
+} from '~/lib/query/staff-invitations';
+import type { StaffRolesQueryVariables } from '~/lib/query/staff-roles';
 
 const ROLE_WRITER = '11111111-1111-4111-8111-111111111111';
 const ROLE_READER = '22222222-2222-4222-8222-222222222222';
 const LIST_ROUTE_PATH = '/staff/invitations';
 
+type ResendMutateAsync = ReturnType<
+	typeof useResendStaffInvitationMutation
+>['mutateAsync'];
+type RevokeMutateAsync = ReturnType<
+	typeof useRevokeStaffInvitationMutation
+>['mutateAsync'];
+type BulkRevokeMutateAsync = ReturnType<
+	typeof useBulkRevokeStaffInvitationsMutation
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	useStaffInvitationsQuery: vi.fn(),
-	useStaffRolesQuery: vi.fn(),
+	useStaffInvitationsQuery:
+		vi.fn<
+			(
+				variables: StaffInvitationsQueryVariables,
+				options?: { enabled?: boolean },
+			) => Record<string, unknown>
+		>(),
+	useStaffRolesQuery:
+		vi.fn<(variables: StaffRolesQueryVariables) => Record<string, unknown>>(),
 }));
 
 vi.mock('~/lib/query/staff-roles', async (importOriginal) => ({
@@ -52,18 +77,18 @@ vi.mock('~/lib/query/staff-invitations', () => ({
 		queryKey: () => ['staff-invitations'],
 		fetcher: () => Promise.resolve({}),
 	},
-	invalidateStaffInvitations: vi.fn(),
+	invalidateStaffInvitations: vi.fn<typeof invalidateStaffInvitations>(),
 	useStaffInvitationsQuery: mocks.useStaffInvitationsQuery,
 	useResendStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<ResendMutateAsync>(),
 		isPending: false,
 	}),
 	useRevokeStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<RevokeMutateAsync>(),
 		isPending: false,
 	}),
 	useBulkRevokeStaffInvitationsMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<BulkRevokeMutateAsync>(),
 		isPending: false,
 	}),
 }));

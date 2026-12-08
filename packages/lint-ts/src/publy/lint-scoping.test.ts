@@ -223,7 +223,8 @@ const createScopingFixtures = () => {
 	};
 };
 
-const uniqueSorted = (values) => Array.from(new Set(values)).sort();
+const uniqueSorted = (values) =>
+	Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
 
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {

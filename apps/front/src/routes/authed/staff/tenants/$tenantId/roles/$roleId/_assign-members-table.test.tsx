@@ -177,7 +177,7 @@ const renderTable = (
 			assignedIds={new Set<string>()}
 			resolvedIds={new Set<string>(['account-1'])}
 			pendingIds={new Set<string>()}
-			onToggle={vi.fn()}
+			onToggle={vi.fn<(row: StaffTenantUserRow, checked: boolean) => void>()}
 			rows={[ROW]}
 			usersQuery={buildUsersQuery()}
 			controller={buildController()}
@@ -214,7 +214,8 @@ describe('AssignMembersTable', () => {
 	});
 
 	test('clicking a toggle fires onToggle with the row and the next checked value', () => {
-		const onToggle = vi.fn();
+		const onToggle =
+			vi.fn<(row: StaffTenantUserRow, checked: boolean) => void>();
 		renderTable({ onToggle });
 
 		fireEvent.click(screen.getByTestId('assign-member-toggle-account-1'));
