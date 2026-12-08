@@ -44,10 +44,29 @@ describe('ThemeHydrationListener', () => {
 
 describe('buildThemeInitScript', () => {
 	const runScript = () => {
-		// eslint-disable-next-line no-new-func -- exercising the exact string shipped inline in <head>
-		new Function(
-			buildThemeInitScript(COLOR_SCHEME_STORAGE_KEY, SIDEBAR_OPEN_STORAGE_KEY),
-		)();
+		// Run the exact string shipped inline in <head>, as the browser would.
+		const script = document.createElement('script');
+		script.textContent = buildThemeInitScript(
+			COLOR_SCHEME_STORAGE_KEY,
+			SIDEBAR_OPEN_STORAGE_KEY,
+		);
+		// jsdom reports an error thrown by an inline script to window 'error'
+		// instead of the caller: collect it and rethrow so a throwing script fails.
+		const errors: unknown[] = [];
+		const onError = (event: ErrorEvent) => {
+			event.preventDefault();
+			errors.push(event.error);
+		};
+		window.addEventListener('error', onError);
+		try {
+			document.head.appendChild(script);
+		} finally {
+			window.removeEventListener('error', onError);
+			script.remove();
+		}
+		if (errors.length > 0) {
+			throw errors[0];
+		}
 	};
 
 	beforeEach(() => {

@@ -287,7 +287,7 @@ test('tenant onError triggers onLogout for 401 and skips toast', async () => {
 		},
 	);
 
-	await options.onError?.(problemError(401, 'unauthorized'));
+	options.onError?.(problemError(401, 'unauthorized'));
 	expect(onLogout).toHaveBeenCalledTimes(1);
 	expect(onToast).not.toHaveBeenCalled();
 });
@@ -309,7 +309,7 @@ test('non-401 errors trigger onToast for tenant scope', async () => {
 		},
 	);
 
-	await options.onError?.(problemError(400, 'bad request'));
+	options.onError?.(problemError(400, 'bad request'));
 	expect(onError).toHaveBeenCalledTimes(1);
 	expect(onToast).toHaveBeenCalledTimes(1);
 	expect(onToast.mock.calls[0]?.[1]).toMatchObject({ scope: 'tenant' });
@@ -356,7 +356,7 @@ test('anonymous auth errors do not trigger onLogout for 401', async () => {
 		},
 	);
 
-	await options.onError?.(problemError(401, 'unauthorized'));
+	options.onError?.(problemError(401, 'unauthorized'));
 	expect(onLogout).not.toHaveBeenCalled();
 	expect(onToast).toHaveBeenCalledTimes(1);
 });
@@ -387,7 +387,7 @@ test('auth query errors follow anonymous-style 401 handling (no onLogout)', asyn
 		},
 	);
 
-	await options.onError?.(problemError(401, 'unauthorized'));
+	options.onError?.(problemError(401, 'unauthorized'));
 	expect(onLogout).not.toHaveBeenCalled();
 	expect(onToast).toHaveBeenCalledTimes(1);
 });

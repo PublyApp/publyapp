@@ -885,7 +885,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 	test('skips both image mutations when no image was selected', async () => {
 		renderDrawer(vi.fn());
 
-		await setFieldValue('tenant-posts-create-body', 'text only');
+		setFieldValue('tenant-posts-create-body', 'text only');
 		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
 
 		await waitFor(() => expect(mocks.savePost).toHaveBeenCalledTimes(1));

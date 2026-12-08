@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 		| {
 				staleTime?: number;
 				refetchOnWindowFocus?: boolean;
-				queryFn?: () => void;
+				queryFn?: () => Promise<object>;
 				meta?: { skipAuthedErrorBackstop?: boolean };
 		  }
 		| undefined,

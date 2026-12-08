@@ -110,9 +110,7 @@
 		"house/no-console-in-source": "off",
 		"house/no-iife": "off",
 		"house/no-never-any-casts": "off",
-		"house/prefer-early-return": "off",
-		"typescript/await-thenable": "off",
-		"typescript/no-implied-eval": "off"
+		"house/prefer-early-return": "off"
 	},
 	"overrides": [
 		{
