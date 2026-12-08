@@ -11,7 +11,26 @@ import {
 } from '@testing-library/react';
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantRoleDetails,
+	toStaffTenantRoleDetails,
+	toStaffTenantRoleMemberRows,
+	toStaffTenantRolePermissionKeys,
+	useAssignStaffTenantRolePermissionMutation,
+	useDeleteStaffTenantRoleMutation,
+	useStaffTenantPermissionCatalogQuery,
+	useStaffTenantRoleDetailsQuery,
+	useStaffTenantRoleMembersQuery,
+	useStaffTenantRolePermissionKeysQuery,
+	useUnassignStaffTenantRolePermissionMutation,
+} from '~/lib/query/staff-tenant-roles';
+import type {
+	StaffTenantDetails,
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 // `edit` is the only search param this suite's blocker args ever carry;
 // keeping it named preserves known-value evidence under no-known-value-widening.
@@ -58,35 +77,67 @@ const sectionSwitchBlockerArgs: BlockerArgs = {
 	action: 'PUSH',
 };
 
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type PermissionCatalogOption = {
+	key: string;
+	description: string | null;
+	label: string;
+};
+type PermissionCatalogBuilder = (
+	additionalData: Record<
+		string,
+		Record<string, { key?: string; description?: string | null }>
+	>,
+) => PermissionCatalogOption[];
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
+	navigate: vi.fn<NavigateFn>(),
 	search: {},
 	pathname: '',
 	/** Rendered in place of the router's `<Outlet />`; the suite swaps in a
 	 * probe that consumes the REAL details context the layout publishes. */
 	renderOutlet: undefined as (() => JSX.Element) | undefined,
 	queryClient: {
-		invalidateQueries: vi.fn().mockResolvedValue(undefined),
+		invalidateQueries: vi
+			.fn<(filters: unknown) => Promise<void>>()
+			.mockResolvedValue(undefined),
 	},
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	buildStaffTenantPermissionCatalogOptions: vi.fn(),
-	useStaffTenantRoleDetailsQuery: vi.fn(),
-	toStaffTenantRoleDetails: vi.fn(),
-	useStaffTenantRolePermissionKeysQuery: vi.fn(),
-	toStaffTenantRolePermissionKeys: vi.fn(),
-	useStaffTenantRoleMembersQuery: vi.fn(),
-	toStaffTenantRoleMemberRows: vi.fn(),
-	useStaffTenantPermissionCatalogQuery: vi.fn(),
-	useDeleteStaffTenantRoleMutation: vi.fn(),
-	useAssignStaffTenantRolePermissionMutation: vi.fn(),
-	useUnassignStaffTenantRolePermissionMutation: vi.fn(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	buildStaffTenantPermissionCatalogOptions: vi.fn<PermissionCatalogBuilder>(),
+	useStaffTenantRoleDetailsQuery:
+		vi.fn<typeof useStaffTenantRoleDetailsQuery>(),
+	toStaffTenantRoleDetails: vi.fn<typeof toStaffTenantRoleDetails>(),
+	useStaffTenantRolePermissionKeysQuery:
+		vi.fn<typeof useStaffTenantRolePermissionKeysQuery>(),
+	toStaffTenantRolePermissionKeys:
+		vi.fn<typeof toStaffTenantRolePermissionKeys>(),
+	useStaffTenantRoleMembersQuery:
+		vi.fn<typeof useStaffTenantRoleMembersQuery>(),
+	toStaffTenantRoleMemberRows: vi.fn<typeof toStaffTenantRoleMemberRows>(),
+	useStaffTenantPermissionCatalogQuery:
+		vi.fn<typeof useStaffTenantPermissionCatalogQuery>(),
+	useDeleteStaffTenantRoleMutation:
+		vi.fn<typeof useDeleteStaffTenantRoleMutation>(),
+	useAssignStaffTenantRolePermissionMutation:
+		vi.fn<typeof useAssignStaffTenantRolePermissionMutation>(),
+	useUnassignStaffTenantRolePermissionMutation:
+		vi.fn<typeof useUnassignStaffTenantRolePermissionMutation>(),
 	// #851: the awaited route loader resolves entities through these two
 	// fetchers (the real query-options exports, re-implemented by the mock
 	// factory below as thin wrappers around these spies).
-	staffTenantDetailsFetcher: vi.fn(),
-	staffTenantRoleDetailsFetcher: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	staffTenantDetailsFetcher:
+		vi.fn<
+			(variables: { tenantId: string }) => Promise<Record<string, unknown>>
+		>(),
+	staffTenantRoleDetailsFetcher:
+		vi.fn<
+			(variables: {
+				tenantId: string;
+				roleId: string;
+			}) => Promise<Record<string, unknown>>
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -102,7 +153,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -536,7 +587,51 @@ const DetailsContextProbe = () => {
 
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-const nonDefaultRole = {
+const buildTenantDetails = (
+	overrides: Partial<StaffTenantDetails>,
+): StaffTenantDetails => ({
+	id: '11111111-1111-1111-1111-111111111111',
+	name: 'Acme Corporation',
+	code: null,
+	status: null,
+	usersCount: 0,
+	maxUsers: 0,
+	ownersCount: 0,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 0,
+	logoUrl: null,
+	legalName: null,
+	description: null,
+	websiteUrl: null,
+	billingEmail: null,
+	supportEmail: null,
+	defaultLocale: null,
+	timezone: null,
+	notes: null,
+	lastActivityAt: null,
+	createdAt: null,
+	updatedAt: null,
+	...overrides,
+});
+
+const buildRoleDetails = (
+	overrides: Partial<StaffTenantRoleDetails>,
+): StaffTenantRoleDetails => ({
+	id: '22222222-2222-2222-2222-222222222222',
+	name: 'Approvers',
+	description: null,
+	icon: null,
+	tone: null,
+	isDefault: false,
+	isFullAccess: false,
+	userAccountCount: 0,
+	createdAt: null,
+	updatedAt: null,
+	...overrides,
+});
+
+const nonDefaultRole = buildRoleDetails({
 	id: '22222222-2222-2222-2222-222222222222',
 	name: 'Approvers',
 	description: 'Can review approvals',
@@ -544,7 +639,7 @@ const nonDefaultRole = {
 	userAccountCount: 7,
 	createdAt: new Date('2026-05-10T09:00:00Z'),
 	updatedAt: new Date('2026-07-14T10:00:00Z'),
-};
+});
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
@@ -591,30 +686,40 @@ describe('staff tenant role details route', () => {
 		mocks.permissionKeysCacheRevision = 1;
 		mocks.language = 'en';
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
-		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
-			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue({
-				key: 'tenant-role-deleted-success',
-				message: 'Tenant role deleted successfully',
+		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue(
+			stubHookResult<typeof useDeleteStaffTenantRoleMutation>({
+				isPending: false,
+				mutateAsync: vi
+					.fn<
+						ReturnType<typeof useDeleteStaffTenantRoleMutation>['mutateAsync']
+					>()
+					.mockResolvedValue({
+						key: 'tenant-role-deleted-success',
+						message: 'Tenant role deleted successfully',
+					}),
 			}),
-		});
-		mocks.toStaffTenantDetails.mockReturnValue({
-			id: '11111111-1111-1111-1111-111111111111',
-			name: 'Acme Corporation',
-			code: 'ACME',
-			status: 'Active',
-			usersCount: 12,
-			maxUsers: 50,
-			logoUrl: null,
-			createdAt: new Date('2026-07-01T09:00:00Z'),
-			updatedAt: new Date('2026-07-02T10:00:00Z'),
-		});
+		);
+		mocks.toStaffTenantDetails.mockReturnValue(
+			buildTenantDetails({
+				id: '11111111-1111-1111-1111-111111111111',
+				name: 'Acme Corporation',
+				code: 'ACME',
+				status: 'Active',
+				usersCount: 12,
+				maxUsers: 50,
+				logoUrl: null,
+				createdAt: new Date('2026-07-01T09:00:00Z'),
+				updatedAt: new Date('2026-07-02T10:00:00Z'),
+			}),
+		);
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					tenantId: '11111111-1111-1111-1111-111111111111',
-				},
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: {
+						tenantId: '11111111-1111-1111-1111-111111111111',
+					},
+				}),
+			),
 		);
 		// #851: loader-side fetchers resolve to raw wire payloads; the page
 		// body still maps them through the mocked toStaffTenant* functions.
@@ -626,63 +731,73 @@ describe('staff tenant role details route', () => {
 				id: '22222222-2222-2222-2222-222222222222',
 			},
 		});
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			id: '22222222-2222-2222-2222-222222222222',
-			name: 'Approvers',
-			description: 'Can review approvals',
-			isDefault: true,
-			userAccountCount: 7,
-			createdAt: new Date('2026-05-10T09:00:00Z'),
-			updatedAt: new Date('2026-07-14T10:00:00Z'),
-		});
-		mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					role: {
-						id: '22222222-2222-2222-2222-222222222222',
-					},
-				},
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				id: '22222222-2222-2222-2222-222222222222',
+				name: 'Approvers',
+				description: 'Can review approvals',
+				isDefault: true,
+				userAccountCount: 7,
+				createdAt: new Date('2026-05-10T09:00:00Z'),
+				updatedAt: new Date('2026-07-14T10:00:00Z'),
 			}),
+		);
+		mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRoleDetailsQuery>(
+				buildQueryResult({
+					data: {
+						role: {
+							id: '22222222-2222-2222-2222-222222222222',
+						},
+					},
+				}),
+			),
 		);
 		mocks.toStaffTenantRolePermissionKeys.mockReturnValue([
 			'tenant.approvals.review',
 			'tenant.users.read',
 		]);
 		mocks.useStaffTenantRolePermissionKeysQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					permissionKeys: ['tenant.approvals.review', 'tenant.users.read'],
-				},
-			}),
+			stubHookResult<typeof useStaffTenantRolePermissionKeysQuery>(
+				buildQueryResult({
+					data: {
+						permissionKeys: ['tenant.approvals.review', 'tenant.users.read'],
+					},
+				}),
+			),
 		);
 		mocks.toStaffTenantRoleMemberRows.mockReturnValue([]);
 		mocks.useStaffTenantRoleMembersQuery.mockReturnValue(
-			buildQueryResult({ data: { data: [] } }),
+			stubHookResult<typeof useStaffTenantRoleMembersQuery>(
+				buildQueryResult({ data: { data: [] } }),
+			),
 		);
 		mocks.useStaffTenantPermissionCatalogQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					additionalData: {
-						tenant: {
-							'tenant.approvals.review': {
-								key: 'tenant.approvals.review',
-								name: 'Review approvals',
-								description: 'Review tenant approver workflows',
-							},
-							'tenant.users.read': {
-								key: 'tenant.users.read',
-								name: 'Read users',
-								description: 'Read tenant users',
-							},
-							'tenant.users.write': {
-								key: 'tenant.users.write',
-								name: 'Write users',
-								description: 'Write tenant users',
+			stubHookResult<typeof useStaffTenantPermissionCatalogQuery>(
+				buildQueryResult({
+					data: {
+						additionalData: {
+							tenant: {
+								'tenant.approvals.review': {
+									key: 'tenant.approvals.review',
+									name: 'Review approvals',
+									description: 'Review tenant approver workflows',
+								},
+								'tenant.users.read': {
+									key: 'tenant.users.read',
+									name: 'Read users',
+									description: 'Read tenant users',
+								},
+								'tenant.users.write': {
+									key: 'tenant.users.write',
+									name: 'Write users',
+									description: 'Write tenant users',
+								},
 							},
 						},
 					},
-				},
-			}),
+				}),
+			),
 		);
 		mocks.buildStaffTenantPermissionCatalogOptions.mockImplementation(
 			(
@@ -728,14 +843,30 @@ describe('staff tenant role details route', () => {
 				);
 			},
 		);
-		mocks.useAssignStaffTenantRolePermissionMutation.mockReturnValue({
-			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue(undefined),
-		});
-		mocks.useUnassignStaffTenantRolePermissionMutation.mockReturnValue({
-			isPending: false,
-			mutateAsync: vi.fn().mockResolvedValue(undefined),
-		});
+		mocks.useAssignStaffTenantRolePermissionMutation.mockReturnValue(
+			stubHookResult<typeof useAssignStaffTenantRolePermissionMutation>({
+				isPending: false,
+				mutateAsync: vi
+					.fn<
+						ReturnType<
+							typeof useAssignStaffTenantRolePermissionMutation
+						>['mutateAsync']
+					>()
+					.mockResolvedValue(undefined),
+			}),
+		);
+		mocks.useUnassignStaffTenantRolePermissionMutation.mockReturnValue(
+			stubHookResult<typeof useUnassignStaffTenantRolePermissionMutation>({
+				isPending: false,
+				mutateAsync: vi
+					.fn<
+						ReturnType<
+							typeof useUnassignStaffTenantRolePermissionMutation
+						>['mutateAsync']
+					>()
+					.mockResolvedValue(undefined),
+			}),
+		);
 	});
 
 	afterEach(() => {
@@ -743,11 +874,13 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('renders the persisted role icon and tone in the identity header', () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			...nonDefaultRole,
-			icon: 'briefcase',
-			tone: '6',
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				...nonDefaultRole,
+				icon: 'briefcase',
+				tone: '6',
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -876,15 +1009,17 @@ describe('staff tenant role details route', () => {
 		).toContain('Updated');
 		withTimestamp.unmount();
 
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			id: '22222222-2222-2222-2222-222222222222',
-			name: 'Approvers',
-			description: 'Can review approvals',
-			isDefault: true,
-			userAccountCount: 7,
-			createdAt: null,
-			updatedAt: null,
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				id: '22222222-2222-2222-2222-222222222222',
+				name: 'Approvers',
+				description: 'Can review approvals',
+				isDefault: true,
+				userAccountCount: 7,
+				createdAt: null,
+				updatedAt: null,
+			}),
+		);
 		renderRouteComponent(Route);
 		expect(
 			screen.getByTestId('staff-tenant-role-identity').textContent,
@@ -892,17 +1027,19 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('renders an em-dash workspace-code placeholder when the tenant has no code', () => {
-		mocks.toStaffTenantDetails.mockReturnValue({
-			id: '11111111-1111-1111-1111-111111111111',
-			name: 'Acme Corporation',
-			code: null,
-			status: 'Active',
-			usersCount: 12,
-			maxUsers: 50,
-			logoUrl: null,
-			createdAt: new Date('2026-07-01T09:00:00Z'),
-			updatedAt: new Date('2026-07-02T10:00:00Z'),
-		});
+		mocks.toStaffTenantDetails.mockReturnValue(
+			buildTenantDetails({
+				id: '11111111-1111-1111-1111-111111111111',
+				name: 'Acme Corporation',
+				code: null,
+				status: 'Active',
+				usersCount: 12,
+				maxUsers: 50,
+				logoUrl: null,
+				createdAt: new Date('2026-07-01T09:00:00Z'),
+				updatedAt: new Date('2026-07-02T10:00:00Z'),
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -970,10 +1107,12 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('shows « Accès complet » and hides Edit for the full-access system role', () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			...nonDefaultRole,
-			isFullAccess: true,
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				...nonDefaultRole,
+				isFullAccess: true,
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -986,7 +1125,9 @@ describe('staff tenant role details route', () => {
 	// The delete flow stays on the LAYOUT: the Overview body only asks for it
 	// (`onDeleteRequest`), which is what the mounted section child calls.
 	test('opens the delete confirmation from the section body request', async () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({ ...nonDefaultRole });
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({ ...nonDefaultRole }),
+		);
 
 		renderRouteComponent(Route);
 
@@ -1028,10 +1169,12 @@ describe('staff tenant role details route', () => {
 	// must not open the drawer — and the page canonicalizes the flag away
 	// (replace-navigating on the section path, so the section is preserved).
 	test('a ?edit=1 deep link on the full-access system role opens nothing and drops the param', () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			...nonDefaultRole,
-			isFullAccess: true,
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				...nonDefaultRole,
+				isFullAccess: true,
+			}),
+		);
 		mocks.search = { edit: 1 };
 
 		renderRouteComponent(Route);
@@ -1046,21 +1189,27 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('confirms deletion, invalidates tenant role queries, and navigates back to the list', async () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			id: '22222222-2222-2222-2222-222222222222',
-			name: 'Approvers',
-			description: 'Can review approvals',
-			isDefault: false,
-			userAccountCount: 7,
-		});
-		const mutateAsync = vi.fn().mockResolvedValue({
-			key: 'tenant-role-deleted-success',
-			message: 'Tenant role deleted successfully',
-		});
-		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
-			isPending: false,
-			mutateAsync,
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				id: '22222222-2222-2222-2222-222222222222',
+				name: 'Approvers',
+				description: 'Can review approvals',
+				isDefault: false,
+				userAccountCount: 7,
+			}),
+		);
+		const mutateAsync = vi
+			.fn<ReturnType<typeof useDeleteStaffTenantRoleMutation>['mutateAsync']>()
+			.mockResolvedValue({
+				key: 'tenant-role-deleted-success',
+				message: 'Tenant role deleted successfully',
+			});
+		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue(
+			stubHookResult<typeof useDeleteStaffTenantRoleMutation>({
+				isPending: false,
+				mutateAsync,
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -1093,24 +1242,30 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('leaves role delete failures to central feedback without logging out', async () => {
-		mocks.toStaffTenantRoleDetails.mockReturnValue({
-			id: '22222222-2222-2222-2222-222222222222',
-			name: 'Approvers',
-			description: 'Can review approvals',
-			isDefault: false,
-			userAccountCount: 7,
-		});
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 400,
-			responseStatusCode: 400,
-			title: 'Bad Request',
-			detail: 'Default tenant role cannot be deleted',
-			translationKey: 'tenant-role-default-delete-not-allowed',
-		});
-		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue({
-			isPending: false,
-			mutateAsync,
-		});
+		mocks.toStaffTenantRoleDetails.mockReturnValue(
+			buildRoleDetails({
+				id: '22222222-2222-2222-2222-222222222222',
+				name: 'Approvers',
+				description: 'Can review approvals',
+				isDefault: false,
+				userAccountCount: 7,
+			}),
+		);
+		const mutateAsync = vi
+			.fn<ReturnType<typeof useDeleteStaffTenantRoleMutation>['mutateAsync']>()
+			.mockRejectedValue({
+				status: 400,
+				responseStatusCode: 400,
+				title: 'Bad Request',
+				detail: 'Default tenant role cannot be deleted',
+				translationKey: 'tenant-role-default-delete-not-allowed',
+			});
+		mocks.useDeleteStaffTenantRoleMutation.mockReturnValue(
+			stubHookResult<typeof useDeleteStaffTenantRoleMutation>({
+				isPending: false,
+				mutateAsync,
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -1134,16 +1289,18 @@ describe('staff tenant role details route', () => {
 
 	test('renders the not-found view without logging out for a malformed id', () => {
 		mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Invalid roleId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantRoleDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Invalid roleId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -1156,15 +1313,17 @@ describe('staff tenant role details route', () => {
 
 	test('renders forbidden without logging out for 403 failures', () => {
 		mocks.useStaffTenantRolePermissionKeysQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Forbidden',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantRolePermissionKeysQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Forbidden',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -1175,15 +1334,17 @@ describe('staff tenant role details route', () => {
 
 	test('renders not found without logging out for 404 failures', () => {
 		mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 404,
-					responseStatusCode: 404,
-					title: 'Not Found',
-					detail: 'Role missing',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantRoleDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 404,
+						responseStatusCode: 404,
+						title: 'Not Found',
+						detail: 'Role missing',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -1196,15 +1357,17 @@ describe('staff tenant role details route', () => {
 
 	test('renders a local error view without logging out for ordinary problem failures', () => {
 		mocks.useStaffTenantRolePermissionKeysQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 500,
-					responseStatusCode: 500,
-					title: 'Server Error',
-					detail: 'Unexpected failure',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantRolePermissionKeysQuery>(
+				buildQueryResult({
+					error: {
+						status: 500,
+						responseStatusCode: 500,
+						title: 'Server Error',
+						detail: 'Unexpected failure',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -1215,15 +1378,17 @@ describe('staff tenant role details route', () => {
 
 	test('redirects to logout when a detail failure should invalidate the session', () => {
 		mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 401,
-					responseStatusCode: 401,
-					title: 'Unauthorized',
-					detail: 'Session expired',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantRoleDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 401,
+						responseStatusCode: 401,
+						title: 'Unauthorized',
+						detail: 'Session expired',
+					},
+					isError: true,
+				}),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
@@ -1243,7 +1408,9 @@ describe('staff tenant role details route', () => {
 			detail: 'Session expired',
 		};
 		mocks.useStaffTenantRoleMembersQuery.mockReturnValue(
-			buildQueryResult({ error: membersError, isError: true }),
+			stubHookResult<typeof useStaffTenantRoleMembersQuery>(
+				buildQueryResult({ error: membersError, isError: true }),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockImplementation(() => true);
 
@@ -1339,8 +1506,8 @@ describe('staff tenant role details route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation away from a dirty edit drawer', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.search = { edit: 1 };
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;

@@ -24,7 +24,11 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	type QueryObserverResult,
+	QueryClient,
+	QueryClientProvider,
+} from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { i18n as I18nInstance } from 'i18next';
 import { createElement } from 'react';
@@ -131,7 +135,8 @@ const renderCardGrid = (i18n: I18nInstance): void => {
 						isError: false,
 						error: null,
 						data: undefined,
-						refetch: vi.fn(),
+						refetch:
+							vi.fn<() => Promise<QueryObserverResult<unknown, Error>>>(),
 					},
 					hasActiveSearch: false,
 					nextCursor: null,

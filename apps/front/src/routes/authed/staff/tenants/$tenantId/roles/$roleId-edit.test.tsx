@@ -4,7 +4,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	redirect: vi.fn((options: unknown) => options),
+	redirect: vi.fn<
+		(options: Record<string, unknown>) => Record<string, unknown>
+	>((options) => options),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

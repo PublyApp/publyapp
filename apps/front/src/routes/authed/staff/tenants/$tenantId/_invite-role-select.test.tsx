@@ -11,10 +11,12 @@ import {
 import { createElement } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useStaffTenantRolesQuery } from '~/lib/query/staff-tenant-roles';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	useStaffTenantRolesQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	useStaffTenantRolesQuery: vi.fn<typeof useStaffTenantRolesQuery>(),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -64,43 +66,49 @@ vi.mock('~/lib/should-logout-for-failure', () => ({
 
 import { InviteRoleSelect } from './_invite-role-select';
 
-const pageOf = (rows: unknown[], nextCursor?: string) => ({
-	data: { data: rows, nextCursor },
-	isPending: false,
-	isError: false,
-});
+type RolesQueryResult = ReturnType<typeof useStaffTenantRolesQuery>;
+
+const pageOf = (rows: unknown[], nextCursor?: string): RolesQueryResult =>
+	stubHookResult<typeof useStaffTenantRolesQuery>({
+		data: { data: rows, nextCursor },
+		isPending: false,
+		isError: false,
+	});
 
 const errorPage = (error: {
 	status: number;
 	title: string;
 	detail: string;
-}) => ({
-	data: undefined,
-	error: { ...error, responseStatusCode: error.status },
-	isPending: false,
-	isError: true,
-});
+}): RolesQueryResult =>
+	stubHookResult<typeof useStaffTenantRolesQuery>({
+		data: undefined,
+		error: { ...error, responseStatusCode: error.status },
+		isPending: false,
+		isError: true,
+	});
 
-const emptyEnvelopePage = () => ({
-	data: { data: [], nextCursor: undefined },
-	isPending: false,
-	isError: false,
-});
+const emptyEnvelopePage = (): RolesQueryResult =>
+	stubHookResult<typeof useStaffTenantRolesQuery>({
+		data: { data: [], nextCursor: undefined },
+		isPending: false,
+		isError: false,
+	});
 
 // A failed *refetch* keeps the last good data (TanStack v5 flips
 // `status: 'error'` without clearing `data`); the widget must keep showing
 // the rows and the « no roles » message instead of blanking what was loaded.
-const staleErrorPage = (rows: unknown[]) => ({
-	data: { data: rows, nextCursor: undefined },
-	error: {
-		status: 503,
-		title: 'Service Unavailable',
-		detail: 'Service Unavailable',
-		responseStatusCode: 503,
-	},
-	isPending: false,
-	isError: true,
-});
+const staleErrorPage = (rows: unknown[]): RolesQueryResult =>
+	stubHookResult<typeof useStaffTenantRolesQuery>({
+		data: { data: rows, nextCursor: undefined },
+		error: {
+			status: 503,
+			title: 'Service Unavailable',
+			detail: 'Service Unavailable',
+			responseStatusCode: 503,
+		},
+		isPending: false,
+		isError: true,
+	});
 
 const TestForm = () => {
 	const methods = useForm({ defaultValues: { roleIds: [] as string[] } });
@@ -275,11 +283,13 @@ describe('InviteRoleSelect', () => {
 	});
 
 	test('shows the loading label on the trigger while the roles query is pending', () => {
-		mocks.useStaffTenantRolesQuery.mockReturnValue({
-			data: undefined,
-			isPending: true,
-			isError: false,
-		});
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRolesQuery>({
+				data: undefined,
+				isPending: true,
+				isError: false,
+			}),
+		);
 
 		render(<TestForm />);
 

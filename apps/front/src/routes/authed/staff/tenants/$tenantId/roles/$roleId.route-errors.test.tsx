@@ -94,11 +94,11 @@ const mocks = vi.hoisted(() => {
 		return makeProxy([]);
 	};
 
-	const respond = vi.fn(
-		(_call: FakeClientCall): FakeResponse | Promise<FakeResponse> => ({}),
-	);
+	const respond = vi.fn<
+		(call: FakeClientCall) => FakeResponse | Promise<FakeResponse>
+	>(() => ({}));
 	const fakeClient = buildFakeApiClient((call) => respond(call));
-	const logout = vi.fn();
+	const logout = vi.fn<() => void>();
 
 	return { respond, fakeClient, logout };
 });

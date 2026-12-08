@@ -11,27 +11,47 @@ import {
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
+	StaffTenantInvitationRow,
+	toStaffTenantInvitationRows,
+	useRevokeStaffTenantInvitationMutation,
+	useStaffTenantInvitationsQuery,
+} from '~/lib/query/staff-tenant-invitations';
+import type {
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
+import type {
 	TestLocaleLabelMap,
 	TestLabelMap,
 } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
 	search: {},
-	navigate: vi.fn(),
-	downloadFile: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	downloadFile:
+		vi.fn<
+			(file: { data: BlobPart; fileName: string; mimeType: string }) => void
+		>(),
 	tenantId: '11111111-1111-1111-1111-111111111111',
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantInvitationRows: vi.fn(),
-	useStaffTenantInvitationsQuery: vi.fn(),
-	useRevokeStaffTenantInvitationMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantInvitationRows: vi.fn<typeof toStaffTenantInvitationRows>(),
+	useStaffTenantInvitationsQuery:
+		vi.fn<typeof useStaffTenantInvitationsQuery>(),
+	useRevokeStaffTenantInvitationMutation:
+		vi.fn<typeof useRevokeStaffTenantInvitationMutation>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<(queryClient: unknown) => Promise<void>>()
+		.mockResolvedValue(undefined),
 	inviteHostIsOpen: false,
 	inviteHostOnOpenChange: (_isOpen: boolean) => {},
 	inviteHostOnInvited: () => {},
-	displayMutationFeedback: vi.fn().mockResolvedValue(undefined),
+	displayMutationFeedback: vi
+		.fn<(intent: { kind: string }) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 
 let currentLanguage = 'en';
@@ -50,14 +70,14 @@ const translationsByLanguage: TestLocaleLabelMap = {
 };
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -253,6 +273,22 @@ import {
 } from './_invitation-columns';
 import { Route } from './invitations';
 
+const buildInvitationRow = (
+	overrides: Partial<StaffTenantInvitationRow> &
+		Pick<StaffTenantInvitationRow, 'id' | 'email'>,
+): StaffTenantInvitationRow => ({
+	status: 'Pending',
+	scope: 'Tenant',
+	roleName: null,
+	roles: [],
+	roleNames: [],
+	invitedByName: 'Taylor Smith',
+	acceptedAt: null,
+	createdAt: null,
+	expiresAt: null,
+	...overrides,
+});
+
 describe('staff tenant invitations route', () => {
 	beforeEach(() => {
 		currentLanguage = 'en';
@@ -262,12 +298,20 @@ describe('staff tenant invitations route', () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.inviteHostIsOpen = false;
-		mocks.inviteHostOnOpenChange = vi.fn();
-		mocks.inviteHostOnInvited = vi.fn();
-		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
-			isPending: false,
-		});
+		mocks.inviteHostOnOpenChange = vi.fn<(isOpen: boolean) => void>();
+		mocks.inviteHostOnInvited = vi.fn<() => void>();
+		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue(
+			stubHookResult<typeof useRevokeStaffTenantInvitationMutation>({
+				mutateAsync: vi
+					.fn<
+						ReturnType<
+							typeof useRevokeStaffTenantInvitationMutation
+						>['mutateAsync']
+					>()
+					.mockResolvedValue({}),
+				isPending: false,
+			}),
+		);
 		mocks.toStaffTenantDetails.mockReturnValue({
 			id: '11111111-1111-1111-1111-111111111111',
 			name: 'Acme Corporation',
@@ -275,20 +319,34 @@ describe('staff tenant invitations route', () => {
 			status: 'Active',
 			usersCount: 12,
 			maxUsers: 50,
+			ownersCount: 0,
 			pendingInvitationsCount: 3,
+			expiringSoonInvitationsCount: 0,
+			rolesCount: 0,
 			logoUrl: null,
+			legalName: null,
+			description: null,
+			websiteUrl: null,
+			billingEmail: null,
+			supportEmail: null,
+			defaultLocale: null,
+			timezone: null,
+			notes: null,
+			lastActivityAt: null,
 			createdAt: new Date('2026-07-01T09:00:00Z'),
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					tenantId: '11111111-1111-1111-1111-111111111111',
-				},
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: {
+						tenantId: '11111111-1111-1111-1111-111111111111',
+					},
+				}),
+			),
 		);
 		mocks.toStaffTenantInvitationRows.mockReturnValue([
-			{
+			buildInvitationRow({
 				id: 'invite-1',
 				email: 'alex@example.com',
 				status: 'Pending',
@@ -298,21 +356,23 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: null,
 				createdAt: new Date('2026-07-01T09:00:00Z'),
 				expiresAt: new Date('2026-07-07T09:00:00Z'),
-			},
+			}),
 		]);
 		mocks.useStaffTenantInvitationsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					data: [
-						{
-							id: 'invite-1',
-							email: 'alex@example.com',
-							status: 'Pending',
-						},
-					],
-					nextCursor: null,
-				},
-			}),
+			stubHookResult<typeof useStaffTenantInvitationsQuery>(
+				buildQueryResult({
+					data: {
+						data: [
+							{
+								id: 'invite-1',
+								email: 'alex@example.com',
+								status: 'Pending',
+							},
+						],
+						nextCursor: null,
+					},
+				}),
+			),
 		);
 	});
 
@@ -384,7 +444,7 @@ describe('staff tenant invitations route', () => {
 
 	test('renders plural invitation roles as chips with a +N overflow affordance', () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([
-			{
+			buildInvitationRow({
 				id: 'invite-many-roles',
 				email: 'roles@example.com',
 				status: 'Pending',
@@ -399,7 +459,7 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: null,
 				createdAt: new Date('2026-07-01T09:00:00Z'),
 				expiresAt: new Date('2026-07-07T09:00:00Z'),
-			},
+			}),
 		]);
 
 		renderRouteComponent(Route);
@@ -413,12 +473,14 @@ describe('staff tenant invitations route', () => {
 	test('renders the invite CTA in the empty state when there are no invitations', () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([]);
 		mocks.useStaffTenantInvitationsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					data: [],
-					nextCursor: null,
-				},
-			}),
+			stubHookResult<typeof useStaffTenantInvitationsQuery>(
+				buildQueryResult({
+					data: {
+						data: [],
+						nextCursor: null,
+					},
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -481,7 +543,7 @@ describe('staff tenant invitations route', () => {
 
 	test('shows a revoke action only for pending invitations', async () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([
-			{
+			buildInvitationRow({
 				id: 'invite-pending',
 				email: 'pending@example.com',
 				status: 'Pending',
@@ -491,8 +553,8 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: null,
 				createdAt: new Date('2026-07-01T09:00:00Z'),
 				expiresAt: new Date('2026-07-07T09:00:00Z'),
-			},
-			{
+			}),
+			buildInvitationRow({
 				id: 'invite-accepted',
 				email: 'accepted@example.com',
 				status: 'Accepted',
@@ -502,7 +564,7 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: new Date('2026-07-02T09:00:00Z'),
 				createdAt: new Date('2026-07-01T09:00:00Z'),
 				expiresAt: new Date('2026-07-07T09:00:00Z'),
-			},
+			}),
 		]);
 
 		renderRouteComponent(Route);
@@ -514,14 +576,18 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('revokes a pending invitation with one central success toast and no status banner', async () => {
-		const revoke = vi.fn().mockImplementation(async () => {
-			await mocks.displayMutationFeedback({ kind: 'success' });
-			return {};
-		});
-		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
-			mutateAsync: revoke,
-			isPending: false,
-		});
+		const revoke = vi
+			.fn<() => Promise<object>>()
+			.mockImplementation(async () => {
+				await mocks.displayMutationFeedback({ kind: 'success' });
+				return {};
+			});
+		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue(
+			stubHookResult<typeof useRevokeStaffTenantInvitationMutation>({
+				mutateAsync: revoke,
+				isPending: false,
+			}),
+		);
 
 		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
@@ -554,14 +620,18 @@ describe('staff tenant invitations route', () => {
 			title: 'Forbidden',
 			detail: 'Forbidden',
 		};
-		const revoke = vi.fn().mockImplementation(async () => {
-			await mocks.displayMutationFeedback({ kind: 'error' });
-			throw failure;
-		});
-		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
-			mutateAsync: revoke,
-			isPending: false,
-		});
+		const revoke = vi
+			.fn<() => Promise<object>>()
+			.mockImplementation(async () => {
+				await mocks.displayMutationFeedback({ kind: 'error' });
+				throw failure;
+			});
+		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue(
+			stubHookResult<typeof useRevokeStaffTenantInvitationMutation>({
+				mutateAsync: revoke,
+				isPending: false,
+			}),
+		);
 
 		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
@@ -581,17 +651,23 @@ describe('staff tenant invitations route', () => {
 	});
 
 	test('redirects to logout for a revoke 401 failure', async () => {
-		const revoke = vi.fn().mockRejectedValue({
-			status: 401,
-			responseStatusCode: 401,
-			title: 'Unauthorized',
-			detail: 'Unauthorized',
-		});
+		const revoke = vi
+			.fn<
+				ReturnType<typeof useRevokeStaffTenantInvitationMutation>['mutateAsync']
+			>()
+			.mockRejectedValue({
+				status: 401,
+				responseStatusCode: 401,
+				title: 'Unauthorized',
+				detail: 'Unauthorized',
+			});
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue({
-			mutateAsync: revoke,
-			isPending: false,
-		});
+		mocks.useRevokeStaffTenantInvitationMutation.mockReturnValue(
+			stubHookResult<typeof useRevokeStaffTenantInvitationMutation>({
+				mutateAsync: revoke,
+				isPending: false,
+			}),
+		);
 
 		renderRouteComponent(Route);
 		fireEvent.click(screen.getByRole('button', { name: /^Actions for/ }));
@@ -702,12 +778,14 @@ describe('staff tenant invitations route', () => {
 		mocks.search = { q: 'alex', status: 'pending,accepted' };
 		mocks.toStaffTenantInvitationRows.mockReturnValue([]);
 		mocks.useStaffTenantInvitationsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					data: [],
-					nextCursor: null,
-				},
-			}),
+			stubHookResult<typeof useStaffTenantInvitationsQuery>(
+				buildQueryResult({
+					data: {
+						data: [],
+						nextCursor: null,
+					},
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -727,16 +805,18 @@ describe('staff tenant invitations route', () => {
 
 	test('renders the not-found view without logging out for a malformed id', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Invalid tenantId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Invalid tenantId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -747,15 +827,17 @@ describe('staff tenant invitations route', () => {
 
 	test('renders forbidden without logging out for 403 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Forbidden',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Forbidden',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -766,15 +848,17 @@ describe('staff tenant invitations route', () => {
 
 	test('renders a local not found view without logging out for 404 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 404,
-					responseStatusCode: 404,
-					title: 'Not Found',
-					detail: 'Missing tenant',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 404,
+						responseStatusCode: 404,
+						title: 'Not Found',
+						detail: 'Missing tenant',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -786,15 +870,17 @@ describe('staff tenant invitations route', () => {
 	test('renders the table error state without logging out for ordinary problem failures', () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([]);
 		mocks.useStaffTenantInvitationsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 500,
-					responseStatusCode: 500,
-					title: 'Server Error',
-					detail: 'Unexpected failure',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantInvitationsQuery>(
+				buildQueryResult({
+					error: {
+						status: 500,
+						responseStatusCode: 500,
+						title: 'Server Error',
+						detail: 'Unexpected failure',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -807,15 +893,17 @@ describe('staff tenant invitations route', () => {
 
 	test('redirects to logout only when the invitations query returns a 401 auth failure', () => {
 		mocks.useStaffTenantInvitationsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 401,
-					responseStatusCode: 401,
-					title: 'Unauthorized',
-					detail: 'Session expired',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantInvitationsQuery>(
+				buildQueryResult({
+					error: {
+						status: 401,
+						responseStatusCode: 401,
+						title: 'Unauthorized',
+						detail: 'Session expired',
+					},
+					isError: true,
+				}),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
@@ -899,11 +987,14 @@ describe('staff tenant invitations route', () => {
 	// beforeEach above (query/tenant/revoke mocks) applies to these too;
 	// the local beforeEach only swaps in two visible rows.
 	describe('row selection (#838)', () => {
-		const mediumDateTime = (value: Date): string =>
-			value.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+		const mediumDateTime = (value: Date | null): string =>
+			value?.toLocaleString('en', {
+				dateStyle: 'medium',
+				timeStyle: 'short',
+			}) ?? '';
 
 		const twoInvitationRows = () => [
-			{
+			buildInvitationRow({
 				id: 'invite-1',
 				email: 'alex@example.com',
 				status: 'Pending',
@@ -913,8 +1004,8 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: null,
 				createdAt: new Date('2026-07-01T09:00:00Z'),
 				expiresAt: new Date('2026-07-07T09:00:00Z'),
-			},
-			{
+			}),
+			buildInvitationRow({
 				id: 'invite-2',
 				email: 'sam@example.com',
 				status: 'Pending',
@@ -924,7 +1015,7 @@ describe('staff tenant invitations route', () => {
 				acceptedAt: null,
 				createdAt: new Date('2026-07-01T10:00:00Z'),
 				expiresAt: new Date('2026-07-08T09:00:00Z'),
-			},
+			}),
 		];
 
 		beforeEach(() => {

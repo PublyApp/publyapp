@@ -12,14 +12,25 @@ import {
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type { useUpdateStaffTenantRoleMutation } from '~/lib/query/staff-tenant-roles';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type UpdateRoleMutation = ReturnType<typeof useUpdateStaffTenantRoleMutation>;
+
 const mocks = vi.hoisted(() => ({
-	updateRoleMutation: vi.fn(),
-	useUpdateStaffTenantRoleMutation: vi.fn(),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	displayLocalMutationFailure: vi.fn(),
+	updateRoleMutation: vi.fn<UpdateRoleMutation['mutateAsync']>(),
+	useUpdateStaffTenantRoleMutation:
+		vi.fn<() => Pick<UpdateRoleMutation, 'mutateAsync' | 'isPending'>>(),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -203,6 +214,8 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 
 import { RoleEditDetailsDrawer } from './_role-edit-details-drawer';
 
+type DrawerProps = Parameters<typeof RoleEditDetailsDrawer>[0];
+
 const renderDrawer = (
 	overrides: Partial<Parameters<typeof RoleEditDetailsDrawer>[0]> = {},
 ) => {
@@ -216,12 +229,12 @@ const renderDrawer = (
 			icon: null,
 			tone: null,
 		},
-		onOpenChange: vi.fn(),
-		onSaved: vi.fn(),
-		onSessionExpired: vi.fn(),
+		onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+		onSaved: vi.fn<DrawerProps['onSaved']>(),
+		onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		// #1406 — mirrors the staff renderDrawer: the bridge prop is always
 		// provided so the nav-guard contract is exercised in every test.
-		onDirtyChange: vi.fn(),
+		onDirtyChange: vi.fn<NonNullable<DrawerProps['onDirtyChange']>>(),
 		...overrides,
 	};
 
@@ -247,7 +260,7 @@ describe('RoleEditDetailsDrawer', () => {
 	// (disabled button + submit-handler guard). Submitting the form directly,
 	// bypassing the button, proves the handler layer.
 	test('pristine submit sends no PATCH and Save stays disabled', async () => {
-		const onSaved = vi.fn();
+		const onSaved = vi.fn<DrawerProps['onSaved']>();
 		render(
 			<RoleEditDetailsDrawer
 				tenantId="tenant-1"
@@ -259,9 +272,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
 				onSaved={onSaved}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 
@@ -282,7 +295,7 @@ describe('RoleEditDetailsDrawer', () => {
 	});
 
 	test('dirty submit sends exactly one PATCH and re-enables Save', async () => {
-		const onSaved = vi.fn();
+		const onSaved = vi.fn<DrawerProps['onSaved']>();
 		render(
 			<RoleEditDetailsDrawer
 				tenantId="tenant-1"
@@ -294,9 +307,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
 				onSaved={onSaved}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 
@@ -322,7 +335,7 @@ describe('RoleEditDetailsDrawer', () => {
 	});
 
 	test('submits only name, description, concrete icon, and concrete tone', async () => {
-		const onSaved = vi.fn();
+		const onSaved = vi.fn<DrawerProps['onSaved']>();
 		render(
 			<RoleEditDetailsDrawer
 				tenantId="tenant-1"
@@ -334,9 +347,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
 				onSaved={onSaved}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 
@@ -386,9 +399,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
-				onSaved={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
+				onSaved={vi.fn<DrawerProps['onSaved']>()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 
@@ -429,9 +442,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: 'shield-check',
 					tone: '4',
 				}}
-				onOpenChange={vi.fn()}
-				onSaved={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
+				onSaved={vi.fn<DrawerProps['onSaved']>()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 
@@ -456,7 +469,7 @@ describe('RoleEditDetailsDrawer', () => {
 	// so the host learns each state change synchronously instead of one
 	// effect tick later.
 	test('reports dirtiness synchronously to the host', () => {
-		const onDirtyChange = vi.fn();
+		const onDirtyChange = vi.fn<NonNullable<DrawerProps['onDirtyChange']>>();
 		render(
 			<RoleEditDetailsDrawer
 				tenantId="tenant-1"
@@ -468,9 +481,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
-				onSaved={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
+				onSaved={vi.fn<DrawerProps['onSaved']>()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 				onDirtyChange={onDirtyChange}
 			/>,
 		);
@@ -496,9 +509,9 @@ describe('RoleEditDetailsDrawer', () => {
 					icon: null,
 					tone: null,
 				}}
-				onOpenChange={vi.fn()}
-				onSaved={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
+				onSaved={vi.fn<DrawerProps['onSaved']>()}
+				onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			/>,
 		);
 

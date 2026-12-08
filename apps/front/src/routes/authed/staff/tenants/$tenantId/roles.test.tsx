@@ -29,26 +29,65 @@ const leavingListTransition = () => ({
 	next: { pathname: '/staff/tenants', search: {} },
 });
 
+import type { QueryClient } from '@tanstack/react-query';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	toStaffTenantRoleBulkActionSummary,
+	toStaffTenantRoleRows,
+	useBulkDeleteStaffTenantRolesMutation,
+	useDeleteStaffTenantRoleMutation,
+	useStaffTenantRolesQuery,
+} from '~/lib/query/staff-tenant-roles';
+import type {
+	invalidateAllStaffTenantScopes,
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type DeleteRoleMutation = ReturnType<typeof useDeleteStaffTenantRoleMutation>;
+type BulkDeleteRolesMutation = ReturnType<
+	typeof useBulkDeleteStaffTenantRolesMutation
+>;
+type QueryResult = ReturnType<typeof buildQueryResult>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 	search: {},
-	navigate: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantRoleRows: vi.fn(),
-	useStaffTenantRolesQuery: vi.fn(),
-	deleteRoleMutation: vi.fn(),
-	useDeleteStaffTenantRoleMutation: vi.fn(),
-	bulkDeleteRoleMutation: vi.fn(),
-	useBulkDeleteStaffTenantRolesMutation: vi.fn(),
-	toStaffTenantRoleBulkActionSummary: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	toastWarning: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	historyBack: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantDetailsQuery:
+		vi.fn<
+			(...args: Parameters<typeof useStaffTenantDetailsQuery>) => QueryResult
+		>(),
+	toStaffTenantRoleRows: vi.fn<typeof toStaffTenantRoleRows>(),
+	useStaffTenantRolesQuery:
+		vi.fn<
+			(...args: Parameters<typeof useStaffTenantRolesQuery>) => QueryResult
+		>(),
+	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
+	useDeleteStaffTenantRoleMutation:
+		vi.fn<() => Pick<DeleteRoleMutation, 'mutateAsync' | 'isPending'>>(),
+	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	useBulkDeleteStaffTenantRolesMutation:
+		vi.fn<() => Pick<BulkDeleteRolesMutation, 'mutateAsync' | 'isPending'>>(),
+	toStaffTenantRoleBulkActionSummary:
+		vi.fn<typeof toStaffTenantRoleBulkActionSummary>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	toastError: vi.fn<typeof toastLocalMutationResult.error>(),
+	toastWarning: vi.fn<typeof toastLocalMutationResult.warning>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	historyBack: vi.fn<() => void>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -65,7 +104,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
@@ -111,7 +150,7 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 	useRouter: () => ({
 		history: { back: mocks.historyBack },
-		invalidate: vi.fn(),
+		invalidate: vi.fn<() => void>(),
 	}),
 }));
 
@@ -333,13 +372,11 @@ describe('staff tenant roles route', () => {
 			mutateAsync: mocks.bulkDeleteRoleMutation,
 			isPending: false,
 		});
-		mocks.toStaffTenantRoleBulkActionSummary.mockImplementation(
-			(result: { succeededCount?: number; failedCount?: number }) => ({
-				succeededCount: result?.succeededCount ?? 0,
-				failedCount: result?.failedCount ?? 0,
-				failedItems: [],
-			}),
-		);
+		mocks.toStaffTenantRoleBulkActionSummary.mockImplementation((result) => ({
+			succeededCount: result?.succeededCount ?? 0,
+			failedCount: result?.failedCount ?? 0,
+			failedItems: [],
+		}));
 		mocks.toStaffTenantDetails.mockReturnValue({
 			id: '11111111-1111-1111-1111-111111111111',
 			name: 'Acme Corporation',
@@ -347,8 +384,20 @@ describe('staff tenant roles route', () => {
 			status: 'Active',
 			usersCount: 12,
 			maxUsers: 50,
+			ownersCount: 1,
+			pendingInvitationsCount: 0,
+			expiringSoonInvitationsCount: 0,
 			rolesCount: 2,
 			logoUrl: null,
+			legalName: null,
+			description: null,
+			websiteUrl: null,
+			billingEmail: null,
+			supportEmail: null,
+			defaultLocale: null,
+			timezone: null,
+			notes: null,
+			lastActivityAt: null,
 			createdAt: new Date('2026-07-01T09:00:00Z'),
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
@@ -365,6 +414,7 @@ describe('staff tenant roles route', () => {
 				name: 'Approvers',
 				description: 'Can review approvals',
 				isDefault: true,
+				isFullAccess: false,
 				userAccountCount: 7,
 				permissionsCount: 12,
 			},
@@ -373,6 +423,7 @@ describe('staff tenant roles route', () => {
 				name: 'Support',
 				description: 'Respond to member tickets',
 				isDefault: false,
+				isFullAccess: false,
 				userAccountCount: 5,
 				permissionsCount: 4,
 			},
@@ -456,6 +507,7 @@ describe('staff tenant roles route', () => {
 				icon: 'briefcase',
 				tone: '6',
 				isDefault: false,
+				isFullAccess: false,
 				userAccountCount: 7,
 				permissionsCount: 12,
 			},
@@ -1119,6 +1171,7 @@ describe('staff tenant roles route', () => {
 			name: `Role ${index}`,
 			description: null,
 			isDefault: false,
+			isFullAccess: false,
 			userAccountCount: 1,
 			permissionsCount: 1,
 		}));
@@ -1326,8 +1379,8 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation away from a dirty create drawer', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.search = { new: 1 };
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;

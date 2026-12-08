@@ -29,12 +29,15 @@ import {
 } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
-	useStaffTenantUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
+	useStaffTenantUsersQuery: vi.fn<typeof useStaffTenantUsersQuery>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -154,9 +157,14 @@ const RESOLUTION_QUERY_KEY_PREFIX = [
 ];
 
 const buildFakeClient = () => {
-	const byUserAccountIdPost = vi.fn().mockResolvedValue(undefined);
-	const byUserAccountIdDelete = vi.fn().mockResolvedValue(undefined);
-	const assignmentResolutionPost = vi.fn();
+	const byUserAccountIdPost = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const byUserAccountIdDelete = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const assignmentResolutionPost =
+		vi.fn<(body: unknown) => Promise<Record<string, unknown>>>();
 
 	const byUserAccountId = (userAccountId: string) => ({
 		post: () => byUserAccountIdPost(userAccountId),
@@ -214,13 +222,15 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	fake = buildFakeClient();
 	mocks.getOrCreateStaffClient.mockReturnValue(fake.client);
-	mocks.useStaffTenantUsersQuery.mockReturnValue({
-		data: { data: FIXTURE_USERS, nextCursor: null },
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn(),
-	});
+	mocks.useStaffTenantUsersQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantUsersQuery>({
+			data: { data: FIXTURE_USERS, nextCursor: null },
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	queryClient = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false },
