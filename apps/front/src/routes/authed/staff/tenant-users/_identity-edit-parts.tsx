@@ -4,6 +4,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Field, Form, FormActionBar } from '~/components/field';
 import { Button } from '~/components/ui/button';
+import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -17,30 +18,22 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 type IdentityFormValues = { firstName: string; lastName: string };
 type Methods = UseFormReturn<IdentityFormValues>;
-type Failure = ReturnType<typeof toApiFailure>;
 
 const IDENTITY_FIELDS = ['firstName', 'lastName'] as const;
 
 /** Maps server validation errors onto the fields; falls back to a root error. */
-const applyValidationFailure = (
-	failure: Extract<Failure, { kind: 'validation' }>,
+const applyIdentityFailure = (
+	failure: ApiFailure,
 	setError: Methods['setError'],
 	fallback: string,
 ) => {
-	let mappedToField = false;
-	for (const field of IDENTITY_FIELDS) {
-		const message = failure.fieldErrors[field]?.[0];
-		if (message) {
-			setError(field, { message });
-			mappedToField = true;
-		}
-	}
-	if (!mappedToField) {
+	if (!applyValidationFailure(failure, IDENTITY_FIELDS, setError)) {
 		setError('root', { message: getFailureMessage(failure, { fallback }) });
 	}
 };
@@ -92,7 +85,7 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 
 		const failure = toApiFailure(error);
 		if (failure.kind === 'validation') {
-			applyValidationFailure(failure, methods.setError, t('an-error-occurred'));
+			applyIdentityFailure(failure, methods.setError, t('an-error-occurred'));
 			return;
 		}
 
