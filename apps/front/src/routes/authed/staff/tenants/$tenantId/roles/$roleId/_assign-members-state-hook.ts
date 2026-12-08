@@ -25,6 +25,40 @@ import {
 
 const EMPTY_SEARCH: TableSearchParams = {};
 
+/** A copy of `ids` with `id` added or removed. */
+const withMember = (
+	ids: Set<string>,
+	id: string,
+	isMember: boolean,
+): Set<string> => {
+	const next = new Set(ids);
+	if (isMember) {
+		next.add(id);
+	} else {
+		next.delete(id);
+	}
+	return next;
+};
+
+const withMembers = (ids: Set<string>, added: string[]): Set<string> =>
+	new Set([...ids, ...added]);
+
+/** Folds a resolve response into the assigned set. A write in flight for an
+ * id is never overridden by a read: the local truth being produced wins. */
+const applyResolvedAssignments = (
+	assigned: Set<string>,
+	assignmentMap: Record<string, boolean>,
+	pendingIds: Set<string>,
+): Set<string> => {
+	let next = assigned;
+	for (const [userAccountId, isAssigned] of Object.entries(assignmentMap)) {
+		if (!pendingIds.has(userAccountId)) {
+			next = withMember(next, userAccountId, isAssigned);
+		}
+	}
+	return next;
+};
+
 export type AssignMembersState = {
 	controller: ReturnType<typeof useTableController>;
 	usersQuery: ReturnType<typeof useStaffTenantUsersQuery>;
@@ -93,7 +127,7 @@ export const useAssignMembersState = ({
 	// reprocessing — leaving A's rows stuck disabled even though an
 	// authoritative cached answer exists (step4b-r3-rereview finding 1(A)).
 	const appliedResolveDataRef = useRef<unknown>(undefined);
-	const previousRowAccountIdsKeyRef = useRef<string>('');
+	const previousScopeKeyRef = useRef<string>('');
 	// Mirrors `pendingIds` for the scope-prune effect below, which must read
 	// the LATEST pending set without retriggering on every pending change
 	// (step4b-r3-rereview finding 1(B)).
@@ -144,16 +178,6 @@ export const useAssignMembersState = ({
 		setPendingIds(new Set());
 	}
 
-	// The dedup/scope refs reset on a target change alongside the state — kept
-	// in an effect (not during render) because mutating refs during render is
-	// unsafe (react-doctor no-ref-current-in-render). The prune effect below
-	// also resets these when the row-account-id set changes, but a target
-	// change is the authoritative trigger and is keyed directly on the props.
-	useEffect(() => {
-		appliedResolveDataRef.current = undefined;
-		previousRowAccountIdsKeyRef.current = '';
-	}, [tenantId, roleId]);
-
 	// preload-exempt: resolves the roles of user ids selected on the page
 	const resolutionQuery = useStaffTenantRoleMemberAssignmentResolutionQuery(
 		{
@@ -203,10 +227,13 @@ export const useAssignMembersState = ({
 	// the merge effect to re-derive `resolvedIds`/`assignedIds` from whatever
 	// `resolutionQuery.data` is available for the CURRENT scope, cached or not.
 	useEffect(() => {
-		if (previousRowAccountIdsKeyRef.current === rowAccountIdsKey) {
+		// A target change (tenant/role) is as much a scope change as a new
+		// candidate page: both reset the dedup ref and prune local state.
+		const scopeKey = `${tenantId}:${roleId}:${rowAccountIdsKey}`;
+		if (previousScopeKeyRef.current === scopeKey) {
 			return;
 		}
-		previousRowAccountIdsKeyRef.current = rowAccountIdsKey;
+		previousScopeKeyRef.current = scopeKey;
 		appliedResolveDataRef.current = undefined;
 
 		const currentIds = new Set(rowAccountIdsKey.split(',').filter(Boolean));
@@ -214,7 +241,7 @@ export const useAssignMembersState = ({
 			currentIds.has(id) || pendingIdsRef.current.has(id);
 		setAssignedIds((current) => new Set([...current].filter(keep)));
 		setResolvedIds((current) => new Set([...current].filter(keep)));
-	}, [rowAccountIdsKey]);
+	}, [tenantId, roleId, rowAccountIdsKey]);
 
 	useEffect(() => {
 		const data = resolutionQuery.data;
@@ -230,55 +257,20 @@ export const useAssignMembersState = ({
 
 		const assignmentMap = toStaffTenantRoleMemberAssignmentMap(data);
 
-		setAssignedIds((current) => {
-			const next = new Set(current);
-			for (const [userAccountId, isAssigned] of Object.entries(assignmentMap)) {
-				if (pendingIds.has(userAccountId)) {
-					// A write is in flight for this id right now — never let a read
-					// override the truth we're actively producing locally.
-					continue;
-				}
-
-				if (isAssigned) {
-					next.add(userAccountId);
-				} else {
-					next.delete(userAccountId);
-				}
-			}
-			return next;
-		});
-
-		setResolvedIds((current) => {
-			const next = new Set(current);
-			for (const userAccountId of Object.keys(assignmentMap)) {
-				next.add(userAccountId);
-			}
-			return next;
-		});
+		setAssignedIds((current) =>
+			applyResolvedAssignments(current, assignmentMap, pendingIds),
+		);
+		setResolvedIds((current) =>
+			withMembers(current, Object.keys(assignmentMap)),
+		);
 	}, [resolutionQuery.data, pendingIds]);
 
 	const setPending = (userAccountId: string, isPending: boolean): void => {
-		setPendingIds((current) => {
-			const next = new Set(current);
-			if (isPending) {
-				next.add(userAccountId);
-			} else {
-				next.delete(userAccountId);
-			}
-			return next;
-		});
+		setPendingIds((current) => withMember(current, userAccountId, isPending));
 	};
 
 	const setAssigned = (userAccountId: string, isAssigned: boolean): void => {
-		setAssignedIds((current) => {
-			const next = new Set(current);
-			if (isAssigned) {
-				next.add(userAccountId);
-			} else {
-				next.delete(userAccountId);
-			}
-			return next;
-		});
+		setAssignedIds((current) => withMember(current, userAccountId, isAssigned));
 	};
 
 	const handleToggle = async (
@@ -290,19 +282,11 @@ export const useAssignMembersState = ({
 		setAssigned(userAccountId, checked);
 
 		try {
-			if (checked) {
-				await assignMember.mutateAsync({
-					tenantId,
-					roleId,
-					userAccountId,
-				});
-			} else {
-				await unassignMember.mutateAsync({
-					tenantId,
-					roleId,
-					userAccountId,
-				});
-			}
+			await (checked ? assignMember : unassignMember).mutateAsync({
+				tenantId,
+				roleId,
+				userAccountId,
+			});
 		} catch (error) {
 			// Revert the optimistic flip — the mutation's global feedback owner
 			// (router.tsx's MutationCache) already surfaces the failure toast,

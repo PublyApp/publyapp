@@ -89,37 +89,31 @@ export const TenantUserRowActions = ({
 		reactivateMutation.isPending ||
 		removeMutation.isPending;
 
+	// Strategy as a table: one mutation per confirmed action.
+	const mutationByAction = {
+		suspend: suspendMutation,
+		reactivate: reactivateMutation,
+		remove: removeMutation,
+	};
+
 	const invalidateTenantUserQueries = () =>
 		invalidateAllStaffTenantScopes(queryClient);
 
 	const performAction = async (action: 'suspend' | 'reactivate' | 'remove') => {
 		try {
-			if (action === 'suspend') {
-				await suspendMutation.mutateAsync({
-					tenantId,
-					userId: user.id,
-				});
-			} else if (action === 'reactivate') {
-				await reactivateMutation.mutateAsync({
-					tenantId,
-					userId: user.id,
-				});
-			} else {
-				await removeMutation.mutateAsync({
-					tenantId,
-					userId: user.id,
-				});
-			}
+			await mutationByAction[action].mutateAsync({
+				tenantId,
+				userId: user.id,
+			});
 		} catch (error) {
+			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
-				return;
 			}
 			return;
-		} finally {
-			setPendingAction(null);
 		}
 
+		setPendingAction(null);
 		await invalidateTenantUserQueries();
 	};
 

@@ -49,6 +49,48 @@ type UseStaffTenantRolesListArgs = {
 	isCreateFormDirty: boolean;
 };
 
+type DrawerGuard = { isOpen: boolean; isDirty: boolean; hasBypass: boolean };
+
+type GuardedLocation = { pathname: string; search: unknown };
+
+const isDraftAtRisk = (guard: DrawerGuard): boolean =>
+	guard.isOpen && guard.isDirty && !guard.hasBypass;
+
+/** Whether a transition must raise the discard prompt: a dirty draft in
+ * either drawer that the app did not itself close or submit. */
+const isDrawerNavigationBlocked = ({
+	create,
+	edit,
+	editRoleId,
+	current,
+	next,
+}: {
+	create: DrawerGuard;
+	edit: DrawerGuard;
+	editRoleId: string | undefined;
+	current: GuardedLocation;
+	next: GuardedLocation;
+}): boolean => {
+	if (isDraftAtRisk(create)) {
+		return true;
+	}
+
+	if (!isDraftAtRisk(edit)) {
+		return false;
+	}
+
+	// Mirrors the detail page's guard: a transition that keeps this exact
+	// list route AND the same `?edit=<id>` (a filter change, a sort, a
+	// page size) leaves the drawer open with its draft intact, so a
+	// discard prompt there would be misleading. Only block transitions
+	// that actually leave the open drawer.
+	const staysOnOpenDrawer =
+		next.pathname === current.pathname &&
+		(next.search as StaffTenantRolesSearchParams).edit === editRoleId;
+
+	return !staysOnOpenDrawer;
+};
+
 /**
  * Every piece of list state the tenant-roles page renders: URL-state
  * writers, the two drawers' open/dirty bookkeeping and their shared nav
@@ -223,11 +265,9 @@ export const useStaffTenantRolesList = ({
 	// during render makes React Compiler skip the whole component.
 	const [lastEditedRole, setLastEditedRole] =
 		useState<StaffTenantRoleRow | null>(null);
-	useEffect(() => {
-		if (editingRole) {
-			setLastEditedRole(editingRole);
-		}
-	}, [editingRole]);
+	if (editingRole && editingRole !== lastEditedRole) {
+		setLastEditedRole(editingRole);
+	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
 	// The open transition (no `?edit=<id>` -> one) re-arms the close guard and
@@ -252,34 +292,22 @@ export const useStaffTenantRolesList = ({
 	// dirty draft silently (tenants-r1-F2). One blocker owns both, so a
 	// transition can never raise two competing confirm dialogs.
 	const drawerBlocker = useBlocker({
-		shouldBlockFn: ({ current, next }) => {
-			if (
-				isCreateDrawerOpen &&
-				isCreateFormDirty &&
-				!createDrawerNavBypassRef.current
-			) {
-				return true;
-			}
-
-			if (
-				!isEditDrawerOpen ||
-				!isEditFormDirty ||
-				editDrawerNavBypassRef.current
-			) {
-				return false;
-			}
-
-			// Mirrors the detail page's guard: a transition that keeps this exact
-			// list route AND the same `?edit=<id>` (a filter change, a sort, a
-			// page size) leaves the drawer open with its draft intact, so a
-			// discard prompt there would be misleading. Only block transitions
-			// that actually leave the open drawer.
-			const staysOnOpenDrawer =
-				next.pathname === current.pathname &&
-				(next.search as StaffTenantRolesSearchParams).edit === editRoleId;
-
-			return !staysOnOpenDrawer;
-		},
+		shouldBlockFn: ({ current, next }) =>
+			isDrawerNavigationBlocked({
+				create: {
+					isOpen: isCreateDrawerOpen,
+					isDirty: isCreateFormDirty,
+					hasBypass: createDrawerNavBypassRef.current,
+				},
+				edit: {
+					isOpen: isEditDrawerOpen,
+					isDirty: isEditFormDirty,
+					hasBypass: editDrawerNavBypassRef.current,
+				},
+				editRoleId,
+				current,
+				next,
+			}),
 		withResolver: true,
 	});
 	const view = parseStaffTenantRolesViewMode(search.view);

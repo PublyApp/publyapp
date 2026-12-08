@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
@@ -46,6 +47,9 @@ export const ExpiryCell = ({
 	locale: string;
 	t: Translate;
 }) => {
+	// Read once on mount: the clock is not a render input, so a re-render
+	// never changes what the cell prints.
+	const [now] = useState(() => Date.now());
 	if (!expiresAt) {
 		return <>{UNKNOWN_VALUE}</>;
 	}
@@ -55,7 +59,7 @@ export const ExpiryCell = ({
 		return <>{UNKNOWN_VALUE}</>;
 	}
 
-	const hours = (expiry.getTime() - Date.now()) / 3_600_000;
+	const hours = (expiry.getTime() - now) / 3_600_000;
 	if (hours <= 0) {
 		return <>{t('dashboard-expired')}</>;
 	}

@@ -9,7 +9,7 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { createElement } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { useStaffTenantRolesQuery } from '~/lib/query/staff-tenant-roles';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
@@ -112,12 +112,11 @@ const staleErrorPage = (rows: unknown[]): RolesQueryResult =>
 
 const TestForm = () => {
 	const methods = useForm({ defaultValues: { roleIds: [] as string[] } });
+	const roleIds = useWatch({ control: methods.control, name: 'roleIds' });
 	return (
 		<FormProvider {...methods}>
 			<InviteRoleSelect tenantId="tenant-1" name="roleIds" label="Roles" />
-			<output data-testid="selected-role-ids">
-				{methods.watch('roleIds').join(',')}
-			</output>
+			<output data-testid="selected-role-ids">{roleIds.join(',')}</output>
 		</FormProvider>
 	);
 };

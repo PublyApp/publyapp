@@ -47,6 +47,12 @@ const FORMATS: ReadonlyArray<{
 	},
 ];
 
+/** The download name, stamped with the day the export is requested. Built
+ * outside the component: reading the clock is an event-time act, not a render
+ * input. */
+const buildExportFileName = (extension: string): string =>
+	`audit-logs-${formatExportDateStamp(new Date())}.${extension}`;
+
 /**
  * The reports' one « Exporter » button (§5.4): a single outline button opening
  * the standard dropdown (one group titled « Format d'export », one item per
@@ -83,7 +89,7 @@ export const DashboardExportMenu = ({
 		}
 
 		const descriptor = auditLogExportDownloadDescriptor(format);
-		const fileName = `audit-logs-${formatExportDateStamp(new Date())}.${descriptor.extension}`;
+		const fileName = buildExportFileName(descriptor.extension);
 		try {
 			downloadFile({
 				data,

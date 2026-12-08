@@ -123,3 +123,15 @@ export const toSeriesPoints = (
 	}
 	return series;
 };
+
+/** For each value, the sum of the values before it. Lets a chart place
+ * consecutive segments without a running variable reassigned during render. */
+export const precedingSums = (values: readonly number[]): number[] => {
+	const sums: number[] = [];
+	let running = 0;
+	for (const value of values) {
+		sums.push(running);
+		running += value;
+	}
+	return sums;
+};

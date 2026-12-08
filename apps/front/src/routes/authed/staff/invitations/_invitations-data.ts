@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useStaffInvitationsQuery } from '~/lib/query/staff-invitations';
 import type { StaffInvitationsQueryVariables } from '~/lib/query/staff-invitations';
 import { useStaffRolesQuery } from '~/lib/query/staff-roles';
@@ -143,21 +143,22 @@ export const useRoleFilterUrlRewrite = ({
 }): void => {
 	const valuesKey = values.join(',');
 	const idsKey = ids.join(',');
+	// `search`/`navigate` are read at fire time, not triggers: an effect event
+	// sees the latest of both without re-arming the effect.
+	const rewrite = useEffectEvent(() => {
+		void navigate({
+			search: serializeInvitationListSearchParams({
+				...search,
+				role: serializeInvitationRoleFilter(idsKey.split(',').filter(Boolean)),
+				cursor: undefined,
+			}) as InvitationListSearchParams,
+			replace: true,
+		});
+	});
 	useEffect(() => {
 		if (canRewrite && valuesKey.length > 0 && valuesKey !== idsKey) {
-			void navigate({
-				search: serializeInvitationListSearchParams({
-					...search,
-					role: serializeInvitationRoleFilter(
-						idsKey.split(',').filter(Boolean),
-					),
-					cursor: undefined,
-				}) as InvitationListSearchParams,
-				replace: true,
-			});
+			rewrite();
 		}
-		// `search`/`navigate` are read at fire time; the keys are the triggers.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [canRewrite, valuesKey, idsKey]);
 };
 

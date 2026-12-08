@@ -3,7 +3,12 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { useWatch, useForm, type Resolver } from 'react-hook-form';
+import {
+	useWatch,
+	useForm,
+	type Resolver,
+	type UseFormReturn,
+} from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -22,6 +27,7 @@ import {
 	staffPermissionCatalogQueryOptions,
 	useStaffPermissionCatalogQuery,
 } from '~/lib/query/staff-roles';
+import { resolveRoleSaveFailure } from '~/lib/roles/role-edit-details-save-failure';
 
 import {
 	getFailureMessage,
@@ -50,6 +56,39 @@ const isStaffRoleFormField = (
 	field: string,
 ): field is (typeof STAFF_ROLE_FORM_FIELDS)[number] =>
 	STAFF_ROLE_FORM_FIELDS.some((candidate) => candidate === field);
+
+/** Puts a form-owned save failure on the form (field errors, or the root
+ * banner); any other failure is left to the global handler. Classified by the
+ * same resolver as both role-edit drawers. */
+const applyRoleSaveFailure = (
+	methods: UseFormReturn<NewStaffRoleValues>,
+	error: unknown,
+	fallbackMessage: string,
+): void => {
+	const outcome = resolveRoleSaveFailure({
+		error,
+		isKnownField: isStaffRoleFormField,
+		fallbackMessage,
+	});
+	if (outcome.kind === 'field-errors') {
+		for (const [field, message] of outcome.fieldErrors) {
+			methods.setError(field, { type: 'server', message });
+		}
+		if (outcome.rootMessages.length > 0) {
+			methods.setError('root.server', {
+				type: 'server',
+				message: outcome.rootMessages.join(' '),
+			});
+		}
+		return;
+	}
+	if (outcome.kind === 'root-message') {
+		methods.setError('root.server', {
+			type: 'server',
+			message: outcome.message,
+		});
+	}
+};
 
 const DEFAULT_VALUES: NewStaffRoleValues = {
 	name: '',
@@ -181,12 +220,17 @@ const NewStaffRoleRoute = () => {
 	// zodResolver keys its overload on the schema's concrete input type, which
 	// the era-ed schema signature cannot carry; assert across the boundary in
 	// two steps (one assertion per statement) instead of a chained cast.
-	const resolver = useMemo(() => {
+	// Built at validation time so its messages always follow the live language.
+	const resolver: Resolver<NewStaffRoleValues> = (values, context, options) => {
 		const rawResolver: unknown = zodResolver(
 			getNewStaffRoleSchema(getZodForI18n(i18n)),
 		);
-		return rawResolver as Resolver<NewStaffRoleValues>;
-	}, [i18n, i18n.language]);
+		return (rawResolver as Resolver<NewStaffRoleValues>)(
+			values,
+			context,
+			options,
+		);
+	};
 
 	const methods = useForm<NewStaffRoleValues>({
 		resolver,
@@ -241,36 +285,7 @@ const NewStaffRoleRoute = () => {
 				return;
 			}
 
-			const failure = toApiFailure(error);
-			if (failure.kind === 'validation') {
-				const rootMessages: string[] = [];
-
-				for (const [field, messages] of Object.entries(failure.fieldErrors)) {
-					if (isStaffRoleFormField(field)) {
-						methods.setError(field, {
-							type: 'server',
-							message: messages.join(' '),
-						});
-					} else {
-						rootMessages.push(...messages);
-					}
-				}
-
-				if (Object.keys(failure.fieldErrors).length === 0) {
-					rootMessages.push(
-						getFailureMessage(failure, {
-							fallback: t('role-save-failed'),
-						}),
-					);
-				}
-
-				if (rootMessages.length > 0) {
-					methods.setError('root.server', {
-						type: 'server',
-						message: Array.from(new Set(rootMessages)).join(' '),
-					});
-				}
-			}
+			applyRoleSaveFailure(methods, error, t('role-save-failed'));
 			return;
 		}
 

@@ -4,7 +4,7 @@ import {
 	IconChevronRight,
 	IconSearch,
 } from '@tabler/icons-react';
-import { useDeferredValue, useEffect, useId, useState } from 'react';
+import { useDeferredValue, useId, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -110,15 +110,12 @@ export const InviteRoleSelect = ({
 	const rolesIsError = rolesQuery.isError;
 	const rolesError = rolesQuery.error;
 
-	useEffect(() => {
-		setKnownRoles((previous) => {
-			const lookup = buildKnownRoleLookup(roles, previous);
-			if (lookup.size === previous.size) {
-				return previous;
-			}
-			return lookup;
-		});
-	}, [roles]);
+	// Roles seen on any page are remembered; folded in while rendering (not in
+	// an effect) so a chip label never lags one render behind its data.
+	const mergedKnownRoles = buildKnownRoleLookup(roles, knownRoles);
+	if (mergedKnownRoles.size !== knownRoles.size) {
+		setKnownRoles(mergedKnownRoles);
+	}
 
 	// Fatal-error render gate (tenants.tsx pattern): a session-killing failure
 	// short-circuits to <LogoutRedirect /> here, so the user is bounced
@@ -297,7 +294,7 @@ export const InviteRoleSelect = ({
 						{selectedIds.length > 0 ? (
 							<div className="flex flex-wrap gap-1.5">
 								{selectedIds.map((selectedId) => {
-									const knownRole = knownRoles.get(selectedId);
+									const knownRole = mergedKnownRoles.get(selectedId);
 
 									return (
 										<span
