@@ -1,10 +1,11 @@
+import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
+import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
-import { MemberIdentityLink, MemberStatusPill } from '../_member-cells';
+import { MemberIdentityLink } from '../_member-identity-link';
 import {
 	formatMonthYear,
-	formatTenantUserAccessLabel,
 	tenantUserAccessChipClassName,
 } from '../_tenant-details-shell';
 

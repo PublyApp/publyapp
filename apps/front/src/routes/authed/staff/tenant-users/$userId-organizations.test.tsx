@@ -12,10 +12,6 @@ const mocks = vi.hoisted(() => ({
 		(status: string | null, t: (key: string) => string) =>
 			status ? t(`status-${status.toLowerCase()}`) : t('status-unknown'),
 	),
-	formatTenantUserAccessLabel: vi.fn(
-		(isFullAccess: boolean, t: (key: string) => string) =>
-			isFullAccess ? t('full-access') : t('standard-access'),
-	),
 }));
 
 const labelMap: TestLocaleLabelMap = {
@@ -56,7 +52,6 @@ vi.mock('~/components/table/data-table', () => ({
 
 vi.mock('../tenants/$tenantId/_tenant-display', () => ({
 	formatTenantStatusLabel: mocks.formatTenantStatusLabel,
-	formatTenantUserAccessLabel: mocks.formatTenantUserAccessLabel,
 }));
 
 import { buildOrganizationColumns as buildOrganizationColumnsForTests } from './_organizations-columns';

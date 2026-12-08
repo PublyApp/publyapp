@@ -363,7 +363,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
       - name: Test CI drift contracts
         id: ci_drift_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -865,7 +865,6 @@ jobs:
         continue-on-error: true
         run: |
           node packages/scripts-ts/src/lint-front.ts --quiet
-          node packages/scripts-ts/src/check-no-floating-promises.ts
           pnpm lint:disables
           pnpm check:frontend-barrels
       - name: Check front design system

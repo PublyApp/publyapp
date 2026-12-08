@@ -1970,7 +1970,6 @@ const IGNORED_PREFIXES = [
 	'.pi/**',
 	'.roo/**',
 	'.windsurf/**',
-	'packages/lint-ts/src/anti-slop/**',
 	'.tmp',
 ];
 

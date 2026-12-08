@@ -387,7 +387,7 @@ const waitForRemoval = async (target: string, budgetMs: number) => {
 };
 
 if (process.env.FRONT2_DESIGN_GUARD_RUNNER_PROBE) {
-	test('runner interruption probe leaves an active owned fixture', async () => {
+	void test('runner interruption probe leaves an active owned fixture', async () => {
 		// Validate the budget FIRST, through the shared seam: a bad override
 		// must fail loud before any fixture exists — nothing to leak, nothing
 		// left to clean up. The resolved VALUE itself bounds the parent side
@@ -414,7 +414,7 @@ if (process.env.FRONT2_DESIGN_GUARD_RUNNER_PROBE) {
 	});
 }
 
-test('the real node:test runner cleans its owned root when interrupted', async (t) => {
+void test('the real node:test runner cleans its owned root when interrupted', async (t) => {
 	if (process.env.FRONT2_DESIGN_GUARD_RUNNER_PROBE) {
 		t.skip('probe runs only in a child process');
 		return;
@@ -449,7 +449,7 @@ test('the real node:test runner cleans its owned root when interrupted', async (
 // real-world equivalent). The timeout must FIRE, the WHOLE tree must die
 // (no orphan pid), and the rejection must name the probe, the budget and
 // the last output line.
-test('#1352: the probe budget fires on a never-ending child, kills the whole process tree, and fails loud naming the probe', async () => {
+void test('#1352: the probe budget fires on a never-ending child, kills the whole process tree, and fails loud naming the probe', async () => {
 	const root = await makeFixture({
 		'never-ending-child.mjs': [
 			'// #1352 fixture: a handle that never closes and never exits.',
@@ -555,7 +555,7 @@ test('#1352: the probe budget fires on a never-ending child, kills the whole pro
 // bypassed seam — leaves the child running, the named rejection never
 // arrives, and the watchdog turns the suite RED. No text-pinning anywhere:
 // behaviour is the proof.
-test('#1352 r2: the REAL probe flow fires within an injected small RUNNER_PROBE_BUDGET_MS and kills its tree', async () => {
+void test('#1352 r2: the REAL probe flow fires within an injected small RUNNER_PROBE_BUDGET_MS and kills its tree', async () => {
 	const root = await makeFixture({
 		'r2-ignored-sigint-grandchild.mjs': [
 			'// #1352 fixture: a handle that never closes and never exits.',
@@ -695,7 +695,7 @@ process.on('test:fail', r2ProofFailureCleanup);
 // Positive control: a child that exits on its own resolves normally with
 // its code — the budget helper must never turn a healthy exit into a
 // failure (or this bound would be a vacuous always-reject).
-test('#1352: the probe budget does not disturb a child that exits on its own (positive control)', async () => {
+void test('#1352: the probe budget does not disturb a child that exits on its own (positive control)', async () => {
 	const child = spawn(process.execPath, ['-e', 'process.exit(7)'], {
 		stdio: 'ignore',
 	});
@@ -714,7 +714,7 @@ test('#1352: the probe budget does not disturb a child that exits on its own (po
 // failure naming the bad value; ≤ 0 / non-positive → LOUD failure. Never a
 // silent default: a mistyped override must fail loud, not quietly restore
 // the default.
-test('#1352: resolveRunnerProbeBudgetMs falls back to the documented default when RUNNER_PROBE_BUDGET_MS is unset', () => {
+void test('#1352: resolveRunnerProbeBudgetMs falls back to the documented default when RUNNER_PROBE_BUDGET_MS is unset', () => {
 	assert.equal(resolveRunnerProbeBudgetMs({ env: {} }), 120_000);
 	assert.equal(
 		resolveRunnerProbeBudgetMs({ env: { UNRELATED: '1' } }),
@@ -727,7 +727,7 @@ test('#1352: resolveRunnerProbeBudgetMs falls back to the documented default whe
 	assert.equal(RUNNER_PROBE_BUDGET_MS, 120_000);
 });
 
-test('#1352: resolveRunnerProbeBudgetMs parses a valid RUNNER_PROBE_BUDGET_MS override', () => {
+void test('#1352: resolveRunnerProbeBudgetMs parses a valid RUNNER_PROBE_BUDGET_MS override', () => {
 	assert.equal(
 		resolveRunnerProbeBudgetMs({ env: { RUNNER_PROBE_BUDGET_MS: '5000' } }),
 		5_000,
@@ -738,7 +738,7 @@ test('#1352: resolveRunnerProbeBudgetMs parses a valid RUNNER_PROBE_BUDGET_MS ov
 	);
 });
 
-test('#1352: resolveRunnerProbeBudgetMs fails loud naming the value on an unparseable RUNNER_PROBE_BUDGET_MS', () => {
+void test('#1352: resolveRunnerProbeBudgetMs fails loud naming the value on an unparseable RUNNER_PROBE_BUDGET_MS', () => {
 	for (const bad of ['abc', '', '12.5', '1e3', ' 3000', '3000 ', '+3000']) {
 		assert.throws(
 			() =>
@@ -758,7 +758,7 @@ test('#1352: resolveRunnerProbeBudgetMs fails loud naming the value on an unpars
 	}
 });
 
-test('#1352: resolveRunnerProbeBudgetMs fails loud on a non-positive RUNNER_PROBE_BUDGET_MS', () => {
+void test('#1352: resolveRunnerProbeBudgetMs fails loud on a non-positive RUNNER_PROBE_BUDGET_MS', () => {
 	for (const bad of ['0', '-1', '-120000']) {
 		assert.throws(
 			() =>
@@ -821,7 +821,7 @@ const runProbeHandshakeWiring = ({
 	return promise;
 };
 
-test('real handler wiring: a foreign commented root alone never resolves and the start timeout fails loud naming the buffer', async () => {
+void test('real handler wiring: a foreign commented root alone never resolves and the start timeout fails loud naming the buffer', async () => {
 	const nonce = randomBytes(24).toString('base64');
 	const attack = [
 		'# Subtest: next tick',
@@ -841,7 +841,7 @@ test('real handler wiring: a foreign commented root alone never resolves and the
 	);
 });
 
-test('real handler wiring: the genuine uncommented nonce-bearing handshake resolves', async () => {
+void test('real handler wiring: the genuine uncommented nonce-bearing handshake resolves', async () => {
 	const nonce = randomBytes(24).toString('base64');
 	const ownedRoot = '/tmp/front2-design-guard-run-real/owned';
 	assert.deepEqual(
@@ -863,7 +863,7 @@ test('real handler wiring: the genuine uncommented nonce-bearing handshake resol
 // shapes: a foreign child's commented handshake arriving after the real one
 // must lose to it, and a foreign child's all-commented handshake alone must
 // never satisfy even the PID half.
-test('runner handshake resolves on an interleaved buffer with TAP comments around a real uncommented nonce-bearing handshake', () => {
+void test('runner handshake resolves on an interleaved buffer with TAP comments around a real uncommented nonce-bearing handshake', () => {
 	const nonce = randomBytes(24).toString('base64');
 	assert.deepEqual(
 		matchRunnerHandshake(
@@ -883,7 +883,7 @@ test('runner handshake resolves on an interleaved buffer with TAP comments aroun
 	);
 });
 
-test('runner handshake keeps the real pid and root when a foreign commented handshake arrives later', () => {
+void test('runner handshake keeps the real pid and root when a foreign commented handshake arrives later', () => {
 	const nonce = randomBytes(24).toString('base64');
 	assert.deepEqual(
 		matchRunnerHandshake(
@@ -900,7 +900,7 @@ test('runner handshake keeps the real pid and root when a foreign commented hand
 	);
 });
 
-test('runner handshake does not resolve on a foreign child whose handshake lines are all TAP comments', () => {
+void test('runner handshake does not resolve on a foreign child whose handshake lines are all TAP comments', () => {
 	assert.equal(
 		matchRunnerHandshake(
 			'# RUNNER_PID=999\n# RUNNER_OWNED_ROOT=/foreign/root',
@@ -919,7 +919,7 @@ test('runner handshake does not resolve on a foreign child whose handshake lines
 // This is the brief's named adversarial case: predictable prefix + no valid
 // nonce → must stay unresolved so the start timeout fails loud with the
 // buffer in its message.
-test('runner handshake rejects a foreign commented root that carries the predictable prefix without the nonce', () => {
+void test('runner handshake rejects a foreign commented root that carries the predictable prefix without the nonce', () => {
 	assert.equal(
 		matchRunnerHandshake(
 			[
@@ -933,7 +933,7 @@ test('runner handshake rejects a foreign commented root that carries the predict
 	);
 });
 
-test('runner handshake rejects an uncommented root carrying a stale or wrong nonce', () => {
+void test('runner handshake rejects an uncommented root carrying a stale or wrong nonce', () => {
 	const nonce = randomBytes(24).toString('base64');
 	const staleNonce = randomBytes(24).toString('base64');
 	assert.equal(
@@ -948,7 +948,7 @@ test('runner handshake rejects an uncommented root carrying a stale or wrong non
 	);
 });
 
-test('runner handshake refuses to run without an unguessable expected nonce', () => {
+void test('runner handshake refuses to run without an unguessable expected nonce', () => {
 	assert.throws(
 		() => matchRunnerHandshake('RUNNER_PID=4242\nRUNNER_OWNED_ROOT=x:/p', ''),
 		TypeError,
@@ -1027,7 +1027,7 @@ for (const [mode, signal, expectedCode] of [
 	['SIGINT', 'SIGINT', 130],
 	['SIGTERM', 'SIGTERM', 143],
 ] as const) {
-	test(`fixture cleanup handles ${signal} in a child process`, async () => {
+	void test(`fixture cleanup handles ${signal} in a child process`, async () => {
 		const probe = await startFixtureProbe(mode);
 		let fixtureParent: string | undefined;
 		try {
@@ -1047,7 +1047,7 @@ for (const [mode, signal, expectedCode] of [
 	});
 }
 
-test('fixture cleanup handles a failing node:test child process', async () => {
+void test('fixture cleanup handles a failing node:test child process', async () => {
 	const probes = await Promise.all([
 		startFixtureProbe('error'),
 		startFixtureProbe('error'),
@@ -1085,7 +1085,7 @@ const scanStatusFixture = async (source: string) => {
 	});
 };
 
-test('status menu guard accepts persistent value checkboxes and an exclusive reset', async () => {
+void test('status menu guard accepts persistent value checkboxes and an exclusive reset', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			<DropdownMenuCheckboxItem checked={statuses.length === 0} closeOnClick>
@@ -1106,7 +1106,7 @@ test('status menu guard accepts persistent value checkboxes and an exclusive res
 	);
 });
 
-test('status menu guard accepts an explicit reset-key-discovered menu', async () => {
+void test('status menu guard accepts an explicit reset-key-discovered menu', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			<DropdownMenuCheckboxItem closeOnClick>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1121,7 +1121,7 @@ test('status menu guard accepts an explicit reset-key-discovered menu', async ()
 	);
 });
 
-test('status menu guard ignores persistent non-status filters', async () => {
+void test('status menu guard ignores persistent non-status filters', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			{LEVEL_VALUES.map((level) => (
@@ -1149,7 +1149,7 @@ for (const fixture of [
 		message: /closeOnClick=\{false\}/,
 	},
 ]) {
-	test(`status menu guard rejects ${fixture.name}`, async () => {
+	void test(`status menu guard rejects ${fixture.name}`, async () => {
 		const violations = await scanStatusFixture(`
 			<DropdownMenuContent>
 				<DropdownMenuCheckboxItem closeOnClick>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1165,7 +1165,7 @@ for (const fixture of [
 	});
 }
 
-test('status menu guard rejects a persistent status menu without All statuses', async () => {
+void test('status menu guard rejects a persistent status menu without All statuses', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			{STATUSES.map((status) => (
@@ -1186,7 +1186,7 @@ for (const [name, attributes] of [
 	['shows a checkbox', 'closeOnClick showCheckbox'],
 	['does not explicitly close', 'closeOnClick={false}'],
 ]) {
-	test(`status menu guard rejects an All statuses reset that ${name}`, async () => {
+	void test(`status menu guard rejects an All statuses reset that ${name}`, async () => {
 		const violations = await scanStatusFixture(`
 			<DropdownMenuContent>
 				<DropdownMenuCheckboxItem ${attributes}>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1205,7 +1205,7 @@ for (const [name, attributes] of [
 	});
 }
 
-test('status menu guard fails closed on spread-obscured item attributes', async () => {
+void test('status menu guard fails closed on spread-obscured item attributes', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			<DropdownMenuCheckboxItem closeOnClick>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1223,7 +1223,7 @@ test('status menu guard fails closed on spread-obscured item attributes', async 
 	);
 });
 
-test('status menu guard rejects a status value with showCheckbox={false}', async () => {
+void test('status menu guard rejects a status value with showCheckbox={false}', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			<DropdownMenuCheckboxItem closeOnClick>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1241,7 +1241,7 @@ test('status menu guard rejects a status value with showCheckbox={false}', async
 	);
 });
 
-test('status menu guard rejects a reset with a non-literal closeOnClick value', async () => {
+void test('status menu guard rejects a reset with a non-literal closeOnClick value', async () => {
 	const violations = await scanStatusFixture(`
 		<DropdownMenuContent>
 			<DropdownMenuCheckboxItem closeOnClick={shouldClose}>{t('all-statuses')}</DropdownMenuCheckboxItem>
@@ -1259,7 +1259,7 @@ test('status menu guard rejects a reset with a non-literal closeOnClick value', 
 	);
 });
 
-test('flags raw shell colors, prototype icons, native selects, confirms, and important overrides', async () => {
+void test('flags raw shell colors, prototype icons, native selects, confirms, and important overrides', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'<div className="bg-slate-900 !text-foreground" />',
@@ -1288,7 +1288,7 @@ test('flags raw shell colors, prototype icons, native selects, confirms, and imp
 	);
 });
 
-test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
+void test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			"import { Button } from '@heroui/react';\nimport '@heroui/styles';\nimport { useRouter } from 'react-router';\nimport { Box } from '@mui/material';",
@@ -1309,7 +1309,7 @@ test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
 	);
 });
 
-test('flags Lucide imports in migration guard', async () => {
+void test('flags Lucide imports in migration guard', async () => {
 	const root = await makeFixture({
 		'src/components/ui/state-surface.tsx':
 			"import { AlertCircle } from 'lucide-react';",
@@ -1330,7 +1330,7 @@ test('flags Lucide imports in migration guard', async () => {
 	);
 });
 
-test('flags legacy numbered HeroUI color scale utilities', async () => {
+void test('flags legacy numbered HeroUI color scale utilities', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx':
 			'<div className="text-foreground-500 bg-default-100 border-danger-200 text-success-800" />',
@@ -1349,7 +1349,7 @@ test('flags legacy numbered HeroUI color scale utilities', async () => {
 	);
 });
 
-test('allows Gray UI token aliases', async () => {
+void test('allows Gray UI token aliases', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			'<div className="text-muted-foreground border-border bg-background text-primary-foreground" />',
@@ -1372,7 +1372,7 @@ test('allows Gray UI token aliases', async () => {
 	);
 });
 
-test('allows ordinary JavaScript negation in shell and table foundation files', async () => {
+void test('allows ordinary JavaScript negation in shell and table foundation files', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'if (!isMenuOpen) { return null; }',
@@ -1393,7 +1393,7 @@ test('allows ordinary JavaScript negation in shell and table foundation files', 
 	);
 });
 
-test('flags legacy rounded styles outside allowed pockets', async () => {
+void test('flags legacy rounded styles outside allowed pockets', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/sample.tsx':
 			'<div className="rounded-full">x</div>\n<span style="border-radius:999px">x</span>\n',
@@ -1414,7 +1414,7 @@ test('flags legacy rounded styles outside allowed pockets', async () => {
 	assert.equal(roundedRuleHits.length > 0, true);
 });
 
-test('flags new circular-style regressions in refreshed primitives', async () => {
+void test('flags new circular-style regressions in refreshed primitives', async () => {
 	const root = await makeFixture({
 		'src/components/ui/switch.tsx': '<Switch className="rounded-full" />',
 		'src/components/ui/tabs.tsx':
@@ -1448,7 +1448,7 @@ test('flags new circular-style regressions in refreshed primitives', async () =>
 	);
 });
 
-test('keeps circular rounded exceptions for topbar/avatar while flagging primitives', async () => {
+void test('keeps circular rounded exceptions for topbar/avatar while flagging primitives', async () => {
 	const root = await makeFixture({
 		'src/components/ui/avatar.tsx': '<span className="rounded-full"></span>',
 		'src/components/app-shell/app-shell.tsx':
@@ -1487,7 +1487,7 @@ test('keeps circular rounded exceptions for topbar/avatar while flagging primiti
 	);
 });
 
-test('allows the role icon-picker pencil-pin circular exception but flags an impostor selector that merely starts with its name', async () => {
+void test('allows the role icon-picker pencil-pin circular exception but flags an impostor selector that merely starts with its name', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			'.publy-role-detail-tile-pin {',
@@ -1528,7 +1528,7 @@ test('allows the role icon-picker pencil-pin circular exception but flags an imp
 	);
 });
 
-test('flags new rounded styles even in files with legacy debt', async () => {
+void test('flags new rounded styles even in files with legacy debt', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			'<span className="new-handoff-shape rounded-full">Bad</span>',
@@ -1547,7 +1547,7 @@ test('flags new rounded styles even in files with legacy debt', async () => {
 	);
 });
 
-test('flags non-confirmation centered overlay wording and DialogPopup usage', async () => {
+void test('flags non-confirmation centered overlay wording and DialogPopup usage', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/overlay.tsx':
 			'<div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">Centered</div>',
@@ -2198,7 +2198,7 @@ void test('#1844: a malformed TS file fails loudly with a comment-range-parse-fa
 	);
 });
 
-test('allows HeroUI imports and rules that should be exempt', async () => {
+void test('allows HeroUI imports and rules that should be exempt', async () => {
 	const root = await makeFixture({
 		'src/components/ui/confirm-dialog.tsx':
 			"import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';",
@@ -2221,7 +2221,7 @@ test('allows HeroUI imports and rules that should be exempt', async () => {
 	);
 });
 
-test('no longer exempts a deleted ui/dialog.tsx from DialogPopup usage (F12: dialog.tsx removed from the allowlist)', async () => {
+void test('no longer exempts a deleted ui/dialog.tsx from DialogPopup usage (F12: dialog.tsx removed from the allowlist)', async () => {
 	const root = await makeFixture({
 		'src/components/ui/dialog.tsx':
 			"import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';\nexport const DialogPopup = DialogPrimitive.Popup;",
@@ -2240,7 +2240,7 @@ test('no longer exempts a deleted ui/dialog.tsx from DialogPopup usage (F12: dia
 	);
 });
 
-test('allows raw tokens only in app.css', async () => {
+void test('allows raw tokens only in app.css', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': ':root { --publy-primary-main: #2563eb; }',
 		'src/styles/other.css': '.bad { color: #2563eb; }',
@@ -2260,7 +2260,7 @@ test('allows raw tokens only in app.css', async () => {
 	assert.equal(violations[0].file, 'src/styles/other.css');
 });
 
-test('reports the actual internal anchor when another anchor appears first', async () => {
+void test('reports the actual internal anchor when another anchor appears first', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': `
 			<a href={href}>Dynamic</a>
@@ -2296,7 +2296,7 @@ const readRadanTheme = (): Promise<string> =>
 		'utf8',
 	);
 
-test('primary button chrome is on .btn-primary-chrome, with no border-radius override (F6/F9)', async () => {
+void test('primary button chrome is on .btn-primary-chrome, with no border-radius override (F6/F9)', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -2335,7 +2335,7 @@ test('primary button chrome is on .btn-primary-chrome, with no border-radius ove
 	assert.doesNotMatch(chromeRuleBody, /border-radius/);
 });
 
-test('handoff design tokens are present in app.css', async () => {
+void test('handoff design tokens are present in app.css', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -2374,7 +2374,7 @@ test('handoff design tokens are present in app.css', async () => {
 	assert.match(css, /--publy-modal-radius:\s*28px/);
 });
 
-test('allows issue references that look like numeric hex values in comments', async () => {
+void test('allows issue references that look like numeric hex values in comments', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'// fixes #802\\n// see issue #123456\\nconst ok = true;',
@@ -2393,7 +2393,7 @@ test('allows issue references that look like numeric hex values in comments', as
 	);
 });
 
-test('flags raw hex color strings and Tailwind arbitrary hex color utilities', async () => {
+void test('flags raw hex color strings and Tailwind arbitrary hex color utilities', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'<div className="bg-[#123456] text-[#abcdef]" />',
@@ -2414,7 +2414,7 @@ test('flags raw hex color strings and Tailwind arbitrary hex color utilities', a
 	);
 });
 
-test('allows rgb and rgba references in comments', async () => {
+void test('allows rgb and rgba references in comments', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'// removed legacy rgba() overlay\\n// rgb() values now come from tokens\\nconst ok = true;',
@@ -2433,7 +2433,7 @@ test('allows rgb and rgba references in comments', async () => {
 	);
 });
 
-test('flags rgb and rgba color strings and style declarations', async () => {
+void test('flags rgb and rgba color strings and style declarations', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'<div className="bg-[rgba(1,2,3,0.5)]" />',
@@ -2457,7 +2457,7 @@ test('flags rgb and rgba color strings and style declarations', async () => {
 // W6-GUARDS (shell F6 / ui F6): a CSS named colour keyword outside
 // `color-mix()` was entirely unguarded — every direct-literal pattern only
 // ever recognised hex and colour-function shapes.
-test('W6-GUARDS: flags a raw CSS named colour keyword in a declaration and an inline style object', async () => {
+void test('W6-GUARDS: flags a raw CSS named colour keyword in a declaration and an inline style object', async () => {
 	const root = await makeFixture({
 		'src/styles/other.css': '.danger { color: red; }',
 		'src/components/table/data-table.tsx':
@@ -2480,7 +2480,7 @@ test('W6-GUARDS: flags a raw CSS named colour keyword in a declaration and an in
 // colour as a word fragment (`var(--publy-border-strong)`) must not
 // false-positive — the named-colour pattern is anchored directly after the
 // property's colon, not widened across the whole declaration value.
-test('W6-GUARDS: does not flag a token reference whose name happens to contain a colour-name fragment (regression guard)', async () => {
+void test('W6-GUARDS: does not flag a token reference whose name happens to contain a colour-name fragment (regression guard)', async () => {
 	const root = await makeFixture({
 		'src/styles/other.css':
 			'.ok { border: 1px solid var(--publy-border-strong); }',
@@ -2503,7 +2503,7 @@ test('W6-GUARDS: does not flag a token reference whose name happens to contain a
 // complete raw-colour literal at all — `'#' + 'ff0000'` and `` `#${'00ccff'}` ``
 // evaluate to raw hex at runtime while every literal-shaped detector sails
 // past, so the guard certified the evasion idiom itself as clean.
-test('F824-ui-F5: flags a raw hex colour built by string composition (evasion proof)', async () => {
+void test('F824-ui-F5: flags a raw hex colour built by string composition (evasion proof)', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			"const rawRed = '#' + 'ff0000';",
@@ -2529,7 +2529,7 @@ test('F824-ui-F5: flags a raw hex colour built by string composition (evasion pr
 // pattern, not the hex/named-colour patterns — a raw hex or named-colour
 // shadow sailed through while the equivalent rgba() shadow was already
 // caught.
-test('W6-GUARDS: flags a raw hex and a raw named colour used in a box-shadow declaration', async () => {
+void test('W6-GUARDS: flags a raw hex and a raw named colour used in a box-shadow declaration', async () => {
 	const root = await makeFixture({
 		'src/styles/other.css': [
 			'.a { box-shadow: 0 0 0 3px #ffffff; }',
@@ -2553,7 +2553,7 @@ test('W6-GUARDS: flags a raw hex and a raw named colour used in a box-shadow dec
 // literals — hsl(a), hwb, lab, lch, oklab, oklch, and color() sailed through
 // unrouted-to-a-token in a property value, an arbitrary Tailwind bracket
 // value, and a bare custom-property declaration alike.
-test('r4-ui-F3: flags hsl/hwb/lab/lch/oklab/oklch/color() literals in property values, arbitrary Tailwind values, and custom properties', async () => {
+void test('r4-ui-F3: flags hsl/hwb/lab/lch/oklab/oklch/color() literals in property values, arbitrary Tailwind values, and custom properties', async () => {
 	const root = await makeFixture({
 		'src/styles/other.css': [
 			'.a { background: hsl(0 100% 50%); }',
@@ -2628,7 +2628,7 @@ test('r4-ui-F3: flags hsl/hwb/lab/lch/oklab/oklch/color() literals in property v
 // otherwise-safe-looking `color-mix()` transparency blend. Each is planted,
 // proven caught, then removed (see the packet report for the RED/GREEN
 // transcripts of the underlying regex change).
-test('r5-ui-F2: flags a quoted oklch() string literal (not just rgba)', async () => {
+void test('r5-ui-F2: flags a quoted oklch() string literal (not just rgba)', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			"const glow = 'oklch(70% 0.15 260)';",
@@ -2646,7 +2646,7 @@ test('r5-ui-F2: flags a quoted oklch() string literal (not just rgba)', async ()
 	);
 });
 
-test('r5-ui-F2: flags a raw colour literal in a shadow-[] arbitrary utility, not just bg/text/border/ring', async () => {
+void test('r5-ui-F2: flags a raw colour literal in a shadow-[] arbitrary utility, not just bg/text/border/ring', async () => {
 	const root = await makeFixture({
 		'src/components/app-shell/app-shell.tsx':
 			'<div className="shadow-[0_0_0_3px_rgba(253,199,0,0.16)]" />',
@@ -2677,7 +2677,7 @@ test('r5-ui-F2: flags a raw colour literal in a shadow-[] arbitrary utility, not
 // bracket, no quote immediately before the colour function (the one shape
 // QUOTED_DIRECT_COLOR_PATTERN would catch) — so only
 // COLOR_MIX_RAW_OPERAND_PATTERN can see the raw operand.
-test('r5-ui-F2: flags color-mix() whose operand is a raw hex/rgba literal, not a token reference', async () => {
+void test('r5-ui-F2: flags color-mix() whose operand is a raw hex/rgba literal, not a token reference', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'const glowA = `color-mix(in srgb, #fff 25%, transparent)`;',
@@ -2708,7 +2708,7 @@ test('r5-ui-F2: flags color-mix() whose operand is a raw hex/rgba literal, not a
 //  - a raw colour as the SECOND operand, after a var() first operand;
 //  - a bare named CSS colour keyword (`white`) with no function wrapper;
 //  - a `color(display-p3 ...)` function operand.
-test('r5-ui-F2 (hardened): flags a raw second operand after var(), a bare named colour, and color()', async () => {
+void test('r5-ui-F2 (hardened): flags a raw second operand after var(), a bare named colour, and color()', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'const rawSecondOperand = `color-mix(in srgb, var(--primary) 50%, #ffffff)`;',
@@ -2736,7 +2736,7 @@ test('r5-ui-F2 (hardened): flags a raw second operand after var(), a bare named 
 // operand is a var()/theme-invariant keyword must still be clean — the
 // operand parser must not regress into flagging the safe case it exists to
 // permit.
-test('r5-ui-F2 (hardened): does not flag a fully token-referencing color-mix()', async () => {
+void test('r5-ui-F2 (hardened): does not flag a fully token-referencing color-mix()', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			'const glow = `color-mix(in oklab, var(--publy-primary) 25%, transparent)`;',
@@ -2759,7 +2759,7 @@ test('r5-ui-F2 (hardened): does not flag a fully token-referencing color-mix()',
 // with `var(` as safe, without inspecting its fallback — a raw-literal
 // fallback (rendered by the browser whenever the custom property is unset)
 // is exactly as raw as a bare literal operand.
-test('W6-GUARDS: flags a color-mix() operand whose var() carries a raw hex fallback', async () => {
+void test('W6-GUARDS: flags a color-mix() operand whose var() carries a raw hex fallback', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			'const glow = `color-mix(in srgb, var(--missing-brand, #ffffff) 50%, transparent)`;',
@@ -2779,7 +2779,7 @@ test('W6-GUARDS: flags a color-mix() operand whose var() carries a raw hex fallb
 
 // Regression guard: a var() fallback that is ITSELF safe (another token
 // reference, or a theme-invariant keyword) must stay clean.
-test('W6-GUARDS: does not flag a color-mix() operand whose var() fallback is itself a safe token/keyword (regression guard)', async () => {
+void test('W6-GUARDS: does not flag a color-mix() operand whose var() fallback is itself a safe token/keyword (regression guard)', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'const a = `color-mix(in srgb, var(--publy-primary, var(--publy-accent)) 50%, transparent)`;',
@@ -2803,7 +2803,7 @@ test('W6-GUARDS: does not flag a color-mix() operand whose var() fallback is its
 // W5-HARDEN2 item 4A: CSS function/keyword spelling is ASCII case-insensitive
 // end to end — `COLOR-MIX(IN SRGB, WHITE 25%, TRANSPARENT)` is exactly as raw
 // as the lowercase form, but the opener regex used to be case-sensitive.
-test('W5-HARDEN2: flags an uppercase-spelled color-mix() with a raw operand', async () => {
+void test('W5-HARDEN2: flags an uppercase-spelled color-mix() with a raw operand', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':
 			'const glow = `COLOR-MIX(IN SRGB, WHITE 25%, TRANSPARENT)`;',
@@ -2827,7 +2827,7 @@ test('W5-HARDEN2: flags an uppercase-spelled color-mix() with a raw operand', as
 // was found on — invisible to a per-line scan. A whole-file pass (mirroring
 // how the CSS statement-join branch already spans multiple lines) is
 // required to see it.
-test('W5-HARDEN2: flags a color-mix() with a raw operand wrapped across multiple lines in a .tsx template literal', async () => {
+void test('W5-HARDEN2: flags a color-mix() with a raw operand wrapped across multiple lines in a .tsx template literal', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'export const w5Harden2ColorMix = `color-mix(',
@@ -2853,7 +2853,7 @@ test('W5-HARDEN2: flags a color-mix() with a raw operand wrapped across multiple
 // A multi-line color-mix() call whose every operand is safe must still be
 // clean — the whole-file pass must not regress into treating "spans several
 // lines" itself as suspicious.
-test('W5-HARDEN2: does not flag a fully token-referencing color-mix() wrapped across multiple lines', async () => {
+void test('W5-HARDEN2: does not flag a fully token-referencing color-mix() wrapped across multiple lines', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'export const w5Harden2ColorMix = `color-mix(',
@@ -2881,7 +2881,7 @@ test('W5-HARDEN2: does not flag a fully token-referencing color-mix() wrapped ac
 // NESTED color-mix() and a token-derived relative-colour operand
 // (`rgb(from var(--x) r g b)`) must NOT be flagged — every colour source in
 // both is theme-aware, only the syntax is more complex than a bare var().
-test('W5-HARDEN2: does not flag a fully token-referencing nested color-mix() or relative-colour operand', async () => {
+void test('W5-HARDEN2: does not flag a fully token-referencing nested color-mix() or relative-colour operand', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'const nested = `color-mix(in srgb, color-mix(in srgb, var(--publy-primary) 50%, transparent) 50%, var(--publy-secondary))`;',
@@ -2905,7 +2905,7 @@ test('W5-HARDEN2: does not flag a fully token-referencing nested color-mix() or 
 // The nested/relative safety carve-outs above must not become a blanket
 // exemption: a nested color-mix() with its OWN raw operand, and a relative
 // operand based on a raw (non-var) colour, must still be flagged.
-test('W5-HARDEN2: still flags a nested color-mix() with its own raw operand, and a relative-colour operand based on a raw colour', async () => {
+void test('W5-HARDEN2: still flags a nested color-mix() with its own raw operand, and a relative-colour operand based on a raw colour', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'const nested = `color-mix(in srgb, color-mix(in srgb, white 50%, transparent) 50%, var(--publy-secondary))`;',
@@ -2928,7 +2928,7 @@ test('W5-HARDEN2: still flags a nested color-mix() with its own raw operand, and
 	assert.deepEqual([...flaggedLines].sort(), [1, 2]);
 });
 
-test('r4-ui-F3: token-theme-parity flags a light-only root oklch() token with no html.dark counterpart', async () => {
+void test('r4-ui-F3: token-theme-parity flags a light-only root oklch() token with no html.dark counterpart', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -2956,7 +2956,7 @@ test('r4-ui-F3: token-theme-parity flags a light-only root oklch() token with no
 	);
 });
 
-test('r4-ui-F3: does not flag color-mix() referencing a token as a raw colour literal', async () => {
+void test('r4-ui-F3: does not flag color-mix() referencing a token as a raw colour literal', async () => {
 	const root = await makeFixture({
 		'src/styles/other.css':
 			'.ok { background: color-mix(in srgb, var(--publy-primary) 25%, transparent); }',
@@ -2974,7 +2974,7 @@ test('r4-ui-F3: does not flag color-mix() referencing a token as a raw colour li
 	);
 });
 
-test('flags wrapped internal staff and tenant anchors in authed routes', async () => {
+void test('flags wrapped internal staff and tenant anchors in authed routes', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': `
 			<a
@@ -3004,7 +3004,7 @@ test('flags wrapped internal staff and tenant anchors in authed routes', async (
 	);
 });
 
-test('flags a raw anchor whose href is a path-constant expression', async () => {
+void test('flags a raw anchor whose href is a path-constant expression', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx':
 			'<a href={STAFF_INVITATIONS_LIST_PATH} className="publy-back-link">Back</a>',
@@ -3022,7 +3022,7 @@ test('flags a raw anchor whose href is a path-constant expression', async () => 
 	assert.match(anchors[0].source, /href=\{STAFF_INVITATIONS_LIST_PATH\}/);
 });
 
-test('does not flag a TanStack Link with a path-constant `to` prop', async () => {
+void test('does not flag a TanStack Link with a path-constant `to` prop', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx':
 			'<Link to={STAFF_INVITATIONS_LIST_PATH} className="publy-back-link">Back</Link>',
@@ -3039,7 +3039,7 @@ test('does not flag a TanStack Link with a path-constant `to` prop', async () =>
 	assert.equal(anchors.length, 0);
 });
 
-test('flags a page.route glob whose trailing single star cannot cross a path separator', async () => {
+void test('flags a page.route glob whose trailing single star cannot cross a path separator', async () => {
 	const root = await makeFixture({
 		'e2e/tenants.spec.ts':
 			"await page.route('**/staff/tenants*', handler);\nawait page.route('**/staff/roles**', handler);",
@@ -3063,7 +3063,7 @@ test('flags a page.route glob whose trailing single star cannot cross a path sep
 // identifier — a chained receiver like `page.context().route(` ends in `)`
 // before the `.`, so the pattern never matched and a single-star glob hung
 // off a chained Playwright receiver was structurally invisible to the guard.
-test('F824-tests-F4: flags a single-star glob on a chained receiver (page.context().route)', async () => {
+void test('F824-tests-F4: flags a single-star glob on a chained receiver (page.context().route)', async () => {
 	const root = await makeFixture({
 		'e2e/chained.spec.ts':
 			"await page.context().route('**/staff/tenants*', handler);\nawait page.context().route('**/staff/roles**', handler);",
@@ -3086,7 +3086,7 @@ test('F824-tests-F4: flags a single-star glob on a chained receiver (page.contex
 	assert.equal(globViolations[0].line, 1);
 });
 
-test('a design-system-ignore marker suppresses only when it carries a reason', async () => {
+void test('a design-system-ignore marker suppresses only when it carries a reason', async () => {
 	const bare = await makeFixture({
 		'e2e/bare.spec.ts':
 			"// design-system-ignore: no-single-star-route-glob\nawait page.route('**/staff/tenants*', handler);",
@@ -3114,7 +3114,7 @@ test('a design-system-ignore marker suppresses only when it carries a reason', a
 // comment's own closing delimiter (`*/}`) must not count as reasoned — the
 // same emptiness bug the data-honesty and i18n-guard suppression conventions
 // shared.
-test('a design-system-ignore marker in JSX-comment form still requires a reason beyond `*/}`', async () => {
+void test('a design-system-ignore marker in JSX-comment form still requires a reason beyond `*/}`', async () => {
 	const countForSource = async (source: string) => {
 		const root = await makeFixture({ 'e2e/jsx.spec.ts': source });
 		const violations = await scanFront2DesignSystem({
@@ -3156,7 +3156,7 @@ test('a design-system-ignore marker in JSX-comment form still requires a reason 
 	);
 });
 
-test('F30: flags a single-star glob registered via context.route(), not just page.route()', async () => {
+void test('F30: flags a single-star glob registered via context.route(), not just page.route()', async () => {
 	const root = await makeFixture({
 		'e2e/context-route.spec.ts':
 			"await context.route('**/staff/tenants*', handler);",
@@ -3178,7 +3178,7 @@ test('F30: flags a single-star glob registered via context.route(), not just pag
 // W6-GUARDS (tests F6): a fixture/receiver alias — a renamed or destructured
 // Playwright fixture, not the two hand-picked names `page`/`context` — was
 // structurally invisible to the previous receiver-name-anchored regex.
-test('W6-GUARDS: flags a single-star glob registered via an aliased receiver, not just page/context', async () => {
+void test('W6-GUARDS: flags a single-star glob registered via an aliased receiver, not just page/context', async () => {
 	const root = await makeFixture({
 		'e2e/staff-fixture.spec.ts':
 			"await staffPage.route('**/staff/tenants*', handler);",
@@ -3201,7 +3201,7 @@ test('W6-GUARDS: flags a single-star glob registered via an aliased receiver, no
 // inline literal — a different shape from the alias evasion above — can
 // never be statically checked for the single-star shape, so it must fail
 // closed rather than silently pass.
-test('W6-GUARDS: fails closed when a route glob is passed as a non-literal identifier, not inlined', async () => {
+void test('W6-GUARDS: fails closed when a route glob is passed as a non-literal identifier, not inlined', async () => {
 	const root = await makeFixture({
 		'e2e/constant-glob.spec.ts':
 			"const glob = '**/staff/tenants*';\nawait page.route(glob, handler);",
@@ -3225,7 +3225,7 @@ test('W6-GUARDS: fails closed when a route glob is passed as a non-literal ident
 // similar), with or without a trailing `**`. The fail-closed constant check
 // above must not treat every template-literal glob as unresolvable — only a
 // genuinely non-literal (bare identifier) argument.
-test('W6-GUARDS: does not fail closed on an ordinary interpolated template-literal glob (regression guard)', async () => {
+void test('W6-GUARDS: does not fail closed on an ordinary interpolated template-literal glob (regression guard)', async () => {
 	const root = await makeFixture({
 		'e2e/template-glob.spec.ts':
 			'await page.route(\n\t`**/staff/tenants/${TENANT_ID}/users/export**`,\n\thandler,\n);',
@@ -3243,7 +3243,7 @@ test('W6-GUARDS: does not fail closed on an ordinary interpolated template-liter
 	assert.equal(globViolations.length, 0);
 });
 
-test('F5: no-raw-visual-color is block-aware in app.css, not file-aware — raw hex outside :root/html.dark still fails', async () => {
+void test('F5: no-raw-visual-color is block-aware in app.css, not file-aware — raw hex outside :root/html.dark still fails', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3282,7 +3282,7 @@ test('F5: no-raw-visual-color is block-aware in app.css, not file-aware — raw 
 // shorthand carrying the same literal sailed through unflagged, which is
 // exactly how .btn-primary-chrome's border landed unscanned next to its
 // correctly-tokenised box-shadow twin.
-test('r3 F3: no-raw-visual-color catches the border/outline shorthand, not just border-color/outline-color', async () => {
+void test('r3 F3: no-raw-visual-color catches the border/outline shorthand, not just border-color/outline-color', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3317,7 +3317,7 @@ test('r3 F3: no-raw-visual-color catches the border/outline shorthand, not just 
 // r3 F3: a raw literal handed straight to a `--custom-prop:` declaration has
 // no property name at all, so it was invisible to every pattern in the
 // rule — the shape 32 `--publy-icon-tile-bg`/`-fg` literals shipped as.
-test('r3 F3: no-raw-visual-color catches a raw colour literal in a custom-property declaration', async () => {
+void test('r3 F3: no-raw-visual-color catches a raw colour literal in a custom-property declaration', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3352,7 +3352,7 @@ test('r3 F3: no-raw-visual-color catches a raw colour literal in a custom-proper
 // selector — the same 32-literal shape, but checking whether it has a
 // paired `html.dark <selector>` counterpart rather than whether it's a raw
 // literal at all.
-test('r3 F3: token-theme-parity flags a selector-scoped custom property with no html.dark counterpart', async () => {
+void test('r3 F3: token-theme-parity flags a selector-scoped custom property with no html.dark counterpart', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3384,7 +3384,7 @@ test('r3 F3: token-theme-parity flags a selector-scoped custom property with no 
 	assert.equal(parityHits.length, 1);
 });
 
-test('r3 F3: token-theme-parity does not flag a selector-scoped custom property that has a matching html.dark counterpart', async () => {
+void test('r3 F3: token-theme-parity does not flag a selector-scoped custom property that has a matching html.dark counterpart', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3425,7 +3425,7 @@ test('r3 F3: token-theme-parity does not flag a selector-scoped custom property 
 // line-mode rule except the two `mode: 'source'` rules) called it without
 // one, so the escape hatch was inert for exactly the rules contributors are
 // most likely to reach for it on.
-test('r3 F4: a design-system-ignore marker suppresses a default line-scan rule (no-prototype-icons)', async () => {
+void test('r3 F4: a design-system-ignore marker suppresses a default line-scan rule (no-prototype-icons)', async () => {
 	const bare = await makeFixture({
 		'src/routes/authed/staff/bare.tsx':
 			'// design-system-ignore: no-prototype-icons\n<AppErrorView icon="!" title="Error" />',
@@ -3449,7 +3449,7 @@ test('r3 F4: a design-system-ignore marker suppresses a default line-scan rule (
 	assert.equal(await countFor(reasoned), 0, 'a reasoned marker must suppress');
 });
 
-test('F6: throws on a vacuous scan (0 files) instead of silently passing', async () => {
+void test('F6: throws on a vacuous scan (0 files) instead of silently passing', async () => {
 	const root = await makeFixture({
 		'src/keep.txt':
 			'not scanned — wrong extension, and directory is empty of .ts/.tsx/.css',
@@ -3465,7 +3465,7 @@ test('F6: throws on a vacuous scan (0 files) instead of silently passing', async
 	);
 });
 
-test('F6: does not throw when the scan finds at least one file', async () => {
+void test('F6: does not throw when the scan finds at least one file', async () => {
 	const root = await makeFixture({
 		'src/example.tsx': '<div />',
 	});
@@ -3479,7 +3479,7 @@ test('F6: does not throw when the scan finds at least one file', async () => {
 	assert.equal(violations.scannedFileCount, 1);
 });
 
-test('r3-F4: throws when one of several sourceDirs is missing, even though the combined total is non-zero', async () => {
+void test('r3-F4: throws when one of several sourceDirs is missing, even though the combined total is non-zero', async () => {
 	const root = await makeFixture({
 		'src/example.tsx': '<div />',
 	});
@@ -3498,7 +3498,7 @@ test('r3-F4: throws when one of several sourceDirs is missing, even though the c
 	);
 });
 
-test('F7: self-pruning stale-debt check flags a guardDebt entry whose source text no longer appears in its file', async () => {
+void test('F7: self-pruning stale-debt check flags a guardDebt entry whose source text no longer appears in its file', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx':
 			'<div className="rounded-full">x</div>',
@@ -3527,7 +3527,7 @@ test('F7: self-pruning stale-debt check flags a guardDebt entry whose source tex
 	assert.equal(staleViolations[0].file, 'src/routes/authed/staff/example.tsx');
 });
 
-test('F7: self-pruning stale-debt check does not flag a guardDebt entry that still matches', async () => {
+void test('F7: self-pruning stale-debt check does not flag a guardDebt entry that still matches', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx':
 			'<div className="rounded-full">x</div>',
@@ -3558,7 +3558,7 @@ test('F7: self-pruning stale-debt check does not flag a guardDebt entry that sti
 // with different content) used to `continue` past unnoticed, so it lived on
 // forever and would silently re-permit a violation if the path was ever
 // recreated.
-test('r3 F10: self-pruning stale-debt check flags a guardDebt entry whose file no longer exists in the scan', async () => {
+void test('r3 F10: self-pruning stale-debt check flags a guardDebt entry whose file no longer exists in the scan', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/still-here.tsx': '<div>ok</div>',
 	});
@@ -3589,7 +3589,7 @@ test('r3 F10: self-pruning stale-debt check flags a guardDebt entry whose file n
 	);
 });
 
-test('F7: self-pruning stale-debt check is opt-in — off by default so a fixture reusing a real debt file path is not misjudged', async () => {
+void test('F7: self-pruning stale-debt check is opt-in — off by default so a fixture reusing a real debt file path is not misjudged', async () => {
 	// This exact relative path is a real KNOWN_HANDOFF_GUARD_DEBT file in the
 	// live scripts/check-design-system.mjs list, registered against a
 	// completely different sourceIncludes substring than this fixture's
@@ -3611,7 +3611,7 @@ test('F7: self-pruning stale-debt check is opt-in — off by default so a fixtur
 	);
 });
 
-test('F9: no-important-foundation catches the Tailwind v4 `suffix!` syntax, not just the dead v3 `!prefix` form', async () => {
+void test('F9: no-important-foundation catches the Tailwind v4 `suffix!` syntax, not just the dead v3 `!prefix` form', async () => {
 	const root = await makeFixture({
 		'src/components/table/v4-important.tsx':
 			'<div className="border-transparent! top-1/2!">Bad</div>',
@@ -3630,7 +3630,7 @@ test('F9: no-important-foundation catches the Tailwind v4 `suffix!` syntax, not 
 	);
 });
 
-test('F9: no-important-foundation now scans app.css, where the real !important declarations live', async () => {
+void test('F9: no-important-foundation now scans app.css, where the real !important declarations live', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': '.new-rule {\n\tcolor: red !important;\n}\n',
 	});
@@ -3654,7 +3654,7 @@ test('F9: no-important-foundation now scans app.css, where the real !important d
 // matcher did `source.includes(snippet)` against the whole FILE, so one
 // occurrence anywhere let EVERY violation of the same rule in that file
 // through — including a second, unrelated offense on a different line.
-test('F824 ui F1: a guardDebt entry covers only its budgeted occurrences — violations beyond it are reported', async () => {
+void test('F824 ui F1: a guardDebt entry covers only its budgeted occurrences — violations beyond it are reported', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': [
 			'<div className="rounded-full">budgeted</div>',
@@ -3686,7 +3686,7 @@ test('F824 ui F1: a guardDebt entry covers only its budgeted occurrences — vio
 // F824 tests F2: duplicates of the SAME snippet each consume one unit of the
 // entry's budget — a copy-pasted repeat of the debt line cannot ride the same
 // single-shot exemption forever.
-test('F824 tests F2: duplicate occurrences of a debt snippet consume the budget one-for-one', async () => {
+void test('F824 tests F2: duplicate occurrences of a debt snippet consume the budget one-for-one', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': [
 			'<div className="rounded-full">duplicate</div>',
@@ -3716,7 +3716,7 @@ test('F824 tests F2: duplicate occurrences of a debt snippet consume the budget 
 	assert.equal(debtRuleHits[0].line, 2);
 });
 
-test('F824: occurrences within an explicit budget stay suppressed', async () => {
+void test('F824: occurrences within an explicit budget stay suppressed', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': [
 			'<div className="rounded-full">a</div>',
@@ -3797,7 +3797,7 @@ void test('r5-MAJOR: an exact-line raw-colour debt entry surfaces a colour appen
 // single unit of an N-measured budget, leaving N−1 units of permanent slack
 // that silently re-permitted N−1 NEW violations (tooltip.tsx: four
 // `top-1/2!` on one Arrow line against maxOccurrences 4).
-test('r1-fix: a multi-occurrence line spends one budget unit per occurrence it carries', async () => {
+void test('r1-fix: a multi-occurrence line spends one budget unit per occurrence it carries', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.tsx': [
 			'<div className="rounded-full" data-alt="rounded-full">both on one line</div>',
@@ -3854,7 +3854,7 @@ const countSnippetOccurrencesInFile = async (debt: GuardDebtEntry) => {
 // exact assertion fail on today's real data — the tooltip entry then carries
 // budget 4 against one consuming LINE, i.e. slack 3. The tooltip assertions
 // below pin the concrete case so the proof cannot decay into vacuity.
-test('r1-fix: every KNOWN_GUARD_DEBT budget equals the exact current occurrence count (zero slack)', async () => {
+void test('r1-fix: every KNOWN_GUARD_DEBT budget equals the exact current occurrence count (zero slack)', async () => {
 	const violations = await scanFront2DesignSystem({
 		checkStaleDebt: false,
 		checkTokenGuards: false,
@@ -3909,7 +3909,7 @@ test('r1-fix: every KNOWN_GUARD_DEBT budget equals the exact current occurrence 
 // r1-fix: the slack detector itself works — an over-budgeted entry in a
 // fixture produces an explicit guard-debt-budget-slack finding naming both
 // numbers (this is the exact shape the round-1 review proved exploitable).
-test('r1-fix: checkDebtBudgetSlack flags an entry whose budget exceeds the real occurrence count', async () => {
+void test('r1-fix: checkDebtBudgetSlack flags an entry whose budget exceeds the real occurrence count', async () => {
 	const root = await makeFixture({
 		'src/components/table/r1-slack.tsx':
 			'<div className="rounded-full">single occurrence</div>',
@@ -3967,7 +3967,7 @@ test('r1-fix: checkDebtBudgetSlack flags an entry whose budget exceeds the real 
 // counterpart), so a token defined ONLY in html.dark passed as clean while
 // its light-mode value silently fell back to whatever cascade default
 // applied. Dark-only colour tokens are flagged by the same rule.
-test('F824 ui F2: token-theme-parity flags a colour token declared only in html.dark', async () => {
+void test('F824 ui F2: token-theme-parity flags a colour token declared only in html.dark', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -3996,7 +3996,7 @@ test('F824 ui F2: token-theme-parity flags a colour token declared only in html.
 	assert.equal(darkOnlyHits.length, 1);
 });
 
-test('F3: token-theme-parity flags a colour token declared in :root with no html.dark counterpart', async () => {
+void test('F3: token-theme-parity flags a colour token declared in :root with no html.dark counterpart', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -4029,7 +4029,7 @@ test('F3: token-theme-parity flags a colour token declared in :root with no html
 	assert.match(parityHits[0].source, /--publy-alert-critical-bg/);
 });
 
-test('F3: token-theme-parity does not flag a token whose value only references another (already themed) token', async () => {
+void test('F3: token-theme-parity does not flag a token whose value only references another (already themed) token', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -4056,7 +4056,7 @@ test('F3: token-theme-parity does not flag a token whose value only references a
 	);
 });
 
-test('F3: token-theme-parity does not flag the documented theme-invariant allowlist', async () => {
+void test('F3: token-theme-parity does not flag the documented theme-invariant allowlist', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -4083,7 +4083,7 @@ test('F3: token-theme-parity does not flag the documented theme-invariant allowl
 	);
 });
 
-test('F3: token-must-be-declared flags a --publy-* reference with no declaration anywhere in app.css', async () => {
+void test('F3: token-must-be-declared flags a --publy-* reference with no declaration anywhere in app.css', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': ':root {\n\t--publy-primary: #fdc700;\n}\n',
 		'src/components/ui/card.tsx':
@@ -4105,7 +4105,7 @@ test('F3: token-must-be-declared flags a --publy-* reference with no declaration
 	assert.match(declaredHits[0].source, /--publy-shadow-card/);
 });
 
-test('F3: token-must-be-declared does not flag a reference to a token declared in app.css', async () => {
+void test('F3: token-must-be-declared does not flag a reference to a token declared in app.css', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': ':root {\n\t--publy-primary: #fdc700;\n}\n',
 		'src/components/ui/card.tsx':
@@ -4130,7 +4130,7 @@ test('F3: token-must-be-declared does not flag a reference to a token declared i
 // without stripping comments, so a commented-out mention of a token name
 // satisfied `token-must-be-declared` for a real usage even though no actual
 // declaration exists anywhere.
-test('W6-GUARDS: token-must-be-declared still flags a reference whose only "declaration" is inside a CSS comment', async () => {
+void test('W6-GUARDS: token-must-be-declared still flags a reference whose only "declaration" is inside a CSS comment', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css':
 			':root {\n\t/* --publy-missing: reserved; */\n\t--publy-primary: #fdc700;\n}\n',
@@ -4156,7 +4156,7 @@ test('W6-GUARDS: token-must-be-declared still flags a reference whose only "decl
 // a token that is genuinely declared in :root but only ever COMMENTED in
 // html.dark — the parity guard must still see it as missing a real dark
 // counterpart.
-test('W6-GUARDS: token-theme-parity still flags a token whose only html.dark "counterpart" is inside a CSS comment', async () => {
+void test('W6-GUARDS: token-theme-parity still flags a token whose only html.dark "counterpart" is inside a CSS comment', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css':
 			':root {\n\t--publy-primary: #fdc700;\n}\n\nhtml.dark {\n\t/* --publy-primary: dark value pending; */\n}\n',
@@ -4176,7 +4176,7 @@ test('W6-GUARDS: token-theme-parity still flags a token whose only html.dark "co
 	assert.match(parityHits[0].source, /--publy-primary/);
 });
 
-test('F3: token guards are opt-in — off by default so an existing fixture without a full token layer is not misjudged', async () => {
+void test('F3: token guards are opt-in — off by default so an existing fixture without a full token layer is not misjudged', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': ':root {\n\t--publy-alert-critical-bg: #fee2e2;\n}\n',
 		'src/components/ui/card.tsx': 'var(--publy-undeclared-token)',
@@ -4197,7 +4197,7 @@ test('F3: token guards are opt-in — off by default so an existing fixture with
 	);
 });
 
-test('F4: no-important-foundation now scans src/components/ui/ and src/routes/, where r1 left a bg-red-500!-shaped regression invisible', async () => {
+void test('F4: no-important-foundation now scans src/components/ui/ and src/routes/, where r1 left a bg-red-500!-shaped regression invisible', async () => {
 	const root = await makeFixture({
 		'src/components/ui/new-primitive.tsx':
 			'<div className="bg-red-500!">Bad</div>',
@@ -4229,7 +4229,7 @@ test('F4: no-important-foundation now scans src/components/ui/ and src/routes/, 
 	);
 });
 
-test('F4: no-important-foundation excludes test-file string fixtures under src/routes/ from the widened scan', async () => {
+void test('F4: no-important-foundation excludes test-file string fixtures under src/routes/ from the widened scan', async () => {
 	const root = await makeFixture({
 		'src/routes/authed/staff/example.test.tsx':
 			"target: { value: 'Not Valid!' },",
@@ -4248,7 +4248,7 @@ test('F4: no-important-foundation excludes test-file string fixtures under src/r
 	);
 });
 
-test('F4: the real src/components/ui/ pre-existing `!`-suffix usages (badge, tabs, tooltip) are recorded debt, not silent violations', async () => {
+void test('F4: the real src/components/ui/ pre-existing `!`-suffix usages (badge, tabs, tooltip) are recorded debt, not silent violations', async () => {
 	const violations = await scanFront2DesignSystem({ checkStaleDebt: true });
 
 	assert.deepEqual(
@@ -4265,7 +4265,7 @@ test('F4: the real src/components/ui/ pre-existing `!`-suffix usages (badge, tab
 	);
 });
 
-test('F4: no-raw-visual-color is multi-line-aware — a wrapped box-shadow with the property name and the colour literal on different lines still fails', async () => {
+void test('F4: no-raw-visual-color is multi-line-aware — a wrapped box-shadow with the property name and the colour literal on different lines still fails', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			'@layer components {',
@@ -4292,7 +4292,7 @@ test('F4: no-raw-visual-color is multi-line-aware — a wrapped box-shadow with 
 	assert.match(colorViolations[0].source, /rgb\(0 0 0 \/ 0\.15\)/);
 });
 
-test('F4: no-raw-visual-color multi-line scanning still respects the :root/html.dark token-layer exemption', async () => {
+void test('F4: no-raw-visual-color multi-line scanning still respects the :root/html.dark token-layer exemption', async () => {
 	const root = await makeFixture({
 		'src/styles/app.css': [
 			':root {',
@@ -4314,7 +4314,7 @@ test('F4: no-raw-visual-color multi-line scanning still respects the :root/html.
 	);
 });
 
-test('F4: the real .publy-selection-bar rule no longer hardcodes a raw rgb() shadow (moved to a token)', async () => {
+void test('F4: the real .publy-selection-bar rule no longer hardcodes a raw rgb() shadow (moved to a token)', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4326,7 +4326,7 @@ test('F4: the real .publy-selection-bar rule no longer hardcodes a raw rgb() sha
 	assert.match(ruleMatch[1], /var\(--publy-shadow-selection-bar\)/);
 });
 
-test('F6: each .publy-state-icon presentation declares its glyph size exactly once, in the un-layered block', async () => {
+void test('F6: each .publy-state-icon presentation declares its glyph size exactly once, in the un-layered block', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4359,7 +4359,7 @@ test('F6: each .publy-state-icon presentation declares its glyph size exactly on
 	);
 });
 
-test('F6: the tbody last-child border-bottom rule no longer has a dead layered `{ border-bottom: 0 }` duplicate, and its comment no longer claims a specificity/order win', async () => {
+void test('F6: the tbody last-child border-bottom rule no longer has a dead layered `{ border-bottom: 0 }` duplicate, and its comment no longer claims a specificity/order win', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4376,7 +4376,7 @@ test('F6: the tbody last-child border-bottom rule no longer has a dead layered `
 	assert.doesNotMatch(css, /same specificity, declared later wins/);
 });
 
-test('F6: the auth panel, T6B, TEN-2 and P3 component rules moved into @layer components', async () => {
+void test('F6: the auth panel, T6B, TEN-2 and P3 component rules moved into @layer components', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4435,7 +4435,7 @@ test('F6: the auth panel, T6B, TEN-2 and P3 component rules moved into @layer co
 	assert.equal(layeredAtLine[chromeLineIndex], false);
 });
 
-test('F1: the --publy-z-* popup stacking scale keeps popups above the drawer/dialog surface, which is above the overlay backdrop', async () => {
+void test('F1: the --publy-z-* popup stacking scale keeps popups above the drawer/dialog surface, which is above the overlay backdrop', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4470,7 +4470,7 @@ test('F1: the --publy-z-* popup stacking scale keeps popups above the drawer/dia
 	);
 });
 
-test('F3: the real app.css token layer passes both guards with zero violations', async () => {
+void test('F3: the real app.css token layer passes both guards with zero violations', async () => {
 	const violations = await scanFront2DesignSystem({ checkTokenGuards: true });
 
 	assert.deepEqual(
@@ -4489,7 +4489,7 @@ test('F3: the real app.css token layer passes both guards with zero violations',
 // hundreds of times per scan — pure waste that only shows up as CPU burn
 // while vitest workers are starving (the flake's condition). The ranges must
 // be derived once per distinct lines array and reused.
-test('app.css token-layer block ranges are computed once per scan, not per matched line', async () => {
+void test('app.css token-layer block ranges are computed once per scan, not per matched line', async () => {
 	scanFront2DesignSystemInternals.resetTokenLayerRangeCacheForTestObservation();
 
 	const violations = await scanFront2DesignSystem({ checkTokenGuards: true });
@@ -4518,7 +4518,7 @@ test('app.css token-layer block ranges are computed once per scan, not per match
 // reason wordier than the bar requires — the structural backstop is this
 // inventory diff. A design-system-ignore comment that isn't in
 // src/lib/testing/suppression-inventory.json (planted here, never regenerated) must fail.
-test('checkSuppressionInventory: an undocumented design-system-ignore suppression fails the guard', async () => {
+void test('checkSuppressionInventory: an undocumented design-system-ignore suppression fails the guard', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'{/* design-system-ignore: no-rounded-full-or-999-radius a brand new undocumented reason */}',
@@ -4539,7 +4539,7 @@ test('checkSuppressionInventory: an undocumented design-system-ignore suppressio
 	);
 });
 
-test('checkSuppressionInventory: is opt-in — off by default so ordinary fixtures are not misjudged against the real inventory', async () => {
+void test('checkSuppressionInventory: is opt-in — off by default so ordinary fixtures are not misjudged against the real inventory', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx': [
 			'{/* design-system-ignore: no-rounded-full-or-999-radius a brand new undocumented reason */}',
@@ -4560,7 +4560,7 @@ test('checkSuppressionInventory: is opt-in — off by default so ordinary fixtur
 	);
 });
 
-test('checkSuppressionInventory: the real repo has zero drift against the committed inventory', async () => {
+void test('checkSuppressionInventory: the real repo has zero drift against the committed inventory', async () => {
 	const violations = await scanFront2DesignSystem({
 		checkSuppressionInventory: true,
 	});
@@ -4607,7 +4607,7 @@ const DIVERGENCE_CORPUS = [
 	},
 ];
 
-test('the live guard and src/lib/testing/suppression-inventory.json discovery never disagree on whether a line is a suppression site', async () => {
+void test('the live guard and src/lib/testing/suppression-inventory.json discovery never disagree on whether a line is a suppression site', async () => {
 	for (const { name, previousLine } of DIVERGENCE_CORPUS) {
 		const relativePath = 'src/components/w5-harden2-divergence.tsx';
 		const root = await makeFixture({
@@ -4644,7 +4644,7 @@ test('the live guard and src/lib/testing/suppression-inventory.json discovery ne
 // character) is a DIFFERENT, unknown rule id, yet it silently suppressed
 // `no-raw-visual-color` violations: the guard certified the line as clean
 // under a rule name nobody defined.
-test('F824-shell-F3: a typoed rule id that merely prefixes the real id does not suppress the real rule', async () => {
+void test('F824-shell-F3: a typoed rule id that merely prefixes the real id does not suppress the real rule', async () => {
 	const root = await makeFixture({
 		'src/components/table/shell-f3-typo.tsx': [
 			'// design-system-ignore: no-raw-visual-colors — stray-character id must not absorb the real rule',
@@ -4667,7 +4667,7 @@ test('F824-shell-F3: a typoed rule id that merely prefixes the real id does not 
 // Second half of the gap: an unknown id is not merely ignored — it should be
 // REJECTED with an explicit finding, never silently honoured (and never
 // silently swallowed either, which hides dead suppressions).
-test('F824-shell-F3: an unknown rule id in a design-system-ignore suppression is rejected with an explicit finding', async () => {
+void test('F824-shell-F3: an unknown rule id in a design-system-ignore suppression is rejected with an explicit finding', async () => {
 	const root = await makeFixture({
 		'src/components/table/shell-f3-unknown.tsx': [
 			'// design-system-ignore: no-such-rule-anywhere — invented id',
@@ -4695,7 +4695,7 @@ test('F824-shell-F3: an unknown rule id in a design-system-ignore suppression is
 // Companion regression control: the exact-id form (id followed by a word
 // boundary) keeps suppressing as before — the boundary fix must not
 // overcorrect into rejecting every legitimate suppression.
-test('F824-shell-F3: the exact rule id still suppresses (boundary-fix control)', async () => {
+void test('F824-shell-F3: the exact rule id still suppresses (boundary-fix control)', async () => {
 	const root = await makeFixture({
 		'src/components/table/shell-f3-ok.tsx': [
 			'// design-system-ignore: no-raw-visual-color — legacy palette probe kept deliberately raw',

@@ -2,21 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
+import { commitDirtyFields } from '~/lib/forms/dirty-patch';
+import { saveDirtyPatch } from '~/lib/forms/save-dirty-patch';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	invalidateTenantSettingsGeneralQuery,
 	useUpdateTenantSettingsGeneralMutation,
 	type TenantSettingsGeneral,
 } from '~/lib/query/tenant-settings-general';
-
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
 	toSettingsGeneralFormValues,
@@ -89,33 +82,17 @@ export const useSettingsGeneralSubmit = ({
 			return;
 		}
 
-		setServerError('');
-		try {
-			await updateSettings.mutateAsync(updateInput);
-		} catch (error) {
-			if (shouldLogoutForFailure(error)) {
-				setShouldLogout(true);
-				return;
-			}
-
-			setServerError(
-				getFailureMessage(toApiFailure(error), {
-					fallback: t('unknown-error'),
-				}),
-			);
-			await displayLocalMutationFailure(error, t('unknown-error'));
-			return;
-		}
-
-		// The write is durable — mark only the committed fields clean at their
-		// new values so a retry cannot resend already-saved values.
-		for (const field of EDITABLE_FIELDS) {
-			if (dirtyFields[field]) {
-				methods.resetField(field, { defaultValue: values[field] });
-			}
-		}
-		await invalidateTenantSettingsGeneralQuery(queryClient, tenantId);
-		toastLocalMutationResult.success(t('settings-updated-success'));
+		await saveDirtyPatch({
+			send: () => updateSettings.mutateAsync(updateInput),
+			fallbackMessage: t('unknown-error'),
+			setServerError,
+			setShouldLogout,
+			onSaved: async () => {
+				commitDirtyFields(methods, values, dirtyFields, EDITABLE_FIELDS);
+				await invalidateTenantSettingsGeneralQuery(queryClient, tenantId);
+				toastLocalMutationResult.success(t('settings-updated-success'));
+			},
+		});
 	});
 
 	return { onSubmit, isPending: updateSettings.isPending };

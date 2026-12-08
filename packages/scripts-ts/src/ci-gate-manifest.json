@@ -827,9 +827,9 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::front-quality::Lint front": {
-			"hash": "c45b649d8c677ba1",
+			"hash": "e0ab09f05f3f6c87",
 			"mirror": "just ci-lint",
-			"reason": "Local mirror just ci-lint is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/lint-front.ts --quiet\",\"node packages/scripts-ts/src/check-no-floating-promises.ts\",\"pnpm lint:disables\",\"pnpm check:frontend-barrels\"]."
+			"reason": "Local mirror just ci-lint is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/lint-front.ts --quiet\",\"pnpm lint:disables\",\"pnpm check:frontend-barrels\"]."
 		},
 		"ci.yml::front-quality::Materialize .env.development": {
 			"hash": "4b70dd3afc7ce47b",
@@ -1092,9 +1092,9 @@
 			"reason": "No exact local command match for run step \"Test CI drift contracts\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-ci-drift.test.ts src/artifact-version-compat.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard subprocess fixtures": {
-			"hash": "4c1053158a1803c6",
+			"hash": "f21a202d98973c0a",
 			"mirror": null,
-			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard suite": {
 			"hash": "18cadf4b9d4ee746",

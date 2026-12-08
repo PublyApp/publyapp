@@ -65,7 +65,7 @@ export const formatLocalizedDate = (
 export const parseLocalizedDate = (
 	raw: string,
 	locale: string,
-): string | undefined | '' => {
+): string | undefined => {
 	const trimmed = raw.trim();
 	if (trimmed.length === 0) {
 		return '';

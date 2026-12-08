@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -19,10 +20,7 @@ import { formatDateTime } from '~/utils/format-time';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import {
-	formatTenantStatusLabel,
-	formatTenantUserAccessLabel,
-} from '../tenants/$tenantId/_tenant-display';
+import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-display';
 
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 

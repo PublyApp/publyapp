@@ -1,4 +1,6 @@
 import { Link } from '@tanstack/react-router';
+import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
+import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -10,10 +12,6 @@ import {
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
-import {
-	formatTenantUserAccessLabel,
-	formatTenantUserStatusLabel,
-} from '~/routes/authed/staff/tenants/$tenantId/_tenant-details-shell';
 
 import { tenantUsersPreviewVariables } from './_queries';
 

@@ -16,6 +16,7 @@ const SAFE_KEYS = new Set([
 const TOKEN_PATTERN = /[A-Za-z0-9_\-+=]{24,}/g; // no '/': paths stay readable
 
 const TEXT_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+	// oxlint-disable-next-line eslint/no-control-regex -- redacts C0 control characters on purpose
 	[/[\x00-\x1F]+/g, ' '],
 	[/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[REDACTED]@'],
 	[/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[redacted-jwt]'],

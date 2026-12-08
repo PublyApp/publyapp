@@ -19,7 +19,7 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const { generateRouteTree, loadRouteTreeGenerator, resolveGeneratorEntryUrl } =
 	await import('./route-tree-generator.ts');
 
-test('resolveGeneratorEntryUrl derives the generator from @tanstack/react-start via normal module resolution', () => {
+void test('resolveGeneratorEntryUrl derives the generator from @tanstack/react-start via normal module resolution', () => {
 	const url = resolveGeneratorEntryUrl();
 
 	assert.match(url, /^file:/, 'resolved entry must be a file:// URL');
@@ -30,7 +30,7 @@ test('resolveGeneratorEntryUrl derives the generator from @tanstack/react-start 
 	);
 });
 
-test('the resolved generator is the exact copy start-plugin-core declares', async () => {
+void test('the resolved generator is the exact copy start-plugin-core declares', async () => {
 	// Independent re-derivation: walk the same dependency chain through
 	// createRequire and compare. If the script ever resolves a stray second
 	// copy of router-generator (version skew against the Vite plugin), the
@@ -52,7 +52,7 @@ test('the resolved generator is the exact copy start-plugin-core declares', asyn
 	);
 });
 
-test('the module source no longer hardcodes a store path or pinned generator version', async () => {
+void test('the module source no longer hardcodes a store path or pinned generator version', async () => {
 	const source = await readFile(
 		path.join(scriptsDir, 'route-tree-generator.ts'),
 		'utf8',
@@ -70,18 +70,18 @@ test('the module source no longer hardcodes a store path or pinned generator ver
 	);
 });
 
-test('loadRouteTreeGenerator exposes the Generator/getConfig API', async () => {
+void test('loadRouteTreeGenerator exposes the Generator/getConfig API', async () => {
 	const mod = await loadRouteTreeGenerator();
 
 	assert.equal(typeof mod.Generator, 'function');
 	assert.equal(typeof mod.getConfig, 'function');
 });
 
-test('resolveGeneratorEntryUrl is stable across calls', () => {
+void test('resolveGeneratorEntryUrl is stable across calls', () => {
 	assert.equal(resolveGeneratorEntryUrl(), resolveGeneratorEntryUrl());
 });
 
-test('generateRouteTree writes a non-empty routeTree.gen.ts into an isolated fixture root', async () => {
+void test('generateRouteTree writes a non-empty routeTree.gen.ts into an isolated fixture root', async () => {
 	const { cp, mkdtemp, rm } = await import('node:fs/promises');
 
 	const scratch = await mkdtemp(
