@@ -3,7 +3,7 @@ import { IconAlertCircle, IconInfoCircle } from '@tabler/icons-react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AuthAlert } from '~/components/auth/auth-alert';
@@ -13,8 +13,12 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { FEATURES } from '~/lib/flags';
-import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import {
+	applyValidationFailure,
+	type TranslateFieldError,
+} from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { registerAndRequestEmailVerification } from '~/lib/server/auth-actions';
 
 import {
@@ -64,9 +68,38 @@ const SignUpTermsFooter = () => {
 	);
 };
 
+type SignupFailureHandlers = {
+	fallbackMessage: string;
+	translateFieldError: TranslateFieldError;
+	setError: UseFormSetError<SignUpFormValues>;
+	setErrorMessage: (message: string) => void;
+};
+
+const SIGNUP_FIELDS = ['firstName', 'lastName', 'email', 'password'] as const;
+
+const handleSignupFailure = (
+	error: unknown,
+	handlers: SignupFailureHandlers,
+) => {
+	const failure = toApiFailure(error);
+
+	const mappedToField = applyValidationFailure(
+		failure,
+		SIGNUP_FIELDS,
+		handlers.setError,
+		handlers.translateFieldError,
+	);
+	if (!mappedToField) {
+		handlers.setErrorMessage(
+			getFailureMessage(failure, { fallback: handlers.fallbackMessage }),
+		);
+	}
+};
+
 const SignUpRoute = () => {
 	const navigate = useNavigate();
 	const { t } = useTranslation(['auth', 'common']);
+	const translateFieldError = useFieldErrorTranslator();
 	const [errorMessage, setErrorMessage] = useState('');
 	const signupsEnabled = FEATURES.auth.signupsEnabled;
 	const isHydrated = useHydrated();
@@ -124,29 +157,12 @@ const SignUpRoute = () => {
 				});
 			}
 		} catch (error) {
-			const failure = toApiFailure(error);
-
-			if (failure.kind === 'validation') {
-				const mappedToField = applyValidationFailure(
-					failure,
-					['firstName', 'lastName', 'email', 'password'] as const,
-					setError,
-				);
-				if (!mappedToField) {
-					setErrorMessage(
-						getFailureMessage(failure, {
-							fallback: t('common:an-error-occurred'),
-						}),
-					);
-				}
-				return;
-			}
-
-			setErrorMessage(
-				getFailureMessage(failure, {
-					fallback: t('common:an-error-occurred'),
-				}),
-			);
+			handleSignupFailure(error, {
+				fallbackMessage: t('common:an-error-occurred'),
+				translateFieldError,
+				setError,
+				setErrorMessage,
+			});
 		}
 	};
 

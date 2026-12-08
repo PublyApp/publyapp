@@ -40,10 +40,12 @@ public class ReqBodyValidationFilter<TRequest> : IEndpointFilter {
 		);
 
 		if (!result.IsValid) {
+			var report = ValidationFailureReport.From(result.Errors);
 			return TypedProblems.ValidationProblem(
 				"Request body validation failed",
 				ResponseKeys.RequestBodyValidationFailed,
-				result.ToDictionary()
+				report.Errors,
+				errorCodes: report.Codes
 			);
 		}
 

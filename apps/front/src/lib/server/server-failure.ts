@@ -1,4 +1,5 @@
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
 import type { JsonObject } from '@org/shared-ts/types/json.types';
 
 export type ServerFailurePayload = {
@@ -7,6 +8,8 @@ export type ServerFailurePayload = {
 	title: string;
 	detail: string;
 	errors?: Record<string, string[]>;
+	/** The API's machine-readable code per field error, for the client to translate. */
+	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
 	/** The API problem's `traceId` extension, when the response carried one. */
 	traceId?: string;
@@ -36,6 +39,7 @@ const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
 			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
 			detail: failure.detail ?? 'One or more input fields are invalid.',
 			errors: failure.fieldErrors,
+			errorCodes: failure.fieldErrorCodes,
 			translationKey: failure.translationKey,
 			traceId: readTraceId(failure.extensions),
 		};
@@ -84,6 +88,7 @@ export class ServerFailure extends Error {
 	title: string;
 	detail: string;
 	errors?: Record<string, string[]>;
+	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
 	traceId?: string;
 
@@ -95,6 +100,7 @@ export class ServerFailure extends Error {
 		this.title = payload.title;
 		this.detail = payload.detail;
 		this.errors = payload.errors;
+		this.errorCodes = payload.errorCodes;
 		this.translationKey = payload.translationKey;
 		this.traceId = payload.traceId;
 	}

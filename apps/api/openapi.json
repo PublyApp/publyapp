@@ -24292,6 +24292,25 @@
           "Active"
         ]
       },
+      "ValidationErrorCode": {
+        "required": [
+          "code",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "One machine-readable field error: a stable snake_case code and the\nvalues its message is built from (for example min = 12). The client translates\nthe pair into the viewer's language; the English text stays in the problem's errors member."
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -24333,6 +24352,17 @@
               }
             },
             "description": "Dictionary of field names to error messages.\nSerialized as \"errors\" in the JSON response."
+          },
+          "errorCodes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "description": "One machine-readable field error: a stable snake_case code and the\nvalues its message is built from (for example min = 12). The client translates\nthe pair into the viewer's language; the English text stays in the problem's errors member.",
+                "$ref": "#/components/schemas/ValidationErrorCode"
+              }
+            },
+            "description": "The same fields as the errors member, one entry per message in the same order:\na stable code and its parameters for the client to translate.\nSerialized as \"errorCodes\"; empty when the failure carries no codes."
           },
           "translationKey": {
             "type": "string",

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using FluentValidation;
 
 using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 
 namespace PublyApp.Api.Lib.Validation;
@@ -90,7 +91,8 @@ public static class JsonElementRules {
 				}
 				return e.GetString().IsValidEmailAddress();
 			})
-			.WithMessage("Invalid email address");
+			.WithMessage("Invalid email address")
+			.WithErrorCode(ValidationErrorCodes.Email);
 	}
 
 	/// <summary>
@@ -109,14 +111,18 @@ public static class JsonElementRules {
 			.WithMessage("Password is required")
 			.Must(e => e.ValueKind == JsonValueKind.String)
 			.WithMessage("Password must be a string")
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String) {
 					return false;
 				}
 				var str = e.GetString();
 				return str is not null
 					&& str.Length >= minLen;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLen
+			)
 			.WithMessage(
 				"Password must be at least "
 				+ $"{minLen} characters long"
@@ -146,7 +152,8 @@ public static class JsonElementRules {
 			})
 			.WithMessage(
 				$"{fieldName} must not be empty"
-			);
+			)
+			.WithErrorCode(ValidationErrorCodes.Required);
 	}
 
 	/// <summary>
@@ -427,12 +434,16 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a non-empty string, null, or omitted"
 			)
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind is not JsonValueKind.String || maxLength is null) {
 					return true;
 				}
 				return (e.GetString()?.Length ?? 0) <= maxLength.Value;
-			})
+			},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength ?? int.MaxValue
+			)
 			.WithMessage(
 				$"{fieldName} must be at most {maxLength} characters long"
 			);
@@ -549,12 +560,16 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a valid email address"
 			)
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e is null || e.Value.ValueKind != JsonValueKind.String) {
 					return true;
 				}
 				return (e.Value.GetString()?.Length ?? 0) <= maxLength;
-			})
+			},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at most {maxLength} characters long"
 			);
@@ -591,12 +606,16 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a valid email address, null, or omitted"
 			)
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String) {
 					return true;
 				}
 				return (e.GetString()?.Length ?? 0) <= maxLength;
-			})
+			},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at most {maxLength} characters long"
 			);
@@ -872,21 +891,30 @@ public static class JsonElementRules {
 				return !string.IsNullOrWhiteSpace(e.GetString());
 			})
 			.WithMessage($"{fieldName} must not be empty")
-			.Must(e => {
+			.WithErrorCode(ValidationErrorCodes.Required)
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String || minLength <= 1) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) >= minLength;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at least {minLength} characters long"
 			)
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) <= maxLength;
-			})
+			},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at most {maxLength} characters long"
 			);
@@ -919,21 +947,30 @@ public static class JsonElementRules {
 				return !string.IsNullOrWhiteSpace(e.GetString());
 			})
 			.WithMessage($"{fieldName} cannot be empty")
-			.Must(e => {
+			.WithErrorCode(ValidationErrorCodes.Required)
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String || minLength <= 1) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) >= minLength;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at least {minLength} characters long"
 			)
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) <= maxLength;
-			})
+			},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at most {maxLength} characters long"
 			);

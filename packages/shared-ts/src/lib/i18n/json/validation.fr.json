@@ -1,0 +1,16 @@
+{
+	"required": "Ce champ est obligatoire.",
+	"email": "Saisissez une adresse e-mail valide.",
+	"min_length": "Au moins {{min}} caractères.",
+	"max_length": "{{max}} caractères au maximum.",
+	"exact_length": "Exactement {{length}} caractères.",
+	"format": "Le format de cette valeur n'est pas valide.",
+	"greater_than": "Doit être supérieur à {{value}}.",
+	"greater_than_or_equal": "Doit être au moins égal à {{value}}.",
+	"less_than": "Doit être inférieur à {{value}}.",
+	"less_than_or_equal": "Doit être au plus égal à {{value}}.",
+	"between": "Doit être compris entre {{min}} et {{max}}.",
+	"equal": "Doit être égal à {{value}}.",
+	"not_equal": "Ne doit pas être égal à {{value}}.",
+	"invalid": "Cette valeur n'est pas valide."
+}

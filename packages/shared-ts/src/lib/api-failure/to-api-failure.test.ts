@@ -377,3 +377,59 @@ describe('toApiFailure field errors in Kiota shape', () => {
 		expect(plain).toMatchObject({ kind: 'validation' });
 	});
 });
+
+describe('toApiFailure field error codes', () => {
+	const codes = [{ code: 'min_length', params: { min: '12' } }];
+
+	test('reads errorCodes next to errors, under camelCase field names', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Password: ['Password must be at least 12 characters long'] },
+			errorCodes: { Password: codes },
+		});
+
+		expect(failure).toMatchObject({
+			kind: 'validation',
+			fieldErrorCodes: { password: codes },
+		});
+	});
+
+	test('reads errorCodes held under additionalData (Kiota shape)', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { additionalData: { Password: ['too short'] } },
+			errorCodes: { additionalData: { Password: codes } },
+		});
+
+		expect(failure).toMatchObject({
+			kind: 'validation',
+			fieldErrorCodes: { password: codes },
+		});
+	});
+
+	test('keeps numeric params as text and drops entries without a code', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Name: ['too long'] },
+			errorCodes: {
+				Name: [{ code: 'max_length', params: { max: 128 } }, { params: {} }],
+			},
+		});
+
+		expect(failure).toMatchObject({
+			fieldErrorCodes: {
+				name: [{ code: 'max_length', params: { max: '128' } }],
+			},
+		});
+	});
+
+	test('has no codes when the API sent none', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Name: ['too long'] },
+		});
+
+		expect(failure).toMatchObject({ kind: 'validation' });
+		expect(failure).toHaveProperty('fieldErrorCodes', undefined);
+	});
+});

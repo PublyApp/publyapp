@@ -2,6 +2,7 @@ import type { JsonObject } from '../../types/json.types';
 import type {
 	AbortFailure,
 	ApiFailure,
+	FieldErrorCode,
 	NetworkFailure,
 	ProblemFailure,
 	UnknownFailure,
@@ -63,9 +64,11 @@ const toCamelCase = (field: string): string => {
 	return field.charAt(0).toLowerCase() + field.slice(1);
 };
 
-const toRecordOfStringArrays = (
+// Reads a `field -> [items]` dictionary, keeping the items `parseItem` accepts.
+const toRecordOfArrays = <TItem>(
 	value: unknown,
-): Record<string, string[]> | undefined => {
+	parseItem: (candidate: unknown) => TItem | undefined,
+): Record<string, TItem[]> | undefined => {
 	if (!value || typeof value !== 'object') {
 		return undefined;
 	}
@@ -82,17 +85,17 @@ const toRecordOfStringArrays = (
 		return undefined;
 	}
 
-	const parsed: Record<string, string[]> = {};
+	const parsed: Record<string, TItem[]> = {};
 	for (const [field, candidates] of rows) {
 		if (!Array.isArray(candidates)) {
 			continue;
 		}
 
-		const messages = candidates
-			.filter((item): item is string => typeof item === 'string')
-			.filter(Boolean);
-		if (messages.length > 0) {
-			parsed[toCamelCase(field)] = messages;
+		const items = candidates
+			.map(parseItem)
+			.filter((item): item is TItem => item !== undefined);
+		if (items.length > 0) {
+			parsed[toCamelCase(field)] = items;
 		}
 	}
 
@@ -102,6 +105,25 @@ const toRecordOfStringArrays = (
 	return undefined;
 };
 
+const toMessage = (candidate: unknown): string | undefined =>
+	typeof candidate === 'string' && candidate ? candidate : undefined;
+
+const toFieldErrorCode = (candidate: unknown): FieldErrorCode | undefined => {
+	const record = asRecord(candidate);
+	const code = toString(record?.code);
+	if (!record || !code) {
+		return undefined;
+	}
+
+	const params: Record<string, string> = {};
+	for (const [name, value] of Object.entries(asRecord(record.params) ?? {})) {
+		if (typeof value === 'string' || typeof value === 'number') {
+			params[name] = String(value);
+		}
+	}
+	return { code, params };
+};
+
 type ProblemLike = {
 	translationKey: string | undefined;
 	detail: string | undefined;
@@ -109,6 +131,7 @@ type ProblemLike = {
 	status: number | undefined;
 	responseStatusCode: number | undefined;
 	errors: Record<string, string[]> | undefined;
+	errorCodes: Record<string, FieldErrorCode[]> | undefined;
 	extensions: JsonObject | undefined;
 };
 
@@ -132,7 +155,8 @@ const readProblemDetails = (value: unknown): ProblemLike | undefined => {
 		title: toString(candidate.title),
 		status: toNumber(candidate.status),
 		responseStatusCode: toNumber(candidate.responseStatusCode),
-		errors: toRecordOfStringArrays(candidate.errors),
+		errors: toRecordOfArrays(candidate.errors, toMessage),
+		errorCodes: toRecordOfArrays(candidate.errorCodes, toFieldErrorCode),
 		// Kiota keeps the problem's extension members in `additionalData`.
 		extensions: asRecord(candidate.additionalData),
 	};
@@ -231,6 +255,7 @@ const toValidationFailure = (error: unknown): ValidationFailure | undefined => {
 		title: source.title,
 		extensions: source.extensions,
 		fieldErrors: source.errors ?? {},
+		fieldErrorCodes: source.errorCodes,
 	};
 };
 

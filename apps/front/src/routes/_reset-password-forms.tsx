@@ -20,8 +20,12 @@ import { PasswordField } from '~/components/auth/password-field';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
-import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import {
+	applyValidationFailure,
+	type TranslateFieldError,
+} from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { requestPasswordReset, resetPassword } from '~/lib/server/auth-actions';
 
 import {
@@ -172,6 +176,7 @@ type SetNewPasswordFailureHandlers = {
 		error: { message: string },
 	) => void;
 	setErrorMessage: (message: string) => void;
+	translateFieldError: TranslateFieldError;
 };
 
 const SET_NEW_PASSWORD_FIELDS: Array<keyof SetNewPasswordFormValues> = [
@@ -193,6 +198,7 @@ const handleSetNewPasswordFailure = (
 		failure,
 		SET_NEW_PASSWORD_FIELDS,
 		handlers.setFieldError,
+		handlers.translateFieldError,
 	);
 	if (!mappedToField) {
 		handlers.setErrorMessage(
@@ -260,6 +266,7 @@ export const SetNewPasswordForm = ({
 	onInvalidToken: () => void;
 }) => {
 	const { t } = useTranslation(['auth', 'common']);
+	const translateFieldError = useFieldErrorTranslator();
 	const [success, setSuccess] = useState(false);
 	const [errorMessage, setErrorMessage] = useState('');
 	const isHydrated = useHydrated();
@@ -299,6 +306,7 @@ export const SetNewPasswordForm = ({
 				onInvalidToken,
 				setFieldError: setError,
 				setErrorMessage,
+				translateFieldError,
 			});
 		}
 	};
