@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -48,7 +49,9 @@ beforeEach(() => {
 
 describe('useRetryPublicationMutation', () => {
 	test('posts the retry for exactly the given publication', async () => {
-		const post = vi.fn().mockResolvedValue({});
+		const post = vi
+			.fn<(publicationId: string) => Promise<object>>()
+			.mockResolvedValue({});
 		stubClient(post);
 		const { result } = renderHook(() => useRetryPublicationMutation(), {
 			wrapper,
@@ -65,7 +68,9 @@ describe('useRetryPublicationMutation', () => {
 
 describe('useMarkPublicationPublishedMutation', () => {
 	test('posts mark-published for exactly the given publication', async () => {
-		const post = vi.fn().mockResolvedValue({});
+		const post = vi
+			.fn<(publicationId: string) => Promise<object>>()
+			.mockResolvedValue({});
 		mocks.getOrCreateClient.mockReturnValue({
 			posts: {
 				publications: {

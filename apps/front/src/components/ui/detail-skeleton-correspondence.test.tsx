@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  *
@@ -32,6 +33,12 @@ import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { renderWithQueryClient } from '~/test-helpers/create-query-wrapper';
 
+type ToastFn = (
+	message: string,
+	description?: string,
+	durationMs?: number,
+) => void;
+
 // ---- Surface 1: TenantSettingsGeneralPage ----------------------------------
 
 const generalMocks = vi.hoisted(() => ({
@@ -40,7 +47,7 @@ const generalMocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<object>>(),
 	},
 	workspaceTenantId: 'tenant-1',
 }));
@@ -79,16 +86,21 @@ vi.mock('~/lib/query/tenant-settings-general', async () => {
 		...actual,
 		useTenantSettingsGeneralQuery: () => generalMocks.settingsQuery,
 		useUpdateTenantSettingsGeneralMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<(body: unknown) => Promise<object>>(),
 			isPending: false,
 		}),
-		invalidateTenantSettingsGeneralQuery: vi.fn(),
+		invalidateTenantSettingsGeneralQuery:
+			vi.fn<(queryClient: QueryClient, tenantId: string) => Promise<void>>(),
 	};
 });
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn(),
-	toastLocalMutationResult: { success: vi.fn(), error: vi.fn() },
+	displayLocalMutationFailure:
+		vi.fn<(error: unknown, fallbackMessage?: string) => Promise<void>>(),
+	toastLocalMutationResult: {
+		success: vi.fn<ToastFn>(),
+		error: vi.fn<ToastFn>(),
+	},
 }));
 
 const GENERAL_LABELS: TestLabelMap = {
@@ -167,7 +179,7 @@ const profileMocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<object>>(),
 	},
 	workspaceTenantId: 'tenant-1',
 }));
@@ -192,10 +204,11 @@ vi.mock('~/lib/query/tenant-account-profile', async () => {
 		...actual,
 		useAccountProfileQuery: () => profileMocks.profileQuery,
 		useUpdateAccountProfileMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<(body: unknown) => Promise<object>>(),
 			isPending: false,
 		}),
-		invalidateAccountProfileQuery: vi.fn(),
+		invalidateAccountProfileQuery:
+			vi.fn<(queryClient: QueryClient, tenantId: string) => Promise<void>>(),
 	};
 });
 
@@ -454,11 +467,11 @@ describe('detail skeleton ↔ content correspondence (#1558)', () => {
 				<RoleCard
 					tenantId="tenant-1"
 					role={sampleRole}
-					onEditRequest={vi.fn()}
-					onDeleteRequest={vi.fn()}
+					onEditRequest={vi.fn<(role: unknown) => void>()}
+					onDeleteRequest={vi.fn<(role: unknown) => void>()}
 					isSelected={false}
 					isSelectionMode={false}
-					onToggleSelect={vi.fn()}
+					onToggleSelect={vi.fn<(roleId: string) => void>()}
 				/>,
 			);
 			// 3 text blocks (name + description + member/permission meta)

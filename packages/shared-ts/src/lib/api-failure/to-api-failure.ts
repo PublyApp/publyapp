@@ -70,7 +70,14 @@ const toRecordOfStringArrays = (
 		return undefined;
 	}
 
-	const rows = Object.entries(value as JsonObject);
+	// Kiota deserialises the free-form `errors` dictionary into an
+	// AdditionalDataHolder: the field names live under `additionalData`, not on
+	// the object itself. Accept both shapes here, once.
+	const record = value as JsonObject;
+	const rows = Object.entries({
+		...record,
+		...asRecord(record.additionalData),
+	}).filter(([field]) => field !== 'additionalData');
 	if (rows.length === 0) {
 		return undefined;
 	}

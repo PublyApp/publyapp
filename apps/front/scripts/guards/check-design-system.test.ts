@@ -652,7 +652,11 @@ void test('#1352 r2: the REAL probe flow fires within an injected small RUNNER_P
 		.split('\n')
 		.filter((line) => line.trim() !== '')
 		.map((line) => Number(line));
-	assert.equal(pids.length, 2, `fixture pid report expected, got: ${pids}`);
+	assert.equal(
+		pids.length,
+		2,
+		`fixture pid report expected, got: ${JSON.stringify(pids)}`,
+	);
 	const deadline = Date.now() + 5_000;
 	for (const pid of pids) {
 		let gone = false;
@@ -2697,7 +2701,10 @@ void test('r5-ui-F2: flags color-mix() whose operand is a raw hex/rgba literal, 
 	);
 
 	assert.equal(colorViolations.length, 2);
-	assert.deepEqual([...flaggedLines].sort(), [1, 2]);
+	assert.deepEqual(
+		[...flaggedLines].sort((left, right) => left - right),
+		[1, 2],
+	);
 });
 
 // W5-HARDEN (W5-VERIFY2): three evasions different in shape from the
@@ -2729,7 +2736,10 @@ void test('r5-ui-F2 (hardened): flags a raw second operand after var(), a bare n
 	);
 
 	assert.equal(colorViolations.length, 3);
-	assert.deepEqual([...flaggedLines].sort(), [1, 2, 3]);
+	assert.deepEqual(
+		[...flaggedLines].sort((left, right) => left - right),
+		[1, 2, 3],
+	);
 });
 
 // A color-mix() whose colour-interpolation clause (`in oklab`) and every
@@ -2925,7 +2935,10 @@ void test('W5-HARDEN2: still flags a nested color-mix() with its own raw operand
 	);
 
 	assert.equal(colorViolations.length, 2);
-	assert.deepEqual([...flaggedLines].sort(), [1, 2]);
+	assert.deepEqual(
+		[...flaggedLines].sort((left, right) => left - right),
+		[1, 2],
+	);
 });
 
 void test('r4-ui-F3: token-theme-parity flags a light-only root oklch() token with no html.dark counterpart', async () => {

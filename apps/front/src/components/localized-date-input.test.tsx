@@ -43,7 +43,7 @@ afterEach(cleanup);
 
 describe('LocalizedDateInput (#2291 M8)', () => {
 	test('keeps focus in the field when clearing the value', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: string | undefined) => void>();
 		render(<Harness onChange={onChange} />);
 
 		const input = getInput();
@@ -58,7 +58,7 @@ describe('LocalizedDateInput (#2291 M8)', () => {
 	});
 
 	test('shows a visible, associated error for an unparseable date', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: string | undefined) => void>();
 		render(<Harness onChange={onChange} />);
 
 		const input = getInput();
@@ -74,7 +74,7 @@ describe('LocalizedDateInput (#2291 M8)', () => {
 	});
 
 	test('shows the same error for an out-of-range date', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: string | undefined) => void>();
 		render(<Harness onChange={onChange} max="2026-11-02" />);
 
 		const input = getInput();
@@ -112,7 +112,7 @@ describe('LocalizedDateInput (#2291 M8)', () => {
 	});
 
 	test('commits a valid locale date to ISO and clears the error', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: string | undefined) => void>();
 		render(<Harness onChange={onChange} />);
 
 		const input = getInput();

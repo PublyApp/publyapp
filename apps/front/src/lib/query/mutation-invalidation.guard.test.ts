@@ -11,6 +11,7 @@ import { QueryClient } from '@tanstack/react-query';
 // under TypeScript 7 — precedent: check-design-system.ts, same comment).
 import { ts } from 'ts-morph';
 import { describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 /**
  * Mutation-invalidation coherence guard (#359, hardened by #1610).
@@ -100,9 +101,9 @@ import { describe, expect, test, vi } from 'vitest';
  */
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
-		getOrCreateStaffClient: vi.fn(),
-		getOrCreateTenantScopeClient: vi.fn(),
-		getOrCreateClient: vi.fn(),
+		getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
+		getOrCreateTenantScopeClient: vi.fn<(tenantId: string) => StubApiClient>(),
+		getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));

@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 /**
@@ -104,7 +105,7 @@ const renderDataTableWithPagination = (
 				isError: false,
 				error: null,
 				data: undefined,
-				refetch: vi.fn(),
+				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
 			hasActiveSearch={false}
 			pagination={{

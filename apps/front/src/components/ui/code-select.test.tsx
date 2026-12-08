@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 describe('CodeSelect (below md)', () => {
 	test('opens a bottom sheet of options and reports a pick', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(value: 'fr' | 'en') => void>();
 		render(
 			<CodeSelect
 				value="fr"
@@ -52,7 +52,7 @@ describe('CodeSelect (below md)', () => {
 				options={['fr', 'en'] as const}
 				label={(code) => code}
 				ariaLabel="Langue"
-				onChange={vi.fn()}
+				onChange={vi.fn<(value: 'fr' | 'en') => void>()}
 				disabled
 			/>,
 		);
@@ -83,7 +83,7 @@ describe('CodeSelect (md and up)', () => {
 				options={['7d', '30d', 'all'] as const}
 				label={(code) => PERIOD_LABELS[code]}
 				ariaLabel="Période"
-				onChange={vi.fn()}
+				onChange={vi.fn<(value: '7d' | '30d' | 'all') => void>()}
 			/>,
 		);
 

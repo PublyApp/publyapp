@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('SearchField', () => {
 	test('debounces the search once typing rests', () => {
-		const onSearch = vi.fn();
+		const onSearch = vi.fn<(q: string | undefined) => void>();
 		render(<SearchField q="" onSearch={onSearch} placeholder="Rechercher" />);
 
 		const input = screen.getByRole('searchbox');
@@ -30,10 +30,18 @@ describe('SearchField', () => {
 
 	test('an external q replaces the text', () => {
 		const { rerender } = render(
-			<SearchField q="" onSearch={vi.fn()} placeholder="Rechercher" />,
+			<SearchField
+				q=""
+				onSearch={vi.fn<(q: string | undefined) => void>()}
+				placeholder="Rechercher"
+			/>,
 		);
 		rerender(
-			<SearchField q="globex" onSearch={vi.fn()} placeholder="Rechercher" />,
+			<SearchField
+				q="globex"
+				onSearch={vi.fn<(q: string | undefined) => void>()}
+				placeholder="Rechercher"
+			/>,
 		);
 		expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
 			'globex',
@@ -41,7 +49,7 @@ describe('SearchField', () => {
 	});
 
 	test('clearing reports undefined', () => {
-		const onSearch = vi.fn();
+		const onSearch = vi.fn<(q: string | undefined) => void>();
 		render(
 			<SearchField q="acme" onSearch={onSearch} placeholder="Rechercher" />,
 		);
@@ -51,7 +59,7 @@ describe('SearchField', () => {
 	});
 
 	test('the clear control empties the field, reports at once and refocuses it', () => {
-		const onSearch = vi.fn();
+		const onSearch = vi.fn<(q: string | undefined) => void>();
 		render(
 			<SearchField q="acme" onSearch={onSearch} placeholder="Rechercher" />,
 		);
@@ -65,7 +73,13 @@ describe('SearchField', () => {
 	});
 
 	test('no clear control while the field is empty', () => {
-		render(<SearchField q="" onSearch={vi.fn()} placeholder="Rechercher" />);
+		render(
+			<SearchField
+				q=""
+				onSearch={vi.fn<(q: string | undefined) => void>()}
+				placeholder="Rechercher"
+			/>,
+		);
 		expect(screen.queryByRole('button', { name: 'clear-search' })).toBeNull();
 	});
 });

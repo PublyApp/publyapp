@@ -47,7 +47,7 @@ describe('IconColorPicker', () => {
 	});
 
 	test('opens the popover and emits the selected tone with the current icon', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: { icon?: string; tone?: string }) => void>();
 		render(
 			<IconColorPicker
 				value={{ icon: 'shield-check', tone: '2' }}
@@ -70,7 +70,7 @@ describe('IconColorPicker', () => {
 	});
 
 	test('emits the selected icon with the current tone', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: { icon?: string; tone?: string }) => void>();
 		render(
 			<IconColorPicker
 				value={{ icon: 'shield-check', tone: '2' }}
@@ -96,7 +96,7 @@ describe('IconColorPicker', () => {
 		render(
 			<IconColorPicker
 				value={{ icon: 'shield-check', tone: '2' }}
-				onChange={vi.fn()}
+				onChange={vi.fn<(next: { icon?: string; tone?: string }) => void>()}
 			/>,
 		);
 
@@ -116,7 +116,7 @@ describe('IconColorPicker', () => {
 		render(
 			<IconColorPicker
 				value={{ icon: 'shield-check', tone: '2' }}
-				onChange={vi.fn()}
+				onChange={vi.fn<(next: { icon?: string; tone?: string }) => void>()}
 			/>,
 		);
 

@@ -235,7 +235,11 @@ describe('shard-api-tests module selection', () => {
 	it('keeps the selected module classes and every cross-module guard spec', () => {
 		const filtered = filterSuiteByModules(suite, ['Posts']);
 
-		expect([...(filtered ?? new Map()).keys()].sort()).toEqual([
+		expect(
+			[...(filtered ?? new Map()).keys()].sort((left, right) =>
+				left.localeCompare(right),
+			),
+		).toEqual([
 			'PublyApp.Api.Lib.Architecture.TenantPredicateGuardSpec',
 			'PublyApp.Api.Modules.Posts.Handlers.CreatePostSpec',
 			'PublyApp.Api.Modules.Posts.Services.PostServiceSpec',
@@ -280,8 +284,12 @@ describe('shard-api-tests module selection', () => {
 		}
 
 		expect([...owners].filter(([, owned]) => owned.length !== 1)).toEqual([]);
-		expect([...owners.keys()].sort()).toEqual(
-			[...(filtered ?? new Map()).keys()].sort(),
+		expect(
+			[...owners.keys()].sort((left, right) => left.localeCompare(right)),
+		).toEqual(
+			[...(filtered ?? new Map()).keys()].sort((left, right) =>
+				left.localeCompare(right),
+			),
 		);
 		expect(assignedTests).toBe(16);
 	});
@@ -349,7 +357,7 @@ describe('shard-api-tests real suite', () => {
 						className.startsWith('PublyApp.Api.Modules.') &&
 						!className.startsWith('PublyApp.Api.Modules.Posts.'),
 				)
-				.sort(),
+				.sort((left, right) => left.localeCompare(right)),
 		).toEqual([]);
 
 		let selectedTests = 0;

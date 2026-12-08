@@ -10,6 +10,7 @@ import {
 	within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
@@ -99,7 +100,7 @@ describe('HistoryPage', () => {
 	});
 
 	test('opens the event through the row action', () => {
-		const onOpen = vi.fn();
+		const onOpen = vi.fn<(event: HistoryEvent) => void>();
 		renderPage({ onOpen, openLabel: () => 'open event' });
 
 		fireEvent.click(screen.getByRole('button', { name: 'open event' }));
@@ -116,7 +117,7 @@ describe('HistoryPage', () => {
 	});
 
 	test('shows the error surface and retries', () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<QueryDisplayQuery['refetch']>();
 		renderPage({
 			events: [],
 			query: fakeQuery({ isError: true, refetch: onRetry }),
@@ -162,7 +163,7 @@ describe('HistoryPage', () => {
 	});
 
 	test('renders the figures and the export action from the caller', () => {
-		const onExport = vi.fn();
+		const onExport = vi.fn<() => void>();
 		renderPage({
 			cards: <div>a figure</div>,
 			onExport,

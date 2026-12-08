@@ -31,10 +31,11 @@ import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn<() => Record<string, unknown>>(),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
 	useStaffTenantUsersQuery: vi.fn<typeof useStaffTenantUsersQuery>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));

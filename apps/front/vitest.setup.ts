@@ -1,6 +1,7 @@
 import { configure } from '@testing-library/react';
 import { createElement } from 'react';
 import { vi } from 'vitest';
+import type { useLogout } from '~/lib/hooks/use-logout';
 
 /**
  * `waitFor`/`findBy*` default to a 1000ms timeout. Under vitest's file-level
@@ -118,5 +119,7 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('~/lib/hooks/use-logout', () => ({
-	useLogout: () => ({ logout: vi.fn() }),
+	useLogout: () => ({
+		logout: vi.fn<ReturnType<typeof useLogout>['logout']>(),
+	}),
 }));

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { logger } from '@org/shared-ts/lib/logger';
 
 // Mock the env module so resolveOrigin works without a real runtime env
-const mockGetServerEnv = vi.fn();
-const mockGetPublicEnv = vi.fn();
+const mockGetServerEnv = vi.fn<() => Record<string, unknown>>();
+const mockGetPublicEnv = vi.fn<() => Record<string, unknown>>();
 vi.mock('./lib/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./lib/env')>();
 	return {

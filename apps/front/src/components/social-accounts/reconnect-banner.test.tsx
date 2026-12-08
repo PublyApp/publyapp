@@ -97,7 +97,7 @@ describe('ReconnectBanner', () => {
 
 	test('calls onReconnect with the account id on click', async () => {
 		const user = userEvent.setup();
-		const onReconnect = vi.fn();
+		const onReconnect = vi.fn<(accountId: string) => void>();
 		render(
 			<ReconnectBanner
 				accounts={[ACCOUNT]}
