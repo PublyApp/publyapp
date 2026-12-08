@@ -18,7 +18,6 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -26,17 +25,6 @@ type IdentityFormValues = { firstName: string; lastName: string };
 type Methods = UseFormReturn<IdentityFormValues>;
 
 const IDENTITY_FIELDS = ['firstName', 'lastName'] as const;
-
-/** Maps server validation errors onto the fields; falls back to a root error. */
-const applyIdentityFailure = (
-	failure: ApiFailure,
-	setError: Methods['setError'],
-	fallback: string,
-) => {
-	if (!applyValidationFailure(failure, IDENTITY_FIELDS, setError)) {
-		setError('root', { message: getFailureMessage(failure, { fallback }) });
-	}
-};
 
 /** Hydrate once per user, never over an in-progress edit. */
 export const useHydrateIdentity = ({
@@ -85,7 +73,18 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 
 		const failure = toApiFailure(error);
 		if (failure.kind === 'validation') {
-			applyIdentityFailure(failure, methods.setError, t('an-error-occurred'));
+			const mapped = applyValidationFailure(
+				failure,
+				IDENTITY_FIELDS,
+				methods.setError,
+			);
+			if (!mapped) {
+				methods.setError('root', {
+					message: getFailureMessage(failure, {
+						fallback: t('an-error-occurred'),
+					}),
+				});
+			}
 			return;
 		}
 
