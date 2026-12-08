@@ -29,13 +29,12 @@ import type {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 const mocks = vi.hoisted(() => ({
+	useQuery: vi.fn<() => Record<string, unknown>>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<
 			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
 		>(),
-	useStaffDeadLetterDetailQuery:
-		vi.fn<(deadLetterId: string | undefined) => Record<string, unknown>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -46,11 +45,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 		useQueryClient: () => ({
 			invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -128,7 +123,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 				>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
 				'staff',
@@ -393,6 +387,8 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 describe('dead-letter: keyboard accessibility guarantees', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -404,7 +400,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,

@@ -60,11 +60,7 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<
 			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
 		>(),
-	useStaffDeadLetterDetailQuery:
-		vi.fn<(deadLetterId: string | undefined) => Record<string, unknown>>(),
-	// `useStaffDeadLetterDetailQuery` est defini LOCALEMENT dans dead-letter.tsx :
-	// le mock de module ci-dessus ne l'atteint pas. La seule couture reelle est le
-	// `useQuery` qu'il enveloppe, et c'est le seul appel a useQuery du fichier.
+	// The detail hook is local to dead-letter.tsx (not exported): `useQuery` is the only real seam.
 	useQuery: vi.fn<(options: UseQueryOptions) => Record<string, unknown>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
@@ -123,7 +119,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 				>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
 				'staff',

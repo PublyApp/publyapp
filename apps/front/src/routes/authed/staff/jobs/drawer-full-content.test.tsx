@@ -28,13 +28,12 @@ type ListQueryResult<Row> = {
 	isFetching: boolean;
 	error: null;
 };
-type DetailQueryResult = Record<string, unknown>;
 
 const mocks = vi.hoisted(() => ({
+	useQuery: vi.fn<() => Record<string, unknown>>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
-	useStaffDeadLetterDetailQuery: vi.fn<() => DetailQueryResult>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -48,11 +47,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 					import('@tanstack/react-query').QueryClient['invalidateQueries']
 				>(),
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -127,7 +122,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
 				'staff',
@@ -366,6 +360,8 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 describe('dead-letter drawer: full content with inline portal mocks', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -377,7 +373,7 @@ describe('dead-letter drawer: full content with inline portal mocks', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -428,7 +424,7 @@ describe('dead-letter drawer: full content with inline portal mocks', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});

@@ -34,13 +34,12 @@ type ListQueryResult<Row> = {
 	isFetching: boolean;
 	error: null;
 };
-type DetailQueryResult = Record<string, unknown>;
 
 const mocks = vi.hoisted(() => ({
+	useQuery: vi.fn<() => Record<string, unknown>>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
-	useStaffDeadLetterDetailQuery: vi.fn<() => DetailQueryResult>(),
 	useStaffJobQueueQuery: vi.fn<() => ListQueryResult<StaffJobQueueRowType>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
@@ -55,11 +54,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 					import('@tanstack/react-query').QueryClient['invalidateQueries']
 				>(),
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -145,7 +140,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		useStaffJobQueueQuery: mocks.useStaffJobQueueQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
@@ -427,6 +421,8 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 describe('dead-letter drawer: advanced validation', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -438,7 +434,7 @@ describe('dead-letter drawer: advanced validation', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -471,6 +467,17 @@ describe('dead-letter drawer: advanced validation', () => {
 		const detailValue1 = within(drawer).getByText(LONG_CAUSE);
 		expect(detailValue1).toBeTruthy();
 		expect(detailValue1.textContent).toBe(LONG_CAUSE);
+
+		// The detail query is keyed by the inspected row: row 2 resolves its own cause.
+		setDeadLetterDetailQuery(mocks, {
+			data: {
+				lastError: SHORT_CAUSE,
+				attempts: 3,
+				failedAt: null,
+				payload: null,
+			},
+			isPending: false,
+		});
 
 		// Open second row (this should close first drawer and open second)
 		const actionTrigger2 = screen.getAllByTestId('dropdown-trigger')[1];

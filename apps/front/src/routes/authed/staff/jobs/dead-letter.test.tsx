@@ -36,6 +36,7 @@ type FakeDeadLettersQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	useQuery: vi.fn<() => Record<string, unknown>>(),
 	invalidateQueries:
 		vi.fn<(filters: { queryKey: unknown[] }) => Promise<void>>(),
 	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
@@ -50,8 +51,6 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<
 			(variables: StaffDeadLettersQueryVariables) => FakeDeadLettersQuery
 		>(),
-	useStaffDeadLetterDetailQuery:
-		vi.fn<() => { data: null; isPending: boolean }>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -62,11 +61,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 		useQueryClient: () => ({
 			invalidateQueries: mocks.invalidateQueries,
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -145,7 +140,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: mocks.requeueMutation.mutateAsync,
 			isPending: mocks.requeueMutation.isPending,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		staffDeadLetterDetailsQueryOptions: {
 			queryKey: (_vars: { deadLetterId: string }) => [
 				'staff',
@@ -403,6 +397,8 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
+
 describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -415,7 +411,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});
