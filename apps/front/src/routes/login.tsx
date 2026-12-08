@@ -29,6 +29,7 @@ import { buttonVariants } from '~/components/ui/button.variants';
 import { Input } from '~/components/ui/input';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
+import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useOnline } from '~/lib/hooks/use-online';
 import { completeLoginRedirect, login } from '~/lib/server/session-actions';
@@ -171,15 +172,11 @@ const LoginRoute = () => {
 			}
 
 			if (failure.kind === 'validation') {
-				const formFields: Array<keyof LoginFormValues> = ['email', 'password'];
-				let mappedToField = false;
-				for (const field of formFields) {
-					const message = failure.fieldErrors[field]?.[0];
-					if (message) {
-						setError(field, { message });
-						mappedToField = true;
-					}
-				}
+				const mappedToField = applyValidationFailure(
+					failure,
+					['email', 'password'] as const,
+					setError,
+				);
 				if (!mappedToField) {
 					setError('email', {
 						message: getFailureMessage(failure, {

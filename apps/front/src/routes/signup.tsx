@@ -13,6 +13,7 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { FEATURES } from '~/lib/flags';
+import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { registerAndRequestEmailVerification } from '~/lib/server/auth-actions';
 
@@ -126,20 +127,11 @@ const SignUpRoute = () => {
 			const failure = toApiFailure(error);
 
 			if (failure.kind === 'validation') {
-				const formFields: Array<keyof SignUpFormValues> = [
-					'firstName',
-					'lastName',
-					'email',
-					'password',
-				];
-				let mappedToField = false;
-				for (const field of formFields) {
-					const message = failure.fieldErrors[field]?.[0];
-					if (message) {
-						setError(field, { message });
-						mappedToField = true;
-					}
-				}
+				const mappedToField = applyValidationFailure(
+					failure,
+					['firstName', 'lastName', 'email', 'password'] as const,
+					setError,
+				);
 				if (!mappedToField) {
 					setErrorMessage(
 						getFailureMessage(failure, {
