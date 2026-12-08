@@ -1,11 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
-
-const startOfLocalDay = (date: Date): number =>
-	new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-const msUntilNextLocalMidnight = (now: Date): number =>
-	new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() -
-	now.getTime();
+import {
+	msUntilNextLocalMidnight,
+	startOfLocalDay,
+} from '~/lib/dates/local-day';
 
 /** Wakes subscribers at each local midnight: the day can only change then. */
 const subscribeToDayChange = (onChange: () => void) => {

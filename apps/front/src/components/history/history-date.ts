@@ -1,5 +1,6 @@
 /** The shared history's day headings and times (§5.1 « Par jour »). */
 
+import { startOfLocalDay } from '~/lib/dates/local-day';
 import { formatLongWeekdayDate, formatTimeOfDay } from '~/utils/format-time';
 
 const DAY_MS = 86_400_000;
@@ -14,9 +15,6 @@ export const historyDayKey = (date: Date | null): string => {
 	}
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
-
-const startOfLocalDay = (date: Date): number =>
-	new Date(date.getFullYear(), date.getMonth(), date.getDate()).valueOf();
 
 const capitalize = (value: string): string =>
 	value.length > 0 ? value.charAt(0).toUpperCase() + value.slice(1) : value;
