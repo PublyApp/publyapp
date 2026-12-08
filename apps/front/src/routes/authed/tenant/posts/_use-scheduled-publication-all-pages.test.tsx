@@ -33,7 +33,7 @@
 // (Suppressed — @testing-library/react sets it implicitly for jsdom.)
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { getClientManager } from '~/lib/api-client/client-manager';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -108,7 +108,10 @@ const mountProbe = (props: ProbeProps) => {
 			window: WINDOW,
 			initialSize,
 		});
-		latest = result as ProbeResult;
+		// Captured after commit: render stays free of outer reassignment.
+		useEffect(() => {
+			latest = result as ProbeResult;
+		});
 		return (
 			<div data-testid="probe-rows" data-row-count={result.rows.length}>
 				{result.rows.map((row) => (

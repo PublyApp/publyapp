@@ -1,3 +1,4 @@
+import type { UseQueryResult } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,17 +18,15 @@ import {
 import { ScheduledPublicationQueueTable } from './_scheduled-publication-queue-table';
 import { useScheduledPublicationPage } from './_use-scheduled-publication-page';
 
-const TenantPostsQueuePage = () => {
-	const { t } = useTranslation(['posts', 'common']);
-	const tenantId = useResolvedWorkspaceTenantId();
-	const page = useScheduledPublicationPage({
-		tenantId: tenantId ?? '',
-		createWindow: () => buildUpcomingPublicationWindow(new Date()),
-		initialSize: QUEUE_PAGE_SIZE,
-		statuses: [...QUEUE_STATUSES],
-	});
-	const { rows, query } = page;
-	const { refetch, dataUpdatedAt } = query;
+type QueuePollingProps = {
+	rows: Parameters<typeof nextPollingDelayMs>[0]['rows'];
+	refetch: UseQueryResult['refetch'];
+};
+
+/** Re-arms the next refetch timer. The page mounts it with `key=dataUpdatedAt`,
+ * so every completed fetch (even one that returns identical rows) restarts the
+ * timer from a fresh clock. */
+const QueuePolling = ({ rows, refetch }: QueuePollingProps) => {
 	useEffect(() => {
 		const delay = nextPollingDelayMs({ rows, now: new Date() });
 		if (delay === null) {
@@ -41,7 +40,22 @@ const TenantPostsQueuePage = () => {
 		return () => {
 			clearTimeout(timeoutId);
 		};
-	}, [rows, refetch, dataUpdatedAt]);
+	}, [rows, refetch]);
+
+	return null;
+};
+
+const TenantPostsQueuePage = () => {
+	const { t } = useTranslation(['posts', 'common']);
+	const tenantId = useResolvedWorkspaceTenantId();
+	const page = useScheduledPublicationPage({
+		tenantId: tenantId ?? '',
+		createWindow: () => buildUpcomingPublicationWindow(new Date()),
+		initialSize: QUEUE_PAGE_SIZE,
+		statuses: [...QUEUE_STATUSES],
+	});
+	const { rows, query } = page;
+	const { refetch, dataUpdatedAt } = query;
 
 	if (page.shouldLogout) {
 		return <LogoutRedirect />;
@@ -49,6 +63,7 @@ const TenantPostsQueuePage = () => {
 
 	return (
 		<div className="publy-page-fill" data-testid="tenant-posts-queue-page">
+			<QueuePolling key={dataUpdatedAt} rows={rows} refetch={refetch} />
 			<WorkspacePageHeader titleKey="queue" />
 
 			<p className="text-sm text-muted-foreground">{t('queue-description')}</p>

@@ -8,14 +8,16 @@ type SearchMock = { code?: string; state?: string; error?: string };
 
 const mocks = vi.hoisted(() => ({
 	search: {} as SearchMock,
-	navigate:
-		vi.fn<
+	navigate: vi
+		.fn<
 			(options: {
 				to: string;
 				search: object;
 				replace: boolean;
 			}) => Promise<void>
-		>(),
+		>()
+		// Like the router's navigate, resolves once the navigation is done.
+		.mockResolvedValue(undefined),
 	complete:
 		vi.fn<
 			(input: {

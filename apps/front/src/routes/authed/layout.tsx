@@ -1,4 +1,3 @@
-import { IconAlertCircle, IconLoader2 } from '@tabler/icons-react';
 import {
 	createFileRoute,
 	Outlet,
@@ -7,16 +6,9 @@ import {
 	useNavigate,
 } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import { AppErrorView } from '~/components/error-views/AppErrorView';
-import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
-import { View403 } from '~/components/error-views/View403';
 import { View404 } from '~/components/error-views/View404';
 import { getSessionTokensFromBrowser } from '~/lib/api-client/client-manager';
-import {
-	hasExactAuthedRouteMatch,
-	isTenantPortalPath,
-} from '~/lib/navigation/route-shell';
+import { hasExactAuthedRouteMatch } from '~/lib/navigation/route-shell';
 import {
 	determineSessionToken,
 	getSessionSurface,
@@ -26,105 +18,81 @@ import { useSessionSurfaceValidation } from '~/lib/session/session-surface-recov
 import { REDIRECT_CODE } from '@org/shared-ts/lib/constants';
 import { buildLoginRedirectSearch } from '@org/shared-ts/lib/login-redirect-search';
 import { selectToken } from '@org/shared-ts/lib/session/parse';
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { getFailureStatus } from './_api-problem-status';
 import { AuthedLayoutErrorBoundary } from './_layout-error-boundary';
-import { AuthedRouteContentSkeleton } from './_route-content-skeleton';
+import { AuthedRouteLoading } from './_route-loading';
 import { AuthedRoutePendingSkeleton } from './_route-pending-skeleton';
+import { SurfaceValidationError } from './_surface-validation-error';
 
 const STAFF_PATH = '/staff';
 const TENANT_PATH = '/tenant';
 
+type SurfaceScope = ReturnType<typeof getSessionSurface>;
+
+/** Where a session whose validated surface disagrees with the URL surface
+ * must go; null when they agree. One rule feeds both the redirect and the
+ * neutral skeleton shown while it happens. */
+const surfaceRedirectTarget = (
+	surface: SurfaceScope,
+	data: string,
+): string | null => {
+	if (surface === 'staff' && data !== REDIRECT_CODE.STAFF) {
+		return TENANT_PATH;
+	}
+	if (surface === 'tenant' && data === REDIRECT_CODE.STAFF) {
+		return STAFF_PATH;
+	}
+	return null;
+};
+
+const useSurfaceMismatchRedirect = (
+	surface: SurfaceScope,
+	data: string | null | undefined,
+	hasQueryError: boolean,
+): boolean => {
+	const navigate = useNavigate();
+	const target =
+		hasQueryError || data == null ? null : surfaceRedirectTarget(surface, data);
+
+	useEffect(() => {
+		if (target !== null) {
+			void navigate({ to: target, replace: true });
+		}
+	}, [target, navigate]);
+
+	return target !== null;
+};
+
 const AuthedRouteLayout = () => {
 	const location = useLocation();
 	const pathname = location.pathname ?? '';
-	const navigate = useNavigate();
-	const { t } = useTranslation('common');
-	const surfaceScope = getSessionSurface(pathname);
-	const isStaffSurface = surfaceScope === 'staff';
-	const isTenantSurface = surfaceScope === 'tenant';
 	const query = useSessionSurfaceValidation();
-	const routeFailureStatus =
-		query.isError && query.error ? getFailureStatus(query.error) : undefined;
 	const hasQueryError = query.isError && Boolean(query.error);
-	const retry = () => {
-		void query.refetch();
-	};
-
-	useEffect(() => {
-		if (hasQueryError || query.data == null) {
-			return;
-		}
-
-		if (isStaffSurface && query.data !== REDIRECT_CODE.STAFF) {
-			void navigate({ to: TENANT_PATH, replace: true });
-		} else if (isTenantSurface && query.data === REDIRECT_CODE.STAFF) {
-			void navigate({ to: STAFF_PATH, replace: true });
-		}
-	}, [
-		hasQueryError,
-		isStaffSurface,
-		isTenantSurface,
-		pathname,
-		navigate,
+	const isSurfaceMismatch = useSurfaceMismatchRedirect(
+		getSessionSurface(pathname),
 		query.data,
-	]);
-
-	const isSurfaceMismatch =
-		!hasQueryError &&
-		query.data != null &&
-		((isStaffSurface && query.data !== REDIRECT_CODE.STAFF) ||
-			(isTenantSurface && query.data === REDIRECT_CODE.STAFF));
+		hasQueryError,
+	);
 
 	if (hasQueryError) {
-		if (query.error && shouldLogoutForFailure(query.error)) {
-			return <LogoutRedirect />;
-		}
-
-		if (routeFailureStatus === 403) {
-			return <View403 />;
-		}
-
-		if (routeFailureStatus === 404) {
-			return <View404 />;
-		}
-
 		return (
-			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
-				code={t('error-500-code')}
-				title={t('error-500-title')}
-				description={t('error-500-description')}
-				onRetry={retry}
+			<SurfaceValidationError
+				error={query.error}
+				onRetry={() => {
+					void query.refetch();
+				}}
 			/>
 		);
 	}
 
 	if (query.isLoading) {
-		// Only the exact `/tenant` portal root renders bare (RoutedShell
-		// bypasses the AppShell for it — see `isTenantPortalPath` in
-		// route-shell), so its loading surface is a full-viewport centered
-		// loader. Tenant CHILD paths mount inside the AppShell and get the
-		// normal AppShell-shaped content skeleton.
-		if (isTenantPortalPath(pathname)) {
-			return (
-				<div className="flex min-h-svh items-center justify-center">
-					<IconLoader2
-						aria-hidden="true"
-						className="size-8 animate-spin text-muted-foreground"
-					/>
-				</div>
-			);
-		}
-
-		return <AuthedRouteContentSkeleton />;
+		return <AuthedRouteLoading pathname={pathname} />;
 	}
 
 	if (isSurfaceMismatch) {
 		// Keep route content neutral while RoutedShell preserves the committed
 		// surface shell for the navigate({ to: TENANT_PATH | STAFF_PATH })
-		// round trip triggered by the effect above.
+		// round trip triggered by the effect in `useSurfaceMismatchRedirect`.
 		return <AuthedRoutePendingSkeleton />;
 	}
 
