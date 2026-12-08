@@ -1813,27 +1813,27 @@ describe('i18n key coverage', () => {
 describe('i18n-guard-ignore suppression requires a substantive reason', () => {
 	// `isI18nGuardSuppressed` only inspects the line directly above the
 	// offending line, so each fixture below is a two-line `lines` array.
-	const notSuppressed = (previousLine: string) =>
+	const expectNotSuppressed = (previousLine: string) =>
 		expect(isI18nGuardSuppressed([previousLine, "'Delete'"], 2)).toBe(false);
 
 	test('rejects an empty JSX comment marker (`*/}` is not a reason)', () => {
-		notSuppressed('{/* i18n-guard-ignore: */}');
+		expectNotSuppressed('{/* i18n-guard-ignore: */}');
 	});
 
 	test('rejects an empty line-comment marker', () => {
-		notSuppressed('// i18n-guard-ignore:');
+		expectNotSuppressed('// i18n-guard-ignore:');
 	});
 
 	test('rejects an empty block-comment marker with trailing whitespace', () => {
-		notSuppressed('/* i18n-guard-ignore:   */');
+		expectNotSuppressed('/* i18n-guard-ignore:   */');
 	});
 
 	test('rejects a single-character non-reason', () => {
-		notSuppressed('{/* i18n-guard-ignore: . */}');
+		expectNotSuppressed('{/* i18n-guard-ignore: . */}');
 	});
 
 	test('rejects an empty JSX comment marker with trailing spaces', () => {
-		notSuppressed('{/* i18n-guard-ignore: */}   ');
+		expectNotSuppressed('{/* i18n-guard-ignore: */}   ');
 	});
 
 	test('accepts a genuine reasoned suppression', () => {
@@ -1852,15 +1852,15 @@ describe('i18n-guard-ignore suppression requires a substantive reason', () => {
 	// violation. Same shared bar as data-honesty-ignore — see
 	// lib/testing/suppression-reason.ts.
 	test('rejects a digit-only noise reason', () => {
-		notSuppressed('{/* i18n-guard-ignore: 123 456 789 */}');
+		expectNotSuppressed('{/* i18n-guard-ignore: 123 456 789 */}');
 	});
 
 	test('rejects a repeated-character noise word', () => {
-		notSuppressed('{/* i18n-guard-ignore: xxx */}');
+		expectNotSuppressed('{/* i18n-guard-ignore: xxx */}');
 	});
 
 	test('rejects a punctuation-only noise reason', () => {
-		notSuppressed('{/* i18n-guard-ignore: !!! --- ??? */}');
+		expectNotSuppressed('{/* i18n-guard-ignore: !!! --- ??? */}');
 	});
 });
 

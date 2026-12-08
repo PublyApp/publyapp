@@ -174,7 +174,9 @@ describe('#1386 RolesListBulkActions', () => {
 
 		await openMenu();
 
-		expect(screen.getByRole('menuitem', { name: 'Delete selected' }));
+		expect(
+			screen.getByRole('menuitem', { name: 'Delete selected' }),
+		).toBeTruthy();
 		expect(mocks.bulkDelete).not.toHaveBeenCalled();
 	});
 

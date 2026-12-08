@@ -1786,7 +1786,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			void mocks.publishBlockProps.current?.onBeforePublish?.();
 		});
 
-		await screen.findByTestId('logout-redirect');
+		expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 		consoleError.mockRestore();
 	});
 
@@ -1815,7 +1815,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			screen.getByTestId('tenant-posts-create-image-retry'),
 		);
 
-		await screen.findByTestId('logout-redirect');
+		expect(await screen.findByTestId('logout-redirect')).toBeTruthy();
 		consoleError.mockRestore();
 	});
 

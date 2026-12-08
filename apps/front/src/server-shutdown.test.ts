@@ -161,7 +161,9 @@ describe('front server shutdown (#2580)', () => {
 
 			const drained = drainServer(server, { log: () => {} });
 			const lateAgent = new Agent({ keepAlive: false });
-			await expect(sendRequest(origin, '/fast', lateAgent)).rejects.toThrow();
+			await expect(sendRequest(origin, '/fast', lateAgent)).rejects.toThrow(
+				'ECONNREFUSED',
+			);
 			lateAgent.destroy();
 
 			const response = await pending;
@@ -186,7 +188,7 @@ describe('front server shutdown (#2580)', () => {
 			// Pin the 100 ms bound: a regression that force-closes at the 5 s
 			// default still passes against `SHUTDOWN_TIMEOUT_MS`.
 			expect(Date.now() - startedAt).toBeLessThan(1_000);
-			await expect(pending).rejects.toThrow();
+			await expect(pending).rejects.toThrow('socket hang up');
 		} finally {
 			agent.destroy();
 		}

@@ -452,7 +452,9 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			expect(trigger.getAttribute('aria-expanded')).toBe('true'),
 		);
 
-		expect(screen.getByRole('menuitem', { name: 'Revoke selected' }));
+		expect(
+			screen.getByRole('menuitem', { name: 'Revoke selected' }),
+		).toBeTruthy();
 	});
 
 	test("the trigger's accessible name equals its visible label (#1400 regression guard)", async () => {
@@ -532,19 +534,16 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			// Exactly ONE result toast, matching the response shape: the success
 			// count on full success, the failure counts PLUS the grouped reasons
 			// whenever the body carries failures.
-			if (c.outcome === 'error') {
-				await waitFor(() =>
-					expect(mocks.toastError).toHaveBeenCalledWith(...c.errorToastArgs),
-				);
-				expect(mocks.toastSuccess).not.toHaveBeenCalled();
-			} else {
-				await waitFor(() =>
-					expect(mocks.toastSuccess).toHaveBeenCalledWith(
-						...c.successToastArgs,
-					),
-				);
-				expect(mocks.toastError).not.toHaveBeenCalled();
-			}
+			const shownToast =
+				c.outcome === 'error' ? mocks.toastError : mocks.toastSuccess;
+			const hiddenToast =
+				c.outcome === 'error' ? mocks.toastSuccess : mocks.toastError;
+			const shownToastArgs =
+				c.outcome === 'error' ? c.errorToastArgs : c.successToastArgs;
+			await waitFor(() =>
+				expect(shownToast).toHaveBeenCalledWith(...shownToastArgs),
+			);
+			expect(hiddenToast).not.toHaveBeenCalled();
 
 			// The bookkeeping is UNCONDITIONAL on every 200 shape (r3 MAJOR):
 			// genuine invalidation on THIS harness's QueryClient...

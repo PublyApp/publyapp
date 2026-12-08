@@ -80,12 +80,12 @@ describe('withSessionValidationTimeout', () => {
 			new Promise<string>(() => undefined);
 
 		const result = withSessionValidationTimeout(validation);
-		const rejection = expect(result).rejects.toThrow(
-			'Session validation timed out',
-		);
+		const outcome = result.catch((error: unknown) => error);
 
 		await vi.advanceTimersByTimeAsync(SESSION_VALIDATION_TIMEOUT_MS);
-		await rejection;
+		expect(await outcome).toMatchObject({
+			message: 'Session validation timed out',
+		});
 	});
 
 	test('aborts a timed-out request before a retry starts so requests never stack', async () => {
@@ -93,14 +93,14 @@ describe('withSessionValidationTimeout', () => {
 		const tracked = createTrackedValidation();
 
 		const firstAttempt = withSessionValidationTimeout(tracked.validate);
-		const firstRejection = expect(firstAttempt).rejects.toThrow(
-			'Session validation timed out',
-		);
+		const firstOutcome = firstAttempt.catch((error: unknown) => error);
 
 		expect(tracked.startedRequests()).toBe(1);
 		expect(tracked.activeRequests()).toBe(1);
 		await vi.advanceTimersByTimeAsync(SESSION_VALIDATION_TIMEOUT_MS);
-		await firstRejection;
+		expect(await firstOutcome).toMatchObject({
+			message: 'Session validation timed out',
+		});
 		expect(tracked.startedRequests()).toBe(1);
 		expect(tracked.activeRequests()).toBe(0);
 

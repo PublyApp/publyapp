@@ -344,11 +344,12 @@ describe('invitations role filter (real route)', () => {
 		await waitFor(() =>
 			expect(mocks.useStaffInvitationsQuery).toHaveBeenCalled(),
 		);
-		for (const [variables, options] of getCalls()) {
-			if (options.enabled !== false) {
-				expect(variables.roleId).toBe(ROLE_WRITER);
-			}
-		}
+		const enabledCalls = getCalls().filter(
+			([, options]) => options.enabled !== false,
+		);
+		expect(enabledCalls.map(([variables]) => variables.roleId)).toEqual(
+			enabledCalls.map(() => ROLE_WRITER),
+		);
 		await waitFor(() => expect(history.location.search).toContain(ROLE_WRITER));
 	});
 });

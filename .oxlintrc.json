@@ -85,6 +85,26 @@
 		"anti-slop/no-widen-then-assert": "error",
 		"anti-slop/require-safety-comment-for-type-assertion": "off",
 		"complexity": ["error", { "max": 125 }],
+		"vitest/valid-expect": ["error", { "maxArgs": 2 }],
+		"vitest/expect-expect": [
+			"error",
+			{ "assertFunctionNames": ["expect", "expect*", "assert", "assert*"] }
+		],
+		"vitest/valid-title": [
+			"error",
+			{ "ignoreTypeOfDescribeName": true, "ignoreTypeOfTestName": true }
+		],
+		"vitest/no-standalone-expect": [
+			"error",
+			{
+				"additionalTestBlockFunctions": [
+					"afterAll",
+					"afterEach",
+					"defineTenantPreloadSuite",
+					"definePreloadSuite"
+				]
+			}
+		],
 		"house/arrow-function-components": "off",
 		"house/no-array-reduce": "off",
 		"house/no-console-in-source": "off",
@@ -93,16 +113,9 @@
 		"house/prefer-early-return": "off",
 		"vitest/require-mock-type-parameters": "off",
 		"typescript/no-base-to-string": "off",
-		"vitest/expect-expect": "off",
-		"vitest/no-conditional-expect": "off",
-		"vitest/valid-expect": "off",
 		"typescript/restrict-template-expressions": "off",
 		"typescript/require-array-sort-compare": "off",
 		"typescript/await-thenable": "off",
-		"vitest/require-to-throw-message": "off",
-		"vitest/no-standalone-expect": "off",
-		"vitest/valid-title": "off",
-		"vitest/no-conditional-tests": "off",
 		"typescript/no-implied-eval": "off",
 		"eslint/no-unsafe-optional-chaining": "off",
 		"eslint/no-unused-vars": "off",
@@ -155,6 +168,15 @@
 			],
 			"rules": {
 				"complexity": ["error", { "max": 90 }]
+			}
+		},
+		{
+			"files": [
+				"apps/front/scripts/ci/__fixtures__/**",
+				"apps/front/tests/fixtures/**"
+			],
+			"rules": {
+				"vitest/expect-expect": "off"
 			}
 		},
 		{

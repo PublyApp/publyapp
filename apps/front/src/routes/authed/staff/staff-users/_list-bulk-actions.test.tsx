@@ -231,9 +231,15 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		await openMenu();
 
-		expect(screen.getByRole('menuitem', { name: 'Reactivate selected' }));
-		expect(screen.getByRole('menuitem', { name: 'Suspend selected' }));
-		expect(screen.getByRole('menuitem', { name: 'Delete selected' }));
+		expect(
+			screen.getByRole('menuitem', { name: 'Reactivate selected' }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('menuitem', { name: 'Suspend selected' }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('menuitem', { name: 'Delete selected' }),
+		).toBeTruthy();
 		expect(mocks.toastWarning).not.toHaveBeenCalled();
 	});
 

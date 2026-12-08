@@ -167,7 +167,7 @@ describe('role icon-picker pencil-pin contrast (#992)', () => {
 		expect(countExactSelectorRules(decoyOnlyCss, PIN_SELECTOR)).toBe(0);
 		expect(() =>
 			resolveEffectiveDeclarations(decoyOnlyCss, PIN_SELECTOR),
-		).toThrow();
+		).toThrow('No rule found for selector');
 	});
 
 	// Round 3 review: the real-browser spec
@@ -217,8 +217,8 @@ describe('role icon-picker pencil-pin contrast (#992)', () => {
 	test('a sole rule wrapped in a non-matching @media query is not resolved as unconditional (media regression proof)', () => {
 		const decoyCss = `@media (max-width: 0px) {\n${PIN_SELECTOR} {\n\tcolor: var(--publy-foreground-muted);\n\tbackground: var(--publy-surface);\n}\n}\n`;
 
-		expect(() =>
-			resolveEffectiveDeclarations(decoyCss, PIN_SELECTOR),
-		).toThrow();
+		expect(() => resolveEffectiveDeclarations(decoyCss, PIN_SELECTOR)).toThrow(
+			'No rule found for selector',
+		);
 	});
 });

@@ -27,6 +27,12 @@ const makeZ = () =>
 		i18n: { getFixedT: () => (key: string) => key },
 	});
 
+/** The dotted path of every issue of a failed parse (none when it passed). */
+const issuePaths = (result: {
+	success: boolean;
+	error?: { issues: Array<{ path: PropertyKey[] }> };
+}): string[] => result.error?.issues.map((issue) => issue.path.join('.')) ?? [];
+
 describe('getNewStaffUserSchema — email format and role-assignment constraints', () => {
 	const z = makeZ();
 	const schema = getNewStaffUserSchema(z);
@@ -49,10 +55,7 @@ describe('getNewStaffUserSchema — email format and role-assignment constraints
 			email: 'not-an-email',
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('email');
-		}
+		expect(issuePaths(result)).toContain('email');
 	});
 
 	it('rejects roleIds that are not an array of strings', () => {
@@ -62,10 +65,7 @@ describe('getNewStaffUserSchema — email format and role-assignment constraints
 			roleIds: 'not-an-array',
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('roleIds');
-		}
+		expect(issuePaths(result)).toContain('roleIds');
 	});
 
 	it('rejects a missing lastName key (presence constraint)', () => {
@@ -73,10 +73,7 @@ describe('getNewStaffUserSchema — email format and role-assignment constraints
 			email: 'jane@example.com',
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('lastName');
-		}
+		expect(issuePaths(result)).toContain('lastName');
 	});
 
 	it('rejects a present-but-empty lastName (min(1) constraint)', () => {
@@ -88,10 +85,7 @@ describe('getNewStaffUserSchema — email format and role-assignment constraints
 			email: 'jane@example.com',
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('lastName');
-		}
+		expect(issuePaths(result)).toContain('lastName');
 	});
 });
 
@@ -116,10 +110,7 @@ describe('getNewTenantSchemaServerSide — tenant user constraints', () => {
 	it('rejects a name shorter than 5 chars (min(5) constraint)', () => {
 		const result = schema.safeParse({ ...validPayload, name: 'Acme' });
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('name');
-		}
+		expect(issuePaths(result)).toContain('name');
 	});
 
 	it('rejects an invalid initial-user email (email constraint)', () => {
@@ -131,10 +122,7 @@ describe('getNewTenantSchemaServerSide — tenant user constraints', () => {
 			],
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('initialUsers.1.email');
-		}
+		expect(issuePaths(result)).toContain('initialUsers.1.email');
 	});
 
 	it('rejects a tenant with no owner (at-least-one-owner refine)', () => {
@@ -143,10 +131,7 @@ describe('getNewTenantSchemaServerSide — tenant user constraints', () => {
 			initialUsers: [{ email: 'user@acme.com', role: 'member' }],
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('initialUsers');
-		}
+		expect(issuePaths(result)).toContain('initialUsers');
 	});
 
 	it('rejects duplicate initial-user emails (unique-email refine)', () => {
@@ -158,9 +143,6 @@ describe('getNewTenantSchemaServerSide — tenant user constraints', () => {
 			],
 		});
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			const paths = result.error.issues.map((i) => i.path.join('.'));
-			expect(paths).toContain('initialUsers');
-		}
+		expect(issuePaths(result)).toContain('initialUsers');
 	});
 });

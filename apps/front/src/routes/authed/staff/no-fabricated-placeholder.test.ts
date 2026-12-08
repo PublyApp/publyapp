@@ -221,27 +221,27 @@ describe('data-honesty-ignore suppression requires a substantive reason', () => 
 	// suppression comment, then a stand-in offending line (content is
 	// irrelevant to the function under test — only line[lineNumber - 2] is
 	// read for lineNumber 2).
-	const notSuppressed = (previousLine: string) =>
+	const expectNotSuppressed = (previousLine: string) =>
 		expect(isDataHonestySuppressed([previousLine, "'—'"], 2)).toBe(false);
 
 	test('rejects an empty JSX comment marker (`*/}` is not a reason)', () => {
-		notSuppressed('{/* data-honesty-ignore: */}');
+		expectNotSuppressed('{/* data-honesty-ignore: */}');
 	});
 
 	test('rejects an empty line-comment marker', () => {
-		notSuppressed('// data-honesty-ignore:');
+		expectNotSuppressed('// data-honesty-ignore:');
 	});
 
 	test('rejects an empty block-comment marker with trailing whitespace', () => {
-		notSuppressed('/* data-honesty-ignore:   */');
+		expectNotSuppressed('/* data-honesty-ignore:   */');
 	});
 
 	test('rejects a single-character non-reason', () => {
-		notSuppressed('{/* data-honesty-ignore: . */}');
+		expectNotSuppressed('{/* data-honesty-ignore: . */}');
 	});
 
 	test('rejects an empty JSX comment marker with trailing spaces', () => {
-		notSuppressed('{/* data-honesty-ignore: */}   ');
+		expectNotSuppressed('{/* data-honesty-ignore: */}   ');
 	});
 
 	test('accepts a genuine reasoned suppression', () => {
@@ -264,19 +264,19 @@ describe('data-honesty-ignore suppression requires a substantive reason', () => 
 	// from three throwaway one-letter words that would otherwise clear a
 	// naive word-count-only bar.
 	test('rejects a repeated-character noise word (`xxx` is not a reason)', () => {
-		notSuppressed('{/* data-honesty-ignore: xxx */}');
+		expectNotSuppressed('{/* data-honesty-ignore: xxx */}');
 	});
 
 	test('rejects a digit-only noise reason', () => {
-		notSuppressed('{/* data-honesty-ignore: 123 456 789 */}');
+		expectNotSuppressed('{/* data-honesty-ignore: 123 456 789 */}');
 	});
 
 	test('rejects a punctuation-only noise reason', () => {
-		notSuppressed('{/* data-honesty-ignore: !!! --- ??? */}');
+		expectNotSuppressed('{/* data-honesty-ignore: !!! --- ??? */}');
 	});
 
 	test('rejects three throwaway one-letter words stitched together', () => {
-		notSuppressed('{/* data-honesty-ignore: a b c */}');
+		expectNotSuppressed('{/* data-honesty-ignore: a b c */}');
 	});
 });
 

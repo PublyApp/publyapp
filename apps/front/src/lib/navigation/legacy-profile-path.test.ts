@@ -91,7 +91,7 @@ describe('legacy /profiles URLs (#2290)', () => {
 				beforeLoadOf(route)({
 					location: { pathname: from, ...extra },
 				}),
-			).toThrow();
+			).toThrow(expect.objectContaining({ href: to }));
 			expect(mocks.redirect).toHaveBeenCalledWith({
 				href: to,
 				statusCode: 301,

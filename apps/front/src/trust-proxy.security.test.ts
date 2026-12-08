@@ -266,15 +266,16 @@ describe('trust-proxy universal CIDR rejection (r7)', () => {
 	});
 
 	test('rejection message names the offender and says what to put instead', async () => {
-		try {
-			await callWithEnv('0.0.0.0/0');
-			expect.unreachable('should have thrown');
-		} catch (error) {
-			const message = String(error);
-			expect(message).toContain('0.0.0.0/0');
-			expect(message).toContain('/32');
-			expect(message).toContain('/128');
-		}
+		const failure = await callWithEnv('0.0.0.0/0').then(
+			() => undefined,
+			(error: unknown) => error,
+		);
+
+		expect(failure).toBeInstanceOf(Error);
+		const message = String(failure);
+		expect(message).toContain('0.0.0.0/0');
+		expect(message).toContain('/32');
+		expect(message).toContain('/128');
 	});
 
 	// --- Adversarial mutation: gestures that could re-introduce acceptance ---

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, expectTypeOf, test } from 'vitest';
 
 import {
 	resolveMutationFailureIntent,
@@ -253,7 +253,7 @@ test('requires exactly one success feedback mode', () => {
 	const validFailureFeedback: MutationFailureFeedback = {
 		validationHandledByForm: true,
 	};
-	void validFailureFeedback;
+	expectTypeOf(validFailureFeedback).toEqualTypeOf<MutationFailureFeedback>();
 
 	const explicitAndResponse: MutationSuccessFeedback = {
 		successMessage: 'success',

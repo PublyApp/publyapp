@@ -4,6 +4,15 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { ServerFailure, throwServerFailurePayload } from './server-failure';
 
+const catchThrown = (run: () => void): Error | undefined => {
+	try {
+		run();
+	} catch (error) {
+		return error instanceof Error ? error : undefined;
+	}
+	return undefined;
+};
+
 describe('ServerFailure', () => {
 	test('is a real Error with a stack trace and the wire-shape fields', () => {
 		const failure = new ServerFailure({
@@ -21,20 +30,19 @@ describe('ServerFailure', () => {
 	});
 
 	test('toApiFailure reads it the same way it read the old plain-object throw', () => {
-		try {
+		const thrown = catchThrown(() =>
 			throwServerFailurePayload({
 				responseStatusCode: 403,
 				status: 403,
 				title: 'Forbidden',
 				detail: 'user has no accessible scope',
-			});
-		} catch (error) {
-			const failure = toApiFailure(error);
-			expect(failure.kind).toBe('problem');
-			if (failure.kind === 'problem') {
-				expect(failure.status).toBe(403);
-				expect(failure.detail).toBe('user has no accessible scope');
-			}
-		}
+			}),
+		);
+
+		expect(toApiFailure(thrown)).toMatchObject({
+			kind: 'problem',
+			status: 403,
+			detail: 'user has no accessible scope',
+		});
 	});
 });

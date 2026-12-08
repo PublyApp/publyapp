@@ -85,13 +85,13 @@ describe('RegisterInputSchema', () => {
 	test('rejects a firstName over 100 characters (kept in sync with the shared register schema)', () => {
 		expect(() =>
 			RegisterInputSchema.parse({ ...validInput, firstName: 'a'.repeat(101) }),
-		).toThrow();
+		).toThrow(/firstName/);
 	});
 
 	test('rejects a blank lastName (kept in sync with the shared register schema)', () => {
 		expect(() =>
 			RegisterInputSchema.parse({ ...validInput, lastName: '   ' }),
-		).toThrow();
+		).toThrow(/lastName/);
 	});
 
 	test('enforces PASSWORD_MIN_LENGTH, not the shared schema’s shorter min-8 rule', () => {
@@ -101,7 +101,7 @@ describe('RegisterInputSchema', () => {
 		// would pass a threshold of 1, so it proves nothing.
 		expect(() =>
 			RegisterInputSchema.parse({ ...validInput, password: '0123456789' }),
-		).toThrow();
+		).toThrow(/password/);
 	});
 
 	test('accepts a password length the shared min-8 rule would accept but the 12-char policy rejects', () => {
