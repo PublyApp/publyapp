@@ -3,33 +3,48 @@
  */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	toStaffTenantUserDetails,
+	useReactivateStaffTenantUserMutation,
+	useRemoveStaffTenantUserMutation,
+	useStaffTenantUserDetailsQuery,
+	useSuspendStaffTenantUserMutation,
+} from '~/lib/query/staff-tenant-users';
+import type {
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
-/** What each mocked mutation hook returns (only the members the route reads). */
-type MutationResult = object | undefined;
-type MutationStub = {
-	mutateAsync: () => Promise<MutationResult>;
-	isPending: boolean;
-};
-type MutationHook = () => MutationStub;
-type QueryHook = () => Record<string, unknown>;
 type ToastFn = (message: string) => void;
 type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
 type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
 
 const mocks = vi.hoisted(() => ({
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
-	suspendTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
-	reactivateTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
-	removeTenantUserMutation: vi.fn<() => Promise<MutationResult>>(),
+	suspendTenantUserMutation:
+		vi.fn<
+			ReturnType<typeof useSuspendStaffTenantUserMutation>['mutateAsync']
+		>(),
+	reactivateTenantUserMutation:
+		vi.fn<
+			ReturnType<typeof useReactivateStaffTenantUserMutation>['mutateAsync']
+		>(),
+	removeTenantUserMutation:
+		vi.fn<ReturnType<typeof useRemoveStaffTenantUserMutation>['mutateAsync']>(),
 	navigate: vi.fn<NavigateFn>(),
-	toStaffTenantDetails: vi.fn<() => Record<string, unknown>>(),
-	toStaffTenantUserDetails: vi.fn<() => Record<string, unknown> | null>(),
-	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
-	useStaffTenantUserDetailsQuery: vi.fn<QueryHook>(),
-	useSuspendStaffTenantUserMutation: vi.fn<MutationHook>(),
-	useReactivateStaffTenantUserMutation: vi.fn<MutationHook>(),
-	useRemoveStaffTenantUserMutation: vi.fn<MutationHook>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	toStaffTenantUserDetails: vi.fn<typeof toStaffTenantUserDetails>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	useStaffTenantUserDetailsQuery:
+		vi.fn<typeof useStaffTenantUserDetailsQuery>(),
+	useSuspendStaffTenantUserMutation:
+		vi.fn<typeof useSuspendStaffTenantUserMutation>(),
+	useReactivateStaffTenantUserMutation:
+		vi.fn<typeof useReactivateStaffTenantUserMutation>(),
+	useRemoveStaffTenantUserMutation:
+		vi.fn<typeof useRemoveStaffTenantUserMutation>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	displayLocalMutationFailure: vi.fn<FailureToastFn>(),
 	toastSuccess: vi.fn<ToastFn>(),
@@ -218,31 +233,41 @@ describe('staff tenant user details route', () => {
 		vi.clearAllMocks();
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
-		mocks.useSuspendStaffTenantUserMutation.mockReturnValue({
-			mutateAsync: mocks.suspendTenantUserMutation,
-			isPending: false,
-		});
-		mocks.useReactivateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync: mocks.reactivateTenantUserMutation,
-			isPending: false,
-		});
-		mocks.useRemoveStaffTenantUserMutation.mockReturnValue({
-			mutateAsync: mocks.removeTenantUserMutation,
-			isPending: false,
-		});
-		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					tenantId: '11111111-1111-1111-1111-111111111111',
-				},
+		mocks.useSuspendStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useSuspendStaffTenantUserMutation>({
+				mutateAsync: mocks.suspendTenantUserMutation,
+				isPending: false,
 			}),
 		);
-		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-				},
+		mocks.useReactivateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useReactivateStaffTenantUserMutation>({
+				mutateAsync: mocks.reactivateTenantUserMutation,
+				isPending: false,
 			}),
+		);
+		mocks.useRemoveStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useRemoveStaffTenantUserMutation>({
+				mutateAsync: mocks.removeTenantUserMutation,
+				isPending: false,
+			}),
+		);
+		mocks.useStaffTenantDetailsQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: {
+						tenantId: '11111111-1111-1111-1111-111111111111',
+					},
+				}),
+			),
+		);
+		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+				buildQueryResult({
+					data: {
+						id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+					},
+				}),
+			),
 		);
 		mocks.toStaffTenantDetails.mockReturnValue({
 			id: '11111111-1111-1111-1111-111111111111',
@@ -251,7 +276,20 @@ describe('staff tenant user details route', () => {
 			status: 'Active',
 			usersCount: 12,
 			maxUsers: 50,
+			ownersCount: 1,
+			pendingInvitationsCount: 0,
+			expiringSoonInvitationsCount: 0,
+			rolesCount: 2,
 			logoUrl: null,
+			legalName: null,
+			description: null,
+			websiteUrl: null,
+			billingEmail: null,
+			supportEmail: null,
+			defaultLocale: null,
+			timezone: null,
+			notes: null,
+			lastActivityAt: null,
 			createdAt: new Date('2026-07-01T09:00:00Z'),
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
@@ -305,16 +343,18 @@ describe('staff tenant user details route', () => {
 
 	test('renders the not-found view without logging out for a malformed id', () => {
 		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Invalid userId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Invalid userId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);
@@ -363,10 +403,12 @@ describe('staff tenant user details route', () => {
 		'renders a local non-auth failure for $name without logging out',
 		({ name, error, errorViewTestId }) => {
 			mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-				buildQueryResult({
-					error,
-					isError: true,
-				}),
+				stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+					buildQueryResult({
+						error,
+						isError: true,
+					}),
+				),
 			);
 
 			renderRouteComponent(Route);
@@ -394,7 +436,7 @@ describe('staff tenant user details route', () => {
 	});
 
 	test('renders a suspend action for an active tenant user and invalidates tenant data on success', async () => {
-		mocks.suspendTenantUserMutation.mockResolvedValue({ status: 'suspended' });
+		mocks.suspendTenantUserMutation.mockResolvedValue({ status: 'Suspended' });
 
 		renderRouteComponent(Route);
 
@@ -430,7 +472,7 @@ describe('staff tenant user details route', () => {
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 			displayName: 'Alex User',
 		});
-		mocks.reactivateTenantUserMutation.mockResolvedValue({ status: 'active' });
+		mocks.reactivateTenantUserMutation.mockResolvedValue({ status: 'Active' });
 
 		renderRouteComponent(Route);
 
@@ -676,15 +718,17 @@ describe('staff tenant user details route', () => {
 
 	test('redirects to logout only when tenant user details query returns 401', () => {
 		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 401,
-					responseStatusCode: 401,
-					title: 'Unauthorized',
-					detail: 'Session expired',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 401,
+						responseStatusCode: 401,
+						title: 'Unauthorized',
+						detail: 'Session expired',
+					},
+					isError: true,
+				}),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
@@ -695,15 +739,17 @@ describe('staff tenant user details route', () => {
 
 	test('redirects to logout on tenant shell auth failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 401,
-					responseStatusCode: 401,
-					title: 'Unauthorized',
-					detail: 'Session expired',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 401,
+						responseStatusCode: 401,
+						title: 'Unauthorized',
+						detail: 'Session expired',
+					},
+					isError: true,
+				}),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 

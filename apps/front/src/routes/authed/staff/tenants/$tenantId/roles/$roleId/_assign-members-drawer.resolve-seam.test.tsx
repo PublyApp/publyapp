@@ -29,17 +29,13 @@ import {
 } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
 	getOrCreateStaffClient: vi.fn<() => Record<string, unknown>>(),
-	useStaffTenantUsersQuery:
-		vi.fn<
-			(
-				variables: Record<string, unknown>,
-				options?: { enabled?: boolean },
-			) => Record<string, unknown>
-		>(),
+	useStaffTenantUsersQuery: vi.fn<typeof useStaffTenantUsersQuery>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -225,13 +221,15 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	fake = buildFakeClient();
 	mocks.getOrCreateStaffClient.mockReturnValue(fake.client);
-	mocks.useStaffTenantUsersQuery.mockReturnValue({
-		data: { data: FIXTURE_USERS, nextCursor: null },
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn<() => Promise<void>>(),
-	});
+	mocks.useStaffTenantUsersQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantUsersQuery>({
+			data: { data: FIXTURE_USERS, nextCursor: null },
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	queryClient = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false },

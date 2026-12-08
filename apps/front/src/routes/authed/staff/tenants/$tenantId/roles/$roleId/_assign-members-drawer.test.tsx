@@ -10,31 +10,31 @@ import {
 } from '@testing-library/react';
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	useAssignStaffTenantRoleUserMutation,
+	useStaffTenantRoleMemberAssignmentResolutionQuery,
+	useUnassignStaffTenantRoleUserMutation,
+} from '~/lib/query/staff-tenant-roles';
+import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
-
-/** What the mocked query hooks return (only the members the drawer reads). */
-type QueryStub = Record<string, unknown>;
-type QueryHook = (
-	variables: Record<string, unknown>,
-	options?: { enabled?: boolean },
-) => QueryStub;
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
 	invalidateQueries: vi
 		.fn<(filters: unknown) => Promise<void>>()
 		.mockResolvedValue(undefined),
-	useStaffTenantUsersQuery: vi.fn<QueryHook>(),
+	useStaffTenantUsersQuery: vi.fn<typeof useStaffTenantUsersQuery>(),
 	useStaffTenantRoleMemberAssignmentResolutionQuery:
-		vi.fn<
-			(
-				variables: { generation?: number; [key: string]: unknown },
-				options?: { enabled?: boolean },
-			) => QueryStub
-		>(),
+		vi.fn<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>(),
 	resolutionRefetch: vi.fn<() => Promise<void>>(),
-	assignMutateAsync: vi.fn<(body: Record<string, unknown>) => Promise<void>>(),
+	assignMutateAsync:
+		vi.fn<
+			ReturnType<typeof useAssignStaffTenantRoleUserMutation>['mutateAsync']
+		>(),
 	unassignMutateAsync:
-		vi.fn<(body: Record<string, unknown>) => Promise<void>>(),
+		vi.fn<
+			ReturnType<typeof useUnassignStaffTenantRoleUserMutation>['mutateAsync']
+		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -107,12 +107,14 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
-	useAssignStaffTenantRoleUserMutation: () => ({
-		mutateAsync: mocks.assignMutateAsync,
-	}),
-	useUnassignStaffTenantRoleUserMutation: () => ({
-		mutateAsync: mocks.unassignMutateAsync,
-	}),
+	useAssignStaffTenantRoleUserMutation: () =>
+		stubHookResult<typeof useAssignStaffTenantRoleUserMutation>({
+			mutateAsync: mocks.assignMutateAsync,
+		}),
+	useUnassignStaffTenantRoleUserMutation: () =>
+		stubHookResult<typeof useUnassignStaffTenantRoleUserMutation>({
+			mutateAsync: mocks.unassignMutateAsync,
+		}),
 	useStaffTenantRoleMemberAssignmentResolutionQuery:
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery,
 	toStaffTenantRoleMemberAssignmentMap: (
@@ -219,22 +221,25 @@ const resolvedUnassigned = (
 		{ userAccountId: 'account-1', isAssigned: false },
 		{ userAccountId: 'account-2', isAssigned: false },
 	],
-) => ({
-	data: { assignments },
-	isPending: false,
-	isError: false,
-	refetch: mocks.resolutionRefetch,
-});
+) =>
+	stubHookResult<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>({
+		data: { assignments },
+		isPending: false,
+		isError: false,
+		refetch: mocks.resolutionRefetch,
+	});
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mocks.useStaffTenantUsersQuery.mockReturnValue({
-		data: { data: FIXTURE_USERS, nextCursor: null },
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn<() => Promise<void>>(),
-	});
+	mocks.useStaffTenantUsersQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantUsersQuery>({
+			data: { data: FIXTURE_USERS, nextCursor: null },
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 		resolvedUnassigned(),
 	);
@@ -278,12 +283,14 @@ describe('AssignMembersDrawer', () => {
 	// authoritative answer for it — otherwise an actually-assigned member can
 	// look available to assign.
 	test('disables a row until the resolve read has an answer for it, and enables it once resolved', () => {
-		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
-			data: undefined,
-			isPending: true,
-			isError: false,
-			refetch: mocks.resolutionRefetch,
-		});
+		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>({
+				data: undefined,
+				isPending: true,
+				isError: false,
+				refetch: mocks.resolutionRefetch,
+			}),
+		);
 
 		const { rerender } = renderDrawer();
 
@@ -316,12 +323,14 @@ describe('AssignMembersDrawer', () => {
 	// recoverable (docs/guides/front/conventions.md:160-164), not a silent
 	// permanently-disabled dead end.
 	test('shows a persistent resolution-error state with a retry action when the resolve read fails', () => {
-		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
-			data: undefined,
-			isPending: false,
-			isError: true,
-			refetch: mocks.resolutionRefetch,
-		});
+		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>({
+				data: undefined,
+				isPending: false,
+				isError: true,
+				refetch: mocks.resolutionRefetch,
+			}),
+		);
 
 		renderDrawer();
 
@@ -535,19 +544,23 @@ describe('AssignMembersDrawer', () => {
 				.getAttribute('aria-disabled'),
 		).toBeNull();
 
-		mocks.useStaffTenantUsersQuery.mockReturnValue({
-			data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
-			isPending: false,
-			isError: false,
-			isFetching: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
-		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
-			data: undefined,
-			isPending: true,
-			isError: false,
-			refetch: mocks.resolutionRefetch,
-		});
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>({
+				data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
+				isPending: false,
+				isError: false,
+				isFetching: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
+		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>({
+				data: undefined,
+				isPending: true,
+				isError: false,
+				refetch: mocks.resolutionRefetch,
+			}),
+		);
 		rerender(
 			(
 				<AssignMembersDrawer
@@ -604,19 +617,23 @@ describe('AssignMembersDrawer', () => {
 		).toBeNull();
 
 		// Navigate to page B while B's own resolve request is still pending.
-		mocks.useStaffTenantUsersQuery.mockReturnValue({
-			data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
-			isPending: false,
-			isError: false,
-			isFetching: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
-		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue({
-			data: undefined,
-			isPending: true,
-			isError: false,
-			refetch: mocks.resolutionRefetch,
-		});
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>({
+				data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
+				isPending: false,
+				isError: false,
+				isFetching: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
+		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRoleMemberAssignmentResolutionQuery>({
+				data: undefined,
+				isPending: true,
+				isError: false,
+				refetch: mocks.resolutionRefetch,
+			}),
+		);
 		rerender(
 			(
 				<AssignMembersDrawer
@@ -639,13 +656,15 @@ describe('AssignMembersDrawer', () => {
 		// Return to page A quickly — the mock hands back the EXACT SAME
 		// `pageAResolved` object, exactly as TanStack Query would for a
 		// still-fresh cache entry.
-		mocks.useStaffTenantUsersQuery.mockReturnValue({
-			data: { data: FIXTURE_USERS, nextCursor: null },
-			isPending: false,
-			isError: false,
-			isFetching: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>({
+				data: { data: FIXTURE_USERS, nextCursor: null },
+				isPending: false,
+				isError: false,
+				isFetching: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			pageAResolved,
 		);
@@ -702,13 +721,15 @@ describe('AssignMembersDrawer', () => {
 		// The row scrolls out of view (candidate page/search changes) WHILE the
 		// write is still in flight, and a fresh resolve response for the new
 		// page reports (correctly, for THAT page) nothing relevant to account-1.
-		mocks.useStaffTenantUsersQuery.mockReturnValue({
-			data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
-			isPending: false,
-			isError: false,
-			isFetching: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>({
+				data: { data: OTHER_PAGE_FIXTURE_USERS, nextCursor: null },
+				isPending: false,
+				isError: false,
+				isFetching: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			resolvedUnassigned([{ userAccountId: 'account-3', isAssigned: false }]),
 		);
@@ -729,13 +750,15 @@ describe('AssignMembersDrawer', () => {
 		// simulate a resolve answer for the ORIGINAL page reporting the
 		// PRE-write ("false") state, exactly what a cached/refetched answer
 		// unaware of the in-flight write would say.
-		mocks.useStaffTenantUsersQuery.mockReturnValue({
-			data: { data: FIXTURE_USERS, nextCursor: null },
-			isPending: false,
-			isError: false,
-			isFetching: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>({
+				data: { data: FIXTURE_USERS, nextCursor: null },
+				isPending: false,
+				isError: false,
+				isFetching: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
 		mocks.useStaffTenantRoleMemberAssignmentResolutionQuery.mockReturnValue(
 			resolvedUnassigned(),
 		);

@@ -4,32 +4,31 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantRoleMemberRow,
+	toStaffTenantRoleDetails,
+	toStaffTenantRoleMemberRows,
+	useStaffTenantRoleDetailsQuery,
+	useStaffTenantRoleMembersQuery,
+} from '~/lib/query/staff-tenant-roles';
+import type {
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
-
-/** What the mocked query hooks return (only the members the route reads). */
-type QueryStub = Record<string, unknown>;
-type QueryHook = (
-	variables: Record<string, unknown>,
-	options?: { enabled?: boolean },
-) => QueryStub;
-type ToRecord = (result: unknown) => Record<string, unknown> | null;
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	search: {},
-	useStaffTenantDetailsQuery: vi.fn<QueryHook>(),
-	toStaffTenantDetails: vi.fn<ToRecord>(),
-	useStaffTenantRoleDetailsQuery: vi.fn<QueryHook>(),
-	toStaffTenantRoleDetails: vi.fn<ToRecord>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantRoleDetailsQuery:
+		vi.fn<typeof useStaffTenantRoleDetailsQuery>(),
+	toStaffTenantRoleDetails: vi.fn<typeof toStaffTenantRoleDetails>(),
 	useStaffTenantRoleMembersQuery:
-		vi.fn<
-			(
-				variables: { q?: string; pageIndex: number; [key: string]: unknown },
-				options?: { enabled?: boolean },
-			) => QueryStub
-		>(),
-	toStaffTenantRoleMemberRows:
-		vi.fn<(items: unknown) => Array<Record<string, unknown>>>(),
+		vi.fn<typeof useStaffTenantRoleMembersQuery>(),
+	toStaffTenantRoleMemberRows: vi.fn<typeof toStaffTenantRoleMemberRows>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	drawerIsOpen: false,
 	drawerOnOpenChange: (_isOpen: boolean) => {},
@@ -218,23 +217,42 @@ const TENANT = {
 	status: 'Active',
 	logoUrl: null,
 	usersCount: 12,
+	maxUsers: 50,
 	ownersCount: 1,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 3,
+	legalName: null,
+	description: null,
+	websiteUrl: null,
+	billingEmail: null,
+	supportEmail: null,
+	defaultLocale: null,
+	timezone: null,
+	notes: null,
+	lastActivityAt: null,
 	createdAt: new Date('2026-01-01T00:00:00Z'),
+	updatedAt: null,
 };
 
 const ROLE = {
 	id: ROLE_ID,
 	name: 'Approvers',
 	description: 'Can review approvals',
+	icon: null,
+	tone: null,
 	isDefault: false,
+	isFullAccess: false,
 	userAccountCount: 4,
+	createdAt: null,
+	updatedAt: null,
 };
 
 /** Row identity contract (step4b-review MAJOR 4): `id` (user_account_id) and
  * `userId` (the global user id) are DELIBERATELY distinct literal strings so
  * an assertion on link href actually proves which one is used — a fixture
  * that conflates them would let a regression back to `id` pass silently. */
-const MEMBER_ROWS = [
+const MEMBER_ROWS: StaffTenantRoleMemberRow[] = [
 	{
 		id: 'account-1',
 		userId: 'user-1',
@@ -268,10 +286,12 @@ const MEMBER_ROWS = [
 ];
 
 const buildMembersQueryResult = (overrides: Record<string, unknown> = {}) =>
-	buildQueryResult({
-		data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
-		...overrides,
-	});
+	stubHookResult<typeof useStaffTenantRoleMembersQuery>(
+		buildQueryResult({
+			data: { users: MEMBER_ROWS, count: MEMBER_ROWS.length },
+			...overrides,
+		}),
+	);
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -280,19 +300,23 @@ beforeEach(() => {
 	// fatal-error gate stopped short-circuiting on the raw query error flag.
 	mocks.shouldLogoutForFailure.mockReturnValue(false);
 	mocks.search = {};
-	mocks.useStaffTenantDetailsQuery.mockReturnValue({
-		data: TENANT,
-		isPending: false,
-		isError: false,
-		refetch: vi.fn<() => Promise<void>>(),
-	});
+	mocks.useStaffTenantDetailsQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantDetailsQuery>({
+			data: TENANT,
+			isPending: false,
+			isError: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	mocks.toStaffTenantDetails.mockReturnValue(TENANT);
-	mocks.useStaffTenantRoleDetailsQuery.mockReturnValue({
-		data: ROLE,
-		isPending: false,
-		isError: false,
-		refetch: vi.fn<() => Promise<void>>(),
-	});
+	mocks.useStaffTenantRoleDetailsQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantRoleDetailsQuery>({
+			data: ROLE,
+			isPending: false,
+			isError: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	mocks.toStaffTenantRoleDetails.mockReturnValue(ROLE);
 	mocks.useStaffTenantRoleMembersQuery.mockReturnValue(
 		buildMembersQueryResult(),
@@ -409,12 +433,14 @@ describe('StaffTenantRoleMembersPage', () => {
 	});
 
 	test('renders the loading state while the tenant query is pending', () => {
-		mocks.useStaffTenantDetailsQuery.mockReturnValue({
-			data: undefined,
-			isPending: true,
-			isError: false,
-			refetch: vi.fn<() => Promise<void>>(),
-		});
+		mocks.useStaffTenantDetailsQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantDetailsQuery>({
+				data: undefined,
+				isPending: true,
+				isError: false,
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
 
 		renderRouteComponent(Route);
 
@@ -432,13 +458,15 @@ describe('StaffTenantRoleMembersPage', () => {
 	});
 
 	test('redirects to logout when the tenant query fails with a session error', () => {
-		mocks.useStaffTenantDetailsQuery.mockReturnValue({
-			data: undefined,
-			isPending: false,
-			isError: true,
-			error: new Error('session expired'),
-			refetch: vi.fn<() => Promise<void>>(),
-		});
+		mocks.useStaffTenantDetailsQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantDetailsQuery>({
+				data: undefined,
+				isPending: false,
+				isError: true,
+				error: new Error('session expired'),
+				refetch: vi.fn<() => Promise<void>>(),
+			}),
+		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
 		renderRouteComponent(Route);
@@ -644,13 +672,12 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	// fetch: page 0 resolves with a known count; page 1 is momentarily
 	// in-flight with `data: undefined`.
 	test('#999: does not clamp back to page 1 when the count is momentarily unavailable during a page transition', () => {
-		mocks.useStaffTenantRoleMembersQuery.mockImplementation(
-			(variables: { pageIndex: number }) =>
-				variables.pageIndex === 0
-					? buildMembersQueryResult({
-							data: { users: MEMBER_ROWS, count: 25 },
-						})
-					: buildMembersQueryResult({ data: undefined, isFetching: true }),
+		mocks.useStaffTenantRoleMembersQuery.mockImplementation((variables) =>
+			variables.pageIndex === 0
+				? buildMembersQueryResult({
+						data: { users: MEMBER_ROWS, count: 25 },
+					})
+				: buildMembersQueryResult({ data: undefined, isFetching: true }),
 		);
 
 		renderRouteComponent(Route);
@@ -683,17 +710,16 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	// page instead of page 1. This is a different route into the same
 	// symptom the cold-path test above fixed.
 	test('#999: a filter change resets to page 1 even when the new query is already warm with a known, smaller count', () => {
-		mocks.useStaffTenantRoleMembersQuery.mockImplementation(
-			(variables: { q?: string; pageIndex: number }) =>
-				buildMembersQueryResult({
-					data: {
-						users: MEMBER_ROWS,
-						// q="ada" is already warm in the cache with a SMALLER known
-						// count (25, size 20 -> last page index 1) than the page the
-						// reader is currently on (5) — never undefined/in-flight.
-						count: variables.q === 'ada' ? 25 : 1000,
-					},
-				}),
+		mocks.useStaffTenantRoleMembersQuery.mockImplementation((variables) =>
+			buildMembersQueryResult({
+				data: {
+					users: MEMBER_ROWS,
+					// q="ada" is already warm in the cache with a SMALLER known
+					// count (25, size 20 -> last page index 1) than the page the
+					// reader is currently on (5) — never undefined/in-flight.
+					count: variables.q === 'ada' ? 25 : 1000,
+				},
+			}),
 		);
 
 		const { rerender } = renderRouteComponent(Route);

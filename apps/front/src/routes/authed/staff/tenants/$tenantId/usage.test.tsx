@@ -5,13 +5,21 @@ import { cleanup, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantDetails,
+	toStaffTenantDetails,
+	toStaffTenantUsage,
+	useStaffTenantDetailsQuery,
+	useStaffTenantUsageQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	toStaffTenantDetails: vi.fn<(data: unknown) => Record<string, unknown>>(),
-	useStaffTenantDetailsQuery: vi.fn<() => Record<string, unknown>>(),
-	toStaffTenantUsage: vi.fn<(data: unknown) => Record<string, unknown>>(),
-	useStaffTenantUsageQuery: vi.fn<() => Record<string, unknown>>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantUsage: vi.fn<typeof toStaffTenantUsage>(),
+	useStaffTenantUsageQuery: vi.fn<typeof useStaffTenantUsageQuery>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -123,7 +131,7 @@ import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import { Route } from './usage';
 
-const TENANT = {
+const TENANT: StaffTenantDetails = {
 	id: '11111111-1111-1111-1111-111111111111',
 	name: 'Acme Corporation',
 	code: 'ACME',
@@ -131,8 +139,21 @@ const TENANT = {
 	usersCount: 12,
 	maxUsers: 50,
 	ownersCount: 4,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 0,
 	logoUrl: null,
+	legalName: null,
+	description: null,
+	websiteUrl: null,
+	billingEmail: null,
+	supportEmail: null,
+	defaultLocale: null,
+	timezone: null,
+	notes: null,
+	lastActivityAt: null,
 	createdAt: new Date('2026-07-01T09:00:00Z'),
+	updatedAt: null,
 };
 
 const USAGE = {
@@ -151,15 +172,19 @@ describe('staff tenant usage route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: { tenantId: TENANT.id },
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: { tenantId: TENANT.id },
+				}),
+			),
 		);
 		mocks.toStaffTenantDetails.mockReturnValue(TENANT);
 		mocks.useStaffTenantUsageQuery.mockReturnValue(
-			buildQueryResult({
-				data: { tenantId: TENANT.id },
-			}),
+			stubHookResult<typeof useStaffTenantUsageQuery>(
+				buildQueryResult({
+					data: { tenantId: TENANT.id },
+				}),
+			),
 		);
 		mocks.toStaffTenantUsage.mockReturnValue(USAGE);
 	});
@@ -206,15 +231,17 @@ describe('staff tenant usage route', () => {
 
 	test('renders the usage error view inside the shell when the usage query fails', () => {
 		mocks.useStaffTenantUsageQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Missing permission',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantUsageQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Missing permission',
+					},
+					isError: true,
+				}),
+			),
 		);
 
 		renderRouteComponent(Route);

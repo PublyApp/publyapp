@@ -11,7 +11,17 @@ import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
+import type {
+	useBulkDeleteStaffTenantsMutation,
+	useBulkReactivateStaffTenantsMutation,
+	useBulkSuspendStaffTenantsMutation,
+	useDeleteStaffTenantMutation,
+	useReactivateStaffTenantMutation,
+	useStaffTenantsQuery,
+	useSuspendStaffTenantMutation,
+} from '~/lib/query/staff-tenants';
 import { buildQueryResult } from '~/test-helpers/build-query-result';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
@@ -19,28 +29,27 @@ import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 /** The URL search the route mock resolves (only what these tests set). */
 type MockSearch = { status?: string };
 
-/** What each mocked mutation hook returns (only the members the route reads). */
-type MutationStub = {
-	mutateAsync: () => Promise<void>;
-	isPending: boolean;
-};
-type MutationHook = () => MutationStub;
 type ToastFn = (message: string) => void;
 
 const mocks = vi.hoisted(() => ({
 	search: {} as MockSearch,
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
-	useStaffTenantsQuery: vi.fn<() => Record<string, unknown>>(),
+	useStaffTenantsQuery: vi.fn<typeof useStaffTenantsQuery>(),
 	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 	downloadFile: vi.fn<(payload: { data: string; fileName: string }) => void>(),
-	suspendTenantMutation: vi.fn<() => Promise<void>>(),
-	useSuspendStaffTenantMutation: vi.fn<MutationHook>(),
-	useReactivateStaffTenantMutation: vi.fn<MutationHook>(),
-	useDeleteStaffTenantMutation: vi.fn<MutationHook>(),
-	useBulkSuspendStaffTenantsMutation: vi.fn<MutationHook>(),
-	useBulkReactivateStaffTenantsMutation: vi.fn<MutationHook>(),
-	useBulkDeleteStaffTenantsMutation: vi.fn<MutationHook>(),
+	suspendTenantMutation:
+		vi.fn<ReturnType<typeof useSuspendStaffTenantMutation>['mutateAsync']>(),
+	useSuspendStaffTenantMutation: vi.fn<typeof useSuspendStaffTenantMutation>(),
+	useReactivateStaffTenantMutation:
+		vi.fn<typeof useReactivateStaffTenantMutation>(),
+	useDeleteStaffTenantMutation: vi.fn<typeof useDeleteStaffTenantMutation>(),
+	useBulkSuspendStaffTenantsMutation:
+		vi.fn<typeof useBulkSuspendStaffTenantsMutation>(),
+	useBulkReactivateStaffTenantsMutation:
+		vi.fn<typeof useBulkReactivateStaffTenantsMutation>(),
+	useBulkDeleteStaffTenantsMutation:
+		vi.fn<typeof useBulkDeleteStaffTenantsMutation>(),
 	toast: {
 		success: vi.fn<ToastFn>(),
 		error: vi.fn<ToastFn>(),
@@ -308,10 +317,18 @@ const panelCounts = {
 };
 
 const queryResult = (overrides: Record<string, unknown> = {}) =>
-	buildQueryResult({
-		data: { data: rows, nextCursor: null, totalCount: 2, counts, panelCounts },
-		...overrides,
-	});
+	stubHookResult<typeof useStaffTenantsQuery>(
+		buildQueryResult({
+			data: {
+				data: rows,
+				nextCursor: null,
+				totalCount: 2,
+				counts,
+				panelCounts,
+			},
+			...overrides,
+		}),
+	);
 
 const RouteComponent = routeComponent(Route);
 
@@ -329,30 +346,59 @@ describe('staff tenants route (organisations list)', () => {
 		mocks.search = {};
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.useStaffTenantsQuery.mockReturnValue(queryResult());
-		mocks.useSuspendStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.suspendTenantMutation,
-			isPending: false,
-		});
-		mocks.useReactivateStaffTenantMutation.mockReturnValue({
-			mutateAsync: vi.fn<() => Promise<void>>(),
-			isPending: false,
-		});
-		mocks.useDeleteStaffTenantMutation.mockReturnValue({
-			mutateAsync: vi.fn<() => Promise<void>>(),
-			isPending: false,
-		});
-		mocks.useBulkSuspendStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn<() => Promise<void>>(),
-			isPending: false,
-		});
-		mocks.useBulkReactivateStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn<() => Promise<void>>(),
-			isPending: false,
-		});
-		mocks.useBulkDeleteStaffTenantsMutation.mockReturnValue({
-			mutateAsync: vi.fn<() => Promise<void>>(),
-			isPending: false,
-		});
+		mocks.useSuspendStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useSuspendStaffTenantMutation>({
+				mutateAsync: mocks.suspendTenantMutation,
+				isPending: false,
+			}),
+		);
+		mocks.useReactivateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useReactivateStaffTenantMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useReactivateStaffTenantMutation>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.useDeleteStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useDeleteStaffTenantMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useDeleteStaffTenantMutation>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.useBulkSuspendStaffTenantsMutation.mockReturnValue(
+			stubHookResult<typeof useBulkSuspendStaffTenantsMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useBulkSuspendStaffTenantsMutation>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.useBulkReactivateStaffTenantsMutation.mockReturnValue(
+			stubHookResult<typeof useBulkReactivateStaffTenantsMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<
+							typeof useBulkReactivateStaffTenantsMutation
+						>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.useBulkDeleteStaffTenantsMutation.mockReturnValue(
+			stubHookResult<typeof useBulkDeleteStaffTenantsMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useBulkDeleteStaffTenantsMutation>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
 	});
 
 	afterEach(() => {

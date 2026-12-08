@@ -9,24 +9,24 @@ import {
 import { createElement, type ReactNode, type SubmitEventHandler } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	useCreateStaffTenantMutation,
+	useUpdateStaffTenantMutation,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
-/** What each mocked mutation hook returns (only the members the route reads). */
-type MutationStub = {
-	mutateAsync: (
-		body: Record<string, unknown>,
-	) => Promise<{ id?: string; name?: string }>;
-	isPending: boolean;
-};
 type ToastFn = (message: string) => void;
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
-	mutateAsync: vi.fn<MutationStub['mutateAsync']>(),
-	updateTenantMutateAsync: vi.fn<MutationStub['mutateAsync']>(),
-	useCreateStaffTenantMutation: vi.fn<() => MutationStub>(),
-	useUpdateStaffTenantMutation: vi.fn<() => MutationStub>(),
+	mutateAsync:
+		vi.fn<ReturnType<typeof useCreateStaffTenantMutation>['mutateAsync']>(),
+	updateTenantMutateAsync:
+		vi.fn<ReturnType<typeof useUpdateStaffTenantMutation>['mutateAsync']>(),
+	useCreateStaffTenantMutation: vi.fn<typeof useCreateStaffTenantMutation>(),
+	useUpdateStaffTenantMutation: vi.fn<typeof useUpdateStaffTenantMutation>(),
 	shouldLogoutForFailure: vi.fn<(_: unknown) => boolean>(() => false),
 	toastSuccess: vi.fn<ToastFn>(),
 	toastError: vi.fn<ToastFn>(),
@@ -572,14 +572,18 @@ describe('staff tenant create route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
-		mocks.useCreateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.mutateAsync,
-			isPending: false,
-		});
-		mocks.useUpdateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.updateTenantMutateAsync,
-			isPending: false,
-		});
+		mocks.useCreateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useCreateStaffTenantMutation>({
+				mutateAsync: mocks.mutateAsync,
+				isPending: false,
+			}),
+		);
+		mocks.useUpdateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantMutation>({
+				mutateAsync: mocks.updateTenantMutateAsync,
+				isPending: false,
+			}),
+		);
 	});
 
 	afterEach(() => {
