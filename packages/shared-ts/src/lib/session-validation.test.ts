@@ -83,7 +83,9 @@ describe('withSessionValidationTimeout', () => {
 		const outcome = result.catch((error: unknown) => error);
 
 		await vi.advanceTimersByTimeAsync(SESSION_VALIDATION_TIMEOUT_MS);
-		expect(await outcome).toMatchObject({
+		const outcomeError = await outcome;
+		expect(outcomeError).toBeInstanceOf(Error);
+		expect(outcomeError).toMatchObject({
 			message: 'Session validation timed out',
 		});
 	});
@@ -98,7 +100,9 @@ describe('withSessionValidationTimeout', () => {
 		expect(tracked.startedRequests()).toBe(1);
 		expect(tracked.activeRequests()).toBe(1);
 		await vi.advanceTimersByTimeAsync(SESSION_VALIDATION_TIMEOUT_MS);
-		expect(await firstOutcome).toMatchObject({
+		const firstOutcomeError = await firstOutcome;
+		expect(firstOutcomeError).toBeInstanceOf(Error);
+		expect(firstOutcomeError).toMatchObject({
 			message: 'Session validation timed out',
 		});
 		expect(tracked.startedRequests()).toBe(1);
