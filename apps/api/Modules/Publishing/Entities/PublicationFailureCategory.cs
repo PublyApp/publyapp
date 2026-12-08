@@ -131,7 +131,10 @@ public static class PublicationFailureCategoryWire {
 			rest = rest[..^PublicationFailureCategoryWire._LegacyReviewSuffix.Length];
 		}
 
-		return PublicationFailureCategoryWire.CauseOrNull(rest);
+		// An exhausted run parked for review nests one legacy sentence in the other: keep
+		// only the provider text at the bottom.
+		var inner = PublicationFailureCategoryWire.Resolve(rest, null);
+		return inner.Reason is null ? PublicationFailureCategoryWire.CauseOrNull(rest) : inner.Cause;
 	}
 
 	public static string Format(PublicationFailureCategory category) {

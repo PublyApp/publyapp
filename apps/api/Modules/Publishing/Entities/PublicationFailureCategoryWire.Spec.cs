@@ -64,6 +64,16 @@ public sealed class PublicationFailureCategoryWireSpec {
 	}
 
 	[Fact]
+	public void ItShouldKeepOnlyTheProviderTextOfANestedLegacySentence() {
+		var resolved = PublicationFailureCategoryWire.Resolve(
+			"it may already be on the provider, so it was not sent again: publishing did not succeed after 3 attempts: timeout. Check the role, then mark it published or retry",
+			null
+		);
+
+		resolved.Should().Be(new PublicationFailureCause(PublicationFailureReason.AlreadyMaybePublished, "timeout"));
+	}
+
+	[Fact]
 	public void ItShouldPreferTheStoredReasonAndKeepTheProviderCause() {
 		var resolved = PublicationFailureCategoryWire.Resolve("timeout", PublicationFailureReason.AttemptsExhausted);
 
