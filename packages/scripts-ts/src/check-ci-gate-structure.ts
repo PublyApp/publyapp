@@ -2302,6 +2302,14 @@ const checkCentralLaneEvidence = (
 	}
 };
 
+const verificationJobsOf = (jobs: CentralJobs) =>
+	EXPECTED_VERIFICATION_JOB_KEYS.map((jobId) => [jobId, jobs[jobId]] as const);
+
+const verificationStepsOf = (jobs: CentralJobs): CentralStep[] =>
+	verificationJobsOf(jobs).flatMap(([, job]) =>
+		Array.isArray(job?.steps) ? job.steps : [],
+	);
+
 // The serial `verification` job was split into the parallel jobs below.
 // Every check formerly pinned against that one job is still pinned, now
 // against the whole split set so no part can quietly lose its guarantees.
@@ -2309,9 +2317,7 @@ const checkCentralCheckoutDepth = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
-		(jobId) => [jobId, jobs[jobId]] as const,
-	);
+	const verificationJobs = verificationJobsOf(jobs);
 	for (const [jobId, job] of verificationJobs) {
 		const checkout = (Array.isArray(job?.steps) ? job.steps : []).find(
 			(step) => step.id === 'checkout',
@@ -2328,9 +2334,7 @@ const checkCentralIndependentSteps = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
-		(jobId) => [jobId, jobs[jobId]] as const,
-	);
+	const verificationJobs = verificationJobsOf(jobs);
 	for (const [jobId, job] of verificationJobs) {
 		for (const step of Array.isArray(job?.steps) ? job.steps : []) {
 			if (step['continue-on-error'] !== true) {
@@ -2352,12 +2356,7 @@ const checkCentralTrackedFileGuards = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
-		(jobId) => [jobId, jobs[jobId]] as const,
-	);
-	const verificationSteps = verificationJobs.flatMap(([, job]) =>
-		Array.isArray(job?.steps) ? job.steps : [],
-	);
+	const verificationSteps = verificationStepsOf(jobs);
 	for (const name of [
 		'Check no ignored tracked files',
 		'Check no dockerignore shadow files',
@@ -2450,9 +2449,7 @@ const checkCentralReactDoctor = (
 	findings: string[],
 	rootDir: string,
 ): void => {
-	const verificationSteps = EXPECTED_VERIFICATION_JOB_KEYS.flatMap((jobId) =>
-		Array.isArray(jobs[jobId]?.steps) ? jobs[jobId].steps : [],
-	);
+	const verificationSteps = verificationStepsOf(jobs);
 	const resolveReactBase = verificationSteps.find(
 		(step) => step.id === 'resolve_react_base',
 	);

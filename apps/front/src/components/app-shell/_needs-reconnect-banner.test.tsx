@@ -67,10 +67,13 @@ vi.mock('react-i18next', () => ({
 			if (!opts) {
 				return template;
 			}
-			return template.replace(
-				/\{\{(\w+)\}\}/g,
-				(_m, name: string) => JSON.stringify(opts[name]) ?? `{{${name}}}`,
-			);
+			return template.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => {
+				const value = opts[name];
+				if (typeof value === 'string' || typeof value === 'number') {
+					return String(value);
+				}
+				return `{{${name}}}`;
+			});
 		},
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),

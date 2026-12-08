@@ -284,7 +284,9 @@ describe('shard-api-tests module selection', () => {
 		}
 
 		expect([...owners].filter(([, owned]) => owned.length !== 1)).toEqual([]);
-		expect([...owners.keys()].sort()).toEqual(
+		expect(
+			[...owners.keys()].sort((left, right) => left.localeCompare(right)),
+		).toEqual(
 			[...(filtered ?? new Map()).keys()].sort((left, right) =>
 				left.localeCompare(right),
 			),
