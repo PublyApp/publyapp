@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useNow } from '~/lib/hooks/use-now';
 
 import { historyDayKey, historyDayLabel } from './history-date';
 import { HistoryEventRow } from './history-event-row';
@@ -54,7 +55,7 @@ export const HistoryFeed = ({
 	openLabel: (event: HistoryEvent) => string;
 }) => {
 	const { t } = useTranslation('common');
-	const now = new Date();
+	const now = useNow();
 	const days = groupByDay(events);
 	const labels = {
 		today: t('history-day-today'),

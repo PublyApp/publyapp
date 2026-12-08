@@ -9,7 +9,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { afterEach, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
@@ -32,6 +32,7 @@ describe('Field.CheckboxGroup', () => {
 				roleIds: [],
 			},
 		});
+		const roleIds = useWatch({ control: methods.control, name: 'roleIds' });
 
 		return (
 			<Form methods={methods} onSubmit={methods.handleSubmit(() => undefined)}>
@@ -44,9 +45,7 @@ describe('Field.CheckboxGroup', () => {
 					]}
 				/>
 				<button type="submit">Submit</button>
-				<output data-testid="selected-role-ids">
-					{methods.watch('roleIds').join(',')}
-				</output>
+				<output data-testid="selected-role-ids">{roleIds.join(',')}</output>
 			</Form>
 		);
 	};
