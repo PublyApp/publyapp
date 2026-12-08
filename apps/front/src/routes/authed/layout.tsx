@@ -1,4 +1,3 @@
-import { IconAlertCircle, IconLoader2 } from '@tabler/icons-react';
 import {
 	createFileRoute,
 	Outlet,
@@ -7,16 +6,9 @@ import {
 	useNavigate,
 } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import { AppErrorView } from '~/components/error-views/AppErrorView';
-import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
-import { View403 } from '~/components/error-views/View403';
 import { View404 } from '~/components/error-views/View404';
 import { getSessionTokensFromBrowser } from '~/lib/api-client/client-manager';
-import {
-	hasExactAuthedRouteMatch,
-	isTenantPortalPath,
-} from '~/lib/navigation/route-shell';
+import { hasExactAuthedRouteMatch } from '~/lib/navigation/route-shell';
 import {
 	determineSessionToken,
 	getSessionSurface,
@@ -26,12 +18,11 @@ import { useSessionSurfaceValidation } from '~/lib/session/session-surface-recov
 import { REDIRECT_CODE } from '@org/shared-ts/lib/constants';
 import { buildLoginRedirectSearch } from '@org/shared-ts/lib/login-redirect-search';
 import { selectToken } from '@org/shared-ts/lib/session/parse';
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { getFailureStatus } from './_api-problem-status';
 import { AuthedLayoutErrorBoundary } from './_layout-error-boundary';
-import { AuthedRouteContentSkeleton } from './_route-content-skeleton';
+import { AuthedRouteLoading } from './_route-loading';
 import { AuthedRoutePendingSkeleton } from './_route-pending-skeleton';
+import { SurfaceValidationError } from './_surface-validation-error';
 
 const STAFF_PATH = '/staff';
 const TENANT_PATH = '/tenant';
@@ -70,58 +61,6 @@ const useSurfaceMismatchRedirect = (
 	}, [target, navigate]);
 
 	return target !== null;
-};
-
-type SurfaceValidationErrorProps = {
-	error: unknown;
-	onRetry: () => void;
-};
-
-const SurfaceValidationError = ({
-	error,
-	onRetry,
-}: SurfaceValidationErrorProps) => {
-	const { t } = useTranslation('common');
-	const status = getFailureStatus(error);
-
-	if (shouldLogoutForFailure(error)) {
-		return <LogoutRedirect />;
-	}
-	if (status === 403) {
-		return <View403 />;
-	}
-	if (status === 404) {
-		return <View404 />;
-	}
-	return (
-		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
-			code={t('error-500-code')}
-			title={t('error-500-title')}
-			description={t('error-500-description')}
-			onRetry={onRetry}
-		/>
-	);
-};
-
-const AuthedRouteLoading = ({ pathname }: { pathname: string }) => {
-	// Only the exact `/tenant` portal root renders bare (RoutedShell
-	// bypasses the AppShell for it — see `isTenantPortalPath` in
-	// route-shell), so its loading surface is a full-viewport centered
-	// loader. Tenant CHILD paths mount inside the AppShell and get the
-	// normal AppShell-shaped content skeleton.
-	if (isTenantPortalPath(pathname)) {
-		return (
-			<div className="flex min-h-svh items-center justify-center">
-				<IconLoader2
-					aria-hidden="true"
-					className="size-8 animate-spin text-muted-foreground"
-				/>
-			</div>
-		);
-	}
-
-	return <AuthedRouteContentSkeleton />;
 };
 
 const AuthedRouteLayout = () => {
