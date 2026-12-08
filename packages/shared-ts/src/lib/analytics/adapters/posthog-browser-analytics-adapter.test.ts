@@ -1,13 +1,14 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import type { PostHogBrowserClient } from './posthog-browser-analytics-adapter';
 import { PostHogBrowserAnalyticsAdapter } from './posthog-browser-analytics-adapter';
 
 const createAdapter = () => {
-	const init = vi.fn();
-	const capture = vi.fn();
-	const identify = vi.fn();
-	const captureException = vi.fn();
-	const load = vi.fn(async () => ({
+	const init = vi.fn<PostHogBrowserClient['init']>();
+	const capture = vi.fn<PostHogBrowserClient['capture']>();
+	const identify = vi.fn<PostHogBrowserClient['identify']>();
+	const captureException = vi.fn<PostHogBrowserClient['captureException']>();
+	const load = vi.fn<() => Promise<PostHogBrowserClient>>(async () => ({
 		init,
 		capture,
 		identify,

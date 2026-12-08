@@ -26,7 +26,9 @@ import { describe, expect, test, vi } from 'vitest';
  */
 describe('A3 — queryClient.query({staleTime:"static"}) eliminates stale revalidation', () => {
 	test('query({staleTime:"static"}) does NOT refetch cached data, unlike the old ensureQueryData', async () => {
-		const fetchFn = vi.fn().mockResolvedValue({ data: 'cached' });
+		const fetchFn = vi
+			.fn<() => Promise<{ data: string }>>()
+			.mockResolvedValue({ data: 'cached' });
 		const queryKey = ['test', 'stale-data'];
 
 		const queryClient = new QueryClient({
@@ -71,7 +73,9 @@ describe('A3 — queryClient.query({staleTime:"static"}) eliminates stale revali
 	});
 
 	test('control: ensureQueryData with staleTime:0 DOES refetch stale cached data', async () => {
-		const fetchFn = vi.fn().mockResolvedValue({ data: 'cached' });
+		const fetchFn = vi
+			.fn<() => Promise<{ data: string }>>()
+			.mockResolvedValue({ data: 'cached' });
 		const queryKey = ['test', 'stale-data-control'];
 
 		const queryClient = new QueryClient({
@@ -108,7 +112,9 @@ describe('A3 — queryClient.query({staleTime:"static"}) eliminates stale revali
 	});
 
 	test('GREEN: loader pattern (query + prefetchQuery) preserves background revalidation', async () => {
-		const fetchFn = vi.fn().mockResolvedValue({ data: 'cached' });
+		const fetchFn = vi
+			.fn<() => Promise<{ data: string }>>()
+			.mockResolvedValue({ data: 'cached' });
 		const queryKey = ['test', 'loader-pattern'];
 
 		const queryClient = new QueryClient({

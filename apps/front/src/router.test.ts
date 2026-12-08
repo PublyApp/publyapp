@@ -1,10 +1,15 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { LogMeta } from '@org/shared-ts/lib/logger/logger.types';
+import type { MutationFeedbackIntent } from '@org/shared-ts/lib/mutation-feedback/types';
+
 const mocks = vi.hoisted(() => ({
-	displayMutationFeedback: vi.fn(() => Promise.resolve()),
-	loggerError: vi.fn(),
-	triggerSessionInvalidated: vi.fn(),
+	displayMutationFeedback: vi.fn<
+		(intent: MutationFeedbackIntent) => Promise<void>
+	>(() => Promise.resolve()),
+	loggerError: vi.fn<(message: string, meta?: LogMeta) => void>(),
+	triggerSessionInvalidated: vi.fn<() => void>(),
 }));
 
 vi.mock('~/lib/session/session-invalidation-channel', () => ({

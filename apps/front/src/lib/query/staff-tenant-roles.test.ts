@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -146,7 +147,9 @@ describe('buildStaffTenantPermissionCatalogOptions', () => {
 
 describe('staffTenantPermissionCatalogQueryOptions', () => {
 	test('scopes the request and cache key to the active language', async () => {
-		const getCatalog = vi.fn().mockResolvedValue({ additionalData: {} });
+		const getCatalog = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue({ additionalData: {} });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				permissions: {
@@ -526,15 +529,17 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 
 describe('deleteStaffTenantRoleMutationOptions', () => {
 	test('uses the generated tenant role delete client path', async () => {
-		const deleteRole = vi.fn().mockResolvedValue({
-			key: 'tenant-role-deleted-success',
-			message: 'Tenant role deleted successfully',
-		});
-		const byRoleId = vi.fn((roleId: string) => ({
+		const deleteRole = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue({
+				key: 'tenant-role-deleted-success',
+				message: 'Tenant role deleted successfully',
+			});
+		const byRoleId = vi.fn<(roleId: string) => object>((roleId) => ({
 			delete: deleteRole,
 			roleId,
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -572,16 +577,20 @@ describe('deleteStaffTenantRoleMutationOptions', () => {
 
 describe('assignStaffTenantRolePermissionMutationOptions', () => {
 	test('calls tenant role permission assignment path', async () => {
-		const post = vi.fn().mockResolvedValue(undefined);
-		const byPermissionKey = vi.fn((permissionKey: string) => ({
-			post,
-			permissionKey,
-		}));
-		const permissions = vi.fn(() => ({ byPermissionKey }));
-		const byRoleId = vi.fn(() => ({
+		const post = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byPermissionKey = vi.fn<(permissionKey: string) => object>(
+			(permissionKey) => ({
+				post,
+				permissionKey,
+			}),
+		);
+		const permissions = vi.fn<() => object>(() => ({ byPermissionKey }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			permissions: permissions(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -621,16 +630,20 @@ describe('assignStaffTenantRolePermissionMutationOptions', () => {
 
 describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 	test('calls tenant role permission unassignment path', async () => {
-		const deletePermission = vi.fn().mockResolvedValue(undefined);
-		const byPermissionKey = vi.fn((permissionKey: string) => ({
-			delete: deletePermission,
-			permissionKey,
-		}));
-		const permissions = vi.fn(() => ({ byPermissionKey }));
-		const byRoleId = vi.fn(() => ({
+		const deletePermission = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byPermissionKey = vi.fn<(permissionKey: string) => object>(
+			(permissionKey) => ({
+				delete: deletePermission,
+				permissionKey,
+			}),
+		);
+		const permissions = vi.fn<() => object>(() => ({ byPermissionKey }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			permissions: permissions(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -672,16 +685,20 @@ describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 
 describe('assignStaffTenantRoleUserMutationOptions', () => {
 	test('calls the per-member tenant role assignment (toggle) path', async () => {
-		const post = vi.fn().mockResolvedValue(undefined);
-		const byUser_account_id = vi.fn((userAccountId: string) => ({
-			post,
-			userAccountId,
-		}));
-		const users = vi.fn(() => ({ byUser_account_id }));
-		const byRoleId = vi.fn(() => ({
+		const post = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byUser_account_id = vi.fn<(userAccountId: string) => object>(
+			(userAccountId) => ({
+				post,
+				userAccountId,
+			}),
+		);
+		const users = vi.fn<() => object>(() => ({ byUser_account_id }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			users: users(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -719,16 +736,20 @@ describe('assignStaffTenantRoleUserMutationOptions', () => {
 
 describe('unassignStaffTenantRoleUserMutationOptions', () => {
 	test('calls the per-member tenant role unassignment (toggle) path', async () => {
-		const deleteMember = vi.fn().mockResolvedValue(undefined);
-		const byUser_account_id = vi.fn((userAccountId: string) => ({
-			delete: deleteMember,
-			userAccountId,
-		}));
-		const users = vi.fn(() => ({ byUser_account_id }));
-		const byRoleId = vi.fn(() => ({
+		const deleteMember = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byUser_account_id = vi.fn<(userAccountId: string) => object>(
+			(userAccountId) => ({
+				delete: deleteMember,
+				userAccountId,
+			}),
+		);
+		const users = vi.fn<() => object>(() => ({ byUser_account_id }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			users: users(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -931,7 +952,7 @@ describe('buildUpdateStaffTenantRoleBody description branch', () => {
 
 describe('invalidateStaffTenantRoles', () => {
 	test('invalidates the shared staff-tenant-roles scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantRoles({ invalidateQueries } satisfies Pick<
 			QueryClient,

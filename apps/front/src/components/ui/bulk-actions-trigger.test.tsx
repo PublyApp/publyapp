@@ -99,7 +99,7 @@ describe('ui/BulkActionsTrigger (#1400 label-in-name)', () => {
 	};
 
 	test('menu items always render; clicks report their key; menu closes on pick', async () => {
-		const onItemClick = vi.fn();
+		const onItemClick = vi.fn<(key: string) => void>();
 		await openBulkMenu(onItemClick, [
 			{ key: 'reactivate', label: 'Reactivate selected', icon: null },
 			{
@@ -119,7 +119,7 @@ describe('ui/BulkActionsTrigger (#1400 label-in-name)', () => {
 	});
 
 	test('a destructive-only menu reports its key on click', async () => {
-		const onItemClick = vi.fn();
+		const onItemClick = vi.fn<(key: string) => void>();
 		await openBulkMenu(onItemClick, [
 			{
 				key: 'delete',
@@ -134,7 +134,7 @@ describe('ui/BulkActionsTrigger (#1400 label-in-name)', () => {
 	});
 
 	test('a disabled item still renders and reports no click', async () => {
-		const onItemClick = vi.fn();
+		const onItemClick = vi.fn<(key: string) => void>();
 		await openBulkMenu(onItemClick, [
 			{
 				key: 'export',

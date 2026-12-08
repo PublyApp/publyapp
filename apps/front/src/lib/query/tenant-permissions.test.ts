@@ -4,6 +4,8 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
+
 const mocks = vi.hoisted(() => ({
 	capturedOptions: undefined as
 		| {
@@ -18,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 				}>;
 		  }
 		| undefined,
-	scopeAuthDataGet: vi.fn(),
+	scopeAuthDataGet: vi.fn<ApiClient['auth']['scopeAuthData']['get']>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
 import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 
@@ -12,7 +13,7 @@ const I18N_KEYS_PER_LOCALE = {
 };
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => DeepPartial<ApiClient>>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -55,6 +56,12 @@ import type {
 	JobQueueListItem,
 	SystemJobDefinitionListItem,
 } from '@org/client-ts/models/index';
+
+type StaffJobs = ApiClient['staff']['jobs'];
+type StaffDeadLetterItem = ReturnType<
+	ApiClient['staff']['deadLetter']['byDeadLetterId']
+>;
+type StaffSystemJobItem = ReturnType<StaffJobs['systemJobs']['bySystemJobId']>;
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -127,7 +134,7 @@ describe('buildFindStaffSystemJobDefinitionsQueryParameters', () => {
 
 describe('list fetchers', () => {
 	test('queue list calls the generated builder with normalized parameters', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['queue']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindJobQueueItemsResponse);
@@ -147,7 +154,7 @@ describe('list fetchers', () => {
 	});
 
 	test('dead-letter list calls the generated builder', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['deadLetter']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindDeadLettersResponse);
@@ -163,7 +170,7 @@ describe('list fetchers', () => {
 	});
 
 	test('system-jobs list calls the generated builder', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['systemJobs']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindSystemJobDefinitionsResponse);
@@ -179,8 +186,12 @@ describe('list fetchers', () => {
 
 describe('detail fetchers', () => {
 	test('queue item calls the generated item builder for the row id', async () => {
-		const get = vi.fn().mockResolvedValue({ id: 'job-1', status: 'pending' });
-		const byQueueItemId = vi.fn().mockReturnValue({ get });
+		const get = vi
+			.fn<ReturnType<StaffJobs['queue']['byQueueItemId']>['get']>()
+			.mockResolvedValue({ id: 'job-1', status: 'pending' });
+		const byQueueItemId = vi
+			.fn<(queueItemId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { queue: { byQueueItemId } } },
 		});
@@ -195,8 +206,12 @@ describe('detail fetchers', () => {
 
 	test('dead-letter detail unwraps the envelope detail', async () => {
 		const detail = { id: 'dl-1', payload: '{"x":1}' };
-		const get = vi.fn().mockResolvedValue({ detail });
-		const byDeadLetterId = vi.fn().mockReturnValue({ get });
+		const get = vi
+			.fn<ReturnType<StaffJobs['deadLetter']['byDeadLetterId']>['get']>()
+			.mockResolvedValue({ detail });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { deadLetter: { byDeadLetterId } } },
 		});
@@ -211,9 +226,11 @@ describe('detail fetchers', () => {
 
 	test('system-job detail calls the generated item builder', async () => {
 		const get = vi
-			.fn()
+			.fn<StaffSystemJobItem['get']>()
 			.mockResolvedValue({ id: 'sj-1', jobKey: 'email.retention' });
-		const bySystemJobId = vi.fn().mockReturnValue({ get });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
@@ -229,9 +246,13 @@ describe('detail fetchers', () => {
 
 describe('mutations', () => {
 	test('requeue posts the optional note as an untyped string body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-8' });
+		const post = vi
+			.fn<StaffDeadLetterItem['requeue']['post']>()
+			.mockResolvedValue({ jobId: 'job-8' });
 		const requeue = { post };
-		const byDeadLetterId = vi.fn().mockReturnValue({ requeue });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { requeue: typeof requeue }>()
+			.mockReturnValue({ requeue });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { deadLetter: { byDeadLetterId } },
 		});
@@ -249,9 +270,13 @@ describe('mutations', () => {
 	});
 
 	test('requeue without a note sends an empty body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-8' });
+		const post = vi
+			.fn<StaffDeadLetterItem['requeue']['post']>()
+			.mockResolvedValue({ jobId: 'job-8' });
 		const requeue = { post };
-		const byDeadLetterId = vi.fn().mockReturnValue({ requeue });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { requeue: typeof requeue }>()
+			.mockReturnValue({ requeue });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { deadLetter: { byDeadLetterId } },
 		});
@@ -265,9 +290,13 @@ describe('mutations', () => {
 	});
 
 	test('enabled toggle patches an untyped boolean body', async () => {
-		const patch = vi.fn().mockResolvedValue({ id: 'sj-1', isEnabled: false });
+		const patch = vi
+			.fn<StaffSystemJobItem['enabled']['patch']>()
+			.mockResolvedValue({ id: 'sj-1', isEnabled: false });
 		const enabled = { patch };
-		const bySystemJobId = vi.fn().mockReturnValue({ enabled });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { enabled: typeof enabled }>()
+			.mockReturnValue({ enabled });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
@@ -285,9 +314,13 @@ describe('mutations', () => {
 	});
 
 	test('cron update patches a trimmed untyped string body', async () => {
-		const patch = vi.fn().mockResolvedValue({ id: 'sj-1' });
+		const patch = vi
+			.fn<StaffSystemJobItem['cron']['patch']>()
+			.mockResolvedValue({ id: 'sj-1' });
 		const cron = { patch };
-		const bySystemJobId = vi.fn().mockReturnValue({ cron });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { cron: typeof cron }>()
+			.mockReturnValue({ cron });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
@@ -305,9 +338,13 @@ describe('mutations', () => {
 	});
 
 	test('trigger-now posts without a body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-9' });
+		const post = vi
+			.fn<StaffSystemJobItem['trigger']['post']>()
+			.mockResolvedValue({ jobId: 'job-9' });
 		const trigger = { post };
-		const bySystemJobId = vi.fn().mockReturnValue({ trigger });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { trigger: typeof trigger }>()
+			.mockReturnValue({ trigger });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
@@ -348,7 +385,7 @@ describe('query keys', () => {
 	});
 
 	test('invalidation helper scopes to the whole staff-jobs subtree', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 		void invalidateStaffJobsQueries({ invalidateQueries } satisfies Pick<
 			QueryClient,
 			'invalidateQueries'

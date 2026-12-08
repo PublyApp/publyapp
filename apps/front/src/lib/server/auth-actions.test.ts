@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	registerPost: vi.fn(),
-	requestPasswordResetPost: vi.fn(),
-	requestEmailVerificationPost: vi.fn(),
-	checkEmailVerificationTokenGet: vi.fn(),
-	checkResetPasswordTokenGet: vi.fn(),
+	registerPost: vi.fn<(body: unknown) => Promise<object>>(),
+	requestPasswordResetPost: vi.fn<(body: unknown) => Promise<object>>(),
+	requestEmailVerificationPost: vi.fn<(body: unknown) => Promise<object>>(),
+	checkEmailVerificationTokenGet:
+		vi.fn<(options?: unknown) => Promise<object>>(),
+	checkResetPasswordTokenGet: vi.fn<(options?: unknown) => Promise<object>>(),
 }));
 
 vi.mock('../api-client/client-manager', () => ({

@@ -40,8 +40,8 @@ describe('ColumnsPicker', () => {
 		render(
 			<ColumnsPicker
 				shown={['name', 'code']}
-				onChange={vi.fn()}
-				onReset={vi.fn()}
+				onChange={vi.fn<(next: string[]) => void>()}
+				onReset={vi.fn<() => void>()}
 				columns={columns}
 				locked="name"
 				isDefault
@@ -62,12 +62,12 @@ describe('ColumnsPicker', () => {
 	});
 
 	test('hides a shown column and shows a hidden one', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: string[]) => void>();
 		render(
 			<ColumnsPicker
 				shown={['name', 'code']}
 				onChange={onChange}
-				onReset={vi.fn()}
+				onReset={vi.fn<() => void>()}
 				columns={columns}
 				locked="name"
 				isDefault={false}

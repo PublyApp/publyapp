@@ -74,9 +74,9 @@ const mocks = vi.hoisted(() => {
 		return makeProxy([]);
 	};
 
-	const respond = vi.fn(
-		(_call: FakeClientCall): FakeResponse | Promise<FakeResponse> => ({}),
-	);
+	const respond = vi.fn<
+		(call: FakeClientCall) => FakeResponse | Promise<FakeResponse>
+	>(() => ({}));
 	const fakeClient = buildFakeApiClient((call) => respond(call));
 
 	return { respond, fakeClient };

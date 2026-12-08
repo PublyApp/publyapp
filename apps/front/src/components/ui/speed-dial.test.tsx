@@ -21,13 +21,18 @@ const multiActions = (
 	label: string,
 	onSelect: () => void,
 ): SpeedDialAction[] => [
-	{ id: 'export', label: 'Export', icon: IconDownload, onSelect: vi.fn() },
+	{
+		id: 'export',
+		label: 'Export',
+		icon: IconDownload,
+		onSelect: vi.fn<() => void>(),
+	},
 	{ id: 'create', label, icon: IconPlus, onSelect },
 ];
 
 describe('SpeedDial', () => {
 	test('runs a single action directly, with no disclosure', () => {
-		const onSelect = vi.fn();
+		const onSelect = vi.fn<() => void>();
 		render(
 			<SpeedDial
 				label="Actions"
@@ -67,7 +72,7 @@ describe('SpeedDial', () => {
 	});
 
 	test('runs the chosen action exactly once, after the exit', async () => {
-		const onSelect = vi.fn();
+		const onSelect = vi.fn<() => void>();
 		render(
 			<SpeedDial label="Actions" actions={multiActions('Create', onSelect)} />,
 		);

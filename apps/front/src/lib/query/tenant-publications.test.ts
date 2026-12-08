@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -40,7 +41,10 @@ describe('publishNowMutation', () => {
 	const accountA = '01890a5d-ac96-774b-bcce-b302099a8057';
 	const accountB = '01890a5d-ac96-774b-bcce-b302099a8058';
 
-	const stubPost = () => vi.fn().mockResolvedValue({});
+	const stubPost = () =>
+		vi
+			.fn<(body: PublishNowBody | SchedulePostBody) => Promise<object>>()
+			.mockResolvedValue({});
 
 	const stubClient = (post: ReturnType<typeof stubPost>) =>
 		mocks.getOrCreateClient.mockReturnValue({
@@ -299,7 +303,9 @@ describe('tenantPublicationsQueryOptions', () => {
 	});
 
 	test('fetcher hits publishing.publications.get through the tenant client', async () => {
-		const get = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
+		const get = vi
+			.fn<() => Promise<{ data: unknown[]; nextCursor: null }>>()
+			.mockResolvedValue({ data: [], nextCursor: null });
 		mocks.getOrCreateClient.mockReturnValue({
 			publishing: { publications: { get } },
 		});

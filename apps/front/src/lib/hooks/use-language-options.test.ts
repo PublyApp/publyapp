@@ -2,8 +2,10 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 const mocks = vi.hoisted(() => ({
-	switchLocale: vi.fn(),
+	switchLocale: vi.fn<(locale: SupportedLanguage) => void>(),
 	isSwitching: false,
 	language: 'en' as string,
 }));

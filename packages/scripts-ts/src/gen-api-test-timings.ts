@@ -11,7 +11,7 @@ import type { Timings } from './api-test-timings.ts';
 import { isDevelopPush } from './ci-develop-push-certification.ts';
 import { GH_LOG_MAX_BUFFER, ghJson, ghText } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
-import { isRecord } from './json-value.ts';
+import { isRecord, jsonText } from './json-value.ts';
 import type { JsonValue } from './json-value.ts';
 
 export const MIN_MEASURED_CLASS_RATIO = 0.9;
@@ -55,7 +55,7 @@ const shardJobOf = (entry: JsonValue): ShardJob | undefined => {
 	}
 	if (entry.conclusion !== 'success') {
 		throw new Error(
-			`${entry.name} concluded ${String(entry.conclusion)}, not success`,
+			`${entry.name} concluded ${jsonText(entry.conclusion)}, not success`,
 		);
 	}
 	return {

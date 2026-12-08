@@ -13,7 +13,7 @@ export const buildQueryResult = (overrides: QueryResultOverrides = {}) => ({
 	isPending: false,
 	isError: false,
 	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined) as Mock,
+	refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) as Mock,
 	...overrides,
 });
 

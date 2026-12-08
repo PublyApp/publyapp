@@ -18,10 +18,12 @@ import {
 	invalidateAllStaffTenantScopes,
 } from '~/lib/query/staff-tenants';
 import { untypedToJson } from '~/lib/testing/untyped-node-json';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import { TenantStatusObject } from '@org/client-ts/models/index';
 import type {
 	ApiResponse,
+	CreateTenantAsStaffBody,
 	CreateTenantAsStaffResult,
 	GetTenantAsStaffResult,
 	TenantReactivatedResult,
@@ -30,10 +32,12 @@ import type {
 	UpdateTenantAsStaffBody,
 } from '@org/client-ts/models/index';
 
+// Partial fake of the generated API client: each test wires only the branch it calls.
+
 const API_BASE_URL = 'https://api.example.test';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -316,9 +320,13 @@ describe('buildUpdateStaffTenantBody', () => {
 
 describe('createStaffTenantMutationOptions', () => {
 	test('calls the generated staff tenant create path with a normalized body', async () => {
-		const post = vi.fn().mockResolvedValue({
-			id: 'tenant-001',
-		} as CreateTenantAsStaffResult);
+		const post = vi
+			.fn<
+				(body: CreateTenantAsStaffBody) => Promise<CreateTenantAsStaffResult>
+			>()
+			.mockResolvedValue({
+				id: 'tenant-001',
+			} as CreateTenantAsStaffResult);
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -355,12 +363,16 @@ describe('createStaffTenantMutationOptions', () => {
 
 describe('updateStaffTenantMutationOptions', () => {
 	test('calls the generated staff tenant patch path with a normalized body', async () => {
-		const patch = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-		} as GetTenantAsStaffResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			patch,
-		});
+		const patch = vi
+			.fn<(body: UpdateTenantAsStaffBody) => Promise<GetTenantAsStaffResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+			} as GetTenantAsStaffResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				patch,
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -397,14 +409,18 @@ describe('updateStaffTenantMutationOptions', () => {
 
 describe('suspendStaffTenantMutationOptions', () => {
 	test('calls the generated tenant suspend path with an empty request body', async () => {
-		const post = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-			name: 'Acme Corporation',
-			status: TenantStatusObject.Suspended,
-		} as TenantSuspendedResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			suspend: { post },
-		});
+		const post = vi
+			.fn<(body: Record<string, never>) => Promise<TenantSuspendedResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+				name: 'Acme Corporation',
+				status: TenantStatusObject.Suspended,
+			} as TenantSuspendedResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				suspend: { post },
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -434,14 +450,18 @@ describe('suspendStaffTenantMutationOptions', () => {
 
 describe('reactivateStaffTenantMutationOptions', () => {
 	test('calls the generated tenant reactivate mutation path', async () => {
-		const post = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-			name: 'Acme Corporation',
-			status: TenantStatusObject.Active,
-		} as TenantReactivatedResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			reactivate: { post },
-		});
+		const post = vi
+			.fn<() => Promise<TenantReactivatedResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+				name: 'Acme Corporation',
+				status: TenantStatusObject.Active,
+			} as TenantReactivatedResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				reactivate: { post },
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -471,13 +491,15 @@ describe('reactivateStaffTenantMutationOptions', () => {
 
 describe('deleteStaffTenantMutationOptions', () => {
 	test('calls the generated tenant delete mutation path', async () => {
-		const deleteFn = vi.fn().mockResolvedValue({
+		const deleteFn = vi.fn<() => Promise<ApiResponse>>().mockResolvedValue({
 			key: 'tenant-deleted-success',
 			message: 'Tenant was deleted',
 		} as ApiResponse);
-		const byTenantId = vi.fn().mockReturnValue({
-			delete: deleteFn,
-		});
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				delete: deleteFn,
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -803,7 +825,7 @@ describe('toStaffTenantDetails', () => {
 
 describe('invalidateStaffTenants / invalidateAllStaffTenantScopes', () => {
 	test('both invalidate the shared staff-tenants scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 		const queryClient = { invalidateQueries } satisfies Pick<
 			QueryClient,
 			'invalidateQueries'
