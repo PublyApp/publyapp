@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTableController } from '~/components/table/use-table-controller';
+import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
 	toStaffTenantRoleMemberAssignmentMap,
 	useAssignStaffTenantRoleUserMutation,
@@ -25,21 +26,6 @@ import {
 
 const EMPTY_SEARCH: TableSearchParams = {};
 
-/** A copy of `ids` with `id` added or removed. */
-const withMember = (
-	ids: Set<string>,
-	id: string,
-	isMember: boolean,
-): Set<string> => {
-	const next = new Set(ids);
-	if (isMember) {
-		next.add(id);
-	} else {
-		next.delete(id);
-	}
-	return next;
-};
-
 const withMembers = (ids: Set<string>, added: string[]): Set<string> =>
 	new Set([...ids, ...added]);
 
@@ -53,7 +39,7 @@ const applyResolvedAssignments = (
 	let next = assigned;
 	for (const [userAccountId, isAssigned] of Object.entries(assignmentMap)) {
 		if (!pendingIds.has(userAccountId)) {
-			next = withMember(next, userAccountId, isAssigned);
+			next = toggleInSet(next, userAccountId, isAssigned);
 		}
 	}
 	return next;
@@ -266,11 +252,13 @@ export const useAssignMembersState = ({
 	}, [resolutionQuery.data, pendingIds]);
 
 	const setPending = (userAccountId: string, isPending: boolean): void => {
-		setPendingIds((current) => withMember(current, userAccountId, isPending));
+		setPendingIds((current) => toggleInSet(current, userAccountId, isPending));
 	};
 
 	const setAssigned = (userAccountId: string, isAssigned: boolean): void => {
-		setAssignedIds((current) => withMember(current, userAccountId, isAssigned));
+		setAssignedIds((current) =>
+			toggleInSet(current, userAccountId, isAssigned),
+		);
 	};
 
 	const handleToggle = async (
