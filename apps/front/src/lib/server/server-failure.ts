@@ -49,7 +49,10 @@ const toUnknownFailurePayload = (error: unknown) => {
 	} satisfies ServerFailurePayload;
 };
 
-const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
+export const toServerFailurePayload = (
+	error: unknown,
+	fallbackMessage: string,
+) => {
 	const failure = toApiFailure(error);
 
 	if (failure.kind === 'validation') {

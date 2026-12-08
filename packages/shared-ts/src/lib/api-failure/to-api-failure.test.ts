@@ -377,3 +377,17 @@ describe('toApiFailure field errors in Kiota shape', () => {
 		expect(plain).toMatchObject({ kind: 'validation' });
 	});
 });
+
+test('an Error with a responseStatusCode never copies its message into detail', () => {
+	const error = Object.assign(
+		new Error('connect ECONNREFUSED internal-db:5432'),
+		{
+			responseStatusCode: 502,
+		},
+	);
+
+	const failure = toApiFailure(error);
+
+	expect(failure).toMatchObject({ kind: 'problem', status: 502 });
+	expect(JSON.stringify(failure)).not.toContain('internal-db');
+});
