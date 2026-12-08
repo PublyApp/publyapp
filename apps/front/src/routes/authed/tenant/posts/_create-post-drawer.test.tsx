@@ -26,6 +26,10 @@ import type {
 	savePost,
 	TenantPostDetails,
 } from '~/lib/query/tenant-posts';
+import {
+	buildTenantPostDetails,
+	buildTenantPostSegment,
+} from '~/test-helpers/tenant-post-details';
 
 const mocks = vi.hoisted(() => ({
 	/** The props the publish block was last rendered with. */
@@ -57,34 +61,6 @@ const mocks = vi.hoisted(() => ({
 	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
 	projectsState: 'success' as 'success' | 'pending' | 'error' | 'stale-error',
 }));
-
-/** A complete saved post: tests override only what they assert on. */
-const savedPost = (
-	overrides: Partial<TenantPostDetails> = {},
-): TenantPostDetails => ({
-	id: 'post-1',
-	body: '',
-	projectId: null,
-	status: null,
-	createdByUserId: null,
-	createdAt: null,
-	updatedAt: null,
-	image: null,
-	images: [],
-	segments: [],
-	publishedSegmentCount: 0,
-	...overrides,
-});
-
-const storedSegment = (
-	id: string,
-	number: number,
-): TenantPostDetails['segments'][number] => ({
-	id,
-	number,
-	body: '',
-	images: [],
-});
 
 /** Shared react-hook-form state so tests can reset between renders. */
 const rhf = vi.hoisted(() => {
@@ -483,7 +459,7 @@ beforeEach(() => {
 	rhf.resetAll();
 	rhf.segments = [];
 	mocks.projectsState = 'success';
-	mocks.savePost.mockResolvedValue(savedPost());
+	mocks.savePost.mockResolvedValue(buildTenantPostDetails());
 	mocks.attachMutateAsync.mockResolvedValue({ id: 'asset-1' });
 	mocks.altMutateAsync.mockResolvedValue(undefined);
 	mocks.invalidateTenantPosts.mockResolvedValue(undefined);
@@ -565,7 +541,9 @@ describe('CreatePostDrawer publish preparation (#2172)', () => {
 	});
 
 	test('a publish that failed is retried on the SAME post, with the same asset ids and no second upload', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		renderDrawer(vi.fn());
 		await fillBodyAndPickImage('publish body');
 		const [localKey] = mocks.publishBlockProps.current?.imageKeys ?? [];
@@ -606,7 +584,9 @@ describe('CreatePostDrawer publish preparation (#2172)', () => {
 		};
 
 		beforeEach(() => {
-			mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+			mocks.savePost.mockResolvedValue(
+				buildTenantPostDetails({ body: 'publish body' }),
+			);
 		});
 
 		test('an alt text edit keeps the post and the upload, and re-sends the alt text', async () => {
@@ -1158,7 +1138,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 
 		let prepared: unknown;
 		await act(async () => {
-			finishSave(savedPost({ body: 'draft body' }));
+			finishSave(buildTenantPostDetails({ body: 'draft body' }));
 			prepared = await preparation;
 		});
 		expect(prepared).toBeNull();
@@ -1185,7 +1165,7 @@ describe('CreatePostDrawer deferred image handoff', () => {
 		view.unmount();
 		let prepared: unknown;
 		await act(async () => {
-			finishSave(savedPost({ body: 'draft body' }));
+			finishSave(buildTenantPostDetails({ body: 'draft body' }));
 			prepared = await preparation;
 		});
 
@@ -1421,7 +1401,10 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		{ id: 'draft-a', text: 'second' },
 		{ id: 'draft-b', text: 'third' },
 	];
-	const STORED = [storedSegment('stored-a', 2), storedSegment('stored-b', 3)];
+	const STORED = [
+		buildTenantPostSegment('stored-a', 2),
+		buildTenantPostSegment('stored-b', 3),
+	];
 
 	test('a segment error is cleared when a reorder would move it to another block (round 4)', async () => {
 		rhf.errors.segments = [{ text: { message: 'too long' } }];
@@ -1461,8 +1444,8 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		// an update (PATCH) answers without any.
 		mocks.savePost.mockImplementation(async (input: { postId?: string }) =>
 			input.postId === undefined
-				? savedPost({ body: 'publish body', segments: STORED })
-				: savedPost({ body: 'publish body' }),
+				? buildTenantPostDetails({ body: 'publish body', segments: STORED })
+				: buildTenantPostDetails({ body: 'publish body' }),
 		);
 		mocks.readCreatedSegments.mockResolvedValue(STORED);
 	});
@@ -1544,7 +1527,7 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 		// Segment A is removed before the publish.
 		rhf.segments = [FOLLOW_UPS[1] as (typeof FOLLOW_UPS)[number]];
 		mocks.savePost.mockResolvedValue(
-			savedPost({ body: 'publish body', segments: [STORED[1]] }),
+			buildTenantPostDetails({ body: 'publish body', segments: [STORED[1]] }),
 		);
 
 		const prepared = await prepare();
@@ -1598,7 +1581,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('never sends unknown stored ids as nulls: a thread whose ids could not be read is saved positionally (M1)', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		mocks.readCreatedSegments.mockResolvedValue([]);
 		renderDrawer(vi.fn());
 		setFieldValue('tenant-posts-create-body', 'publish body');
@@ -1611,7 +1596,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Try again binds by the order the post was saved in, not the composer order now (M3)', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		mocks.readCreatedSegments
 			.mockResolvedValueOnce([])
 			.mockResolvedValue(STORED);
@@ -1640,7 +1627,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Cancel during the id look-up of a retry: nothing is attached afterwards (M2)', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		// Every read waits until the test settles it.
 		const reads: ((value: typeof STORED) => void)[] = [];
 		const settleReads = (value: typeof STORED) => {
@@ -1715,7 +1704,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			).readOnly,
 		).toBe(true);
 		await act(async () => {
-			finish(savedPost({ body: 'publish body', segments: STORED }));
+			finish(
+				buildTenantPostDetails({ body: 'publish body', segments: STORED }),
+			);
 			await pending;
 		});
 	});
@@ -1740,7 +1731,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('a follow-up whose stored id could not be read stops the publish with a plain cause, post kept', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		mocks.readCreatedSegments.mockResolvedValue([]);
 		renderDrawer(vi.fn());
 		setFieldValue('tenant-posts-create-body', 'publish body');
@@ -1758,7 +1751,9 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 	});
 
 	test('Try again after a missing follow-up id reads the ids again and attaches to the right segment', async () => {
-		mocks.savePost.mockResolvedValue(savedPost({ body: 'publish body' }));
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({ body: 'publish body' }),
+		);
 		// The read-back after the create fails; the retry's read works.
 		mocks.readCreatedSegments
 			.mockResolvedValueOnce([])

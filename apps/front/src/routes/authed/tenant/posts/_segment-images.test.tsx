@@ -14,11 +14,30 @@ import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	attachMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
-	removeMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	attachMutateAsync:
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useAttachPostImageMutation
+			>['mutateAsync']
+		>(),
+	removeMutateAsync:
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useRemovePostImageMutation
+			>['mutateAsync']
+		>(),
 	reorderMutateAsync:
-		vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
-	altMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useReorderPostImagesMutation
+			>['mutateAsync']
+		>(),
+	altMutateAsync:
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useUpdatePostImageAltMutation
+			>['mutateAsync']
+		>(),
 	invalidateFn: vi.fn<() => void>(),
 }));
 

@@ -6,19 +6,39 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('~/lib/query/tenant-post-images', () => ({
 	useAttachPostImageMutation: () => ({
-		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<
+					typeof import('~/lib/query/tenant-post-images').useAttachPostImageMutation
+				>['mutateAsync']
+			>(),
 		isPending: false,
 	}),
 	useRemovePostImageMutation: () => ({
-		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<
+					typeof import('~/lib/query/tenant-post-images').useRemovePostImageMutation
+				>['mutateAsync']
+			>(),
 		isPending: false,
 	}),
 	useReorderPostImagesMutation: () => ({
-		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<
+					typeof import('~/lib/query/tenant-post-images').useReorderPostImagesMutation
+				>['mutateAsync']
+			>(),
 		isPending: false,
 	}),
 	useUpdatePostImageAltMutation: () => ({
-		mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<
+					typeof import('~/lib/query/tenant-post-images').useUpdatePostImageAltMutation
+				>['mutateAsync']
+			>(),
 		isPending: false,
 	}),
 	useInvalidatePostImageCaches: () => vi.fn<() => void>(),

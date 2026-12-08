@@ -18,7 +18,12 @@ import {
 	toWireDestinations,
 	withText,
 } from '~/lib/publishing/destination-overrides';
+import type { TenantPostDetails } from '~/lib/query/tenant-posts';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import {
+	buildTenantPostDetails,
+	buildTenantPostSegment,
+} from '~/test-helpers/tenant-post-details';
 
 import type { DestinationOverridesState } from '../_use-destination-overrides';
 
@@ -78,16 +83,21 @@ const mocks = vi.hoisted(() => ({
 		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	})),
-	savePost: vi
-		.fn<(input: Record<string, unknown>) => Promise<Record<string, unknown>>>()
-		.mockResolvedValue({}),
+	savePost: vi.fn<typeof import('~/lib/query/tenant-posts').savePost>(),
 	readCreatedSegments:
-		vi.fn<
-			(tenantId: string, postId: string) => Promise<Record<string, unknown>[]>
-		>(),
+		vi.fn<typeof import('~/lib/query/tenant-posts').readCreatedSegments>(),
 	attachMutateAsync:
-		vi.fn<(input: Record<string, unknown>) => Promise<{ id: string }>>(),
-	altMutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useAttachPostImageMutation
+			>['mutateAsync']
+		>(),
+	altMutateAsync:
+		vi.fn<
+			ReturnType<
+				typeof import('~/lib/query/tenant-post-images').useUpdatePostImageAltMutation
+			>['mutateAsync']
+		>(),
 	invalidateTenantPosts: vi
 		.fn<typeof import('~/lib/query/tenant-posts').invalidateTenantPosts>()
 		.mockResolvedValue(undefined),
@@ -255,24 +265,12 @@ vi.mock('~/lib/query/tenant-posts', async (importOriginal) => ({
 	savePost: mocks.savePost,
 	readCreatedSegments: mocks.readCreatedSegments,
 	invalidateTenantPosts: mocks.invalidateTenantPosts,
-	toTenantPostDetails: vi.fn<(data: unknown) => Record<string, unknown> | null>(
-		(data) => {
-			if (!data) {
-				return null;
-			}
-			const d = data as Record<string, unknown>;
-			return {
-				id: (d.id as string) ?? 'test-id',
-				body: (d.body as string) ?? '',
-				projectId: d.projectId ?? null,
-				status: d.status ?? null,
-				createdAt: null,
-				updatedAt: null,
-				images: (d.images as unknown[]) ?? [],
-				segments: (d.segments as unknown[]) ?? [],
-				publishedSegmentCount: (d.publishedSegmentCount as number) ?? 0,
-			};
-		},
+	// The page feeds the query data through this mapper; the fixtures are
+	// already in the mapped shape, so the stub completes them.
+	toTenantPostDetails: vi.fn<
+		typeof import('~/lib/query/tenant-posts').toTenantPostDetails
+	>((data) =>
+		data ? buildTenantPostDetails(data as Partial<TenantPostDetails>) : null,
 	),
 	tenantPostCrumbQuery:
 		vi.fn<typeof import('~/lib/query/tenant-posts').tenantPostCrumbQuery>(),
@@ -397,6 +395,10 @@ import { AuthedRouteBoundary } from '../_authed-route-boundary.test-helper';
 import { Route } from './edit';
 
 const TenantPostEditPage = routeComponent(Route);
+
+beforeEach(() => {
+	mocks.savePost.mockResolvedValue(buildTenantPostDetails());
+});
 
 afterEach(() => {
 	cleanup();
@@ -562,11 +564,12 @@ describe('TenantPostEditPage', () => {
 			refetch: vi.fn<() => void>(),
 			isFetching: false,
 		});
-		mocks.savePost.mockResolvedValue({
-			id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
-			body: 'Hello world updated',
-			projectId: null,
-		});
+		mocks.savePost.mockResolvedValue(
+			buildTenantPostDetails({
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world updated',
+			}),
+		);
 		mocks.invalidateTenantPosts.mockClear();
 
 		render(<TenantPostEditPage />);
@@ -665,7 +668,7 @@ describe('TenantPostEditPage', () => {
 			isFetching: false,
 		});
 		mocks.savePost.mockClear();
-		mocks.savePost.mockResolvedValue({});
+		mocks.savePost.mockResolvedValue(buildTenantPostDetails());
 
 		render(<TenantPostEditPage />);
 		fireEvent.submit(screen.getByTestId('form-stub') as HTMLFormElement);
@@ -952,9 +955,11 @@ describe('TenantPostEditPage', () => {
 				isFetching: false,
 			});
 			mocks.savePost.mockClear();
-			mocks.savePost.mockResolvedValue({});
+			mocks.savePost.mockResolvedValue(buildTenantPostDetails());
 			mocks.readCreatedSegments.mockReset();
-			mocks.readCreatedSegments.mockResolvedValue([{ id: 'stored-new' }]);
+			mocks.readCreatedSegments.mockResolvedValue([
+				buildTenantPostSegment('stored-new', 2),
+			]);
 			mocks.attachMutateAsync.mockReset();
 			mocks.attachMutateAsync.mockResolvedValue({ id: 'asset-1' });
 		});
@@ -1052,7 +1057,7 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('publishing and the post own images wait while the save and upload run (N2, N5, N7)', async () => {
-			let finish: (value: Record<string, unknown>) => void = () => undefined;
+			let finish: (value: TenantPostDetails) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1075,7 +1080,7 @@ describe('TenantPostEditPage', () => {
 			// Read-only is not "published".
 			expect(screen.queryByTestId('tenant-posts-segment-published')).toBeNull();
 			await act(async () => {
-				finish({});
+				finish(buildTenantPostDetails());
 			});
 			await waitFor(() =>
 				expect(mocks.blockProps.current?.disabled).toBe(false),
@@ -1139,8 +1144,7 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('leaving the page aborts the save and upload in flight: nothing is read, attached or reset afterwards', async () => {
-			let finishSave: (value: Record<string, unknown>) => void = () =>
-				undefined;
+			let finishSave: (value: TenantPostDetails) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1155,7 +1159,7 @@ describe('TenantPostEditPage', () => {
 			// A confirmed leave unmounts the page.
 			view.unmount();
 			await act(async () => {
-				finishSave({});
+				finishSave(buildTenantPostDetails());
 			});
 
 			expect(mocks.readCreatedSegments).not.toHaveBeenCalled();
@@ -1204,7 +1208,7 @@ describe('TenantPostEditPage', () => {
 				refetch: vi.fn<() => void>(),
 				isFetching: false,
 			});
-			let finish: (value: Record<string, unknown>) => void = () => undefined;
+			let finish: (value: TenantPostDetails) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1224,7 +1228,7 @@ describe('TenantPostEditPage', () => {
 				).toBe('true'),
 			);
 			await act(async () => {
-				finish({});
+				finish(buildTenantPostDetails());
 			});
 		});
 
@@ -1233,7 +1237,7 @@ describe('TenantPostEditPage', () => {
 				data: { items: [] },
 				isPending: false,
 			});
-			let finish: (value: Record<string, unknown>) => void = () => undefined;
+			let finish: (value: TenantPostDetails) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1248,7 +1252,7 @@ describe('TenantPostEditPage', () => {
 				).toBe('true'),
 			);
 			await act(async () => {
-				finish({});
+				finish(buildTenantPostDetails());
 			});
 			await waitFor(() =>
 				expect(
@@ -1376,8 +1380,7 @@ describe('TenantPostEditPage', () => {
 		});
 
 		test('the page showing another post aborts the first one save: nothing of it is read, attached or reset (residual)', async () => {
-			let finishSave: (value: Record<string, unknown>) => void = () =>
-				undefined;
+			let finishSave: (value: TenantPostDetails) => void = () => undefined;
 			mocks.savePost.mockImplementation(
 				() =>
 					new Promise((resolve) => {
@@ -1395,7 +1398,7 @@ describe('TenantPostEditPage', () => {
 			});
 			view.rerender(<TenantPostEditPage />);
 			await act(async () => {
-				finishSave({});
+				finishSave(buildTenantPostDetails());
 			});
 
 			expect(mocks.readCreatedSegments).not.toHaveBeenCalled();

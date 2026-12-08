@@ -25,15 +25,28 @@ const TARGET_B = '01890a5d-ac96-774b-bcce-b302099a8058';
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
+type UseTargetsQuery =
+	typeof import('~/lib/query/tenant-publish-targets').useTenantPublishTargetsQuery;
+
+/** The slice of the query result the block reads. */
+type TargetsQueryStub = Pick<
+	ReturnType<UseTargetsQuery>,
+	'data' | 'isPending' | 'isError' | 'error' | 'refetch' | 'isFetching'
+>;
+
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
 	mutationFn:
 		vi.fn<
-			(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+			NonNullable<
+				(typeof import('~/lib/query/tenant-publications'))['publishNowMutation']['mutationFn']
+			>
 		>(),
 	scheduleFn:
 		vi.fn<
-			(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+			NonNullable<
+				(typeof import('~/lib/query/tenant-publications'))['schedulePostMutation']['mutationFn']
+			>
 		>(),
 	invalidateTenantPublications: vi
 		.fn<
@@ -44,7 +57,8 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<
 			() => { permissions: string[]; hasPermission: (key: string) => boolean }
 		>(),
-	useTargetsQuery: vi.fn<() => Record<string, unknown>>(),
+	useTargetsQuery:
+		vi.fn<(...args: Parameters<UseTargetsQuery>) => TargetsQueryStub>(),
 }));
 
 vi.mock('~/lib/query/tenant-permissions', () => ({
@@ -54,7 +68,8 @@ vi.mock('~/lib/query/tenant-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => mocks.useTargetsQuery(),
+	useTenantPublishTargetsQuery: (...args: Parameters<UseTargetsQuery>) =>
+		mocks.useTargetsQuery(...args),
 	toAttachLimits: () => null,
 	toTenantPublishTargets: (data: { items?: unknown[] } | null) =>
 		data?.items ?? [],
@@ -148,7 +163,7 @@ const stubTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn<() => void>(),
+		refetch: vi.fn<TargetsQueryStub['refetch']>(),
 		isFetching: false,
 	});
 };
@@ -174,7 +189,7 @@ const stubFediverseTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn<() => void>(),
+		refetch: vi.fn<TargetsQueryStub['refetch']>(),
 		isFetching: false,
 	});
 };
@@ -216,7 +231,7 @@ const stubLimitedTargets = () => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn<() => void>(),
+		refetch: vi.fn<TargetsQueryStub['refetch']>(),
 		isFetching: false,
 	});
 };
@@ -317,7 +332,7 @@ describe('PublishOnBlock', () => {
 			isPending: false,
 			isError: true,
 			error: new Error('publish targets refused'),
-			refetch: vi.fn<() => void>(),
+			refetch: vi.fn<TargetsQueryStub['refetch']>(),
 			isFetching: false,
 		});
 
@@ -431,7 +446,7 @@ describe('PublishOnBlock', () => {
 	test('publishes the checked ids then navigates to history', async () => {
 		allowPermission(true);
 		stubTargets();
-		mocks.mutationFn.mockResolvedValue({});
+		mocks.mutationFn.mockResolvedValue(undefined);
 		const user = userEvent.setup();
 
 		renderBlock();
@@ -464,8 +479,8 @@ describe('PublishOnBlock', () => {
 		stubTargets();
 		let resolvePublish: (() => void) | undefined;
 		mocks.mutationFn.mockReturnValue(
-			new Promise<Record<string, unknown>>((resolve) => {
-				resolvePublish = () => resolve({});
+			new Promise<void>((resolve) => {
+				resolvePublish = () => resolve();
 			}),
 		);
 		const user = userEvent.setup();

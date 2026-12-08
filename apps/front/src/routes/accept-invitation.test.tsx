@@ -41,24 +41,20 @@ const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	pathname: '/accept-invitation',
 	searchStr: '?id=enc-id&token=tok',
-	loadInvitationInfo: vi.fn<
-		(input: Record<string, unknown>) => Promise<{
-			ok: boolean;
-			email?: string;
-			roleName?: string;
-			userExists?: boolean;
-		}>
-	>(),
+	loadInvitationInfo:
+		vi.fn<
+			(typeof import('~/lib/server/invitation-actions'))['loadInvitationInfo']
+		>(),
 	acceptInvitation:
 		vi.fn<
-			(input: Record<string, unknown>) => Promise<{ sessionExpiresAt: string }>
+			(typeof import('~/lib/server/invitation-actions'))['acceptInvitation']
 		>(),
 	completeLoginRedirect:
 		vi.fn<
-			(input: Record<string, unknown>) => Promise<{ targetPath: string }>
+			typeof import('~/lib/server/session-actions').completeLoginRedirect
 		>(),
 	postBroadcast:
-		vi.fn<(channel: string, message: Record<string, unknown>) => void>(),
+		vi.fn<typeof import('~/lib/tab-sync/broadcast-sync').postBroadcast>(),
 	hasBrowserSessionCookie: vi.fn<() => boolean>(),
 	currentUserQueryRefetch: vi.fn<() => Promise<void>>(),
 	currentUserQuery: {
@@ -745,7 +741,10 @@ describe('accept-invitation loader', () => {
 	});
 
 	test('returns the invalid view when the check/details lookup fails', async () => {
-		mocks.loadInvitationInfo.mockResolvedValue({ ok: false });
+		mocks.loadInvitationInfo.mockResolvedValue({
+			ok: false,
+			reason: 'invalid',
+		});
 
 		await expect(
 			loader({ location: { searchStr: '?id=enc-id&token=tok' } }),
