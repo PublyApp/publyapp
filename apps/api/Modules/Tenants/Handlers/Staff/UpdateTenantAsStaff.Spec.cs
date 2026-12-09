@@ -950,6 +950,30 @@ public sealed class UpdateTenantAsStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturnBadRequestWhenNoFieldIsSubmitted() {
+		var staffToken =
+			await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId =
+			await TenantTestHelper.GetTenantIdByNameAsync(
+				this._Http,
+				staffToken,
+				SeedConstants.Tenants.AcmeName
+			);
+
+		using var response =
+			await TenantTestHelper.UpdateTenantAsync(
+				this._Http,
+				staffToken,
+				tenantId,
+				new { }
+			);
+
+		response.StatusCode.Should()
+			.Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturnBadRequestForMalformedId() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();

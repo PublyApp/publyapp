@@ -38,7 +38,9 @@ public static class PostValidationRules {
 		);
 	}
 
-	/// <summary>A submitted body (null = not submitted) over <see cref="BodyMaxLength"/> is refused.</summary>
+	/// <summary>
+	/// A submitted body (null = not submitted) over <see cref="BodyMaxLength"/> is refused.
+	/// </summary>
 	public static AppValidationProblemHttpResult? FindOversizeBody(string? body) {
 		if (body is null || body.Length <= PostValidationRules.BodyMaxLength) {
 			return null;
