@@ -24,8 +24,9 @@ that already caused mixed wording. Rules about these terms: [`domain-model.md`](
   `Scope == AccountScope.Tenant`; helpers `TenantUserMembershipOperations`. Avoid: seat.
 - **Live membership**: a tenant membership that is not soft-deleted. `UserAccount.IsLiveTenantMembership`
   (issue #2674). Suspension does not matter here.
-- **Usable membership**: a live membership whose account and user are both not suspended (and not
-  deleted). Today copied inline (`AccountService`); target `UserAccount` specification.
+- **Usable account**: a user account (any scope) that is not deleted/suspended and whose user is not
+  deleted/suspended. Combine it with a scope filter (live tenant membership, or staff). Today copied inline
+  (`AccountService`); target `UserAccount.IsUsable` specification.
 - **Tenant user / member**: a user seen through their tenant membership. `TenantUserStatus` (Active,
   Suspended, GloballySuspended) from `UserAccount.GetTenantStatus`. « Member » is the UI word.
 - **Staff/tenant exclusivity**: a user has accounts of one kind only (staff, or tenant/project); suspended

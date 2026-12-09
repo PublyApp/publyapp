@@ -10,7 +10,7 @@ Today only 11 of 59 entities carry a rule, and the copies drift (issue #2685 is 
 
 ## 1. A rule about one entity is a method or a specification on the entity
 
-Rule: if a condition reads only the fields of one entity (and its own children), it becomes an instance
+Rule: if a condition reads only the fields of one entity (and the entities it navigates to, read-only), it becomes an instance
 method (in-memory) or a static `Expression<Func<T, bool>>` specification (EF-translatable) on that entity.
 
 - **Sign**: a `where` / `if` in a handler or service that combines 2+ fields of the same entity
@@ -30,10 +30,11 @@ method (in-memory) or a static `Expression<Func<T, bool>>` specification (EF-tra
   ```
   The swap is not a pure refactor: the old query lacks `!ua.IsDeleted`, tenant and project terms, the
   specification adds them (that is the intended fix of #2674).
-  Next in line: the **usable membership** rule (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended &&
+  Next in line: the **usable account** rule, scope-free (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended &&
   !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended`), copied 9 times in
-  `Modules/Users/Services/AccountService.cs` and partly in `PermissionService` / `ImpersonationService`.
-  It becomes `UserAccount.IsUsableMembership`, composed with `IsLiveTenantMembership`.
+  `Modules/Users/Services/AccountService.cs` (7 tenant copies, 2 staff copies near lines 149 and 181) and partly in
+  `PermissionService` / `ImpersonationService`. It becomes `UserAccount.IsUsable`, composed at the call site with
+  the scope filter: `IsLiveTenantMembership` for tenant, `ua.Scope == AccountScope.Staff` for staff.
 - Keep the in-memory and the query forms side by side and say so (`IsTenantAccount` ↔
   `IsLiveTenantMembership`). Parse/derive helpers belong there too (`UserAccount.GetTenantStatus`,
   `Invitation.GetEffectiveStatus`, `Session.IsImpersonationValid`).
@@ -51,10 +52,10 @@ only what varies.
 - **Before**: `CryptoUtils.RandomString(INVITATION_TOKEN_LENGTH)` + `DateTime.UtcNow.AddDays(7)` before
   `Invitation.CreateStaffInvitationWithRoles(...)` or `CreateTenantInvitationWithRoles(...)`, written 5 times
   (`InvitationService` ×3, `StaffRoleAsStaffService`, `TenantAsStaffService`).
-- **After** (target, issue #2694 design): `Invitation.IssueForStaff(email, roleIds, invitedBy, utcNow)` and
+- **After** (target, design in issue #2692): `Invitation.IssueForStaff(email, roleIds, invitedBy, utcNow)` and
   `Invitation.IssueForTenant(...)` own the token and the 7-day expiry (the `Create…WithRoles` factories stay for
-  tests that fix token and date). Other modules create invitations through the `InvitationIssuer` leaf service,
-  not by repeating the lines. `UserAccount.CreateTenantAccount(userId, tenantId)` is the existing good shape.
+  tests that fix token and date). Other modules should not repeat the lines (a shared issuer service is planned in
+  issue #2692; until it lands, call the `IssueFor…` factories). `UserAccount.CreateTenantAccount(userId, tenantId)` is the existing good shape.
 - **When not to apply**: the value needs I/O (a sequence from the database, a call to a provider):
   the slice gets it and passes it in. Do not inject services into entities.
 
@@ -68,7 +69,7 @@ entity, saves. Neither holds a business `if` about one entity.
   validation, a load/save step or result-to-HTTP mapping.
 - **Before → After**: `AccountService` decides the usable-membership rule inline in 9 queries
   (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended && …`): the service should only load and call
-  `UserAccount.IsUsableMembership` (rule 1). `SuspendStaffUser` is the good shape on the HTTP side: it calls
+  `UserAccount.IsUsable` (rule 1). `SuspendStaffUser` is the good shape on the HTTP side: it calls
   `IStaffUserLifecycleService.SuspendStaffUserAsync` and maps `NotFound` / `AlreadySuspended` /
   `CannotSuspendLastAdmin` to `TypedProblems`.
 - **Concurrency guard stays in the query**: a conditional `ExecuteUpdateAsync` whose `Where` checks the
