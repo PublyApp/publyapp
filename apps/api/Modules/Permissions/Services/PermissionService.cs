@@ -41,7 +41,7 @@ public class PermissionService : IPermissionService {
 		// deleted when unassigned, so row existence is the active membership state.
 		// JUSTIFIED cross-tenant: staff roles carry no tenant, so the staff actor's own roles
 		// must stay visible on a context scoped to a tenant by a staff route.
-		return await this._LiveRolePermissions(PermissionScope.Staff)
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Staff))
 			.Join(
 				this._Context.Set<UserAccountRole>().IgnoreQueryFilters([AppDbContext.TenantFilterName]),
 				pp => pp.RoleId,
@@ -74,7 +74,7 @@ public class PermissionService : IPermissionService {
 		}
 
 		// Tenant-scoped auth uses the same row-existence contract as staff auth.
-		return await this._LiveRolePermissions(PermissionScope.Tenant)
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Tenant))
 			.Join(this._Context.Set<UserAccountRole>(),
 				pp => pp.RoleId,
 				uap => uap.RoleId,
@@ -96,7 +96,7 @@ public class PermissionService : IPermissionService {
 	public async Task<HashSet<string>> GetProjectPermissionsAsync(Guid userId, Guid tenantId, Guid projectId) {
 		// Project permissions still travel through role membership, so the two junction
 		// tables remain the only active-state filters before account scope checks.
-		return await this._LiveRolePermissions(PermissionScope.Project)
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Project))
 			.Join(this._Context.Set<UserAccountRole>(),
 				pp => pp.RoleId,
 				uap => uap.RoleId,
@@ -124,22 +124,11 @@ public class PermissionService : IPermissionService {
 		}
 
 		// A missing RolePermission row is the only revoked state for a role permission.
-		return await this._LiveRolePermissions()
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(null))
 			.Where(pp => roleIds.Contains(pp.RoleId))
 			.Select(pp => pp.PermissionKey)
 			.Distinct()
 			.ToHashSetAsync();
-	}
-
-	/// <summary>
-	/// The one query block every effective-permission read starts from (Specification as a
-	/// shared query): a role-permission row counts only while its catalogue permission is
-	/// live, and, when a scope is given, belongs to that scope. A soft-deleted permission
-	/// keeps its role_permissions rows, so without this check it would still grant access.
-	/// </summary>
-	private IQueryable<RolePermission> _LiveRolePermissions(PermissionScope? scope = null) {
-		var query = this._Context.Set<RolePermission>().Where(pp => !pp.Permission.IsDeleted);
-		return scope is null ? query : query.Where(pp => pp.Permission.Scope == scope);
 	}
 
 	private async Task<bool> _HasFullAccessRoleAsync(

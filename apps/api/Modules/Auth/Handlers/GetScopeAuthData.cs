@@ -168,6 +168,11 @@ public sealed class GetScopeAuthData {
 			);
 		}
 
+		// Roles come from RoleService, which does not check the account status, while Permissions
+		// and IsAdmin come from PermissionService, which excludes a suspended account. The payload
+		// may therefore list roles for a suspended account with empty permissions; the filters
+		// follow PermissionService, so nothing is granted. No shared usable-account specification
+		// exists to reuse, and a second copy of that rule is not added here.
 		var tenantRoleItems = await roleService.GetUserRolesWithPermissionsForTenantAsync(
 			userId,
 			tenantId,
@@ -176,7 +181,10 @@ public sealed class GetScopeAuthData {
 
 		// Same computation as the authorization filters, with no write-side max-roles cap, so the
 		// UI never shows more or less than the filters grant.
-		var tenantPermissionSet = await permissionService.GetTenantPermissionsAsync(userId, tenantId);
+		var tenantPermissionSet = await permissionService.GetTenantPermissionsAsync(
+			userId,
+			tenantId
+		);
 
 		return TypedResults.Ok(
 			new GetScopeAuthDataTenant {

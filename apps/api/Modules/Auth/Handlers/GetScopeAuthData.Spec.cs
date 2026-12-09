@@ -12,6 +12,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -53,6 +54,8 @@ public sealed class GetScopeAuthDataSpec
 			SeedConstants.Tenants.AcmeName
 		);
 		result.IsAdmin.Should().BeTrue();
+		// Full access is the wildcard alone, never "*" plus the other roles' keys.
+		result.Permissions.Should().Equal(PermissionService.WildcardPermission);
 	}
 
 	[Fact]
@@ -161,7 +164,11 @@ public sealed class GetScopeAuthDataSpec
 		var (_, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName
 		);
-		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Tenant, softDeleted: true);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Tenant,
+			softDeleted: true
+		);
 		var liveKey = AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key;
 		var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
 			this._Fixture,
@@ -367,6 +374,7 @@ public sealed class GetScopeAuthDataSpec
 		var result = await this._Http.GetOkAsync<StaffScopeAuthDataResponse>(url, staffToken);
 		result.Code.Should().Be("staff");
 		result.IsAdmin.Should().BeTrue();
+		result.Permissions.Should().Equal(PermissionService.WildcardPermission);
 	}
 
 	[Fact]

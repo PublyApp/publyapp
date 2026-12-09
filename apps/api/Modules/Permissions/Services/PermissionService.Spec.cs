@@ -25,7 +25,11 @@ public sealed class PermissionServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotGrantASoftDeletedStaffPermissionHeldThroughARole() {
-		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Staff, softDeleted: true);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Staff,
+			softDeleted: true
+		);
 		var liveKey = AppPermissions.Staff.Users.LIST_FOR_STAFF.Key;
 		await using var db = this._Fixture.OpenDb();
 		var userId = await PermissionServiceSpec._SeedUserAsync(db.Context);
@@ -41,7 +45,11 @@ public sealed class PermissionServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotGrantASoftDeletedTenantPermissionHeldThroughARole() {
-		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Tenant, softDeleted: true);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Tenant,
+			softDeleted: true
+		);
 		var liveKey = AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key;
 		await using var db = this._Fixture.OpenDb();
 		var tenantId = await PermissionServiceSpec._SeedTenantAsync(db.Context);
@@ -58,8 +66,16 @@ public sealed class PermissionServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotGrantASoftDeletedProjectPermissionHeldThroughARole() {
-		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Project, softDeleted: true);
-		var liveKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Project, softDeleted: false);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Project,
+			softDeleted: true
+		);
+		var liveKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Project,
+			softDeleted: false
+		);
 		await using var db = this._Fixture.OpenDb();
 		var tenantId = await PermissionServiceSpec._SeedTenantAsync(db.Context);
 		var project = new Project { TenantId = tenantId, Name = $"permdel-{Guid.NewGuid():N}" };
@@ -79,7 +95,11 @@ public sealed class PermissionServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotGrantASoftDeletedPermissionThroughRoleIds() {
-		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Staff, softDeleted: true);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(
+			this._Fixture,
+			PermissionScope.Staff,
+			softDeleted: true
+		);
 		var liveKey = AppPermissions.Staff.Users.LIST_FOR_STAFF.Key;
 		await using var db = this._Fixture.OpenDb();
 		var userId = await PermissionServiceSpec._SeedUserAsync(db.Context);
@@ -90,6 +110,22 @@ public sealed class PermissionServiceSpec : IClassFixture<ApiFixture> {
 
 		var granted = await new PermissionService(db.Context)
 			.GetPermissionsForRolesAsync([role.GetRequiredId()]);
+
+		granted.Should().ContainSingle().Which.Should().Be(liveKey);
+	}
+
+	[Fact]
+	public async Task ItShouldNotGrantANonStaffPermissionHeldByAStaffRole() {
+		var tenantKey = AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key;
+		var liveKey = AppPermissions.Staff.Users.LIST_FOR_STAFF.Key;
+		await using var db = this._Fixture.OpenDb();
+		var userId = await PermissionServiceSpec._SeedUserAsync(db.Context);
+		var account = UserAccount.CreateStaffAccount(userId);
+		var role = Role.CreateStaffRole($"permdel-scope-{Guid.NewGuid():N}");
+
+		await PermissionServiceSpec._GrantAsync(db.Context, account, role, [liveKey, tenantKey]);
+
+		var granted = await new PermissionService(db.Context).GetPermissionsAsync(userId);
 
 		granted.Should().ContainSingle().Which.Should().Be(liveKey);
 	}
