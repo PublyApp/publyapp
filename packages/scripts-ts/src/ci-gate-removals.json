@@ -1502,32 +1502,32 @@
 		},
 		{
 			"step_id": "ci.yml::docs-react::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the docs-react job never runs .NET: it runs the action SHA binding and deploy-environment doc checks, the doc-links and docs-prune guards, the conventions copies check and React Doctor, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		},
 		{
 			"step_id": "ci.yml::front-build::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the front-build job never runs .NET: it runs the front production build and its CSS, font, smoke, React Compiler and runtime-env checks, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		},
 		{
 			"step_id": "ci.yml::front-guards::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the front-guards job never runs .NET: it runs the non-vitest front report-all test run, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		},
 		{
 			"step_id": "ci.yml::front-quality::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the front-quality job never runs .NET: it runs the front typecheck, lint, design-system, column-type and static-import checks, the paired red proofs and the Vitest shard coverage check, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		},
 		{
 			"step_id": "ci.yml::guards::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the guards job never runs .NET: it runs the CI guard suites and drift checks, the npm audit and formatter-scope tests, the front lint guard, project closure, tracked-file checks, API path-filter coverage, the quality ratchet and the pnpm catalog check, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		},
 		{
 			"step_id": "ci.yml::quality-js::Setup .NET",
-			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"reason": "#2710: the quality-js job never runs .NET: it runs the repository format and lint, complexity bounds, lint-plugin tests and typecheck, generated-client typecheck, knip, and the shared TypeScript typecheck and tests, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
 		}
 	]

@@ -1517,6 +1517,7 @@ const checkCentralTriggerAllowlist = (
 ): void => {
 	const pullRequestTypes = [
 		'opened',
+		'edited',
 		'reopened',
 		'synchronize',
 		'ready_for_review',
