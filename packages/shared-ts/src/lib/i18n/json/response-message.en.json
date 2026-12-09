@@ -168,7 +168,7 @@
 	"publish-images-too-many": "The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.",
 	"publish-images-too-many_one": "The post has too many images for {{provider}}: {{count}} image, the limit is {{limit}}.",
 	"publish-images-too-many_other": "The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.",
-	"publish-failure-segment": "Segment {{index}}: {{message}}",
+	"publish-failure-segment": "Segment {{index}}: {{message}}",
 	"publish-failure-destination": "{{destination}}: {{message}}",
 	"publish-image-types-fallback": "a supported image type",
 	"publish-rendition-invalid": "The customized content of this destination is not valid",

@@ -168,7 +168,7 @@
 	"publish-images-too-many": "Le billet a trop d'images pour {{provider}} : {{count}} images, la limite est {{limit}}.",
 	"publish-images-too-many_one": "Le billet a trop d'images pour {{provider}} : {{count}} image, la limite est {{limit}}.",
 	"publish-images-too-many_other": "Le billet a trop d'images pour {{provider}} : {{count}} images, la limite est {{limit}}.",
-	"publish-failure-segment": "Segment {{index}} : {{message}}",
+	"publish-failure-segment": "Segment {{index}} : {{message}}",
 	"publish-failure-destination": "{{destination}} : {{message}}",
 	"publish-image-types-fallback": "un type d'image pris en charge",
 	"publish-rendition-invalid": "Le contenu personnalisé de cette destination n'est pas valide",
