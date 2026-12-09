@@ -878,7 +878,6 @@
 	"tenant-user-company-assign-partial-success": "{{succeeded}} organisation(s) liée(s), {{failed}} échec(s).",
 	"tenant-user-company-assign-failure": "Échec de la liaison de cet utilisateur aux organisations sélectionnées.",
 	"link-tenant-user-companies-description": "Sélectionnez des organisations existantes à lier à cet utilisateur d'organisation.",
-	"search-companies": "Rechercher des entreprises",
 	"invite-first-user": "Inviter le premier utilisateur",
 	"invite-user": "Inviter un utilisateur",
 	"invite-users": "Inviter des utilisateurs",

@@ -253,7 +253,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				onSizeChange={controller.onSizeChange}
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
-				searchPlaceholder={t('search-companies')}
+				searchPlaceholder={t('search-tenants')}
 				noMatchTitle={t('no-matching-companies')}
 				selection={selection}
 			/>
