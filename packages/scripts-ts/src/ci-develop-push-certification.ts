@@ -45,7 +45,8 @@ export type PushCertification =
 /** A verdict that reads as a sentence, for the CI log. */
 export type PushSkipVerdict = { ok: boolean; reason: string };
 
-const COMMIT_SHA = /^[0-9a-f]{40}$/;
+/** A full 40-hex commit SHA. */
+export const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 /** Runs listed per request; a bigger reported total means the page is incomplete. */
 const RUNS_PER_PAGE = 100;
