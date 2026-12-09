@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 using FluentValidation;
 
 using PublyApp.Api.Lib.Extensions;
-using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 
 namespace PublyApp.Api.Lib.Validation;

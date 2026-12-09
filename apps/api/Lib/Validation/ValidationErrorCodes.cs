@@ -2,22 +2,38 @@ using System.Globalization;
 
 using FluentValidation.Results;
 
-namespace PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.ProblemResults;
+
+namespace PublyApp.Api.Lib.Validation;
 
 /// <summary>
 /// The contract between the API's validators and the clients' translations: one table
 /// from a FluentValidation failure to a stable code and its parameters.
 /// </summary>
 public static class ValidationErrorCodes {
+	// Every public constant below is a code the API can emit; each needs an entry in
+	// validation.{en,fr}.json (pinned by ValidationErrorCodesSpec).
 	public const string Required = "required";
 	public const string Email = "email";
 	public const string MinLength = "min_length";
 	public const string MaxLength = "max_length";
+	public const string ExactLength = "exact_length";
+	public const string Format = "format";
+	public const string GreaterThan = "greater_than";
+	public const string GreaterThanOrEqual = "greater_than_or_equal";
+	public const string LessThan = "less_than";
+	public const string LessThanOrEqual = "less_than_or_equal";
+	public const string Between = "between";
+	public const string Equal = "equal";
+	public const string NotEqual = "not_equal";
 	public const string Invalid = "invalid";
 
 	/// <summary>FluentValidation placeholder names the parameters are read from.</summary>
-	public const string MinLengthPlaceholder = "MinLength";
-	public const string MaxLengthPlaceholder = "MaxLength";
+	internal const string MinLengthPlaceholder = "MinLength";
+	internal const string MaxLengthPlaceholder = "MaxLength";
+	private const string _ComparisonValuePlaceholder = "ComparisonValue";
+	private const string _FromPlaceholder = "From";
+	private const string _ToPlaceholder = "To";
 
 	// FluentValidation's own ErrorCode (the validator's name) -> our code.
 	private static readonly IReadOnlyDictionary<string, string> _CodeByValidator =
@@ -28,15 +44,15 @@ public static class ValidationErrorCodes {
 			["AspNetCoreCompatibleEmailValidator"] = ValidationErrorCodes.Email,
 			["MinimumLengthValidator"] = ValidationErrorCodes.MinLength,
 			["MaximumLengthValidator"] = ValidationErrorCodes.MaxLength,
-			["ExactLengthValidator"] = "exact_length",
-			["RegularExpressionValidator"] = "format",
-			["GreaterThanValidator"] = "greater_than",
-			["GreaterThanOrEqualValidator"] = "greater_than_or_equal",
-			["LessThanValidator"] = "less_than",
-			["LessThanOrEqualValidator"] = "less_than_or_equal",
-			["InclusiveBetweenValidator"] = "between",
-			["EqualValidator"] = "equal",
-			["NotEqualValidator"] = "not_equal"
+			["ExactLengthValidator"] = ValidationErrorCodes.ExactLength,
+			["RegularExpressionValidator"] = ValidationErrorCodes.Format,
+			["GreaterThanValidator"] = ValidationErrorCodes.GreaterThan,
+			["GreaterThanOrEqualValidator"] = ValidationErrorCodes.GreaterThanOrEqual,
+			["LessThanValidator"] = ValidationErrorCodes.LessThan,
+			["LessThanOrEqualValidator"] = ValidationErrorCodes.LessThanOrEqual,
+			["InclusiveBetweenValidator"] = ValidationErrorCodes.Between,
+			["EqualValidator"] = ValidationErrorCodes.Equal,
+			["NotEqualValidator"] = ValidationErrorCodes.NotEqual
 		};
 
 	// Our code -> (FluentValidation placeholder -> parameter name).
@@ -44,14 +60,14 @@ public static class ValidationErrorCodes {
 		_ParamsByCode = new Dictionary<string, (string, string)[]> {
 			[ValidationErrorCodes.MinLength] = [(ValidationErrorCodes.MinLengthPlaceholder, "min")],
 			[ValidationErrorCodes.MaxLength] = [(ValidationErrorCodes.MaxLengthPlaceholder, "max")],
-			["exact_length"] = [(ValidationErrorCodes.MaxLengthPlaceholder, "length")],
-			["greater_than"] = [("ComparisonValue", "value")],
-			["greater_than_or_equal"] = [("ComparisonValue", "value")],
-			["less_than"] = [("ComparisonValue", "value")],
-			["less_than_or_equal"] = [("ComparisonValue", "value")],
-			["between"] = [("From", "min"), ("To", "max")],
-			["equal"] = [("ComparisonValue", "value")],
-			["not_equal"] = [("ComparisonValue", "value")]
+			[ValidationErrorCodes.ExactLength] = [(ValidationErrorCodes.MaxLengthPlaceholder, "length")],
+			[ValidationErrorCodes.GreaterThan] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")],
+			[ValidationErrorCodes.GreaterThanOrEqual] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")],
+			[ValidationErrorCodes.LessThan] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")],
+			[ValidationErrorCodes.LessThanOrEqual] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")],
+			[ValidationErrorCodes.Between] = [(ValidationErrorCodes._FromPlaceholder, "min"), (ValidationErrorCodes._ToPlaceholder, "max")],
+			[ValidationErrorCodes.Equal] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")],
+			[ValidationErrorCodes.NotEqual] = [(ValidationErrorCodes._ComparisonValuePlaceholder, "value")]
 		};
 
 	/// <summary>

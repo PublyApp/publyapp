@@ -2,6 +2,7 @@ using FluentValidation;
 
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 
 namespace PublyApp.Api.Lib.Filters;

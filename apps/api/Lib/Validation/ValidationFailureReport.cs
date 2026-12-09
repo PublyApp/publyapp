@@ -1,6 +1,8 @@
 using FluentValidation.Results;
 
-namespace PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.ProblemResults;
+
+namespace PublyApp.Api.Lib.Validation;
 
 /// <summary>
 /// The two parallel views of one failed validation, keyed by the same field names:

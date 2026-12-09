@@ -1,7 +1,5 @@
 using FluentValidation;
 
-using PublyApp.Api.Lib.ProblemResults;
-
 namespace PublyApp.Api.Lib.Validation;
 
 public static class ValidationLimitRules {

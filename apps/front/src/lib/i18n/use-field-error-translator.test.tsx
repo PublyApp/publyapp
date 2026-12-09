@@ -41,6 +41,15 @@ describe('useFieldErrorTranslator', () => {
 		);
 	});
 
+	test('uses the singular form for a count of one', () => {
+		expect(
+			translatorFor('fr')({ code: 'min_length', params: { min: '1' } }),
+		).toBe('Au moins 1 caractère.');
+		expect(
+			translatorFor('en')({ code: 'max_length', params: { max: '1' } }),
+		).toBe('At most 1 character.');
+	});
+
 	test('translates the same code into English', () => {
 		const translate = translatorFor('en');
 		expect(translate({ code: 'max_length', params: { max: '128' } })).toBe(
