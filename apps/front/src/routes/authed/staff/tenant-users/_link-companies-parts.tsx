@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -14,7 +15,7 @@ import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-details-sh
 
 export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 
-export const CompanyOptionsList = ({
+const CompanyOptionsList = ({
 	options,
 	selectedIds,
 	onToggle,
@@ -80,7 +81,7 @@ export const EmptyCompanies = ({ hasSearch }: { hasSearch: boolean }) => {
 			className="py-6 text-center text-sm text-muted-foreground"
 			data-testid="link-companies-empty"
 		>
-			{hasSearch ? t('no-matching-companies') : t('no-items-found')}
+			{hasSearch ? t('no-matching-organizations') : t('no-organizations-found')}
 		</p>
 	);
 };
@@ -115,3 +116,33 @@ export const CompaniesPickerError = ({
 		</p>
 	);
 };
+
+/**
+ * Composite body shared by the data and the error-with-held-data renders.
+ * `lead` sits at child index 0 (the error paragraph, or nothing) so the `<ul>`
+ * keeps the same position across data <-> error flips and React reconciles it
+ * in place, keeping the focused checkbox.
+ */
+export const CompanyOptionsBody = ({
+	lead,
+	options,
+	hasSearch,
+	selectedIds,
+	onToggle,
+}: {
+	lead: ReactNode;
+	options: CompanyOptions;
+	hasSearch: boolean;
+	selectedIds: ReadonlySet<string>;
+	onToggle: (id: string, checked: boolean) => void;
+}) => (
+	<>
+		{lead}
+		{options.length === 0 ? <EmptyCompanies hasSearch={hasSearch} /> : null}
+		<CompanyOptionsList
+			options={options}
+			selectedIds={selectedIds}
+			onToggle={onToggle}
+		/>
+	</>
+);

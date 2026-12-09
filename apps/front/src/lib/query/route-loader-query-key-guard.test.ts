@@ -41,7 +41,7 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/staff/_staff-list-team.tsx': 2,
 	'routes/authed/staff/jobs/dead-letter.tsx': 1,
 	'routes/authed/staff/roles/$roleId/_assign-members-drawer.tsx': 1,
-	'routes/authed/staff/tenant-users/$userId-organizations-drawer.tsx': 1,
+	'routes/authed/staff/tenant-users/_link-companies-picker.tsx': 1,
 	'routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts': 1,
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
 	'routes/authed/tenant/settings/_integrations-with-publishing-services.tsx': 1,
