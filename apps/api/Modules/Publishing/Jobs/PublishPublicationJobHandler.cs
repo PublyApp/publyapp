@@ -204,10 +204,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			// retry works once it is enabled again.
 			return await this._FailRunAsync(
 				run,
-				$"{PublishPublicationJobHandler._ProgressPrefix(run.Completed.Count, run.Total)}"
-					+ $"{SocialAccountWire.FormatProviderLabel(targetAccount.Provider)} publishing is disabled by the operator; retry once it is enabled again",
+				null,
 				PublicationFailureCategory.RetryLater,
-				cancellationToken
+				PublicationFailureReason.OperatorDisabled,
+				cancellationToken,
+				PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total)
 			);
 		}
 
@@ -226,20 +227,25 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 		return await this._FailRunAsync(
 			run,
-			$"the post can no longer be published: {contentFailure.Cause}",
+			contentFailure.Cause,
 			PublicationFailureCategory.FixContent,
+			PublicationFailureReason.PostUnpublishable,
 			cancellationToken
 		);
 	}
 
 	private async Task<JobOutcome> _FailRunAsync(
 		_Run run,
-		string cause,
+		string? cause,
 		PublicationFailureCategory category,
-		CancellationToken cancellationToken
+		PublicationFailureReason reason,
+		CancellationToken cancellationToken,
+		PublicationFailureDetail detail = default
 	) {
 		await this._FailOrParkAsync(
-			new MarkPublicationFailedArgs(run.PublicationId, run.Publication.TenantId, cause, category),
+			new MarkPublicationFailedArgs(
+				run.PublicationId, run.Publication.TenantId, cause, category, reason, detail
+			),
 			cancellationToken
 		);
 		return JobOutcome.Succeeded;
@@ -264,9 +270,14 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			}
 
 			var missing = await this._ReadSegmentImagesAsync(run, position, segmentMedia, cancellationToken);
-			if (missing is not null) {
+			if (missing is { } gone) {
 				return await this._FailRunAsync(
-					run, missing, PublicationFailureCategory.FixContent, cancellationToken
+					run,
+					null,
+					PublicationFailureCategory.FixContent,
+					PublicationFailureReason.MediaMissing,
+					cancellationToken,
+					gone
 				);
 			}
 		}
@@ -274,8 +285,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return null;
 	}
 
-	/// <summary>Reads one segment's images into <paramref name="into"/>; returns the failure cause when one is gone.</summary>
-	private async Task<string?> _ReadSegmentImagesAsync(
+	/// <summary>Reads one segment's images into <paramref name="into"/>; returns which image is gone, if any.</summary>
+	private async Task<PublicationFailureDetail?> _ReadSegmentImagesAsync(
 		_Run run,
 		int position,
 		List<PublishMedia> into,
@@ -287,9 +298,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				segmentAssets[index].RelativePath, cancellationToken
 			);
 			if (content is null) {
-				return position == 0
-					? $"image {index + 1} is no longer available"
-					: $"image {index + 1} of segment {position + 1} is no longer available";
+				return new PublicationFailureDetail(position == 0 ? null : position + 1, null, index + 1);
 			}
 
 			into.Add(new PublishMedia {
@@ -431,8 +440,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				await this._ParkForReviewAsync(
 					run.PublicationId,
 					publication.TenantId,
-					"the page left the aggregator after an unconfirmed post; check the page",
-					cancellationToken
+					null,
+					cancellationToken,
+					PublicationFailureReason.LeftAggregator
 				);
 				return JobOutcome.Succeeded;
 			case ReconcileResult.SafeToResend:
@@ -495,7 +505,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		);
 		await this._ResolveOpenAttemptAsync(run.OpenAttempt, result, cancellationToken);
 
-		var progress = PublishPublicationJobHandler._ProgressPrefix(
+		var progress = PublishPublicationJobHandler._Progress(
 			run.Completed.Count + run.PublishedNow, run.Total
 		);
 		return await this._MapResultAsync(run, result, progress, context, cancellationToken);
@@ -554,7 +564,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task<JobOutcome> _MapResultAsync(
 		_Run run,
 		PublishResult result,
-		string progress,
+		PublicationFailureDetail progress,
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
@@ -571,26 +581,28 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			case PublishResult.ContentFailure content:
 				return await this._FailRunAsync(
 					run,
-					$"{progress}{PublishPublicationJobHandler._ProviderName(run.Account)} refused the content: {content.Cause}",
+					content.Cause,
 					PublicationFailureCategory.FixContent,
-					cancellationToken
+					PublicationFailureReason.ContentRefused,
+					cancellationToken,
+					progress
 				);
 			case PublishResult.AccountFailure account:
-				await this._PauseForAccountAsync(publication, progress + account.Cause, cancellationToken);
+				await this._PauseForAccountAsync(publication, account.Cause, cancellationToken, progress);
 				return JobOutcome.Succeeded;
 			// The organisation's connection is the problem, not the account: never flip it.
 			case PublishResult.ConnectionFailure connection:
 				await this._PauseForConnectionAsync(
-					publication, progress + connection.Cause, connection, cancellationToken
+					publication, connection.Cause, connection, cancellationToken, progress
 				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
 				return await this._RetryUnresolvedAsync(
-					publication, progress + ambiguous.Cause, context, cancellationToken, ambiguous.RetryAfter
+					publication, ambiguous.Cause, context, cancellationToken, ambiguous.RetryAfter, progress
 				);
 			case PublishResult.TransientFailure transient:
 				return await this._FailTransientAsync(
-					publication, progress + transient.Cause, context, cancellationToken, transient.RetryAfter
+					publication, transient.Cause, context, cancellationToken, transient.RetryAfter, progress
 				);
 			default:
 				throw new InvalidOperationException(
@@ -635,11 +647,15 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			));
 		}
 
+		var accountFailure = opened as SocialSessionResult.AccountFailure;
 		await this._ParkForReviewAsync(
 			publication.GetRequiredId(),
 			publication.TenantId,
-			(opened as SocialSessionResult.AccountFailure)?.Cause ?? "cannot confirm the earlier write",
-			cancellationToken
+			accountFailure?.Cause,
+			cancellationToken,
+			accountFailure is null
+				? PublicationFailureReason.CannotConfirm
+				: PublicationFailureReason.AlreadyMaybePublished
 		);
 		return (null, JobOutcome.Succeeded);
 	}
@@ -832,12 +848,18 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		string rawCause,
 		JobContext context,
 		CancellationToken cancellationToken,
-		TimeSpan? retryAfter
+		TimeSpan? retryAfter,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		if (context.Attempts + 1 >= context.MaxAttempts) {
 			await this._ParkForReviewAsync(
-				publication.GetRequiredId(), publication.TenantId, cause, cancellationToken
+				publication.GetRequiredId(),
+				publication.TenantId,
+				cause,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				progress
 			);
 			return JobOutcome.Succeeded;
 		}
@@ -849,7 +871,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		Guid publicationId,
 		Guid tenantId,
 		string? rawCause,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		PublicationFailureReason reason = PublicationFailureReason.AlreadyMaybePublished,
+		PublicationFailureDetail detail = default
 	) {
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
@@ -857,7 +881,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				tenantId,
 				LastErrorSanitiser.Sanitize(rawCause) ?? rawCause,
 				PublicationFailureCategory.NeedsReview,
-				PublicationFailureReason.AlreadyMaybePublished
+				reason,
+				detail
 			),
 			cancellationToken
 		);
@@ -909,7 +934,12 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var unresolved = await this._FindUnresolvedAsync(args.PublicationId, cancellationToken);
 		if (unresolved is not null) {
 			await this._ParkForReviewAsync(
-				args.PublicationId, args.TenantId, args.Cause, cancellationToken
+				args.PublicationId,
+				args.TenantId,
+				args.Cause,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				args.Detail
 			);
 			return true;
 		}
@@ -919,13 +949,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	}
 
 	/// <summary>
-	/// "Published 2 of 5 segments; segment 3 failed: " for a thread, empty for a
-	/// plain post so single-segment causes stay exactly as before (#2171).
+	/// Which segment of a thread failed ("segment 3 of 5"), empty for a plain post so a
+	/// single-segment failure carries no numbers (#2171, #2653). The client words it.
 	/// </summary>
-	private static string _ProgressPrefix(int published, int total) {
-		return total > 1
-			? $"Published {published} of {total} segments; segment {published + 1} failed: "
-			: string.Empty;
+	private static PublicationFailureDetail _Progress(int published, int total) {
+		return total > 1 ? new PublicationFailureDetail(published + 1, total) : default;
 	}
 
 	/// <summary>
@@ -1003,7 +1031,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		Publication publication,
 		string rawCause,
 		PublishResult.ConnectionFailure failure,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		if (failure.InvalidateKey
@@ -1019,7 +1048,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				publication.GetRequiredId(),
 				publication.TenantId,
 				cause,
-				PublicationFailureCategory.Reconnect
+				PublicationFailureCategory.Reconnect,
+				Detail: progress
 			),
 			cancellationToken
 		);
@@ -1028,7 +1058,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task _PauseForAccountAsync(
 		Publication publication,
 		string rawCause,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		await this._Transitions.MarkPausedAsync(
@@ -1037,7 +1068,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				publication.TenantId,
 				cause,
 				PublicationFailureCategory.Reconnect,
-				PublicationFailureReason.AccountNeedsReconnect
+				PublicationFailureReason.AccountNeedsReconnect,
+				progress
 			),
 			cancellationToken
 		);
@@ -1069,7 +1101,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		string rawCause,
 		JobContext context,
 		CancellationToken cancellationToken,
-		TimeSpan? retryAfter = null
+		TimeSpan? retryAfter = null,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		if (context.Attempts + 1 >= context.MaxAttempts) {
@@ -1079,7 +1112,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 					publication.TenantId,
 					cause,
 					PublicationFailureCategory.RetryLater,
-					PublicationFailureReason.AttemptsExhausted
+					PublicationFailureReason.AttemptsExhausted,
+					progress
 				),
 				cancellationToken
 			);
@@ -1093,18 +1127,6 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return new JobOutcome.Retry(DelayOverride: retryAfter, Error: cause);
-	}
-
-	private static string _ProviderName(SocialAccount? account) {
-		return account?.Provider switch {
-			null or SocialProvider.Bluesky => "Bluesky",
-			SocialProvider.Mastodon => "Mastodon",
-			SocialProvider.Pixelfed => "Pixelfed",
-			SocialProvider.DiscordWebhook => "Discord",
-			SocialProvider.Facebook => "Facebook",
-			SocialProvider.Instagram => "Instagram",
-			_ => throw new ArgumentOutOfRangeException(nameof(account), "Unhandled SocialProvider"),
-		};
 	}
 
 	private async Task _StampAccountLastSuccessAsync(

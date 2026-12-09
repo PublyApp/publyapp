@@ -110,6 +110,7 @@ export const ScheduledPublicationQueueTable = ({
 							cause={row.original.lastError}
 							category={row.original.failureCategory}
 							reason={row.original.failureReason}
+							detail={row.original.failureDetail}
 							superseded={row.original.superseded}
 						/>
 					</div>

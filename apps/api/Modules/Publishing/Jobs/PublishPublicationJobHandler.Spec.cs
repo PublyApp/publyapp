@@ -437,6 +437,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.Status.Should().Be(PublicationStatus.Failed);
 		publication.LastError.Should().Contain("too long", "the cause names the content problem");
 		publication.LastError.Should().Contain("301");
+		publication.FailureReason.Should().Be(PublicationFailureReason.PostUnpublishable);
 	}
 
 	// #2184: a disabled provider stops publishing for connected accounts too, with a
@@ -465,7 +466,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("Bluesky publishing is disabled by the operator");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
+		publication.LastError.Should().BeNull("the sentence is the front's, the API stores only the code");
+		publication.FailureSegment.Should().BeNull();
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
 		publishProvider.Requests.Should().BeEmpty("a disabled provider is never contacted");
 		sessions.Opens.Should().Be(0, "not even a session is opened for it");
@@ -489,7 +492,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("disabled by the operator");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
 		publishProvider.Requests.Should().BeEmpty();
 	}
 
@@ -519,7 +522,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
-		publication.LastError.Should().StartWith("Published 1 of 3 segments; segment 2 failed: Bluesky publishing is disabled");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
+		publication.LastError.Should().BeNull();
+		publication.FailureSegment.Should().Be(2);
+		publication.FailureSegmentTotal.Should().Be(3);
 	}
 
 	[Fact]
@@ -551,6 +557,8 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			"the post body exceeds the 300 grapheme limit",
 			"the persisted cause names what went wrong in plain words"
 		);
+		publication.LastError.Should().NotContain("refused the content", "the sentence is the front's");
+		publication.FailureReason.Should().Be(PublicationFailureReason.ContentRefused);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.FixContent);
 
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
@@ -1336,7 +1344,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publishProvider.Requests.Should().BeEmpty();
 		var publication = await PublishPublicationJobHandlerSpec._FreshPublicationAsync(db, seeded.PublicationId);
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("image 2 is no longer available");
+		publication.FailureReason.Should().Be(PublicationFailureReason.MediaMissing);
+		publication.LastError.Should().BeNull();
+		publication.FailureImage.Should().Be(2);
+		publication.FailureSegment.Should().BeNull("the root segment is not named");
 	}
 
 	[Fact]
@@ -1511,8 +1522,33 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("Published 2 of 3 segments; segment 3 failed");
-		publication.LastError.Should().Contain("bad record");
+		publication.LastError.Should().Be("400 InvalidRequest: bad record");
+		publication.FailureReason.Should().Be(PublicationFailureReason.ContentRefused);
+		publication.FailureSegment.Should().Be(3);
+		publication.FailureSegmentTotal.Should().Be(3);
+	}
+
+	[Fact]
+	public async Task ItShouldPauseWithTheSegmentNumbersWhenALaterSegmentNeedsAReconnect() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		await PublishPublicationJobHandlerSpec._AddFollowUpsAsync(db, seeded, "two", "three");
+		var provider = new ThreadPublishProvider(
+			landBeforeFailing: 1,
+			new PublishResult.AccountFailure("InvalidToken: the session was revoked")
+		);
+
+		await PublishPublicationJobHandlerSpec._NewHandler(db, provider, FakeSessions.Opened()).HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded)),
+			CancellationToken.None
+		);
+
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AccountNeedsReconnect);
+		publication.LastError.Should().Be("InvalidToken: the session was revoked");
+		publication.FailureDetail().Should().Be(new PublicationFailureDetail(2, 3, null));
 	}
 
 	[Fact]
@@ -1959,7 +1995,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		var firstOutcome = await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded);
 
-		firstOutcome.Should().BeOfType<JobOutcome.Retry>().Which.Error.Should().Contain("Published 1 of 3 segments");
+		firstOutcome.Should().BeOfType<JobOutcome.Retry>().Which.Error.Should().Be("connection reset after send");
 		(await this._AttemptsAsync(seeded.PublicationId)).Select(row => (row.SegmentPosition, row.SubmissionState))
 			.Should().Equal((0, SubmissionState.Accepted), (1, SubmissionState.Unknown));
 
@@ -2222,7 +2258,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		provider.Requests.Should().BeEmpty();
 		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(db, seeded.PublicationId);
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("image 1 of segment 2 is no longer available");
+		publication.FailureReason.Should().Be(PublicationFailureReason.MediaMissing);
+		publication.FailureImage.Should().Be(1);
+		publication.FailureSegment.Should().Be(2);
 	}
 
 	[Fact]

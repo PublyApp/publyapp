@@ -87,6 +87,7 @@ export const ScheduledPublicationAgenda = ({
 											cause={row.lastError}
 											category={row.failureCategory}
 											reason={row.failureReason}
+											detail={row.failureDetail}
 											superseded={row.superseded}
 										/>
 									</MutedWhenSuperseded>

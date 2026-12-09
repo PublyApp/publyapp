@@ -86,6 +86,13 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-category-message-reconnect': 'Account needs reconnecting.',
 	'posts:publication-category-message-unknown': 'Outcome unclassified.',
 	'posts:publication-reason-post-deleted': 'The post was deleted.',
+	'posts:publication-reason-content-refused':
+		'The network refused the content.',
+	'posts:publication-reason-media-missing-in-segment':
+		'Image {{image}} of segment {{segment}} is no longer available.',
+	'posts:publication-progress':
+		'Published {{published}} of {{total}} segments; segment {{segment}} failed.',
+	'posts:publication-with-progress': '{{progress}} {{message}}',
 	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
@@ -490,6 +497,69 @@ describe('TenantPostsQueuePage', () => {
 		expect(
 			screen.getByTestId('tenant-posts-publication-cause').textContent,
 		).toBe('Failed: The post was deleted.');
+	});
+
+	test('a thread failure says how far it got, from numbers and not from a sentence', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-t',
+					postId: 'post-t',
+					postBodyPreview: 'Thread that stopped',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: '400 bad record',
+					failureCategory: 'fix_content',
+					failureReason: 'content_refused',
+					failureSegment: 3,
+					failureSegmentTotal: 5,
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Thread that stopped');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe(
+			'Failed: Published 2 of 5 segments; segment 3 failed. The network refused the content. (400 bad record)',
+		);
+	});
+
+	test('a missing image names its segment and image number', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-m',
+					postId: 'post-m',
+					postBodyPreview: 'Image went missing',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: null,
+					failureCategory: 'fix_content',
+					failureReason: 'media_missing',
+					failureSegment: 2,
+					failureSegmentTotal: 3,
+					failureImage: 1,
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Image went missing');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Failed: Image 1 of segment 2 is no longer available.');
 	});
 
 	test('shows the transparent pause cause with a reconnect next action under the status', async () => {

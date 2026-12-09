@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { StatusPill } from '~/components/ui/product-page';
+import type { FailureDetail } from '~/lib/publishing/publication-failure';
 import { publicationStatusPresentation } from '~/lib/publishing/publication-status';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
@@ -147,6 +148,7 @@ export const ScheduledPublicationCause = ({
 	cause,
 	category,
 	reason,
+	detail,
 	superseded = false,
 }: {
 	status: string | null;
@@ -155,6 +157,8 @@ export const ScheduledPublicationCause = ({
 	category: string | null;
 	/** Stable code of the sentence the failure carries, else null. */
 	reason: string | null;
+	/** Numbers the failure sentence needs, when it has any. */
+	detail?: FailureDetail;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
@@ -170,6 +174,7 @@ export const ScheduledPublicationCause = ({
 			category={category}
 			reason={reason}
 			cause={cause}
+			detail={detail}
 		/>
 	);
 

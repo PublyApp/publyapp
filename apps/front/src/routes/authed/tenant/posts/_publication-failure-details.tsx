@@ -169,6 +169,7 @@ export const PublicationFailureDetails = ({
 					status={publication.status ?? 'failed'}
 					category={publication.failureCategory}
 					reason={publication.failureReason}
+					detail={publication.failureDetail}
 					cause={publication.lastError}
 				/>
 			</p>

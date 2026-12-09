@@ -3,6 +3,10 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { WireDestination } from '~/lib/publishing/destination-overrides';
+import {
+	type FailureDetail,
+	failureDetailOf,
+} from '~/lib/publishing/publication-failure';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { toUntypedDestinations } from '~/lib/query/publication-wire';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
@@ -52,6 +56,8 @@ export type TenantPublicationRow = {
 	failureCategory: string | null;
 	/** Stable code of the sentence the failure carries, else null (#2653). */
 	failureReason: string | null;
+	/** Numbers the failure sentence needs (failing segment, missing image), else undefined (#2653). */
+	failureDetail?: FailureDetail;
 	attempts: number;
 	/** The account is Active (not needs-reconnect / revoked / gone). */
 	accountUsable: boolean;
@@ -178,6 +184,7 @@ const toTenantPublicationRow = (
 		lastError: normalizeNullableString(item.lastError),
 		failureCategory: normalizeNullableString(item.failureCategory),
 		failureReason: normalizeNullableString(item.failureReason),
+		failureDetail: failureDetailOf(item),
 		attempts: item.attempts ?? 0,
 		accountUsable: item.accountUsable ?? false,
 		superseded: item.superseded ?? false,

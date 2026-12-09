@@ -31,6 +31,12 @@ public record PublicationListItem {
 	public string? FailureCategory { get; init; }
 	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
 	public string? FailureReason { get; init; }
+	/// <summary>Failing thread segment (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegment { get; init; }
+	/// <summary>Thread length for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegmentTotal { get; init; }
+	/// <summary>Missing image (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureImage { get; init; }
 	/// <summary>Delivery attempts since the last retry (#647).</summary>
 	public int Attempts { get; init; }
 	/// <summary>True while the publication's account is Active and usable (#647).</summary>
@@ -185,7 +191,7 @@ public sealed class PublicationListService : IPublicationListService {
 		// The excerpt shows what this destination publishes: post + its rendition.
 		var postBody = RenditionResolver.EffectiveRootText(row.PostBody, row.RenditionTexts);
 		var failure = PublicationFailureCategoryWire.ResolveForStatus(
-			row.Publication.Status, row.Publication.LastError, row.Publication.FailureReason
+			row.Publication.Status, row.Publication.LastError, row.Publication.FailureReason, row.Publication.FailureDetail()
 		);
 		return new PublicationListItem {
 			Id = row.Publication.GetRequiredId(),
@@ -199,6 +205,9 @@ public sealed class PublicationListService : IPublicationListService {
 			ExternalUrl = row.Publication.ExternalUrl,
 			LastError = failure.Cause,
 			FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
+			FailureSegment = failure.Detail.Segment,
+			FailureSegmentTotal = failure.Detail.SegmentTotal,
+			FailureImage = failure.Detail.Image,
 			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(row.Publication.Status, row.Publication.FailureCategory),
 			Attempts = row.Publication.Attempts,
 			AccountUsable = row.AccountUsable,
