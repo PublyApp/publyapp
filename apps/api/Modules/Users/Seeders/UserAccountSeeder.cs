@@ -298,11 +298,9 @@ public class UserAccountSeeder : IEntitySeeder {
 			}
 
 			var accountId = await (
-				from ua in dbContext.UserAccount
+				from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 				where ua.UserId == userId
 					&& ua.TenantId == tenantId
-					&& ua.Scope == AccountScope.Tenant
-					&& !ua.IsDeleted
 				select ua.Id
 			).FirstOrDefaultAsync(cancellationToken);
 

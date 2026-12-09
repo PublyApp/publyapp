@@ -98,9 +98,8 @@ public class PublishingProfileSeeder : IEntitySeeder {
 			// Admins are deliberately untouched: their bypass is pinned elsewhere and
 			// granting extra keys to them would prove nothing.
 			var nonAdminAccounts = await dbContext.UserAccount
+				.Where(UserAccount.IsLiveTenantMembership)
 				.Where(ua => ua.TenantId == tenantId
-					&& !ua.IsDeleted
-					&& ua.Scope == AccountScope.Tenant
 					&& !dbContext.UserAccountRole.Any(uap =>
 						uap.UserAccountId == ua.Id
 						&& !uap.Role.IsDeleted

@@ -110,6 +110,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		["tenant_name"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, string, Guid>(
 		cursorLookupQuery: () => this._DbContext.UserAccount
 			.AsNoTracking()
+			.Where(UserAccount.IsLiveTenantMembership)
 			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
 				Account = ua,
 				User = ua.User,
@@ -118,8 +119,6 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 				Id = ua.TenantId ?? Guid.Empty,
 			})
 			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
 				&& !ua.User.IsDeleted
 				&& !ua.Tenant.IsDeleted),
 		keySelector: ua => ua.Tenant.Name,
@@ -129,6 +128,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		["status"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, int, Guid>(
 		cursorLookupQuery: () => this._DbContext.UserAccount
 			.AsNoTracking()
+			.Where(UserAccount.IsLiveTenantMembership)
 			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
 				Account = ua,
 				User = ua.User,
@@ -137,8 +137,6 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 				Id = ua.TenantId ?? Guid.Empty,
 			})
 			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
 				&& !ua.User.IsDeleted
 				&& !ua.Tenant.IsDeleted),
 		keySelector: ua => ua.User.Status == UserStatus.Suspended ? 2 : ua.Account.Status == AccountStatus.Suspended ? 1 : 0,
@@ -148,6 +146,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		["is_full_access"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, bool, Guid>(
 		cursorLookupQuery: () => this._DbContext.UserAccount
 			.AsNoTracking()
+			.Where(UserAccount.IsLiveTenantMembership)
 			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
 				Account = ua,
 				User = ua.User,
@@ -156,8 +155,6 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 				Id = ua.TenantId ?? Guid.Empty,
 			})
 			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
 				&& !ua.User.IsDeleted
 				&& !ua.Tenant.IsDeleted),
 		keySelector: ua => this._DbContext.UserAccountRole.Any(uap =>
@@ -170,6 +167,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		["created_at"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, DateTime, Guid>(
 		cursorLookupQuery: () => this._DbContext.UserAccount
 			.AsNoTracking()
+			.Where(UserAccount.IsLiveTenantMembership)
 			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
 				Account = ua,
 				User = ua.User,
@@ -178,8 +176,6 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 				Id = ua.TenantId ?? Guid.Empty,
 			})
 			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
 				&& !ua.User.IsDeleted
 				&& !ua.Tenant.IsDeleted),
 		keySelector: ua => ua.Account.CreatedAt,
@@ -200,15 +196,12 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		}
 
 		var baseQuery =
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			join u in this._DbContext.User.AsNoTracking()
 				on ua.UserId equals u.Id
 			join tenant in this._DbContext.Tenant.AsNoTracking()
 				on ua.TenantId equals tenant.Id
 			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.TenantId != null
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 				&& !tenant.IsDeleted
 			select new TenantUserCompanyQueryRow {

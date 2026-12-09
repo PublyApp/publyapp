@@ -78,12 +78,12 @@ public class PermissionService : IPermissionService {
 				pp => pp.RoleId,
 				uap => uap.RoleId,
 				(pp, uap) => new { pp.PermissionKey, uap.UserAccountId })
-			.Join(this._Context.Set<UserAccount>().Where(ua => !ua.IsDeleted && ua.Status != AccountStatus.Suspended),
+			.Join(this._Context.Set<UserAccount>().Where(UserAccount.IsLiveTenantMembership).Where(ua => ua.Status != AccountStatus.Suspended),
 				joined => joined.UserAccountId,
 				ua => ua.Id,
-				(joined, ua) => new { joined.PermissionKey, ua.UserId, ua.TenantId, ua.Scope })
+				(joined, ua) => new { joined.PermissionKey, ua.UserId, ua.TenantId })
 			// Kept: TenantId here is UserAccount.TenantId (UserAccount is not tenant-filtered), joined to UserAccountRole.
-			.Where(x => x.UserId == userId && x.TenantId == tenantId && x.Scope == AccountScope.Tenant)
+			.Where(x => x.UserId == userId && x.TenantId == tenantId)
 			.Select(x => x.PermissionKey)
 			.Distinct()
 			.ToHashSetAsync();

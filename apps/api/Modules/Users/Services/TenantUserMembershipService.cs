@@ -137,12 +137,10 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	) {
 		// Find the user and their account for this tenant
 		var userAccount = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);

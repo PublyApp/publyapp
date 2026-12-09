@@ -172,10 +172,8 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		}
 
 		var baseQuery =
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 
@@ -277,11 +275,9 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		return await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select new TenantUserData {
 				User = ua.User,
@@ -345,10 +341,8 @@ public class TenantUserQueryService : ITenantUserQueryService {
 
 	private IQueryable<UserAccount> _BuildExportBaseQuery(Guid tenantId) {
 		return
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 	}

@@ -481,12 +481,10 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 		//   confusing "disappearing" behavior right after a status mutation.
 		var query =
 			from uap in this._DbContext.UserAccountRole
-			join ua in this._DbContext.UserAccount on uap.UserAccountId equals ua.Id
+			join ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership) on uap.UserAccountId equals ua.Id
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where uap.RoleId == args.RoleId
-				&& ua.Scope == AccountScope.Tenant
 				&& ua.TenantId == args.TenantId
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new {
 				UserAccountId = ua.Id,
@@ -678,13 +676,11 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 		//   status as a separate field rather than overloading IsAssigned with it.
 		// - Junction links are hard-deleted when members are unassigned.
 		var assignedUserAccountIds = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where userAccountIdsNullable.Contains(ua.Id)
-				&& ua.Scope == AccountScope.Tenant
 				&& ua.TenantId == args.TenantId
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 				&& uap.RoleId == args.RoleId
 			select ua.Id
