@@ -175,14 +175,16 @@ public static class TypedProblems {
 	/// <param name="translationKey">Translation key for frontend i18n</param>
 	/// <param name="errors">Dictionary of field names to error messages</param>
 	/// <param name="extensions">Optional extra top-level problem members</param>
+	/// <param name="errorCodes">Dictionary of field names to machine-readable error codes (optional)</param>
 	public static AppValidationProblemHttpResult ValidationProblem(
 		string detail,
 		TranslationKey translationKey,
 		IDictionary<string, string[]> errors,
-		IReadOnlyDictionary<string, object?>? extensions = null
+		IReadOnlyDictionary<string, object?>? extensions = null,
+		IDictionary<string, ValidationErrorCode[]>? errorCodes = null
 	) {
 		return new(AppProblemDetails.WithExtensions(
-			ValidationProblemDetails.Create(detail, translationKey, errors),
+			ValidationProblemDetails.Create(detail, translationKey, errors, errorCodes),
 			extensions
 		));
 	}

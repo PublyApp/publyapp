@@ -3146,6 +3146,15 @@ export function createUpdateTenantUserIdentityForStaffBodyFromDiscriminatorValue
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ValidationProblemDetails_errorCodes}
+ */
+// @ts-ignore
+export function createValidationProblemDetails_errorCodesFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoValidationProblemDetails_errorCodes;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {ValidationProblemDetails_errors}
  */
 // @ts-ignore
@@ -7043,12 +7052,23 @@ export function deserializeIntoUpdateTenantUserIdentityForStaffBody(updateTenant
 export function deserializeIntoValidationProblemDetails(validationProblemDetails: Partial<ValidationProblemDetails> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "detail": n => { validationProblemDetails.detail = n.getStringValue(); },
+        "errorCodes": n => { validationProblemDetails.errorCodes = n.getObjectValue<ValidationProblemDetails_errorCodes>(createValidationProblemDetails_errorCodesFromDiscriminatorValue); },
         "errors": n => { validationProblemDetails.errors = n.getObjectValue<ValidationProblemDetails_errors>(createValidationProblemDetails_errorsFromDiscriminatorValue); },
         "instance": n => { validationProblemDetails.instance = n.getStringValue(); },
         "status": n => { validationProblemDetails.status = n.getNumberValue(); },
         "title": n => { validationProblemDetails.title = n.getStringValue(); },
         "translationKey": n => { validationProblemDetails.translationKey = n.getStringValue(); },
         "type": n => { validationProblemDetails.type = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param ValidationProblemDetails_errorCodes The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoValidationProblemDetails_errorCodes(validationProblemDetails_errorCodes: Partial<ValidationProblemDetails_errorCodes> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
     }
 }
 /**
@@ -12854,6 +12874,7 @@ export function serializeUpdateTenantUserIdentityForStaffBody(writer: Serializat
 export function serializeValidationProblemDetails(writer: SerializationWriter, validationProblemDetails: Partial<ValidationProblemDetails> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!validationProblemDetails || isSerializingDerivedType) { return; }
     writer.writeStringValue("detail", validationProblemDetails.detail);
+    writer.writeObjectValue<ValidationProblemDetails_errorCodes>("errorCodes", validationProblemDetails.errorCodes, serializeValidationProblemDetails_errorCodes);
     writer.writeObjectValue<ValidationProblemDetails_errors>("errors", validationProblemDetails.errors, serializeValidationProblemDetails_errors);
     writer.writeStringValue("instance", validationProblemDetails.instance);
     writer.writeNumberValue("status", validationProblemDetails.status);
@@ -12861,6 +12882,17 @@ export function serializeValidationProblemDetails(writer: SerializationWriter, v
     writer.writeStringValue("translationKey", validationProblemDetails.translationKey);
     writer.writeStringValue("type", validationProblemDetails.type);
     writer.writeAdditionalData(validationProblemDetails.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param ValidationProblemDetails_errorCodes The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeValidationProblemDetails_errorCodes(writer: SerializationWriter, validationProblemDetails_errorCodes: Partial<ValidationProblemDetails_errorCodes> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!validationProblemDetails_errorCodes || isSerializingDerivedType) { return; }
+    writer.writeAdditionalData(validationProblemDetails_errorCodes.additionalData);
 }
 /**
  * Serializes information the current object
@@ -14632,6 +14664,10 @@ export interface ValidationProblemDetails extends AdditionalDataHolder, ApiError
      */
     detail?: string | null;
     /**
+     * The same fields as the errors member, one entry per message in the same order:a stable code and its parameters for the client to translate.Serialized as "errorCodes"; empty when the failure carries no codes.
+     */
+    errorCodes?: ValidationProblemDetails_errorCodes | null;
+    /**
      * Dictionary of field names to error messages.Serialized as "errors" in the JSON response.
      */
     errors?: ValidationProblemDetails_errors | null;
@@ -14655,6 +14691,11 @@ export interface ValidationProblemDetails extends AdditionalDataHolder, ApiError
      * The type property
      */
     type?: string | null;
+}
+/**
+ * The same fields as the errors member, one entry per message in the same order:a stable code and its parameters for the client to translate.Serialized as "errorCodes"; empty when the failure carries no codes.
+ */
+export interface ValidationProblemDetails_errorCodes extends AdditionalDataHolder, Parsable {
 }
 /**
  * Dictionary of field names to error messages.Serialized as "errors" in the JSON response.

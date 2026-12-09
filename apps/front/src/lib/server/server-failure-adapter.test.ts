@@ -57,12 +57,16 @@ const overTheWire = async (error: unknown, adapters: boolean) => {
 
 // A 422 body parsed by the generated Kiota deserializer, as the client throws it
 // (the field names end up under `errors.additionalData`).
-const kiota422 = (errors: Record<string, string[]>) => {
+const kiota422 = (
+	errors: Record<string, string[]>,
+	errorCodes?: Record<string, unknown[]>,
+) => {
 	const problem = new JsonParseNode({
 		title: 'Validation',
 		status: 422,
 		detail: 'Request body validation failed',
 		errors,
+		errorCodes,
 	}).getObjectValue(createValidationProblemDetailsFromDiscriminatorValue);
 	return Object.assign(new Error('Request body validation failed'), problem, {
 		responseStatusCode: 422,
@@ -70,9 +74,12 @@ const kiota422 = (errors: Record<string, string[]>) => {
 };
 
 // What a server function does with it.
-const thrown422 = (errors: Record<string, string[]>) => {
+const thrown422 = (
+	errors: Record<string, string[]>,
+	errorCodes?: Record<string, unknown[]>,
+) => {
 	try {
-		throwServerFailure(kiota422(errors), 'fallback');
+		throwServerFailure(kiota422(errors, errorCodes), 'fallback');
 	} catch (error) {
 		return error;
 	}
@@ -80,9 +87,14 @@ const thrown422 = (errors: Record<string, string[]>) => {
 
 const fieldMessages = (error: unknown, fields: readonly string[]) => {
 	const messages = new Map<string, string>();
-	const mapped = applyValidationFailure(toApiFailure(error), fields, (f, e) => {
-		messages.set(f, e.message);
-	});
+	const mapped = applyValidationFailure(
+		toApiFailure(error),
+		fields,
+		(f, e) => {
+			messages.set(f, e.message);
+		},
+		({ code, params }) => `${code} ${JSON.stringify(params)}`,
+	);
 	expect(mapped).toBe(true);
 	return Object.fromEntries(messages);
 };
@@ -129,6 +141,20 @@ describe('ServerFailure over the server-function transport', () => {
 		});
 	});
 
+	test('login: the field error code survives the server function and is translated', async () => {
+		const received = await overTheWire(
+			thrown422(
+				{ Password: ['Password must be at least 12 characters long'] },
+				{ Password: [{ code: 'min_length', params: { min: '12' } }] },
+			),
+			true,
+		);
+
+		expect(fieldMessages(received, ['email', 'password'])).toEqual({
+			password: 'min_length {"min":"12"}',
+		});
+	});
+
 	test('staff identity (browser calls the API directly): the Kiota error maps under the first name field', () => {
 		const received = kiota422({ FirstName: ['required'] });
 
@@ -166,6 +192,24 @@ describe('any other Error leaving the server', () => {
 		expect(received).toBeInstanceOf(ServerFailure);
 		expect(received).toMatchObject({ status: 500 });
 		expect((received as ServerFailure).traceId).toMatch(/^front-/);
+	});
+
+	test('a validation Error keeps its field errors and codes through the sanitizing net', async () => {
+		const received = await overTheWire(
+			kiota422(
+				{ Password: ['too short'] },
+				{ Password: [{ code: 'min_length', params: { min: '12' } }] },
+			),
+			true,
+		);
+
+		expect(toApiFailure(received)).toMatchObject({
+			kind: 'validation',
+			fieldErrors: { password: ['too short'] },
+			fieldErrorCodes: {
+				password: [{ code: 'min_length', params: { min: '12' } }],
+			},
+		});
 	});
 
 	test('an errored query dehydrated for SSR reaches the wire without its message', async () => {

@@ -24,6 +24,7 @@ export const serverFailureAdapter = createSerializationAdapter<
 		title: failure.title,
 		detail: failure.detail,
 		errors: failure.errors,
+		errorCodes: failure.errorCodes,
 		translationKey: failure.translationKey,
 		traceId: failure.traceId,
 	}),

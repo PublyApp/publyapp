@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 
 namespace PublyApp.Api.Lib.Filters;
@@ -40,11 +41,7 @@ public class ReqQueryValidationFilter<TRequest> : IEndpointFilter where TRequest
 			);
 
 			if (!resultDefault.IsValid) {
-				return TypedProblems.ValidationProblem(
-					"Query parameters validation failed",
-					ResponseKeys.QueryParametersValidationFailed,
-					ReqQueryValidationFilter<TRequest>._ToQueryErrorDictionary(resultDefault)
-				);
+				return ReqQueryValidationFilter<TRequest>._QueryProblem(resultDefault);
 			}
 
 			return await next(context);
@@ -55,37 +52,25 @@ public class ReqQueryValidationFilter<TRequest> : IEndpointFilter where TRequest
 		var result = await this._Validator.ValidateAsync(request, context.HttpContext.RequestAborted);
 
 		if (!result.IsValid) {
-			return TypedProblems.ValidationProblem(
-				"Query parameters validation failed",
-				ResponseKeys.QueryParametersValidationFailed,
-				ReqQueryValidationFilter<TRequest>._ToQueryErrorDictionary(result)
-			);
+			return ReqQueryValidationFilter<TRequest>._QueryProblem(result);
 		}
 
 		return await next(context);
 	}
 
-	private static Dictionary<string, string[]> _ToQueryErrorDictionary(
-		ValidationResult result
-	) {
-		var grouped = new Dictionary<string, List<string>>();
-
-		foreach (var error in result.Errors) {
-			// FluentValidation reports RuleFor property names,
-			// while Custom failures may already use wire keys.
-			// Map known FromQuery names to RFC 7807 error keys
-			// and leave explicit keys unchanged.
-			var key = ReqQueryValidationFilter<TRequest>._MapPropertyName(error.PropertyName);
-			if (!grouped.TryGetValue(key, out var messages)) {
-				messages = [];
-				grouped[key] = messages;
-			}
-			messages.Add(error.ErrorMessage);
-		}
-
-		return grouped.ToDictionary(
-			item => item.Key,
-			item => item.Value.ToArray()
+	// FluentValidation reports RuleFor property names, while Custom failures may
+	// already use wire keys. Known FromQuery names map to their RFC 7807 error key
+	// and explicit keys stay unchanged.
+	private static AppValidationProblemHttpResult _QueryProblem(ValidationResult result) {
+		var report = ValidationFailureReport.From(
+			result.Errors,
+			ReqQueryValidationFilter<TRequest>._MapPropertyName
+		);
+		return TypedProblems.ValidationProblem(
+			"Query parameters validation failed",
+			ResponseKeys.QueryParametersValidationFailed,
+			report.Errors,
+			errorCodes: report.Codes
 		);
 	}
 

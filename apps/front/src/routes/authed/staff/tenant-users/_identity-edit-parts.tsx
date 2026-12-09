@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Field, Form, FormActionBar } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -56,6 +57,7 @@ export const useHydrateIdentity = ({
 
 export const useIdentitySubmit = (methods: Methods, userId: string) => {
 	const { t } = useTranslation('common');
+	const translateFieldError = useFieldErrorTranslator();
 	const queryClient = useQueryClient();
 	const updateIdentity = useUpdateGlobalTenantUserIdentityMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
@@ -77,6 +79,7 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 				failure,
 				IDENTITY_FIELDS,
 				methods.setError,
+				translateFieldError,
 			);
 			if (!mapped) {
 				methods.setError('root', {
