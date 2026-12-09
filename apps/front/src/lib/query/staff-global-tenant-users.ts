@@ -72,6 +72,8 @@ export type GlobalTenantUserCompaniesBulkUnlinkInput = {
 export type GlobalTenantUsersPickerQueryVariables = {
 	q?: string;
 	size?: number;
+	/** Makes each option report whether this user is already a member. */
+	linkedUserId?: string;
 };
 
 export type GlobalTenantUserDetails = {
@@ -112,6 +114,8 @@ export type TenantPickerOption = {
 	name: string;
 	logoUrl: string | null;
 	status: string | null;
+	/** True when the picker's `linkedUserId` already has a membership. */
+	isLinked: boolean;
 };
 
 const normalizeString = (
@@ -353,11 +357,14 @@ const globalTenantUsersPickerQueryOptions = buildScopedQueryOptions<
 		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'tenant-picker'],
 		fetcher: async (client, variables) => {
 			const result = await client.staff.tenants.get({
-				queryParameters: toListQueryParameters({
-					q: variables.q,
-					pagination: { kind: 'cursor' },
-					size: variables.size,
-				}),
+				queryParameters: {
+					...toListQueryParameters({
+						q: variables.q,
+						pagination: { kind: 'cursor' },
+						size: variables.size,
+					}),
+					linkedUserId: variables.linkedUserId,
+				},
 			});
 
 			if (!result) {
@@ -458,6 +465,7 @@ export const toTenantPickerOptions = (
 			name,
 			logoUrl: normalizeNullableFileUrl(item.logoUrl),
 			status: normalizeNullableString(item.status),
+			isLinked: item.isLinkedToUser === true,
 		});
 	}
 

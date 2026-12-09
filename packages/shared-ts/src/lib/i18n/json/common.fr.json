@@ -1420,6 +1420,8 @@
 	"organizations-empty-description": "Cet utilisateur n'est lié à aucune organisation pour le moment.",
 	"organizations-no-match-title": "Aucune organisation correspondante",
 	"link-companies": "Lier des organisations",
+	"link-companies-confirm": "Lier",
+	"already-linked": "Déjà liée",
 	"unlink-selected": "Délier la sélection",
 	"account-status": "Statut du compte",
 	"nav-staff-audit-logs": "Journaux d'audit",

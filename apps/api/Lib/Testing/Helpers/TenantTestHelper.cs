@@ -32,7 +32,8 @@ internal static class TenantTestHelper {
 		string? sortId = null,
 		string? sortOrder = null,
 		string? q = null,
-		string? status = null
+		string? status = null,
+		Guid? linkedUserId = null
 	) {
 		var queryParams = new List<string>();
 
@@ -50,6 +51,9 @@ internal static class TenantTestHelper {
 		}
 		if (status is not null) {
 			queryParams.Add($"status={status}");
+		}
+		if (linkedUserId.HasValue) {
+			queryParams.Add($"linked_user_id={linkedUserId.Value}");
 		}
 
 		var url = queryParams.Count == 0

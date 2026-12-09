@@ -6452,6 +6452,7 @@ export function deserializeIntoTenantAsStaffListItem(tenantAsStaffListItem: Part
         "createdAt": n => { tenantAsStaffListItem.createdAt = n.getDateValue(); },
         "defaultLocale": n => { tenantAsStaffListItem.defaultLocale = n.getStringValue(); },
         "id": n => { tenantAsStaffListItem.id = n.getGuidValue(); },
+        "isLinkedToUser": n => { tenantAsStaffListItem.isLinkedToUser = n.getBooleanValue(); },
         "lastActivityAt": n => { tenantAsStaffListItem.lastActivityAt = n.getDateValue(); },
         "logoUrl": n => { tenantAsStaffListItem.logoUrl = n.getStringValue(); },
         "maxUsers": n => { tenantAsStaffListItem.maxUsers = n.getNumberValue(); },
@@ -12222,6 +12223,7 @@ export function serializeTenantAsStaffListItem(writer: SerializationWriter, tena
     writer.writeDateValue("createdAt", tenantAsStaffListItem.createdAt);
     writer.writeStringValue("defaultLocale", tenantAsStaffListItem.defaultLocale);
     writer.writeGuidValue("id", tenantAsStaffListItem.id);
+    writer.writeBooleanValue("isLinkedToUser", tenantAsStaffListItem.isLinkedToUser);
     writer.writeDateValue("lastActivityAt", tenantAsStaffListItem.lastActivityAt);
     writer.writeStringValue("logoUrl", tenantAsStaffListItem.logoUrl);
     writer.writeNumberValue("maxUsers", tenantAsStaffListItem.maxUsers);
@@ -13767,6 +13769,10 @@ export interface TenantAsStaffListItem extends AdditionalDataHolder, Parsable {
      * The id property
      */
     id?: Guid | null;
+    /**
+     * The isLinkedToUser property
+     */
+    isLinkedToUser?: boolean | null;
     /**
      * The lastActivityAt property
      */

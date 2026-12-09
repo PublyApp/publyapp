@@ -8752,6 +8752,15 @@
             }
           },
           {
+            "name": "linked_user_id",
+            "in": "query",
+            "description": "When set, each row reports whether this user already has a live tenant\nmembership in it (`isLinkedToUser`); rows are not filtered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {
@@ -23315,6 +23324,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "isLinkedToUser": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

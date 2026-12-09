@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -818,6 +819,140 @@ public sealed class FindTenantsAsStaffSpec
 		result.Counts.ExpiringInvitations.Should().Be(1);
 	}
 
+	[Fact]
+	public async Task
+	ItShouldFlagTenantsAlreadyLinkedToTheNamedUser() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			staffToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId);
+
+		var linkedUrl = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var linked = await this._Http.GetOkAsync<FindResponse>(linkedUrl, staffToken);
+		linked.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeTrue();
+		linked.Data.Where(t => t.Id != acmeTenantId)
+			.Should().OnlyContain(t => t.IsLinkedToUser == false);
+
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(limit: 50),
+			staffToken
+		);
+		plain.Data.Should().OnlyContain(t => t.IsLinkedToUser == null);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldNotFlagASoftDeletedMembership() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			staffToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId, isDeleted: true);
+
+		var url = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
+		result.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldRefuseLinkedUserIdWithoutTheUsersPermission() {
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"tenants-list-only"
+		);
+		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var roleId = await this._CreateStaffRoleAsync(
+			adminToken,
+			permissions: [AppPermissions.Staff.Tenants.LIST.Key]
+		);
+		await this._UpdateStaffUserRolesAsync(adminToken, staffUserId.ToString(), roleIds: [roleId]);
+
+		var url = TenantTestHelper.GetFindUrl(linkedUserId: Guid.NewGuid());
+		using var request = new HttpRequestMessage(HttpMethod.Get, url).WithSessionToken(staffToken);
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+		// The plain list stays allowed for the same role.
+		using var plainRequest = new HttpRequestMessage(HttpMethod.Get, TenantTestHelper.GetFindUrl())
+			.WithSessionToken(staffToken);
+		using var plainResponse = await this._Http.SendAsync(plainRequest);
+		plainResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldFlagMembershipsWhenTheStaffRoleHoldsTheUsersPermission() {
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"tenants-list-and-users"
+		);
+		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var roleId = await this._CreateStaffRoleAsync(
+			adminToken,
+			permissions: [
+				AppPermissions.Staff.Tenants.LIST.Key,
+				AppPermissions.Staff.Users.GET_FOR_TENANT.Key,
+			]
+		);
+		await this._UpdateStaffUserRolesAsync(adminToken, staffUserId.ToString(), roleIds: [roleId]);
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			adminToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId);
+
+		var url = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
+		result.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeTrue();
+	}
+
+	private async Task<Guid> _SeedUserLinkedToTenantAsync(Guid tenantId, bool isDeleted = false) {
+		await using var db = this._Fixture.OpenDb();
+		var user = new User {
+			Email = $"linked-flag-{Guid.NewGuid():N}@example.com",
+			Password = "unused",
+			FirstName = "Linked",
+			LastName = "Flag",
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+		await db.Context.User.AddAsync(user);
+		await db.Context.SaveChangesAsync();
+		var userId = user.GetRequiredId();
+		var account = UserAccount.CreateTenantAccount(userId, tenantId);
+		account.IsDeleted = isDeleted;
+		await db.Context.UserAccount.AddAsync(account);
+		await db.Context.SaveChangesAsync();
+		return userId;
+	}
+
 	private record StaffRoleCreatedResponse {
 		public Guid RoleId { get; init; }
 	}
@@ -857,6 +992,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string Code { get; init; } = string.Empty;
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
+		public bool? IsLinkedToUser { get; init; }
 		public string Status { get; init; } = string.Empty;
 	}
 }

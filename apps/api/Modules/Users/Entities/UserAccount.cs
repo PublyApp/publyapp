@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,19 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 		}
 	}
 
+	/// <summary>
+	/// Specification of a live tenant membership, translatable by EF: the
+	/// query form of <see cref="IsTenantAccount"/> plus "not soft-deleted".
+	/// Keep both in step; the CK_UserAccount_Tenant_Constraints check makes
+	/// every Scope == Tenant row satisfy the tenant/project terms.
+	/// </summary>
+	public static Expression<Func<UserAccount, bool>> IsLiveTenantMembership { get; } =
+		ua => ua.Scope == AccountScope.Tenant
+			&& ua.TenantId != null
+			&& ua.ProjectId == null
+			&& !ua.IsDeleted;
+
+	// Query form: UserAccount.IsLiveTenantMembership.
 	public bool IsTenantAccount {
 		get {
 			return this.Scope == AccountScope.Tenant && this.TenantId is not null && this.ProjectId is null;

@@ -41,6 +41,9 @@ public class TenantAsStaffListItem {
 	public required int PostsThisMonthCount { get; init; }
 	// Pending, unexpired organisation invitations.
 	public required int PendingInvitationsCount { get; init; }
+	// Set only when the request names a user: whether that user already has a
+	// live membership in this tenant. Null when no user was named.
+	public bool? IsLinkedToUser { get; init; }
 }
 
 public record CreateTenantWithInitialUsersResult {
@@ -116,7 +119,8 @@ public record UpdateTenantAsStaffArgs(
 
 public record FindTenantsAsStaffFilters(
 	string? Search,
-	IReadOnlySet<TenantStatus>? Status
+	IReadOnlySet<TenantStatus>? Status,
+	Guid? LinkedUserId = null
 );
 
 public record FindTenantsAsStaffArgs(
@@ -311,6 +315,28 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return await query.CountAsync(cancellationToken);
 	}
 
+	// Tenants among `tenantIds` where the named user has a live membership
+	// (one query over the page's ids); null when no user was named.
+	private async Task<HashSet<Guid>?> _FindLinkedTenantIdsAsync(
+		Guid? linkedUserId,
+		IReadOnlyCollection<Guid> tenantIds,
+		CancellationToken cancellationToken
+	) {
+		if (linkedUserId is not { } userId) {
+			return null;
+		}
+
+		var linked = await (
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where ua.UserId == userId
+				&& ua.TenantId != null
+				&& tenantIds.Contains(ua.TenantId.Value)
+			select ua.TenantId ?? Guid.Empty
+		).ToListAsync(cancellationToken);
+
+		return linked.ToHashSet();
+	}
+
 	// JUSTIFIED cross-tenant: the staff tenant list counts projects across all tenants.
 	public async Task<FindTenantsAsStaffServiceResult> FindTenantsAsStaffAsync(
 		FindTenantsAsStaffArgs args,
@@ -457,17 +483,13 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			}
 		).ToListAsync(cancellationToken);
 
-		var pendingInvitationTenantIds = new HashSet<Guid>();
-		var expiringInvitations = 0;
-		foreach (var row in pendingInvitationRows) {
-			if (row.TenantId is { } invitationTenantId) {
-				pendingInvitationTenantIds.Add(invitationTenantId);
-			}
-			// Every row is already unexpired (the query tests ExpiresAt > now).
-			if (row.ExpiresAt <= expiringBoundary) {
-				expiringInvitations += 1;
-			}
-		}
+		// Every row is already unexpired (the query tests ExpiresAt > now).
+		var pendingInvitationTenantIds = pendingInvitationRows
+			.Select(row => row.TenantId)
+			.OfType<Guid>()
+			.ToHashSet();
+		var expiringInvitations = pendingInvitationRows
+			.Count(row => row.ExpiresAt <= expiringBoundary);
 
 		var counts = new TenantListCounts(
 			Total: total,
@@ -514,10 +536,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		// Fetch users count for all tenant IDs
 		var usersCounts = await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 			group ua by ua.TenantId into g
@@ -551,10 +571,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
 		var ownersCountDict = (await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 				&& ua.UserAccountRoles.Any(uar => uar.Role.IsFullAccess && !uar.Role.IsDeleted)
@@ -603,6 +621,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			select new { TenantId = g.Key ?? Guid.Empty, Count = g.Count() }
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken));
 
+		var linkedTenantIds = await this._FindLinkedTenantIdsAsync(
+			args.Filters?.LinkedUserId,
+			tenantIds,
+			cancellationToken
+		);
+
 		// Map to flattened API DTO
 		var items = tenants.Select(t => {
 			var tenantId = t.GetRequiredId();
@@ -626,6 +650,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				ConnectedAccountsCount = connectedCounts.GetValueOrDefault(tenantId, 0),
 				PostsThisMonthCount = postsCounts.GetValueOrDefault(tenantId, 0),
 				PendingInvitationsCount = invitationCounts.GetValueOrDefault(tenantId, 0),
+				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
 			};
 		}).ToList();
 
@@ -674,12 +699,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		).ToListAsync(cancellationToken);
 		var bandFacets = await (
 			from tenant in query
-			let tenantMembers = this._DbContext.UserAccount.AsNoTracking().Count(ua =>
-				ua.TenantId == tenant.Id
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			)
+			let tenantMembers = this._DbContext.UserAccount.AsNoTracking()
+				.Where(UserAccount.IsLiveTenantMembership)
+				.Count(ua => ua.TenantId == tenant.Id && !ua.User.IsDeleted)
 			let band = tenant.MaxUsers <= 0
 				? 0
 				: (long)tenantMembers * 200 >= 199L * tenant.MaxUsers
@@ -691,10 +713,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			select new { Band = g.Key, Count = g.Count() }
 		).ToListAsync(cancellationToken);
 		var members = await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& query.Any(tenant => tenant.Id == ua.TenantId)
 			select ua
 		).CountAsync(cancellationToken);
@@ -1030,10 +1050,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// otherwise a staff-deleted user's still-present account row inflates this count
 		// past what the tenant users list actually shows.
 		var count =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 
@@ -1049,14 +1067,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// holders, not the *active* owners tracked by the last-admin invariant in
 		// TenantUserMembershipOperations.
 		var count =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join p in this._DbContext.Role on uap.RoleId equals p.Id
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
 				&& p.IsFullAccess
 				&& !p.IsDeleted
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 
