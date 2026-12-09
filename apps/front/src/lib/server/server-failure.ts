@@ -1,4 +1,5 @@
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import type { JsonObject } from '@org/shared-ts/types/json.types';
 
 export type ServerFailurePayload = {
@@ -8,7 +9,9 @@ export type ServerFailurePayload = {
 	detail: string;
 	errors?: Record<string, string[]>;
 	translationKey?: string;
-	/** The API problem's `traceId` extension, when the response carried one. */
+	/** The API problem's `traceId` extension (look in the API log), or, for an
+	 * unknown failure, an id minted by the front and prefixed `front-` (look in
+	 * the front's log, which holds the raw error under the same id). */
 	traceId?: string;
 };
 
@@ -22,7 +25,34 @@ const readTraceId = (
 	return traceId.trim();
 };
 
-const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
+/**
+ * The text the browser gets for a failure nobody classified. The raw message
+ * (it can name an internal host or carry a stack) stays in the server log,
+ * next to the correlation id the browser receives as `traceId`.
+ */
+/** Marks an id minted by the front (it is in the front's log, not the API's). */
+const FRONT_TRACE_ID_PREFIX = 'front-';
+const UNKNOWN_FAILURE_DETAIL = 'An unexpected error occurred';
+
+const toUnknownFailurePayload = (error: unknown) => {
+	const traceId = `${FRONT_TRACE_ID_PREFIX}${crypto.randomUUID()}`;
+	logger.error('server failure of unknown kind', {
+		traceId,
+		error: toLogError(error),
+	});
+	return {
+		responseStatusCode: 500,
+		status: 500,
+		title: 'Request failed',
+		detail: UNKNOWN_FAILURE_DETAIL,
+		traceId,
+	} satisfies ServerFailurePayload;
+};
+
+export const toServerFailurePayload = (
+	error: unknown,
+	fallbackMessage: string,
+) => {
 	const failure = toApiFailure(error);
 
 	if (failure.kind === 'validation') {
@@ -54,13 +84,8 @@ const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
 		};
 	}
 
-	if (failure.kind === 'unknown' && failure.message) {
-		return {
-			responseStatusCode: 500,
-			status: 500,
-			title: 'Request failed',
-			detail: failure.message,
-		};
+	if (failure.kind === 'unknown') {
+		return toUnknownFailurePayload(error);
 	}
 
 	return {
