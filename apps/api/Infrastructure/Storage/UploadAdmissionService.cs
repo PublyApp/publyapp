@@ -282,16 +282,13 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	// endpoint; snake_case wire value per the API contract naming split.
 	public const string StaffUploadPurpose = "staff_upload";
 
-	// Serializable-retry tuning. Attempts are generous because bursts of
-	// concurrent admissions serialise on the same budget tuple; the randomised
-	// exponential backoff stops the losers from retrying in lockstep.
-	// _RetryMaxAttempts must cover the burst size of the widest in-suite race
-	// spec (16 concurrent admissions, UploadAdmissionServiceSpec): a slower
-	// runner stretches each attempt's commit window, so 8 attempts exhausted
-	// there (#1467 run 32936347299). 12 attempts with an ~800 ms backoff
-	// ceiling keep every loser alive until a winner finishes committing.
-	// Justification: CI run 32936347299 failed with 8 attempts on the
-	// 2-core GitHub runner; 12 is the minimum that passes everywhere.
+	// Safety-net retry tuning (40001/40P01). Admissions normally queue on row
+	// locks under READ COMMITTED and never abort; this retry only absorbs a
+	// serialization failure or a deadlock victim (for example against the orphan
+	// reclaimer, which does not follow the admission lock order). Attempts stay
+	// generous and the randomised exponential backoff stops losers retrying in
+	// lockstep. History: with the former SERIALIZABLE isolation, CI run
+	// 32936347299 exhausted 8 attempts on the 2-core runner (#1467), hence 12.
 	private const int _RetryMaxAttempts = 12;
 	private const int _RetryBackoffBaseMs = 10;
 	private const int _RetryBackoffMaxShift = 6;
@@ -305,8 +302,11 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	// re-checks the WHERE on the updated version). Under SERIALIZABLE the snapshot
 	// is fixed at the first statement, so every waiter that outlived a winner
 	// aborted with 40001 and burned a retry; a burst wider than the retry budget
-	// then failed spuriously. Lock order is always global row, then creator row,
-	// on admission and on commit, so queued waiters cannot deadlock each other.
+	// then failed spuriously. Admissions (and their commit/fail paths) always lock
+	// the global row, then the creator row, so queued admissions cannot deadlock
+	// each other. The orphan reclaimer does NOT follow this order yet (it updates
+	// both in one multi-row statement); a 40P01 against it is absorbed by the
+	// safety-net retry below. Tracked in a separate issue.
 	private const System.Data.IsolationLevel _AdmissionIsolation =
 		System.Data.IsolationLevel.ReadCommitted;
 
@@ -329,7 +329,8 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 		}
 
 		// Safety net: the READ COMMITTED admission queues on row locks, so 40001
-		// should no longer occur and 40P01 only on an unforeseen lock cycle. Should
+		// should no longer occur and 40P01 only on a cycle with a writer that does
+		// not follow the admission lock order (the orphan reclaimer). Should
 		// either abort an attempt anyway, the loser must RETRY with fresh state,
 		// never surface the failure to the caller
 		// (a serialization failure is a scheduling event, not an admission
