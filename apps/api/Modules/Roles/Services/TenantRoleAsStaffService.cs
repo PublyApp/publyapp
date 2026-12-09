@@ -20,7 +20,37 @@ public sealed record TenantRoleAuditData(
 	bool IsDefault,
 	string? Icon = null,
 	string? Tone = null
-);
+) {
+	/// <summary>
+	/// The submitted fields whose value really differs between this previous state
+	/// and <paramref name="updated"/>, as old/new pairs keyed by the audit field name.
+	/// </summary>
+	public Dictionary<string, object?> ChangedFields(
+		TenantRoleItem updated,
+		UpdateTenantRoleArgs requested
+	) {
+		var changed = new Dictionary<string, object?>();
+		TenantRoleAuditData._AddIfChanged(changed, "name", requested.Name, this.RoleName, updated.Name);
+		TenantRoleAuditData._AddIfChanged(
+			changed, "description", requested.Description, this.Description, updated.Description
+		);
+		TenantRoleAuditData._AddIfChanged(changed, "icon", requested.Icon, this.Icon, updated.Icon);
+		TenantRoleAuditData._AddIfChanged(changed, "tone", requested.Tone, this.Tone, updated.Tone);
+		return changed;
+	}
+
+	private static void _AddIfChanged(
+		Dictionary<string, object?> changed,
+		string key,
+		PatchField<string?> submitted,
+		string? oldValue,
+		string? newValue
+	) {
+		if (submitted.IsPresent && !string.Equals(oldValue, newValue, StringComparison.Ordinal)) {
+			changed[key] = new { Old = oldValue, New = newValue };
+		}
+	}
+}
 
 public sealed record CreateTenantRoleArgs(
 	Guid TenantId,

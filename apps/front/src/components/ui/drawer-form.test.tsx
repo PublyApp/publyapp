@@ -270,12 +270,10 @@ vi.mock('~/lib/query/tenant-posts', () => ({
 
 // The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
 // renders the drawer's flex chain only, so every query hook the block pulls in
-// is mocked to its pending/no-permission shape: hasPermission -> false keeps
+// is mocked to its pending/no-permission shape: can -> false keeps
 // PublishOnBlock at `return null` and leaves the asserted DOM untouched.
-vi.mock('~/lib/query/tenant-permissions', () => ({
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({ hasPermission: () => false }),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'ready', can: () => false }),
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({

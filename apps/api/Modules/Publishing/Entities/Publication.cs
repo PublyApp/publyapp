@@ -61,6 +61,14 @@ public class Publication : BaseAttributes, ITenantEntity {
 	[Column("failure_reason")]
 	public PublicationFailureReason? FailureReason { get; set; }
 
+	// Numbers the failure sentence needs (#2653): failing thread segment and thread length
+	// (1-based), and the missing image (1-based). Null when the sentence has none.
+	public int? FailureSegment { get; set; }
+
+	public int? FailureSegmentTotal { get; set; }
+
+	public int? FailureImage { get; set; }
+
 	[Column("attempts")]
 	public int Attempts { get; set; }
 
@@ -102,6 +110,21 @@ public class Publication : BaseAttributes, ITenantEntity {
 		set { this._SocialAccount = value; }
 	}
 	private Modules.SocialAccounts.Entities.SocialAccount? _SocialAccount;
+
+	/// <summary>Forgets everything a failure stored: cause, category, reason and its numbers.</summary>
+	public void ClearFailure() {
+		this.LastError = null;
+		this.FailureCategory = null;
+		this.FailureReason = null;
+		this.FailureSegment = null;
+		this.FailureSegmentTotal = null;
+		this.FailureImage = null;
+	}
+
+	/// <summary>The stored failure numbers as one value.</summary>
+	public PublicationFailureDetail FailureDetail() {
+		return new PublicationFailureDetail(this.FailureSegment, this.FailureSegmentTotal, this.FailureImage);
+	}
 }
 
 /// <summary>

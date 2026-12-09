@@ -318,6 +318,133 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		(await this._EndAsync(oldId, staffUserId)).Should().Be(ImpersonationEndResult.NotFound);
 	}
 
+	// Red on develop: the oldest account was picked even when its membership was soft-deleted.
+	[Fact]
+	public async Task ItShouldPickTheLiveMembershipOverAnOlderDeletedOne() {
+		var tenantId = await this._SeedTenantAsync();
+		var oldDay = DateTime.UtcNow.AddDays(-30);
+		var deletedUserId = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture, tenantId, fullAccess: true, createdAt: oldDay
+		);
+		await this._SoftDeleteMembershipsAsync(deletedUserId);
+		var liveUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId);
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
+		(await verify.Session.SingleAsync(s => s.Id == sessionId)).UserId.Should().Be(liveUserId);
+	}
+
+	[Fact]
+	public async Task ItShouldPickAnActiveMemberOverAnOlderSuspendedFullAccessUser() {
+		var tenantId = await this._SeedTenantAsync();
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture, tenantId, fullAccess: true, status: UserStatus.Suspended,
+			createdAt: DateTime.UtcNow.AddDays(-30)
+		);
+		var activeUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId);
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
+		(await verify.Session.SingleAsync(s => s.Id == sessionId)).UserId.Should().Be(activeUserId);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseASessionWhenOnlyASuspendedMembershipExists() {
+		var tenantId = await this._SeedTenantAsync();
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, fullAccess: true);
+		await using (var db = SpecDbHelper.CreateDbContext(this._Fixture)) {
+			_ = await db.UserAccount
+				.Where(ua => ua.UserId == userId)
+				.ExecuteUpdateAsync(set => set.SetProperty(ua => ua.Status, AccountStatus.Suspended));
+		}
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var act = async () => await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await act.Should().ThrowAsync<InvalidOperationException>();
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseASessionWhenOnlyDeletedMembershipsExist() {
+		var tenantId = await this._SeedTenantAsync();
+		var deletedUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, fullAccess: true);
+		await this._SoftDeleteMembershipsAsync(deletedUserId);
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var act = async () => await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await act.Should().ThrowAsync<InvalidOperationException>();
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseASessionWhenOnlyADeletedUserHasAMembership() {
+		var (tenantId, userId) = await this._SeedTenantUserAsync();
+		await this._SoftDeleteUserAsync(userId);
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var act = async () => await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await act.Should().ThrowAsync<InvalidOperationException>();
+	}
+
+	[Fact]
+	public async Task ItShouldInvalidateASessionWhenItsMembershipIsDeletedAfterTheStart() {
+		var (tenantId, userId) = await this._SeedTenantUserAsync();
+		var staffUserId = await this._SeedStaffActorAsync();
+		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
+		(await this._ValidateAsync(sessionId)).Should().BeTrue();
+
+		await this._SoftDeleteMembershipsAsync(userId);
+
+		(await this._ValidateAsync(sessionId)).Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task ItShouldInvalidateASessionWhenItsUserIsSoftDeletedAfterTheStart() {
+		var (tenantId, userId) = await this._SeedTenantUserAsync();
+		var staffUserId = await this._SeedStaffActorAsync();
+		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await this._SoftDeleteUserAsync(userId);
+
+		(await this._ValidateAsync(sessionId)).Should().BeFalse();
+	}
+
+	private async Task<Guid> _SeedTenantAsync() {
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			"Tenant",
+			code: $"tenant-{Guid.NewGuid():N}",
+			maxUsers: 100
+		);
+	}
+
+	private async Task _SoftDeleteMembershipsAsync(Guid userId) {
+		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
+		_ = await db.Database.ExecuteSqlAsync($"UPDATE user_accounts SET is_deleted = true WHERE user_id = {userId}");
+	}
+
+	private async Task _SoftDeleteUserAsync(Guid userId) {
+		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
+		_ = await db.Database.ExecuteSqlAsync($"UPDATE users SET is_deleted = true WHERE id = {userId}");
+	}
+
+	private async Task<bool> _ValidateAsync(Guid sessionId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var token = await db.Session.Where(s => s.Id == sessionId).Select(s => s.Token).SingleAsync();
+		var service = new ImpersonationService(
+			db,
+			new Microsoft.AspNetCore.Http.HttpContextAccessor(),
+			NullLogger<ImpersonationService>.Instance
+		);
+		return await service.ValidateImpersonationSessionAsync(token, CancellationToken.None);
+	}
+
 	private async Task<Guid> _StartImpersonationAsync(Guid tenantId, Guid staffUserId) {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var service = new ImpersonationService(

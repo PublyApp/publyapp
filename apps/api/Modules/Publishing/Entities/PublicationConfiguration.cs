@@ -17,7 +17,14 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_Publication_FailureReason",
-			"failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6)"
+			"failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)"
+		));
+
+		builder.ToTable(table => table.HasCheckConstraint(
+			"CK_Publication_FailureDetail",
+			"(failure_segment IS NULL OR failure_segment >= 1) "
+				+ "AND (failure_segment_total IS NULL OR failure_segment_total >= 1) "
+				+ "AND (failure_image IS NULL OR failure_image >= 1)"
 		));
 
 		// One ACTIVE delivery per (post, account). Partial so a cancelled-and-recreated
@@ -53,6 +60,11 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 			.HasIndex(publication => new { publication.TenantId, publication.AggregatorPostId })
 			.HasDatabaseName("ix_publications_tenant_aggregator_post")
 			.HasFilter("aggregator_post_id IS NOT NULL");
+
+		// Failure detail numbers (#2653); columns named here, not on the entity.
+		builder.Property(publication => publication.FailureSegment).HasColumnName("failure_segment");
+		builder.Property(publication => publication.FailureSegmentTotal).HasColumnName("failure_segment_total");
+		builder.Property(publication => publication.FailureImage).HasColumnName("failure_image");
 
 		// Schedule value object columns: the zone label stays bounded to the same
 		// limit the PublicationSchedule.Create validator enforces.

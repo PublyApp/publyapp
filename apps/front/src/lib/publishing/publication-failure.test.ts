@@ -4,6 +4,7 @@ import {
 	accountProfileUrl,
 	failureCauseMessageKey,
 	failureCauseText,
+	failureDetailOf,
 	publicationFailurePresentation,
 	retryAvailability,
 } from './publication-failure';
@@ -150,6 +151,74 @@ describe('failureCauseText', () => {
 			messageKey: 'posts:publication-reason-attempts-exhausted',
 			cause: '503',
 		});
+	});
+
+	test.each([
+		['operator_disabled', 'posts:publication-reason-operator-disabled'],
+		['post_unpublishable', 'posts:publication-reason-post-unpublishable'],
+		['content_refused', 'posts:publication-reason-content-refused'],
+		['left_aggregator', 'posts:publication-reason-left-aggregator'],
+		['cannot_confirm', 'posts:publication-reason-cannot-confirm'],
+	])('the job handler reason %s has its own sentence', (reason, messageKey) => {
+		expect(failureCauseText({ ...base, reason, cause: 'text' })).toEqual({
+			messageKey,
+			cause: 'text',
+		});
+	});
+
+	test('a missing image names the image, and its segment when it is not the root', () => {
+		const detail = { segment: null, segmentTotal: null, image: 2 };
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'media_missing',
+				cause: null,
+				detail,
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-media-missing',
+			messageParams: { image: 2 },
+			cause: null,
+		});
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'media_missing',
+				cause: null,
+				detail: { ...detail, segment: 3, segmentTotal: 4 },
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-media-missing-in-segment',
+			messageParams: { image: 2, segment: 3 },
+			cause: null,
+		});
+	});
+
+	test('a thread failure reports its progress next to any reason, and next to provider text alone', () => {
+		const detail = { segment: 3, segmentTotal: 5, image: null };
+		const progress = { published: 2, total: 5, segment: 3 };
+		expect(
+			failureCauseText({ ...base, reason: null, cause: '503', detail }),
+		).toEqual({ messageKey: null, cause: '503', progress });
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'attempts_exhausted',
+				cause: null,
+				detail,
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-attempts-exhausted',
+			cause: null,
+			progress,
+		});
+	});
+
+	test('failureDetailOf keeps the numbers an API row carries and drops an empty detail', () => {
+		expect(failureDetailOf({})).toBeUndefined();
+		expect(
+			failureDetailOf({ failureSegment: 2, failureSegmentTotal: 3 }),
+		).toEqual({ segment: 2, segmentTotal: 3, image: null });
 	});
 
 	test('no provider text and no reason gives the category message', () => {

@@ -44,6 +44,37 @@ public abstract record UploadAdmissionResult {
 		public long AvailableBytes {
 			get { return this.MaxBytes - this.UsedBytes; }
 		}
+
+		/// <summary>
+		/// Which budget ran out and by how much, in plain words (owner product rule: a
+		/// transparent failure cause). Callers wrap it in their own "refused" sentence.
+		/// </summary>
+		public string DescribeShortfall() {
+			var scopeName = this.ExhaustedScope switch {
+				UploadBudgetScope.Global => "the shared storage budget",
+				UploadBudgetScope.CreatorUser => "your personal storage budget",
+				_ => throw new ArgumentOutOfRangeException(
+					"rejected", this.ExhaustedScope, "Unhandled UploadBudgetScope"
+				),
+			};
+			var humanAvailable = Rejected._FormatBytes(Math.Max(0, this.AvailableBytes));
+			var humanRequested = Rejected._FormatBytes(this.RequestedBytes);
+			return $"{scopeName} has {humanAvailable} free, "
+				+ $"which is less than this file's {humanRequested}";
+		}
+
+		private static string _FormatBytes(long bytes) {
+			if (bytes >= 1_000_000_000) {
+				return $"{bytes / 1_000_000_000.0:0.#} GB";
+			}
+			if (bytes >= 1_000_000) {
+				return $"{bytes / 1_000_000.0:0.#} MB";
+			}
+			if (bytes >= 1_000) {
+				return $"{bytes / 1_000.0:0.#} kB";
+			}
+			return $"{bytes} B";
+		}
 	}
 }
 
@@ -168,6 +199,47 @@ public sealed class UploadAdmissionScope : IAsyncDisposable {
 		} catch {
 			await this._RollbackQuietlyAsync();
 		}
+	}
+
+	/// <summary>
+	/// The failure path of a blob write under this scope: stamp what a failed
+	/// storage write attempted, try to delete the blob, then settle the reservation.
+	/// A confirmed-cleanup failure releases the bytes back to every budget; an
+	/// unconfirmed one keeps them accounted for via a Stored orphan row — never
+	/// admitting more storage than this deployment can bound. The caller rethrows.
+	/// </summary>
+	/// <param name="logCleanupFailure">Logs a failed blob deletion (exception, blob path).</param>
+	internal async Task AbortWriteAsync(
+		Exception failure,
+		IFileStorage fileStorage,
+		Action<Exception, string> logCleanupFailure
+	) {
+		var asset = ((UploadAdmissionResult.Accepted)this.Admission).Asset;
+		var cleanupConfirmed = failure is StorageWriteException {
+			CleanupConfirmed: true
+		};
+		if (failure is StorageWriteException storageWriteException) {
+			asset.RelativePath = storageWriteException.RelativePath;
+			// A StorageWriteException means a destination write was ATTEMPTED: the
+			// blob's fate is unknown until cleanup confirms otherwise. Stamp
+			// commit-pending so FailAsync keeps the bytes accounted for (Stored
+			// orphan) instead of rolling the reservation away while bytes may
+			// still exist on disk.
+			this.MarkCommitPending();
+		}
+
+		var attemptedPath = asset.RelativePath;
+		if (!string.IsNullOrEmpty(attemptedPath) && !cleanupConfirmed) {
+			try {
+				cleanupConfirmed = await fileStorage.DeleteAsync(
+					attemptedPath, CancellationToken.None
+				);
+			} catch (Exception cleanupException) {
+				logCleanupFailure(cleanupException, attemptedPath);
+			}
+		}
+
+		await this.FailAsync(releaseBudget: cleanupConfirmed, CancellationToken.None);
 	}
 
 	private async Task _RollbackQuietlyAsync() {
