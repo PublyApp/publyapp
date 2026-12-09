@@ -52,14 +52,16 @@ export const usePermissions = (): PermissionsView => {
 		enabled: tenantId !== null,
 		staleTime: tenantPermissionsQueryOptions.staleTime,
 		refetchOnWindowFocus: false,
+		select: toEffectivePermissions,
 	});
 
+	// Stale data wins over a failed refetch (session-stable, as before).
+	if (query.isSuccess || query.data !== undefined) {
+		return { status: 'ready', can: query.data.can };
+	}
 	if (query.isError) {
 		return { status: 'error', can: NO_PERMISSIONS.can };
 	}
-	if (!query.isSuccess) {
-		return { status: 'pending', can: NO_PERMISSIONS.can };
-	}
 
-	return { status: 'ready', can: toEffectivePermissions(query.data).can };
+	return { status: 'pending', can: NO_PERMISSIONS.can };
 };

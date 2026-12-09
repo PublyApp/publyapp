@@ -30,14 +30,16 @@ import { TENANT_PERMISSION } from './effective-permissions';
 // eslint-disable-next-line import/first
 import { usePermissions } from './use-permissions';
 
-const wrapper = ({ children }: { children: ReactNode }) => {
-	const client = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-};
+let queryClient: QueryClient;
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+	<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+);
 
 beforeEach(() => {
+	queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
 	mocks.scopeAuthDataGet.mockReset();
 	mocks.tenantId = 'tenant-1';
 });
@@ -63,6 +65,68 @@ describe('usePermissions(tenant)', () => {
 		expect(mocks.scopeAuthDataGet).toHaveBeenCalledWith({
 			queryParameters: { scope: 'tenant-1' },
 		});
+	});
+
+	test('two hooks under one QueryClient share one request', async () => {
+		mocks.scopeAuthDataGet.mockResolvedValue({
+			permissions: [TENANT_PERMISSION.postsPublish],
+		});
+		const { result } = renderHook(
+			() => [usePermissions(), usePermissions()] as const,
+			{ wrapper },
+		);
+
+		await waitFor(() => expect(result.current[0].status).toBe('ready'));
+		await waitFor(() => expect(result.current[1].status).toBe('ready'));
+		expect(mocks.scopeAuthDataGet).toHaveBeenCalledTimes(1);
+	});
+
+	test('pins the session-stable cache contract and the key shape', async () => {
+		mocks.scopeAuthDataGet.mockResolvedValue({});
+		const { result } = renderHook(() => usePermissions(), { wrapper });
+		await waitFor(() => expect(result.current.status).toBe('ready'));
+
+		const key = ['tenant', 'effective-permissions', 'tenant-1'];
+		const query = queryClient.getQueryCache().find({ queryKey: key });
+		expect(query).toBeDefined();
+		expect(query?.observers[0]?.options.staleTime).toBe(Infinity);
+		expect(query?.observers[0]?.options.refetchOnWindowFocus).toBe(false);
+	});
+
+	test('a failed refetch keeps the stale permissions open', async () => {
+		mocks.scopeAuthDataGet.mockResolvedValueOnce({
+			permissions: [TENANT_PERMISSION.postsPublish],
+		});
+		const { result } = renderHook(() => usePermissions(), { wrapper });
+		await waitFor(() => expect(result.current.status).toBe('ready'));
+
+		mocks.scopeAuthDataGet.mockRejectedValue(new Error('boom'));
+		await queryClient.refetchQueries({
+			queryKey: ['tenant', 'effective-permissions', 'tenant-1'],
+		});
+
+		await waitFor(() =>
+			expect(
+				queryClient.getQueryState([
+					'tenant',
+					'effective-permissions',
+					'tenant-1',
+				])?.status,
+			).toBe('error'),
+		);
+		expect(result.current.status).toBe('ready');
+		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(true);
+	});
+
+	test('can stays referentially stable across re-renders', async () => {
+		mocks.scopeAuthDataGet.mockResolvedValue({});
+		const { result, rerender } = renderHook(() => usePermissions(), {
+			wrapper,
+		});
+		await waitFor(() => expect(result.current.status).toBe('ready'));
+		const before = result.current.can;
+		rerender();
+		expect(result.current.can).toBe(before);
 	});
 
 	test('no resolved tenant: no request, closed', () => {
