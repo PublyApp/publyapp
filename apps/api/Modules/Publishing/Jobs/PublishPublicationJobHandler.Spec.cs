@@ -1919,7 +1919,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.Status.Should().Be(PublicationStatus.Paused);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
 		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
-		publication.LastError.Should().Contain("mark it published or retry");
+		publication.LastError.Should().Be(
+			"Mastodon can no longer confirm whether the post went out",
+			"only the provider text is stored; the sentence is the front's"
+		);
 	}
 
 	[Fact]

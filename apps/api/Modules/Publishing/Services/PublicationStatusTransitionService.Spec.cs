@@ -145,7 +145,7 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 	[InlineData("")]
 	[InlineData("   ")]
 	[InlineData("\u200B\u2800\u0007")]
-	public async Task ItShouldNeverStoreABlankCauseAndFallBackToTheCategorySentence(string cause) {
+	public async Task ItShouldStoreABlankCauseAsNullAndKeepTheCategory(string cause) {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
 		var service = PublicationStatusTransitionServiceSpec._NewService(db);
@@ -159,7 +159,8 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 
 		await db.Entry(seeded).ReloadAsync();
 		seeded.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
-		seeded.LastError.Should().Be("the provider could not be reached; try again later");
+		seeded.LastError.Should().BeNull("no API-authored sentence is stored; the front words the category");
+		seeded.FailureReason.Should().BeNull();
 	}
 
 	[Fact]
