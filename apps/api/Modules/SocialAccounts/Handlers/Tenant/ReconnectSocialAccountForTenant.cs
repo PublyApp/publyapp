@@ -181,9 +181,9 @@ public sealed class ReconnectSocialAccountForTenant {
 					new MarkPublicationPausedArgs(
 						publicationId,
 						tenantId,
-						"it was not published at its scheduled time because the account needed "
-							+ "reconnection; retry to publish it now, or choose a new time",
-						PublicationFailureCategory.RetryLater
+						null,
+						PublicationFailureCategory.RetryLater,
+						PublicationFailureReason.MissedWhilePaused
 					),
 					cancellationToken
 				);

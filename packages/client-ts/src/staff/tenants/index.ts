@@ -12,7 +12,7 @@ import { BulkSuspendRequestBuilderRequestsMetadata, type BulkSuspendRequestBuild
 // @ts-ignore
 import { type WithTenantItemRequestBuilder, WithTenantItemRequestBuilderNavigationMetadata, WithTenantItemRequestBuilderRequestsMetadata } from './item/index.js';
 // @ts-ignore
-import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
+import { type BaseRequestBuilder, type Guid, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
 /**
  * Builds and executes requests for operations under /staff/tenants
@@ -81,6 +81,10 @@ export interface TenantsRequestBuilder extends BaseRequestBuilder<TenantsRequest
 export interface TenantsRequestBuilderGetQueryParameters {
     cursor?: string;
     limit?: string;
+    /**
+     * When set, each row reports whether this user already has a live tenantmembership in it (`isLinkedToUser`); rows are not filtered.
+     */
+    linkedUserId?: Guid;
     q?: string;
     sortId?: string;
     sortOrder?: string;
@@ -89,11 +93,12 @@ export interface TenantsRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,limit*,q*,sort_id*,sort_order*,status*}";
+export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,limit*,linked_user_id*,q*,sort_id*,sort_order*,status*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
 const TenantsRequestBuilderGetQueryParametersMapper: Record<string, string> = {
+    "linkedUserId": "linked_user_id",
     "sortId": "sort_id",
     "sortOrder": "sort_order",
 };

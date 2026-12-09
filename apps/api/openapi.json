@@ -8752,6 +8752,15 @@
             }
           },
           {
+            "name": "linked_user_id",
+            "in": "query",
+            "description": "When set, each row reports whether this user already has a live tenant\nmembership in it (`isLinkedToUser`); rows are not filtered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {
@@ -21209,6 +21218,13 @@
             ],
             "description": "Failure category wire value on Failed/Paused rows, else null (#647)."
           },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code for the sentence the failure carries (#2653), else null."
+          },
           "attempts": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
@@ -21926,7 +21942,21 @@
               "null",
               "string"
             ],
-            "description": "Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.\nSurfaces verbatim through the wire so the queue/calendar/history UI can\nshow a plain-words reason plus a truthful next action (transparent\nfailure cause). Null on every other status — the entity invariant\nclears the stored LastError on every non-failure transition. Already\nsanitised by LastErrorSanitiser before storage."
+            "description": "Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when the\nprovider gave none (the client then shows the category's translated message, #2653).\nSurfaces verbatim through the wire so the queue/calendar/history UI can\nshow a plain-words reason plus a truthful next action (transparent\nfailure cause). Null on every other status — the entity invariant\nclears the stored LastError on every non-failure transition. Already\nsanitised by LastErrorSanitiser before storage."
+          },
+          "failureCategory": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Failure category wire value on Failed/Paused rows, else null (#2653)."
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code for the sentence the failure carries (#2653), else null."
           }
         },
         "description": "One wire row of the scheduled-publications list (D3 Task 4): the publication\nplus its account/post context and the DST-aware zone-local ISO string."
@@ -23294,6 +23324,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "isLinkedToUser": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24292,6 +24328,25 @@
           "Active"
         ]
       },
+      "ValidationErrorCode": {
+        "required": [
+          "code",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "One machine-readable field error: a stable snake_case code and the\nvalues its message is built from (for example min = 12). The client translates\nthe pair into the viewer's language; the English text stays in the problem's errors member."
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -24333,6 +24388,17 @@
               }
             },
             "description": "Dictionary of field names to error messages.\nSerialized as \"errors\" in the JSON response."
+          },
+          "errorCodes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "description": "One machine-readable field error: a stable snake_case code and the\nvalues its message is built from (for example min = 12). The client translates\nthe pair into the viewer's language; the English text stays in the problem's errors member.",
+                "$ref": "#/components/schemas/ValidationErrorCode"
+              }
+            },
+            "description": "The same fields as the errors member, one entry per message in the same order:\na stable code and its parameters for the client to translate.\nSerialized as \"errorCodes\"; empty when the failure carries no codes."
           },
           "translationKey": {
             "type": "string",

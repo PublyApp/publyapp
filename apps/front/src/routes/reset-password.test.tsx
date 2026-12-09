@@ -118,15 +118,20 @@ const EN_LABELS: TestLabelMap = {
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
+	min_length: 'Au moins {{min}} caractères.',
 };
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => {
+		t: (key: string, options?: Record<string, unknown>) => {
 			const resolvedKey = key.replace(/^common:/, '');
-			return EN_LABELS[resolvedKey] ?? resolvedKey;
+			let text = EN_LABELS[resolvedKey] ?? resolvedKey;
+			for (const [name, value] of Object.entries(options ?? {})) {
+				text = text.replaceAll(`{{${name}}}`, String(value));
+			}
+			return text;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: () => true },
 	}),
 	Trans: ({
 		i18nKey,
@@ -410,6 +415,39 @@ describe('reset-password route', () => {
 			).toBeTruthy(),
 		);
 		expect(screen.queryByTestId('reset-password-success')).toBeNull();
+	});
+
+	test('shows the translated new-password message for the code the API sent', async () => {
+		mocks.loaderData = {
+			view: 'set-new',
+			id: 'enc-id',
+			token: 'tok',
+			email: 'rui@latticecloud.com',
+			fromEmailVerification: false,
+		};
+		mocks.resetPassword.mockRejectedValue({
+			status: 422,
+			errors: { NewPassword: ['Password must be at least 12 characters long'] },
+			errorCodes: {
+				NewPassword: [{ code: 'min_length', params: { min: '12' } }],
+			},
+		});
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByLabelText('New password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.change(screen.getByLabelText('Confirm password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+
+		await waitFor(() =>
+			expect(screen.getByText('Au moins 12 caractères.')).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Password must be at least 12 characters long'),
+		).toBeNull();
 	});
 
 	test('clicking "Request a new link" after a mid-submit rejection reaches the request form once the loader re-runs', async () => {

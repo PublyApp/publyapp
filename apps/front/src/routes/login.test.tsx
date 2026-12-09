@@ -79,6 +79,7 @@ const EN_LABELS: TestLabelMap = {
 	'privacy-policy': 'Privacy policy',
 	'go-to-home': 'Go to home',
 	retry: 'Retry',
+	email: 'Saisissez une adresse e-mail valide.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -87,7 +88,7 @@ vi.mock('react-i18next', () => ({
 			const resolvedKey = key.replace(/^common:/, '');
 			return EN_LABELS[resolvedKey] ?? resolvedKey;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: () => true },
 	}),
 }));
 
@@ -257,6 +258,25 @@ describe('login route', () => {
 			expect(screen.getByText('Enter a valid email address.')).toBeTruthy(),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('shows the translated message for the code the API sent, not its English text', async () => {
+		mocks.login.mockRejectedValue({
+			status: 422,
+			errors: { Email: ['Invalid email address'] },
+			errorCodes: { Email: [{ code: 'email', params: {} }] },
+		});
+
+		renderRouteComponent(Route);
+		fillCredentials('user@example.com', 'correct-horse-battery-staple');
+		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+		await waitFor(() =>
+			expect(
+				screen.getByText('Saisissez une adresse e-mail valide.'),
+			).toBeTruthy(),
+		);
+		expect(screen.queryByText('Invalid email address')).toBeNull();
 	});
 
 	test('prefills the email field from the ?email= search param (the invitation-login handoff)', () => {

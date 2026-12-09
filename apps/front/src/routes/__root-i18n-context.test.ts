@@ -123,7 +123,7 @@ describe('root i18n context on the client', () => {
 		expect(mocks.loadI18nContext).toHaveBeenCalledWith(
 			expect.anything(),
 			'fr',
-			['common', 'response-message', 'auth'],
+			['common', 'response-message', 'validation', 'auth'],
 		);
 		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
 	});
@@ -134,7 +134,9 @@ describe('root i18n context on the client', () => {
 		await runRootBeforeLoad(authMatches);
 
 		expect(mocks.loadI18nForRequest).toHaveBeenCalledWith({
-			data: { namespaces: ['common', 'response-message', 'auth'] },
+			data: {
+				namespaces: ['common', 'response-message', 'validation', 'auth'],
+			},
 		});
 	});
 

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { StatusPill } from '~/components/ui/product-page';
-import { isVisuallyBlank } from '~/lib/is-visually-blank';
 import {
 	accountProfileUrl,
 	type PublicationFailureAction,
@@ -16,6 +15,8 @@ import {
 	useRetryPublicationMutation,
 	type TenantPublicationRow,
 } from '~/lib/query/tenant-publications';
+
+import { PublicationFailureCauseText } from './_publication-failure-cause-text';
 
 type ReviewAction = 'mark' | 'retry';
 
@@ -140,14 +141,6 @@ export const PublicationFailureDetails = ({
 		return null;
 	}
 
-	const storedCause = publication.lastError?.trim() ?? '';
-	const cause = isVisuallyBlank(storedCause)
-		? t(presentation.messageKey)
-		: storedCause;
-	const causeKey =
-		publication.status === 'paused'
-			? 'posts:publication-paused-cause'
-			: 'posts:publication-failed-cause';
 	const availability = retryAvailability({
 		status: publication.status,
 		accountUsable: publication.accountUsable,
@@ -172,7 +165,12 @@ export const PublicationFailureDetails = ({
 				className="text-xs text-muted-foreground"
 				data-testid="tenant-posts-publication-cause"
 			>
-				{t(causeKey, { cause })}
+				<PublicationFailureCauseText
+					status={publication.status ?? 'failed'}
+					category={publication.failureCategory}
+					reason={publication.failureReason}
+					cause={publication.lastError}
+				/>
 			</p>
 			<p
 				className="text-xs text-muted-foreground"

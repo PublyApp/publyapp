@@ -83,6 +83,10 @@ const EN_LABELS: TestLabelMap = {
 	'publication-superseded': 'Replaced',
 	'publication-customized': 'Customized',
 	'posts:publication-open-post': 'Open post',
+	'posts:publication-category-message-reconnect': 'Account needs reconnecting.',
+	'posts:publication-category-message-unknown': 'Outcome unclassified.',
+	'posts:publication-reason-post-deleted': 'The post was deleted.',
+	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
 	'posts:publication-paused-next-action':
@@ -415,6 +419,77 @@ describe('TenantPostsQueuePage', () => {
 		expect(link.getAttribute('href')).toBe('/tenant/posts/post-1/edit');
 		// The link carries the shared "Open post" affordance label.
 		expect(link.getAttribute('title')).toBe('Open post');
+	});
+
+	test('a failed or paused row without a cause shows its category message, a new category the generic one', async () => {
+		const base = {
+			postStatus: 'scheduled',
+			accountDisplayHandle: '@paused.example',
+			lastError: null,
+			scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+			scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+			timeZone: 'Europe/Paris',
+		};
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					...base,
+					publicationId: 'pub-a',
+					postId: 'post-a',
+					postBodyPreview: 'Paused without a cause',
+					status: 'paused',
+					failureCategory: 'reconnect',
+				},
+				{
+					...base,
+					publicationId: 'pub-b',
+					postId: 'post-b',
+					postBodyPreview: 'Failed with a new category',
+					status: 'failed',
+					failureCategory: 'brand_new',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Paused without a cause');
+
+		expect(
+			screen
+				.getAllByTestId('tenant-posts-publication-cause')
+				.map((node) => node.textContent),
+		).toEqual([
+			expect.stringContaining('Paused: Account needs reconnecting.'),
+			'Failed: Outcome unclassified.',
+		]);
+	});
+
+	test('a reason code shows its translated sentence in the queue', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-r',
+					postId: 'post-r',
+					postBodyPreview: 'Failed with a reason',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: null,
+					failureCategory: 'fix_content',
+					failureReason: 'post_deleted',
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Failed with a reason');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Failed: The post was deleted.');
 	});
 
 	test('shows the transparent pause cause with a reconnect next action under the status', async () => {

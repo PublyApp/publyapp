@@ -234,6 +234,7 @@ describe('toTenantPublicationRows', () => {
 			externalUrl: 'https://bsky.app/role/team.publyapp.dev/post/1',
 			lastError: null,
 			failureCategory: null,
+			failureReason: null,
 			attempts: 0,
 			accountUsable: false,
 			superseded: false,

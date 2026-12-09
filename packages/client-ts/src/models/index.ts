@@ -3146,6 +3146,15 @@ export function createUpdateTenantUserIdentityForStaffBodyFromDiscriminatorValue
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ValidationProblemDetails_errorCodes}
+ */
+// @ts-ignore
+export function createValidationProblemDetails_errorCodesFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoValidationProblemDetails_errorCodes;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {ValidationProblemDetails_errors}
  */
 // @ts-ignore
@@ -5409,6 +5418,7 @@ export function deserializeIntoPublicationListItem(publicationListItem: Partial<
         "destinationCount": n => { publicationListItem.destinationCount = n.getNumberValue(); },
         "externalUrl": n => { publicationListItem.externalUrl = n.getStringValue(); },
         "failureCategory": n => { publicationListItem.failureCategory = n.getStringValue(); },
+        "failureReason": n => { publicationListItem.failureReason = n.getStringValue(); },
         "id": n => { publicationListItem.id = n.getGuidValue(); },
         "lastError": n => { publicationListItem.lastError = n.getStringValue(); },
         "postExcerpt": n => { publicationListItem.postExcerpt = n.getStringValue(); },
@@ -5830,6 +5840,8 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "accountDisplayHandle": n => { scheduledPublicationItem.accountDisplayHandle = n.getStringValue(); },
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
+        "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
+        "failureReason": n => { scheduledPublicationItem.failureReason = n.getStringValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -6449,6 +6461,7 @@ export function deserializeIntoTenantAsStaffListItem(tenantAsStaffListItem: Part
         "createdAt": n => { tenantAsStaffListItem.createdAt = n.getDateValue(); },
         "defaultLocale": n => { tenantAsStaffListItem.defaultLocale = n.getStringValue(); },
         "id": n => { tenantAsStaffListItem.id = n.getGuidValue(); },
+        "isLinkedToUser": n => { tenantAsStaffListItem.isLinkedToUser = n.getBooleanValue(); },
         "lastActivityAt": n => { tenantAsStaffListItem.lastActivityAt = n.getDateValue(); },
         "logoUrl": n => { tenantAsStaffListItem.logoUrl = n.getStringValue(); },
         "maxUsers": n => { tenantAsStaffListItem.maxUsers = n.getNumberValue(); },
@@ -7039,12 +7052,23 @@ export function deserializeIntoUpdateTenantUserIdentityForStaffBody(updateTenant
 export function deserializeIntoValidationProblemDetails(validationProblemDetails: Partial<ValidationProblemDetails> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "detail": n => { validationProblemDetails.detail = n.getStringValue(); },
+        "errorCodes": n => { validationProblemDetails.errorCodes = n.getObjectValue<ValidationProblemDetails_errorCodes>(createValidationProblemDetails_errorCodesFromDiscriminatorValue); },
         "errors": n => { validationProblemDetails.errors = n.getObjectValue<ValidationProblemDetails_errors>(createValidationProblemDetails_errorsFromDiscriminatorValue); },
         "instance": n => { validationProblemDetails.instance = n.getStringValue(); },
         "status": n => { validationProblemDetails.status = n.getNumberValue(); },
         "title": n => { validationProblemDetails.title = n.getStringValue(); },
         "translationKey": n => { validationProblemDetails.translationKey = n.getStringValue(); },
         "type": n => { validationProblemDetails.type = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param ValidationProblemDetails_errorCodes The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoValidationProblemDetails_errorCodes(validationProblemDetails_errorCodes: Partial<ValidationProblemDetails_errorCodes> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
     }
 }
 /**
@@ -8443,6 +8467,10 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     failureCategory?: string | null;
     /**
+     * Stable code for the sentence the failure carries (#2653), else null.
+     */
+    failureReason?: string | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -8890,7 +8918,15 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     destinationCount?: number | null;
     /**
-     * Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
+     * Failure category wire value on Failed/Paused rows, else null (#2653).
+     */
+    failureCategory?: string | null;
+    /**
+     * Stable code for the sentence the failure carries (#2653), else null.
+     */
+    failureReason?: string | null;
+    /**
+     * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
     lastError?: string | null;
     /**
@@ -11092,6 +11128,7 @@ export function serializePublicationListItem(writer: SerializationWriter, public
     writer.writeNumberValue("destinationCount", publicationListItem.destinationCount);
     writer.writeStringValue("externalUrl", publicationListItem.externalUrl);
     writer.writeStringValue("failureCategory", publicationListItem.failureCategory);
+    writer.writeStringValue("failureReason", publicationListItem.failureReason);
     writer.writeGuidValue("id", publicationListItem.id);
     writer.writeStringValue("lastError", publicationListItem.lastError);
     writer.writeStringValue("postExcerpt", publicationListItem.postExcerpt);
@@ -11545,6 +11582,8 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeStringValue("accountDisplayHandle", scheduledPublicationItem.accountDisplayHandle);
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
+    writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
+    writer.writeStringValue("failureReason", scheduledPublicationItem.failureReason);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);
@@ -12204,6 +12243,7 @@ export function serializeTenantAsStaffListItem(writer: SerializationWriter, tena
     writer.writeDateValue("createdAt", tenantAsStaffListItem.createdAt);
     writer.writeStringValue("defaultLocale", tenantAsStaffListItem.defaultLocale);
     writer.writeGuidValue("id", tenantAsStaffListItem.id);
+    writer.writeBooleanValue("isLinkedToUser", tenantAsStaffListItem.isLinkedToUser);
     writer.writeDateValue("lastActivityAt", tenantAsStaffListItem.lastActivityAt);
     writer.writeStringValue("logoUrl", tenantAsStaffListItem.logoUrl);
     writer.writeNumberValue("maxUsers", tenantAsStaffListItem.maxUsers);
@@ -12834,6 +12874,7 @@ export function serializeUpdateTenantUserIdentityForStaffBody(writer: Serializat
 export function serializeValidationProblemDetails(writer: SerializationWriter, validationProblemDetails: Partial<ValidationProblemDetails> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!validationProblemDetails || isSerializingDerivedType) { return; }
     writer.writeStringValue("detail", validationProblemDetails.detail);
+    writer.writeObjectValue<ValidationProblemDetails_errorCodes>("errorCodes", validationProblemDetails.errorCodes, serializeValidationProblemDetails_errorCodes);
     writer.writeObjectValue<ValidationProblemDetails_errors>("errors", validationProblemDetails.errors, serializeValidationProblemDetails_errors);
     writer.writeStringValue("instance", validationProblemDetails.instance);
     writer.writeNumberValue("status", validationProblemDetails.status);
@@ -12841,6 +12882,17 @@ export function serializeValidationProblemDetails(writer: SerializationWriter, v
     writer.writeStringValue("translationKey", validationProblemDetails.translationKey);
     writer.writeStringValue("type", validationProblemDetails.type);
     writer.writeAdditionalData(validationProblemDetails.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param ValidationProblemDetails_errorCodes The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeValidationProblemDetails_errorCodes(writer: SerializationWriter, validationProblemDetails_errorCodes: Partial<ValidationProblemDetails_errorCodes> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!validationProblemDetails_errorCodes || isSerializingDerivedType) { return; }
+    writer.writeAdditionalData(validationProblemDetails_errorCodes.additionalData);
 }
 /**
  * Serializes information the current object
@@ -13750,6 +13802,10 @@ export interface TenantAsStaffListItem extends AdditionalDataHolder, Parsable {
      */
     id?: Guid | null;
     /**
+     * The isLinkedToUser property
+     */
+    isLinkedToUser?: boolean | null;
+    /**
      * The lastActivityAt property
      */
     lastActivityAt?: Date | null;
@@ -14608,6 +14664,10 @@ export interface ValidationProblemDetails extends AdditionalDataHolder, ApiError
      */
     detail?: string | null;
     /**
+     * The same fields as the errors member, one entry per message in the same order:a stable code and its parameters for the client to translate.Serialized as "errorCodes"; empty when the failure carries no codes.
+     */
+    errorCodes?: ValidationProblemDetails_errorCodes | null;
+    /**
      * Dictionary of field names to error messages.Serialized as "errors" in the JSON response.
      */
     errors?: ValidationProblemDetails_errors | null;
@@ -14631,6 +14691,11 @@ export interface ValidationProblemDetails extends AdditionalDataHolder, ApiError
      * The type property
      */
     type?: string | null;
+}
+/**
+ * The same fields as the errors member, one entry per message in the same order:a stable code and its parameters for the client to translate.Serialized as "errorCodes"; empty when the failure carries no codes.
+ */
+export interface ValidationProblemDetails_errorCodes extends AdditionalDataHolder, Parsable {
 }
 /**
  * Dictionary of field names to error messages.Serialized as "errors" in the JSON response.

@@ -50,6 +50,8 @@ export type TenantPublicationRow = {
 	lastError: string | null;
 	/** Failure category wire value on Failed/Paused rows (#647). */
 	failureCategory: string | null;
+	/** Stable code of the sentence the failure carries, else null (#2653). */
+	failureReason: string | null;
 	attempts: number;
 	/** The account is Active (not needs-reconnect / revoked / gone). */
 	accountUsable: boolean;
@@ -175,6 +177,7 @@ const toTenantPublicationRow = (
 		externalUrl: normalizeNullableString(item.externalUrl),
 		lastError: normalizeNullableString(item.lastError),
 		failureCategory: normalizeNullableString(item.failureCategory),
+		failureReason: normalizeNullableString(item.failureReason),
 		attempts: item.attempts ?? 0,
 		accountUsable: item.accountUsable ?? false,
 		superseded: item.superseded ?? false,

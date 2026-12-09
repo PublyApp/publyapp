@@ -83,6 +83,7 @@ const EN_LABELS: TestLabelMap = {
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
+	min_length: 'Au moins {{min}} caractères.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -95,7 +96,7 @@ vi.mock('react-i18next', () => ({
 			}
 			return text;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: () => true },
 	}),
 }));
 
@@ -358,6 +359,37 @@ describe('signup route', () => {
 			expect(screen.getByText('Password is too common.')).toBeTruthy(),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('shows the translated password message for the code the API sent', async () => {
+		mocks.signupsEnabled = true;
+		mocks.registerAndRequestEmailVerification.mockRejectedValue({
+			status: 422,
+			errors: { Password: ['Password must be at least 12 characters long'] },
+			errorCodes: { Password: [{ code: 'min_length', params: { min: '12' } }] },
+		});
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByLabelText('First name'), {
+			target: { value: 'Mara' },
+		});
+		fireEvent.change(screen.getByLabelText('Last name'), {
+			target: { value: 'Okonkwo' },
+		});
+		fireEvent.change(screen.getByLabelText('Email address'), {
+			target: { value: 'mara@northwind.co' },
+		});
+		fireEvent.change(screen.getByLabelText('Password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+		await waitFor(() =>
+			expect(screen.getByText('Au moins 12 caractères.')).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Password must be at least 12 characters long'),
+		).toBeNull();
 	});
 
 	test('maps a 422 email validation failure onto the email field, not the password field', async () => {

@@ -149,8 +149,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationFailedArgs(
 					run.PublicationId,
 					publication.TenantId,
-					"the post behind this publication no longer exists",
-					PublicationFailureCategory.FixContent
+					null,
+					PublicationFailureCategory.FixContent,
+					PublicationFailureReason.PostDeleted
 				),
 				cancellationToken
 			);
@@ -847,17 +848,16 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task _ParkForReviewAsync(
 		Guid publicationId,
 		Guid tenantId,
-		string rawCause,
+		string? rawCause,
 		CancellationToken cancellationToken
 	) {
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
 				publicationId,
 				tenantId,
-				"it may already be on the provider, so it was not sent again: "
-					+ $"{LastErrorSanitiser.Sanitize(rawCause) ?? rawCause}. Check the role, "
-					+ "then mark it published or retry",
-				PublicationFailureCategory.NeedsReview
+				LastErrorSanitiser.Sanitize(rawCause) ?? rawCause,
+				PublicationFailureCategory.NeedsReview,
+				PublicationFailureReason.AlreadyMaybePublished
 			),
 			cancellationToken
 		);
@@ -1030,14 +1030,14 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		string rawCause,
 		CancellationToken cancellationToken
 	) {
-		var cause =
-			$"the social account needs reconnecting: "
-				+ $"{LastErrorSanitiser.Sanitize(rawCause) ?? rawCause}";
+		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
 				publication.GetRequiredId(),
 				publication.TenantId,
-				cause
+				cause,
+				PublicationFailureCategory.Reconnect,
+				PublicationFailureReason.AccountNeedsReconnect
 			),
 			cancellationToken
 		);
@@ -1055,7 +1055,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationPausedArgs(
 					sibling.GetRequiredId(),
 					publication.TenantId,
-					cause
+					cause,
+					PublicationFailureCategory.Reconnect,
+					PublicationFailureReason.AccountNeedsReconnect
 				),
 				cancellationToken
 			);
@@ -1075,8 +1077,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationFailedArgs(
 					publication.GetRequiredId(),
 					publication.TenantId,
-					$"publishing did not succeed after {context.MaxAttempts} attempts: {cause}",
-					PublicationFailureCategory.RetryLater
+					cause,
+					PublicationFailureCategory.RetryLater,
+					PublicationFailureReason.AttemptsExhausted
 				),
 				cancellationToken
 			);

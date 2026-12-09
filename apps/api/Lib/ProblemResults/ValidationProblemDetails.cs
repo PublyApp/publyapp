@@ -18,15 +18,26 @@ public class ValidationProblemDetails : AppProblemDetails {
 	public IDictionary<string, string[]> Errors { get; set; } = new Dictionary<string, string[]>();
 
 	/// <summary>
+	/// The same fields as the errors member, one entry per message in the same order:
+	/// a stable code and its parameters for the client to translate.
+	/// Serialized as "errorCodes"; empty when the failure carries no codes.
+	/// </summary>
+	[JsonPropertyName("errorCodes")]
+	public IDictionary<string, ValidationErrorCode[]> ErrorCodes { get; set; }
+		= new Dictionary<string, ValidationErrorCode[]>();
+
+	/// <summary>
 	/// Creates a ValidationProblemDetails with the specified values
 	/// </summary>
 	/// <param name="detail">Detailed explanation (e.g., "Request body validation failed")</param>
 	/// <param name="translationKey">Translation key for frontend i18n</param>
 	/// <param name="errors">Dictionary of field names to error messages</param>
+	/// <param name="errorCodes">Dictionary of field names to error codes (optional)</param>
 	public static ValidationProblemDetails Create(
 		string detail,
 		TranslationKey translationKey,
-		IDictionary<string, string[]> errors
+		IDictionary<string, string[]> errors,
+		IDictionary<string, ValidationErrorCode[]>? errorCodes = null
 	) {
 		return new() {
 			Status = StatusCodes.Status422UnprocessableEntity,
@@ -34,7 +45,8 @@ public class ValidationProblemDetails : AppProblemDetails {
 			Detail = detail,
 			TranslationKey = translationKey.Value,
 			Type = "https://httpstatuses.com/422",
-			Errors = errors
+			Errors = errors,
+			ErrorCodes = errorCodes ?? new Dictionary<string, ValidationErrorCode[]>()
 		};
 	}
 }
