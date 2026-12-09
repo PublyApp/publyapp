@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
@@ -16,7 +15,6 @@ namespace PublyApp.Api.Modules.Roles.Entities;
 /// `RoleId` and `PermissionKey` are foreign keys and together form the composite
 /// primary key. They are not a surrogate row id.
 /// </remarks>
-[Table("role_permissions")]
 public class RolePermission : INoTenantEntity {
 	private Role? _Role;
 	private Permission? _Permission;
@@ -33,11 +31,9 @@ public class RolePermission : INoTenantEntity {
 	}
 
 	// Foreign key to roles.id; first half of the composite primary key.
-	[Column("role_id")]
 	public Guid RoleId { get; set; }
 
 	// Foreign key to permissions.key; second half of the composite primary key.
-	[Column("permission_key")]
 	public string PermissionKey { get; set; } = string.Empty;
 
 	// Navigation properties
@@ -55,10 +51,8 @@ public class RolePermission : INoTenantEntity {
 
 	// Permission assignment screens do not expose a row id, but timestamps remain useful
 	// when correlating permission changes with audit-log events.
-	[Column("created_at")]
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
 	// UpdatedAt matches the InvitationRole/UserAccountRole timestamp shape.
-	[Column("updated_at")]
 	public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

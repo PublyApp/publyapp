@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -8,32 +6,23 @@ using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Permissions.Entities;
 
-[Table("permissions")]
 public record Permission : INoTenantEntity {
-	[Key]
-	[Column("key")]
 	public string Key { get; init; } = string.Empty;
 
-	[Column("scope")]
 	public PermissionScope Scope { get; init; }
 
 	// Runtime-only property - not mapped to database
-	[NotMapped]
 	[JsonIgnore]
 	public Dictionary<string, PermissionTranslation> Translations { get; init; } = new();
 
 	// Audit properties (from BaseAttributesNoKey)
 	// Using 'set' for EF Core audit tracking, while main properties remain immutable
-	[Column("created_at")]
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-	[Column("updated_at")]
 	public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-	[Column("is_deleted")]
 	public bool IsDeleted { get; set; } = false;
 
-	[Column("deleted_at")]
 	public DateTime? DeletedAt { get; set; }
 
 	private Permission() {

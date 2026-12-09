@@ -1,8 +1,5 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq.Expressions;
 using System.Text.Json.Serialization;
-
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 
@@ -11,18 +8,7 @@ namespace PublyApp.Api.Modules.Users.Entities;
 /// <summary>
 /// Unified account table for users across all scopes (Staff, Tenant, Project)
 /// </summary>
-[Table("user_accounts")]
-// Membership uniqueness per scope is enforced via filtered unique indexes in
-// AppDbContext (ux_user_accounts_staff_active, ux_user_accounts_tenant_active,
-// ux_user_accounts_project_active) because PostgreSQL treats NULLs as distinct
-// under a plain composite unique index, which would let TenantId/ProjectId
-// NULLs bypass this attribute-based index entirely.
-[Index(nameof(UserAccount.UserId), nameof(UserAccount.Scope))]
-[Index(nameof(UserAccount.TenantId), nameof(UserAccount.Scope))]
-[Index(nameof(UserAccount.ProjectId), nameof(UserAccount.Scope))]
-[Index(nameof(UserAccount.UserId), nameof(UserAccount.TenantId))]
 public class UserAccount : BaseAttributes, IOptionalTenantEntity {
-	[Column("user_id")]
 	public required Guid UserId { get; set; }
 
 	private User? _User;
@@ -32,21 +18,17 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 		set { this._User = value; }
 	}
 
-	[Column("tenant_id")]
 	public Guid? TenantId { get; set; }  // Nullable for staff accounts
 	[JsonIgnore]
 	public PublyApp.Api.Modules.Tenants.Entities.Tenant? Tenant { get; set; }
 
-	[Column("project_id")]
 	public Guid? ProjectId { get; set; }  // Nullable for staff/tenant accounts
 	[JsonIgnore]
 	public PublyApp.Api.Modules.Projects.Entities.Project? Project { get; set; }
 
-	[Column("scope")]
 	public AccountScope Scope { get; set; } = AccountScope.Tenant;
 
 	// Membership-local lifecycle only. Global user suspension is derived from User.Status.
-	[Column("status")]
 	public AccountStatus Status { get; set; } = AccountStatus.Active;
 
 	// Computed properties for easy identification

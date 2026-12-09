@@ -5,6 +5,17 @@ namespace PublyApp.Api.Modules.Roles.Entities;
 
 public sealed class RoleConfiguration : IEntityTypeConfiguration<Role> {
 	public void Configure(EntityTypeBuilder<Role> builder) {
+		builder.ToTable("roles");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.ProjectId).HasColumnName("project_id");
+		builder.Property(entity => entity.Name).HasColumnName("name");
+		builder.Property(entity => entity.Description).HasColumnName("description");
+		builder.Property(entity => entity.Icon).HasColumnName("icon");
+		builder.Property(entity => entity.Tone).HasColumnName("tone");
+		builder.Property(entity => entity.Scope).HasColumnName("scope");
+		builder.Property(entity => entity.IsDefault).HasColumnName("is_default");
+		builder.Property(entity => entity.IsFullAccess).HasColumnName("is_full_access");
+
 		// Database-level role type constraints
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_Role_Staff_Constraints",

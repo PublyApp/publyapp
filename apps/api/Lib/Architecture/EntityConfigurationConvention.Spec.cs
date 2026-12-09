@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Reflection;
 
 using FluentAssertions;
@@ -16,7 +14,6 @@ using PublyApp.Api.Modules.Messaging.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
-using PublyApp.Api.Modules.SystemNotices.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -37,27 +34,6 @@ public sealed class EntityConfigurationConventionSpec {
 	}
 
 	private static readonly Type _EntityConfigurationInterface = typeof(IEntityTypeConfiguration<>);
-
-	/// <summary>
-	/// Entities whose mapping is declared entirely by data annotations on the entity class
-	/// (table, columns, indexes) and by the shared <c>BaseAttributes</c>/tenant-filter
-	/// loops in <see cref="AppDbContext.OnModelCreating"/>. They legitimately have no
-	/// <c>IEntityTypeConfiguration&lt;T&gt;</c> class, so the coverage guard in
-	/// <see cref="ItShouldCoverEveryDbSetEntityExactlyOnce"/> exempts them.
-	///
-	/// Each entry declares the table name its annotations must produce, and
-	/// <see cref="ItShouldApplyDistinctiveConfigurationMetadataToEveryEntity"/> asserts that
-	/// expectation against the built model — so every exemption is cross-checked, not just
-	/// the ones hand-listed there. Adding an entry here without an explicit table name is a
-	/// compile error; declaring a table the annotations do not produce is a test failure.
-	/// The <see cref="_HasMappingAnnotations"/> guard in the coverage test remains as a
-	/// necessary-condition check that an exempted entity at least declares its mapping via
-	/// annotations (never a convention-only entity), but it is not the assurance: the model
-	/// cross-check is.
-	/// </summary>
-	private static readonly Dictionary<Type, string> _AnnotationMappedEntities = new() {
-		[typeof(SystemNotice)] = "system_notices"
-	};
 
 	[Fact]
 	public void ItShouldRejectConfigurationTypesThatAssemblyDiscoveryCannotInstantiate() {
@@ -130,19 +106,6 @@ public sealed class EntityConfigurationConventionSpec {
 			"the DbSet scan must find entities; an empty scan would make this guard vacuous."
 		);
 
-		// The annotation-mapped exemption must only ever cover entities that genuinely
-		// declare their mapping via data annotations, never a convention-only entity.
-		var notAnnotated = EntityConfigurationConventionSpec._AnnotationMappedEntities.Keys
-			.Where(entityType => !EntityConfigurationConventionSpec._HasMappingAnnotations(entityType))
-			.Select(entityType => entityType.Name)
-			.OrderBy(name => name, StringComparer.Ordinal)
-			.ToList();
-		_ = notAnnotated.Should().BeEmpty(
-			"entities exempt from needing an IEntityTypeConfiguration<T> must carry their "
-			+ "mapping as data annotations (Table/Index/Column/Key/ForeignKey): "
-			+ string.Join(", ", notAnnotated)
-		);
-
 		// No orphaned configuration: every configured entity type must be a DbSet entity.
 		var orphanedConfigurations = configuredEntityTypeSet
 			.Except(dbSetEntityTypes)
@@ -155,18 +118,15 @@ public sealed class EntityConfigurationConventionSpec {
 		);
 
 		// No missing configuration: every DbSet entity must be covered by a configuration
-		// class or be one of the explicitly annotation-mapped entities. The set of
-		// uncovered entities must be a subset of that exemption set — a superset would
-		// mean an entity with no configuration and no justification for the exception.
+		// class, with no exemption (#2690: mapping never lives in attributes on the entity).
 		var uncoveredDbSetEntities = dbSetEntityTypes
 			.Except(configuredEntityTypeSet)
-			.ToHashSet();
-		_ = uncoveredDbSetEntities.Should().BeSubsetOf(
-			EntityConfigurationConventionSpec._AnnotationMappedEntities.Keys,
-			"every DbSet entity on AppDbContext must be covered by an "
-			+ "IEntityTypeConfiguration<T>, or be one of the explicitly annotation-mapped "
-			+ "entities that need none. Uncovered entities: "
-			+ string.Join(", ", uncoveredDbSetEntities.Select(entityType => entityType.Name))
+			.Select(entityType => entityType.Name)
+			.OrderBy(name => name, StringComparer.Ordinal)
+			.ToList();
+		_ = uncoveredDbSetEntities.Should().BeEmpty(
+			"every DbSet entity on AppDbContext must be covered by an IEntityTypeConfiguration<T>. "
+			+ "Uncovered entities: " + string.Join(", ", uncoveredDbSetEntities)
 		);
 	}
 
@@ -174,8 +134,7 @@ public sealed class EntityConfigurationConventionSpec {
 	public void ItShouldApplyDistinctiveConfigurationMetadataToEveryEntity() {
 		// Read the built EF model rather than source text. Each entity is expected to carry
 		// one piece of metadata whose only possible origin is its configuration (check
-		// constraint, explicit primary-key name, composite junction key, or column default)
-		// or, for the annotation-mapped entities, its data annotations (table name).
+		// constraint, explicit primary-key name, composite junction key, or column default).
 		// This proves Configure actually ran with its real content, not just that a class
 		// exists. The expectations below are each reflected in the committed
 		// AppDbContextModelSnapshot, so those expectations cannot drift from it while this
@@ -226,12 +185,6 @@ public sealed class EntityConfigurationConventionSpec {
 
 		EntityConfigurationConventionSpec._AssertPropertyDefaultSql(model, typeof(Session), "Id", "uuidv7()", failures);
 
-		// Drive the annotation-mapped assertions from the same dictionary the coverage
-		// guard exempts with, so a new exemption entry is never silently uncovered here.
-		foreach (var (entityType, expectedTableName) in EntityConfigurationConventionSpec._AnnotationMappedEntities) {
-			EntityConfigurationConventionSpec._AssertTableName(model, entityType, expectedTableName, failures);
-		}
-
 		_ = failures.Should().BeEmpty(
 			"the built EF model must carry each entity's configured metadata; "
 			+ "a missing item means the configuration is not being applied:\n"
@@ -275,18 +228,6 @@ public sealed class EntityConfigurationConventionSpec {
 		return $"- {type.FullName}: has no instance parameterless constructor, so "
 			+ "ApplyConfigurationsFromAssembly will silently skip it (a configuration that "
 			+ "grows a constructor dependency stops being applied)";
-	}
-
-	private static bool _HasMappingAnnotations(Type entityType) {
-		var hasTypeLevelAnnotation = entityType.GetCustomAttributes()
-			.Any(attribute => attribute is TableAttribute or IndexAttribute);
-
-		var hasMemberLevelAnnotation = entityType
-			.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-			.SelectMany(property => property.GetCustomAttributes())
-			.Any(attribute => attribute is ColumnAttribute or KeyAttribute or ForeignKeyAttribute);
-
-		return hasTypeLevelAnnotation || hasMemberLevelAnnotation;
 	}
 
 	private static void _AssertCheckConstraint(
@@ -348,20 +289,6 @@ public sealed class EntityConfigurationConventionSpec {
 			failures.Add(
 				$"{entityType.Name}: expected property {propertyName} to default to "
 				+ $"{expectedDefaultSql}"
-			);
-		}
-	}
-
-	private static void _AssertTableName(
-		IModel model,
-		Type entityType,
-		string expectedTableName,
-		List<string> failures
-	) {
-		var entity = model.FindEntityType(entityType);
-		if (entity is null || entity.GetTableName() != expectedTableName) {
-			failures.Add(
-				$"{entityType.Name}: expected table {expectedTableName} (data-annotation mapping)"
 			);
 		}
 	}

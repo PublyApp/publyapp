@@ -1,63 +1,44 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
-
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Tenants.Entities;
 
-[Table("tenants")]
-[Index(nameof(Tenant.Code), IsUnique = true)]
 public class Tenant : BaseAttributes, INoTenantEntity {
 	private string _Code = string.Empty;
 
-	[Column("code")]
 	public required string Code {
 		get { return this._Code; }
 		set { this._Code = value.ToLowerInvariant(); }
 	}
 
-	[Column("name")]
 	public required string Name { get; set; }
 
-	[Column("logo_url")]
 	public string? LogoUrl { get; set; }
 
-	[Column("status")]
 	// Tenant lifecycle. Soft deletion still uses BaseAttributes.IsDeleted.
 	public TenantStatus Status { get; set; } = TenantStatus.Pending;
 
-	[Column("max_users")]
 	public required int MaxUsers { get; set; }
 
-	[Column("legal_name")]
 	public string? LegalName { get; set; }
 
-	[Column("description")]
 	public string? Description { get; set; }
 
-	[Column("website_url")]
 	public string? WebsiteUrl { get; set; }
 
-	[Column("billing_email")]
 	public string? BillingEmail { get; set; }
 
-	[Column("support_email")]
 	public string? SupportEmail { get; set; }
 
-	[Column("default_locale")]
 	public string? DefaultLocale { get; set; }
 
-	[Column("timezone")]
 	public string? Timezone { get; set; }
 
 	// Staff-internal operator notes. NEVER expose on tenant-scope responses.
-	[Column("notes")]
 	public string? Notes { get; set; }
 
-	[Column("last_activity_at")]
 	public DateTime? LastActivityAt { get; set; }
 
 	// navigation properties

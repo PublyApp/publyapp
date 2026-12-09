@@ -438,6 +438,7 @@ public class AppDbContext : Microsoft.EntityFrameworkCore.DbContext, IDataProtec
 		base.OnModelCreating(modelBuilder);
 
 		modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+		BaseAttributesMapping.Apply(modelBuilder);
 
 		// An audit row's actor is optional (an unknown-account sign-in attempt
 		// has none), and an optional relationship defaults to no delete action.
