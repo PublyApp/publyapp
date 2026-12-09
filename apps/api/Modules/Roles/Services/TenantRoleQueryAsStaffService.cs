@@ -211,18 +211,20 @@ public interface ITenantRoleQueryAsStaffService {
 
 // Server-side projection of one member row; the ids are nullable because the entity
 // ids are, and are coalesced when the page is mapped.
-internal sealed record TenantRoleUserRow(
-	Guid? UserAccountId,
-	Guid? UserId,
-	string Email,
-	string? FirstName,
-	string? LastName,
-	string? AvatarUrl,
-	UserStatus UserStatus,
-	AccountStatus AccountStatus,
-	bool IsFullAccess,
-	DateTime AssignedAt
-);
+// Filled with an object initializer (member-init expression) so EF Core can bind later
+// Where/OrderBy member accesses to the projected columns; a positional constructor cannot.
+internal sealed record TenantRoleUserRow {
+	public Guid? UserAccountId { get; init; }
+	public Guid? UserId { get; init; }
+	public required string Email { get; init; }
+	public string? FirstName { get; init; }
+	public string? LastName { get; init; }
+	public string? AvatarUrl { get; init; }
+	public UserStatus UserStatus { get; init; }
+	public AccountStatus AccountStatus { get; init; }
+	public bool IsFullAccess { get; init; }
+	public DateTime AssignedAt { get; init; }
+}
 
 [Service(ServiceLifetime.Scoped)]
 public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffService {
@@ -503,22 +505,22 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 			where uap.RoleId == args.RoleId
 				&& ua.TenantId == args.TenantId
 				&& !u.IsDeleted
-			select new TenantRoleUserRow(
-				ua.Id,
-				u.Id,
-				u.Email,
-				u.FirstName,
-				u.LastName,
-				u.AvatarUrl,
-				u.Status,
-				ua.Status,
-				this._DbContext.UserAccountRole
+			select new TenantRoleUserRow {
+				UserAccountId = ua.Id,
+				UserId = u.Id,
+				Email = u.Email,
+				FirstName = u.FirstName,
+				LastName = u.LastName,
+				AvatarUrl = u.AvatarUrl,
+				UserStatus = u.Status,
+				AccountStatus = ua.Status,
+				IsFullAccess = this._DbContext.UserAccountRole
 					.Any(other => other.UserAccountId == ua.Id
 						&& !other.Role.IsDeleted
 						&& other.Role.IsFullAccess),
 				// Use the junction CreatedAt as "assigned at" for default sorting.
-				uap.CreatedAt
-			);
+				AssignedAt = uap.CreatedAt,
+			};
 
 		query = TenantRoleQueryAsStaffService._ApplyRoleUserSearch(query, search);
 

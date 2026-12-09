@@ -14,11 +14,12 @@ namespace PublyApp.Api.Lib.Architecture;
 /// <summary>
 /// #2674 guard: a query that keeps only live tenant memberships uses the one shared
 /// specification <see cref="UserAccount.IsLiveTenantMembership"/>, never a hand-written
-/// <c>x.Scope == AccountScope.Tenant</c>. Syntactic scan of <c>Modules/</c> and <c>Lib/</c>
-/// (not <c>Lib/Testing</c>, not specs, not the entity that defines the rule). Every
+/// <c>x.Scope == AccountScope.Tenant</c>. Syntactic scan of <c>Modules/</c>, <c>Lib/</c>,
+/// <c>Infrastructure/</c>, <c>Data/</c> and <c>Program.cs</c> (not <c>Lib/Testing</c>, not specs, not the entity that defines the rule). Every
 /// remaining comparison is allow-listed per file with a reason: the allow-list is exact
 /// (file + count), so a new copy fails and an entry that no longer matches fails too.
-/// Blind spot: a comparison through a pattern (<c>x.Scope is AccountScope.Tenant</c>).
+/// Blind spots: a comparison through a pattern (<c>x.Scope is AccountScope.Tenant</c>), and a
+/// justified copy swapped for a new hand-written one in the same file (the count stays equal).
 /// </summary>
 public sealed class LiveTenantMembershipGuardSpec {
 	private sealed record Allowed(string File, int Count, string Reason);
@@ -30,9 +31,9 @@ public sealed class LiveTenantMembershipGuardSpec {
 	private static readonly Allowed[] _AllowList = [
 		new("Modules/AuditLogs/Services/TenantActivityQueryService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (audit history of a former member)"),
 		new("Modules/Dashboard/Services/DashboardQueryService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (counts accounts alive during the period)"),
-		new("Modules/Impersonations/Services/ImpersonationService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (unchanged here, tracked apart)"),
-		new("Modules/Permissions/Services/PermissionService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule + " (staff / tenant / project switch on a projection)"),
-		new("Modules/Roles/Services/RoleService.cs", 1, "predicate sits on a navigation (uap.UserAccount), not on a UserAccount range variable"),
+		new("Modules/Impersonations/Services/ImpersonationService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (unchanged here; removable when https://github.com/PublyApp/publyapp/issues/2685 lands)"),
+		new("Modules/Permissions/Services/PermissionService.cs", 1, "is the live rule, kept by hand because it filters a projected row (not a UserAccount range variable) inside a staff / tenant / project switch"),
+		new("Modules/Roles/Services/RoleService.cs", 1, "is the live rule through a navigation (uap.UserAccount): the specification is an Expression<Func<UserAccount, bool>> and does not apply to a navigation"),
 		new("Modules/Roles/Services/StaffRoleAsStaffService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 		new("Modules/Users/Seeders/UserAccountSeeder.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (seeder reuses existing rows)"),
 		new("Modules/Users/Services/AccountService.cs", 3, LiveTenantMembershipGuardSpec._NotALiveRule + " (identity conflict covers tenant and project accounts)"),
@@ -46,13 +47,16 @@ public sealed class LiveTenantMembershipGuardSpec {
 		new("Lib/RequestAuthContext.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 	];
 
-	private static readonly string[] _ScannedFolders = ["Modules", "Lib"];
+	private static readonly string[] _ScannedFolders = ["Modules", "Lib", "Infrastructure", "Data"];
+
+	private static readonly string[] _ScannedRootFiles = ["Program.cs"];
 
 	[Fact]
 	public void ItShouldFindNoUnlistedHandWrittenTenantScopeComparison() {
 		var apiRoot = ApiSourceRoot.Find();
 		var counts = LiveTenantMembershipGuardSpec._ScannedFolders
 			.SelectMany(folder => Directory.EnumerateFiles(Path.Combine(apiRoot, folder), "*.cs", SearchOption.AllDirectories))
+			.Concat(LiveTenantMembershipGuardSpec._ScannedRootFiles.Select(file => Path.Combine(apiRoot, file)))
 			.Select(file => Path.GetRelativePath(apiRoot, file).Replace('\\', '/'))
 			.Where(LiveTenantMembershipGuardSpec._IsScanned)
 			.Select(file => (File: file, Count: LiveTenantMembershipGuardSpec._CountComparisons(File.ReadAllText(Path.Combine(apiRoot, file)))))
