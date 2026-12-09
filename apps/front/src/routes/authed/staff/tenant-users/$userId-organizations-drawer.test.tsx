@@ -233,4 +233,21 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 			screen.getByRole('button', { name: 'link-companies-confirm' }),
 		).toBeTruthy();
 	});
+
+	test('shows the error with a retry, and no rows, when the picker is refused with a 403', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue({
+			data: undefined,
+			isPending: false,
+			isLoading: false,
+			isFetching: false,
+			isError: true,
+			error: { status: 403, title: 'Forbidden', detail: 'denied' },
+			refetch: vi.fn<() => void>(),
+		});
+
+		renderHost();
+
+		expect(screen.getByTestId('link-companies-error')).toBeTruthy();
+		expect(screen.queryByTestId('link-companies-options')).toBeNull();
+	});
 });

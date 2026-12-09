@@ -315,7 +315,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return await query.CountAsync(cancellationToken);
 	}
 
-	// JUSTIFIED cross-tenant: the staff tenant list counts projects across all tenants.
 	// Tenants among `tenantIds` where the named user has a live membership
 	// (one query over the page's ids); null when no user was named.
 	private async Task<HashSet<Guid>?> _FindLinkedTenantIdsAsync(
@@ -332,6 +331,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			where ua.Scope == AccountScope.Tenant
 				&& !ua.IsDeleted
 				&& ua.UserId == userId
+				&& ua.ProjectId == null
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 			select ua.TenantId ?? Guid.Empty
@@ -340,6 +340,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return linked.ToHashSet();
 	}
 
+	// JUSTIFIED cross-tenant: the staff tenant list counts projects across all tenants.
 	public async Task<FindTenantsAsStaffServiceResult> FindTenantsAsStaffAsync(
 		FindTenantsAsStaffArgs args,
 		CancellationToken cancellationToken = default

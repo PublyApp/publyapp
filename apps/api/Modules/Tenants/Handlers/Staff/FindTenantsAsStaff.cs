@@ -8,6 +8,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Services;
 
@@ -163,12 +164,43 @@ public class FindTenantsAsStaffResponse : CursorPaginatedResult<TenantAsStaffLis
 }
 
 public sealed class FindTenantsAsStaff {
-	public static async Task<Results<Ok<FindTenantsAsStaffResponse>, AppBadRequestHttpResult>>
+	private static async Task<bool> _CanReadUserMembershipsAsync(
+		IRequestAuthContext authContext,
+		IPermissionService permissionService
+	) {
+		if (authContext.AccountStaff is not { } staff) {
+			return false;
+		}
+
+		var permissions = await permissionService.GetPermissionsAsync(staff.UserId);
+		return permissions.Contains(PermissionService.WildcardPermission)
+			|| permissions.Contains(AppPermissions.Staff.Users.GET_FOR_TENANT.Key);
+	}
+
+	public static async Task<Results<Ok<FindTenantsAsStaffResponse>, AppBadRequestHttpResult, AppForbiddenHttpResult>>
 	Handle(
 		[AsParameters] FindTenantsAsStaffQuery findTenantsAsStaffQuery,
 		[FromServices] ITenantAsStaffService tenantAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IPermissionService permissionService,
 		CancellationToken cancellationToken
 	) {
+		// The membership flag exposes another user's organisations: the same
+		// permission as the users endpoints, not just Tenants.LIST. A denied
+		// request is refused, never silently stripped of the parameter.
+		if (
+			findTenantsAsStaffQuery.LinkedUserId is not null
+			&& !await FindTenantsAsStaff._CanReadUserMembershipsAsync(
+				authContext,
+				permissionService
+			)
+		) {
+			return TypedProblems.Forbidden(
+				"User does not have the necessary permissions",
+				ResponseKeys.UserDoesNotHaveTheNecessaryPermissions
+			);
+		}
+
 		// Parse cursor - Guid.Empty means first page
 		var cursorStr = findTenantsAsStaffQuery.GetCursor();
 		var cursorGuid = Guid.Empty;
