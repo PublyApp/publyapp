@@ -140,6 +140,12 @@ public sealed class ScheduledPublicationItem {
 	public string? FailureCategory { get; init; }
 	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
 	public string? FailureReason { get; init; }
+	/// <summary>Failing thread segment (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegment { get; init; }
+	/// <summary>Thread length for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegmentTotal { get; init; }
+	/// <summary>Missing image (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureImage { get; init; }
 }
 
 /// <summary>Arguments for the queue/calendar list (D3 Task 4).</summary>
@@ -976,7 +982,7 @@ public sealed class PublicationService : IPublicationService {
 			var summary = summaries.GetValueOrDefault(postId, PostStatusSummaryQuery.Empty);
 
 			var failure = PublicationFailureCategoryWire.ResolveForStatus(
-				publication.Status, publication.LastError, publication.FailureReason
+				publication.Status, publication.LastError, publication.FailureReason, publication.FailureDetail()
 			);
 			items.Add(new ScheduledPublicationItem {
 				PublicationId = publication.GetRequiredId(),
@@ -1004,8 +1010,11 @@ public sealed class PublicationService : IPublicationService {
 				// service's clear-on-resume invariant.
 				LastError = failure.Cause,
 				FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
+				FailureSegment = failure.Detail.Segment,
+				FailureSegmentTotal = failure.Detail.SegmentTotal,
+				FailureImage = failure.Detail.Image,
 				FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
-					publication.Status, publication.FailureCategory
+					publication.Status, publication.FailureCategory, failure.Reason
 				),
 			});
 		}

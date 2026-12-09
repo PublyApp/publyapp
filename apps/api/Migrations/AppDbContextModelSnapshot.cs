@@ -1547,9 +1547,21 @@ namespace PublyApp.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failure_category");
 
+                    b.Property<int?>("FailureImage")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_image");
+
                     b.Property<int?>("FailureReason")
                         .HasColumnType("integer")
                         .HasColumnName("failure_reason");
+
+                    b.Property<int?>("FailureSegment")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_segment");
+
+                    b.Property<int?>("FailureSegmentTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_segment_total");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
@@ -1617,7 +1629,9 @@ namespace PublyApp.Api.Migrations
                         {
                             t.HasCheckConstraint("CK_Publication_FailureCategory", "failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5)");
 
-                            t.HasCheckConstraint("CK_Publication_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6)");
+                            t.HasCheckConstraint("CK_Publication_FailureDetail", "(failure_segment IS NULL OR failure_segment >= 1) AND (failure_segment_total IS NULL OR failure_segment_total >= 1) AND (failure_image IS NULL OR failure_image >= 1)");
+
+                            t.HasCheckConstraint("CK_Publication_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)");
 
                             t.HasCheckConstraint("CK_Publication_Status", "status IN (10, 20, 30, 40, 50)");
                         });
