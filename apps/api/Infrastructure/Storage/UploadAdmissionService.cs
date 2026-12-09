@@ -44,6 +44,36 @@ public abstract record UploadAdmissionResult {
 		public long AvailableBytes {
 			get { return this.MaxBytes - this.UsedBytes; }
 		}
+
+		/// <summary>
+		/// Which budget ran out and by how much, in plain words (owner product rule: a
+		/// transparent failure cause). Callers wrap it in their own "refused" sentence.
+		/// </summary>
+		public string DescribeShortfall() {
+			var scopeName = this.ExhaustedScope switch {
+				UploadBudgetScope.Global => "the shared storage budget",
+				UploadBudgetScope.CreatorUser => "your personal storage budget",
+				_ => throw new ArgumentOutOfRangeException(
+					nameof(this.ExhaustedScope), this.ExhaustedScope, "Unhandled UploadBudgetScope"
+				),
+			};
+			var humanAvailable = Rejected._FormatBytes(Math.Max(0, this.AvailableBytes));
+			var humanRequested = Rejected._FormatBytes(this.RequestedBytes);
+			return $"{scopeName} has {humanAvailable} free, which is less than this file's {humanRequested}";
+		}
+
+		private static string _FormatBytes(long bytes) {
+			if (bytes >= 1_000_000_000) {
+				return $"{bytes / 1_000_000_000.0:0.#} GB";
+			}
+			if (bytes >= 1_000_000) {
+				return $"{bytes / 1_000_000.0:0.#} MB";
+			}
+			if (bytes >= 1_000) {
+				return $"{bytes / 1_000.0:0.#} kB";
+			}
+			return $"{bytes} B";
+		}
 	}
 }
 
