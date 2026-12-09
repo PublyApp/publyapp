@@ -56,6 +56,28 @@ public class Session : INoTenantEntity {
 	[Column("impersonation_expires_at")]
 	public DateTime? ImpersonationExpiresAt { get; set; }
 
+	/// <summary>
+	/// The only tenant an impersonation session may act on, fixed when it is started.
+	/// Null on ordinary sessions.
+	/// </summary>
+	[Column("impersonated_tenant_id")]
+	public Guid? ImpersonatedTenantId { get; set; }
+
+	/// <summary>
+	/// Whether this session may be used for a request aimed at <paramref name="requestedTenantId"/>.
+	/// Ordinary sessions are never restricted. An impersonation session is bound to its tenant and
+	/// fails closed: no tenant, another tenant, or no recorded tenant all refuse it.
+	/// </summary>
+	public bool IsUsableForTenant(string? requestedTenantId) {
+		if (!this.IsImpersonation) {
+			return true;
+		}
+
+		return this.ImpersonatedTenantId is Guid bound
+			&& Guid.TryParse(requestedTenantId, out var requested)
+			&& requested == bound;
+	}
+
 	public bool IsImpersonationValid() {
 		return this.IsImpersonation
 			&& this.ImpersonationExpiresAt is not null

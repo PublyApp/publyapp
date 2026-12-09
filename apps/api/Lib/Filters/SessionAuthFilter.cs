@@ -61,6 +61,19 @@ public class SessionAuthFilter : IEndpointFilter {
 			return TypedProblems.Unauthorized("Session token is invalid or expired", ResponseKeys.Unauthorized);
 		}
 
+		// An impersonation token only works for the tenant it was started for. Checked here, once,
+		// for every route behind session authentication (tenant routes, user-level routes, staff).
+		var requestedTenantId = CheckRequiredHeaderFilter.ResolveValue(
+			httpContext, authContext, env.TENANT_ID_HEADER_KEY, auth => auth.TenantId
+		);
+		if (!sessionData.Session.IsUsableForTenant(requestedTenantId)) {
+			this._Logger.LogDebug("Impersonation session used outside its tenant");
+			return TypedProblems.Forbidden(
+				"User does not have access to this tenant",
+				ResponseKeys.Forbidden
+			);
+		}
+
 		// Attach userId for downstream filters/handlers
 		authContext.SessionToken = sessionToken;
 		authContext.UserId = sessionData.User.Id;
@@ -86,7 +99,11 @@ public static class SessionAuthFilterExtensions {
 	public static RouteGroupBuilder WithSessionAuthentication(this RouteGroupBuilder builder) {
 		return builder
 			.AddEndpointFilter<SessionAuthFilter>()
-			.ProducesAppProblem(StatusCodes.Status401Unauthorized, StatusCodes.Status500InternalServerError);
+			.ProducesAppProblem(
+				StatusCodes.Status401Unauthorized,
+				StatusCodes.Status403Forbidden,
+				StatusCodes.Status500InternalServerError
+			);
 	}
 
 	/// <summary>
@@ -98,6 +115,7 @@ public static class SessionAuthFilterExtensions {
 		return builder
 			.AddEndpointFilter<SessionAuthFilter>()
 			.Produces<AppProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")
+			.Produces<AppProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")
 			.Produces<AppProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json");
 	}
 }

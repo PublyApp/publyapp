@@ -95,6 +95,7 @@ public class ImpersonationService : IImpersonationService {
 			Token = ImpersonationService._GenerateSessionToken(),
 			ExpiresAt = expiresAt,
 			IsImpersonation = true,
+			ImpersonatedTenantId = tenantId,
 			ImpersonatingStaffUserId = staffUserId,
 			ImpersonationReason = reason,
 			ImpersonationExpiresAt = expiresAt
@@ -223,10 +224,10 @@ public class ImpersonationService : IImpersonationService {
 		}
 
 		// The session stays valid only while the impersonated user still has a usable
-		// tenant membership (same rule as the tenant request filter).
+		// membership in the tenant it was started for (same rule as the tenant request filter).
 		var liveMembershipQuery =
 			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
-			where ua.UserId == session.UserId
+			where ua.UserId == session.UserId && ua.TenantId == session.ImpersonatedTenantId
 			select ua.Id;
 
 		return await liveMembershipQuery.AnyAsync(cancellationToken);
