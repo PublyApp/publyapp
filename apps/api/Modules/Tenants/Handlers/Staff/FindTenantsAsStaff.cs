@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -173,8 +174,10 @@ public sealed class FindTenantsAsStaff {
 		}
 
 		var permissions = await permissionService.GetPermissionsAsync(staff.UserId);
-		return permissions.Contains(PermissionService.WildcardPermission)
-			|| permissions.Contains(AppPermissions.Staff.Users.GET_FOR_TENANT.Key);
+		return PermissionLogic.IsGranted(
+			permissions,
+			PermissionLogic.AllOf(AppPermissions.Staff.Users.GET_FOR_TENANT)
+		);
 	}
 
 	public static async Task<Results<Ok<FindTenantsAsStaffResponse>, AppBadRequestHttpResult, AppForbiddenHttpResult>>

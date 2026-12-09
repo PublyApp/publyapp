@@ -327,11 +327,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		}
 
 		var linked = await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& ua.UserId == userId
-				&& ua.ProjectId == null
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where ua.UserId == userId
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 			select ua.TenantId ?? Guid.Empty
@@ -539,10 +536,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		// Fetch users count for all tenant IDs
 		var usersCounts = await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 			group ua by ua.TenantId into g
@@ -576,10 +571,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
 		var ownersCountDict = (await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& ua.TenantId != null
 				&& tenantIds.Contains(ua.TenantId.Value)
 				&& ua.UserAccountRoles.Any(uar => uar.Role.IsFullAccess && !uar.Role.IsDeleted)
@@ -706,12 +699,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		).ToListAsync(cancellationToken);
 		var bandFacets = await (
 			from tenant in query
-			let tenantMembers = this._DbContext.UserAccount.AsNoTracking().Count(ua =>
-				ua.TenantId == tenant.Id
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			)
+			let tenantMembers = this._DbContext.UserAccount.AsNoTracking()
+				.Where(UserAccount.IsLiveTenantMembership)
+				.Count(ua => ua.TenantId == tenant.Id && !ua.User.IsDeleted)
 			let band = tenant.MaxUsers <= 0
 				? 0
 				: (long)tenantMembers * 200 >= 199L * tenant.MaxUsers
@@ -723,10 +713,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			select new { Band = g.Key, Count = g.Count() }
 		).ToListAsync(cancellationToken);
 		var members = await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			where !ua.User.IsDeleted
 				&& query.Any(tenant => tenant.Id == ua.TenantId)
 			select ua
 		).CountAsync(cancellationToken);
@@ -1062,10 +1050,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// otherwise a staff-deleted user's still-present account row inflates this count
 		// past what the tenant users list actually shows.
 		var count =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 
@@ -1081,14 +1067,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// holders, not the *active* owners tracked by the last-admin invariant in
 		// TenantUserMembershipOperations.
 		var count =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join p in this._DbContext.Role on uap.RoleId equals p.Id
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
 				&& p.IsFullAccess
 				&& !p.IsDeleted
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 
