@@ -1540,7 +1540,6 @@ const checkCentralHeaderInvariants = (
 		!deepEqualJson(pullRequestKeys, ['types']) ||
 		!deepEqualJson(pullRequestTypes, [
 			'opened',
-			'edited',
 			'reopened',
 			'synchronize',
 			'ready_for_review',

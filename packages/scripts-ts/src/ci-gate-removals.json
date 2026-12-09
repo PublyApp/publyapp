@@ -1499,6 +1499,36 @@
 			"step_id": "ci.yml::guards::Test quality ratchet",
 			"reason": "#2614: check-quality-ratchet.ts and its vitest suite were replaced by the shared `conventions quality` command, which owns the measurement and its tests in the exact-pinned @radandevist/conventions package. The step in the same lane now runs that command on the same tree; no check was dropped, only its test process left this repository.",
 			"removed_at": "2026-12-07"
+		},
+		{
+			"step_id": "ci.yml::docs-react::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-build::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-guards::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-quality::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::guards::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::quality-js::Setup .NET",
+			"reason": "#2710: this job never runs .NET (its steps read pnpm, node, vitest, front build, lint and doc checks only; no dotnet, just-to-dotnet or kiota call), so the Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
 		}
 	]
 }
