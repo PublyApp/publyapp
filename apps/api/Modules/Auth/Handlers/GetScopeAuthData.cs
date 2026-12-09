@@ -90,39 +90,14 @@ public sealed class GetScopeAuthData {
 		}
 
 		if (query.IsStaffScope()) {
-			// Staff scope reuses this payload shape with a reserved scope identifier.
-			var isUserStaffUser = await accountService.IsUserStaffUserAsync(userId, cancellationToken);
-
-			if (!isUserStaffUser) {
-				if (logger.IsEnabled(LogLevel.Warning)) {
-					logger.LogWarning(
-						"Attempt to access staff auth data by user who is not a staff member, {@LogData}",
-						new {
-							UserId = userId,
-							Scope = query.Scope,
-						}
-					);
-				}
-
-				return TypedProblems.Forbidden("User is not a staff member", ResponseKeys.NotAStaffUser);
-			}
-
-			// Get the user's roles and permissions for the staff scope
-			var staffRoleItems = await roleService.GetStaffRolesWithPermissionsAsync(
+			return await GetScopeAuthData._GetStaffAuthDataAsync(
 				userId,
-				cancellationToken: cancellationToken
-			);
-
-			// Same computation as the authorization filters: a soft-deleted permission grants nothing.
-			var staffPermissionSet = await permissionService.GetPermissionsAsync(userId);
-
-			return TypedResults.Ok(
-				new GetScopeAuthDataStaff {
-					Code = "staff",
-					Roles = staffRoleItems,
-					IsAdmin = PermissionLogic.IsFullAccess(staffPermissionSet),
-					Permissions = staffPermissionSet.ToList()
-				}
+				query,
+				logger,
+				accountService,
+				roleService,
+				permissionService,
+				cancellationToken
 			);
 		}
 
@@ -211,6 +186,57 @@ public sealed class GetScopeAuthData {
 				Roles = tenantRoleItems,
 				IsAdmin = PermissionLogic.IsFullAccess(tenantPermissionSet),
 				Permissions = tenantPermissionSet.ToList()
+			}
+		);
+	}
+
+	private static async Task<
+		Results<
+			Ok<GetScopeAuthDataStaff>,
+			Ok<GetScopeAuthDataTenant>,
+			AppForbiddenHttpResult
+		>
+	> _GetStaffAuthDataAsync(
+		Guid userId,
+		GetScopeAuthDataQuery query,
+		ILogger<GetScopeAuthData> logger,
+		IAccountService accountService,
+		IRoleService roleService,
+		IPermissionService permissionService,
+		CancellationToken cancellationToken
+	) {
+		// Staff scope reuses this payload shape with a reserved scope identifier.
+		var isUserStaffUser = await accountService.IsUserStaffUserAsync(userId, cancellationToken);
+
+		if (!isUserStaffUser) {
+			if (logger.IsEnabled(LogLevel.Warning)) {
+				logger.LogWarning(
+					"Attempt to access staff auth data by user who is not a staff member, {@LogData}",
+					new {
+						UserId = userId,
+						Scope = query.Scope,
+					}
+				);
+			}
+
+			return TypedProblems.Forbidden("User is not a staff member", ResponseKeys.NotAStaffUser);
+		}
+
+		// Get the user's roles and permissions for the staff scope
+		var staffRoleItems = await roleService.GetStaffRolesWithPermissionsAsync(
+			userId,
+			cancellationToken: cancellationToken
+		);
+
+		// Same computation as the authorization filters: a soft-deleted permission grants nothing.
+		var staffPermissionSet = await permissionService.GetPermissionsAsync(userId);
+
+		return TypedResults.Ok(
+			new GetScopeAuthDataStaff {
+				Code = "staff",
+				Roles = staffRoleItems,
+				IsAdmin = PermissionLogic.IsFullAccess(staffPermissionSet),
+				Permissions = staffPermissionSet.ToList()
 			}
 		);
 	}
