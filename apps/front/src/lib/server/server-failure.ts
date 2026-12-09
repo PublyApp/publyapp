@@ -54,10 +54,9 @@ const toUnknownFailurePayload = (error: unknown) => {
 
 // Internal ServerFailure metadata, never rendered raw: the displayed copy comes
 // from t() keyed off .status/.translationKey (__root.tsx).
-// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
 const VALIDATION_FAILURE_TITLE = 'Validation failed';
-// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
 const VALIDATION_FAILURE_DETAIL = 'One or more input fields are invalid.';
+const REQUEST_FAILED_TEXT = 'Request failed';
 
 /** A 422 field-errors payload: one builder for an API failure and a local zod one. */
 export const toValidationFailurePayload = (
@@ -100,10 +99,8 @@ export const toServerFailurePayload = (
 		return {
 			responseStatusCode: failure.status,
 			status: failure.status,
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			title: failure.title ?? 'Request failed',
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			detail: failure.detail ?? 'Request failed',
+			title: failure.title ?? REQUEST_FAILED_TEXT,
+			detail: failure.detail ?? REQUEST_FAILED_TEXT,
 			translationKey: failure.translationKey,
 			traceId: readTraceId(failure.extensions),
 		};

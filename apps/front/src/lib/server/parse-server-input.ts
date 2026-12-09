@@ -137,7 +137,7 @@ const sameCode = (a: FieldErrorCode, b: FieldErrorCode): boolean =>
 	JSON.stringify(a) === JSON.stringify(b);
 
 /** Zod issues as the API's `errorCodes` dictionary: field path -> codes. */
-export const toFieldErrorCodes = (issues: readonly Issue[], data: unknown) => {
+const toFieldErrorCodes = (issues: readonly Issue[], data: unknown) => {
 	const byField = new Map<string, FieldErrorCode[]>();
 	for (const issue of issues) {
 		const field = issue.path.map(String).join('.') || ROOT_FIELD;
