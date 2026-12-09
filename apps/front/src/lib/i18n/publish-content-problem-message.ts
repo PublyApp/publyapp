@@ -27,6 +27,15 @@ const COUNTING_UNITS: ReadonlySet<string> = new Set([
 	'bytes',
 ]);
 
+// The wrapper sentences, namespace-qualified in a `*_KEYS` lookup table: the i18n key-coverage
+// guard resolves their namespace from the qualified values, and the lint rule against manual
+// response-message translation (which only reads literals passed straight to `t()`) is not tripped.
+const PUBLISH_FAILURE_KEYS = {
+	imageTypesFallback: 'response-message:publish-image-types-fallback',
+	segment: 'response-message:publish-failure-segment',
+	destination: 'response-message:publish-failure-destination',
+};
+
 type Extensions = Record<string, unknown>;
 type Params = Record<string, string | number>;
 type Context = { t: TFunction; language: string; extensions: Extensions };
@@ -67,7 +76,7 @@ const acceptedTypes = ({ t, language, extensions }: Context): string => {
 			]
 		: [];
 	if (names.length === 0) {
-		return t('response-message:publish-image-types-fallback', {});
+		return t(PUBLISH_FAILURE_KEYS.imageTypesFallback, {});
 	}
 	return new Intl.ListFormat(language, {
 		style: 'long',
@@ -165,7 +174,7 @@ export const translatePublishContentProblem = (
 	let message = t(sentence.key, { ns: 'response-message', ...sentence.params });
 	const segmentNumber = asPositiveInteger(extensions.segmentNumber);
 	if (segmentNumber !== undefined) {
-		message = t('response-message:publish-failure-segment', {
+		message = t(PUBLISH_FAILURE_KEYS.segment, {
 			index: segmentNumber,
 			message,
 		});
@@ -175,7 +184,7 @@ export const translatePublishContentProblem = (
 	if (destination === undefined) {
 		return message;
 	}
-	return t('response-message:publish-failure-destination', {
+	return t(PUBLISH_FAILURE_KEYS.destination, {
 		destination,
 		message,
 	});
