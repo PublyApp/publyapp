@@ -2,15 +2,16 @@
 
 Domain terms as the code uses them. One line each: meaning, then the code type (under
 `apps/api/Modules/`). Use these words in code, docs, issues and UI keys; « Avoid » lists the synonyms
-that already caused mixed wording. Rules about these terms: [`docs/guides/domain-model.md`](docs/guides/domain-model.md).
+that already caused mixed wording. Rules about these terms: [`domain-model.md`](domain-model.md).
 
 ## Scopes and people
 
 - **Tenant**: a customer organisation, the unit of isolation. `Tenants/Entities/Tenant`
-  (`TenantStatus`: Pending, Active, Suspended). In UI text: « organisation ». Avoid: company, client,
-  workspace, account (issue #2676: `TenantUserCompany*` types are the legacy exception, do not copy them).
-- **Organisation**: the UI word for a tenant (EN and FR). Never a separate type; code says `Tenant`.
-  Avoid: organization (US spelling) in new code and keys.
+  (`TenantStatus`: Pending, Active, Suspended). Avoid: company, client,
+  workspace, account (`TenantUserCompany*` types are a legacy exception, do not copy them).
+- **Organization**: the UI word for a tenant: « Organization » in English, « organisation » in French (the
+  owner asked French screens to say « organisations »). Never a separate type; code says `Tenant`; the i18n
+  namespace is `organizations`.
 - **Project**: a sub-space of a tenant that groups posts and social accounts. `Projects/Entities/Project`.
 - **Staff**: the platform operators (PublyApp's own team), `AccountScope.Staff`. Avoid: admin (an admin is
   a staff or tenant user with a full-access role), superuser.
@@ -28,7 +29,7 @@ that already caused mixed wording. Rules about these terms: [`docs/guides/domain
 - **Tenant user / member**: a user seen through their tenant membership. `TenantUserStatus` (Active,
   Suspended, GloballySuspended) from `UserAccount.GetTenantStatus`. « Member » is the UI word.
 - **Staff/tenant exclusivity**: a user has accounts of one kind only (staff, or tenant/project); suspended
-  accounts still count. See `docs/guides/architecture-details.md`.
+  accounts still count. See [`architecture-details.md`](architecture-details.md).
 
 ## Access
 

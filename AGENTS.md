@@ -242,7 +242,7 @@ The backend follows **Vertical Slice Architecture** using a **domain-first** mod
 ```
 apps/api/Modules/<Domain>/
 ├── Entities/                     # EF Core entities for the domain
-├── Services/                     # Domain services (business logic)
+├── Services/                     # Domain services (load, call entity, save)
 ├── Seeders/                      # Seeders for the domain
 ├── Permissions/                  # Permission definitions (used by seeder)
 ├── Endpoints/                    # Minimal API mappings (by route scope)
@@ -273,7 +273,7 @@ slice boundaries, permission enforcement, vertical slice design principles, and 
 
 **Rich domain (owner decision 2026-12-09):** a rule about one entity is a method or specification on that entity,
 the slice only loads, calls it and saves; entities carry no EF attribute. Rules, examples and the reviewer checklist:
-[`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`GLOSSARY.md`](GLOSSARY.md).
+[`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`docs/guides/glossary.md`](docs/guides/glossary.md).
 
 **Key principles (always apply):**
 - Domain-first modules: `apps/api/Modules/<Domain>/` — route scope expressed via handler folders + endpoint groups

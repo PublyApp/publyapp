@@ -1,6 +1,6 @@
 # Domain model guide (rich entities, thin slices)
 
-> Standing rule for `apps/api`. Owner decision 2026-12-09, issue #2694. Terms: [`GLOSSARY.md`](../../GLOSSARY.md).
+> Standing rule for `apps/api`. Owner decision 2026-12-09, issue #2694. Terms: [`glossary.md`](glossary.md).
 > It completes, and does not repeat, [`api-module-structure.md`](api-module-structure.md) (modules, slices),
 > [`docs/conventions/solid.md`](../conventions/solid.md), [`design-patterns.md`](design-patterns.md) and
 > [`ports-and-adapters.md`](ports-and-adapters.md) (side effects behind ports).
@@ -23,11 +23,13 @@ method (in-memory) or a static `Expression<Func<T, bool>>` specification (EF-tra
 - **After** (model example, `Modules/Users/Entities/UserAccount.cs`; rollout is issue #2674):
   ```csharp
   public static Expression<Func<UserAccount, bool>> IsLiveTenantMembership { get; } =
-  	ua => ua.Scope == AccountScope.Tenant && ua.TenantId != null && ua.ProjectId == null && !ua.IsDeleted;
+      ua => ua.Scope == AccountScope.Tenant && ua.TenantId != null && ua.ProjectId == null && !ua.IsDeleted;
   // caller
   from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
   where ua.UserId == u.Id
   ```
+  The swap is not a pure refactor: the old query lacks `!ua.IsDeleted`, tenant and project terms, the
+  specification adds them (that is the intended fix of #2674).
   Next in line: the **usable membership** rule (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended &&
   !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended`), copied 9 times in
   `Modules/Users/Services/AccountService.cs` and partly in `PermissionService` / `ImpersonationService`.
@@ -47,10 +49,12 @@ only what varies.
 
 - **Sign**: the same 2-3 lines before a `Create…` call in several files.
 - **Before**: `CryptoUtils.RandomString(INVITATION_TOKEN_LENGTH)` + `DateTime.UtcNow.AddDays(7)` before
-  `Invitation.CreateStaffInvitationWithRoles(...)`, written 5 times (`InvitationService` ×3,
-  `StaffRoleAsStaffService`, `TenantAsStaffService`).
-- **After** (target): `Invitation.CreateStaffInvitationWithRoles(email, roleIds, invitedBy, utcNow)` owns the token
-  and the 7-day expiry; `UserAccount.CreateTenantAccount(userId, tenantId)` is the existing good shape.
+  `Invitation.CreateStaffInvitationWithRoles(...)` or `CreateTenantInvitationWithRoles(...)`, written 5 times
+  (`InvitationService` ×3, `StaffRoleAsStaffService`, `TenantAsStaffService`).
+- **After** (target, issue #2694 design): `Invitation.IssueForStaff(email, roleIds, invitedBy, utcNow)` and
+  `Invitation.IssueForTenant(...)` own the token and the 7-day expiry (the `Create…WithRoles` factories stay for
+  tests that fix token and date). Other modules create invitations through the `InvitationIssuer` leaf service,
+  not by repeating the lines. `UserAccount.CreateTenantAccount(userId, tenantId)` is the existing good shape.
 - **When not to apply**: the value needs I/O (a sequence from the database, a call to a provider):
   the slice gets it and passes it in. Do not inject services into entities.
 
@@ -62,11 +66,15 @@ entity, saves. Neither holds a business `if` about one entity.
 
 - **Sign**: a handler, endpoint or service with a condition on one entity's fields that is not input
   validation, a load/save step or result-to-HTTP mapping.
-- **Before → After**: `SuspendStaffUser` is already right on the HTTP side: it calls
+- **Before → After**: `AccountService` decides the usable-membership rule inline in 9 queries
+  (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended && …`): the service should only load and call
+  `UserAccount.IsUsableMembership` (rule 1). `SuspendStaffUser` is the good shape on the HTTP side: it calls
   `IStaffUserLifecycleService.SuspendStaffUserAsync` and maps `NotFound` / `AlreadySuspended` /
-  `CannotSuspendLastAdmin` to `TypedProblems`. Below it, the service asks the entity
-  (`user.IsSuspended()` exists on `User`) instead of comparing `Status` itself; a state change with a
-  rule becomes an entity method (target shape: `user.Suspend()` returning whether it changed).
+  `CannotSuspendLastAdmin` to `TypedProblems`.
+- **Concurrency guard stays in the query**: a conditional `ExecuteUpdateAsync` whose `Where` checks the
+  current status (0 rows updated = someone else changed it first, as in
+  `StaffUserLifecycleService._ResolveSuspendStaffUserAfterNoRowsAsync`) stays in the service; it may reuse the
+  entity's specification for its `Where`, but it is not replaced by a method on a tracked entity.
 - **When not to apply**: FluentValidation of the request body and permission filters stay where
   they are (`api-module-structure.md`). Read-only list handlers with no rule need no entity call.
 
@@ -78,9 +86,9 @@ class next to the entity, never on the entity (issue #2690). The entity stays a 
 - **Sign**: `using System.ComponentModel.DataAnnotations.Schema;` or `[Index(` in `Modules/*/Entities/*.cs`
   (not `*Configuration.cs`).
 - **Before** (`Modules/Users/Entities/UserAccount.cs`): `[Table("user_accounts")]`,
-  `[Index(nameof(UserAccount.UserId), nameof(UserAccount.Scope))]`, `[Column("status")]` on the class.
+  `[Index(nameof(UserAccount.TenantId), nameof(UserAccount.Scope))]`, `[Column("status")]` on the class.
 - **After** (`Modules/Users/Entities/UserAccountConfiguration.cs`, which already holds the check
-  constraints): `builder.HasIndex(account => new { account.UserId, account.Scope });`,
+  constraints and indexes): `builder.HasIndex(account => new { account.TenantId, account.Scope });`,
   `builder.ToTable("user_accounts")`, `builder.Property(x => x.Status).HasColumnName("status")`.
 - **When not to apply**: `[JsonIgnore]` and other serializer attributes are not EF mapping; they stay
   until the entity stops being serialized. Do not migrate files you do not touch: #2690 does it in bulk.
@@ -91,7 +99,8 @@ Rule: before writing a predicate or a status mapping, search for it; reuse or mo
 
 - **Sign**: a new `!x.IsDeleted && x.Status != …` line; a new `switch` on a status enum; a new
   "effective status" helper. `TenantUserQueryService` maps the effective tenant-user status twice
-  (`:199-216`, `:371-389`) while `UserAccount.GetTenantStatus` already exists.
+  (`:199-216`, `:371-389`) while `UserAccount.GetTenantStatus` already exists. These are EF query filters, so the fix is a
+  specification next to `GetTenantStatus` (query form ↔ in-memory form, rule 1), not a call to it.
 - **How**: `codegraph_explore` on the rule's words, then `git grep` on the body shape
   (`git grep -n "Status != AccountStatus.Suspended" apps/api`). Two copies found → merge them in the PR.
 - **When not to apply**: two rules that look alike but mean different things (suspended accounts
@@ -132,4 +141,4 @@ Each item below is **Medium**: it blocks the merge.
 - [ ] An EF Core mapping attribute was added to an entity (mapping lives in `XxxConfiguration`).
 - [ ] A rule moved to or added on an entity has no pure `*.Spec.cs` test.
 - [ ] A new layer project, repository or cross-module shortcut was introduced for "domain" reasons.
-- [ ] A new domain word is used that is not in `GLOSSARY.md`, or an « Avoid » synonym is used.
+- [ ] A new domain word is used that is not in `glossary.md`, or an « Avoid » synonym is used (« Organization » / « organisation » on screen is fine: see the glossary).
