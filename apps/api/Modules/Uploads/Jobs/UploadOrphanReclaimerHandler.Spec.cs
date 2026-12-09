@@ -156,6 +156,32 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	}
 
 	[Fact]
+	public async Task ItShouldReleaseEveryStaleReservationOfOneCreatorInTheSameBatch() {
+		var firstPath = UploadOrphanReclaimerHandlerSpec._UniquePath("stale-reserved-a");
+		var secondPath = UploadOrphanReclaimerHandlerSpec._UniquePath("stale-reserved-b");
+		var userId = await this._SeedUserAsync();
+		var globalReservedBefore = await this._ReadGlobalReservedAsync();
+		await this._SeedLiveAssetAsync(firstPath, userId, 2048, UploadAssetState.Reserved);
+		await this._SeedLiveAssetAsync(secondPath, userId, 4096, UploadAssetState.Reserved);
+		await this._BackdateUpdatedAtAsync(firstPath, minutes: 10_000);
+		await this._BackdateUpdatedAtAsync(secondPath, minutes: 10_000);
+
+		await this._RunHandlerAsync();
+
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking()
+			.AnyAsync(a => a.RelativePath == firstPath || a.RelativePath == secondPath))
+			.Should().BeFalse("both stale reservations are deleted");
+		(await this._ReadGlobalReservedAsync()).Should().Be(globalReservedBefore,
+			"both holds on the global pool must return, not just one");
+		(await this._ReadCreatorReservedAsync(userId)).Should().Be(0,
+			"both holds on the creator pool must return, not just one");
+
+		await this._CleanupAsync(firstPath);
+		await this._CleanupAsync(secondPath);
+	}
+
+	[Fact]
 	public async Task ItShouldNotTouchAFreshReservedRow() {
 		var path = UploadOrphanReclaimerHandlerSpec._UniquePath("fresh-reserved");
 		var userId = await this._SeedUserAsync();

@@ -193,8 +193,8 @@ public sealed partial class PublishingDispatchArchitectureSpec : IDisposable {
 				+ "_ReclaimBatchAsync(System.Threading.CancellationToken)|"
 				+ "E5C5D2B5AC362B8A",
 			"PublyApp.Api.Modules.Uploads.Jobs.UploadOrphanReclaimerHandler."
-				+ "_ReclaimBatchAsync(System.Threading.CancellationToken)|"
-				+ "AF1D432419123381",
+				+ "_ReleaseStaleReservationsAsync(System.Int32,System.Threading."
+				+ "CancellationToken)|128A32053C1257EB",
 			"PublyApp.Api.Modules.Messaging.Jobs.EmailLogRetentionHandler."
 				+ "HandleAsync(PublyApp.Api.Infrastructure.Jobs.JobContext,System."
 				+ "Threading.CancellationToken)|A88C03982BF29A56",
