@@ -73,10 +73,8 @@ public class ImpersonationService : IImpersonationService {
 		var durationMinutes = args.DurationMinutes;
 
 		var tenantAccountQuery =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.Status != AccountStatus.Suspended
 			orderby this._DbContext.UserAccountRole.Any(uap =>
 				uap.UserAccountId == ua.Id
 				&& !uap.Role.IsDeleted
@@ -220,7 +218,18 @@ public class ImpersonationService : IImpersonationService {
 
 		var session = await sessionQuery.FirstOrDefaultAsync(cancellationToken);
 
-		return session is not null && session.IsImpersonationValid();
+		if (session is null || !session.IsImpersonationValid()) {
+			return false;
+		}
+
+		// The session stays valid only while the impersonated user still has a usable
+		// tenant membership (same rule as the tenant request filter).
+		var liveMembershipQuery =
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			where ua.UserId == session.UserId
+			select ua.Id;
+
+		return await liveMembershipQuery.AnyAsync(cancellationToken);
 	}
 
 	private static string _GenerateSessionToken() {
