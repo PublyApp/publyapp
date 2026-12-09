@@ -7,13 +7,12 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import { PageHeader } from '~/components/ui/product-page';
-import { preloadRouteQueries } from '~/lib/query/route-preload';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import {
-	POSTS_PUBLISH,
-	SOCIAL_ACCOUNTS_PUBLISH,
 	tenantPermissionsQueryOptions,
-	useTenantPermissions,
-} from '~/lib/query/tenant-permissions';
+	usePermissions,
+} from '~/lib/permissions/use-permissions';
+import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPublications,
 	tenantPublicationsQueryOptions,
@@ -96,9 +95,11 @@ const TenantPostsHistoryPage = () => {
 		cursor: controller.apiVariables.cursor,
 	});
 	const rows = toTenantPublicationRows(query.data);
-	const { hasPermission } = useTenantPermissions(tenantId);
-	const canPublish =
-		hasPermission(POSTS_PUBLISH) && hasPermission(SOCIAL_ACCOUNTS_PUBLISH);
+	const { can } = usePermissions();
+	const canPublish = can(
+		TENANT_PERMISSION.postsPublish,
+		TENANT_PERMISSION.socialAccountsPublish,
+	);
 	const qc = useQueryClient();
 	const hasInProgress = rows.some(
 		(publication) => publication.status === 'in_progress',

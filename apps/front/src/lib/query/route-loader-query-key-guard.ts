@@ -760,11 +760,11 @@ const CLOSED_DRAWER_FILES = new Map<
 		[
 			{
 				file: 'routes/authed/tenant/posts/_publish-on-block.tsx',
-				bindings: ['useTenantPermissions'],
+				bindings: ['usePermissions'],
 			},
 			{
 				file: 'routes/authed/tenant/posts/_destination-chips.tsx',
-				bindings: ['useTenantPermissions'],
+				bindings: ['usePermissions'],
 			},
 		],
 	],

@@ -53,18 +53,17 @@ const mocks = vi.hoisted(() => ({
 			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
 		>()
 		.mockResolvedValue(undefined),
-	useTenantPermissions:
-		vi.fn<
-			() => { permissions: string[]; hasPermission: (key: string) => boolean }
-		>(),
+	granted: [] as string[],
 	useTargetsQuery:
 		vi.fn<(...args: Parameters<UseTargetsQuery>) => TargetsQueryStub>(),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', () => ({
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => mocks.useTenantPermissions(),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (...keys: string[]) =>
+			keys.every((key) => mocks.granted.includes(key)),
+	}),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
@@ -130,15 +129,9 @@ import { useDestinationOverrides } from './_use-destination-overrides';
 import { usePublishSelection } from './_use-publish-selection';
 
 const allowPermission = (allowed: boolean) => {
-	mocks.useTenantPermissions.mockReturnValue({
-		permissions: allowed
-			? ['tenant.posts.publish', 'tenant.socialaccounts.publish']
-			: [],
-		hasPermission: (key: string) =>
-			allowed &&
-			(key === 'tenant.posts.publish' ||
-				key === 'tenant.socialaccounts.publish'),
-	});
+	mocks.granted = allowed
+		? ['tenant.posts.publish', 'tenant.socialaccounts.publish']
+		: [];
 };
 
 // D4 round-4 follow-up: the guard requires BOTH permissions. This helper
@@ -146,10 +139,7 @@ const allowPermission = (allowed: boolean) => {
 // holds only the socialaccounts verb (the asymmetric case the seeder also
 // covers on the back end — PublishNowForTenant.Spec.ItShouldReturn403WithoutPostsPublishEvenWithSocialAccountsPublish).
 const allowOnlyPermission = (key: string) => {
-	mocks.useTenantPermissions.mockReturnValue({
-		permissions: [key],
-		hasPermission: (requested: string) => requested === key,
-	});
+	mocks.granted = [key];
 };
 
 const stubTargets = () => {
