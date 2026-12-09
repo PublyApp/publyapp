@@ -365,42 +365,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
 		// Cursor sort field handlers work on Tenant entities only.
-		var sortFieldHandlers = new Dictionary<string, CursorSortFieldHandler<Tenant>>(
-			StringComparer.OrdinalIgnoreCase
-		) {
-			["created_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
-				cursorLookupQuery: () => this._DbContext.Tenant
-					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
-				keySelector: t => t.CreatedAt,
-				idSelector: t => t.Id,
-				cancellationToken
-			),
-			["updated_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
-				cursorLookupQuery: () => this._DbContext.Tenant
-					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
-				keySelector: t => t.UpdatedAt,
-				idSelector: t => t.Id,
-				cancellationToken
-			),
-			["name"] = CursorSortFieldHandlerFactory.Create<Tenant, string, Guid?>(
-				cursorLookupQuery: () => this._DbContext.Tenant
-					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
-				keySelector: t => t.Name,
-				idSelector: t => t.Id,
-				cancellationToken
-			),
-			["status"] = CursorSortFieldHandlerFactory.Create<Tenant, TenantStatus, Guid?>(
-				cursorLookupQuery: () => this._DbContext.Tenant
-					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
-				keySelector: t => t.Status,
-				idSelector: t => t.Id,
-				cancellationToken
-			),
-		};
+		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(cancellationToken);
 
 		// Validate sortId via TryGetValue
 		if (
@@ -438,12 +403,118 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			baseQuery = baseQuery.Where(t => statuses.Contains(t.Status));
 		}
 
+		var now = DateTime.UtcNow;
+		var (counts, panelCounts) = await this._FindTenantListCountsAsync(
+			baseQuery,
+			searchQuery,
+			args.Filters?.Status is { Count: > 0 },
+			now,
+			cancellationToken
+		);
+
+		// Apply cursor filter
+		if (args.Cursor != Guid.Empty) {
+			var cursorValue = await handler.GetCursorValue(args.Cursor);
+			if (cursorValue is null) {
+				return new FindTenantsAsStaffServiceResult.CursorNotFound(args.Cursor.ToString());
+			}
+			baseQuery = handler.ApplyFilter(baseQuery, cursorValue, isAsc);
+		}
+
+		// Apply ordering
+		var orderedQuery = handler.ApplyOrdering(baseQuery, isAsc);
+
+		// Fetch limit + 1 to detect more pages
+		var tenants = await orderedQuery
+			.Take(effectiveLimit + 1)
+			.ToListAsync(cancellationToken);
+
+		// Determine pagination state
+		string? nextCursor = null;
+		if (tenants.Count > effectiveLimit) {
+			tenants.RemoveAt(tenants.Count - 1);
+			nextCursor = tenants.Last().GetRequiredId().ToString();
+		}
+
+		var tenantIds = tenants.Select(t => t.GetRequiredId()).ToList();
+
+		var metrics = await this._FindTenantPageMetricsAsync(tenantIds, now, cancellationToken);
+
+		var linkedTenantIds = await this._FindLinkedTenantIdsAsync(
+			args.Filters?.LinkedUserId,
+			tenantIds,
+			cancellationToken
+		);
+
+		// Map to flattened API DTO
+		var items = TenantAsStaffService._MapTenantListItems(tenants, metrics, linkedTenantIds);
+
+		return new FindTenantsAsStaffServiceResult.Success(
+			new CursorPaginatedResult<TenantAsStaffListItem> {
+				Data = items,
+				NextCursor = nextCursor
+			},
+			counts,
+			panelCounts
+		);
+	}
+
+	private Dictionary<string, CursorSortFieldHandler<Tenant>> _CreateTenantSortFieldHandlers(
+		CancellationToken cancellationToken
+	) {
+		return new Dictionary<string, CursorSortFieldHandler<Tenant>>(
+			StringComparer.OrdinalIgnoreCase
+		) {
+			["created_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
+				cursorLookupQuery: () => this._DbContext.Tenant
+					.AsNoTracking()
+					.Where(t => !t.IsDeleted),
+				keySelector: t => t.CreatedAt,
+				idSelector: t => t.Id,
+				cancellationToken
+			),
+			["updated_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
+				cursorLookupQuery: () => this._DbContext.Tenant
+					.AsNoTracking()
+					.Where(t => !t.IsDeleted),
+				keySelector: t => t.UpdatedAt,
+				idSelector: t => t.Id,
+				cancellationToken
+			),
+			["name"] = CursorSortFieldHandlerFactory.Create<Tenant, string, Guid?>(
+				cursorLookupQuery: () => this._DbContext.Tenant
+					.AsNoTracking()
+					.Where(t => !t.IsDeleted),
+				keySelector: t => t.Name,
+				idSelector: t => t.Id,
+				cancellationToken
+			),
+			["status"] = CursorSortFieldHandlerFactory.Create<Tenant, TenantStatus, Guid?>(
+				cursorLookupQuery: () => this._DbContext.Tenant
+					.AsNoTracking()
+					.Where(t => !t.IsDeleted),
+				keySelector: t => t.Status,
+				idSelector: t => t.Id,
+				cancellationToken
+			),
+		};
+	}
+
+	private async Task<
+		(TenantListCounts Counts, TenantPanelCounts PanelCounts)
+	> _FindTenantListCountsAsync(
+		IQueryable<Tenant> baseQuery,
+		IQueryable<Tenant> searchQuery,
+		bool hasStatusFilter,
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
 		// Facets describe the whole collection (cursor and limit are pagination
 		// only). Every counter is a SQL aggregate: nothing is materialized per tenant.
-		var weekAgo = DateTime.UtcNow.AddDays(-7);
+		var weekAgo = now.AddDays(-7);
 		var listFacets = await this._FindTenantFacetsAsync(baseQuery, weekAgo, cancellationToken);
 		var panelFacets = listFacets;
-		if (args.Filters?.Status is { Count: > 0 }) {
+		if (hasStatusFilter) {
 			panelFacets = await this._FindTenantFacetsAsync(
 				searchQuery,
 				weekAgo,
@@ -453,6 +524,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var projects = await (
 			from project in this._DbContext.Project.AsNoTracking()
 			where !project.IsDeleted
+				// JUSTIFIED explicit tenant: staff list counts projects of many tenants.
 				&& baseQuery.Any(tenant => tenant.Id == project.TenantId)
 			select project
 		).CountAsync(cancellationToken);
@@ -484,7 +556,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// « Invitations en attente »: pending organisation invitations for the
 		// filtered tenants (an expired invitation is not pending), the
 		// organisations concerned, and the ones expiring within seven days.
-		var now = DateTime.UtcNow;
 		var expiringBoundary = now.AddDays(7);
 		var pendingInvitationRows = await (
 			from invitation in this._DbContext.Invitation.AsNoTracking()
@@ -525,32 +596,25 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			ByLocale: byLocale
 		);
 
-		// Apply cursor filter
-		if (args.Cursor != Guid.Empty) {
-			var cursorValue = await handler.GetCursorValue(args.Cursor);
-			if (cursorValue is null) {
-				return new FindTenantsAsStaffServiceResult.CursorNotFound(args.Cursor.ToString());
-			}
-			baseQuery = handler.ApplyFilter(baseQuery, cursorValue, isAsc);
-		}
+		return (counts, panelCounts);
+	}
 
-		// Apply ordering
-		var orderedQuery = handler.ApplyOrdering(baseQuery, isAsc);
+	private sealed record TenantPageMetrics(
+		Dictionary<Guid, int> Users,
+		Dictionary<Guid, int> Projects,
+		Dictionary<Guid, int> Owners,
+		Dictionary<Guid, int> Roles,
+		Dictionary<Guid, int> Connected,
+		Dictionary<Guid, int> Posts,
+		Dictionary<Guid, int> Invitations
+	);
 
-		// Fetch limit + 1 to detect more pages
-		var tenants = await orderedQuery
-			.Take(effectiveLimit + 1)
-			.ToListAsync(cancellationToken);
-
-		// Determine pagination state
-		string? nextCursor = null;
-		if (tenants.Count > effectiveLimit) {
-			tenants.RemoveAt(tenants.Count - 1);
-			nextCursor = tenants.Last().GetRequiredId().ToString();
-		}
-
-		var tenantIds = tenants.Select(t => t.GetRequiredId()).ToList();
-
+	// One grouped query per metric over this page's tenant ids only.
+	private async Task<TenantPageMetrics> _FindTenantPageMetricsAsync(
+		List<Guid> tenantIds,
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
 		// Fetch users count for all tenant IDs
 		var usersCounts = await (
 			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
@@ -584,7 +648,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			projectsCountDict[row.TenantId] = row.Count;
 		}
 
-		// One grouped query per metric over this page's tenant ids only.
 		var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
 		var ownersCountDict = (await (
@@ -638,14 +701,23 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			select new { TenantId = g.Key ?? Guid.Empty, Count = g.Count() }
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken));
 
-		var linkedTenantIds = await this._FindLinkedTenantIdsAsync(
-			args.Filters?.LinkedUserId,
-			tenantIds,
-			cancellationToken
+		return new TenantPageMetrics(
+			usersCountDict,
+			projectsCountDict,
+			ownersCountDict,
+			rolesCounts,
+			connectedCounts,
+			postsCounts,
+			invitationCounts
 		);
+	}
 
-		// Map to flattened API DTO
-		var items = tenants.Select(t => {
+	private static List<TenantAsStaffListItem> _MapTenantListItems(
+		List<Tenant> tenants,
+		TenantPageMetrics metrics,
+		HashSet<Guid>? linkedTenantIds
+	) {
+		return tenants.Select(t => {
 			var tenantId = t.GetRequiredId();
 			return new TenantAsStaffListItem {
 				Id = tenantId,
@@ -653,8 +725,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				Code = t.Code,
 				DefaultLocale = t.DefaultLocale,
 				LogoUrl = t.LogoUrl,
-				UsersCount = usersCountDict.GetValueOrDefault(tenantId, 0),
-				ProjectsCount = projectsCountDict.GetValueOrDefault(tenantId, 0),
+				UsersCount = metrics.Users.GetValueOrDefault(tenantId, 0),
+				ProjectsCount = metrics.Projects.GetValueOrDefault(tenantId, 0),
 				MaxUsers = t.MaxUsers,
 				Status = t.Status,
 				LastActivityAt = t.LastActivityAt,
@@ -662,23 +734,14 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				Timezone = t.Timezone,
 				WebsiteUrl = t.WebsiteUrl,
 				BillingEmail = t.BillingEmail,
-				OwnersCount = ownersCountDict.GetValueOrDefault(tenantId, 0),
-				RolesCount = rolesCounts.GetValueOrDefault(tenantId, 0),
-				ConnectedAccountsCount = connectedCounts.GetValueOrDefault(tenantId, 0),
-				PostsThisMonthCount = postsCounts.GetValueOrDefault(tenantId, 0),
-				PendingInvitationsCount = invitationCounts.GetValueOrDefault(tenantId, 0),
+				OwnersCount = metrics.Owners.GetValueOrDefault(tenantId, 0),
+				RolesCount = metrics.Roles.GetValueOrDefault(tenantId, 0),
+				ConnectedAccountsCount = metrics.Connected.GetValueOrDefault(tenantId, 0),
+				PostsThisMonthCount = metrics.Posts.GetValueOrDefault(tenantId, 0),
+				PendingInvitationsCount = metrics.Invitations.GetValueOrDefault(tenantId, 0),
 				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
 			};
 		}).ToList();
-
-		return new FindTenantsAsStaffServiceResult.Success(
-			new CursorPaginatedResult<TenantAsStaffListItem> {
-				Data = items,
-				NextCursor = nextCursor
-			},
-			counts,
-			panelCounts
-		);
 	}
 
 	// Seats bucket: full at 100%, high from 80%, otherwise available; a tenant
@@ -796,95 +859,27 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				);
 			}
 
-			// 1. Create tenant
-			var tenant = new Tenant {
-				Name = args.Name,
-				Code = code,
-				Status = TenantStatus.Pending,
-				MaxUsers = args.MaxUsers,
-				LogoUrl = args.LogoUrl,
-				LegalName = args.LegalName,
-				Description = args.Description,
-				WebsiteUrl = args.WebsiteUrl,
-				BillingEmail = args.BillingEmail,
-				SupportEmail = args.SupportEmail,
-				DefaultLocale = args.DefaultLocale,
-				Timezone = args.Timezone,
-				Notes = args.Notes
-			};
+			// Create tenant
+			var tenant = TenantAsStaffService._NewPendingTenant(args, code);
 
 			try {
 				var savedTenant = await this._DbContext.Tenant.AddAsync(tenant, cancellationToken);
 				await this._DbContext.SaveChangesAsync(cancellationToken);
 				var tenantId = savedTenant.Entity.GetRequiredId();
 
-				// 2. Create the tenant's full-access system role. It always exists (it is
-				// the role every former Admin is migrated to) and is not editable/deletable.
-				var fullAccessRole = Role.CreateTenantRole(
+				var (fullAccessRoleId, defaultRoleId) = await this._CreateInitialTenantRolesAsync(
 					tenantId,
-					SystemRoleNames.TenantFullAccess,
-					"Organization owner with full access",
-					isFullAccess: true
+					args.SeedDefaultRole,
+					cancellationToken
 				);
-				var savedFullAccessRole = await this._DbContext.Role.AddAsync(
-					fullAccessRole, cancellationToken
+
+				// Create invitations with the role each initial user was given.
+				var invitationTokens = this._AddInitialUserInvitations(
+					args,
+					tenantId,
+					fullAccessRoleId,
+					defaultRoleId
 				);
-				await this._DbContext.SaveChangesAsync(cancellationToken);
-				var fullAccessRoleId = savedFullAccessRole.Entity.GetRequiredId();
-
-				// 3. Create "Default role" for members without an explicit role, unless disabled
-				Guid? defaultRoleId = null;
-				if (args.SeedDefaultRole) {
-					var defaultRole = Role.CreateTenantRole(
-						tenantId,
-						name: "Default role",
-						description: "Default role with no permissions",
-						isDefault: true
-					);
-					var savedDefaultRole = await this._DbContext.Role.AddAsync(
-						defaultRole, cancellationToken
-					);
-					await this._DbContext.SaveChangesAsync(cancellationToken);
-					defaultRoleId = savedDefaultRole.Entity.GetRequiredId();
-				}
-
-				// 4. Create invitations with the role each initial user was given.
-				// NOTE: No need to validate existing users/memberships for a BRAND NEW tenant!
-				// All validation is done in the validator (duplicates, owner requirement, etc.)
-				var invitationTokens = new List<(string Email, string Token)>();
-				var expiresAt = DateTime.UtcNow.AddDays(7);
-
-				foreach (var (email, isOwner) in args.InitialUsers) {
-					var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
-					var roleIds = isOwner
-						? new List<Guid> { fullAccessRoleId }
-						: defaultRoleId is { } roleId
-							? new List<Guid> { roleId }
-							: new List<Guid>();
-
-					var invitation = Invitation.CreateTenantInvitationWithRoles(
-						email,
-						tenantId,
-						roleIds,
-						args.InvitedByUserId,
-						expiresAt,
-						token
-					);
-
-					invitation.ValidateInvitationType();
-					this._DbContext.Invitation.Add(invitation);
-
-					// Durable delivery record in the same transaction as the
-					// invitation and the tenant itself (round-5 API F3).
-					var initialUserOutboxRow = InvitationEmailOutbox.CreateTenantInvitation(
-						email, args.Name, token
-					);
-					initialUserOutboxRow.Invitation = invitation;
-					this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
-
-					invitationTokens.Add((email, token));
-				}
 
 				await this._DbContext.SaveChangesAsync(cancellationToken);
 				await transaction.CommitAsync(cancellationToken);
@@ -918,6 +913,104 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		throw new InvalidOperationException(
 			"Unreachable: CreateTenantWithInitialUsersAsync loop always returns."
 		);
+	}
+
+	private static Tenant _NewPendingTenant(CreateTenantWithInitialUsersArgs args, string code) {
+		return new Tenant {
+			Name = args.Name,
+			Code = code,
+			Status = TenantStatus.Pending,
+			MaxUsers = args.MaxUsers,
+			LogoUrl = args.LogoUrl,
+			LegalName = args.LegalName,
+			Description = args.Description,
+			WebsiteUrl = args.WebsiteUrl,
+			BillingEmail = args.BillingEmail,
+			SupportEmail = args.SupportEmail,
+			DefaultLocale = args.DefaultLocale,
+			Timezone = args.Timezone,
+			Notes = args.Notes
+		};
+	}
+
+	// 2. The tenant's full-access system role always exists (it is the role every former
+	// Admin is migrated to) and is not editable/deletable.
+	// 3. The "Default role" for members without an explicit role is seeded unless disabled.
+	private async Task<(Guid FullAccessRoleId, Guid? DefaultRoleId)> _CreateInitialTenantRolesAsync(
+		Guid tenantId,
+		bool seedDefaultRole,
+		CancellationToken cancellationToken
+	) {
+		var fullAccessRole = Role.CreateTenantRole(
+			tenantId,
+			SystemRoleNames.TenantFullAccess,
+			"Organization owner with full access",
+			isFullAccess: true
+		);
+		var savedFullAccessRole = await this._DbContext.Role.AddAsync(
+			fullAccessRole, cancellationToken
+		);
+		await this._DbContext.SaveChangesAsync(cancellationToken);
+		var fullAccessRoleId = savedFullAccessRole.Entity.GetRequiredId();
+
+		if (!seedDefaultRole) {
+			return (fullAccessRoleId, null);
+		}
+
+		var defaultRole = Role.CreateTenantRole(
+			tenantId,
+			name: "Default role",
+			description: "Default role with no permissions",
+			isDefault: true
+		);
+		var savedDefaultRole = await this._DbContext.Role.AddAsync(
+			defaultRole, cancellationToken
+		);
+		await this._DbContext.SaveChangesAsync(cancellationToken);
+		return (fullAccessRoleId, savedDefaultRole.Entity.GetRequiredId());
+	}
+
+	// NOTE: No need to validate existing users/memberships for a BRAND NEW tenant!
+	// All validation is done in the validator (duplicates, owner requirement, etc.)
+	private List<(string Email, string Token)> _AddInitialUserInvitations(
+		CreateTenantWithInitialUsersArgs args,
+		Guid tenantId,
+		Guid fullAccessRoleId,
+		Guid? defaultRoleId
+	) {
+		var invitationTokens = new List<(string Email, string Token)>();
+		var expiresAt = DateTime.UtcNow.AddDays(7);
+		var memberRoleIds = defaultRoleId is { } roleId
+			? new List<Guid> { roleId }
+			: new List<Guid>();
+
+		foreach (var (email, isOwner) in args.InitialUsers) {
+			var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
+
+			var invitation = Invitation.CreateTenantInvitationWithRoles(
+				email,
+				tenantId,
+				isOwner ? new List<Guid> { fullAccessRoleId } : new List<Guid>(memberRoleIds),
+				args.InvitedByUserId,
+				expiresAt,
+				token
+			);
+
+			invitation.ValidateInvitationType();
+			this._DbContext.Invitation.Add(invitation);
+
+			// Durable delivery record in the same transaction as the
+			// invitation and the tenant itself (round-5 API F3).
+			var initialUserOutboxRow = InvitationEmailOutbox.CreateTenantInvitation(
+				email, args.Name, token
+			);
+			initialUserOutboxRow.Invitation = invitation;
+			this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
+
+			invitationTokens.Add((email, token));
+		}
+
+		return invitationTokens;
 	}
 
 	/// <summary>
