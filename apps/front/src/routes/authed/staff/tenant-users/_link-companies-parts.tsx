@@ -81,7 +81,7 @@ export const EmptyCompanies = ({ hasSearch }: { hasSearch: boolean }) => {
 			className="py-6 text-center text-sm text-muted-foreground"
 			data-testid="link-companies-empty"
 		>
-			{hasSearch ? t('no-matching-organizations') : t('no-items-found')}
+			{hasSearch ? t('no-matching-organizations') : t('no-organizations-found')}
 		</p>
 	);
 };

@@ -1412,7 +1412,6 @@
 	"bulk-delete-roles-confirm": "Êtes-vous sûr de vouloir supprimer {{count}} rôle(s) sélectionné(s) ? Les membres assignés perdront ce rôle.",
 	"bulk-action-rows-may-leave-filter": "Certaines lignes peuvent ne plus apparaître dans la vue filtrée.",
 	"member-since": "Membre depuis",
-	"no-items-found": "Aucune organisation liée pour le moment",
 	"company-count_one": "{{count}} organisation liée",
 	"company-count_other": "{{count}} organisations liées",
 	"organizations-empty-title": "Aucune organisation liée",

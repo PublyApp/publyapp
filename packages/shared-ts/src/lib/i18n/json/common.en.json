@@ -1412,7 +1412,6 @@
 	"bulk-delete-roles-confirm": "Are you sure you want to delete {{count}} selected role(s)? Assigned members lose this role.",
 	"bulk-action-rows-may-leave-filter": "Some rows may no longer appear in the filtered view.",
 	"member-since": "Member since",
-	"no-items-found": "No linked organizations yet",
 	"company-count_one": "{{count}} linked organization",
 	"company-count_other": "{{count}} linked organizations",
 	"organizations-empty-title": "No linked organizations",
