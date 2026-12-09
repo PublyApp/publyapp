@@ -1,0 +1,65 @@
+import { useQuery } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
+import { getClientManager } from '~/lib/api-client/client-manager';
+import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
+
+import {
+	NO_PERMISSIONS,
+	toEffectivePermissions,
+	type EffectivePermissions,
+	type PermissionsPayload,
+} from './effective-permissions';
+
+type TenantPermissionsVariables = { tenantId: string | null };
+
+/** Preload spec (#2340) for the loaders: `{ options, variables: { tenantId } }`. */
+export const tenantPermissionsQueryOptions = {
+	queryKey: ({ tenantId }: TenantPermissionsVariables): QueryKey => [
+		'tenant',
+		'effective-permissions',
+		tenantId,
+	],
+	fetcher: async ({
+		tenantId,
+	}: TenantPermissionsVariables): Promise<PermissionsPayload> => {
+		const client = getClientManager().getOrCreateTenantScopeClient();
+		const result = await client.auth.scopeAuthData.get({
+			queryParameters: { scope: tenantId as string },
+		});
+
+		return result ?? {};
+	},
+	// Session-stable: roles change through admin actions; login/logout clear
+	// the whole cache.
+	staleTime: Infinity,
+};
+
+export type PermissionsView = {
+	status: 'pending' | 'error' | 'ready';
+	/** Closed (false) unless `status` is `ready`. */
+	can: EffectivePermissions['can'];
+};
+
+/** Tenant scope only for now (the staff scope joins in a later PR).
+ * Facade: one question, « may the signed-in user do K in this scope? ».
+ * Owns the endpoint, client, cache key and activation (tenant of the active
+ * workspace). Errors never reach the caller: they close the gate. */
+export const usePermissions = (): PermissionsView => {
+	const tenantId = useResolvedWorkspaceTenantId();
+	const query = useQuery({
+		queryKey: tenantPermissionsQueryOptions.queryKey({ tenantId }),
+		queryFn: () => tenantPermissionsQueryOptions.fetcher({ tenantId }),
+		enabled: tenantId !== null,
+		staleTime: tenantPermissionsQueryOptions.staleTime,
+		refetchOnWindowFocus: false,
+	});
+
+	if (query.isError) {
+		return { status: 'error', can: NO_PERMISSIONS.can };
+	}
+	if (!query.isSuccess) {
+		return { status: 'pending', can: NO_PERMISSIONS.can };
+	}
+
+	return { status: 'ready', can: toEffectivePermissions(query.data).can };
+};

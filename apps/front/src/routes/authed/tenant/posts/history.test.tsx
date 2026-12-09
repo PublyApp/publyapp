@@ -61,14 +61,9 @@ vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', async (importOriginal) => ({
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => mocks.canPublish,
-	}),
+	usePermissions: () => ({ status: 'ready', can: () => mocks.canPublish }),
 }));
 
 vi.mock('@tanstack/react-query', () => ({

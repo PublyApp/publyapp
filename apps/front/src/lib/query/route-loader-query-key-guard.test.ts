@@ -52,8 +52,8 @@ const EXPECTED_EXEMPTION_FILES = {
 // binding: `<route> <file>#<binding>`.
 const EXPECTED_CLOSED_DRAWER = [
 	'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts#useStaffTenantUsersQuery',
-	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#useTenantPermissions',
-	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#useTenantPermissions',
+	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#usePermissions',
+	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#usePermissions',
 ];
 
 const countByFile = (sites: readonly string[]) => {
