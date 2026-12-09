@@ -14,6 +14,7 @@ using PublyApp.Api.Modules.Messaging.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.SystemNotices.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -183,6 +184,8 @@ public sealed class EntityConfigurationConventionSpec {
 			model, typeof(SystemJobOccurrence), ["JobKey", "ScheduledFireAt"], failures
 		);
 
+		EntityConfigurationConventionSpec._AssertTableName(model, typeof(SystemNotice), "system_notices", failures);
+
 		EntityConfigurationConventionSpec._AssertPropertyDefaultSql(model, typeof(Session), "Id", "uuidv7()", failures);
 
 		_ = failures.Should().BeEmpty(
@@ -290,6 +293,13 @@ public sealed class EntityConfigurationConventionSpec {
 				$"{entityType.Name}: expected property {propertyName} to default to "
 				+ $"{expectedDefaultSql}"
 			);
+		}
+	}
+
+	private static void _AssertTableName(IModel model, Type entityType, string expectedTableName, List<string> failures) {
+		var entity = model.FindEntityType(entityType);
+		if (entity is null || entity.GetTableName() != expectedTableName) {
+			failures.Add($"{entityType.Name}: expected table {expectedTableName}");
 		}
 	}
 }

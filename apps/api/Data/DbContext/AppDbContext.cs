@@ -437,8 +437,9 @@ public class AppDbContext : Microsoft.EntityFrameworkCore.DbContext, IDataProtec
 	protected override void OnModelCreating(ModelBuilder modelBuilder) {
 		base.OnModelCreating(modelBuilder);
 
-		modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+		// Shared base mapping first: a per-entity configuration applied after it wins.
 		BaseAttributesMapping.Apply(modelBuilder);
+		modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
 		// An audit row's actor is optional (an unknown-account sign-in attempt
 		// has none), and an optional relationship defaults to no delete action.
@@ -521,13 +522,6 @@ public class AppDbContext : Microsoft.EntityFrameworkCore.DbContext, IDataProtec
 				throw new InvalidOperationException(
 					$"{entityType.ClrType.Name} must implement {nameof(ITenantEntity)}, {nameof(IOptionalTenantEntity)}, or {nameof(INoTenantEntity)}"
 				);
-			}
-
-			// Configure UUID v7 auto-generation for entities with Guid Id (inheriting from BaseAttributes)
-			if (typeof(BaseAttributes).IsAssignableFrom(entityType.ClrType)) {
-				modelBuilder.Entity(entityType.ClrType)
-					.Property("Id")
-					.HasDefaultValueSql("uuidv7()");
 			}
 		}
 	}
