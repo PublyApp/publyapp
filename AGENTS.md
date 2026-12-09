@@ -271,6 +271,10 @@ For the complete module structure rules (module organization, junction entities,
 slice boundaries, permission enforcement, vertical slice design principles, and decision tree), see:
 [`docs/guides/api-module-structure.md`](docs/guides/api-module-structure.md)
 
+**Rich domain (owner decision 2026-12-09):** a rule about one entity is a method or specification on that entity,
+the slice only loads, calls it and saves; entities carry no EF attribute. Rules, examples and the reviewer checklist:
+[`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`GLOSSARY.md`](GLOSSARY.md).
+
 **Key principles (always apply):**
 - Domain-first modules: `apps/api/Modules/<Domain>/` — route scope expressed via handler folders + endpoint groups
 - Junction entities live with their **primary entity**'s domain
