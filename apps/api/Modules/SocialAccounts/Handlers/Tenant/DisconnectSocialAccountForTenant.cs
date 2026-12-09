@@ -6,6 +6,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Mastodon;
 using PublyApp.Api.Modules.SocialAccounts.Services;
@@ -70,7 +71,9 @@ public sealed class DisconnectSocialAccountForTenant {
 					new MarkPublicationPausedArgs(
 						publicationId,
 						tenantId,
-						"its social account was disconnected"
+						null,
+						PublicationFailureCategory.Reconnect,
+						PublicationFailureReason.AccountDisconnected
 					),
 					cancellationToken
 				);

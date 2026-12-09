@@ -7,6 +7,8 @@ import { publicationStatusPresentation } from '~/lib/publishing/publication-stat
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
 
+import { PublicationFailureCauseText } from './_publication-failure-cause-text';
+
 export type StatusRow = Pick<
 	ScheduledPublicationRow,
 	'status' | 'postStatus' | 'publishedCount' | 'destinationCount' | 'superseded'
@@ -143,23 +145,33 @@ export const MutedWhenSuperseded = ({
 export const ScheduledPublicationCause = ({
 	status,
 	cause,
+	category,
+	reason,
 	superseded = false,
 }: {
 	status: string | null;
 	cause: string | null;
+	/** Failure category wire value; names the message when there is no cause. */
+	category: string | null;
+	/** Stable code of the sentence the failure carries, else null. */
+	reason: string | null;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
 	const { t } = useTranslation('posts');
 
-	if (
-		superseded ||
-		cause === null ||
-		cause === '' ||
-		(status !== 'failed' && status !== 'paused')
-	) {
+	if (superseded || (status !== 'failed' && status !== 'paused')) {
 		return null;
 	}
+
+	const text = (
+		<PublicationFailureCauseText
+			status={status}
+			category={category}
+			reason={reason}
+			cause={cause}
+		/>
+	);
 
 	if (status === 'paused') {
 		return (
@@ -168,7 +180,7 @@ export const ScheduledPublicationCause = ({
 				title={t('posts:publication-paused-next-action')}
 				data-testid="tenant-posts-publication-cause"
 			>
-				<span>{t('posts:publication-paused-cause', { cause })}</span>{' '}
+				<span>{text}</span>{' '}
 				<Link
 					to="/tenant/settings/integrations"
 					className="publy-record-link"
@@ -185,7 +197,7 @@ export const ScheduledPublicationCause = ({
 			className="text-xs text-muted-foreground"
 			data-testid="tenant-posts-publication-cause"
 		>
-			{t('posts:publication-failed-cause', { cause })}
+			{text}
 		</p>
 	);
 };

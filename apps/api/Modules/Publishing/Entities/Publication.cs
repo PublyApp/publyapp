@@ -57,6 +57,10 @@ public class Publication : BaseAttributes, ITenantEntity {
 	[Column("failure_category")]
 	public PublicationFailureCategory? FailureCategory { get; set; }
 
+	// Stable code for the sentence a failure carries (#2653); null when the category says it all.
+	[Column("failure_reason")]
+	public PublicationFailureReason? FailureReason { get; set; }
+
 	[Column("attempts")]
 	public int Attempts { get; set; }
 

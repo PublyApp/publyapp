@@ -5409,6 +5409,7 @@ export function deserializeIntoPublicationListItem(publicationListItem: Partial<
         "destinationCount": n => { publicationListItem.destinationCount = n.getNumberValue(); },
         "externalUrl": n => { publicationListItem.externalUrl = n.getStringValue(); },
         "failureCategory": n => { publicationListItem.failureCategory = n.getStringValue(); },
+        "failureReason": n => { publicationListItem.failureReason = n.getStringValue(); },
         "id": n => { publicationListItem.id = n.getGuidValue(); },
         "lastError": n => { publicationListItem.lastError = n.getStringValue(); },
         "postExcerpt": n => { publicationListItem.postExcerpt = n.getStringValue(); },
@@ -5830,6 +5831,8 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "accountDisplayHandle": n => { scheduledPublicationItem.accountDisplayHandle = n.getStringValue(); },
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
+        "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
+        "failureReason": n => { scheduledPublicationItem.failureReason = n.getStringValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -8443,6 +8446,10 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     failureCategory?: string | null;
     /**
+     * Stable code for the sentence the failure carries (#2653), else null.
+     */
+    failureReason?: string | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -8890,7 +8897,15 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     destinationCount?: number | null;
     /**
-     * Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
+     * Failure category wire value on Failed/Paused rows, else null (#2653).
+     */
+    failureCategory?: string | null;
+    /**
+     * Stable code for the sentence the failure carries (#2653), else null.
+     */
+    failureReason?: string | null;
+    /**
+     * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
     lastError?: string | null;
     /**
@@ -11092,6 +11107,7 @@ export function serializePublicationListItem(writer: SerializationWriter, public
     writer.writeNumberValue("destinationCount", publicationListItem.destinationCount);
     writer.writeStringValue("externalUrl", publicationListItem.externalUrl);
     writer.writeStringValue("failureCategory", publicationListItem.failureCategory);
+    writer.writeStringValue("failureReason", publicationListItem.failureReason);
     writer.writeGuidValue("id", publicationListItem.id);
     writer.writeStringValue("lastError", publicationListItem.lastError);
     writer.writeStringValue("postExcerpt", publicationListItem.postExcerpt);
@@ -11545,6 +11561,8 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeStringValue("accountDisplayHandle", scheduledPublicationItem.accountDisplayHandle);
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
+    writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
+    writer.writeStringValue("failureReason", scheduledPublicationItem.failureReason);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);
