@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Services;
@@ -70,6 +72,7 @@ public sealed class GetScopeAuthData {
 		[FromServices] ITenantService tenantService,
 		[FromServices] IAccountService accountService,
 		[FromServices] IRoleService roleService,
+		[FromServices] IPermissionService permissionService,
 		CancellationToken cancellationToken
 	) {
 		if (!authContext.IsAuthenticated) {
@@ -110,18 +113,15 @@ public sealed class GetScopeAuthData {
 				cancellationToken: cancellationToken
 			);
 
-			// Flatten permissions from all roles
-			var staffPermissions = staffRoleItems
-				.SelectMany(p => p.Permissions)
-				.Distinct()
-				.ToList();
+			// Same computation as the authorization filters: a soft-deleted permission grants nothing.
+			var staffPermissionSet = await permissionService.GetPermissionsAsync(userId);
 
 			return TypedResults.Ok(
 				new GetScopeAuthDataStaff {
 					Code = "staff",
 					Roles = staffRoleItems,
-					IsAdmin = staffRoleItems.Any(role => role.IsFullAccess),
-					Permissions = staffPermissions
+					IsAdmin = PermissionLogic.IsFullAccess(staffPermissionSet),
+					Permissions = staffPermissionSet.ToList()
 				}
 			);
 		}
@@ -199,12 +199,9 @@ public sealed class GetScopeAuthData {
 			cancellationToken
 		);
 
-		// This read must reflect the full effective permission set. Do not apply the write-side
-		// max-roles cap here or auth data can silently omit valid permissions.
-		var tenantPermissions = tenantRoleItems
-			.SelectMany(role => role.Permissions)
-			.Distinct()
-			.ToList();
+		// Same computation as the authorization filters, with no write-side max-roles cap, so the
+		// UI never shows more or less than the filters grant.
+		var tenantPermissionSet = await permissionService.GetTenantPermissionsAsync(userId, tenantId);
 
 		return TypedResults.Ok(
 			new GetScopeAuthDataTenant {
@@ -212,8 +209,8 @@ public sealed class GetScopeAuthData {
 				Name = tenant.Name,
 				Code = tenant.Code,
 				Roles = tenantRoleItems,
-				IsAdmin = tenantRoleItems.Any(role => role.IsFullAccess),
-				Permissions = tenantPermissions
+				IsAdmin = PermissionLogic.IsFullAccess(tenantPermissionSet),
+				Permissions = tenantPermissionSet.ToList()
 			}
 		);
 	}

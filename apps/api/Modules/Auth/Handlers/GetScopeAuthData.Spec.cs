@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -151,6 +152,51 @@ public sealed class GetScopeAuthDataSpec
 			);
 		} finally {
 			await this._CleanupScopeAuthDataTestArtifactsAsync(createdRoleIds);
+		}
+	}
+
+	[Fact]
+	public async Task
+	ItShouldNotListASoftDeletedPermissionHeldThroughARoleInTenantScopeAuthData() {
+		var (_, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+		var deletedKey = await RoleTestHelper.CreateThrowawayPermissionAsync(this._Fixture, PermissionScope.Tenant, softDeleted: true);
+		var liveKey = AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key;
+		var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture,
+			acmeId,
+			[liveKey, deletedKey],
+			"Tenant Auth Data Deleted Permission Spec"
+		);
+
+		try {
+			var memberEmail = await TenantMemberTestHelper.SeedMemberAsync(
+				this._Fixture,
+				acmeId,
+				[],
+				"auth-data-deleted",
+				"AuthData",
+				"Member"
+			);
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
+				memberEmail,
+				acmeId,
+				[roleId],
+				"Expected tenant user account to exist for auth-data test"
+			);
+			var token = await this._AuthClient.LoginAsync(memberEmail, TestConstants.SeedPassword);
+
+			var result = await this._Http.GetOkAsync<TenantScopeAuthDataResponse>(
+				$"{Routes.Auth.GetScopeAuthData}?scope={acmeId}",
+				token
+			);
+
+			result.Permissions.Should().ContainSingle().Which.Should().Be(liveKey);
+			result.IsAdmin.Should().BeFalse();
+		} finally {
+			await RoleTestHelper.CleanupTenantRoleArtifactsAsync(this._Fixture, [roleId]);
 		}
 	}
 
