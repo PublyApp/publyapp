@@ -11,10 +11,11 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Users.Services;
@@ -194,7 +195,7 @@ public sealed class AcceptInvitation {
 				await auditLogService.LogAsync(
 					new CreateAuditLogArgs(
 						UserId: existingUser.GetRequiredId(),
-						Action: AuditActions.TenantInvitationAccepted,
+						Action: InvitationAuditActions.Tenant.Invitation.Accepted,
 						TargetId: invitation.GetRequiredId(),
 						Details: new {
 							Email = invitation.Email,
@@ -288,8 +289,8 @@ public sealed class AcceptInvitation {
 
 		// Log with appropriate audit action based on scope
 		var auditAction = invitation.Scope == InvitationScope.Staff
-			? AuditActions.InvitationAccepted
-			: AuditActions.TenantInvitationAccepted;
+			? InvitationAuditActions.Invitation.Accepted
+			: InvitationAuditActions.Tenant.Invitation.Accepted;
 
 		var auditData = invitation.Scope == InvitationScope.Staff
 			? new {
@@ -320,7 +321,7 @@ public sealed class AcceptInvitation {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: user.GetRequiredId(),
-				Action: AuditActions.LoginSucceeded
+				Action: AuthAuditActions.Auth.Login.Succeeded
 			),
 			cancellationToken
 		);

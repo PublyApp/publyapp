@@ -10,7 +10,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Impersonations.Services;
 
 using Xunit;
@@ -169,7 +169,7 @@ public sealed class RevokeSessionForTokenSpec
 		await using var db = this._Fixture.OpenDb();
 
 		var impersonationEndedCount = await db.Context.AuditLog
-			.CountAsync(a => a.Action == AuditActions.ImpersonationEnded, default);
+			.CountAsync(a => a.Action == ImpersonationAuditActions.Impersonation.Ended, default);
 
 		impersonationEndedCount.Should().Be(0);
 	}

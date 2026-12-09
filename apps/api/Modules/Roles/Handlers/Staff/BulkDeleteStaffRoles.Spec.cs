@@ -15,7 +15,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Handlers.Staff;
 using PublyApp.Api.Modules.Users.Entities;
@@ -667,7 +667,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		);
 		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
 			db.Context,
-			AuditActions.StaffRoleBulkDeleted,
+			RoleAuditActions.Staff.Role.Bulk.Deleted,
 			startedAt,
 			expectedUserId
 		);

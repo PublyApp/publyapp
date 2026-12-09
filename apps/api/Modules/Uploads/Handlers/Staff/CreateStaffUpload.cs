@@ -5,8 +5,8 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Uploads.Entities;
 
 namespace PublyApp.Api.Modules.Uploads.Handlers.Staff;
@@ -127,7 +127,7 @@ public sealed class CreateStaffUpload {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.UploadCreated,
+					Action: UploadAuditActions.Upload.Created,
 					TargetId: null,
 					Details: new {
 						Path = relativePath,

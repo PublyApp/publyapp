@@ -14,6 +14,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -131,7 +132,7 @@ public sealed class DeleteTenantAsStaffSpec
 			.Be(TenantStatus.Suspended);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantDeleted,
+			TenantAuditActions.Tenant.Deleted,
 			seededTenant.TenantId
 		);
 		auditLog.Should().NotBeNull();

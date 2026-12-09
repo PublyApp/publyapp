@@ -10,7 +10,8 @@ using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 
@@ -93,12 +94,12 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		var audits = await (
 			from entry in db.Context.AuditLog.AsNoTracking()
 			where entry.TargetId == Guid.Parse(postId)
-				&& (entry.Action == AuditActions.PublicationRescheduled
-					|| entry.Action == AuditActions.PostUpdated)
+				&& (entry.Action == PublishingAuditActions.Publication.Rescheduled
+					|| entry.Action == PostAuditActions.Post.Updated)
 			select entry.Action
 		).ToListAsync();
-		audits.Should().Contain(AuditActions.PostUpdated);
-		audits.Should().Contain(AuditActions.PublicationRescheduled);
+		audits.Should().Contain(PostAuditActions.Post.Updated);
+		audits.Should().Contain(PublishingAuditActions.Publication.Rescheduled);
 	}
 
 	[Fact]

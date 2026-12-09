@@ -8,10 +8,10 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Impersonations.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -56,7 +56,7 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		)).Should().BeFalse();
 
 		(await verify.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.ImpersonationStarted
+			a.Action == ImpersonationAuditActions.Impersonation.Started
 			&& a.UserId == invalidStaffUserId
 			&& a.TargetId == tenantId
 		)).Should().BeFalse();
@@ -89,7 +89,7 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
 		(await verify.Session.AnyAsync(s => s.Id == session.Id)).Should().BeTrue();
 		(await verify.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.ImpersonationStarted
+			a.Action == ImpersonationAuditActions.Impersonation.Started
 			&& a.UserId == staffUserId
 			&& a.TargetId == tenantId
 		)).Should().BeTrue();
@@ -199,7 +199,7 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
 		(await verify.ImpersonationSessionEnd.CountAsync(e => e.SessionId == sessionId)).Should().Be(1);
 		(await verify.AuditLog.CountAsync(a =>
-			a.Action == AuditActions.ImpersonationEnded && a.TargetId == sessionId
+			a.Action == ImpersonationAuditActions.Impersonation.Ended && a.TargetId == sessionId
 		)).Should().Be(1);
 	}
 
@@ -216,7 +216,7 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		(await verify.Session.AnyAsync(s => s.Id == sessionId)).Should().BeTrue("the delete rolled back");
 		(await verify.ImpersonationSessionEnd.AnyAsync(e => e.SessionId == sessionId)).Should().BeFalse();
 		(await verify.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.ImpersonationEnded && a.TargetId == sessionId
+			a.Action == ImpersonationAuditActions.Impersonation.Ended && a.TargetId == sessionId
 		)).Should().BeFalse();
 	}
 
@@ -253,7 +253,7 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		var tombstone = await verify.ImpersonationSessionEnd.SingleAsync(e => e.SessionId == sessionId);
 		tombstone.Reason.Should().Be(ImpersonationEndReason.Revoked);
 		(await verify.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.ImpersonationEnded
+			a.Action == ImpersonationAuditActions.Impersonation.Ended
 			&& a.UserId == staffUserId
 			&& a.TargetId == sessionId
 		)).Should().BeTrue();
