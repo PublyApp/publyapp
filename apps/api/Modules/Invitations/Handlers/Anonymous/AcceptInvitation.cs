@@ -93,158 +93,222 @@ public sealed class AcceptInvitation {
 			cancellationToken
 		);
 
-		if (userExists) {
-			if (useExistingAccount) {
-				if (invitation.Scope != InvitationScope.Tenant) {
-					return TypedProblems.BadRequest(
-						"Only tenant invitations can be accepted with an existing account",
-						ResponseKeys.BadRequest
-					);
-				}
-
-				var sessionToken = httpContext
-					.Request
-					.Headers[AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY]
-					.FirstOrDefault();
-
-				if (string.IsNullOrWhiteSpace(sessionToken)) {
-					return TypedProblems.BadRequest(
-						"Session token is required to accept an invitation with an existing account",
-						ResponseKeys.BadRequest
-					);
-				}
-
-				var sessionData = await sessionService.GetSessionByToken(
-					sessionToken,
-					cancellationToken
-				);
-
-				if (sessionData is null) {
-					return TypedProblems.BadRequest(
-						"Session token is invalid or expired",
-						ResponseKeys.BadRequest
-					);
-				}
-
-				if (
-					!string.Equals(
-						sessionData.User.Email,
-						invitation.Email,
-						StringComparison.OrdinalIgnoreCase
-					)
-				) {
-					return TypedProblems.BadRequest(
-						"Invitation email does not match authenticated user",
-						ResponseKeys.BadRequest
-					);
-				}
-
-				var hasStaffAccount = await accountService.HasStaffAccountAsync(
-					sessionData.User.GetRequiredId(),
-					cancellationToken
-				);
-				if (hasStaffAccount) {
-					return TypedProblems.BadRequest(
-						"This user already has a staff account. Staff and tenant/project accounts are mutually exclusive.",
-						ResponseKeys.UserHasStaffAccount
-					);
-				}
-
-				if (invitation.TenantId is Guid tenantId) {
-					var hasTenantAccount = await accountService.HasTenantAccountAsync(
-						sessionData.User.GetRequiredId(),
-						tenantId,
-						cancellationToken
-					);
-					if (hasTenantAccount) {
-						return TypedProblems.BadRequest(
-							"User is already member of tenant",
-							ResponseKeys.UserAlreadyMemberOfTenant
-						);
-					}
-				}
-
-				UserEntity existingUser;
-				try {
-					existingUser =
-						await invitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync(
-							invitation,
-							sessionData.User.GetRequiredId(),
-							cancellationToken
-						);
-				} catch (InvalidOperationException ex) {
-					if (logger.IsEnabled(LogLevel.Warning)) {
-						var (description, stack) = JobErrorSanitizer.DescribeForLog(ex);
-						logger.LogWarning(
-							"Failed to accept invitation {InvitationId} for existing user "
-							+ "{UserId}: {ExceptionDescription} {ExceptionStack}",
-							invitation.GetRequiredId(),
-							sessionData.User.GetRequiredId(),
-							description,
-							stack
-						);
-					}
-
-					return TypedProblems.BadRequest(
-						"Failed to accept invitation",
-						ResponseKeys.BadRequest
-					);
-				}
-
-				await auditLogService.LogAsync(
-					new CreateAuditLogArgs(
-						UserId: existingUser.GetRequiredId(),
-						Action: AuditActions.TenantInvitationAccepted,
-						TargetId: invitation.GetRequiredId(),
-						Details: new {
-							Email = invitation.Email,
-							TenantId = invitation.TenantId,
-							RoleIds = invitation.RoleIds,
-							AcceptedWithExistingAccount = true
-						}
-					),
-					cancellationToken
-				);
-
-				return TypedResults.Ok(new InvitationAccepted {
-					UserId = existingUser.GetRequiredId(),
-					TenantId = invitation.TenantId,
-					SessionToken = sessionData.Session.Token,
-					SessionExpiresAt = sessionData.Session.ExpiresAt,
-					SessionExpiresInMs =
-						(sessionData.Session.ExpiresAt - DateTime.UtcNow).TotalMilliseconds
-				});
-			}
-
-			// Check for scope conflicts to provide more specific error message
-			// Business rule: staff and tenant/project accounts are mutually exclusive
-			if (invitation.Scope == InvitationScope.Staff) {
-				var hasTenantOrProjectAccounts = await accountService
-					.HasTenantOrProjectAccountsByEmailAsync(invitation.Email, cancellationToken);
-				if (hasTenantOrProjectAccounts) {
-					return TypedProblems.BadRequest(
-						"This user already has tenant or project accounts. Staff and tenant/project accounts are mutually exclusive.",
-						ResponseKeys.UserHasTenantOrProjectAccounts
-					);
-				}
-			} else if (invitation.Scope == InvitationScope.Tenant) {
-				var hasStaffAccount = await accountService
-					.HasStaffAccountByEmailAsync(invitation.Email, cancellationToken);
-				if (hasStaffAccount) {
-					return TypedProblems.BadRequest(
-						"This user already has a staff account. Staff and tenant/project accounts are mutually exclusive.",
-						ResponseKeys.UserHasStaffAccount
-					);
-				}
-			}
-
-			// User exists but no scope conflict - still can't accept (invitations are for new users)
-			return TypedProblems.BadRequest(
-				"User already exists",
-				ResponseKeys.UserAlreadyExists
+		if (!userExists) {
+			return await AcceptInvitation._AcceptNewUserAsync(
+				invitation, body, invitationAcceptanceService, sessionService, auditLogService,
+				cancellationToken
 			);
 		}
 
+		return useExistingAccount
+			? await AcceptInvitation._AcceptWithExistingAccountAsync(
+				invitation, httpContext, invitationAcceptanceService, sessionService,
+				auditLogService, accountService, logger, cancellationToken
+			)
+			: await AcceptInvitation._RefuseExistingUserAsync(
+				invitation, accountService, cancellationToken
+			);
+	}
+
+	// The invitee already has an account and chose to keep it: the caller's own
+	// session proves who they are, and the invitation joins that account to the tenant.
+	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _AcceptWithExistingAccountAsync(
+		Invitation invitation,
+		HttpContext httpContext,
+		IInvitationAcceptanceService invitationAcceptanceService,
+		ISessionService sessionService,
+		IAuditLogService auditLogService,
+		IAccountService accountService,
+		ILogger logger,
+		CancellationToken cancellationToken
+	) {
+		if (invitation.Scope != InvitationScope.Tenant) {
+			return TypedProblems.BadRequest(
+				"Only tenant invitations can be accepted with an existing account",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		var sessionToken = httpContext
+			.Request
+			.Headers[AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY]
+			.FirstOrDefault();
+
+		if (string.IsNullOrWhiteSpace(sessionToken)) {
+			return TypedProblems.BadRequest(
+				"Session token is required to accept an invitation with an existing account",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		var sessionData = await sessionService.GetSessionByToken(
+			sessionToken,
+			cancellationToken
+		);
+
+		if (sessionData is null) {
+			return TypedProblems.BadRequest(
+				"Session token is invalid or expired",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		if (!invitation.IsAddressedTo(sessionData.User.Email)) {
+			return TypedProblems.BadRequest(
+				"Invitation email does not match authenticated user",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		var conflict = await AcceptInvitation._FindMembershipConflictAsync(
+			invitation, sessionData.User.GetRequiredId(), accountService, cancellationToken
+		);
+		if (conflict is not null) {
+			return conflict;
+		}
+
+		var existingUser = await AcceptInvitation._TryAcceptForExistingUserAsync(
+			invitation, sessionData.User.GetRequiredId(), invitationAcceptanceService, logger,
+			cancellationToken
+		);
+		if (existingUser is null) {
+			return TypedProblems.BadRequest(
+				"Failed to accept invitation",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		await auditLogService.LogAsync(
+			new CreateAuditLogArgs(
+				UserId: existingUser.GetRequiredId(),
+				Action: AuditActions.TenantInvitationAccepted,
+				TargetId: invitation.GetRequiredId(),
+				Details: new {
+					Email = invitation.Email,
+					TenantId = invitation.TenantId,
+					RoleIds = invitation.RoleIds,
+					AcceptedWithExistingAccount = true
+				}
+			),
+			cancellationToken
+		);
+
+		return TypedResults.Ok(new InvitationAccepted {
+			UserId = existingUser.GetRequiredId(),
+			TenantId = invitation.TenantId,
+			SessionToken = sessionData.Session.Token,
+			SessionExpiresAt = sessionData.Session.ExpiresAt,
+			SessionExpiresInMs =
+				(sessionData.Session.ExpiresAt - DateTime.UtcNow).TotalMilliseconds
+		});
+	}
+
+	// Business rule: staff and tenant/project accounts are mutually exclusive, and a
+	// user cannot join the same tenant twice.
+	private static async Task<AppBadRequestHttpResult?> _FindMembershipConflictAsync(
+		Invitation invitation,
+		Guid userId,
+		IAccountService accountService,
+		CancellationToken cancellationToken
+	) {
+		var hasStaffAccount = await accountService.HasStaffAccountAsync(userId, cancellationToken);
+		if (hasStaffAccount) {
+			return TypedProblems.BadRequest(
+				"This user already has a staff account. Staff and tenant/project accounts are mutually exclusive.",
+				ResponseKeys.UserHasStaffAccount
+			);
+		}
+
+		if (invitation.TenantId is not Guid tenantId) {
+			return null;
+		}
+
+		var hasTenantAccount = await accountService.HasTenantAccountAsync(
+			userId,
+			tenantId,
+			cancellationToken
+		);
+		return hasTenantAccount
+			? TypedProblems.BadRequest(
+				"User is already member of tenant",
+				ResponseKeys.UserAlreadyMemberOfTenant
+			)
+			: null;
+	}
+
+	// Null when the acceptance was refused (logged); the caller answers 400.
+	private static async Task<UserEntity?> _TryAcceptForExistingUserAsync(
+		Invitation invitation,
+		Guid userId,
+		IInvitationAcceptanceService invitationAcceptanceService,
+		ILogger logger,
+		CancellationToken cancellationToken
+	) {
+		try {
+			return await invitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync(
+				invitation,
+				userId,
+				cancellationToken
+			);
+		} catch (InvalidOperationException ex) {
+			if (logger.IsEnabled(LogLevel.Warning)) {
+				var (description, stack) = JobErrorSanitizer.DescribeForLog(ex);
+				logger.LogWarning(
+					"Failed to accept invitation {InvitationId} for existing user "
+					+ "{UserId}: {ExceptionDescription} {ExceptionStack}",
+					invitation.GetRequiredId(),
+					userId,
+					description,
+					stack
+				);
+			}
+
+			return null;
+		}
+	}
+
+	// The email already has an account but the caller did not choose to keep it:
+	// invitations are for new users, so refuse with the most specific cause.
+	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _RefuseExistingUserAsync(
+		Invitation invitation,
+		IAccountService accountService,
+		CancellationToken cancellationToken
+	) {
+		// Check for scope conflicts to provide more specific error message
+		// Business rule: staff and tenant/project accounts are mutually exclusive
+		if (invitation.Scope == InvitationScope.Staff
+			&& await accountService.HasTenantOrProjectAccountsByEmailAsync(
+				invitation.Email, cancellationToken
+			)) {
+			return TypedProblems.BadRequest(
+				"This user already has tenant or project accounts. Staff and tenant/project accounts are mutually exclusive.",
+				ResponseKeys.UserHasTenantOrProjectAccounts
+			);
+		}
+
+		if (invitation.Scope == InvitationScope.Tenant
+			&& await accountService.HasStaffAccountByEmailAsync(invitation.Email, cancellationToken)) {
+			return TypedProblems.BadRequest(
+				"This user already has a staff account. Staff and tenant/project accounts are mutually exclusive.",
+				ResponseKeys.UserHasStaffAccount
+			);
+		}
+
+		// User exists but no scope conflict - still can't accept (invitations are for new users)
+		return TypedProblems.BadRequest(
+			"User already exists",
+			ResponseKeys.UserAlreadyExists
+		);
+	}
+
+	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _AcceptNewUserAsync(
+		Invitation invitation,
+		AcceptInvitationBody body,
+		IInvitationAcceptanceService invitationAcceptanceService,
+		ISessionService sessionService,
+		IAuditLogService auditLogService,
+		CancellationToken cancellationToken
+	) {
 		// Extract values after validation
 		var firstName = body.FirstName.GetValueAsString();
 		var lastName = body.LastName.GetValueAsString();
@@ -252,34 +316,28 @@ public sealed class AcceptInvitation {
 		var passwordHash = PasswordUtils.HashPassword(password);
 
 		// Call appropriate service based on invitation scope
-		UserEntity user;
-		if (invitation.Scope == InvitationScope.Staff) {
-			var acceptArgs = new AcceptStaffInvitationArgs(
-				Invitation: invitation,
-				FirstName: firstName,
-				LastName: lastName,
-				PasswordHash: passwordHash
-			);
-			user = await invitationAcceptanceService.AcceptStaffInvitationAsync(
-				acceptArgs,
+		var user = invitation.Scope switch {
+			InvitationScope.Staff => await invitationAcceptanceService.AcceptStaffInvitationAsync(
+				new AcceptStaffInvitationArgs(
+					Invitation: invitation,
+					FirstName: firstName,
+					LastName: lastName,
+					PasswordHash: passwordHash
+				),
 				cancellationToken
-			);
-		} else if (invitation.Scope == InvitationScope.Tenant) {
-			var acceptArgs = new AcceptTenantInvitationArgs(
-				Invitation: invitation,
-				FirstName: firstName,
-				LastName: lastName,
-				PasswordHash: passwordHash
-			);
-			user = await invitationAcceptanceService.AcceptTenantInvitationAsync(
-				acceptArgs,
+			),
+			InvitationScope.Tenant => await invitationAcceptanceService.AcceptTenantInvitationAsync(
+				new AcceptTenantInvitationArgs(
+					Invitation: invitation,
+					FirstName: firstName,
+					LastName: lastName,
+					PasswordHash: passwordHash
+				),
 				cancellationToken
-			);
-		} else {
-			throw new InvalidOperationException(
-				$"Unsupported invitation scope: {invitation.Scope}"
-			);
-		}
+			),
+			InvitationScope.Project => throw AcceptInvitation._UnsupportedScope(invitation.Scope),
+			_ => throw AcceptInvitation._UnsupportedScope(invitation.Scope),
+		};
 
 		var session = await sessionService.CreateSessionForUser(
 			user,
@@ -287,35 +345,26 @@ public sealed class AcceptInvitation {
 		);
 
 		// Log with appropriate audit action based on scope
-		var auditAction = invitation.Scope == InvitationScope.Staff
-			? AuditActions.InvitationAccepted
-			: AuditActions.TenantInvitationAccepted;
-
-		var auditData = invitation.Scope == InvitationScope.Staff
-			? new {
-				Email = invitation.Email,
-				TenantId = (Guid?)null,
-				RoleIds = invitation.RoleIds,
-			}
-			: new {
-				Email = invitation.Email,
-				TenantId = invitation.TenantId,
-				RoleIds = invitation.RoleIds,
-			};
-
+		var isStaff = invitation.Scope == InvitationScope.Staff;
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: user.GetRequiredId(),
-				Action: auditAction,
+				Action: isStaff
+					? AuditActions.InvitationAccepted
+					: AuditActions.TenantInvitationAccepted,
 				TargetId: invitation.GetRequiredId(),
-				Details: auditData
+				Details: new {
+					Email = invitation.Email,
+					TenantId = isStaff ? null : invitation.TenantId,
+					RoleIds = invitation.RoleIds,
+				}
 			),
 			cancellationToken
 		);
 
 		// Accepting the invitation just minted the session the user lands in,
 		// so it is also their first sign-in: count it like PasswordLogin does.
-		// (The existing-account path above reuses the caller's session, so it
+		// (The existing-account path reuses the caller's session, so it
 		// is not a new sign-in.)
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
@@ -332,5 +381,9 @@ public sealed class AcceptInvitation {
 			SessionExpiresAt = session.ExpiresAt,
 			SessionExpiresInMs = (session.ExpiresAt - DateTime.UtcNow).TotalMilliseconds
 		});
+	}
+
+	private static InvalidOperationException _UnsupportedScope(InvitationScope scope) {
+		return new InvalidOperationException($"Unsupported invitation scope: {scope}");
 	}
 }
