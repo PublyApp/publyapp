@@ -112,47 +112,14 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 		// Iterate over the requested ids (not over rows) so missing ids surface
 		// as NotFound and the failed-items list preserves the requested order.
 		foreach (var invitationId in requestedInvitationIds) {
-			if (!foundById.TryGetValue(invitationId, out var invitation)) {
-				failedItems.Add(new BulkStaffInvitationActionFailedItem(
-					invitationId,
-					BulkStaffInvitationActionFailureReasons.NotFound
-				));
-				continue;
-			}
+			var failureReason = foundById.TryGetValue(invitationId, out var invitation)
+				? this._RevokeInTracker(invitation, now)
+				: BulkStaffInvitationActionFailureReasons.NotFound;
 
-			// Mirror _RevokeInvitationInternalAsync classification:
-			// already-revoked is a success no-op; accepted is a hard failure.
-			if (invitation.IsRevoked()) {
-				if (this._Logger.IsEnabled(LogLevel.Information)) {
-					this._Logger.LogInformation(
-						"Invitation {InvitationId} is already revoked; no-op",
-						invitationId
-					);
-				}
+			if (failureReason is null) {
 				succeededCount++;
-				continue;
-			}
-
-			if (invitation.IsAccepted()) {
-				if (this._Logger.IsEnabled(LogLevel.Warning)) {
-					this._Logger.LogWarning(
-						"Attempt to revoke accepted invitation {InvitationId} blocked",
-						invitationId
-					);
-				}
-				failedItems.Add(new BulkStaffInvitationActionFailedItem(
-					invitationId,
-					BulkStaffInvitationActionFailureReasons.AlreadyAccepted
-				));
-				continue;
-			}
-
-			// Mutate via the EF tracker; one SaveChanges flushes them all.
-			invitation.Revoke(now);
-			succeededCount++;
-
-			if (this._Logger.IsEnabled(LogLevel.Information)) {
-				this._Logger.LogInformation("Revoked invitation {InvitationId}", invitationId);
+			} else {
+				failedItems.Add(new BulkStaffInvitationActionFailedItem(invitationId, failureReason));
 			}
 		}
 
@@ -168,6 +135,38 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
+	}
+
+	// Mirror _RevokeInvitationInternalAsync classification: already-revoked is a
+	// success no-op; accepted is a hard failure (its reason is returned);
+	// anything else is revoked through the EF tracker (one SaveChanges flushes them all).
+	private string? _RevokeInTracker(Invitation invitation, DateTime now) {
+		var invitationId = invitation.GetRequiredId();
+		if (invitation.IsRevoked()) {
+			if (this._Logger.IsEnabled(LogLevel.Information)) {
+				this._Logger.LogInformation(
+					"Invitation {InvitationId} is already revoked; no-op",
+					invitationId
+				);
+			}
+			return null;
+		}
+
+		if (invitation.IsAccepted()) {
+			if (this._Logger.IsEnabled(LogLevel.Warning)) {
+				this._Logger.LogWarning(
+					"Attempt to revoke accepted invitation {InvitationId} blocked",
+					invitationId
+				);
+			}
+			return BulkStaffInvitationActionFailureReasons.AlreadyAccepted;
+		}
+
+		invitation.Revoke(now);
+		if (this._Logger.IsEnabled(LogLevel.Information)) {
+			this._Logger.LogInformation("Revoked invitation {InvitationId}", invitationId);
+		}
+		return null;
 	}
 
 	public async Task<RevokeInvitationForTenantAsStaffResult> RevokeInvitationForTenantAsStaffAsync(
