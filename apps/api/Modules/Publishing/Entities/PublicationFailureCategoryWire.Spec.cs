@@ -190,4 +190,28 @@ public sealed class PublicationFailureCategoryWireSpec {
 		PublicationFailureCategoryWire.ResolveForStatus(PublicationStatus.Scheduled, "stale", PublicationFailureReason.PostDeleted)
 			.Should().Be(new PublicationFailureCause(null, null));
 	}
+
+	[Theory]
+	[InlineData(PublicationStatus.Failed, null, PublicationFailureReason.ContentRefused, "fix_content")]
+	[InlineData(PublicationStatus.Failed, PublicationFailureCategory.Unknown, PublicationFailureReason.OperatorDisabled, "retry_later")]
+	[InlineData(PublicationStatus.Paused, null, PublicationFailureReason.MediaMissing, "fix_content")]
+	[InlineData(PublicationStatus.Paused, null, PublicationFailureReason.AccountNeedsReconnect, "reconnect")]
+	[InlineData(PublicationStatus.Failed, null, PublicationFailureReason.AlreadyMaybePublished, "unknown")]
+	[InlineData(PublicationStatus.Failed, PublicationFailureCategory.RetryLater, PublicationFailureReason.ContentRefused, "retry_later")]
+	[InlineData(PublicationStatus.Failed, null, null, "unknown")]
+	public void ItShouldFollowTheRecognisedReasonWhenNoCategoryWasStored(
+		PublicationStatus status, PublicationFailureCategory? stored, PublicationFailureReason? reason, string expected
+	) {
+		PublicationFailureCategoryWire.FormatForStatus(status, stored, reason).Should().Be(expected);
+	}
+
+	[Fact]
+	public void ItShouldShowALegacyRefusedContentRowAsFixContent() {
+		var legacy = PublicationFailureCategoryWire.Resolve(
+			"Published 2 of 5 segments; segment 3 failed: Mastodon refused the content: Text too long", null
+		);
+
+		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, null, legacy.Reason)
+			.Should().Be("fix_content");
+	}
 }

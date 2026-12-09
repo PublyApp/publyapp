@@ -301,18 +301,47 @@ public static class PublicationFailureCategoryWire {
 	/// <summary>
 	/// The category a Failed/Paused row is shown under, as its wire value; null on every
 	/// other status. Rows that failed before categories existed read as Reconnect
-	/// (Paused) or Unknown (Failed) (#647). One rule for every publication list.
+	/// (Paused) or Unknown (Failed) (#647), unless their legacy cause is recognised as a
+	/// reason whose category is known: the category then follows the reason, so the badge
+	/// and the actions agree with the sentence. One rule for every publication list.
 	/// </summary>
-	public static string? FormatForStatus(PublicationStatus status, PublicationFailureCategory? stored) {
+	public static string? FormatForStatus(
+		PublicationStatus status, PublicationFailureCategory? stored, PublicationFailureReason? reason = null
+	) {
 		if (status is not (PublicationStatus.Failed or PublicationStatus.Paused)) {
 			return null;
 		}
 
+		var category = stored is null or PublicationFailureCategory.Unknown
+			? PublicationFailureCategoryWire._CategoryOf(reason) ?? stored
+			: stored;
 		return PublicationFailureCategoryWire.Format(
-			stored ?? (status == PublicationStatus.Paused
+			category ?? (status == PublicationStatus.Paused
 				? PublicationFailureCategory.Reconnect
 				: PublicationFailureCategory.Unknown)
 		);
+	}
+
+	// The category each reason is written with by the job handler and the account handlers.
+	// The review reasons have none: a needs-review row is only ever stored as such, so a
+	// legacy row is never offered the mark-as-published action.
+	private static PublicationFailureCategory? _CategoryOf(PublicationFailureReason? reason) {
+		return reason switch {
+			PublicationFailureReason.AccountDisconnected
+				or PublicationFailureReason.AccountNeedsReconnect => PublicationFailureCategory.Reconnect,
+			PublicationFailureReason.PostDeleted
+				or PublicationFailureReason.PostUnpublishable
+				or PublicationFailureReason.ContentRefused
+				or PublicationFailureReason.MediaMissing => PublicationFailureCategory.FixContent,
+			PublicationFailureReason.MissedWhilePaused
+				or PublicationFailureReason.AttemptsExhausted
+				or PublicationFailureReason.OperatorDisabled => PublicationFailureCategory.RetryLater,
+			PublicationFailureReason.AlreadyMaybePublished
+				or PublicationFailureReason.LeftAggregator
+				or PublicationFailureReason.CannotConfirm
+				or null => null,
+			_ => null,
+		};
 	}
 
 	// English sentences older versions stored as the cause when a provider supplied

@@ -1,14 +1,18 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { StatusPill } from '~/components/ui/product-page';
-import type { FailureDetail } from '~/lib/publishing/publication-failure';
+import {
+	accountProfileUrl,
+	type FailureDetail,
+	publicationFailurePresentation,
+} from '~/lib/publishing/publication-failure';
 import { publicationStatusPresentation } from '~/lib/publishing/publication-status';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
 
 import { PublicationFailureCauseText } from './_publication-failure-cause-text';
+import { PrimaryActionLink } from './_publication-primary-action-link';
 
 export type StatusRow = Pick<
 	ScheduledPublicationRow,
@@ -139,7 +143,7 @@ export const MutedWhenSuperseded = ({
  * Renders the transparent-failure cause for a Failed/Paused scheduled row
  * (owner product rule: every failure surfaces a plain-words reason and, where
  * one exists, the next action). Failed rows show the verbatim sanitised cause;
- * Paused rows add the reconnect next action as a title/aria affordance. Rows
+ * Paused rows add the one action their category asks for. Rows
  * without a stored cause, or on any other status, render nothing — the entity
  * invariant clears LastError on every non-failure transition.
  */
@@ -149,6 +153,8 @@ export const ScheduledPublicationCause = ({
 	category,
 	reason,
 	detail,
+	postId = null,
+	accountLabel = null,
 	superseded = false,
 }: {
 	status: string | null;
@@ -159,11 +165,13 @@ export const ScheduledPublicationCause = ({
 	reason: string | null;
 	/** Numbers the failure sentence needs, when it has any. */
 	detail?: FailureDetail;
+	/** The post the row belongs to, for the edit action. */
+	postId?: string | null;
+	/** The account handle, for the provider-profile action. */
+	accountLabel?: string | null;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
-	const { t } = useTranslation('posts');
-
 	if (superseded || (status !== 'failed' && status !== 'paused')) {
 		return null;
 	}
@@ -178,21 +186,23 @@ export const ScheduledPublicationCause = ({
 		/>
 	);
 
-	if (status === 'paused') {
+	// The action is the one the failure category asks for, as on History (one mapping).
+	const presentation =
+		status === 'paused'
+			? publicationFailurePresentation(status, category, true)
+			: null;
+	if (presentation !== null) {
 		return (
 			<p
 				className="text-xs text-muted-foreground"
-				title={t('posts:publication-paused-next-action')}
 				data-testid="tenant-posts-publication-cause"
 			>
 				<span>{text}</span>{' '}
-				<Link
-					to="/tenant/settings/integrations"
-					className="publy-record-link"
-					aria-label={t('posts:publication-paused-next-action-aria')}
-				>
-					{t('posts:publication-paused-next-action-link')}
-				</Link>
+				<PrimaryActionLink
+					primaryAction={presentation.primaryAction}
+					postId={postId}
+					profileUrl={accountProfileUrl(accountLabel)}
+				/>
 			</p>
 		);
 	}

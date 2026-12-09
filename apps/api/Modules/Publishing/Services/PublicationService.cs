@@ -1014,7 +1014,7 @@ public sealed class PublicationService : IPublicationService {
 				FailureSegmentTotal = failure.Detail.SegmentTotal,
 				FailureImage = failure.Detail.Image,
 				FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
-					publication.Status, publication.FailureCategory
+					publication.Status, publication.FailureCategory, failure.Reason
 				),
 			});
 		}

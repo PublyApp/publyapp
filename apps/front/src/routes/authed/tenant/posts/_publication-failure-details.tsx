@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
@@ -6,7 +5,6 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { StatusPill } from '~/components/ui/product-page';
 import {
 	accountProfileUrl,
-	type PublicationFailureAction,
 	publicationFailurePresentation,
 	retryAvailability,
 } from '~/lib/publishing/publication-failure';
@@ -17,6 +15,7 @@ import {
 } from '~/lib/query/tenant-publications';
 
 import { PublicationFailureCauseText } from './_publication-failure-cause-text';
+import { PrimaryActionLink } from './_publication-primary-action-link';
 
 type ReviewAction = 'mark' | 'retry';
 
@@ -61,59 +60,6 @@ const ReviewConfirmDialog = ({
 			}}
 		/>
 	);
-};
-
-const PrimaryActionLink = ({
-	primaryAction,
-	postId,
-	profileUrl,
-}: {
-	primaryAction: PublicationFailureAction;
-	postId: string | null | undefined;
-	profileUrl: string | null;
-}) => {
-	const { t } = useTranslation('posts');
-
-	if (primaryAction === 'reconnect') {
-		return (
-			<Link
-				to="/tenant/settings/integrations"
-				className="publy-record-link"
-				data-testid="tenant-posts-publication-primary-action"
-			>
-				{t('posts:publication-action-reconnect')}
-			</Link>
-		);
-	}
-
-	if (primaryAction === 'edit' && postId) {
-		return (
-			<Link
-				to="/tenant/posts/$postId/edit"
-				params={{ postId }}
-				className="publy-record-link"
-				data-testid="tenant-posts-publication-primary-action"
-			>
-				{t('posts:publication-action-edit')}
-			</Link>
-		);
-	}
-
-	if (primaryAction === 'review' && profileUrl !== null) {
-		return (
-			<a
-				href={profileUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="publy-record-link"
-				data-testid="tenant-posts-publication-role-link"
-			>
-				{t('posts:publication-review-open-profile')}
-			</a>
-		);
-	}
-
-	return null;
 };
 
 /** Category pill, plain-words cause (never blank, #2013), attempt count and

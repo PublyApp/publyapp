@@ -208,7 +208,9 @@ public sealed class PublicationListService : IPublicationListService {
 			FailureSegment = failure.Detail.Segment,
 			FailureSegmentTotal = failure.Detail.SegmentTotal,
 			FailureImage = failure.Detail.Image,
-			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(row.Publication.Status, row.Publication.FailureCategory),
+			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
+				row.Publication.Status, row.Publication.FailureCategory, failure.Reason
+			),
 			Attempts = row.Publication.Attempts,
 			AccountUsable = row.AccountUsable,
 			Superseded = superseded,

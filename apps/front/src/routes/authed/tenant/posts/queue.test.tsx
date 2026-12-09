@@ -95,13 +95,9 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-with-progress': '{{progress}} {{message}}',
 	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
+	'posts:publication-action-reconnect': 'Reconnect account',
+	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'common:queue': 'Queue',
 	'read-only': 'Read only',
 };
@@ -192,7 +188,7 @@ describe('TenantPostsQueuePage', () => {
 		expect(
 			screen
 				.getByRole('link', {
-					name: 'Reconnect paused account to resume',
+					name: 'Reconnect account',
 				})
 				.getAttribute('href'),
 		).toBe('/tenant/settings/integrations');
@@ -585,15 +581,43 @@ describe('TenantPostsQueuePage', () => {
 
 		const cause = screen.getByTestId('tenant-posts-publication-cause');
 		expect(cause.textContent).toContain('Paused: token expired');
-		expect(cause.getAttribute('title')).toBe(
-			'Reconnect the account in Settings under Integrations to resume.',
-		);
 		const recoveryLink = screen.getByRole('link', {
-			name: 'Reconnect paused account to resume',
+			name: 'Reconnect account',
 		});
 		expect(recoveryLink.getAttribute('href')).toBe(
 			'/tenant/settings/integrations',
 		);
+	});
+
+	test('a paused row whose content was refused asks to edit the post, never to reconnect', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-refused',
+					postId: 'post-refused',
+					postBodyPreview: 'Paused row with refused content',
+					accountDisplayHandle: '@paused.example',
+					status: 'paused',
+					postStatus: 'scheduled',
+					failureCategory: 'fix_content',
+					failureReason: 'content_refused',
+					lastError: 'Text too long',
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Paused row with refused content');
+
+		expect(
+			screen.getByRole('link', { name: 'Edit post' }).getAttribute('href'),
+		).toBe('/tenant/posts/post-refused/edit');
+		expect(
+			screen.queryByRole('link', { name: 'Reconnect account' }),
+		).toBeNull();
 	});
 
 	test('sends a from query parameter 24 hours in the past so a row due seconds before page open is visible', async () => {
