@@ -15,7 +15,7 @@ import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-details-sh
 
 export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 
-export const CompanyOptionsList = ({
+const CompanyOptionsList = ({
 	options,
 	selectedIds,
 	onToggle,
