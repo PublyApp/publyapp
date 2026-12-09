@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { test } from 'vitest';
 
-import { LANE_PATTERNS } from './ci-changed-paths.ts';
 import { CERTIFYING_WORKFLOW_PATH } from './ci-develop-push-certification.ts';
 import type { WorkflowRun } from './ci-develop-push-certification.ts';
 import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import {
 	ALWAYS_RUN_LANES,
-	LANE_INPUT_IGNORES,
-	MACHINERY,
+	LANE_POLICY,
 	MAX_PROOF_AGE_MS,
 	QUEUE_PROOF_SCHEMA,
 	buildQueueProof,
 	certifyQueueFromEnvironment,
 	certifyQueueLanes,
 	collectQueueProofs,
-	laneFingerprint,
-	latestProofArtifact,
 	machineryFingerprint,
 	parseQueueProof,
 	pullNumberOfQueueRef,
@@ -29,49 +27,42 @@ import type {
 	TreeEntry,
 } from './ci-queue-certification.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
+import { repoRoot } from './repo-root.ts';
 
 // #2710 step 3: a merge-queue lane is skipped only on a fresh pull-request
-// proof over identical lane inputs; every doubt runs the lane.
+// proof of the same git tree; every doubt runs the lane.
 
 const SHA = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
+const TREE_SHA = 'd'.repeat(40);
 const NOW = new Date('2026-12-09T12:00:00.000Z');
 const REF = `refs/heads/gh-readonly-queue/develop/pr-2710-${SHA}`;
+const CERTIFIABLE = LANE_OUTPUTS.filter(
+	(lane) => LANE_POLICY[lane].certifiable,
+);
 
-const entry = (path: string, object = '1'.repeat(40)): TreeEntry => ({
+const entry = (filePath: string, object = '1'.repeat(40)): TreeEntry => ({
 	mode: '100644',
 	type: 'blob',
 	object,
-	path,
+	path: filePath,
 });
 
-const TREE: TreeEntry[] = [
-	entry('apps/api/a.cs'),
-	entry('apps/front/b.ts'),
-	entry('docs/c.md'),
-	entry('packages/scripts-ts/src/x.ts'),
+const MACHINERY: TreeEntry[] = [
 	entry('.github/workflows/ci.yml'),
+	entry('packages/scripts-ts/src/x.ts'),
 	entry('justfile'),
-	entry('NEW-ROOT-FILE'),
 ];
-
-const withChange = (tree: TreeEntry[], path: string): TreeEntry[] =>
-	tree.map((item) =>
-		item.path === path ? { ...item, object: '2'.repeat(40) } : item,
-	);
 
 const allRan: JsonObject = Object.fromEntries(
 	LANE_OUTPUTS.map((lane) => [lane, 'true']),
 );
 
-const proofFor = (
-	tree: TreeEntry[],
-	overrides: Partial<QueueProof> = {},
-): QueueProof => ({
+const proofFor = (overrides: Partial<QueueProof> = {}): QueueProof => ({
 	...buildQueueProof({
-		entries: tree,
-		treeSha: HEAD,
+		machineryEntries: MACHINERY,
+		treeSha: TREE_SHA,
 		classifierOutputs: allRan,
 		runId: 10,
 		runAttempt: 1,
@@ -82,81 +73,82 @@ const proofFor = (
 
 const certify = (
 	proofs: QueueProof[],
-	mergeEntries = TREE,
-	baseEntries = TREE,
-) => certifyQueueLanes({ mergeEntries, baseEntries, proofs, now: NOW });
+	overrides: { mergeTreeSha?: string; mergeMachinery?: TreeEntry[] } = {},
+) =>
+	certifyQueueLanes({
+		mergeTreeSha: TREE_SHA,
+		mergeMachinery: MACHINERY,
+		baseMachinery: MACHINERY,
+		proofs,
+		now: NOW,
+		...overrides,
+	});
 
-test('the lane input map names every lane and keeps each ignore outside the lane own pattern', () => {
-	assert.deepEqual(
-		Object.keys(LANE_INPUT_IGNORES).sort(),
-		[...LANE_OUTPUTS].sort(),
-	);
+test('the lane policy names every lane, with a reason, and keeps the audited set', () => {
+	assert.deepEqual(Object.keys(LANE_POLICY).sort(), [...LANE_OUTPUTS].sort());
 	for (const lane of LANE_OUTPUTS) {
-		for (const prefix of LANE_INPUT_IGNORES[lane].prefixes) {
-			assert.equal(
-				new RegExp(LANE_PATTERNS[lane]).test(`${prefix}sample.file`),
-				false,
-				`${lane} ignores ${prefix}, which its own LANE_PATTERNS entry reads`,
-			);
-		}
+		assert.ok(LANE_POLICY[lane].why.length > 20, lane);
 	}
+	assert.deepEqual(CERTIFIABLE, ['front', 'docs', 'react']);
+	assert.deepEqual(ALWAYS_RUN_LANES, ['quality', 'api', 'e2e']);
 });
 
-test('an identical tree certifies every lane except e2e', () => {
-	const result = certify([proofFor(TREE)]);
-
-	assert.deepEqual(
-		result.certifiedLanes,
-		LANE_OUTPUTS.filter((lane) => !ALWAYS_RUN_LANES.includes(lane)),
+test('a lane whose pull-request run is a subset of the queue run can never be certifiable', () => {
+	// api-test-selection.ts narrows the pull-request API shards to the touched
+	// modules; if that stops being true this test must be re-audited, not edited.
+	const selection = readFileSync(
+		path.join(repoRoot(), 'packages/scripts-ts/src/api-test-selection.ts'),
+		'utf8',
 	);
-	assert.equal(result.certifiedLanes.includes('e2e'), false);
+
+	assert.match(selection, /pull_request/);
+	assert.equal(LANE_POLICY.api.certifiable, false);
+	assert.equal(LANE_POLICY.quality.certifiable, false);
+	assert.equal(LANE_POLICY.e2e.certifiable, false);
 });
 
-test('a change in a lane-ignored folder keeps that lane certified but not the others', () => {
-	const result = certify([proofFor(TREE)], withChange(TREE, 'apps/front/b.ts'));
+test('an identical tree certifies exactly the certifiable lanes', () => {
+	const result = certify([proofFor()]);
 
-	assert.deepEqual(result.certifiedLanes, ['api']);
+	assert.deepEqual(result.certifiedLanes, CERTIFIABLE);
 });
 
-test('a change in an api input leaves the api lane uncertified', () => {
-	const result = certify([proofFor(TREE)], withChange(TREE, 'apps/api/a.cs'));
+test('a different tree certifies nothing', () => {
+	const result = certify([proofFor()], { mergeTreeSha: 'e'.repeat(40) });
 
-	assert.equal(result.certifiedLanes.includes('api'), false);
-	assert.equal(result.certifiedLanes.includes('front'), true);
+	assert.deepEqual(result.certifiedLanes, []);
+	assert.match(result.reason, /no fresh proof of tree/);
 });
 
-test('an unclassified new path counts as an input of every lane', () => {
-	const changed = withChange(TREE, 'NEW-ROOT-FILE');
-	const added = [...TREE, entry('brand-new-folder/file.txt')];
+test('a proof that lists a non-certifiable lane never certifies it', () => {
+	const forged = proofFor({ lanes: [...LANE_OUTPUTS] });
 
-	for (const mergeEntries of [changed, added]) {
-		assert.deepEqual(
-			certify([proofFor(TREE)], mergeEntries).certifiedLanes,
-			[],
-		);
-	}
+	assert.deepEqual(certify([forged]).certifiedLanes, CERTIFIABLE);
 });
 
 test('a queue commit that edits the CI machinery certifies nothing', () => {
-	for (const path of [
-		'.github/workflows/ci.yml',
-		'packages/scripts-ts/src/x.ts',
-		'justfile',
-	]) {
-		const merged = withChange(TREE, path);
-		const result = certify([proofFor(merged)], merged, TREE);
+	for (const changed of MACHINERY) {
+		const merged = MACHINERY.map((item) =>
+			item === changed ? { ...item, object: '2'.repeat(40) } : item,
+		);
+		const result = certify(
+			[proofFor({ machinery: machineryFingerprint(merged) })],
+			{
+				mergeMachinery: merged,
+			},
+		);
 
-		assert.deepEqual(result.certifiedLanes, [], path);
+		assert.deepEqual(result.certifiedLanes, [], changed.path);
 		assert.match(result.reason, /CI machinery/);
 	}
 });
 
 test('a proof from other machinery, a stale proof and a future proof are ignored', () => {
-	const other = proofFor(TREE, { machinery: 'f'.repeat(64) });
-	const stale = proofFor(TREE, {
+	const other = proofFor({ machinery: 'f'.repeat(64) });
+	const stale = proofFor({
 		provenAt: new Date(NOW.getTime() - MAX_PROOF_AGE_MS - 1).toISOString(),
 	});
-	const future = proofFor(TREE, {
+	const future = proofFor({
 		provenAt: new Date(NOW.getTime() + 3_600_000).toISOString(),
 	});
 
@@ -166,51 +158,48 @@ test('a proof from other machinery, a stale proof and a future proof are ignored
 	assert.deepEqual(certify([]).certifiedLanes, []);
 });
 
-test('only lanes that ran in the pull request are proven', () => {
+test('only certifiable lanes that ran in the pull request are proven', () => {
 	const proof = buildQueueProof({
-		entries: TREE,
-		treeSha: HEAD,
-		classifierOutputs: { ...allRan, api: 'false', e2e: 'true' },
+		machineryEntries: MACHINERY,
+		treeSha: TREE_SHA,
+		classifierOutputs: { ...allRan, docs: 'false' },
 		runId: 1,
 		runAttempt: 1,
 		now: NOW,
 	});
 
-	assert.equal('api' in proof.lanes, false);
-	assert.equal('e2e' in proof.lanes, false);
-	assert.equal(proof.lanes.front, laneFingerprint(TREE, 'front'));
-	assert.equal(proof.machinery, machineryFingerprint(TREE));
+	assert.deepEqual(proof.lanes, ['front', 'react']);
 });
 
-test('an empty tree throws instead of fingerprinting', () => {
-	assert.throws(() => laneFingerprint([], 'api'), /empty tree/);
-});
-
-test('the machinery set covers the workflow, the scripts and the justfile', () => {
-	assert.deepEqual([...MACHINERY.prefixes].sort(), [
-		'.github/',
-		'packages/scripts-ts/',
-	]);
-	assert.deepEqual(MACHINERY.exact, ['justfile']);
+test('the machinery fingerprint rejects an empty tree and is order and path safe', () => {
+	assert.throws(() => machineryFingerprint([]), /empty/);
+	assert.equal(
+		machineryFingerprint(MACHINERY),
+		machineryFingerprint([...MACHINERY].reverse()),
+	);
+	assert.notEqual(
+		machineryFingerprint([entry('a\0b')]),
+		machineryFingerprint([entry('a'), entry('b')]),
+	);
 });
 
 test('parseQueueProof accepts its own output and rejects every deviation', () => {
-	const good = proofFor(TREE);
+	const good = proofFor();
 	const json = JSON.parse(JSON.stringify(good)) as JsonObject;
-
-	assert.deepEqual(parseQueueProof(json), good);
 	const variants: JsonObject[] = [
-		{ ...json, schema: 'ci-queue-proof/0' },
+		{ ...json, schema: 'ci-queue-proof/1' },
 		{ ...json, workflowPath: '.github/workflows/other.yml' },
 		{ ...json, event: 'merge_group' },
 		{ ...json, runId: '10' },
 		{ ...json, provenAt: 'yesterday' },
 		{ ...json, treeSha: 'abc' },
 		{ ...json, machinery: 'abc' },
-		{ ...json, lanes: { api: 'abc' } },
-		{ ...json, lanes: { unknown: 'f'.repeat(64) } },
+		{ ...json, lanes: ['unknown'] },
+		{ ...json, lanes: ['front', 'front'] },
 		{ ...json, lanes: null },
 	];
+
+	assert.deepEqual(parseQueueProof(json), good);
 	for (const broken of variants) {
 		assert.throws(
 			() => parseQueueProof(broken),
@@ -238,21 +227,6 @@ test('the queue ref names the pull request or nothing', () => {
 	}
 });
 
-test('the highest attempt of the run own proof artifact wins', () => {
-	assert.equal(
-		latestProofArtifact(10, [
-			'ci-queue-proof-10-1',
-			'ci-queue-proof-10-3',
-			'ci-queue-proof-10-2',
-			'ci-queue-proof-11-9',
-			'ci-queue-proof-10-x',
-			'other',
-		]),
-		'ci-queue-proof-10-3',
-	);
-	assert.equal(latestProofArtifact(10, ['ci-queue-proof-11-1']), undefined);
-});
-
 const prRun = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	id: 10,
 	head_sha: HEAD,
@@ -260,6 +234,7 @@ const prRun = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	path: CERTIFYING_WORKFLOW_PATH,
 	event: 'pull_request',
 	conclusion: 'success',
+	run_attempt: 1,
 	...overrides,
 });
 
@@ -270,17 +245,14 @@ const source = (
 ): QueueProofSource => ({
 	pullRequestHeadSha: () => HEAD,
 	pullRequestRuns: () => ({ runs, total_count: runs.length }),
-	proofArtifactNames: (runId) =>
-		Object.keys(proofs).filter((name) =>
-			name.startsWith(`ci-queue-proof-${runId}-`),
-		),
+	hasProofArtifact: (_runId, name) => proofs[name] !== undefined,
 	downloadProof: (_runId, name) =>
 		JSON.parse(JSON.stringify(proofs[name])) as JsonValue,
 	...overrides,
 });
 
 test('collectQueueProofs keeps only successful pull_request runs of the central workflow', () => {
-	const proof = proofFor(TREE);
+	const proof = proofFor();
 	const found = collectQueueProofs(
 		source(
 			[
@@ -299,8 +271,7 @@ test('collectQueueProofs keeps only successful pull_request runs of the central 
 });
 
 test('collectQueueProofs fails on an incomplete list, a bad head, or a proof of another run', () => {
-	const proof = proofFor(TREE);
-	const proofs = { 'ci-queue-proof-10-1': proof };
+	const proofs = { 'ci-queue-proof-10-1': proofFor() };
 
 	assert.throws(
 		() =>
@@ -323,22 +294,48 @@ test('collectQueueProofs fails on an incomplete list, a bad head, or a proof of 
 	assert.throws(
 		() =>
 			collectQueueProofs(
-				source([prRun()], {
-					'ci-queue-proof-10-1': proofFor(TREE, { runId: 99 }),
-				}),
+				source([prRun()], { 'ci-queue-proof-10-1': proofFor({ runId: 99 }) }),
 				1,
 			),
 		/does not describe run 10/,
 	);
+});
+
+test('the proof is the one of the run real final attempt, never a forged higher attempt', () => {
+	// The run API says attempt 2. A forged attempt-99 artifact sits next to the
+	// real ones; only the exact name for the real final attempt is ever read.
+	const real = proofFor({ runAttempt: 2 });
+	const forged = proofFor({ runAttempt: 99, lanes: ['front'] });
+	const proofs = {
+		'ci-queue-proof-10-1': proofFor({ runAttempt: 1 }),
+		'ci-queue-proof-10-2': real,
+		'ci-queue-proof-10-99': forged,
+	};
+
+	assert.deepEqual(
+		collectQueueProofs(source([prRun({ run_attempt: 2 })], proofs), 1),
+		[real],
+	);
+	// A proof whose body claims another attempt than its name is refused.
 	assert.throws(
 		() =>
 			collectQueueProofs(
-				source([prRun()], {
-					'ci-queue-proof-10-1': proofFor(TREE, { runAttempt: 2 }),
+				source([prRun({ run_attempt: 2 })], {
+					'ci-queue-proof-10-2': forged,
 				}),
 				1,
 			),
-		/does not describe run 10/,
+		/does not describe run 10 attempt 2/,
+	);
+	// Only a forged artifact for an attempt the run never had: nothing is read.
+	assert.deepEqual(
+		collectQueueProofs(
+			source([prRun({ run_attempt: 1 })], {
+				'ci-queue-proof-10-99': forged,
+			}),
+			1,
+		),
+		[],
 	);
 });
 
@@ -354,23 +351,22 @@ const env = {
 	GH_REPO: 'PublyApp/publyapp',
 };
 
-const ports = (overrides: { source?: QueueProofSource } = {}) => ({
-	source: () =>
-		overrides.source ??
-		source([prRun()], { 'ci-queue-proof-10-1': proofFor(TREE) }),
-	trees: () => TREE,
+const ports = () => ({
+	source: () => source([prRun()], { 'ci-queue-proof-10-1': proofFor() }),
+	revisions: { treeSha: () => TREE_SHA, machineryEntries: () => MACHINERY },
 	now: () => NOW,
 });
 
 test('the environment entry certifies from a green proof', () => {
 	const result = certifyQueueFromEnvironment(env, ports());
 
-	assert.equal(result.certifiedLanes.length, 5);
+	assert.deepEqual(result.certifiedLanes, CERTIFIABLE);
 });
 
 test('the environment entry fails closed on every missing input and every lookup error', () => {
-	const none = (overrides: Record<string, string | undefined>, p = ports()) =>
-		certifyQueueFromEnvironment({ ...env, ...overrides }, p).certifiedLanes;
+	const none = (overrides: Record<string, string | undefined>) =>
+		certifyQueueFromEnvironment({ ...env, ...overrides }, ports())
+			.certifiedLanes;
 
 	assert.deepEqual(none({ GITHUB_EVENT_NAME: 'push' }), []);
 	assert.deepEqual(none({ GITHUB_EVENT_NAME: 'pull_request' }), []);
@@ -378,30 +374,26 @@ test('the environment entry fails closed on every missing input and every lookup
 	assert.deepEqual(none({ GH_REPO: '' }), []);
 	assert.deepEqual(none({ GITHUB_SHA: 'abc' }), []);
 	assert.deepEqual(none({ MERGE_GROUP_BASE_SHA: undefined }), []);
-	const failing = {
-		...ports(),
-		source: () => {
-			throw new Error('gh exploded');
-		},
+	const boom = (message: string) => () => {
+		throw new Error(message);
 	};
+	const failing = { ...ports(), source: boom('gh exploded') };
 	const result = certifyQueueFromEnvironment(env, failing);
 	assert.deepEqual(result.certifiedLanes, []);
 	assert.match(result.reason, /gh exploded/);
-	const brokenTree = {
+	const brokenGit = {
 		...ports(),
-		trees: () => {
-			throw new Error('git exploded');
-		},
+		revisions: { treeSha: boom('git exploded'), machineryEntries: () => [] },
 	};
 	assert.deepEqual(
-		certifyQueueFromEnvironment(env, brokenTree).certifiedLanes,
+		certifyQueueFromEnvironment(env, brokenGit).certifiedLanes,
 		[],
 	);
 });
 
-test('the gate accepts skipped lanes only when certified, and never e2e', () => {
+test('the gate accepts skipped lanes only when certified, and never an always-run lane', () => {
 	const certification = {
-		certifiedLanes: ['api', 'front'] as const,
+		certifiedLanes: ['front', 'react'] as const,
 		reason: 'proof',
 	};
 	const skip = (lanes: string[]): JsonObject => ({
@@ -416,18 +408,12 @@ test('the gate accepts skipped lanes only when certified, and never e2e', () => 
 		});
 
 	assert.equal(verdict(skip([])).ok, true);
-	assert.equal(verdict(skip(['api', 'front'])).ok, true);
-	assert.equal(verdict(skip(['api', 'quality'])).ok, false);
-	assert.equal(verdict(skip(['e2e'])).ok, false);
-	assert.equal(verdict({ ...allRan, api: 'maybe' }).ok, false);
-	assert.equal(verdict({ api: 'false' }).ok, false);
+	assert.equal(verdict(skip(['front', 'react'])).ok, true);
+	assert.equal(verdict(skip(['front', 'docs'])).ok, false);
+	for (const lane of ALWAYS_RUN_LANES) {
+		assert.equal(verdict(skip([lane])).ok, false, lane);
+	}
+	assert.equal(verdict({ ...allRan, front: 'maybe' }).ok, false);
+	assert.equal(verdict({ front: 'false' }).ok, false);
 	assert.equal(verdict(skip(['quality']), 'pull_request').ok, true);
-	assert.equal(
-		verifyQueueSkip({
-			eventName: 'merge_group',
-			classifierOutputs: skip(['api']),
-			certification: { certifiedLanes: [], reason: 'nothing' },
-		}).ok,
-		false,
-	);
 });

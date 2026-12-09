@@ -27,6 +27,7 @@ export type WorkflowRun = {
 	head_sha: string;
 	id: number;
 	path: string;
+	run_attempt: number;
 };
 
 /** One page of the run list; `total_count` detects a truncated page. */
@@ -65,19 +66,21 @@ export const parseWorkflowRun = (value: JsonValue): WorkflowRun => {
 	if (!isRecord(value)) {
 		throw new Error('a workflow-run entry is not a JSON object');
 	}
-	const { conclusion, event, head_branch, head_sha, id, path } = value;
+	const { conclusion, event, head_branch, head_sha, id, path, run_attempt } =
+		value;
 	if (
 		typeof id !== 'number' ||
 		typeof head_sha !== 'string' ||
 		typeof head_branch !== 'string' ||
 		typeof path !== 'string' ||
 		typeof event !== 'string' ||
+		typeof run_attempt !== 'number' ||
 		(conclusion !== null && typeof conclusion !== 'string')
 	) {
 		throw new Error('a workflow-run entry is malformed');
 	}
 
-	return { conclusion, event, head_branch, head_sha, id, path };
+	return { conclusion, event, head_branch, head_sha, id, path, run_attempt };
 };
 
 /** Decodes the `{total_count, workflow_runs}` payload `gh api` returns. */
@@ -159,7 +162,7 @@ export const createGhWorkflowRunsReader =
 			[
 				`repos/${repository}/actions/runs?head_sha=${sha}&per_page=${RUNS_PER_PAGE}`,
 				'--jq',
-				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion}]}',
+				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt}]}',
 			],
 			undefined,
 			run,

@@ -120,6 +120,7 @@ test('classifier --lanes CLI skips every lane for a certified develop push', () 
 				path: '.github/workflows/ci.yml',
 				event: 'merge_group',
 				conclusion: 'success',
+				run_attempt: 1,
 			},
 		],
 	});
@@ -789,9 +790,9 @@ test('API selection: an unparseable diff record throws instead of guessing', () 
 	}
 });
 
-test('the classifier skips certified lanes on merge_group only, never e2e', () => {
+test('the classifier skips certified lanes on merge_group only, never an always-run lane', () => {
 	const queueCertification = {
-		certifiedLanes: ['api', 'front', 'e2e'] as const,
+		certifiedLanes: ['api', 'front', 'e2e', 'docs'] as const,
 		reason: 'proof',
 	};
 	const lanes = (eventName: string) =>
@@ -804,10 +805,10 @@ test('the classifier skips certified lanes on merge_group only, never e2e', () =
 		}).outputs;
 
 	const queue = lanes('merge_group');
-	assert.equal(queue.api, 'false');
 	assert.equal(queue.front, 'false');
-	assert.equal(queue.quality, 'true');
-	assert.equal(queue.react, 'true');
-	assert.equal(queue.e2e, 'true');
+	assert.equal(queue.docs, 'false');
+	for (const lane of ['quality', 'api', 'e2e', 'react'] as const) {
+		assert.equal(queue[lane], 'true', lane);
+	}
 	assert.equal(lanes('pull_request').api, 'true');
 });

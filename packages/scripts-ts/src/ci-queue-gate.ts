@@ -7,6 +7,7 @@ import process from 'node:process';
 import { createGhWorkflowRunsReader } from './ci-develop-push-certification.ts';
 import { execFileGh, ghText } from './ci-gh-api.ts';
 import {
+	MACHINERY_PATHS,
 	buildQueueProof,
 	certifyQueueFromEnvironment,
 	verifyQueueSkip,
@@ -14,7 +15,7 @@ import {
 import type {
 	QueueCertificationPorts,
 	QueueProofSource,
-	TreeReader,
+	RevisionReader,
 } from './ci-queue-certification.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { isRecord } from './json-value.ts';
@@ -27,26 +28,28 @@ import type { JsonObject, JsonValue } from './json-value.ts';
 /** The proof file a pull-request gate writes and uploads. */
 export const QUEUE_PROOF_FILE = 'ci-queue-proof.json';
 
-/** Adapter: `git ls-tree -r` over the current checkout. */
-export const gitTreeReader: TreeReader = (rev) => {
-	const output = execFileSync(
-		'git',
-		['ls-tree', '-r', '-z', '--full-tree', rev],
-		{ encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-	);
+const git = (args: string[]): string =>
+	execFileSync('git', args, {
+		encoding: 'utf8',
+		maxBuffer: 64 * 1024 * 1024,
+	});
 
-	return output
-		.split('\0')
-		.filter((record) => record !== '')
-		.map((record) => {
-			const tab = record.indexOf('\t');
-			const [mode, type, object] = record.slice(0, tab).split(' ');
-			if (tab < 0 || !mode || !type || !object) {
-				throw new Error('git ls-tree returned a malformed record');
-			}
+/** Adapter: `git` over the current checkout. */
+export const gitRevisionReader: RevisionReader = {
+	treeSha: (rev) => git(['rev-parse', `${rev}^{tree}`]).trim(),
+	machineryEntries: (rev) =>
+		git(['ls-tree', '-r', '-z', '--full-tree', rev, '--', ...MACHINERY_PATHS])
+			.split('\0')
+			.filter((record) => record !== '')
+			.map((record) => {
+				const tab = record.indexOf('\t');
+				const [mode, type, object] = record.slice(0, tab).split(' ');
+				if (tab < 0 || !mode || !type || !object) {
+					throw new Error('git ls-tree returned a malformed record');
+				}
 
-			return { mode, type, object, path: record.slice(tab + 1) };
-		});
+				return { mode, type, object, path: record.slice(tab + 1) };
+			}),
 };
 
 /** Adapter: `gh` over one repository. */
@@ -60,15 +63,12 @@ export const createGhQueueProofSource = (
 			'.head.sha',
 		]).trim(),
 	pullRequestRuns: createGhWorkflowRunsReader(repository),
-	proofArtifactNames: (runId) =>
+	hasProofArtifact: (runId, artifactName) =>
 		ghText([
-			`repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`,
+			`repos/${repository}/actions/runs/${runId}/artifacts?name=${artifactName}`,
 			'--jq',
-			'.artifacts[] | select(.expired | not) | .name',
-		])
-			.split('\n')
-			.map((line) => line.trim())
-			.filter((line) => line !== ''),
+			'[.artifacts[] | select(.expired | not)] | length',
+		]).trim() === '1',
 	downloadProof: (runId, artifactName) => {
 		const directory = mkdtempSync(path.join(tmpdir(), 'ci-queue-proof-'));
 		const result = execFileGh([
@@ -95,7 +95,7 @@ export const createGhQueueProofSource = (
 
 export const DEFAULT_QUEUE_PORTS: QueueCertificationPorts = {
 	source: createGhQueueProofSource,
-	trees: gitTreeReader,
+	revisions: gitRevisionReader,
 	now: () => new Date(),
 };
 
@@ -110,11 +110,9 @@ const readOutputs = (raw: string): JsonObject => {
 
 /** Pull-request side: writes the proof of the tree this gate just checked. */
 const writeProof = (env: Record<string, string | undefined>): void => {
-	const git = (args: string[]) =>
-		execFileSync('git', args, { encoding: 'utf8' }).trim();
 	const proof = buildQueueProof({
-		entries: gitTreeReader('HEAD'),
-		treeSha: git(['rev-parse', 'HEAD^{tree}']),
+		machineryEntries: gitRevisionReader.machineryEntries('HEAD'),
+		treeSha: gitRevisionReader.treeSha('HEAD'),
 		classifierOutputs: readOutputs(env.CI_CLASSIFIER_OUTPUTS ?? '{}'),
 		runId: Number(env.GITHUB_RUN_ID),
 		runAttempt: Number(env.GITHUB_RUN_ATTEMPT),
@@ -122,7 +120,7 @@ const writeProof = (env: Record<string, string | undefined>): void => {
 	});
 	writeFileSync(QUEUE_PROOF_FILE, `${JSON.stringify(proof, null, 2)}\n`);
 	console.log(
-		`queue certification: wrote ${QUEUE_PROOF_FILE} proving ${Object.keys(proof.lanes).join(', ') || 'no lane'}`,
+		`queue certification: wrote ${QUEUE_PROOF_FILE} proving ${proof.lanes.join(', ') || 'no lane'}`,
 	);
 };
 

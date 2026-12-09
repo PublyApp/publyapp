@@ -16,26 +16,63 @@ import { isRecord } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 
 // #2710 step 3: a merge-queue run skips the lanes a pull-request run of the
-// same workflow already proved green on IDENTICAL lane inputs. Pattern:
-// Strategy (one input policy per lane) behind a ports-and-adapters boundary
-// (tree and proof lookups are ports; `git` and `gh` are the adapters) around
-// one pure decision. It extends the develop-push certification (#2604): same
-// run list, same completeness check, same workflow-path trust. Any doubt,
-// error or ambiguity certifies nothing, which runs every lane.
+// same workflow already proved green on the IDENTICAL git tree. Pattern:
+// Strategy (the audited per-lane policy) behind a ports-and-adapters boundary
+// (revision and proof lookups are ports; `git` and `gh` are the adapters)
+// around one pure decision. It extends the develop-push certification (#2604):
+// same run list, completeness check and workflow-path trust. Any doubt, error
+// or ambiguity certifies nothing, which runs every lane.
 
 /** Format tag of the proof a pull-request run publishes; bump on any change. */
-export const QUEUE_PROOF_SCHEMA = 'ci-queue-proof/1';
+export const QUEUE_PROOF_SCHEMA = 'ci-queue-proof/2';
 
 /** Artifact name prefix; the full name is `<prefix><runId>-<runAttempt>`. */
 export const QUEUE_PROOF_ARTIFACT_PREFIX = 'ci-queue-proof-';
 
-/** The only lane never certified: the full e2e suite always runs in the queue. */
-export const ALWAYS_RUN_LANES: readonly LaneOutput[] = ['e2e'];
-
 /**
- * A proof older than this is ignored: some lanes (dependency audits) read
- * advisory databases, so a result must not be reused after a day.
+ * AUDITED lane policy: a lane is certifiable only when its pull-request run
+ * executes exactly what the queue run executes, on inputs fully described by
+ * the git tree (no ignore lists: every lane is a whole-tree input, because
+ * e.g. front's env.test.ts runs `git ls-files` over the whole repository).
+ * Re-audit a lane (read its jobs and every script they call for
+ * `GITHUB_EVENT_NAME`, base-ref and clock reads) before flipping it.
  */
+export const LANE_POLICY: Record<
+	LaneOutput,
+	{ certifiable: boolean; why: string }
+> = {
+	quality: {
+		certifiable: false,
+		why: 'its jobs include the dependency audits, which read advisory data that changes over time',
+	},
+	api: {
+		certifiable: false,
+		why: 'on a pull request the shards run only the modules the diff touches (api-test-selection.ts); only the queue runs the full suite',
+	},
+	e2e: {
+		certifiable: false,
+		why: 'the full suite runs only in the queue; a pull request runs a 12-spec smoke lane',
+	},
+	front: {
+		certifiable: true,
+		why: 'build, guards, typecheck and the 4 vitest shards run the same commands on both events',
+	},
+	docs: {
+		certifiable: true,
+		why: 'the docs checks run the same commands on both events',
+	},
+	react: {
+		certifiable: true,
+		why: 'React Doctor scans the files changed since the base; with an identical tree the queue scope is a subset of the pull-request scope',
+	},
+};
+
+/** Lanes the queue always runs. */
+export const ALWAYS_RUN_LANES: readonly LaneOutput[] = LANE_OUTPUTS.filter(
+	(lane) => !LANE_POLICY[lane].certifiable,
+);
+
+/** A proof older than this is ignored. */
 export const MAX_PROOF_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Newest successful pull-request runs inspected per queue entry. */
@@ -49,104 +86,41 @@ export type TreeEntry = {
 	path: string;
 };
 
-/** Port: the full recursive tree of one commit. Throws on any failure. */
-export type TreeReader = (rev: string) => readonly TreeEntry[];
-
-/** Paths a policy matches: whole directories (trailing slash) or exact files. */
-export type PathSet = {
-	prefixes: readonly string[];
-	exact: readonly string[];
-};
-
-const pathSetMatches = (set: PathSet, filePath: string): boolean =>
-	set.exact.includes(filePath) ||
-	set.prefixes.some((prefix) => filePath.startsWith(prefix));
-
-const BACKEND_ONLY: PathSet = {
-	prefixes: [
-		'apps/api/',
-		'apps/apphost/',
-		'docs/',
-		'packages/lint-cs/',
-		'packages/scripts-cs/',
-	],
-	exact: [],
+/** Port: what the lookup reads from git for one revision. Throws on failure. */
+export type RevisionReader = {
+	/** The git tree SHA of the commit. */
+	treeSha: (rev: string) => string;
+	/** The entries under the CI machinery paths. */
+	machineryEntries: (rev: string) => readonly TreeEntry[];
 };
 
 /**
- * Strategy table. A lane's inputs are EVERY path except the ones listed here,
- * so a path nobody classified (a new top-level folder, a root config file)
- * counts as an input of every lane: unknown paths fail closed. Each entry is
- * a directory the lane provably never reads; a test pins every entry outside
- * the lane's own `LANE_PATTERNS` regex. `quality` and `docs` read the whole
- * repository, so they ignore nothing and certify only on identical trees.
+ * The CI machinery: a queue commit that edits it relative to its base can
+ * never use a proof, because the proof writer is part of it. The queue's own
+ * (reviewed) code does the check, so this narrows, not replaces, review.
  */
-export const LANE_INPUT_IGNORES: Record<LaneOutput, PathSet> = {
-	quality: { prefixes: [], exact: [] },
-	docs: { prefixes: [], exact: [] },
-	e2e: { prefixes: [], exact: [] },
-	api: {
-		prefixes: [
-			'apps/front/',
-			'docs/',
-			'packages/lint-ts/',
-			'packages/_tsconfig/',
-		],
-		exact: [],
-	},
-	front: BACKEND_ONLY,
-	react: BACKEND_ONLY,
-};
+export const MACHINERY_PATHS: readonly string[] = [
+	'.github',
+	'packages/scripts-ts',
+	'justfile',
+];
 
-/**
- * The CI machinery itself. It must be byte-identical to the queue's base
- * commit, so a pull request that edits the workflow or the proof writer can
- * never certify itself.
- */
-export const MACHINERY: PathSet = {
-	prefixes: ['.github/', 'packages/scripts-ts/'],
-	exact: ['justfile'],
-};
-
-const sha256 = (lines: readonly string[]): string =>
-	createHash('sha256').update(lines.join('\n')).digest('hex');
-
-const fingerprintOf = (
-	entries: readonly TreeEntry[],
-	keep: (filePath: string) => boolean,
-): string => {
+/** Hash of the machinery entries; NUL-separated, so a path cannot forge one. */
+export const machineryFingerprint = (entries: readonly TreeEntry[]): string => {
 	if (entries.length === 0) {
-		throw new Error('an empty tree cannot be fingerprinted');
+		throw new Error('the CI machinery tree is empty');
+	}
+	const hash = createHash('sha256');
+	for (const { mode, object, path } of [...entries].sort((a, b) =>
+		a.path < b.path ? -1 : 1,
+	)) {
+		hash.update(`${mode}\0${object}\0${path}\0`);
 	}
 
-	return sha256(
-		entries
-			.filter((entry) => keep(entry.path))
-			.map(
-				(entry) => `${entry.mode} ${entry.type} ${entry.object} ${entry.path}`,
-			)
-			.sort(),
-	);
+	return hash.digest('hex');
 };
 
-/** Fingerprint of every path the lane may read. Pure; throws on an empty tree. */
-export const laneFingerprint = (
-	entries: readonly TreeEntry[],
-	lane: LaneOutput,
-): string =>
-	fingerprintOf(
-		entries,
-		(filePath) => !pathSetMatches(LANE_INPUT_IGNORES[lane], filePath),
-	);
-
-/** Fingerprint of the CI machinery paths only. */
-export const machineryFingerprint = (entries: readonly TreeEntry[]): string =>
-	fingerprintOf(entries, (filePath) => pathSetMatches(MACHINERY, filePath));
-
 const HEX_64 = /^[0-9a-f]{64}$/;
-
-/** Lane fingerprints a proof carries, one optional entry per lane. */
-export type ProvenLanes = { [Lane in LaneOutput]?: string };
 
 /** What a green pull-request gate publishes about the tree it tested. */
 export type QueueProof = {
@@ -158,68 +132,45 @@ export type QueueProof = {
 	provenAt: string;
 	treeSha: string;
 	machinery: string;
-	lanes: ProvenLanes;
+	lanes: LaneOutput[];
 };
 
-/**
- * Builds the proof from the tested tree. Only lanes that actually ran
- * (classifier `true`) are proven, and the always-run lanes never are.
- */
+/** Builds the proof. Only lanes that ran (classifier `true`) are proven. */
 export const buildQueueProof = ({
-	entries,
+	machineryEntries,
 	treeSha,
 	classifierOutputs,
 	runId,
 	runAttempt,
 	now,
 }: {
-	entries: readonly TreeEntry[];
+	machineryEntries: readonly TreeEntry[];
 	treeSha: string;
 	classifierOutputs: JsonObject;
 	runId: number;
 	runAttempt: number;
 	now: Date;
-}): QueueProof => {
-	const lanes: ProvenLanes = {};
-	for (const lane of LANE_OUTPUTS) {
-		if (
-			classifierOutputs[lane] === 'true' &&
-			!ALWAYS_RUN_LANES.includes(lane)
-		) {
-			lanes[lane] = laneFingerprint(entries, lane);
-		}
-	}
+}): QueueProof => ({
+	schema: QUEUE_PROOF_SCHEMA,
+	workflowPath: CERTIFYING_WORKFLOW_PATH,
+	event: 'pull_request',
+	runId,
+	runAttempt,
+	provenAt: now.toISOString(),
+	treeSha,
+	machinery: machineryFingerprint(machineryEntries),
+	lanes: LANE_OUTPUTS.filter(
+		(lane) =>
+			classifierOutputs[lane] === 'true' && LANE_POLICY[lane].certifiable,
+	),
+});
 
-	return {
-		schema: QUEUE_PROOF_SCHEMA,
-		workflowPath: CERTIFYING_WORKFLOW_PATH,
-		event: 'pull_request',
-		runId,
-		runAttempt,
-		provenAt: now.toISOString(),
-		treeSha,
-		machinery: machineryFingerprint(entries),
-		lanes,
-	};
-};
-
-const isLaneName = (value: string): value is LaneOutput =>
-	LANE_OUTPUTS.some((lane) => lane === value);
-
-const parseLanes = (value: JsonValue | undefined) => {
-	if (!isRecord(value)) {
-		throw new Error('queue proof lanes is not an object');
-	}
-	const lanes: ProvenLanes = {};
-	for (const [name, fingerprint] of Object.entries(value)) {
-		if (
-			!isLaneName(name) ||
-			typeof fingerprint !== 'string' ||
-			!HEX_64.test(fingerprint)
-		) {
-			throw new Error(`queue proof lane "${name}" is malformed`);
-		}
-		lanes[name] = fingerprint;
+const parseLanes = (value: JsonValue | undefined): LaneOutput[] => {
+	const lanes = LANE_OUTPUTS.filter(
+		(lane) => Array.isArray(value) && value.includes(lane),
+	);
+	if (!Array.isArray(value) || lanes.length !== value.length) {
+		throw new Error('queue proof lanes is not a list of distinct known lanes');
 	}
 
 	return lanes;
@@ -230,11 +181,10 @@ export const parseQueueProof = (value: JsonValue): QueueProof => {
 	if (!isRecord(value) || value.schema !== QUEUE_PROOF_SCHEMA) {
 		throw new Error(`queue proof is not a ${QUEUE_PROOF_SCHEMA} object`);
 	}
-	const { workflowPath, event, runId, runAttempt, provenAt, treeSha } = value;
-	const { machinery } = value;
+	const { runId, runAttempt, provenAt, treeSha, machinery } = value;
 	if (
-		workflowPath !== CERTIFYING_WORKFLOW_PATH ||
-		event !== 'pull_request' ||
+		value.workflowPath !== CERTIFYING_WORKFLOW_PATH ||
+		value.event !== 'pull_request' ||
 		typeof runId !== 'number' ||
 		typeof runAttempt !== 'number' ||
 		typeof provenAt !== 'string' ||
@@ -249,8 +199,8 @@ export const parseQueueProof = (value: JsonValue): QueueProof => {
 
 	return {
 		schema: QUEUE_PROOF_SCHEMA,
-		workflowPath,
-		event,
+		workflowPath: CERTIFYING_WORKFLOW_PATH,
+		event: 'pull_request',
 		runId,
 		runAttempt,
 		provenAt,
@@ -272,56 +222,50 @@ const none = (reason: string): QueueCertification => ({
 });
 
 /**
- * Pure decision. A lane is certified when a fresh proof carries the same
- * lane fingerprint over the queue commit's tree, AND the CI machinery of the
- * queue commit equals the base commit's (and the proof's). Anything else
- * leaves the lane uncertified.
+ * Pure decision. A lane is certified when a fresh proof for the SAME git tree
+ * lists it, the lane is certifiable, and the CI machinery of the queue commit
+ * equals its base's (and the proof's).
  */
 export const certifyQueueLanes = ({
-	mergeEntries,
-	baseEntries,
+	mergeTreeSha,
+	mergeMachinery,
+	baseMachinery,
 	proofs,
 	now,
 }: {
-	mergeEntries: readonly TreeEntry[];
-	baseEntries: readonly TreeEntry[];
+	mergeTreeSha: string;
+	mergeMachinery: readonly TreeEntry[];
+	baseMachinery: readonly TreeEntry[];
 	proofs: readonly QueueProof[];
 	now: Date;
 }): QueueCertification => {
-	const machinery = machineryFingerprint(mergeEntries);
-	if (machinery !== machineryFingerprint(baseEntries)) {
+	const machinery = machineryFingerprint(mergeMachinery);
+	if (machinery !== machineryFingerprint(baseMachinery)) {
 		return none(
 			'the queue commit changes the CI machinery (.github/, packages/scripts-ts/, justfile) relative to its base, so a pull-request proof cannot be trusted',
 		);
 	}
-	const fresh = proofs.filter(
+	const matching = proofs.filter(
 		(proof) =>
+			proof.treeSha === mergeTreeSha &&
 			proof.machinery === machinery &&
 			now.getTime() - Date.parse(proof.provenAt) <= MAX_PROOF_AGE_MS &&
 			Date.parse(proof.provenAt) <= now.getTime() + 60_000,
 	);
-	if (fresh.length === 0) {
-		return none(
-			`no fresh pull-request proof (${proofs.length} found) with the same CI machinery`,
-		);
-	}
-	const certifiedLanes = LANE_OUTPUTS.filter((lane) => {
-		if (ALWAYS_RUN_LANES.includes(lane)) {
-			return false;
-		}
-		const fingerprint = laneFingerprint(mergeEntries, lane);
-
-		return fresh.some((proof) => proof.lanes[lane] === fingerprint);
-	});
+	const certifiedLanes = LANE_OUTPUTS.filter(
+		(lane) =>
+			LANE_POLICY[lane].certifiable &&
+			matching.some((proof) => proof.lanes.includes(lane)),
+	);
 	if (certifiedLanes.length === 0) {
 		return none(
-			`${fresh.length} fresh proof(s) found but no lane has identical inputs on the queue commit (the pull request is behind its base or something is ahead in the queue)`,
+			`no fresh proof of tree ${mergeTreeSha} (${proofs.length} found; the pull request is behind its base, something is ahead in the queue, or nothing certifiable ran)`,
 		);
 	}
 
 	return {
 		certifiedLanes,
-		reason: `lane(s) ${certifiedLanes.join(', ')} have inputs identical to a green pull-request run (${fresh.map((proof) => proof.runId).join(', ')})`,
+		reason: `lane(s) ${certifiedLanes.join(', ')} ran green on this exact tree in pull-request run(s) ${matching.map((proof) => proof.runId).join(', ')}`,
 	};
 };
 
@@ -329,8 +273,8 @@ export const certifyQueueLanes = ({
 export type QueueProofSource = {
 	pullRequestHeadSha: (pullNumber: number) => string;
 	pullRequestRuns: WorkflowRunReader;
-	/** Names of the proof artifacts one run uploaded (none when expired). */
-	proofArtifactNames: (runId: number) => readonly string[];
+	/** Whether the run still holds the artifact with this exact name. */
+	hasProofArtifact: (runId: number, artifactName: string) => boolean;
 	downloadProof: (runId: number, artifactName: string) => JsonValue;
 };
 
@@ -357,27 +301,12 @@ const proofRuns = (runs: readonly WorkflowRun[], headSha: string) =>
 		.sort((left, right) => right.id - left.id)
 		.slice(0, MAX_PROOF_RUNS);
 
-/** The artifact of the run's highest attempt, or undefined when none exists. */
-export const latestProofArtifact = (
-	runId: number,
-	names: readonly string[],
-): string | undefined => {
-	const prefix = `${QUEUE_PROOF_ARTIFACT_PREFIX}${runId}-`;
-	let best: { attempt: number; name: string } | undefined;
-	for (const name of names) {
-		const suffix = name.startsWith(prefix) ? name.slice(prefix.length) : '';
-		if (/^\d+$/.test(suffix) && Number(suffix) > (best?.attempt ?? 0)) {
-			best = { attempt: Number(suffix), name };
-		}
-	}
-
-	return best?.name;
-};
-
 /**
- * Orchestration over the port. Throws on any lookup failure or an untrusted
- * proof (wrong run id or attempt); a run without an artifact only proves
- * nothing.
+ * Orchestration over the port. The proof read for a run is the one named for
+ * the run's real final attempt (`run_attempt` from the run API, which is the
+ * attempt the `success` conclusion belongs to), never one picked by name.
+ * Throws on any lookup failure or a proof that does not describe that
+ * run and attempt; a run without that artifact proves nothing.
  */
 export const collectQueueProofs = (
 	source: QueueProofSource,
@@ -395,17 +324,14 @@ export const collectQueueProofs = (
 	}
 	const proofs: QueueProof[] = [];
 	for (const run of proofRuns(page.runs, headSha)) {
-		const name = latestProofArtifact(run.id, source.proofArtifactNames(run.id));
-		if (name === undefined) {
+		const name = `${QUEUE_PROOF_ARTIFACT_PREFIX}${run.id}-${run.run_attempt}`;
+		if (!source.hasProofArtifact(run.id, name)) {
 			continue;
 		}
 		const proof = parseQueueProof(source.downloadProof(run.id, name));
-		if (
-			proof.runId !== run.id ||
-			name !== `${QUEUE_PROOF_ARTIFACT_PREFIX}${run.id}-${proof.runAttempt}`
-		) {
+		if (proof.runId !== run.id || proof.runAttempt !== run.run_attempt) {
 			throw new Error(
-				`proof ${name} does not describe run ${run.id}; refusing it`,
+				`proof ${name} does not describe run ${run.id} attempt ${run.run_attempt}; refusing it`,
 			);
 		}
 		proofs.push(proof);
@@ -416,7 +342,7 @@ export const collectQueueProofs = (
 
 export type QueueCertificationPorts = {
 	source: (repository: string) => QueueProofSource;
-	trees: TreeReader;
+	revisions: RevisionReader;
 	now: () => Date;
 };
 
@@ -443,8 +369,9 @@ export const certifyQueueFromEnvironment = (
 	}
 	try {
 		return certifyQueueLanes({
-			mergeEntries: ports.trees(sha),
-			baseEntries: ports.trees(baseSha),
+			mergeTreeSha: ports.revisions.treeSha(sha),
+			mergeMachinery: ports.revisions.machineryEntries(sha),
+			baseMachinery: ports.revisions.machineryEntries(baseSha),
 			proofs: collectQueueProofs(ports.source(repository), pullNumber),
 			now: ports.now(),
 		});
