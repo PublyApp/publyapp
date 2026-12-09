@@ -18,11 +18,9 @@ internal static class TenantUserMembershipOperations {
 	) {
 		// Find the user account for this tenant
 		var userAccount = await (
-			from ua in dbContext.UserAccount
+			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 			select ua
 		).FirstOrDefaultAsync(cancellationToken);
 
@@ -121,11 +119,9 @@ internal static class TenantUserMembershipOperations {
 			);
 
 			var accounts = await (
-				from ua in dbContext.UserAccount
+				from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 				join u in dbContext.User on ua.UserId equals u.Id
 				where ua.TenantId == tenantId
-					&& ua.Scope == AccountScope.Tenant
-					&& !ua.IsDeleted
 					&& requestedUserIds.Contains(ua.UserId)
 				select new { Account = ua, User = u }
 			).ToListAsync(cancellationToken);
@@ -238,12 +234,10 @@ internal static class TenantUserMembershipOperations {
 	) {
 		// Find the user account for this tenant
 		var userAccount = await (
-			from ua in dbContext.UserAccount
+			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join u in dbContext.User on ua.UserId equals u.Id
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);
@@ -297,11 +291,10 @@ internal static class TenantUserMembershipOperations {
 
 			// Use atomic update for race-condition safety
 			var rowsAffected = await dbContext.UserAccount
+				.Where(UserAccount.IsLiveTenantMembership)
 				.Where(ua =>
 					ua.TenantId == tenantId
 					&& ua.UserId == userId
-					&& ua.Scope == AccountScope.Tenant
-					&& !ua.IsDeleted
 					&& ua.Status != AccountStatus.Suspended
 				)
 				.ExecuteUpdateAsync(setters => setters
@@ -356,13 +349,11 @@ internal static class TenantUserMembershipOperations {
 	) {
 		// Find the user account for this tenant
 		var userAccount = await (
-			from ua in dbContext.UserAccount
+			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 				.AsNoTracking()
 			join u in dbContext.User on ua.UserId equals u.Id
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);
@@ -379,11 +370,10 @@ internal static class TenantUserMembershipOperations {
 
 		// Use atomic update for race-condition safety
 		var rowsAffected = await dbContext.UserAccount
+			.Where(UserAccount.IsLiveTenantMembership)
 			.Where(ua =>
 				ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& ua.Status == AccountStatus.Suspended
 			)
 			.ExecuteUpdateAsync(setters => setters

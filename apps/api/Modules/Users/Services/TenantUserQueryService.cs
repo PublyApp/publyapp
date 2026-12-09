@@ -105,63 +105,10 @@ public class TenantUserQueryService : ITenantUserQueryService {
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
-
-		var sortFieldHandlers =
-	new Dictionary<string, CursorSortFieldHandler<UserAccount>>(
-		StringComparer.OrdinalIgnoreCase
-	) {
-		["id"] = CursorSortFieldHandlerFactory.Create<UserAccount, Guid, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(x => x.TenantId == tenantId
-				&& x.Scope == AccountScope.Tenant),
-		keySelector: x => x.UserId,
-		idSelector: x => x.UserId,
-		cancellationToken
-	),
-		["email"] = CursorSortFieldHandlerFactory.Create<UserAccount, string, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(x => x.TenantId == tenantId
-				&& x.Scope == AccountScope.Tenant),
-		keySelector: x => x.User.Email,
-		idSelector: x => x.UserId,
-		cancellationToken
-	),
-		["status"] = CursorSortFieldHandlerFactory.Create<UserAccount, int, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(x => x.TenantId == tenantId
-				&& x.Scope == AccountScope.Tenant),
-		keySelector: x => x.User.Status == UserStatus.Suspended ? 2 : x.Status == AccountStatus.Suspended ? 1 : 0,
-		idSelector: x => x.UserId,
-		cancellationToken
-	),
-		["is_full_access"] = CursorSortFieldHandlerFactory.Create<UserAccount, bool, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(x => x.TenantId == tenantId
-				&& x.Scope == AccountScope.Tenant),
-		keySelector: x => this._DbContext.UserAccountRole.Any(uap =>
-			uap.UserAccountId == x.Id
-			&& !uap.Role.IsDeleted
-			&& uap.Role.IsFullAccess),
-		idSelector: x => x.UserId,
-		cancellationToken
-	),
-		["created_at"] = CursorSortFieldHandlerFactory.Create<UserAccount, DateTime, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(x => x.TenantId == tenantId
-				&& x.Scope == AccountScope.Tenant),
-		keySelector: x => x.User.CreatedAt,
-		idSelector: x => x.UserId,
-		cancellationToken
-	),
-	};
+		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
 		if (
-			!sortFieldHandlers.TryGetValue(
+			!this._BuildSortFieldHandlers(tenantId, cancellationToken).TryGetValue(
 				effectiveSortId,
 				out CursorSortFieldHandler<UserAccount>? handler
 			)
@@ -171,50 +118,11 @@ public class TenantUserQueryService : ITenantUserQueryService {
 			);
 		}
 
-		var baseQuery =
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select ua;
-
-		IQueryable<UserAccount> query = baseQuery;
-
-		// Apply search filter (by name or email)
-		// Search semantics: substring match (ILIKE %q%) for case-insensitive search.
-		// The literal is escaped so a caller-supplied '%' or '_' cannot widen the match
-		// beyond an actual substring (see EscapeLikePattern).
-		if (args.Filters?.Search is { } search) {
-			var effectiveQ = search.Trim();
-			var pattern = $"%{LikePatternUtils.EscapeLikePattern(effectiveQ)}%";
-			query = query.Where(ua =>
-				(ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar)) ||
-				(ua.User.LastName != null && EF.Functions.ILike(ua.User.LastName, pattern, LikePatternUtils.LikeEscapeChar)) ||
-				EF.Functions.ILike(ua.User.Email, pattern, LikePatternUtils.LikeEscapeChar)
-			);
-		}
-
-		// Apply status filter
-		if (args.Filters?.Status is { } statuses && statuses.Count > 0) {
-			var includesActive = statuses.Contains(TenantUserStatus.Active);
-			var includesSuspended = statuses.Contains(TenantUserStatus.Suspended);
-			var includesGloballySuspended = statuses.Contains(
-				TenantUserStatus.GloballySuspended
-			);
-
-			query = query.Where(ua =>
-				// These are effective tenant-user statuses, not only persisted account statuses.
-				(includesGloballySuspended
-					&& ua.User.Status == UserStatus.Suspended)
-				|| (includesSuspended
-					&& ua.User.Status != UserStatus.Suspended
-					&& ua.Status == AccountStatus.Suspended)
-				|| (includesActive
-					&& ua.User.Status != UserStatus.Suspended
-					&& ua.Status != AccountStatus.Suspended)
-			);
-		}
+		var query = TenantUserQueryService._ApplySearchAndStatusFilters(
+			this._BuildLiveMembersQuery(tenantId),
+			args.Filters?.Search?.Trim(),
+			args.Filters?.Status
+		);
 
 		if (args.Cursor != Guid.Empty) {
 			var cursorValue =
@@ -225,19 +133,10 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					.CursorNotFound(args.Cursor.ToString());
 			}
 
-			query = handler.ApplyFilter(
-				query,
-				cursorValue,
-				effectiveSortOrder == SortOrder.Asc
-			);
+			query = handler.ApplyFilter(query, cursorValue, isAsc);
 		}
 
-		var orderedQuery = handler.ApplyOrdering(
-			query,
-			effectiveSortOrder == SortOrder.Asc
-		);
-
-		var results = await orderedQuery
+		var results = await handler.ApplyOrdering(query, isAsc)
 			.Select(ua => new TenantUserData {
 				User = ua.User,
 				Account = ua,
@@ -271,17 +170,62 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		);
 	}
 
+	// One cursor-lookup query shared by every sort handler (they differ only by key).
+	private IQueryable<UserAccount> _CursorLookupQuery(Guid tenantId) {
+		return this._DbContext.UserAccount
+			.AsNoTracking()
+			.Where(x => x.TenantId == tenantId
+				&& x.Scope == AccountScope.Tenant);
+	}
+
+	private Dictionary<string, CursorSortFieldHandler<UserAccount>>
+	_BuildSortFieldHandlers(Guid tenantId, CancellationToken cancellationToken) {
+		return new(StringComparer.OrdinalIgnoreCase) {
+			["id"] = CursorSortFieldHandlerFactory.Create<UserAccount, Guid, Guid>(
+				cursorLookupQuery: () => this._CursorLookupQuery(tenantId),
+				keySelector: x => x.UserId,
+				idSelector: x => x.UserId,
+				cancellationToken
+			),
+			["email"] = CursorSortFieldHandlerFactory.Create<UserAccount, string, Guid>(
+				cursorLookupQuery: () => this._CursorLookupQuery(tenantId),
+				keySelector: x => x.User.Email,
+				idSelector: x => x.UserId,
+				cancellationToken
+			),
+			["status"] = CursorSortFieldHandlerFactory.Create<UserAccount, int, Guid>(
+				cursorLookupQuery: () => this._CursorLookupQuery(tenantId),
+				keySelector: x => x.User.Status == UserStatus.Suspended ? 2 : x.Status == AccountStatus.Suspended ? 1 : 0,
+				idSelector: x => x.UserId,
+				cancellationToken
+			),
+			["is_full_access"] = CursorSortFieldHandlerFactory.Create<UserAccount, bool, Guid>(
+				cursorLookupQuery: () => this._CursorLookupQuery(tenantId),
+				keySelector: x => this._DbContext.UserAccountRole.Any(uap =>
+					uap.UserAccountId == x.Id
+					&& !uap.Role.IsDeleted
+					&& uap.Role.IsFullAccess),
+				idSelector: x => x.UserId,
+				cancellationToken
+			),
+			["created_at"] = CursorSortFieldHandlerFactory.Create<UserAccount, DateTime, Guid>(
+				cursorLookupQuery: () => this._CursorLookupQuery(tenantId),
+				keySelector: x => x.User.CreatedAt,
+				idSelector: x => x.UserId,
+				cancellationToken
+			),
+		};
+	}
+
 	public async Task<TenantUserData?> GetTenantUserByIdAsync(
 		Guid tenantId,
 		Guid userId,
 		CancellationToken cancellationToken = default
 	) {
 		return await (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select new TenantUserData {
 				User = ua.User,
@@ -317,7 +261,7 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		ExportTenantUsersArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var query = TenantUserQueryService._ApplyExportFilters(this._BuildExportBaseQuery(tenantId), args);
+		var query = TenantUserQueryService._ApplyExportFilters(this._BuildLiveMembersQuery(tenantId), args);
 
 		return await (
 			from ua in query
@@ -343,12 +287,10 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		).Take(args.Limit).ToListAsync(cancellationToken);
 	}
 
-	private IQueryable<UserAccount> _BuildExportBaseQuery(Guid tenantId) {
+	private IQueryable<UserAccount> _BuildLiveMembersQuery(Guid tenantId) {
 		return
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua;
 	}
@@ -357,7 +299,29 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		IQueryable<UserAccount> query,
 		ExportTenantUsersArgs args
 	) {
-		if (args.Search is { } search) {
+		query = TenantUserQueryService._ApplySearchAndStatusFilters(
+			query,
+			args.Search,
+			args.Status
+		);
+
+		if (args.Ids is { Count: > 0 } ids) {
+			query = query.Where(ua => ids.Contains(ua.UserId));
+		}
+
+		return query;
+	}
+
+	// Search semantics: substring match (ILIKE %q%) for case-insensitive search by
+	// name or email. The literal is escaped so a caller-supplied '%' or '_' cannot
+	// widen the match beyond an actual substring (see EscapeLikePattern). Shared by
+	// the list and the export so both filter identically.
+	private static IQueryable<UserAccount> _ApplySearchAndStatusFilters(
+		IQueryable<UserAccount> query,
+		string? search,
+		IReadOnlySet<TenantUserStatus>? statuses
+	) {
+		if (search is not null) {
 			var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
 			query = query.Where(ua =>
 				(ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar)) ||
@@ -366,13 +330,14 @@ public class TenantUserQueryService : ITenantUserQueryService {
 			);
 		}
 
-		if (args.Status is { Count: > 0 } statuses) {
+		if (statuses is { Count: > 0 }) {
 			var includesActive = statuses.Contains(TenantUserStatus.Active);
 			var includesSuspended = statuses.Contains(TenantUserStatus.Suspended);
 			var includesGloballySuspended = statuses.Contains(
 				TenantUserStatus.GloballySuspended
 			);
 
+			// These are effective tenant-user statuses, not only persisted account statuses.
 			query = query.Where(ua =>
 				(includesGloballySuspended && ua.User.Status == UserStatus.Suspended)
 				|| (includesSuspended
@@ -382,10 +347,6 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					&& ua.User.Status != UserStatus.Suspended
 					&& ua.Status != AccountStatus.Suspended)
 			);
-		}
-
-		if (args.Ids is { Count: > 0 } ids) {
-			query = query.Where(ua => ids.Contains(ua.UserId));
 		}
 
 		return query;
