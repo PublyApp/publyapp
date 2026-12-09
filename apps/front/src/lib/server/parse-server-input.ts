@@ -2,10 +2,34 @@ import type { z } from 'zod';
 
 import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
 
-import { throwServerFailurePayload } from './server-failure';
+import {
+	throwServerFailurePayload,
+	toValidationFailurePayload,
+} from './server-failure';
 
 /** Field errors of a body that is not an object at all. */
 const ROOT_FIELD = 'root';
+
+/**
+ * Every code this mapper can emit, declared once. Each one must have a
+ * sentence in validation.{en,fr}.json (pinned by the test next to this file)
+ * and a twin in the API's ValidationErrorCodes.
+ */
+export const EMITTED_CODES = {
+	required: 'required',
+	email: 'email',
+	minLength: 'min_length',
+	maxLength: 'max_length',
+	exactLength: 'exact_length',
+	format: 'format',
+	greaterThan: 'greater_than',
+	greaterThanOrEqual: 'greater_than_or_equal',
+	lessThan: 'less_than',
+	lessThanOrEqual: 'less_than_or_equal',
+	invalid: 'invalid',
+} as const;
+
+type EmittedCode = (typeof EMITTED_CODES)[keyof typeof EMITTED_CODES];
 
 type Issue = z.core.$ZodIssue;
 
@@ -16,7 +40,7 @@ type SafeParse<T> = (data: unknown) =>
 			error: { issues: readonly Issue[] };
 	  };
 
-/** True when the request has nothing at the issue's path (field absent). */
+/** True when the request has nothing at the issue's path (absent or null, as the API's NotNull). */
 const isMissing = (data: unknown, path: readonly PropertyKey[]): boolean => {
 	let current = data;
 	for (const key of path) {
@@ -25,7 +49,7 @@ const isMissing = (data: unknown, path: readonly PropertyKey[]): boolean => {
 		}
 		current = Object.getOwnPropertyDescriptor(current, key)?.value;
 	}
-	return current === undefined;
+	return current === undefined || current === null;
 };
 
 const NUMERIC_ORIGINS: ReadonlySet<string> = new Set([
@@ -35,28 +59,33 @@ const NUMERIC_ORIGINS: ReadonlySet<string> = new Set([
 ]);
 
 const withParam = (
-	code: string,
+	code: EmittedCode,
 	param: string,
 	value: number | bigint,
 ): FieldErrorCode => ({ code, params: { [param]: String(value) } });
 
-const REQUIRED: FieldErrorCode = { code: 'required', params: {} };
-const PLAIN_INVALID: FieldErrorCode = { code: 'invalid', params: {} };
+const REQUIRED: FieldErrorCode = { code: EMITTED_CODES.required, params: {} };
+const PLAIN_INVALID: FieldErrorCode = {
+	code: EMITTED_CODES.invalid,
+	params: {},
+};
 
 /** A too-small issue: the string's min length, or a number's lower bound. */
 const toTooSmallCode = (issue: z.core.$ZodIssueTooSmall): FieldErrorCode => {
 	if (issue.origin === 'string') {
 		if (issue.exact) {
-			return withParam('exact_length', 'length', issue.minimum);
+			return withParam(EMITTED_CODES.exactLength, 'length', issue.minimum);
 		}
 		// An empty string fails `min(1)`: the field was left blank.
 		if (Number(issue.minimum) <= 1) {
 			return REQUIRED;
 		}
-		return withParam('min_length', 'min', issue.minimum);
+		return withParam(EMITTED_CODES.minLength, 'min', issue.minimum);
 	}
 	if (NUMERIC_ORIGINS.has(issue.origin)) {
-		const code = issue.inclusive ? 'greater_than_or_equal' : 'greater_than';
+		const code = issue.inclusive
+			? EMITTED_CODES.greaterThanOrEqual
+			: EMITTED_CODES.greaterThan;
 		return withParam(code, 'value', issue.minimum);
 	}
 	return PLAIN_INVALID;
@@ -66,12 +95,14 @@ const toTooSmallCode = (issue: z.core.$ZodIssueTooSmall): FieldErrorCode => {
 const toTooBigCode = (issue: z.core.$ZodIssueTooBig): FieldErrorCode => {
 	if (issue.origin === 'string') {
 		if (issue.exact) {
-			return withParam('exact_length', 'length', issue.maximum);
+			return withParam(EMITTED_CODES.exactLength, 'length', issue.maximum);
 		}
-		return withParam('max_length', 'max', issue.maximum);
+		return withParam(EMITTED_CODES.maxLength, 'max', issue.maximum);
 	}
 	if (NUMERIC_ORIGINS.has(issue.origin)) {
-		const code = issue.inclusive ? 'less_than_or_equal' : 'less_than';
+		const code = issue.inclusive
+			? EMITTED_CODES.lessThanOrEqual
+			: EMITTED_CODES.lessThan;
 		return withParam(code, 'value', issue.maximum);
 	}
 	return PLAIN_INVALID;
@@ -81,9 +112,9 @@ const toFormatCode = (
 	issue: z.core.$ZodIssueInvalidStringFormat,
 ): FieldErrorCode => {
 	if (issue.format === 'email') {
-		return { code: 'email', params: {} };
+		return { code: EMITTED_CODES.email, params: {} };
 	}
-	return { code: 'format', params: {} };
+	return { code: EMITTED_CODES.format, params: {} };
 };
 
 const toCode = (issue: Issue, data: unknown): FieldErrorCode => {
@@ -133,21 +164,16 @@ export const parseServerInput = <T>(
 		return result.data;
 	}
 	const errorCodes = toFieldErrorCodes(result.error.issues, data);
-	return throwServerFailurePayload({
-		responseStatusCode: 422,
-		status: 422,
-		// i18n-guard-ignore: no-hardcoded-ui-literal — internal metadata, never rendered raw.
-		title: 'Validation failed',
-		// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-		detail: 'One or more input fields are invalid.',
-		// The code word stands in for the message, as for an older client.
-		errors: Object.fromEntries(
-			Object.entries(errorCodes).map(([field, codes]) => [
-				field,
-				codes.map(({ code }) => code),
-			]),
+	return throwServerFailurePayload(
+		toValidationFailurePayload(
+			// The code word stands in for the message, as for an older client.
+			Object.fromEntries(
+				Object.entries(errorCodes).map(([field, codes]) => [
+					field,
+					codes.map(({ code }) => code),
+				]),
+			),
+			errorCodes,
 		),
-		errorCodes,
-		translationKey: 'unprocessable-entity',
-	});
+	);
 };

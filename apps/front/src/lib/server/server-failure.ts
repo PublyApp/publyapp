@@ -52,6 +52,28 @@ const toUnknownFailurePayload = (error: unknown) => {
 	} satisfies ServerFailurePayload;
 };
 
+// Internal ServerFailure metadata, never rendered raw: the displayed copy comes
+// from t() keyed off .status/.translationKey (__root.tsx).
+// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
+const VALIDATION_FAILURE_TITLE = 'Validation failed';
+// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
+const VALIDATION_FAILURE_DETAIL = 'One or more input fields are invalid.';
+
+/** A 422 field-errors payload: one builder for an API failure and a local zod one. */
+export const toValidationFailurePayload = (
+	errors: Record<string, string[]>,
+	errorCodes: Record<string, FieldErrorCode[]> | undefined,
+) =>
+	({
+		responseStatusCode: 422,
+		status: 422,
+		title: VALIDATION_FAILURE_TITLE,
+		detail: VALIDATION_FAILURE_DETAIL,
+		errors,
+		errorCodes,
+		translationKey: 'unprocessable-entity',
+	}) satisfies ServerFailurePayload;
+
 export const toServerFailurePayload = (
 	error: unknown,
 	fallbackMessage: string,
@@ -59,17 +81,16 @@ export const toServerFailurePayload = (
 	const failure = toApiFailure(error);
 
 	if (failure.kind === 'validation') {
+		const base = toValidationFailurePayload(
+			failure.fieldErrors,
+			failure.fieldErrorCodes,
+		);
 		return {
+			...base,
 			responseStatusCode: failure.status,
 			status: failure.status,
-			// Internal ServerFailure metadata, never rendered raw — the displayed
-			// copy comes from t() keyed off .status/.translationKey (__root.tsx).
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
-			title: failure.title ?? 'Validation failed',
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			detail: failure.detail ?? 'One or more input fields are invalid.',
-			errors: failure.fieldErrors,
-			errorCodes: failure.fieldErrorCodes,
+			title: failure.title ?? base.title,
+			detail: failure.detail ?? base.detail,
 			translationKey: failure.translationKey,
 			traceId: readTraceId(failure.extensions),
 		};

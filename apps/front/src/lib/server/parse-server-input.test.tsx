@@ -20,7 +20,7 @@ import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
-import { parseServerInput } from './parse-server-input';
+import { EMITTED_CODES, parseServerInput } from './parse-server-input';
 import { ServerFailure } from './server-failure';
 
 const catchFailure = (schema: z.ZodType, input: unknown): ServerFailure => {
@@ -48,6 +48,25 @@ const translatorFor = (language: SupportedLanguage) => {
 	return renderHook(() => useFieldErrorTranslator(), { wrapper }).result
 		.current;
 };
+
+// The emitted codes need a sentence in each language (plural keys carry a
+// `_one` / `_other` suffix), as the API's ValidationErrorCodesSpec pins for C#.
+const catalogueCodes = (catalogue: Record<string, unknown>) =>
+	new Set(
+		Object.keys(catalogue).map((key) => key.replace(/_(one|other)$/, '')),
+	);
+
+describe('emitted codes', () => {
+	test.each([
+		['en', resourceEN],
+		['fr', resourceFR],
+	])('each has a sentence in %s', (_language, resource) => {
+		const known = catalogueCodes(resource.validation);
+		expect(Object.values(EMITTED_CODES).filter((c) => !known.has(c))).toEqual(
+			[],
+		);
+	});
+});
 
 describe('parseServerInput', () => {
 	test('returns the parsed data when valid', () => {
@@ -148,6 +167,12 @@ describe('parseServerInput', () => {
 			]),
 		);
 		expect(codesOf(schema, input)).toEqual(asCodes);
+	});
+
+	test('a null field is missing, like the API NotNull', () => {
+		expect(codesOf(z.object({ a: z.string() }), { a: null })).toEqual({
+			a: [{ code: 'required', params: {} }],
+		});
 	});
 
 	test('reads back as the API validation failure, codes included', () => {
