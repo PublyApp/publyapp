@@ -337,6 +337,38 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldPickAnActiveMemberOverAnOlderSuspendedFullAccessUser() {
+		var tenantId = await this._SeedTenantAsync();
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture, tenantId, fullAccess: true, status: UserStatus.Suspended,
+			createdAt: DateTime.UtcNow.AddDays(-30)
+		);
+		var activeUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId);
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
+		(await verify.Session.SingleAsync(s => s.Id == sessionId)).UserId.Should().Be(activeUserId);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseASessionWhenOnlyASuspendedMembershipExists() {
+		var tenantId = await this._SeedTenantAsync();
+		var userId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, fullAccess: true);
+		await using (var db = SpecDbHelper.CreateDbContext(this._Fixture)) {
+			_ = await db.UserAccount
+				.Where(ua => ua.UserId == userId)
+				.ExecuteUpdateAsync(set => set.SetProperty(ua => ua.Status, AccountStatus.Suspended));
+		}
+		var staffUserId = await this._SeedStaffActorAsync();
+
+		var act = async () => await this._StartImpersonationAsync(tenantId, staffUserId);
+
+		await act.Should().ThrowAsync<InvalidOperationException>();
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseASessionWhenOnlyDeletedMembershipsExist() {
 		var tenantId = await this._SeedTenantAsync();
 		var deletedUserId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId, fullAccess: true);

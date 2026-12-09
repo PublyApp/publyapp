@@ -159,12 +159,8 @@ public class AccountService : IAccountService {
 		CancellationToken cancellationToken = default
 	) {
 		var query =
-			from ua in this._DbContext.UserAccount
-			where ua.UserId == userId
-			&& ua.TenantId == tenantId
-			&& ua.Scope == AccountScope.Tenant
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			where ua.UserId == userId && ua.TenantId == tenantId
 			select ua;
 
 		return await query.FirstOrDefaultAsync(cancellationToken);
@@ -191,12 +187,8 @@ public class AccountService : IAccountService {
 		CancellationToken cancellationToken = default
 	) {
 		var query =
-			from ua in this._DbContext.UserAccount
-			where ua.UserId == userId
-			&& ua.TenantId == tenantId
-			&& ua.Scope == AccountScope.Tenant
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			where ua.UserId == userId && ua.TenantId == tenantId
 			select ua;
 
 		return await query.AnyAsync(cancellationToken);

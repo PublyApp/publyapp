@@ -73,10 +73,8 @@ public class ImpersonationService : IImpersonationService {
 		var durationMinutes = args.DurationMinutes;
 
 		var tenantAccountQuery =
-			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			where ua.TenantId == tenantId
-				&& ua.Status != AccountStatus.Suspended
-				&& !ua.User.IsDeleted
 			orderby this._DbContext.UserAccountRole.Any(uap =>
 				uap.UserAccountId == ua.Id
 				&& !uap.Role.IsDeleted
@@ -224,13 +222,11 @@ public class ImpersonationService : IImpersonationService {
 			return false;
 		}
 
-		// The session stays valid only while the impersonated user still has a live,
-		// non-suspended tenant membership (neither the membership nor the user deleted).
+		// The session stays valid only while the impersonated user still has a usable
+		// tenant membership (same rule as the tenant request filter).
 		var liveMembershipQuery =
-			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			where ua.UserId == session.UserId
-				&& ua.Status != AccountStatus.Suspended
-				&& !ua.User.IsDeleted
 			select ua.Id;
 
 		return await liveMembershipQuery.AnyAsync(cancellationToken);
