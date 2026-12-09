@@ -29,6 +29,11 @@ public readonly struct PatchField<T> {
 		return new(true, value);
 	}
 
+	/// <summary>The submitted value, or the default (null) when the field is absent.</summary>
+	public T? ValueOrDefault {
+		get { return this.IsPresent ? this._Value : default; }
+	}
+
 	public bool TryGetValue(out T? value) {
 		value = this._Value;
 		return this.IsPresent;

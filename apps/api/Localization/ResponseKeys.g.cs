@@ -510,7 +510,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublishFailureDestination = new("publish-failure-destination");
 
 	/// <summary>
-	/// Segment {{index}}: {{message}}
+	/// Segment {{index}}: {{message}}
 	/// </summary>
 	public static readonly TranslationKey PublishFailureSegment = new("publish-failure-segment");
 
