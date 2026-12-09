@@ -66,6 +66,9 @@ public partial class AddPublicationFailureDetail : Migration
             name: "failure_segment_total",
             table: "publications");
 
+        // Reasons 7-12 do not exist before this migration: clear them so the narrower check can be added back.
+        migrationBuilder.Sql("UPDATE publications SET failure_reason = NULL WHERE failure_reason > 6;");
+
         migrationBuilder.AddCheckConstraint(
             name: "CK_Publication_FailureReason",
             table: "publications",

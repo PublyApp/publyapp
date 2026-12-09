@@ -108,6 +108,25 @@ public sealed class PublicationFailureCategoryWireSpec {
 		resolved.Should().Be(new PublicationFailureCause(null, "503 later", new PublicationFailureDetail(2, 3, null)));
 	}
 
+	[Theory]
+	[InlineData(
+		"the social account needs reconnecting: Published 2 of 5 segments; segment 3 failed: 401 expired",
+		PublicationFailureReason.AccountNeedsReconnect
+	)]
+	[InlineData(
+		"publishing did not succeed after 5 attempts: Published 2 of 5 segments; segment 3 failed: 401 expired",
+		PublicationFailureReason.AttemptsExhausted
+	)]
+	[InlineData(
+		"it may already be on the provider, so it was not sent again: Published 2 of 5 segments; segment 3 failed: 401 expired",
+		PublicationFailureReason.AlreadyMaybePublished
+	)]
+	public void ItShouldReadProgressNestedInsideALegacyReasonPrefix(string stored, PublicationFailureReason reason) {
+		PublicationFailureCategoryWire.Resolve(stored, null).Should().Be(new PublicationFailureCause(
+			reason, "401 expired", new PublicationFailureDetail(3, 5, null)
+		));
+	}
+
 	[Fact]
 	public void ItShouldKeepTheStoredDetailOfARowWithoutAReason() {
 		var stored = new PublicationFailureDetail(2, 3, null);
@@ -116,6 +135,15 @@ public sealed class PublicationFailureCategoryWireSpec {
 			.Should().Be(new PublicationFailureCause(null, "403 forbidden", stored));
 		PublicationFailureCategoryWire.Resolve("bad", PublicationFailureReason.ContentRefused, stored)
 			.Should().Be(new PublicationFailureCause(PublicationFailureReason.ContentRefused, "bad", stored));
+	}
+
+	[Fact]
+	public void ItShouldReadTheProgressPrefixOfARowThatAlreadyHasAReason() {
+		PublicationFailureCategoryWire.Resolve(
+			"Published 2 of 5 segments; segment 3 failed: 401 expired", PublicationFailureReason.AccountNeedsReconnect
+		).Should().Be(new PublicationFailureCause(
+			PublicationFailureReason.AccountNeedsReconnect, "401 expired", new PublicationFailureDetail(3, 5, null)
+		));
 	}
 
 	[Theory]

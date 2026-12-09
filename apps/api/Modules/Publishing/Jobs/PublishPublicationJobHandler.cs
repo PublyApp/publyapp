@@ -939,13 +939,24 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				args.Cause,
 				cancellationToken,
 				PublicationFailureReason.AlreadyMaybePublished,
-				args.Detail
+				PublishPublicationJobHandler._ParkedDetail(args.Detail)
 			);
 			return true;
 		}
 
 		await this._Transitions.MarkFailedAsync(args, cancellationToken);
 		return false;
+	}
+
+	/// <summary>
+	/// What a parked row keeps of the failure detail: the thread progress, which stays true
+	/// whatever stopped the run. A lone image or segment number belongs to the original
+	/// reason, which a parked row no longer carries, so it is dropped.
+	/// </summary>
+	private static PublicationFailureDetail _ParkedDetail(PublicationFailureDetail detail) {
+		return detail.SegmentTotal is null
+			? default
+			: new PublicationFailureDetail(detail.Segment, detail.SegmentTotal);
 	}
 
 	/// <summary>

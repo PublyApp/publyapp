@@ -1961,6 +1961,67 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		);
 	}
 
+	private static JournalingProvider _AmbiguousFirstWrite() {
+		return new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("502 bad gateway");
+		});
+	}
+
+	[Fact]
+	public async Task ItShouldParkAsMaybePublishedAndKeepNoStrayDetailWhenTheOperatorDisablesTheProviderAfterAnOpenWrite() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		await PublishPublicationJobHandlerSpec._RunAsync(
+			db, PublishPublicationJobHandlerSpec._AmbiguousFirstWrite(), seeded
+		);
+
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(
+			retryDb, new FakePublishProvider(null), FakeSessions.Opened(), null, new BlueskyDisabled()
+		);
+		await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded), 1),
+			CancellationToken.None
+		);
+
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		publication.FailureSegment.Should().BeNull("a single post has no progress");
+		publication.FailureImage.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldParkAsMaybePublishedWithoutALoneImageNumberWhenAnImageIsMissingAfterAnOpenWrite() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		await PublishPublicationJobHandlerSpec._RunAsync(
+			db, PublishPublicationJobHandlerSpec._AmbiguousFirstWrite(), seeded
+		);
+		var storage = PublishPublicationJobHandlerSpec._NewStorage();
+		await PublishPublicationJobHandlerSpec._SeedImagesAsync(
+			db, storage, seeded.PublicationId, ("image/png", ".png", TestImages.Png(12, 12), null)
+		);
+		var path = await db.PostMediaAsset
+			.Where(media => media.TenantId == seeded.TenantId)
+			.Select(media => media.RelativePath)
+			.SingleAsync();
+		await storage.DeleteAsync(path);
+
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await PublishPublicationJobHandlerSpec._NewHandler(
+			retryDb, new FakePublishProvider(null), FakeSessions.Opened(), storage
+		).HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded), 1),
+			CancellationToken.None
+		);
+
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		publication.FailureImage.Should().BeNull("the image belongs to a reason the parked row no longer carries");
+	}
+
 	[Fact]
 	public async Task ItShouldAskTheUserInsteadOfFailingWhenAnAmbiguousWriteExhaustsItsAttempts() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);

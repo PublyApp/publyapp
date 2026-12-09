@@ -166,8 +166,12 @@ public static class PublicationFailureCategoryWire {
 		string? storedCause, PublicationFailureReason? storedReason, PublicationFailureDetail storedDetail = default
 	) {
 		if (storedReason is not null) {
+			// A row written before the detail columns may still carry the progress prefix.
+			var (remainder, detail) = PublicationFailureCategoryWire._SplitProgress(
+				LastErrorSanitiser.Sanitize(storedCause)?.Trim(), storedDetail
+			);
 			return new PublicationFailureCause(
-				storedReason, PublicationFailureCategoryWire.CauseOrNull(storedCause), storedDetail
+				storedReason, PublicationFailureCategoryWire.CauseOrNull(remainder), detail
 			);
 		}
 
@@ -212,10 +216,10 @@ public static class PublicationFailureCategoryWire {
 
 		foreach (var (prefix, reason, hasCause) in PublicationFailureCategoryWire._LegacyReasonPrefixes) {
 			if (sanitised.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
-				return new PublicationFailureCause(
-					reason,
-					hasCause ? PublicationFailureCategoryWire._LegacyCause(sanitised, prefix) : null
-				);
+				var inner = hasCause
+					? PublicationFailureCategoryWire._LegacyCause(sanitised, prefix)
+					: default;
+				return new PublicationFailureCause(reason, inner.Cause, inner.Detail);
 			}
 		}
 
@@ -256,7 +260,7 @@ public static class PublicationFailureCategoryWire {
 	}
 
 	// "publishing did not succeed after 5 attempts: X" keeps its text after "attempts: ".
-	private static string? _LegacyCause(string sanitised, string prefix) {
+	private static PublicationFailureCause _LegacyCause(string sanitised, string prefix) {
 		var rest = sanitised[prefix.Length..];
 		var attemptsMarker = rest.IndexOf("attempts: ", StringComparison.Ordinal);
 		if (prefix.StartsWith("publishing", StringComparison.Ordinal)) {
@@ -267,10 +271,10 @@ public static class PublicationFailureCategoryWire {
 			rest = rest[..^PublicationFailureCategoryWire._LegacyReviewSuffix.Length];
 		}
 
-		// An exhausted run parked for review nests one legacy sentence in the other: keep
-		// only the provider text at the bottom.
+		// An exhausted run parked for review nests one legacy sentence (or the progress
+		// prefix) in the other: keep only the provider text at the bottom, and its numbers.
 		var inner = PublicationFailureCategoryWire.Resolve(rest, null);
-		return inner.Reason is null ? PublicationFailureCategoryWire.CauseOrNull(rest) : inner.Cause;
+		return new PublicationFailureCause(null, inner.Cause, inner.Detail);
 	}
 
 	public static string Format(PublicationFailureCategory category) {
