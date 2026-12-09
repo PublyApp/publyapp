@@ -131,7 +131,7 @@ public sealed class RevokeSessionForTokenSpec
 
 		// Arrange: an impersonation session is created for the Acme
 		// tenant via the IImpersonationService.
-		var (_, impersonationToken) =
+		var (impersonatedTenantId, impersonationToken) =
 			await this._CreateImpersonationSessionViaServiceAsync();
 
 		// Act: call the ordinary-session revoke endpoint with the
@@ -154,11 +154,12 @@ public sealed class RevokeSessionForTokenSpec
 		problem.Should().NotBeNull();
 		Assert.NotNull(problem);
 
-		// Assert II: the impersonation token remains usable.
+		// Assert II: the impersonation token remains usable on its own tenant
+		// (an impersonation session is bound to the impersonated tenant, #2688).
 		using var authedRequest = new HttpRequestMessage(
 			HttpMethod.Get,
 			AppRoutes.Auth.GetUserAuthData
-		).WithSessionToken(impersonationToken);
+		).WithSessionToken(impersonationToken).WithTenantId(impersonatedTenantId);
 
 		using var authedResponse =
 			await this._Http.SendAsync(authedRequest);

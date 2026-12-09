@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader, setCookie } from '@tanstack/react-start/server';
 import { compile, z } from 'zod';
 import { negotiateLocale } from '~/lib/i18n/server';
+import { parseServerInput } from '~/lib/server/parse-server-input';
 
 import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import {
@@ -37,7 +38,9 @@ const getLoadI18nInputSchema = () =>
 type LoadI18nInput = z.infer<ReturnType<typeof buildLoadI18nInputSchema>>;
 
 export const loadI18nForRequest = createServerFn({ method: 'GET' })
-	.validator((data): LoadI18nInput => getLoadI18nInputSchema().parse(data))
+	.validator((data): LoadI18nInput =>
+		parseServerInput(getLoadI18nInputSchema(), data),
+	)
 	.handler(async ({ data }) => {
 		const locale = resolveLocaleFromRequest();
 		const instance = await createBackendI18n(locale);
@@ -63,7 +66,9 @@ const getSetLocaleInputSchema = () =>
 type SetLocaleInput = z.infer<ReturnType<typeof buildSetLocaleInputSchema>>;
 
 export const setLocale = createServerFn({ method: 'POST' })
-	.validator((data): SetLocaleInput => getSetLocaleInputSchema().parse(data))
+	.validator((data): SetLocaleInput =>
+		parseServerInput(getSetLocaleInputSchema(), data),
+	)
 	.handler(async ({ data }) => {
 		setCookie(LOCALE_COOKIE_KEY, data.locale, {
 			path: '/',

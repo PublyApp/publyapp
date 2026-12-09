@@ -21265,6 +21265,24 @@
             ],
             "description": "Stable code for the sentence the failure carries (#2653), else null."
           },
+          "failureSegment": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Failing thread segment (1-based) for the failure sentence (#2653), else null.",
+            "format": "int32"
+          },
+          "failureSegmentTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Thread length for the failure sentence (#2653), else null.",
+            "format": "int32"
+          },
+          "failureImage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Missing image (1-based) for the failure sentence (#2653), else null.",
+            "format": "int32"
+          },
           "attempts": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
@@ -21997,6 +22015,24 @@
               "string"
             ],
             "description": "Stable code for the sentence the failure carries (#2653), else null."
+          },
+          "failureSegment": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Failing thread segment (1-based) for the failure sentence (#2653), else null.",
+            "format": "int32"
+          },
+          "failureSegmentTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Thread length for the failure sentence (#2653), else null.",
+            "format": "int32"
+          },
+          "failureImage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "description": "Missing image (1-based) for the failure sentence (#2653), else null.",
+            "format": "int32"
           }
         },
         "description": "One wire row of the scheduled-publications list (D3 Task 4): the publication\nplus its account/post context and the DST-aware zone-local ISO string."

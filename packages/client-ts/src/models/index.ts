@@ -5418,7 +5418,10 @@ export function deserializeIntoPublicationListItem(publicationListItem: Partial<
         "destinationCount": n => { publicationListItem.destinationCount = n.getNumberValue(); },
         "externalUrl": n => { publicationListItem.externalUrl = n.getStringValue(); },
         "failureCategory": n => { publicationListItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { publicationListItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { publicationListItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { publicationListItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { publicationListItem.failureSegmentTotal = n.getNumberValue(); },
         "id": n => { publicationListItem.id = n.getGuidValue(); },
         "lastError": n => { publicationListItem.lastError = n.getStringValue(); },
         "postExcerpt": n => { publicationListItem.postExcerpt = n.getStringValue(); },
@@ -5841,7 +5844,10 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
         "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { scheduledPublicationItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { scheduledPublicationItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { scheduledPublicationItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { scheduledPublicationItem.failureSegmentTotal = n.getNumberValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -8467,9 +8473,21 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * The id property
      */
@@ -8922,9 +8940,21 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
@@ -11128,7 +11158,10 @@ export function serializePublicationListItem(writer: SerializationWriter, public
     writer.writeNumberValue("destinationCount", publicationListItem.destinationCount);
     writer.writeStringValue("externalUrl", publicationListItem.externalUrl);
     writer.writeStringValue("failureCategory", publicationListItem.failureCategory);
+    writer.writeNumberValue("failureImage", publicationListItem.failureImage);
     writer.writeStringValue("failureReason", publicationListItem.failureReason);
+    writer.writeNumberValue("failureSegment", publicationListItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", publicationListItem.failureSegmentTotal);
     writer.writeGuidValue("id", publicationListItem.id);
     writer.writeStringValue("lastError", publicationListItem.lastError);
     writer.writeStringValue("postExcerpt", publicationListItem.postExcerpt);
@@ -11583,7 +11616,10 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
     writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
+    writer.writeNumberValue("failureImage", scheduledPublicationItem.failureImage);
     writer.writeStringValue("failureReason", scheduledPublicationItem.failureReason);
+    writer.writeNumberValue("failureSegment", scheduledPublicationItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", scheduledPublicationItem.failureSegmentTotal);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);

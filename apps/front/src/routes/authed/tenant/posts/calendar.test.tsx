@@ -99,13 +99,9 @@ const EN_LABELS: TestLabelMap = {
 	'publication-superseded': 'Replaced',
 	'publication-customized': 'Customized',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
+	'posts:publication-action-reconnect': 'Reconnect account',
+	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'common:calendar': 'Calendar',
 	'common:list-unavailable-title': 'List unavailable',
 	'common:list-error-default-description': 'An error occurred.',
@@ -360,11 +356,8 @@ describe('TenantPostsCalendarPage', () => {
 		await screen.findByText('Paused with a stored cause');
 		const cause = screen.getByTestId('tenant-posts-publication-cause');
 		expect(cause.textContent).toContain('Paused: account disconnected');
-		expect(cause.getAttribute('title')).toBe(
-			'Reconnect the account in Settings under Integrations to resume.',
-		);
 		const recoveryLink = screen.getByRole('link', {
-			name: 'Reconnect paused account to resume',
+			name: 'Reconnect account',
 		});
 		expect(recoveryLink.getAttribute('href')).toBe(
 			'/tenant/settings/integrations',
