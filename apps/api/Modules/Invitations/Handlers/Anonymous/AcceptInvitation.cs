@@ -112,7 +112,12 @@ public sealed class AcceptInvitation {
 
 	// The invitee already has an account and chose to keep it: the caller's own
 	// session proves who they are, and the invitation joins that account to the tenant.
-	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _AcceptWithExistingAccountAsync(
+	private static async Task<Results<
+		Ok<InvitationAccepted>,
+		AppNotFoundHttpResult,
+		AppBadRequestHttpResult
+	>>
+	_AcceptWithExistingAccountAsync(
 		Invitation invitation,
 		HttpContext httpContext,
 		IInvitationAcceptanceService invitationAcceptanceService,
@@ -269,7 +274,7 @@ public sealed class AcceptInvitation {
 
 	// The email already has an account but the caller did not choose to keep it:
 	// invitations are for new users, so refuse with the most specific cause.
-	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _RefuseExistingUserAsync(
+	private static async Task<AppBadRequestHttpResult> _RefuseExistingUserAsync(
 		Invitation invitation,
 		IAccountService accountService,
 		CancellationToken cancellationToken
@@ -287,7 +292,9 @@ public sealed class AcceptInvitation {
 		}
 
 		if (invitation.Scope == InvitationScope.Tenant
-			&& await accountService.HasStaffAccountByEmailAsync(invitation.Email, cancellationToken)) {
+			&& await accountService.HasStaffAccountByEmailAsync(
+				invitation.Email, cancellationToken
+			)) {
 			return TypedProblems.BadRequest(
 				"This user already has a staff account. Staff and tenant/project accounts are mutually exclusive.",
 				ResponseKeys.UserHasStaffAccount
@@ -301,7 +308,12 @@ public sealed class AcceptInvitation {
 		);
 	}
 
-	private static async Task<Results<Ok<InvitationAccepted>, AppNotFoundHttpResult, AppBadRequestHttpResult>> _AcceptNewUserAsync(
+	private static async Task<Results<
+		Ok<InvitationAccepted>,
+		AppNotFoundHttpResult,
+		AppBadRequestHttpResult
+	>>
+	_AcceptNewUserAsync(
 		Invitation invitation,
 		AcceptInvitationBody body,
 		IInvitationAcceptanceService invitationAcceptanceService,

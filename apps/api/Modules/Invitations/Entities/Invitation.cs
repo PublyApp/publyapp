@@ -206,7 +206,10 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		}
 	}
 
-	/// <summary>True when <paramref name="email"/> is the address this invitation was sent to (case-insensitive).</summary>
+	/// <summary>
+	/// True when <paramref name="email"/> is the address this invitation was sent to
+	/// (case-insensitive).
+	/// </summary>
 	public bool IsAddressedTo(string email) {
 		return string.Equals(this.Email, email, StringComparison.OrdinalIgnoreCase);
 	}
