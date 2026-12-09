@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -19,6 +20,17 @@ namespace PublyApp.Api.Modules.Roles.Entities;
 public class RolePermission : INoTenantEntity {
 	private Role? _Role;
 	private Permission? _Permission;
+
+	/// <summary>
+	/// Specification, translatable by EF: a role-permission row grants only while its
+	/// catalogue permission is live and, when a scope is given, belongs to that scope. A
+	/// soft-deleted permission keeps its role_permissions rows, so without this check it
+	/// would still grant access. A null scope means "any scope".
+	/// </summary>
+	public static Expression<Func<RolePermission, bool>> GrantsIn(PermissionScope? scope) {
+		return rp => !rp.Permission.IsDeleted
+			&& (scope == null || rp.Permission.Scope == scope);
+	}
 
 	// Foreign key to roles.id; first half of the composite primary key.
 	[Column("role_id")]

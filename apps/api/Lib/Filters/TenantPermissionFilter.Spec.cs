@@ -171,6 +171,60 @@ public sealed class TenantPermissionFilterSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturn403WhenTheOnlyGrantIsASoftDeletedPermission() {
+		// A permission removed from the catalogue keeps its role_permissions rows; the
+		// filter must not honour it. The class fixture owns its database, and the
+		// permission is restored in the finally block.
+		var (acmeId, email, _) = await this._CreateBareAcmeMemberAsync();
+		var key = AppPermissions.Tenant.Posts.VIEW.Key;
+		var createdRoleIds = new List<Guid>();
+
+		try {
+			createdRoleIds.Add(await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+				this._Fixture,
+				acmeId,
+				[key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter soft-deleted permission assertions"
+			));
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
+				email,
+				acmeId,
+				createdRoleIds,
+				"Expected tenant user account to exist for permission-filter test"
+			);
+			await this._SetPermissionDeletedAsync(key, isDeleted: true);
+
+			var memberToken = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+			using var request = new HttpRequestMessage(
+				HttpMethod.Get,
+				TenantPermissionFilterSpec._PostsEndpoint
+			)
+				.WithSessionToken(memberToken)
+				.WithTenantId(acmeId);
+
+			using var response = await this._Http.SendAsync(request);
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+			await response.ShouldBeProblemAsync("user-does-not-have-the-necessary-permissions");
+		} finally {
+			await this._SetPermissionDeletedAsync(key, isDeleted: false);
+			await RoleTestHelper.CleanupTenantRoleArtifactsAsync(this._Fixture, createdRoleIds);
+		}
+	}
+
+	private async Task _SetPermissionDeletedAsync(string key, bool isDeleted) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		_ = await db.Permission
+			.IgnoreQueryFilters()
+			.Where(p => p.Key == key)
+			.ExecuteUpdateAsync(set => set.SetProperty(p => p.IsDeleted, isDeleted));
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturn200ForTenantMemberWithRequiredRolePermission() {
 		// Regression guard: role-derived permissions must still grant access for
 		// members without the full-access role exactly as before the bypass existed.

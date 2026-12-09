@@ -239,11 +239,8 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 			// against a single-tenant path.
 			var affectedTenantIds = (
 				await (
-					from ua in this._DbContext.UserAccount
+					from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 					where ua.UserId == userId
-						&& ua.Scope == AccountScope.Tenant
-						&& ua.TenantId != null
-						&& !ua.IsDeleted
 					select ua.TenantId
 				).Distinct().ToListAsync(cancellationToken)
 			)
@@ -262,25 +259,20 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 			// guard must therefore scan all active full-access role memberships atomically.
 			var fullAccessAssignments = FullAccessRoleQueries.FullAccessAssignments(this._DbContext);
 			var hasTenantWithoutAnotherActiveAdmin = await (
-				from ua in this._DbContext.UserAccount
+				from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 				join u in this._DbContext.User on ua.UserId equals u.Id
 				join uap in fullAccessAssignments on ua.Id equals uap.UserAccountId
 				where ua.UserId == userId
-					&& ua.Scope == AccountScope.Tenant
-					&& ua.TenantId != null
 					&& ua.Status != AccountStatus.Suspended
-					&& !ua.IsDeleted
 					&& !u.IsDeleted
 					&& u.Status != UserStatus.Suspended
 				where !(
-					from otherUa in this._DbContext.UserAccount
+					from otherUa in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 					join otherUser in this._DbContext.User on otherUa.UserId equals otherUser.Id
 					join otherUap in fullAccessAssignments on otherUa.Id equals otherUap.UserAccountId
 					where otherUa.TenantId == ua.TenantId
 						&& otherUa.UserId != userId
-						&& otherUa.Scope == AccountScope.Tenant
 						&& otherUa.Status != AccountStatus.Suspended
-						&& !otherUa.IsDeleted
 						&& !otherUser.IsDeleted
 						&& otherUser.Status != UserStatus.Suspended
 					select otherUa

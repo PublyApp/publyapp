@@ -306,11 +306,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	/// <summary>
 	/// Creates a new staff role with permissions and user assignments.
 	/// </summary>
-	/// <param name="name">The name of the role</param>
-	/// <param name="description">Optional description for the role</param>
-	/// <param name="permissions">List of permission keys to assign</param>
-	/// <param name="emails">List of user emails to assign or invite</param>
-	/// <param name="invitedByUserId">User ID creating the role</param>
+	/// <param name="args">
+	/// Name, optional description, permission keys to assign, emails to assign or invite,
+	/// the inviting user ID, and optional icon and tone of the role
+	/// </param>
 	/// <param name="cancellationToken">Cancellation token</param>
 	/// <returns>
 	/// Success with statistics, or error result if validation fails
@@ -319,20 +318,143 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		CreateStaffRoleArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var name = args.Name;
-		var description = args.Description;
 		var permissions = args.Permissions;
-		var emails = args.Emails;
 		var invitedByUserId = args.InvitedByUserId;
-		var icon = args.Icon?.Trim();
-		var tone = args.Tone?.Trim();
 
 		// Normalize and validate inputs
-		var normalizedName = name.Trim();
-		var normalizedEmails = emails
+		var normalizedName = args.Name.Trim();
+		var normalizedEmails = args.Emails
 			.Select(e => e.Trim().ToLowerInvariant())
 			.ToList();
 
+		var invalidInput = await this._ValidateCreateStaffRoleInputAsync(
+			normalizedName,
+			permissions,
+			normalizedEmails,
+			cancellationToken
+		);
+
+		if (invalidInput is not null) {
+			return invalidInput;
+		}
+
+		// Begin transaction
+		await using var transaction = await this._DbContext.Database
+			.BeginTransactionAsync(cancellationToken);
+
+		try {
+			// Create new staff role using factory method
+			var role = Role.CreateStaffRole(
+				normalizedName,
+				args.Description?.Trim()
+			);
+			role.Icon = args.Icon?.Trim();
+			role.Tone = args.Tone?.Trim();
+
+			await this._DbContext.Role.AddAsync(role, cancellationToken);
+			await this._DbContext.SaveChangesAsync(cancellationToken);
+			// Role ID is now available
+
+			var roleId = role.GetRequiredId();
+
+			// Create RolePermission entities
+			var rolePermissions = permissions
+				.Select(permissionKey => new RolePermission {
+					RoleId = roleId,
+					PermissionKey = permissionKey
+				})
+				.ToList();
+
+			if (rolePermissions.Count > 0) {
+				await this._DbContext.RolePermission
+					.AddRangeAsync(rolePermissions, cancellationToken);
+			}
+
+			// Batch fetch existing users
+			var existingUsers = await (
+				from u in this._DbContext.User
+				where normalizedEmails.Contains(u.Email)
+					&& !u.IsDeleted
+				select u
+			).ToListAsync(cancellationToken);
+
+			var conflictingEmails = await this._FindUsersWithTenantOrProjectAccountsAsync(
+				existingUsers,
+				cancellationToken
+			);
+
+			if (conflictingEmails.Count > 0) {
+				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
+			}
+
+			var linkOutcome = await this._LinkUsersToRoleAsync(
+				existingUsers,
+				roleId,
+				cancellationToken
+			);
+
+			var invitationTokens = await this._AddInvitationsForMissingEmailsAsync(
+				normalizedEmails,
+				existingUsers,
+				roleId,
+				invitedByUserId,
+				cancellationToken
+			);
+
+			await this._EnqueueJoinedNotificationsAsync(
+				linkOutcome.UserIdsToNotify,
+				cancellationToken
+			);
+
+			// Save all changes
+			await this._DbContext.SaveChangesAsync(cancellationToken);
+			await transaction.CommitAsync(cancellationToken);
+			this._OutboxSignal.Notify();
+
+			if (this._Logger.IsEnabled(LogLevel.Information)) {
+				this._Logger.LogInformation(
+					"Created staff role {RoleName} with {PermissionsCount} permissions, " +
+					"{NewLinksCount} new user assignments, {ExistingLinksCount} existing links skipped, " +
+					"{InvitationsCount} invitations sent",
+					normalizedName,
+					permissions.Count,
+					linkOutcome.NewLinksCreated,
+					linkOutcome.ExistingLinksSkipped,
+					invitationTokens.Count
+				);
+			}
+
+			return new CreateStaffRoleResult.Success(
+				role,
+				permissions.Count,
+				linkOutcome.NewLinksCreated,
+				invitationTokens.Count,
+				invitationTokens
+			);
+		} catch (Exception ex) {
+			await transaction.RollbackAsync(cancellationToken);
+			if (this._Logger.IsEnabled(LogLevel.Error)) {
+				this._Logger.LogError(ex, "Failed to create staff role {RoleName}", normalizedName);
+			}
+			throw;
+		}
+	}
+
+	private readonly record struct StaffRoleLinkOutcome(
+		int NewLinksCreated,
+		int ExistingLinksSkipped,
+		List<Guid> UserIdsToNotify
+	);
+
+	/// <summary>
+	/// Returns the first validation failure of a staff role creation, or null when the input is valid.
+	/// </summary>
+	private async Task<CreateStaffRoleResult?> _ValidateCreateStaffRoleInputAsync(
+		string normalizedName,
+		List<string> permissions,
+		List<string> normalizedEmails,
+		CancellationToken cancellationToken
+	) {
 		// CRITICAL: Business rule - at least one permission is required
 		if (permissions.Count == 0) {
 			return new CreateStaffRoleResult.NoPermissionsProvided();
@@ -373,279 +495,224 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			.Except(validPermissionKeys)
 			.ToList();
 
-		if (invalidPermissions.Count > 0) {
-			return new CreateStaffRoleResult.InvalidPermissions(invalidPermissions);
+		return invalidPermissions.Count > 0
+			? new CreateStaffRoleResult.InvalidPermissions(invalidPermissions)
+			: null;
+	}
+
+	/// <summary>
+	/// CRITICAL: staff roles can ONLY be assigned to users without tenant/project accounts.
+	/// Returns the emails of the users that break this rule.
+	/// </summary>
+	private async Task<List<string>> _FindUsersWithTenantOrProjectAccountsAsync(
+		List<User> existingUsers,
+		CancellationToken cancellationToken
+	) {
+		var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
+		var conflictingAccounts = await (
+			from ua in this._DbContext.UserAccount
+			where existingUserIds.Contains(ua.UserId)
+				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
+				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
+			select ua.UserId
+		).ToListAsync(cancellationToken);
+
+		var conflictingUserIds = conflictingAccounts.ToHashSet();
+		return existingUsers
+			.Where(u => conflictingUserIds.Contains(u.GetRequiredId()))
+			.Select(u => u.Email)
+			.ToList();
+	}
+
+	/// <summary>
+	/// Gives every existing user a staff account (created in one batch when missing) and
+	/// links it to the role, skipping links that already exist.
+	/// </summary>
+	private async Task<StaffRoleLinkOutcome> _LinkUsersToRoleAsync(
+		List<User> existingUsers,
+		Guid roleId,
+		CancellationToken cancellationToken
+	) {
+		var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
+
+		// Batch fetch existing staff accounts for these users
+		var existingStaffAccounts = await (
+			from ua in this._DbContext.UserAccount
+			where existingUserIds.Contains(ua.UserId)
+				&& ua.Scope == AccountScope.Staff
+				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
+			select ua
+		).ToListAsync(cancellationToken);
+
+		var usersWithStaffAccounts = existingStaffAccounts
+			.Select(ua => ua.UserId)
+			.ToHashSet();
+
+		// CRITICAL: Batch fetch existing UserAccountRole links to prevent duplicates
+		var existingStaffAccountIds = existingStaffAccounts
+			.Select(ua => ua.GetRequiredId())
+			.ToList();
+
+		var accountsAlreadyLinked = (await (
+			from uap in this._DbContext.UserAccountRole
+			where existingStaffAccountIds.Contains(uap.UserAccountId)
+				&& uap.RoleId == roleId
+			select uap.UserAccountId
+		).ToListAsync(cancellationToken)).ToHashSet();
+
+		// PERFORMANCE OPTIMIZATION: Batch create UserAccounts to avoid multiple SaveChanges
+		var newUserAccountsMap = await this._CreateMissingStaffAccountsAsync(
+			existingUsers.Where(u => !usersWithStaffAccounts.Contains(u.GetRequiredId())).ToList(),
+			cancellationToken
+		);
+
+		var newUserAccountRoles = new List<UserAccountRole>();
+		var existingLinksSkipped = 0;
+		var userIdsToNotify = new List<Guid>();
+
+		foreach (var user in existingUsers) {
+			var userId = user.GetRequiredId();
+			Guid accountId;
+
+			if (newUserAccountsMap.TryGetValue(userId, out var newAccount)) {
+				// User just got a new staff account
+				accountId = newAccount.GetRequiredId();
+			} else {
+				// User has existing staff account
+				accountId = existingStaffAccounts
+					.First(ua => ua.UserId == userId)
+					.GetRequiredId();
+
+				// CRITICAL: Only create link if it doesn't already exist
+				if (accountsAlreadyLinked.Contains(accountId)) {
+					existingLinksSkipped++;
+					continue;
+				}
+			}
+
+			userIdsToNotify.Add(userId);
+			newUserAccountRoles.Add(new UserAccountRole {
+				UserAccountId = accountId,
+				RoleId = roleId
+			});
 		}
 
-		// Begin transaction
-		await using var transaction = await this._DbContext.Database
-			.BeginTransactionAsync(cancellationToken);
+		// Batch insert all UserAccountRole links
+		if (newUserAccountRoles.Count > 0) {
+			await this._DbContext.UserAccountRole
+				.AddRangeAsync(newUserAccountRoles, cancellationToken);
+		}
 
-		try {
-			// Create new staff role using factory method
-			var role = Role.CreateStaffRole(
-				normalizedName,
-				description?.Trim()
-			);
-			role.Icon = icon;
-			role.Tone = tone;
+		return new StaffRoleLinkOutcome(newUserAccountRoles.Count, existingLinksSkipped, userIdsToNotify);
+	}
 
-			await this._DbContext.Role.AddAsync(role, cancellationToken);
+	private async Task<Dictionary<Guid, UserAccount>> _CreateMissingStaffAccountsAsync(
+		List<User> usersNeedingStaffAccounts,
+		CancellationToken cancellationToken
+	) {
+		var newUserAccountsMap = usersNeedingStaffAccounts.ToDictionary(
+			user => user.GetRequiredId(),
+			user => UserAccount.CreateStaffAccount(user.GetRequiredId())
+		);
+
+		if (newUserAccountsMap.Count > 0) {
+			await this._DbContext.UserAccount.AddRangeAsync(newUserAccountsMap.Values, cancellationToken);
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-			// Role ID is now available
+			// All UserAccount IDs are now available
+		}
 
-			var roleId = role.GetRequiredId();
+		return newUserAccountsMap;
+	}
 
-			// Create RolePermission entities
-			var rolePermissions = permissions
-				.Select(permissionKey => new RolePermission {
-					RoleId = roleId,
-					PermissionKey = permissionKey
-				})
-				.ToList();
+	/// <summary>
+	/// Issues a staff invitation (and its durable e-mail outbox row) for each e-mail that has
+	/// no user yet and no existing staff invitation. Returns the issued (email, token) pairs.
+	/// </summary>
+	private async Task<List<(string Email, string Token)>> _AddInvitationsForMissingEmailsAsync(
+		List<string> normalizedEmails,
+		List<User> existingUsers,
+		Guid roleId,
+		Guid invitedByUserId,
+		CancellationToken cancellationToken
+	) {
+		var existingUserEmails = existingUsers
+			.Select(u => u.Email.ToLowerInvariant())
+			.ToHashSet();
 
-			if (rolePermissions.Count > 0) {
-				await this._DbContext.RolePermission
-					.AddRangeAsync(rolePermissions, cancellationToken);
-			}
+		// Identify missing emails (need invitations)
+		var missingEmails = normalizedEmails
+			.Except(existingUserEmails)
+			.ToList();
 
-			// Batch fetch existing users
-			var existingUsers = await (
-				from u in this._DbContext.User
-				where normalizedEmails.Contains(u.Email)
-					&& !u.IsDeleted
-				select u
-			).ToListAsync(cancellationToken);
+		// Check for existing pending invitations
+		var existingInvitations = await (
+			from i in this._DbContext.Invitation
+			where missingEmails.Contains(i.Email)
+				&& i.Scope == InvitationScope.Staff
+				&& i.Status == InvitationStatus.Pending
+			select i.Email.ToLowerInvariant()
+		).ToListAsync(cancellationToken);
 
-			var existingUserEmails = existingUsers
-				.Select(u => u.Email.ToLowerInvariant())
-				.ToHashSet();
+		// Filter out emails with pending invitations
+		var emailsNeedingInvitations = missingEmails
+			.Except(existingInvitations)
+			.ToList();
 
-			// CRITICAL: Check for users with tenant or project accounts
-			// Staff roles can ONLY be assigned to users without tenant/project accounts
-			var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
-			var conflictingAccounts = await (
-				from ua in this._DbContext.UserAccount
-				where existingUserIds.Contains(ua.UserId)
-					&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-					&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-				select ua.UserId
-			).ToListAsync(cancellationToken);
+		var invitationTokens = new List<(string Email, string Token)>();
+		var newInvitations = new List<Invitation>();
 
-			if (conflictingAccounts.Count > 0) {
-				// Get emails of users with conflicting accounts
-				var conflictingUserIds = conflictingAccounts.ToHashSet();
-				var conflictingEmails = existingUsers
-					.Where(u => conflictingUserIds.Contains(u.GetRequiredId()))
-					.Select(u => u.Email)
-					.ToList();
+		foreach (var email in emailsNeedingInvitations) {
+			// Generate token using CryptoUtils
+			var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
+			var expiresAt = DateTime.UtcNow.AddDays(7);
 
-				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
-			}
-			// Batch fetch existing staff accounts for these users
-			var existingStaffAccounts = await (
-				from ua in this._DbContext.UserAccount
-				where existingUserIds.Contains(ua.UserId)
-					&& ua.Scope == AccountScope.Staff
-					&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-				select ua
-			).ToListAsync(cancellationToken);
-
-			var usersWithStaffAccounts = existingStaffAccounts
-				.Select(ua => ua.UserId)
-				.ToHashSet();
-
-			// CRITICAL: Batch fetch existing UserAccountRole links to prevent duplicates
-			var existingStaffAccountIds = existingStaffAccounts
-				.Select(ua => ua.GetRequiredId())
-				.ToList();
-
-			var existingRoleLinks = await (
-				from uap in this._DbContext.UserAccountRole
-				where existingStaffAccountIds.Contains(uap.UserAccountId)
-					&& uap.RoleId == roleId
-				select uap.UserAccountId
-			).ToListAsync(cancellationToken);
-
-			var accountsAlreadyLinked = existingRoleLinks.ToHashSet();
-
-			// Identify missing emails (need invitations)
-			var missingEmails = normalizedEmails
-				.Except(existingUserEmails)
-				.ToList();
-
-			// PERFORMANCE OPTIMIZATION: Batch create UserAccounts to avoid multiple SaveChanges
-
-			// Step 6a: Identify users needing new staff accounts
-			var usersNeedingStaffAccounts = existingUsers
-				.Where(u => !usersWithStaffAccounts.Contains(u.GetRequiredId()))
-				.ToList();
-
-			// Step 6b: Batch create all new UserAccounts (SINGLE SaveChanges)
-			var newUserAccountsMap = new Dictionary<Guid, UserAccount>();
-
-			if (usersNeedingStaffAccounts.Count > 0) {
-				var newUserAccountsToCreate = usersNeedingStaffAccounts
-					.Select(user => {
-						var userAccount = UserAccount.CreateStaffAccount(user.GetRequiredId());
-						newUserAccountsMap[user.GetRequiredId()] = userAccount;
-						return userAccount;
-					})
-					.ToList();
-
-				await this._DbContext.UserAccount.AddRangeAsync(newUserAccountsToCreate, cancellationToken);
-				await this._DbContext.SaveChangesAsync(cancellationToken);
-				// All UserAccount IDs are now available
-			}
-
-			// Step 6c: Create UserAccountRole links for all users
-			var newUserAccountRoles = new List<UserAccountRole>();
-			var newLinksCreated = 0;
-			var existingLinksSkipped = 0;
-			var userIdsToNotify = new List<Guid>();
-
-			foreach (var user in existingUsers) {
-				var userId = user.GetRequiredId();
-				Guid accountId;
-
-				// Check if user already has a staff account
-				if (!usersWithStaffAccounts.Contains(userId)) {
-					// User just got a new staff account - get it from our map
-					var newAccount = newUserAccountsMap[userId];
-					accountId = newAccount.GetRequiredId();
-					userIdsToNotify.Add(userId);
-				} else {
-					// User has existing staff account
-					var existingAccount = existingStaffAccounts
-						.First(ua => ua.UserId == userId);
-					accountId = existingAccount.GetRequiredId();
-
-					// CRITICAL: Only create link if it doesn't already exist
-					if (accountsAlreadyLinked.Contains(accountId)) {
-						existingLinksSkipped++;
-						continue;
-					}
-
-					userIdsToNotify.Add(userId);
-				}
-
-				// Create UserAccountRole link
-				var userAccountRole = new UserAccountRole {
-					UserAccountId = accountId,
-					RoleId = roleId
-				};
-				newUserAccountRoles.Add(userAccountRole);
-				newLinksCreated++;
-			}
-
-			// Batch insert all UserAccountRole links
-			if (newUserAccountRoles.Count > 0) {
-				await this._DbContext.UserAccountRole
-					.AddRangeAsync(newUserAccountRoles, cancellationToken);
-			}
-
-			// Check for existing pending invitations
-			var existingInvitations = await (
-				from i in this._DbContext.Invitation
-				where missingEmails.Contains(i.Email)
-					&& i.Scope == InvitationScope.Staff
-					&& i.Status == InvitationStatus.Pending
-				select i.Email.ToLowerInvariant()
-			).ToListAsync(cancellationToken);
-
-			// Filter out emails with pending invitations
-			var emailsNeedingInvitations = missingEmails
-				.Except(existingInvitations)
-				.ToList();
-
-			// Generate invitations with tokens
-			var invitationTokens = new List<(string Email, string Token)>();
-			var newInvitations = new List<Invitation>();
-
-			foreach (var email in emailsNeedingInvitations) {
-				if (email is null) {
-					throw new InvalidOperationException(
-						"CreateStaffRoleAsync encountered a null invitation email after validation."
-					);
-				}
-
-				// Generate token using CryptoUtils
-				var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-				var expiresAt = DateTime.UtcNow.AddDays(7);
-
-				var invitation = Invitation.CreateStaffInvitationWithRoles(
-					email,
-					new List<Guid> { roleId },
-					invitedByUserId,
-					expiresAt,
-					token
-				);
-
-				invitation.ValidateInvitationType();
-				newInvitations.Add(invitation);
-				invitationTokens.Add((email, token));
-
-				// Durable delivery record written in the same SaveChanges/transaction
-				// as the invitation, delivered out-of-band by
-				// InvitationEmailOutboxDispatcher — this path previously sent via a
-				// request-scoped Task.Run with no durable record, so an aborted
-				// request or process restart silently lost the invitation email
-				// while the role-creation response still claimed it was sent
-				// (round-6 API F4).
-				var outboxRow = InvitationEmailOutbox.CreateStaffInvitation(email, token);
-				outboxRow.Invitation = invitation;
-				await this._DbContext.InvitationEmailOutbox.AddAsync(outboxRow, cancellationToken);
-			}
-
-			if (newInvitations.Count > 0) {
-				await this._DbContext.Invitation
-					.AddRangeAsync(newInvitations, cancellationToken);
-			}
-
-			// #291: one durable joined-staff notification job per EXISTING-user
-			// recipient, enqueued INSIDE the domain transaction: a rolled-back role
-			// creation takes its notifications with it, and a committed one always
-			// carries durable delivery rows — properties the request-scoped Task.Run
-			// this replaced never had.
-			foreach (var notifyUserId in userIdsToNotify) {
-				await this._JobEnqueuer.EnqueueAsync(
-					StaffRoleEmailJobs.StaffJoinedNotificationV1,
-					new StaffJoinedNotificationEmailPayload { UserId = notifyUserId },
-					cancellationToken: cancellationToken
-				);
-			}
-
-			// Save all changes
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-			await transaction.CommitAsync(cancellationToken);
-			this._OutboxSignal.Notify();
-
-			if (this._Logger.IsEnabled(LogLevel.Information)) {
-				this._Logger.LogInformation(
-					"Created staff role {RoleName} with {PermissionsCount} permissions, " +
-					"{NewLinksCount} new user assignments, {ExistingLinksCount} existing links skipped, " +
-					"{InvitationsCount} invitations sent",
-					normalizedName,
-					permissions.Count,
-					newLinksCreated,
-					existingLinksSkipped,
-					invitationTokens.Count
-				);
-			}
-
-			return new CreateStaffRoleResult.Success(
-				role,
-				permissions.Count,
-				newLinksCreated,
-				invitationTokens.Count,
-				invitationTokens
+			var invitation = Invitation.CreateStaffInvitationWithRoles(
+				email,
+				new List<Guid> { roleId },
+				invitedByUserId,
+				expiresAt,
+				token
 			);
-		} catch (Exception ex) {
-			await transaction.RollbackAsync(cancellationToken);
-			if (this._Logger.IsEnabled(LogLevel.Error)) {
-				this._Logger.LogError(ex, "Failed to create staff role {RoleName}", normalizedName);
-			}
-			throw;
+
+			invitation.ValidateInvitationType();
+			newInvitations.Add(invitation);
+			invitationTokens.Add((email, token));
+
+			// Durable delivery record written in the same SaveChanges/transaction
+			// as the invitation, delivered out-of-band by
+			// InvitationEmailOutboxDispatcher — this path previously sent via a
+			// request-scoped Task.Run with no durable record, so an aborted
+			// request or process restart silently lost the invitation email
+			// while the role-creation response still claimed it was sent
+			// (round-6 API F4).
+			var outboxRow = InvitationEmailOutbox.CreateStaffInvitation(email, token);
+			outboxRow.Invitation = invitation;
+			await this._DbContext.InvitationEmailOutbox.AddAsync(outboxRow, cancellationToken);
+		}
+
+		if (newInvitations.Count > 0) {
+			await this._DbContext.Invitation
+				.AddRangeAsync(newInvitations, cancellationToken);
+		}
+
+		return invitationTokens;
+	}
+
+	// #291: one durable joined-staff notification job per EXISTING-user
+	// recipient, enqueued INSIDE the domain transaction: a rolled-back role
+	// creation takes its notifications with it, and a committed one always
+	// carries durable delivery rows — properties the request-scoped Task.Run
+	// this replaced never had.
+	private async Task _EnqueueJoinedNotificationsAsync(
+		List<Guid> userIdsToNotify,
+		CancellationToken cancellationToken
+	) {
+		foreach (var notifyUserId in userIdsToNotify) {
+			await this._JobEnqueuer.EnqueueAsync(
+				StaffRoleEmailJobs.StaffJoinedNotificationV1,
+				new StaffJoinedNotificationEmailPayload { UserId = notifyUserId },
+				cancellationToken: cancellationToken
+			);
 		}
 	}
 
