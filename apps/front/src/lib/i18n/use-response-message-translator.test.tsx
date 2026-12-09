@@ -277,7 +277,7 @@ describe('publish-time content refusals', () => {
 			'fr',
 			'publish-content-too-long',
 			{ ...tooLong, unit: 'bytes', segmentNumber: 2, destination: '@me' },
-			'@me : Segment 2 : Le texte du billet est trop long pour Mastodon : 612 octets, la limite est 500.',
+			'@me : Segment 2 : Le texte du billet est trop long pour Mastodon : 612 octets, la limite est 500.',
 		],
 		[
 			'en',
@@ -289,7 +289,7 @@ describe('publish-time content refusals', () => {
 			'fr',
 			'publish-content-empty',
 			{ segmentNumber: 3 },
-			'Segment 3 : Le segment est vide. Écrivez du texte ou retirez-le.',
+			'Segment 3 : Le segment est vide. Écrivez du texte ou retirez-le.',
 		],
 		[
 			'en',
