@@ -1,8 +1,5 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 
@@ -10,10 +7,6 @@ using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
 namespace PublyApp.Api.Modules.AuditLogs.Entities;
 
-[Table("audit_logs")]
-[Index(nameof(AuditLog.UserId), nameof(AuditLog.CreatedAt))]
-[Index(nameof(AuditLog.Action), nameof(AuditLog.CreatedAt))]
-[Index(nameof(AuditLog.TargetId))]
 public class AuditLog : BaseAttributes, INoTenantEntity {
 	private UserEntity? _User;
 
@@ -22,7 +15,6 @@ public class AuditLog : BaseAttributes, INoTenantEntity {
 	/// account — a sign-in attempt for an email that matches no user — so the
 	/// row can still record the attempt (IP, reason) without inventing an actor.
 	/// </summary>
-	[Column("user_id")]
 	public Guid? UserId { get; set; }
 	[JsonIgnore]
 	public UserEntity? User {
@@ -30,19 +22,14 @@ public class AuditLog : BaseAttributes, INoTenantEntity {
 		set { this._User = value; }
 	}
 
-	[Column("action")]
 	public required string Action { get; set; }
 
-	[Column("target_id")]
 	public Guid? TargetId { get; set; }
 
-	[Column("details")]
 	public string? Details { get; set; }
 
-	[Column("ip_address")]
 	public string? IpAddress { get; set; }
 
-	[Column("user_agent")]
 	public string? UserAgent { get; set; }
 
 	/// <summary>
