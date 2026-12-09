@@ -31,7 +31,6 @@ public sealed class LiveTenantMembershipGuardSpec {
 	private static readonly Allowed[] _AllowList = [
 		new("Modules/AuditLogs/Services/TenantActivityQueryService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (audit history of a former member)"),
 		new("Modules/Dashboard/Services/DashboardQueryService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (counts accounts alive during the period)"),
-		new("Modules/Impersonations/Services/ImpersonationService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (unchanged here; removable when https://github.com/PublyApp/publyapp/issues/2685 lands)"),
 		new("Modules/Permissions/Services/PermissionService.cs", 1, "is the live rule, kept by hand because it filters a projected row (not a UserAccount range variable) inside a staff / tenant / project switch"),
 		new("Modules/Roles/Services/RoleService.cs", 1, "is the live rule through a navigation (uap.UserAccount): the specification is an Expression<Func<UserAccount, bool>> and does not apply to a navigation"),
 		new("Modules/Roles/Services/StaffRoleAsStaffService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),

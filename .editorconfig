@@ -157,6 +157,7 @@ dotnet_diagnostic.xUnit1045.severity = warning  # TheoryData type argument must 
 
 # ==== Suppressed (severity = none — noise we don't enforce) ====
 dotnet_diagnostic.IDE0001.severity = none      # Simplify names
+dotnet_diagnostic.IDE0002.severity = none      # Simplify member access (we keep nameof(Entity.Prop) in [Index] attributes)
 dotnet_diagnostic.IDE0008.severity = none      # Use explicit type instead of 'var'
 dotnet_diagnostic.IDE0017.severity = none      # Object initialization can be simplified (codebase prefers multi-statement)
 dotnet_diagnostic.IDE0028.severity = none      # Simplify collection initialization

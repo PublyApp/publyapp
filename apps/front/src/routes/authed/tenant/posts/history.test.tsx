@@ -156,12 +156,6 @@ const EN_LABELS: TestLabelMap = {
 		'Failed · {{published}}/{{total}} published',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'posts:history-segments-progress': 'Thread progress',
 	'posts:history-segments-total': 'Whole thread',
 	'common:updated-at': 'Updated at',
