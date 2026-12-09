@@ -41,7 +41,7 @@ public sealed class GetUserTenants {
 		}
 
 		var result = await accountService.GetUserTenantsAsync(
-			new GetUserTenantsArgs(userId, GetUserTenants._MaxTenantsInList, authContext.ImpersonatedTenantId),
+			new GetUserTenantsArgs(userId, GetUserTenants._MaxTenantsInList, authContext.RestrictedTenantId()),
 			cancellationToken
 		);
 

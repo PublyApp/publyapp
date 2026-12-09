@@ -62,9 +62,7 @@ public class SessionAuthFilter : IEndpointFilter {
 		// Attach userId for downstream filters/handlers
 		authContext.SessionToken = sessionToken;
 		authContext.UserId = sessionData.User.Id;
-		authContext.ImpersonatedTenantId = sessionData.Session.IsImpersonation
-			? sessionData.Session.ImpersonatedTenantId
-			: null;
+		authContext.Session = sessionData.Session;
 
 		if (!authContext.IsAuthenticated) {
 			this._Logger.LogError("Failed to authenticate user, session has no user attached");

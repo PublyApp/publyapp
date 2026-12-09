@@ -85,7 +85,7 @@ public sealed class GetUserAuthData {
 		// every authed call sends as X-Tenant-Id).
 		if (
 			!Guid.TryParse(tenantId, out var parsedTenantId)
-			|| (authContext.ImpersonatedTenantId is Guid bound && bound != parsedTenantId)
+			|| !authContext.MayActOnTenant(parsedTenantId)
 		) {
 			// Unscoped, malformed or (impersonation) foreign scope: gate everything closed (empty array,
 			// never null).

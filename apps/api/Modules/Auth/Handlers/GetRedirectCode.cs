@@ -69,13 +69,14 @@ public sealed class GetRedirectCode {
 		}
 
 		// Staff users always redirect to staff dashboard
-		if (isUserStaffUser) {
+		// (never an impersonation session: it falls through to its single tenant)
+		if (isUserStaffUser && authContext.MayActOnStaffSurface()) {
 			return TypedResults.Ok(new GetRedirectCodeResult { RedirectCode = "staff" });
 		}
 
 		// Load tenants once - used by both hint validation and fallback
 		var tenantsResult = await accountService.GetUserTenantsForPickerAsync(
-			new GetUserTenantsArgs(userId, 50, authContext.ImpersonatedTenantId), cancellationToken
+			new GetUserTenantsArgs(userId, 50, authContext.RestrictedTenantId()), cancellationToken
 		);
 
 		var hintResult = await GetRedirectCode._TryTenantHintAsync(
@@ -109,7 +110,7 @@ public sealed class GetRedirectCode {
 		if (tenantIdHint is Guid hintTenantId) {
 			// An impersonation session never confirms a tenant other than its own.
 			var isMemberOfActiveTenant =
-				(authContext.ImpersonatedTenantId is not Guid bound || bound == hintTenantId)
+				authContext.MayActOnTenant(hintTenantId)
 				&& await accountService.IsUserMemberOfActiveTenantAsync(
 					userId, hintTenantId, cancellationToken
 				);
