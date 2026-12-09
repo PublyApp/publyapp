@@ -161,7 +161,7 @@
 	"publish-content-empty": "Le texte du billet est vide. Écrivez du texte ou joignez un média avant de publier.",
 	"publish-image-unsupported-type": "L'image {{imageIndex}} ({{contentType}}) n'est pas d'un type accepté par {{provider}}. Utilisez {{types}}.",
 	"publish-image-alt-text-required": "{{provider}} exige une description (texte alternatif) sur chaque image : l'image {{imageIndex}} n'en a pas.",
-	"publish-provider-disabled": "{{provider}} est désactivé par l'opérateur : retirez cette destination ou réessayez quand il sera réactivé",
+	"publish-provider-disabled": "{{provider}} est désactivé par l'opérateur : retirez cette destination ou réessayez quand il sera réactivé.",
 	"publish-media-required": "Les billets pour {{provider}} exigent au moins une image. Joignez une image ou retirez cette destination.",
 	"publish-threads-unsupported": "{{provider}} ne peut pas publier un fil. Retirez les segments en trop ou cette destination.",
 	"publish-segment-empty": "Le segment est vide. Écrivez du texte ou retirez-le.",

@@ -319,13 +319,13 @@ describe('publish-time content refusals', () => {
 			'en',
 			'publish-image-unsupported-type',
 			unsupported,
-			'Image 2 (image/gif) is not a type Bluesky accepts. Use JPEG, PNG, or WebP.',
+			'Image 2 (GIF) is not a type Bluesky accepts. Use JPEG, PNG, or WebP.',
 		],
 		[
 			'fr',
 			'publish-image-unsupported-type',
 			unsupported,
-			"L'image 2 (image/gif) n'est pas d'un type accepté par Bluesky. Utilisez JPEG, PNG ou WebP.",
+			"L'image 2 (GIF) n'est pas d'un type accepté par Bluesky. Utilisez JPEG, PNG ou WebP.",
 		],
 		[
 			'en',
@@ -337,13 +337,13 @@ describe('publish-time content refusals', () => {
 			'fr',
 			'publish-provider-disabled',
 			{ provider: 'bluesky', providerLabel: 'Bluesky' },
-			"Bluesky est désactivé par l'opérateur : retirez cette destination ou réessayez quand il sera réactivé",
+			"Bluesky est désactivé par l'opérateur : retirez cette destination ou réessayez quand il sera réactivé.",
 		],
 		[
 			'en',
 			'publish-provider-disabled',
 			{ providerLabel: 'Bluesky' },
-			'Bluesky is disabled by the operator: deselect this destination or try again once it is enabled',
+			'Bluesky is disabled by the operator: deselect this destination or try again once it is enabled.',
 		],
 	] as const)(
 		'builds the %s sentence of %s from its members',

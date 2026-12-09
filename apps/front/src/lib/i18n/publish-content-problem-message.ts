@@ -107,7 +107,11 @@ const BUILDERS = new Map<string, Builder>([
 			if (imageIndex === undefined || contentType === undefined) {
 				return undefined;
 			}
-			return { imageIndex, contentType, types: acceptedTypes(context) };
+			return {
+				imageIndex,
+				contentType: imageTypeName(contentType),
+				types: acceptedTypes(context),
+			};
 		}),
 	],
 	[

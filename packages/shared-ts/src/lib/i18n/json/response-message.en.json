@@ -161,7 +161,7 @@
 	"publish-content-empty": "The post text is empty. Write some text or attach media before publishing.",
 	"publish-image-unsupported-type": "Image {{imageIndex}} ({{contentType}}) is not a type {{provider}} accepts. Use {{types}}.",
 	"publish-image-alt-text-required": "{{provider}} needs a description (alt text) on every image: image {{imageIndex}} has none.",
-	"publish-provider-disabled": "{{provider}} is disabled by the operator: deselect this destination or try again once it is enabled",
+	"publish-provider-disabled": "{{provider}} is disabled by the operator: deselect this destination or try again once it is enabled.",
 	"publish-media-required": "{{provider}} posts need at least one image. Attach an image or deselect it.",
 	"publish-threads-unsupported": "{{provider}} cannot publish a thread. Remove the extra segments or deselect it.",
 	"publish-segment-empty": "The segment is empty. Write some text or remove it.",
