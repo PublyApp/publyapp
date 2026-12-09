@@ -13,7 +13,11 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { applyValidationFailure } from '../forms/apply-validation-failure';
 import { ServerFailure, throwServerFailure } from './server-failure';
-import { serverFailureAdapter } from './server-failure-adapter';
+import {
+	sanitizedErrorAdapter,
+	serializationAdapters,
+	serverFailureAdapter,
+} from './server-failure-adapter';
 
 // The same seroval the framework's transport runs on (not a direct dependency).
 const seroval = createRequire(
@@ -30,18 +34,21 @@ const seroval = createRequire(
 };
 
 const startPlugins = (adapters: boolean) => [
-	...(adapters ? [makeSerovalPlugin(serverFailureAdapter)] : []),
+	...(adapters ? serializationAdapters.map(makeSerovalPlugin) : []),
 	...createDefaultSerovalPlugins(),
 ];
 
 // What Start does with a server function's thrown error, then the client's read.
-const overTheWire = async (error: unknown, adapters: boolean) => {
-	const wire = JSON.stringify(
+const wireOf = async (error: unknown, adapters: boolean) =>
+	JSON.stringify(
 		await seroval.toCrossJSONAsync(
 			{ error },
 			{ refs: new Map(), plugins: startPlugins(adapters) },
 		),
 	);
+
+const overTheWire = async (error: unknown, adapters: boolean) => {
+	const wire = await wireOf(error, adapters);
 	const received = seroval.fromCrossJSON(JSON.parse(wire), {
 		plugins: startPlugins(adapters),
 	});
@@ -95,7 +102,10 @@ const fieldMessages = (error: unknown, fields: readonly string[]) => {
 test('start.ts registers the ServerFailure adapter', async () => {
 	const options = await startInstance.getOptions();
 
-	expect(options.serializationAdapters).toContain(serverFailureAdapter);
+	expect(options.serializationAdapters).toEqual([
+		serverFailureAdapter,
+		sanitizedErrorAdapter,
+	]);
 });
 
 describe('ServerFailure over the server-function transport', () => {
@@ -168,5 +178,68 @@ describe('ServerFailure over the server-function transport', () => {
 			kind: 'problem',
 			status: 400,
 		});
+	});
+});
+
+describe('any other Error leaving the server', () => {
+	const internal = 'connect ECONNREFUSED internal-db.corp.local:5432';
+
+	test('a plain Error (server function, SSR loader) reaches the wire without its message', async () => {
+		const wire = await wireOf(new Error(internal), true);
+
+		expect(wire).not.toContain('internal-db');
+		const received = await overTheWire(new Error(internal), true);
+		expect(received).toBeInstanceOf(ServerFailure);
+		expect(received).toMatchObject({ status: 500 });
+		expect((received as ServerFailure).traceId).toMatch(/^front-/);
+	});
+
+	test('a validation Error keeps its field errors and codes through the sanitizing net', async () => {
+		const received = await overTheWire(
+			kiota422(
+				{ Password: ['too short'] },
+				{ Password: [{ code: 'min_length', params: { min: '12' } }] },
+			),
+			true,
+		);
+
+		expect(toApiFailure(received)).toMatchObject({
+			kind: 'validation',
+			fieldErrors: { password: ['too short'] },
+			fieldErrorCodes: {
+				password: [{ code: 'min_length', params: { min: '12' } }],
+			},
+		});
+	});
+
+	test('an errored query dehydrated for SSR reaches the wire without its message', async () => {
+		const dehydrated = {
+			state: { status: 'error', error: new Error(internal) },
+		};
+
+		expect(await wireOf(dehydrated, true)).not.toContain('internal-db');
+	});
+
+	test('an Error carrying a status keeps no message either', async () => {
+		const error = Object.assign(new Error(internal), {
+			responseStatusCode: 502,
+		});
+
+		expect(await wireOf(error, true)).not.toContain('internal-db');
+	});
+
+	test('network and abort failures stay on the default plugin, message untouched', async () => {
+		const network = await overTheWire(new TypeError('fetch failed'), true);
+		const abort = await overTheWire(
+			Object.assign(new Error('The operation was aborted'), {
+				name: 'AbortError',
+			}),
+			true,
+		);
+
+		expect(network).not.toBeInstanceOf(ServerFailure);
+		expect(network).toMatchObject({ message: 'fetch failed' });
+		expect(abort).not.toBeInstanceOf(ServerFailure);
+		expect(abort).toMatchObject({ message: 'The operation was aborted' });
 	});
 });

@@ -10,6 +10,7 @@ const SENSITIVE_KEY =
 const SAFE_KEYS = new Set([
 	'emailhash',
 	'requestid',
+	'traceid',
 	'tokentype',
 	'tokencount',
 ]);

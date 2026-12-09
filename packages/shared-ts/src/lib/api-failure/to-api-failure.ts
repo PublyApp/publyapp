@@ -324,10 +324,7 @@ export const toApiFailure = (error: unknown): ApiFailure => {
 			kind: 'problem',
 			status: statusCode ?? 500,
 			translationKey: undefined,
-			detail:
-				statusCode !== undefined && error instanceof Error
-					? error.message
-					: httpErrorLabel,
+			detail: httpErrorLabel,
 			title: httpErrorLabel,
 		};
 	}
