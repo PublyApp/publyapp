@@ -1502,6 +1502,45 @@ const checkCentralTriggerKeys = (
 	}
 };
 
+const hasExactly = (
+	value: JsonValue | undefined,
+	key: string,
+	expected: JsonValue,
+): boolean =>
+	isRecord(value) &&
+	deepEqualJson(Object.keys(value), [key]) &&
+	deepEqualJson(value[key], expected);
+
+const checkCentralTriggerAllowlist = (
+	trigger: JsonObject | undefined,
+	findings: string[],
+): void => {
+	const pullRequestTypes = [
+		'opened',
+		'edited',
+		'reopened',
+		'synchronize',
+		'ready_for_review',
+	];
+	if (!hasExactly(trigger?.pull_request, 'types', pullRequestTypes)) {
+		findings.push(
+			'ci.yml: pull_request trigger keys/types are not the pinned allowlist',
+		);
+	}
+	const mergeGroup = trigger?.merge_group;
+	if (
+		mergeGroup !== null &&
+		!(isRecord(mergeGroup) && Object.keys(mergeGroup).length === 0)
+	) {
+		findings.push('ci.yml: merge_group must be empty and unrestricted');
+	}
+	if (!hasExactly(trigger?.push, 'branches', ['develop'])) {
+		findings.push(
+			'ci.yml: push trigger keys/values must be exactly branches: [develop] with no filters',
+		);
+	}
+};
+
 const checkCentralHeaderInvariants = (
 	document: CentralDocument,
 	findings: string[],
@@ -1520,68 +1559,7 @@ const checkCentralHeaderInvariants = (
 	}
 	const trigger = document.on;
 	checkCentralTriggerKeys(trigger, findings);
-	const pullRequest = trigger?.pull_request;
-	const pullRequestKeys =
-		pullRequest !== null &&
-		typeof pullRequest === 'object' &&
-		!Array.isArray(pullRequest)
-			? Object.keys(pullRequest)
-			: [];
-	const pullRequestTypes =
-		pullRequest !== null &&
-		typeof pullRequest === 'object' &&
-		!Array.isArray(pullRequest)
-			? (pullRequest as JsonObject).types
-			: undefined;
-	if (
-		pullRequest === undefined ||
-		typeof pullRequest !== 'object' ||
-		pullRequest === null ||
-		!deepEqualJson(pullRequestKeys, ['types']) ||
-		!deepEqualJson(pullRequestTypes, [
-			'opened',
-			'edited',
-			'reopened',
-			'synchronize',
-			'ready_for_review',
-		])
-	) {
-		findings.push(
-			'ci.yml: pull_request trigger keys/types are not the pinned allowlist',
-		);
-	}
-	const mergeGroup = trigger?.merge_group;
-	if (
-		mergeGroup !== null &&
-		!(
-			typeof mergeGroup === 'object' &&
-			mergeGroup !== null &&
-			!Array.isArray(mergeGroup) &&
-			Object.keys(mergeGroup).length === 0
-		)
-	) {
-		findings.push('ci.yml: merge_group must be empty and unrestricted');
-	}
-	const push = trigger?.push;
-	const pushKeys =
-		push !== null && typeof push === 'object' && !Array.isArray(push)
-			? Object.keys(push)
-			: [];
-	const pushBranches =
-		push !== null && typeof push === 'object' && !Array.isArray(push)
-			? (push as JsonObject).branches
-			: undefined;
-	if (
-		push === undefined ||
-		typeof push !== 'object' ||
-		push === null ||
-		!deepEqualJson(pushKeys, ['branches']) ||
-		!deepEqualJson(pushBranches, ['develop'])
-	) {
-		findings.push(
-			'ci.yml: push trigger keys/values must be exactly branches: [develop] with no filters',
-		);
-	}
+	checkCentralTriggerAllowlist(trigger, findings);
 };
 
 const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
