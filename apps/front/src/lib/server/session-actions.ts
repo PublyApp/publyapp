@@ -15,6 +15,7 @@ import { getEmailFieldSchema } from '@org/shared-ts/validations/auth.validations
 
 import { createClient } from '../api-client/client-manager';
 import { determineServerSessionAction } from '../session/session-scope';
+import { parseServerInput } from './parse-server-input';
 import { ServerFailure, throwServerFailure } from './server-failure';
 import {
 	buildTenantSessionCookie,
@@ -73,7 +74,7 @@ const LoginRedirectInputSchema = z.object({
 });
 
 export const login = createServerFn({ method: 'POST' })
-	.validator((data): LoginInput => LoginInputSchema.parse(data))
+	.validator((data): LoginInput => parseServerInput(LoginInputSchema, data))
 	.handler(async ({ data }) => {
 		let result: LoginClientResult | undefined;
 		try {
@@ -169,7 +170,9 @@ const resolveRedirectCodeAndTarget = async (
 };
 
 export const completeLoginRedirect = createServerFn({ method: 'POST' })
-	.validator((data): LoginRedirectInput => LoginRedirectInputSchema.parse(data))
+	.validator((data): LoginRedirectInput =>
+		parseServerInput(LoginRedirectInputSchema, data),
+	)
 	.handler(async ({ data }) => {
 		const sessionToken = getSessionTokenFromCookieOrThrow();
 		const { redirectCode, targetPath } =
