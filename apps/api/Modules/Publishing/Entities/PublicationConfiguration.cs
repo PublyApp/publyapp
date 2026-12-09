@@ -61,6 +61,11 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 			.HasDatabaseName("ix_publications_tenant_aggregator_post")
 			.HasFilter("aggregator_post_id IS NOT NULL");
 
+		// Failure detail numbers (#2653); columns named here, not on the entity.
+		builder.Property(publication => publication.FailureSegment).HasColumnName("failure_segment");
+		builder.Property(publication => publication.FailureSegmentTotal).HasColumnName("failure_segment_total");
+		builder.Property(publication => publication.FailureImage).HasColumnName("failure_image");
+
 		// Schedule value object columns: the zone label stays bounded to the same
 		// limit the PublicationSchedule.Create validator enforces.
 		builder

@@ -63,13 +63,10 @@ public class Publication : BaseAttributes, ITenantEntity {
 
 	// Numbers the failure sentence needs (#2653): failing thread segment and thread length
 	// (1-based), and the missing image (1-based). Null when the sentence has none.
-	[Column("failure_segment")]
 	public int? FailureSegment { get; set; }
 
-	[Column("failure_segment_total")]
 	public int? FailureSegmentTotal { get; set; }
 
-	[Column("failure_image")]
 	public int? FailureImage { get; set; }
 
 	[Column("attempts")]
