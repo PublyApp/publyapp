@@ -4,7 +4,6 @@ import {
 	IMAGE_SERVICES,
 	composeFileArgs,
 	imageReference,
-	parseInputTags,
 	pushedDigest,
 } from './ci-e2e-images.ts';
 
@@ -69,15 +68,5 @@ describe('ci-e2e-images', () => {
 			'apps/front/docker-compose.no-cache-export.yml',
 		]);
 		expect(composeFileArgs(false, true)).toEqual(composeFileArgs(false));
-	});
-
-	it('keeps only well-formed input tags of known services', () => {
-		const good = `inputs-${'a'.repeat(64)}`;
-		expect(
-			parseInputTags(
-				JSON.stringify({ api: good, front: 'tree-x', other: good, migrate: 5 }),
-			),
-		).toEqual([['api', good]]);
-		expect(parseInputTags(undefined)).toEqual([]);
 	});
 });

@@ -37,20 +37,6 @@ export const composeFileArgs = (
 	...(exportCache ? [] : ['-f', noCacheExportOverlay]),
 ];
 
-/** `<service>: inputs-<key>` tags the decision step derived, as JSON. */
-export const parseInputTags = (raw: string | undefined): [string, string][] => {
-	if (raw === undefined || raw === '') {
-		return [];
-	}
-	const parsed = JSON.parse(raw) as unknown;
-	return Object.entries(parsed as object).filter(
-		(entry): entry is [string, string] =>
-			IMAGE_SERVICES.includes(entry[0]) &&
-			typeof entry[1] === 'string' &&
-			/^inputs-[0-9a-f]{64}$/.test(entry[1]),
-	);
-};
-
 /** The GHCR reference for one service, matching the compose file's naming. */
 export const imageReference = (
 	namespace: string,
@@ -74,14 +60,6 @@ const dockerCompose = (composeFiles: string[], args: string[]) => {
 	const result = spawnSync('docker', ['compose', ...composeFiles, ...args], {
 		stdio: 'inherit',
 	});
-
-	if (result.status !== 0) {
-		process.exit(result.status ?? 1);
-	}
-};
-
-const spawnChecked = (command: string, args: string[]) => {
-	const result = spawnSync(command, args, { stdio: 'inherit' });
 
 	if (result.status !== 0) {
 		process.exit(result.status ?? 1);
@@ -170,18 +148,6 @@ const run = async () => {
 				throw new Error(`cannot resolve the pushed digest of ${reference}`);
 			}
 			digests[service] = digest;
-		}
-		// Same digest, second tag: the content key later runs look images up by.
-		for (const [service, inputTag] of parseInputTags(
-			process.env.E2E_INPUT_TAGS,
-		)) {
-			const alias = imageReference(namespace, inputTag, service);
-			spawnChecked('docker', [
-				'tag',
-				imageReference(namespace, tag, service),
-				alias,
-			]);
-			spawnChecked('docker', ['push', alias]);
 		}
 		appendFileSync(
 			process.env.GITHUB_OUTPUT ?? '/dev/null',

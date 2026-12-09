@@ -275,13 +275,8 @@ export const decidePackageDeletion = ({
 	return { outcome: 'delete-package' };
 };
 
-/**
- * Tree-addressed and content-addressed (`inputs-<sha256>`) cache entries, plus
- * legacy `<run>-<attempt>` scratch tags. A version carrying an `inputs-` tag is
- * never deleted by a run (decideVersionDeletion refuses shared versions) and
- * expires here by age like every other cache entry.
- */
-const PRUNABLE_TAG = /^(tree-[0-9a-f]{40}|inputs-[0-9a-f]{64}|\d+-\d+)$/;
+/** Tree-addressed cache entries and legacy `<run>-<attempt>` scratch tags. */
+const PRUNABLE_TAG = /^(tree-[0-9a-f]{40}|\d+-\d+)$/;
 
 export const decidePrune = ({
 	version,

@@ -1337,30 +1337,3 @@ test('runE2ECleanup retains on a pull_request and on a merge_group run', () => {
 	assert.equal(retained.failed, false);
 	assert.match(retained.messages[0]?.text ?? '', /Retaining/);
 });
-
-test('a version tagged with a content key is retained by a run and pruned only by age', () => {
-	const inputs = `inputs-${'b'.repeat(64)}`;
-	const tree = `tree-${'a'.repeat(40)}`;
-	const old = new Date(Date.now() - 30 * DAY).toISOString();
-	const cutoff = Date.now() - 7 * DAY;
-
-	assert.equal(
-		decideVersionDeletion({ versionTags: [tree, inputs], runTag: tree })
-			.outcome,
-		'skip',
-	);
-	assert.equal(
-		decidePrune({
-			version: { id: '1', tags: [tree, inputs], createdAt: old },
-			cutoff,
-		}),
-		true,
-	);
-	assert.equal(
-		decidePrune({
-			version: { id: '2', tags: [inputs], createdAt: new Date().toISOString() },
-			cutoff,
-		}),
-		false,
-	);
-});

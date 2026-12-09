@@ -1353,7 +1353,6 @@ jobs:
         continue-on-error: true
         env:
           E2E_REUSE: ${{ steps.image-reuse.outputs.reuse }}
-          E2E_INPUT_TAGS: ${{ steps.image-reuse.outputs.input_tags }}
           COMPOSE_BAKE: 'true'
           E2E_FORK: ${{ steps.image-fork.outputs.fork }}
           E2E_IMAGE_NS: ${{ steps.image-root.outputs.root }}
