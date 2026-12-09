@@ -284,8 +284,9 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 
 	// Safety-net retry tuning (40001/40P01). Admissions normally queue on row
 	// locks under READ COMMITTED and never abort; this retry only absorbs a
-	// serialization failure or a deadlock victim (for example against the orphan
-	// reclaimer, which does not follow the admission lock order). Attempts stay
+	// serialization failure or a deadlock victim (for example against the
+	// orphaned committed-bytes release of the reclaimer, which does not follow
+	// the admission lock order yet, #2731). Attempts stay
 	// generous and the randomised exponential backoff stops losers retrying in
 	// lockstep. History: with the former SERIALIZABLE isolation, CI run
 	// 32936347299 exhausted 8 attempts on the 2-core runner (#1467), hence 12.
@@ -304,9 +305,10 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	// aborted with 40001 and burned a retry; a burst wider than the retry budget
 	// then failed spuriously. Admissions (and their commit/fail paths) always lock
 	// the global row, then the creator row, so queued admissions cannot deadlock
-	// each other. The orphan reclaimer does NOT follow this order yet (it updates
-	// both in one multi-row statement); a 40P01 against it is absorbed by the
-	// safety-net retry below. Tracked in a separate issue.
+	// each other. The reclaimer's stale-reservation release follows this order
+	// (global, then creators by key, #2727). Its orphaned committed-bytes release
+	// does NOT yet (one multi-row statement); a 40P01 against it is absorbed by
+	// the safety-net retry below. Tracked in #2731.
 	private const System.Data.IsolationLevel _AdmissionIsolation =
 		System.Data.IsolationLevel.ReadCommitted;
 
@@ -330,7 +332,8 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 
 		// Safety net: the READ COMMITTED admission queues on row locks, so 40001
 		// should no longer occur and 40P01 only on a cycle with a writer that does
-		// not follow the admission lock order (the orphan reclaimer). Should
+		// not follow the admission lock order (the reclaimer's orphaned
+		// committed-bytes release, #2731). Should
 		// either abort an attempt anyway, the loser must RETRY with fresh state,
 		// never surface the failure to the caller
 		// (a serialization failure is a scheduling event, not an admission
