@@ -13,13 +13,17 @@ import { ts } from 'ts-morph';
 import { createBuilder, isCSSRequest, type Plugin } from 'vite';
 
 import { scanClassDelivery } from './zindex-scan/class-delivery.ts';
+import {
+	COMPILED_STYLESHEET_SOURCE,
+	KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
+	KNOWN_RAW_Z_INDEX_DECLARATIONS,
+} from './zindex-scan/compiled-css-policy.ts';
+import { collectDangerousTemplateViolations } from './zindex-scan/dangerous-template.ts';
 import { HeadLinkDescriptorVisitor } from './zindex-scan/head-link-descriptor-visitor.ts';
 import { scanHtmlStyleEscapes } from './zindex-scan/html-style-escapes.ts';
 import {
 	asciiLowerCase,
 	cssParseFailureReason,
-	isInsideAnyRange,
-	KNOWN_RAW_Z_INDEX_DECLARATIONS,
 	lineForOffset,
 	SCRIPT_EXTENSIONS,
 	scriptKindForPath,
@@ -41,13 +45,12 @@ export type {
 export {
 	asciiLowerCase,
 	cssParseFailureReason,
-	isInsideAnyRange,
-	KNOWN_RAW_Z_INDEX_DECLARATIONS,
 	lineForOffset,
 	SCRIPT_EXTENSIONS,
 	scriptKindForPath,
 	stripComments,
 } from './zindex-scan/shared.ts';
+export { KNOWN_RAW_Z_INDEX_DECLARATIONS } from './zindex-scan/compiled-css-policy.ts';
 export { collectCssSuppressionRanges } from './zindex-scan/suppression.ts';
 
 /**
@@ -630,15 +633,6 @@ export const classifyZUtility = (
 // Suppression ranges live in `zindex-scan/suppression.ts`; this file keeps the
 // position predicates the rest of the scan shares.
 // ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Component 3 pattern. A class-delivery template literal assembles a z-index
-// utility across a `${…}` boundary when one of its static literal parts ends,
-// at a token boundary, in a `z-`, `z-[` or `z-(` prefix — the substitution
-// then supplies the value part (`z-${level}`, `z-[${value}]`, `-z-${value}`).
-// A `-` immediately before `z` is *not* a boundary, so a custom class like
-// `` `foo-z-${x}` `` stays clean while the negative `-z-` form is caught.
-// ---------------------------------------------------------------------------
-const DANGEROUS_TEMPLATE_PART_PATTERN = /(?:^|[\s:]|!)-?z-(?:\[|\(|$)/;
 
 // ---------------------------------------------------------------------------
 // Components 1–3 — source-level scans over one file.
@@ -722,36 +716,15 @@ export const scanZIndexFile = ({
 			true,
 			scriptKindForPath(relativePath),
 		);
-		const visitTemplates = (node: TsNode): void => {
-			if (ts.isTemplateExpression(node)) {
-				const start = node.getStart(sourceFile);
-				if (!isInsideAnyRange(start, suppressionRanges)) {
-					const literalParts = [
-						node.head.text,
-						...node.templateSpans.map((span) => span.literal.text),
-					];
-					if (
-						literalParts.some((part) =>
-							DANGEROUS_TEMPLATE_PART_PATTERN.test(part.trimEnd()),
-						)
-					) {
-						violations.push({
-							ruleId: 'z-index-utility-not-on-scale',
-							message:
-								'dynamically assembles a z-index utility across a template ' +
-								'substitution (`z-${…}`) — use the static ' +
-								'`z-(--publy-z-…)` scale instead.',
-							file: relativePath,
-							line: lineForOffset(content, start),
-							source: node.getText(sourceFile),
-						});
-					}
-				}
-			}
-			node.forEachChild(visitTemplates);
-		};
 		if (checkClassDelivery) {
-			visitTemplates(sourceFile);
+			violations.push(
+				...collectDangerousTemplateViolations({
+					sourceFile,
+					content,
+					relativePath,
+					suppressionRanges,
+				}),
+			);
 		}
 
 		const unwrapTransparentExpression = (
@@ -2350,7 +2323,7 @@ export const scanZIndexFile = ({
 					for (const escape of scanHtmlStyleEscapes(
 						text,
 						canonicalScaleTokens,
-						checkCompiledCssZIndex,
+						checkCompiledStaticCss,
 					)) {
 						violations.push({ ...escape, ...base });
 					}
@@ -2505,7 +2478,7 @@ export const scanZIndexFile = ({
 					cssViolations = checkCompiledCssZIndex(
 						cssCandidate,
 						KNOWN_RAW_Z_INDEX_DECLARATIONS,
-						'compiled stylesheet',
+						COMPILED_STYLESHEET_SOURCE,
 						{ canonicalScaleTokens },
 					).map((violation) => ({
 						ruleId: 'z-index-style-element-shipped',
@@ -2662,7 +2635,7 @@ export const scanZIndexFile = ({
 							const htmlEscapes = scanHtmlStyleEscapes(
 								dangerousHtml,
 								canonicalScaleTokens,
-								checkCompiledCssZIndex,
+								checkCompiledStaticCss,
 							);
 							for (const escape of htmlEscapes) {
 								violations.push({
@@ -3578,29 +3551,6 @@ export const scanZIndexFile = ({
 // so `Z-INDEX: 50` and `z-\69ndex: 50` are the same declaration), the optional
 // `!important` is normalised, and each declaration is attributed to its full
 // rule/at-rule ancestry so the allowlist can bind to one exact CSS context.
-// ---------------------------------------------------------------------------
-// The one raw `z-index:` declaration in app.css is deliberate: the sticky
-// table header. `.publy-table-card`'s `overflow: hidden` does NOT establish a
-// stacking context (it only clips), so the header's `z-index: 5` competes in
-// the page-level stacking context — which is exactly why the value must stay
-// below every scale tier: `--publy-z-raised` is 10, so nothing scale-routed
-// collides. The header needs *some* z-index because the sticky cells are
-// earlier in DOM order than the body rows they scroll over, and a later,
-// painted body cell would otherwise cover them; the value just needs to be
-// above those rows and below every tier. Inventing a scale tier for a single
-// internal rule would widen the scale for no architectural gain. This is the
-// documented out-of-scope bucket for raw CSS declarations — it is seen here,
-// named, bound to its exact selector list and expected occurrence count, and
-// reasoned about, not silently ignored.
-const KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
-	{
-		...KNOWN_RAW_Z_INDEX_DECLARATIONS[0],
-		selector:
-			'.publy-data-table thead [data-slot=table-column],' +
-			'.publy-data-table thead [data-slot=table-sortable-column-header],' +
-			'.publy-data-table thead [data-slot=table-selection-cell]',
-	},
-];
 
 const normalizeWhitespace = (text: string): string =>
 	text.replace(/[\t\n\f\r ]+/g, ' ').trim();
@@ -3717,10 +3667,163 @@ const findReservedScaleTokenRegistrations = (
 	return violations;
 };
 
+type ShippedDeclarationContext = {
+	allowlisted: readonly KnownRawZIndexDeclaration[];
+	sourceName: string;
+	emitted: boolean;
+	canonicalScaleTokens: ReadonlySet<string>;
+	scaleDefinitionCounts: Map<string, number>;
+	allowlistCounts: Map<string, number>;
+	violations: ZIndexViolation[];
+};
+
+const reportShippedScaleToken = (
+	declaration: ScannedCssDeclaration,
+	context: ShippedDeclarationContext,
+): void => {
+	const source = `${declaration.decodedProperty}: ${declaration.value}`;
+	if (!isGlobalScaleDefinition(declaration, context.emitted)) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-redefined',
+			message:
+				`shipped \`${source}\` outside the global scale — define ` +
+				'z-index tiers once in :root in src/styles/app.css.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+		return;
+	}
+	if (!context.canonicalScaleTokens.has(declaration.decodedProperty)) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-unowned',
+			message:
+				`shipped scale tier \`${source}\` has no canonical definition in ` +
+				'src/styles/app.css — dependencies and generated CSS cannot add to ' +
+				'the reserved --publy-z-* namespace.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+		return;
+	}
+	const count =
+		(context.scaleDefinitionCounts.get(declaration.decodedProperty) ?? 0) + 1;
+	context.scaleDefinitionCounts.set(declaration.decodedProperty, count);
+	if (count > 1) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-duplicate',
+			message:
+				`shipped duplicate scale tier \`${source}\` — each reserved ` +
+				'token must be defined exactly once.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+	}
+};
+
+const findAllowlistedDeclaration = (
+	allowlisted: readonly KnownRawZIndexDeclaration[],
+	declaration: ScannedCssDeclaration,
+	shipped: string,
+	selector: string,
+): KnownRawZIndexDeclaration | undefined =>
+	allowlisted.find(
+		(entry) =>
+			entry.declaration === shipped &&
+			cssAncestorsEqual(entry.ancestors ?? [], declaration.ancestors) &&
+			normalizeWhitespace(entry.selector) === selector,
+	);
+
+const reportShippedZIndexDeclaration = (
+	declaration: ScannedCssDeclaration,
+	context: ShippedDeclarationContext,
+): void => {
+	const value = stripImportant(declaration.value);
+	const shipped = `z-index: ${value}`;
+	const scaleToken = scaleVarReferenceToken(value);
+	if (scaleToken != null && context.canonicalScaleTokens.has(scaleToken)) {
+		return;
+	}
+	if (isNonStackingKeyword(value)) {
+		return;
+	}
+	const selector = normalizeWhitespace(declaration.selector);
+	const allowance = findAllowlistedDeclaration(
+		context.allowlisted,
+		declaration,
+		shipped,
+		selector,
+	);
+	if (allowance != null) {
+		const key = JSON.stringify([
+			allowance.ancestors ?? [],
+			allowance.selector,
+			allowance.declaration,
+		]);
+		const count = (context.allowlistCounts.get(key) ?? 0) + 1;
+		context.allowlistCounts.set(key, count);
+		if (count <= allowance.count) {
+			return;
+		}
+	}
+	context.violations.push({
+		ruleId: 'z-index-declaration-not-on-scale',
+		message:
+			`shipped \`${shipped}\`${selector ? ` in \`${selector}\`` : ''} does not ` +
+			'resolve through var(--publy-z-…) — every z-index in the built ' +
+			'stylesheet must route through the scale. If a dependency owns ' +
+			'this declaration, extend KNOWN_RAW_Z_INDEX_DECLARATIONS in ' +
+			'apps/front/scripts/guards/zindex-scan/compiled-css-policy.ts only after review.',
+		file: context.sourceName,
+		line: declaration.line,
+		source: shipped,
+	});
+};
+
+const reportShippedDeclarations = (
+	root: PostcssRoot,
+	context: ShippedDeclarationContext,
+): void => {
+	for (const declaration of scanCssDeclarations(root)) {
+		if (declaration.decodedProperty.startsWith('--publy-z-')) {
+			reportShippedScaleToken(declaration, context);
+			continue;
+		}
+		if (declaration.property === 'z-index') {
+			reportShippedZIndexDeclaration(declaration, context);
+		}
+	}
+};
+
+const findResidualCssImports = (
+	root: PostcssRoot,
+	sourceName: string,
+): ZIndexViolation[] => {
+	const violations: ZIndexViolation[] = [];
+	root.walkAtRules((atRule) => {
+		if (canonicaliseCssProperty(atRule.name) !== 'import') {
+			return;
+		}
+		const source = `@import ${atRule.params};`;
+		violations.push({
+			ruleId: 'z-index-residual-css-import',
+			message:
+				`shipped residual \`${source}\` cannot be inspected by the z-index ` +
+				'guard — every CSS import must resolve into the emitted asset.',
+			file: sourceName,
+			line: atRule.source?.start?.line ?? 1,
+			source,
+		});
+	});
+	return violations;
+};
+
 export const checkCompiledCssZIndex = (
 	compiledCss: string,
 	allowlisted: readonly KnownRawZIndexDeclaration[] = KNOWN_RAW_Z_INDEX_DECLARATIONS,
-	sourceName = 'compiled stylesheet',
+	sourceName = COMPILED_STYLESHEET_SOURCE,
 	{
 		emitted = false,
 		scaleDefinitionCounts = new Map(),
@@ -3737,111 +3840,34 @@ export const checkCompiledCssZIndex = (
 		canonicalScaleTokens ?? DEFAULT_CANONICAL_SCALE_TOKENS;
 	const root = postcss.parse(compiledCss, { from: undefined });
 	const violations = findReservedScaleTokenRegistrations(root, sourceName);
-	root.walkAtRules((atRule) => {
-		if (canonicaliseCssProperty(atRule.name) !== 'import') {
-			return;
-		}
-		const source = `@import ${atRule.params};`;
-		violations.push({
-			ruleId: 'z-index-residual-css-import',
-			message:
-				`shipped residual \`${source}\` cannot be inspected by the z-index ` +
-				'guard — every CSS import must resolve into the emitted asset.',
-			file: sourceName,
-			line: atRule.source?.start?.line ?? 1,
-			source,
-		});
+	violations.push(...findResidualCssImports(root, sourceName));
+	reportShippedDeclarations(root, {
+		allowlisted,
+		sourceName,
+		emitted,
+		canonicalScaleTokens: effectiveCanonicalScaleTokens,
+		scaleDefinitionCounts,
+		allowlistCounts,
+		violations,
 	});
-	for (const declaration of scanCssDeclarations(root)) {
-		if (declaration.decodedProperty.startsWith('--publy-z-')) {
-			const source = `${declaration.decodedProperty}: ${declaration.value}`;
-			if (!isGlobalScaleDefinition(declaration, emitted)) {
-				violations.push({
-					ruleId: 'z-index-scale-token-redefined',
-					message:
-						`shipped \`${source}\` outside the global scale — define ` +
-						'z-index tiers once in :root in src/styles/app.css.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-				continue;
-			}
-			if (!effectiveCanonicalScaleTokens.has(declaration.decodedProperty)) {
-				violations.push({
-					ruleId: 'z-index-scale-token-unowned',
-					message:
-						`shipped scale tier \`${source}\` has no canonical definition in ` +
-						'src/styles/app.css — dependencies and generated CSS cannot add to ' +
-						'the reserved --publy-z-* namespace.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-				continue;
-			}
-			const count =
-				(scaleDefinitionCounts.get(declaration.decodedProperty) ?? 0) + 1;
-			scaleDefinitionCounts.set(declaration.decodedProperty, count);
-			if (count > 1) {
-				violations.push({
-					ruleId: 'z-index-scale-token-duplicate',
-					message:
-						`shipped duplicate scale tier \`${source}\` — each reserved ` +
-						'token must be defined exactly once.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-			}
-			continue;
-		}
-		if (declaration.property !== 'z-index') {
-			continue;
-		}
-		const value = stripImportant(declaration.value);
-		const shipped = `z-index: ${value}`;
-		const scaleToken = scaleVarReferenceToken(value);
-		if (scaleToken != null && effectiveCanonicalScaleTokens.has(scaleToken)) {
-			continue;
-		}
-		if (isNonStackingKeyword(value)) {
-			continue;
-		}
-		const selector = normalizeWhitespace(declaration.selector);
-		const allowance = allowlisted.find(
-			(entry) =>
-				entry.declaration === shipped &&
-				cssAncestorsEqual(entry.ancestors ?? [], declaration.ancestors) &&
-				normalizeWhitespace(entry.selector) === selector,
-		);
-		if (allowance != null) {
-			const key = JSON.stringify([
-				allowance.ancestors ?? [],
-				allowance.selector,
-				allowance.declaration,
-			]);
-			const count = (allowlistCounts.get(key) ?? 0) + 1;
-			allowlistCounts.set(key, count);
-			if (count <= allowance.count) {
-				continue;
-			}
-		}
-		violations.push({
-			ruleId: 'z-index-declaration-not-on-scale',
-			message:
-				`shipped \`${shipped}\`${selector ? ` in \`${selector}\`` : ''} does not ` +
-				'resolve through var(--publy-z-…) — every z-index in the built ' +
-				'stylesheet must route through the scale. If a dependency owns ' +
-				'this declaration, extend KNOWN_RAW_Z_INDEX_DECLARATIONS in ' +
-				'apps/front/scripts/guards/check-zindex-guard.ts only after review.',
-			file: sourceName,
-			line: declaration.line,
-			source: shipped,
-		});
-	}
 	return violations;
 };
+
+/**
+ * The compiled gate bound to its policy for a static payload walk: the
+ * allow-list and source name are constants there, so the walk passes only the
+ * payload and its canonical scale tokens.
+ */
+const checkCompiledStaticCss = (
+	css: string,
+	canonicalScaleTokens: ReadonlySet<string> | null,
+): ZIndexViolation[] =>
+	checkCompiledCssZIndex(
+		css,
+		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		COMPILED_STYLESHEET_SOURCE,
+		{ canonicalScaleTokens },
+	);
 
 export const checkAuthoredCssScaleDefinitions = ({
 	css,

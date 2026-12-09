@@ -46,9 +46,29 @@ export class HeadLinkDescriptorVisitor {
 
 	constructor(context: HeadDescriptorContext) {
 		this.#context = context;
-		this.#collectRouteConfigs(context.sourceFile);
-		this.#collectHeadSlots(context.sourceFile);
+		this.#visitNode(context.sourceFile);
 	}
+
+	// One traversal collects both whole-file facts: the route-config object
+	// literals and the `head:` slot values. A third fact is one branch here,
+	// not a third O(n) walk.
+	#visitNode = (node: ts.Node): void => {
+		if (ts.isCallExpression(node) && this.#isRouteCreatorCall(node)) {
+			for (const argument of node.arguments) {
+				this.#recordRouteConfigArgument(argument);
+			}
+		}
+		if (ts.isPropertyAssignment(node) && this.#isHeadPropertyAssignment(node)) {
+			const configObject = node.parent;
+			if (ts.isObjectLiteralExpression(configObject)) {
+				this.#headFunctionByConfigObject.set(
+					configObject,
+					this.#headFunctionValueOf(node.initializer),
+				);
+			}
+		}
+		node.forEachChild(this.#visitNode);
+	};
 
 	/** Whether the node is a `rel`/`href` descriptor of a provable head slot. */
 	isHeadConfiguredLinkDescriptor(node: ts.Node): boolean {
@@ -75,15 +95,6 @@ export class HeadLinkDescriptorVisitor {
 	// route config — the config argument of a route-creator call, directly or
 	// through a module-scope const alias chain (`const config = {...};
 	// createRootRoute(config)`).
-	#collectRouteConfigs(node: ts.Node): void {
-		if (ts.isCallExpression(node) && this.#isRouteCreatorCall(node)) {
-			for (const argument of node.arguments) {
-				this.#recordRouteConfigArgument(argument);
-			}
-		}
-		node.forEachChild((child) => this.#collectRouteConfigs(child));
-	}
-
 	#recordRouteConfigArgument(argument: ts.Node): void {
 		const unwrapped = this.#context.unwrap(argument);
 		if (unwrapped == null) {
@@ -119,21 +130,6 @@ export class HeadLinkDescriptorVisitor {
 			return ROUTE_CREATOR_NAMES.has(callee.name.text);
 		}
 		return false;
-	}
-
-	// Computed once per file: every `head:` property assignment mapped to the
-	// head function its value provably is (null when unprovable).
-	#collectHeadSlots(node: ts.Node): void {
-		if (ts.isPropertyAssignment(node) && this.#isHeadPropertyAssignment(node)) {
-			const configObject = node.parent;
-			if (ts.isObjectLiteralExpression(configObject)) {
-				this.#headFunctionByConfigObject.set(
-					configObject,
-					this.#headFunctionValueOf(node.initializer),
-				);
-			}
-		}
-		node.forEachChild((child) => this.#collectHeadSlots(child));
 	}
 
 	#isHeadPropertyAssignment(node: ts.Node | null | undefined): boolean {

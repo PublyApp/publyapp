@@ -2,36 +2,27 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { scanHtmlStyleEscapes } from './html-style-escapes.ts';
-import {
-	KNOWN_RAW_Z_INDEX_DECLARATIONS,
-	type StaticCssChecker,
-} from './shared.ts';
+import type { CompiledCssChecker } from './html-style-escapes.ts';
 
 const TOKENS = new Set(['--publy-z-menu']);
 
 // The module owns the HTML walk, not the CSS declaration gate: the gate is
-// injected by the guard. A local fake keeps this test independent of the real
-// app.css scale, so a tier rename cannot break a module test.
-const fakeCssChecker: StaticCssChecker = (
-	css,
-	allowlisted,
-	sourceName,
-	options,
-) => {
-	assert.equal(allowlisted, KNOWN_RAW_Z_INDEX_DECLARATIONS);
-	assert.equal(sourceName, 'compiled stylesheet');
+// injected already bound to its policy by the guard. A local fake keeps this
+// test independent of the real app.css scale, so a tier rename cannot break a
+// module test.
+const fakeCssChecker: CompiledCssChecker = (css, canonicalScaleTokens) => {
 	const declaration = /z-index:\s*([^;}]+)/i.exec(css)?.[1]?.trim();
 	if (declaration == null) {
 		return [];
 	}
 	const token = /^var\((--publy-z-[\w-]+)\)$/.exec(declaration)?.[1];
-	if (token != null && options?.canonicalScaleTokens?.has(token) === true) {
+	if (token != null && canonicalScaleTokens?.has(token) === true) {
 		return [];
 	}
 	return [{ ruleId: 'z-index-probe-raw', message: 'raw' }];
 };
 
-const unparseableCssChecker: StaticCssChecker = () => {
+const unparseableCssChecker: CompiledCssChecker = () => {
 	throw Object.assign(new Error('unparseable'), { reason: 'unparseable' });
 };
 
