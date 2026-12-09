@@ -240,13 +240,15 @@ describe('useResponseMessageTranslator in English', () => {
 // here in the user's language, so the same refusal reads the same in both.
 describe('publish-time content refusals', () => {
 	const tooLong = {
-		provider: 'Mastodon',
+		provider: 'mastodon',
+		providerLabel: 'Mastodon',
 		unit: 'characters',
 		actual: 612,
 		limit: 500,
 	};
 	const unsupported = {
-		provider: 'Bluesky',
+		provider: 'bluesky',
+		providerLabel: 'Bluesky',
 		imageIndex: 2,
 		contentType: 'image/gif',
 		acceptedImageContentTypes: ['image/jpeg', 'image/png', 'image/webp'],
@@ -292,25 +294,25 @@ describe('publish-time content refusals', () => {
 		[
 			'en',
 			'publish-media-required',
-			{ provider: 'Pixelfed' },
+			{ provider: 'pixelfed', providerLabel: 'Pixelfed' },
 			'Pixelfed posts need at least one image. Attach an image or deselect it.',
 		],
 		[
 			'fr',
 			'publish-threads-unsupported',
-			{ provider: 'Pixelfed' },
+			{ provider: 'pixelfed', providerLabel: 'Pixelfed' },
 			'Pixelfed ne peut pas publier un fil. Retirez les segments en trop ou cette destination.',
 		],
 		[
 			'en',
 			'publish-images-too-many',
-			{ provider: 'Bluesky', actual: 5, limit: 4 },
+			{ provider: 'bluesky', providerLabel: 'Bluesky', actual: 5, limit: 4 },
 			'The post has too many images for Bluesky: 5 images, the limit is 4.',
 		],
 		[
 			'fr',
 			'publish-images-too-many',
-			{ provider: 'Bluesky', actual: 1, limit: 0 },
+			{ provider: 'bluesky', providerLabel: 'Bluesky', actual: 1, limit: 0 },
 			"Le billet a trop d'images pour Bluesky : 1 image, la limite est 0.",
 		],
 		[
@@ -328,7 +330,7 @@ describe('publish-time content refusals', () => {
 		[
 			'en',
 			'publish-image-alt-text-required',
-			{ provider: 'Mastodon', imageIndex: 1 },
+			{ provider: 'mastodon', providerLabel: 'Mastodon', imageIndex: 1 },
 			'Mastodon needs a description (alt text) on every image: image 1 has none.',
 		],
 		[
@@ -370,11 +372,23 @@ describe('publish-time content refusals', () => {
 	);
 
 	test.each([
-		['publish-content-too-long', { provider: 'Mastodon' }],
+		[
+			'publish-content-too-long',
+			{ provider: 'mastodon', providerLabel: 'Mastodon' },
+		],
 		['publish-content-too-long', { ...tooLong, unit: 'furlongs' }],
-		['publish-images-too-many', { provider: 'Bluesky' }],
-		['publish-image-unsupported-type', { provider: 'Bluesky' }],
-		['publish-image-alt-text-required', { provider: 'Bluesky' }],
+		[
+			'publish-images-too-many',
+			{ provider: 'bluesky', providerLabel: 'Bluesky' },
+		],
+		[
+			'publish-image-unsupported-type',
+			{ provider: 'bluesky', providerLabel: 'Bluesky' },
+		],
+		[
+			'publish-image-alt-text-required',
+			{ provider: 'bluesky', providerLabel: 'Bluesky' },
+		],
 		['publish-media-required', {}],
 		['publish-provider-disabled', {}],
 	])(

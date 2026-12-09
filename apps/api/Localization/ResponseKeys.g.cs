@@ -575,16 +575,6 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublishThreadsUnsupported = new("publish-threads-unsupported");
 
 	/// <summary>
-	/// bytes
-	/// </summary>
-	public static readonly TranslationKey PublishUnitBytes = new("publish-unit-bytes");
-
-	/// <summary>
-	/// characters
-	/// </summary>
-	public static readonly TranslationKey PublishUnitCharacters = new("publish-unit-characters");
-
-	/// <summary>
 	/// Query parameter missing
 	/// </summary>
 	public static readonly TranslationKey QueryParametersMissing = new("query-parameters-missing");

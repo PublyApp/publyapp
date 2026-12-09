@@ -1,31 +1,12 @@
+import { asCount, asPositiveInteger, asText } from './problem-extensions';
+
 // The caller's `t`, whatever namespaces it was opened with.
 type TFunction = (key: string, options: Record<string, unknown>) => string;
 
 const NAMESPACE = 'response-message';
 
-const asText = (value: unknown): string | undefined => {
-	if (typeof value === 'string' && value.length > 0) {
-		return value;
-	}
-	return undefined;
-};
-
-const asCount = (value: unknown): number | undefined => {
-	if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
-		return value;
-	}
-	return undefined;
-};
-
-const asPositiveCount = (value: unknown): number | undefined => {
-	const count = asCount(value);
-	if (count !== undefined && count > 0) {
-		return count;
-	}
-	return undefined;
-};
-
-// A known subtype keeps its usual spelling, any other one is upper-cased.
+// Mirrors PublishContentFailure._ImageTypeNames (API): the API's English `detail` keeps its own
+// copy as the fallback for clients without the members. A known subtype keeps its usual spelling, any other one is upper-cased.
 const IMAGE_TYPE_NAMES = new Map([
 	['jpeg', 'JPEG'],
 	['png', 'PNG'],
@@ -40,12 +21,12 @@ const imageTypeName = (contentType: string): string => {
 	return IMAGE_TYPE_NAMES.get(subtype.toLowerCase()) ?? subtype.toUpperCase();
 };
 
-// The API names a text limit's unit by its counting rule; people read them as two words.
-const UNIT_KEYS = new Map([
-	['graphemes', 'publish-unit-characters'],
-	['characters', 'publish-unit-characters'],
-	['utf16', 'publish-unit-characters'],
-	['bytes', 'publish-unit-bytes'],
+// The counting rules the API names (ITextCountingRule.Unit); the wording lives in `posts:limit-unit-*`.
+const COUNTING_UNITS: ReadonlySet<string> = new Set([
+	'graphemes',
+	'characters',
+	'utf16',
+	'bytes',
 ]);
 
 type Extensions = Record<string, unknown>;
@@ -65,7 +46,10 @@ const aboutProvider =
 		members: (context: Context) => Params | undefined = () => ({}),
 	): Builder =>
 	(context) => {
-		const provider = asText(context.extensions.provider);
+		// The display name when the API sends it; the wire id is only a fallback.
+		const provider =
+			asText(context.extensions.providerLabel) ??
+			asText(context.extensions.provider);
 		const params = members(context);
 		if (provider === undefined || params === undefined) {
 			return undefined;
@@ -94,19 +78,10 @@ const acceptedTypes = ({ t, language, extensions }: Context): string => {
 };
 
 const emptyText: Builder = ({ extensions }) => {
-	if (asPositiveCount(extensions.segmentNumber) === undefined) {
+	if (asPositiveInteger(extensions.segmentNumber) === undefined) {
 		return { key: 'publish-content-empty', params: {} };
 	}
 	return { key: 'publish-segment-empty', params: {} };
-};
-
-const providerDisabled: Builder = ({ extensions }) => {
-	const provider =
-		asText(extensions.providerLabel) ?? asText(extensions.provider);
-	if (provider === undefined) {
-		return undefined;
-	}
-	return { key: 'publish-provider-disabled', params: { provider } };
 };
 
 const BUILDERS = new Map<string, Builder>([
@@ -127,7 +102,7 @@ const BUILDERS = new Map<string, Builder>([
 	[
 		'publish-image-unsupported-type',
 		aboutProvider('publish-image-unsupported-type', (context) => {
-			const imageIndex = asPositiveCount(context.extensions.imageIndex);
+			const imageIndex = asPositiveInteger(context.extensions.imageIndex);
 			const contentType = asText(context.extensions.contentType);
 			if (imageIndex === undefined || contentType === undefined) {
 				return undefined;
@@ -138,7 +113,7 @@ const BUILDERS = new Map<string, Builder>([
 	[
 		'publish-image-alt-text-required',
 		aboutProvider('publish-image-alt-text-required', ({ extensions }) => {
-			const imageIndex = asPositiveCount(extensions.imageIndex);
+			const imageIndex = asPositiveInteger(extensions.imageIndex);
 			if (imageIndex === undefined) {
 				return undefined;
 			}
@@ -150,18 +125,20 @@ const BUILDERS = new Map<string, Builder>([
 		aboutProvider('publish-content-too-long', ({ t, extensions }) => {
 			const actual = asCount(extensions.actual);
 			const limit = asCount(extensions.limit);
-			const unitKey = UNIT_KEYS.get(asText(extensions.unit) ?? '');
+			const unit = asText(extensions.unit);
 			if (
 				actual === undefined ||
 				limit === undefined ||
-				unitKey === undefined
+				unit === undefined ||
+				!COUNTING_UNITS.has(unit)
 			) {
 				return undefined;
 			}
-			return { actual, limit, unit: t(unitKey, { ns: NAMESPACE }) };
+			// The unit's wire name is the key of the limit counter's own wording (posts namespace).
+			return { actual, limit, unit: t(`limit-unit-${unit}`, { ns: 'posts' }) };
 		}),
 	],
-	['publish-provider-disabled', providerDisabled],
+	['publish-provider-disabled', aboutProvider('publish-provider-disabled')],
 ]);
 
 export const isPublishContentProblem = (translationKey: string): boolean =>
@@ -184,7 +161,7 @@ export const translatePublishContentProblem = (
 	}
 
 	let message = t(sentence.key, { ns: NAMESPACE, ...sentence.params });
-	const segmentNumber = asPositiveCount(extensions.segmentNumber);
+	const segmentNumber = asPositiveInteger(extensions.segmentNumber);
 	if (segmentNumber !== undefined) {
 		message = t('publish-failure-segment', {
 			ns: NAMESPACE,

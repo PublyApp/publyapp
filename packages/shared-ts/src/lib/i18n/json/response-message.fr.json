@@ -170,8 +170,6 @@
 	"publish-images-too-many_other": "Le billet a trop d'images pour {{provider}} : {{count}} images, la limite est {{limit}}.",
 	"publish-failure-segment": "Segment {{index}} : {{message}}",
 	"publish-failure-destination": "{{destination}} : {{message}}",
-	"publish-unit-characters": "caractères",
-	"publish-unit-bytes": "octets",
 	"publish-image-types-fallback": "un type d'image pris en charge",
 	"publish-rendition-invalid": "Le contenu personnalisé de cette destination n'est pas valide",
 	"publication-rendition-locked": "Cette publication est déjà publiée ; son contenu ne peut plus être personnalisé",

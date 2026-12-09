@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '~/lib/format-bytes';
 
+import { asPositiveInteger, asText } from './problem-extensions';
 import {
 	isPublishContentProblem,
 	translatePublishContentProblem,
@@ -40,14 +41,6 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
-
-const asText = (value: unknown): string | undefined =>
-	typeof value === 'string' && value.length > 0 ? value : undefined;
-
-const asPositiveInteger = (value: unknown): number | undefined =>
-	typeof value === 'number' && Number.isInteger(value) && value > 0
-		? value
-		: undefined;
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a

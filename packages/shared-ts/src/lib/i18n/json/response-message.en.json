@@ -170,8 +170,6 @@
 	"publish-images-too-many_other": "The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.",
 	"publish-failure-segment": "Segment {{index}}: {{message}}",
 	"publish-failure-destination": "{{destination}}: {{message}}",
-	"publish-unit-characters": "characters",
-	"publish-unit-bytes": "bytes",
 	"publish-image-types-fallback": "a supported image type",
 	"publish-rendition-invalid": "The customized content of this destination is not valid",
 	"publication-rendition-locked": "This publication is already published; its content can no longer be customized",
