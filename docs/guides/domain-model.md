@@ -67,7 +67,7 @@ entity, saves. Neither holds a business `if` about one entity.
 
 - **Sign**: a handler, endpoint or service with a condition on one entity's fields that is not input
   validation, a load/save step or result-to-HTTP mapping.
-- **Before → After**: `AccountService` decides the usable-membership rule inline in 9 queries
+- **Before → After**: `AccountService` decides the usable-account rule inline in 9 queries
   (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended && …`): the service should only load and call
   `UserAccount.IsUsable` (rule 1). `SuspendStaffUser` is the good shape on the HTTP side: it calls
   `IStaffUserLifecycleService.SuspendStaffUserAsync` and maps `NotFound` / `AlreadySuspended` /
