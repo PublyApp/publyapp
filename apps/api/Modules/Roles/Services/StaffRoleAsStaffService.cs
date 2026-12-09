@@ -306,11 +306,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	/// <summary>
 	/// Creates a new staff role with permissions and user assignments.
 	/// </summary>
-	/// <param name="name">The name of the role</param>
-	/// <param name="description">Optional description for the role</param>
-	/// <param name="permissions">List of permission keys to assign</param>
-	/// <param name="emails">List of user emails to assign or invite</param>
-	/// <param name="invitedByUserId">User ID creating the role</param>
+	/// <param name="args">
+	/// Name, optional description, permission keys to assign, emails to assign or invite,
+	/// the inviting user ID, and optional icon and tone of the role
+	/// </param>
 	/// <param name="cancellationToken">Cancellation token</param>
 	/// <returns>
 	/// Success with statistics, or error result if validation fails
