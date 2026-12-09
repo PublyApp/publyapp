@@ -1,18 +1,8 @@
 import type { z } from 'zod';
 
-import { throwServerFailurePayload } from './server-failure';
+import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
 
-/**
- * The field-error codes of a validation failure, shared with the API's 422
- * so one translator reads both: a server function that rejects a tampered
- * request answers like the API would, never with zod's own text.
- */
-export type ValidationCode =
-	| 'required'
-	| 'min_length'
-	| 'max_length'
-	| 'email'
-	| 'invalid';
+import { throwServerFailurePayload } from './server-failure';
 
 /** Field errors of a body that is not an object at all. */
 const ROOT_FIELD = 'root';
@@ -38,40 +28,96 @@ const isMissing = (data: unknown, path: readonly PropertyKey[]): boolean => {
 	return current === undefined;
 };
 
-const BOUND_CODES: Partial<Record<Issue['code'], ValidationCode>> = {
-	too_big: 'max_length',
-	too_small: 'min_length',
-};
+const NUMERIC_ORIGINS: ReadonlySet<string> = new Set([
+	'number',
+	'int',
+	'bigint',
+]);
 
-const toCode = (issue: Issue, data: unknown): ValidationCode => {
-	if (issue.path.length > 0 && isMissing(data, issue.path)) {
-		return 'required';
-	}
-	if (issue.code === 'invalid_format' && issue.format === 'email') {
-		return 'email';
-	}
-	if (issue.code === 'too_small' && issue.origin === 'string') {
+const withParam = (
+	code: string,
+	param: string,
+	value: number | bigint,
+): FieldErrorCode => ({ code, params: { [param]: String(value) } });
+
+const REQUIRED: FieldErrorCode = { code: 'required', params: {} };
+const PLAIN_INVALID: FieldErrorCode = { code: 'invalid', params: {} };
+
+/** A too-small issue: the string's min length, or a number's lower bound. */
+const toTooSmallCode = (issue: z.core.$ZodIssueTooSmall): FieldErrorCode => {
+	if (issue.origin === 'string') {
+		if (issue.exact) {
+			return withParam('exact_length', 'length', issue.minimum);
+		}
 		// An empty string fails `min(1)`: the field was left blank.
-		return Number(issue.minimum) <= 1 ? 'required' : 'min_length';
+		if (Number(issue.minimum) <= 1) {
+			return REQUIRED;
+		}
+		return withParam('min_length', 'min', issue.minimum);
 	}
-	return BOUND_CODES[issue.code] ?? 'invalid';
+	if (NUMERIC_ORIGINS.has(issue.origin)) {
+		const code = issue.inclusive ? 'greater_than_or_equal' : 'greater_than';
+		return withParam(code, 'value', issue.minimum);
+	}
+	return PLAIN_INVALID;
 };
 
-/** Zod issues as the API's `errors` dictionary: field path -> codes. */
-export const toFieldErrors = (
-	issues: readonly Issue[],
-	data: unknown,
-): Record<string, string[]> => {
-	const byField = new Map<string, Set<ValidationCode>>();
+/** A too-big issue: the string's max length, or a number's upper bound. */
+const toTooBigCode = (issue: z.core.$ZodIssueTooBig): FieldErrorCode => {
+	if (issue.origin === 'string') {
+		if (issue.exact) {
+			return withParam('exact_length', 'length', issue.maximum);
+		}
+		return withParam('max_length', 'max', issue.maximum);
+	}
+	if (NUMERIC_ORIGINS.has(issue.origin)) {
+		const code = issue.inclusive ? 'less_than_or_equal' : 'less_than';
+		return withParam(code, 'value', issue.maximum);
+	}
+	return PLAIN_INVALID;
+};
+
+const toFormatCode = (
+	issue: z.core.$ZodIssueInvalidStringFormat,
+): FieldErrorCode => {
+	if (issue.format === 'email') {
+		return { code: 'email', params: {} };
+	}
+	return { code: 'format', params: {} };
+};
+
+const toCode = (issue: Issue, data: unknown): FieldErrorCode => {
+	if (issue.path.length > 0 && isMissing(data, issue.path)) {
+		return REQUIRED;
+	}
+	switch (issue.code) {
+		case 'too_small':
+			return toTooSmallCode(issue);
+		case 'too_big':
+			return toTooBigCode(issue);
+		case 'invalid_format':
+			return toFormatCode(issue);
+		default:
+			return PLAIN_INVALID;
+	}
+};
+
+const sameCode = (a: FieldErrorCode, b: FieldErrorCode): boolean =>
+	JSON.stringify(a) === JSON.stringify(b);
+
+/** Zod issues as the API's `errorCodes` dictionary: field path -> codes. */
+export const toFieldErrorCodes = (issues: readonly Issue[], data: unknown) => {
+	const byField = new Map<string, FieldErrorCode[]>();
 	for (const issue of issues) {
 		const field = issue.path.map(String).join('.') || ROOT_FIELD;
-		const codes = byField.get(field) ?? new Set<ValidationCode>();
-		codes.add(toCode(issue, data));
+		const codes = byField.get(field) ?? [];
+		const code = toCode(issue, data);
+		if (!codes.some((known) => sameCode(known, code))) {
+			codes.push(code);
+		}
 		byField.set(field, codes);
 	}
-	return Object.fromEntries(
-		[...byField].map(([field, codes]) => [field, [...codes]]),
-	);
+	return Object.fromEntries(byField);
 };
 
 /**
@@ -86,6 +132,7 @@ export const parseServerInput = <T>(
 	if (result.success) {
 		return result.data;
 	}
+	const errorCodes = toFieldErrorCodes(result.error.issues, data);
 	return throwServerFailurePayload({
 		responseStatusCode: 422,
 		status: 422,
@@ -93,7 +140,14 @@ export const parseServerInput = <T>(
 		title: 'Validation failed',
 		// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
 		detail: 'One or more input fields are invalid.',
-		errors: toFieldErrors(result.error.issues, data),
+		// The code word stands in for the message, as for an older client.
+		errors: Object.fromEntries(
+			Object.entries(errorCodes).map(([field, codes]) => [
+				field,
+				codes.map(({ code }) => code),
+			]),
+		),
+		errorCodes,
 		translationKey: 'unprocessable-entity',
 	});
 };
