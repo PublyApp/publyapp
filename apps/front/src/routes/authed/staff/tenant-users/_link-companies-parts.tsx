@@ -3,6 +3,7 @@ import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import type { toTenantPickerOptions } from '~/lib/query/staff-global-tenant-users';
+import { cn } from '~/lib/utils';
 
 import {
 	getFailureMessage,
@@ -16,41 +17,57 @@ export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 export const CompanyOptionsList = ({
 	options,
 	selectedIds,
-	linkedIds,
 	onToggle,
 }: {
 	options: CompanyOptions;
 	selectedIds: ReadonlySet<string>;
-	linkedIds: ReadonlySet<string>;
 	onToggle: (id: string, checked: boolean) => void;
 }) => {
 	const { t } = useTranslation('common');
 
 	return (
 		<ul className="space-y-2" data-testid="link-companies-options">
-			{options.map((option) => (
-				<li key={option.id}>
-					<label className="flex cursor-pointer items-center gap-3 rounded-[var(--publy-radius-sm)] border border-[var(--publy-row-border)] bg-[var(--publy-surface-raised)] p-3 hover:bg-[var(--publy-surface-hover)]">
-						<Checkbox
-							checked={selectedIds.has(option.id)}
-							disabled={linkedIds.has(option.id)}
-							onCheckedChange={(checked) =>
-								onToggle(option.id, Boolean(checked))
-							}
-							aria-label={option.name}
-						/>
-						<BrandTile name={option.name} logoUrl={option.logoUrl} />
-						<span className="min-w-0 flex-1 truncate text-sm font-medium">
-							{option.name}
-						</span>
-						{option.status ? (
-							<span className="text-xs text-muted-foreground">
-								{formatTenantStatusLabel(option.status ?? '', t)}
+			{options.map((option) => {
+				const isLinked = option.isLinked;
+				const reasonId = `link-companies-reason-${option.id}`;
+
+				return (
+					<li key={option.id}>
+						<label
+							className={cn(
+								'flex items-center gap-3 rounded-[var(--publy-radius-sm)] border border-[var(--publy-row-border)] bg-[var(--publy-surface-raised)] p-3',
+								isLinked
+									? 'cursor-not-allowed opacity-70'
+									: 'cursor-pointer hover:bg-[var(--publy-surface-hover)]',
+							)}
+						>
+							<Checkbox
+								checked={selectedIds.has(option.id)}
+								disabled={isLinked}
+								onCheckedChange={(checked) =>
+									onToggle(option.id, Boolean(checked))
+								}
+								aria-label={option.name}
+								aria-describedby={isLinked ? reasonId : undefined}
+							/>
+							<BrandTile name={option.name} logoUrl={option.logoUrl} />
+							<span className="min-w-0 flex-1 truncate text-sm font-medium">
+								{option.name}
 							</span>
-						) : null}
-					</label>
-				</li>
-			))}
+							{isLinked ? (
+								<span id={reasonId} className="text-xs text-muted-foreground">
+									{t('already-linked')}
+								</span>
+							) : null}
+							{!isLinked && option.status ? (
+								<span className="text-xs text-muted-foreground">
+									{formatTenantStatusLabel(option.status, t)}
+								</span>
+							) : null}
+						</label>
+					</li>
+				);
+			})}
 		</ul>
 	);
 };

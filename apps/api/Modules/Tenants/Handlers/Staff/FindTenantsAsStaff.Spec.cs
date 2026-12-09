@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -818,6 +819,56 @@ public sealed class FindTenantsAsStaffSpec
 		result.Counts.ExpiringInvitations.Should().Be(1);
 	}
 
+	[Fact]
+	public async Task
+	ItShouldFlagTenantsAlreadyLinkedToTheNamedUser() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			staffToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId);
+
+		var linkedUrl = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var linked = await this._Http.GetOkAsync<FindResponse>(linkedUrl, staffToken);
+		linked.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeTrue();
+		linked.Data.Where(t => t.Id != acmeTenantId)
+			.Should().OnlyContain(t => t.IsLinkedToUser == false);
+
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(limit: 50),
+			staffToken
+		);
+		plain.Data.Should().OnlyContain(t => t.IsLinkedToUser == null);
+	}
+
+	private async Task<Guid> _SeedUserLinkedToTenantAsync(Guid tenantId) {
+		await using var db = this._Fixture.OpenDb();
+		var user = new User {
+			Email = $"linked-flag-{Guid.NewGuid():N}@example.com",
+			Password = "unused",
+			FirstName = "Linked",
+			LastName = "Flag",
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+		await db.Context.User.AddAsync(user);
+		await db.Context.SaveChangesAsync();
+		var userId = user.GetRequiredId();
+		await db.Context.UserAccount.AddAsync(
+			UserAccount.CreateTenantAccount(userId, tenantId)
+		);
+		await db.Context.SaveChangesAsync();
+		return userId;
+	}
+
 	private record StaffRoleCreatedResponse {
 		public Guid RoleId { get; init; }
 	}
@@ -857,6 +908,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string Code { get; init; } = string.Empty;
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
+		public bool? IsLinkedToUser { get; init; }
 		public string Status { get; init; } = string.Empty;
 	}
 }

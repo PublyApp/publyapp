@@ -41,6 +41,9 @@ public class TenantAsStaffListItem {
 	public required int PostsThisMonthCount { get; init; }
 	// Pending, unexpired organisation invitations.
 	public required int PendingInvitationsCount { get; init; }
+	// Set only when the request names a user: whether that user already has a
+	// live membership in this tenant. Null when no user was named.
+	public bool? IsLinkedToUser { get; init; }
 }
 
 public record CreateTenantWithInitialUsersResult {
@@ -116,7 +119,8 @@ public record UpdateTenantAsStaffArgs(
 
 public record FindTenantsAsStaffFilters(
 	string? Search,
-	IReadOnlySet<TenantStatus>? Status
+	IReadOnlySet<TenantStatus>? Status,
+	Guid? LinkedUserId = null
 );
 
 public record FindTenantsAsStaffArgs(
@@ -312,6 +316,30 @@ public class TenantAsStaffService : ITenantAsStaffService {
 	}
 
 	// JUSTIFIED cross-tenant: the staff tenant list counts projects across all tenants.
+	// Tenants among `tenantIds` where the named user has a live membership
+	// (one query over the page's ids); null when no user was named.
+	private async Task<HashSet<Guid>?> _FindLinkedTenantIdsAsync(
+		Guid? linkedUserId,
+		IReadOnlyCollection<Guid> tenantIds,
+		CancellationToken cancellationToken
+	) {
+		if (linkedUserId is not { } userId) {
+			return null;
+		}
+
+		var linked = await (
+			from ua in this._DbContext.UserAccount.AsNoTracking()
+			where ua.Scope == AccountScope.Tenant
+				&& !ua.IsDeleted
+				&& ua.UserId == userId
+				&& ua.TenantId != null
+				&& tenantIds.Contains(ua.TenantId.Value)
+			select ua.TenantId ?? Guid.Empty
+		).ToListAsync(cancellationToken);
+
+		return linked.ToHashSet();
+	}
+
 	public async Task<FindTenantsAsStaffServiceResult> FindTenantsAsStaffAsync(
 		FindTenantsAsStaffArgs args,
 		CancellationToken cancellationToken = default
@@ -457,17 +485,13 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			}
 		).ToListAsync(cancellationToken);
 
-		var pendingInvitationTenantIds = new HashSet<Guid>();
-		var expiringInvitations = 0;
-		foreach (var row in pendingInvitationRows) {
-			if (row.TenantId is { } invitationTenantId) {
-				pendingInvitationTenantIds.Add(invitationTenantId);
-			}
-			// Every row is already unexpired (the query tests ExpiresAt > now).
-			if (row.ExpiresAt <= expiringBoundary) {
-				expiringInvitations += 1;
-			}
-		}
+		// Every row is already unexpired (the query tests ExpiresAt > now).
+		var pendingInvitationTenantIds = pendingInvitationRows
+			.Select(row => row.TenantId)
+			.OfType<Guid>()
+			.ToHashSet();
+		var expiringInvitations = pendingInvitationRows
+			.Count(row => row.ExpiresAt <= expiringBoundary);
 
 		var counts = new TenantListCounts(
 			Total: total,
@@ -603,6 +627,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			select new { TenantId = g.Key ?? Guid.Empty, Count = g.Count() }
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken));
 
+		var linkedTenantIds = await this._FindLinkedTenantIdsAsync(
+			args.Filters?.LinkedUserId,
+			tenantIds,
+			cancellationToken
+		);
+
 		// Map to flattened API DTO
 		var items = tenants.Select(t => {
 			var tenantId = t.GetRequiredId();
@@ -626,6 +656,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				ConnectedAccountsCount = connectedCounts.GetValueOrDefault(tenantId, 0),
 				PostsThisMonthCount = postsCounts.GetValueOrDefault(tenantId, 0),
 				PendingInvitationsCount = invitationCounts.GetValueOrDefault(tenantId, 0),
+				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
 			};
 		}).ToList();
 

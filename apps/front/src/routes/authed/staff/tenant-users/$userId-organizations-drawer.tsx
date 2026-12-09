@@ -1,5 +1,5 @@
 import { IconSearch } from '@tabler/icons-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -66,12 +66,10 @@ export const LinkCompaniesDrawerHost = ({
 	// preload-exempt: search-as-you-type picker inside a click-opened drawer
 	// The picker only fetches while open — an idle drawer never hits /staff/tenants.
 	const pickerQuery = useGlobalTenantUsersPickerQuery(
-		{ q: search || undefined, size: PICKER_PAGE_SIZE },
+		{ q: search || undefined, size: PICKER_PAGE_SIZE, linkedUserId: userId },
 		{ enabled: isOpen },
 	);
-	// Rows already linked cannot be linked twice — hidden from the picker.
-	const linkedIds = useMemo(() => new Set<string>(), []);
-
+	// Rows already linked cannot be linked twice — shown as linked, not selectable.
 	// The parent's list markup and empty-success copy: the parent showed the
 	// « no matching companies / no items found » paragraph AND the (empty)
 	// list on a zero-row success. The list element is shared by the data and
@@ -80,7 +78,6 @@ export const LinkCompaniesDrawerHost = ({
 		<CompanyOptionsList
 			options={options}
 			selectedIds={selectedTenantIds}
-			linkedIds={linkedIds}
 			onToggle={(id, checked) =>
 				setSelectedTenantIds((previous) => toggleInSet(previous, id, checked))
 			}
@@ -197,7 +194,7 @@ export const LinkCompaniesDrawerHost = ({
 							disabled={isPending || selectedTenantIds.size === 0}
 							loading={isPending}
 						>
-							{t('link')}
+							{t('link-companies-confirm')}
 						</Button>
 						<DrawerClose
 							render={

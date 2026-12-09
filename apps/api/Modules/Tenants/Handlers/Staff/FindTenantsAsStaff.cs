@@ -36,6 +36,13 @@ public class FindTenantsAsStaffQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "status")]
 	public string? Status { get; set; }
 
+	/// <summary>
+	/// When set, each row reports whether this user already has a live tenant
+	/// membership in it (<c>isLinkedToUser</c>); rows are not filtered.
+	/// </summary>
+	[FromQuery(Name = "linked_user_id")]
+	public Guid? LinkedUserId { get; set; }
+
 	public IReadOnlySet<TenantStatus>? GetStatusesOrNull() {
 		if (this.Status is null) {
 			return null;
@@ -183,7 +190,8 @@ public sealed class FindTenantsAsStaff {
 			SortOrder: sortOrder,
 			Filters: new FindTenantsAsStaffFilters(
 				Search: findTenantsAsStaffQuery.Search.ToTrimmedOrNull(),
-				Status: findTenantsAsStaffQuery.GetStatusesOrNull()
+				Status: findTenantsAsStaffQuery.GetStatusesOrNull(),
+				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId
 			)
 		);
 

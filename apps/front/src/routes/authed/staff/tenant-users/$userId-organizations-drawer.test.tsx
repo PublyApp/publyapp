@@ -193,4 +193,44 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 		expect(screen.getByRole('checkbox', { name: 'Acme' })).toBe(checkbox);
 		expect(document.activeElement).toBe(checkbox);
 	});
+
+	test('shows organizations already linked to the user as linked and not selectable', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue(
+			pickerOf([
+				{ id: 't1', name: 'Acme', logoUrl: null, isLinkedToUser: true },
+				{ id: 't2', name: 'Globex', logoUrl: null, isLinkedToUser: false },
+			]),
+		);
+
+		renderHost();
+
+		// The API decides which rows are linked, whatever the page of the picker.
+		expect(mocks.useGlobalTenantUsersPickerQuery).toHaveBeenCalledWith(
+			expect.objectContaining({ linkedUserId: 'user-1' }),
+			expect.anything(),
+		);
+
+		const linked = screen.getByRole('checkbox', { name: 'Acme' });
+		expect(linked.getAttribute('aria-disabled')).toBe('true');
+		expect(linked.getAttribute('aria-describedby')).toBeTruthy();
+		const reasonId = linked.getAttribute('aria-describedby') ?? '';
+		expect(document.getElementById(reasonId)?.textContent).toBe(
+			'already-linked',
+		);
+		expect(
+			screen
+				.getByRole('checkbox', { name: 'Globex' })
+				.getAttribute('aria-disabled'),
+		).not.toBe('true');
+	});
+
+	test('labels the confirm button with the link verb, not the shared noun', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue(pickerOf([]));
+
+		renderHost();
+
+		expect(
+			screen.getByRole('button', { name: 'link-companies-confirm' }),
+		).toBeTruthy();
+	});
 });

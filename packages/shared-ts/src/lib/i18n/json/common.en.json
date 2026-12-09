@@ -1420,6 +1420,8 @@
 	"organizations-empty-description": "This user isn't linked to any organization yet.",
 	"organizations-no-match-title": "No matching organizations",
 	"link-companies": "Link organizations",
+	"link-companies-confirm": "Link",
+	"already-linked": "Already linked",
 	"unlink-selected": "Unlink selected",
 	"account-status": "Account status",
 	"nav-staff-audit-logs": "Audit logs",
