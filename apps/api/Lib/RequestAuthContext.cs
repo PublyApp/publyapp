@@ -8,6 +8,11 @@ public interface IRequestAuthContext {
 	Guid? UserId { get; set; }
 	bool IsAuthenticated { get; }
 
+	/// <summary>
+	/// The only tenant the session may act on: set for an impersonation session, null otherwise.
+	/// </summary>
+	Guid? ImpersonatedTenantId { get; set; }
+
 	// Staff scope
 	UserAccount? AccountStaff { get; set; }
 
@@ -35,6 +40,8 @@ public class RequestAuthContext : IRequestAuthContext {
 	// Session/Identity
 	public string? SessionToken { get; set; }
 	public Guid? UserId { get; set; }
+
+	public Guid? ImpersonatedTenantId { get; set; }
 
 	public bool IsAuthenticated {
 		get {

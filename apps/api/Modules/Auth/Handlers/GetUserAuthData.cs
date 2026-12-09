@@ -83,8 +83,11 @@ public sealed class GetUserAuthData {
 		// X-Tenant-Id auth context here — the caller scopes the request with
 		// ?tenant_id= (the front passes its active workspace id, the same value
 		// every authed call sends as X-Tenant-Id).
-		if (!Guid.TryParse(tenantId, out var parsedTenantId)) {
-			// Unscoped or malformed scope: gate everything closed (empty array,
+		if (
+			!Guid.TryParse(tenantId, out var parsedTenantId)
+			|| (authContext.ImpersonatedTenantId is Guid bound && bound != parsedTenantId)
+		) {
+			// Unscoped, malformed or (impersonation) foreign scope: gate everything closed (empty array,
 			// never null).
 			result.TenantPermissionKeys = [];
 		} else {

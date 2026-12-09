@@ -75,15 +75,17 @@ public sealed class GetRedirectCode {
 
 		// Load tenants once - used by both hint validation and fallback
 		var tenantsResult = await accountService.GetUserTenantsForPickerAsync(
-			userId, limit: 50, cancellationToken: cancellationToken
+			new GetUserTenantsArgs(userId, 50, authContext.ImpersonatedTenantId), cancellationToken
 		);
 
 		var tenantIdHint = query.GetTenantId();
 
 		// If tenant hint provided, validate access (including tenant status)
 		if (tenantIdHint is Guid hintTenantId) {
+			// An impersonation session never confirms a tenant other than its own.
 			var isMemberOfActiveTenant =
-				await accountService.IsUserMemberOfActiveTenantAsync(
+				(authContext.ImpersonatedTenantId is not Guid bound || bound == hintTenantId)
+				&& await accountService.IsUserMemberOfActiveTenantAsync(
 					userId, hintTenantId, cancellationToken
 				);
 

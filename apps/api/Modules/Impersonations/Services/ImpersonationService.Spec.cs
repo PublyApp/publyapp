@@ -391,29 +391,6 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		await act.Should().ThrowAsync<InvalidOperationException>();
 	}
 
-	[Fact]
-	public async Task ItShouldInvalidateASessionWhenItsMembershipIsDeletedAfterTheStart() {
-		var (tenantId, userId) = await this._SeedTenantUserAsync();
-		var staffUserId = await this._SeedStaffActorAsync();
-		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
-		(await this._ValidateAsync(sessionId)).Should().BeTrue();
-
-		await this._SoftDeleteMembershipsAsync(userId);
-
-		(await this._ValidateAsync(sessionId)).Should().BeFalse();
-	}
-
-	[Fact]
-	public async Task ItShouldInvalidateASessionWhenItsUserIsSoftDeletedAfterTheStart() {
-		var (tenantId, userId) = await this._SeedTenantUserAsync();
-		var staffUserId = await this._SeedStaffActorAsync();
-		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
-
-		await this._SoftDeleteUserAsync(userId);
-
-		(await this._ValidateAsync(sessionId)).Should().BeFalse();
-	}
-
 	private async Task<Guid> _SeedTenantAsync() {
 		return await TenantTestHelper.SeedTenantAsync(
 			this._Fixture,
@@ -431,18 +408,6 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 	private async Task _SoftDeleteUserAsync(Guid userId) {
 		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
 		_ = await db.Database.ExecuteSqlAsync($"UPDATE users SET is_deleted = true WHERE id = {userId}");
-	}
-
-	private async Task<bool> _ValidateAsync(Guid sessionId) {
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-		var token = await db.Session.Where(s => s.Id == sessionId).Select(s => s.Token).SingleAsync();
-		var service = new ImpersonationService(
-			db,
-			new Microsoft.AspNetCore.Http.HttpContextAccessor(),
-			NullLogger<ImpersonationService>.Instance
-		);
-		return await service.ValidateImpersonationSessionAsync(token, CancellationToken.None);
 	}
 
 	private async Task<Guid> _StartImpersonationAsync(Guid tenantId, Guid staffUserId) {

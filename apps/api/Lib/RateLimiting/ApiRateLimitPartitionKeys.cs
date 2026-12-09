@@ -12,6 +12,8 @@ internal static class ApiRateLimitPartitionKeys {
 		_ValidatedSessionFingerprintItemKey = new();
 	private static readonly object
 		_SessionValidationAttemptedItemKey = new();
+	private static readonly object
+		_ValidatedSessionItemKey = new();
 
 	public static string GetSessionFingerprint(
 		HttpContext context
@@ -39,6 +41,26 @@ internal static class ApiRateLimitPartitionKeys {
 		context.Items[
 			ApiRateLimitPartitionKeys._ValidatedSessionFingerprintItemKey
 		] = ApiRateLimitPartitionKeys.Hash(sessionId.ToString("D"));
+	}
+
+	public static void SetValidatedSessionData(
+		HttpContext context,
+		SessionData sessionData
+	) {
+		context.Items[
+			ApiRateLimitPartitionKeys._ValidatedSessionItemKey
+		] = sessionData;
+	}
+
+	public static SessionData? GetValidatedSessionData(
+		HttpContext context
+	) {
+		return context.Items.TryGetValue(
+			ApiRateLimitPartitionKeys._ValidatedSessionItemKey,
+			out var value
+		)
+			? value as SessionData
+			: null;
 	}
 
 	public static void MarkSessionValidationAttempted(
@@ -142,6 +164,10 @@ internal sealed class
 		ApiRateLimitPartitionKeys.SetValidatedSession(
 			context,
 			sessionId
+		);
+		ApiRateLimitPartitionKeys.SetValidatedSessionData(
+			context,
+			sessionData
 		);
 
 		await this._Next(context);

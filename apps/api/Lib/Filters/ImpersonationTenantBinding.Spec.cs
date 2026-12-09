@@ -7,10 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
-using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Impersonations.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -22,8 +22,8 @@ using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 namespace PublyApp.Api.Lib.Filters;
 
 /// <summary>
-/// An impersonation token is valid only for the tenant chosen when it was started, on
-/// the real request path (session filter), whichever other tenant the user belongs to.
+/// An impersonation token is valid only for the tenant chosen when it was started, through the
+/// real HTTP pipeline (rate-limit middleware included), whichever other tenant the user belongs to.
 /// </summary>
 public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 	private static string _TenantRoute() {
@@ -89,23 +89,33 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldLeaveOrdinarySessionsUnrestrictedAcrossTenants() {
-		var (_, tenantB, _) = await this._SeedUserInTwoTenantsAsync();
-		var token = await new TestAuthClient(this._Http).LoginAsAcmeAdminAsync();
-		var (_, acmeId) = await new TestAuthClient(this._Http)
-			.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
+		var (tenantA, tenantB, userId) = await this._SeedUserInTwoTenantsAsync();
+		var token = await this._OrdinarySessionAsync(userId);
 
-		using var tenantResponse = await this._SendAsync(ImpersonationTenantBindingSpec._TenantRoute(), token, acmeId);
+		using var tenantAResponse = await this._SendAsync(ImpersonationTenantBindingSpec._TenantRoute(), token, tenantA);
+		using var tenantBResponse = await this._SendAsync(ImpersonationTenantBindingSpec._TenantRoute(), token, tenantB);
 		using var userResponse = await this._SendAsync(AppRoutes.Auth.GetUserAuthData, token, null);
-		using var otherTenantResponse = await this._SendAsync(ImpersonationTenantBindingSpec._TenantRoute(), token, tenantB);
 
-		tenantResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		tenantAResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		tenantBResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 		userResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-		// Not a member of tenant B: the tenant filter answers, not the session filter.
-		otherTenantResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 	}
 
 	[Fact]
-	public async Task ItShouldInvalidateTheSessionWhenTheMembershipOfItsTenantIsDeletedButAnotherSurvives() {
+	public async Task ItShouldListOnlyTheImpersonatedTenantOnUserLevelRoutes() {
+		var (tenantA, tenantB, userId) = await this._SeedUserInTwoTenantsAsync();
+		var token = await this._StartImpersonationAsync(tenantA, userId);
+
+		var tenants = await this._GetTenantIdsAsync(AppRoutes.Auth.GetUserTenants, token, tenantA);
+		var picker = await this._GetTenantIdsAsync(AppRoutes.Auth.GetUserTenantsForPicker, token, tenantA);
+
+		tenants.Should().Equal(tenantA);
+		picker.Should().Equal(tenantA);
+		tenants.Should().NotContain(tenantB);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseTheImpersonationTokenWhenTheMembershipOfItsTenantIsDeleted() {
 		var (tenantA, _, userId) = await this._SeedUserInTwoTenantsAsync();
 		var token = await this._StartImpersonationAsync(tenantA, userId);
 		await using (var db = SpecDbHelper.CreateDbContext(this._Fixture)) {
@@ -114,14 +124,26 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 			);
 		}
 
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var service = new ImpersonationService(
-			scope.ServiceProvider.GetRequiredService<AppDbContext>(),
-			new Microsoft.AspNetCore.Http.HttpContextAccessor(),
-			NullLogger<ImpersonationService>.Instance
-		);
+		using var response = await this._SendAsync(ImpersonationTenantBindingSpec._TenantRoute(), token, tenantA);
 
-		(await service.ValidateImpersonationSessionAsync(token, CancellationToken.None)).Should().BeFalse();
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+	}
+
+	private async Task<List<Guid>> _GetTenantIdsAsync(string url, string token, Guid tenantId) {
+		using var response = await this._SendAsync(url, token, tenantId);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		using var json = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+		return json.RootElement.GetProperty("tenants").EnumerateArray()
+			.Select(t => t.GetProperty("id").GetGuid())
+			.ToList();
+	}
+
+	private async Task<string> _OrdinarySessionAsync(Guid userId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var user = await db.User.SingleAsync(u => u.Id == userId);
+		var session = await scope.ServiceProvider.GetRequiredService<ISessionService>().CreateSessionForUser(user);
+		return session.Token;
 	}
 
 	private async Task<HttpResponseMessage> _SendAsync(string url, string token, Guid? tenantId) {

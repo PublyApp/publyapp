@@ -60,7 +60,6 @@ public class Session : INoTenantEntity {
 	/// The only tenant an impersonation session may act on, fixed when it is started.
 	/// Null on ordinary sessions.
 	/// </summary>
-	[Column("impersonated_tenant_id")]
 	public Guid? ImpersonatedTenantId { get; set; }
 
 	/// <summary>

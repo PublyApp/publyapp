@@ -41,10 +41,6 @@ public interface IImpersonationService {
 	Task<Session> CreateImpersonationSessionAsync(
 		CreateImpersonationSessionArgs args,
 		CancellationToken cancellationToken = default);
-
-	Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
-		CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -206,31 +202,6 @@ public class ImpersonationService : IImpersonationService {
 		);
 
 		_ = this._DbContext.AuditLog.Add(auditLog);
-	}
-
-	public async Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
-		CancellationToken cancellationToken = default
-	) {
-		var sessionQuery =
-			from s in this._DbContext.Session
-			where s.Token == sessionToken && s.IsImpersonation
-			select s;
-
-		var session = await sessionQuery.FirstOrDefaultAsync(cancellationToken);
-
-		if (session is null || !session.IsImpersonationValid()) {
-			return false;
-		}
-
-		// The session stays valid only while the impersonated user still has a usable
-		// membership in the tenant it was started for (same rule as the tenant request filter).
-		var liveMembershipQuery =
-			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
-			where ua.UserId == session.UserId && ua.TenantId == session.ImpersonatedTenantId
-			select ua.Id;
-
-		return await liveMembershipQuery.AnyAsync(cancellationToken);
 	}
 
 	private static string _GenerateSessionToken() {

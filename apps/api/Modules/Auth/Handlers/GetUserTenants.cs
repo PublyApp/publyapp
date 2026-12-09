@@ -40,7 +40,10 @@ public sealed class GetUserTenants {
 			throw new InvalidOperationException($"{nameof(authContext.UserId)} is not a GUID");
 		}
 
-		var result = await accountService.GetUserTenantsAsync(userId, GetUserTenants._MaxTenantsInList, cancellationToken);
+		var result = await accountService.GetUserTenantsAsync(
+			new GetUserTenantsArgs(userId, GetUserTenants._MaxTenantsInList, authContext.ImpersonatedTenantId),
+			cancellationToken
+		);
 
 		return TypedResults.Ok(new GetUserTenantsResult {
 			Tenants = result.Tenants.Select(t => new TenantListItem {

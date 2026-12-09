@@ -36,33 +36,18 @@ public class SessionAuthFilter : IEndpointFilter {
 			return TypedProblems.Unauthorized("Session token is missing", ResponseKeys.Unauthorized);
 		}
 
-		if (authContext.IsAuthenticated) {
-			return await next(context);
-		}
-
-		if (
-			ApiRateLimitPartitionKeys
-				.WasSessionValidationAttempted(httpContext)
-		) {
-			this._Logger.LogDebug(
-				"Session token is invalid or expired"
-			);
-			return TypedProblems.Unauthorized(
-				"Session token is invalid or expired",
-				ResponseKeys.Unauthorized
-			);
-		}
-
-		var sessionService = httpContext.RequestServices.GetRequiredService<ISessionService>();
-		var sessionData = await sessionService.GetSessionByToken(sessionToken, httpContext.RequestAborted);
+		// The rate-limit middleware may already have loaded the session: reuse it, never read twice.
+		var sessionData = ApiRateLimitPartitionKeys.GetValidatedSessionData(httpContext)
+			?? await SessionAuthFilter._LoadSessionUnlessAlreadyRefusedAsync(httpContext, sessionToken);
 
 		if (sessionData is null) {
 			this._Logger.LogDebug("Session token is invalid or expired");
 			return TypedProblems.Unauthorized("Session token is invalid or expired", ResponseKeys.Unauthorized);
 		}
 
-		// An impersonation token only works for the tenant it was started for. Checked here, once,
-		// for every route behind session authentication (tenant routes, user-level routes, staff).
+		// An impersonation token only works for the tenant it was started for. Decided here, once,
+		// whoever authenticated the request (this filter or the rate-limit middleware), for every
+		// route behind session authentication (tenant routes, user-level routes, staff).
 		var requestedTenantId = CheckRequiredHeaderFilter.ResolveValue(
 			httpContext, authContext, env.TENANT_ID_HEADER_KEY, auth => auth.TenantId
 		);
@@ -77,6 +62,9 @@ public class SessionAuthFilter : IEndpointFilter {
 		// Attach userId for downstream filters/handlers
 		authContext.SessionToken = sessionToken;
 		authContext.UserId = sessionData.User.Id;
+		authContext.ImpersonatedTenantId = sessionData.Session.IsImpersonation
+			? sessionData.Session.ImpersonatedTenantId
+			: null;
 
 		if (!authContext.IsAuthenticated) {
 			this._Logger.LogError("Failed to authenticate user, session has no user attached");
@@ -84,6 +72,19 @@ public class SessionAuthFilter : IEndpointFilter {
 		}
 
 		return await next(context);
+	}
+
+	// The middleware already tried this token and found nothing: do not read it a second time.
+	private static async Task<SessionData?> _LoadSessionUnlessAlreadyRefusedAsync(
+		HttpContext httpContext,
+		string sessionToken
+	) {
+		if (ApiRateLimitPartitionKeys.WasSessionValidationAttempted(httpContext)) {
+			return null;
+		}
+
+		var sessionService = httpContext.RequestServices.GetRequiredService<ISessionService>();
+		return await sessionService.GetSessionByToken(sessionToken, httpContext.RequestAborted);
 	}
 }
 
