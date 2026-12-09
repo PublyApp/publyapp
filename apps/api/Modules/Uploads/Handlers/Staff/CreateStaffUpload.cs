@@ -133,8 +133,8 @@ public sealed class CreateStaffUpload {
 				ContentType = contentType
 			});
 		} catch (Exception exception) {
-			await UploadWriteFailureCleanup.AbortAsync(
-				admissionScope, asset, exception, fileStorage,
+			await admissionScope.AbortWriteAsync(
+				exception, fileStorage,
 				(cleanupException, path) => logger.LogWarning(
 					cleanupException,
 					"Failed to clean up upload blob {Path} after a failed upload operation",

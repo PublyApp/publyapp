@@ -126,7 +126,9 @@ public sealed class AttachPostImageForTenant {
 		// section before the handler runs): inspect headers, then rewind so the
 		// storage writer sees the full payload.
 		await using var uploadStream = file.OpenReadStream();
-		if (!AttachPostImageForTenant._TryInspectImage(uploadStream, out var inspected, out var imageProblem)) {
+		if (!AttachPostImageForTenant._TryInspectImage(
+			uploadStream, out var inspected, out var imageProblem
+		)) {
 			return imageProblem;
 		}
 		uploadStream.Position = 0;
@@ -243,7 +245,8 @@ public sealed class AttachPostImageForTenant {
 
 	/// <summary>
 	/// Type and dimensions from server-side header parsing; false means
-	/// <c>problem</c> holds the refusal to return. Leaves the stream position unspecified; the caller rewinds.
+	/// <c>problem</c> holds the refusal to return. Leaves the stream position
+	/// unspecified; the caller rewinds.
 	/// </summary>
 	private static bool _TryInspectImage(
 		Stream uploadStream,
@@ -310,8 +313,8 @@ public sealed class AttachPostImageForTenant {
 			admissionScope.MarkCommitPending();
 			return relativePath;
 		} catch (Exception exception) {
-			await UploadWriteFailureCleanup.AbortAsync(
-				admissionScope, asset, exception, fileStorage,
+			await admissionScope.AbortWriteAsync(
+				exception, fileStorage,
 				(cleanupException, path) => logger.LogWarning(
 					cleanupException,
 					"Failed to clean up post image blob {Path} after a failed attach",
