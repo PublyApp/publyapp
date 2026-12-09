@@ -264,7 +264,7 @@ public sealed class UploadAdmissionScope : IAsyncDisposable {
 /// <summary>
 /// Durable upload byte admission accounting (#807 F1). Replaces phase 1's
 /// process-local counter: budgets live in <c>upload_budgets</c>, reservations as
-/// Reserved rows in <c>upload_assets</c>, and each admission opens ONE serialisable
+/// Reserved rows in <c>upload_assets</c>, and each admission opens ONE read-committed
 /// database transaction whose conditional UPDATEs against the budget rows add bytes
 /// only when headroom exists AT EXECUTION TIME on the locked tuple. Concurrent
 /// admissions therefore serialise on the budget rows themselves — over-admission
@@ -298,6 +298,18 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	private const int _RetryBackoffJitterMs = 40;
 	private const int _RetryBackoffCeilingMs = 800;
 
+	// Pessimistic locking, not optimistic retry (#2725). The admission transaction
+	// is READ COMMITTED: its conditional UPDATEs take the budget tuple's row lock,
+	// so concurrent admissions QUEUE on that lock and, once it frees, re-evaluate
+	// the headroom predicate against the freshly committed row (Postgres
+	// re-checks the WHERE on the updated version). Under SERIALIZABLE the snapshot
+	// is fixed at the first statement, so every waiter that outlived a winner
+	// aborted with 40001 and burned a retry; a burst wider than the retry budget
+	// then failed spuriously. Lock order is always global row, then creator row,
+	// on admission and on commit, so queued waiters cannot deadlock each other.
+	private const System.Data.IsolationLevel _AdmissionIsolation =
+		System.Data.IsolationLevel.ReadCommitted;
+
 	internal AppDbContext DbContext {
 		get { return dbContext; }
 	}
@@ -316,9 +328,10 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 			);
 		}
 
-		// Serializable transactions abort with 40001 (or deadlock-abort 40P01)
-		// when concurrent admissions race on the same budget tuples; the loser
-		// must RETRY with fresh state, never surface the failure to the caller
+		// Safety net: the READ COMMITTED admission queues on row locks, so 40001
+		// should no longer occur and 40P01 only on an unforeseen lock cycle. Should
+		// either abort an attempt anyway, the loser must RETRY with fresh state,
+		// never surface the failure to the caller
 		// (a serialization failure is a scheduling event, not an admission
 		// verdict). EF wraps provider errors raised by SaveChangesAsync in
 		// DbUpdateException, so unwrap before matching the SQLSTATE.
@@ -378,7 +391,7 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 		CancellationToken cancellationToken
 	) {
 		var transaction = await dbContext.Database.BeginTransactionAsync(
-			System.Data.IsolationLevel.Serializable, cancellationToken
+			UploadAdmissionService._AdmissionIsolation, cancellationToken
 		);
 
 		await this._EnsureBudgetRowsExistAsync(staffUserId, cancellationToken);
