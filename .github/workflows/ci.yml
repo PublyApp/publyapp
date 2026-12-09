@@ -48,6 +48,8 @@ jobs:
             packages/scripts-ts/src/ci-develop-push-certification.ts
             packages/scripts-ts/src/ci-gh-api.ts
             packages/scripts-ts/src/ci-lane-outputs.ts
+            packages/scripts-ts/src/ci-queue-certification.ts
+            packages/scripts-ts/src/ci-queue-gate.ts
             packages/scripts-ts/src/is-direct-run.ts
             packages/scripts-ts/src/json-value.ts
           sparse-checkout-cone-mode: false
@@ -63,6 +65,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: node packages/scripts-ts/src/ci-classify.ts
       - name: Collect ci-lane-result
         if: always()
@@ -364,7 +367,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
       - name: Test CI drift contracts
         id: ci_drift_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -1916,6 +1919,24 @@ jobs:
           CI_ARTIFACT_DIRECTORY: ci-results
           CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
         run: node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results
+      - name: Certify or prove merge queue lanes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: node packages/scripts-ts/src/ci-queue-gate.ts --gate
+      - name: Upload merge queue proof
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-queue-proof.json
+          if-no-files-found: error
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'
         env:
