@@ -127,6 +127,16 @@ public sealed class PublicationFailureCategoryWireSpec {
 		));
 	}
 
+	[Theory]
+	[InlineData("the page left the aggregator after an unconfirmed post; check the page", PublicationFailureReason.LeftAggregator)]
+	[InlineData("cannot confirm the earlier write", PublicationFailureReason.CannotConfirm)]
+	public void ItShouldResolveARowParkedWithAStoredReasonAndALegacySentenceToTheMatchingCode(
+		string stored, PublicationFailureReason reason
+	) {
+		PublicationFailureCategoryWire.Resolve(stored, PublicationFailureReason.AlreadyMaybePublished)
+			.Should().Be(new PublicationFailureCause(reason, null));
+	}
+
 	[Fact]
 	public void ItShouldKeepTheStoredDetailOfARowWithoutAReason() {
 		var stored = new PublicationFailureDetail(2, 3, null);

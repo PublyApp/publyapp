@@ -170,6 +170,14 @@ public static class PublicationFailureCategoryWire {
 			var (remainder, detail) = PublicationFailureCategoryWire._SplitProgress(
 				LastErrorSanitiser.Sanitize(storedCause)?.Trim(), storedDetail
 			);
+			// #2671 parked rows with AlreadyMaybePublished and these English sentences as the cause.
+			if (storedReason is PublicationFailureReason.AlreadyMaybePublished
+				&& PublicationFailureCategoryWire._RecogniseLegacy(remainder) is {
+					Reason: PublicationFailureReason.LeftAggregator or PublicationFailureReason.CannotConfirm,
+				} parked) {
+				return parked with { Detail = detail };
+			}
+
 			return new PublicationFailureCause(
 				storedReason, PublicationFailureCategoryWire.CauseOrNull(remainder), detail
 			);
@@ -181,7 +189,7 @@ public static class PublicationFailureCategoryWire {
 			return legacy with {
 				Detail = new PublicationFailureDetail(
 					legacy.Detail.Segment ?? progressDetail.Segment,
-					progressDetail.SegmentTotal,
+					legacy.Detail.SegmentTotal ?? progressDetail.SegmentTotal,
 					legacy.Detail.Image
 				),
 			};
