@@ -231,94 +231,140 @@ public class UserAccountSeeder : IEntitySeeder {
 			return;
 		}
 
-		var staffRole = await (
-			from p in dbContext.Role
-			where p.Scope == RoleScope.Staff
-				&& p.Name == SystemRoleNames.StaffFullAccess
-				&& !p.IsDeleted
-			select p
-		).FirstOrDefaultAsync(cancellationToken);
-
-		if (staffRole is null) {
-			staffRole = Role.CreateStaffRole(
-				SystemRoleNames.StaffFullAccess,
-				"Platform owner with full system access",
-				isFullAccess: true
-			);
-			await dbContext.Role.AddAsync(staffRole, cancellationToken);
-			await dbContext.SaveChangesAsync(cancellationToken);
-		}
-
-		if (staffRole.Id is Guid staffRoleId) {
-			var staffAccountIds = await (
-				from ua in dbContext.UserAccount
-				join u in dbContext.User on ua.UserId equals u.Id
-				where ua.Scope == AccountScope.Staff
-					&& !ua.IsDeleted
-					&& this._FullAccessEmails.Contains(u.Email)
-				select ua.Id
-			).ToListAsync(cancellationToken);
-
-			foreach (var accountId in staffAccountIds.OfType<Guid>()) {
-				var exists = await dbContext.UserAccountRole.AnyAsync(
-					uap => uap.UserAccountId == accountId && uap.RoleId == staffRoleId,
-					cancellationToken);
-				if (!exists) {
-					await dbContext.UserAccountRole.AddAsync(new UserAccountRole {
-						UserAccountId = accountId,
-						RoleId = staffRoleId
-					}, cancellationToken);
-				}
-			}
-		}
+		var staffRole = await UserAccountSeeder._EnsureFullAccessRoleAsync(
+			dbContext,
+			RoleScope.Staff,
+			null,
+			SystemRoleNames.StaffFullAccess,
+			cancellationToken
+		);
+		await this._AssignStaffFullAccessAsync(dbContext, staffRole, cancellationToken);
 
 		foreach (var (userId, tenantId) in this._FullAccessTenants) {
-			var tenantRole = await (
-				from p in dbContext.Role
-				where p.Scope == RoleScope.Tenant
-					&& p.TenantId == tenantId
-					&& p.Name == SystemRoleNames.TenantFullAccess
-					&& !p.IsDeleted
-				select p
-			).FirstOrDefaultAsync(cancellationToken);
-
-			if (tenantRole is null) {
-				tenantRole = Role.CreateTenantRole(
-					tenantId,
-					SystemRoleNames.TenantFullAccess,
-					"Organization owner with full access",
-					isFullAccess: true
-				);
-				await dbContext.Role.AddAsync(tenantRole, cancellationToken);
-				await dbContext.SaveChangesAsync(cancellationToken);
-			}
-
-			if (tenantRole.Id is not Guid tenantRoleId) {
-				continue;
-			}
-
-			var accountId = await (
-				from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
-				where ua.UserId == userId
-					&& ua.TenantId == tenantId
-				select ua.Id
-			).FirstOrDefaultAsync(cancellationToken);
-
-			if (accountId is not Guid memberAccountId) {
-				continue;
-			}
-
-			var exists = await dbContext.UserAccountRole.AnyAsync(
-				uap => uap.UserAccountId == memberAccountId && uap.RoleId == tenantRoleId,
-				cancellationToken);
-			if (!exists) {
-				await dbContext.UserAccountRole.AddAsync(new UserAccountRole {
-					UserAccountId = memberAccountId,
-					RoleId = tenantRoleId
-				}, cancellationToken);
-			}
+			await UserAccountSeeder._AssignTenantFullAccessAsync(
+				dbContext,
+				userId,
+				tenantId,
+				cancellationToken
+			);
 		}
 
 		await dbContext.SaveChangesAsync(cancellationToken);
+	}
+
+	private static async Task<Role> _EnsureFullAccessRoleAsync(
+		AppDbContext dbContext,
+		RoleScope scope,
+		Guid? tenantId,
+		string name,
+		CancellationToken cancellationToken
+	) {
+		var role = await (
+			from p in dbContext.Role
+			where p.Scope == scope
+				&& p.TenantId == tenantId
+				&& p.Name == name
+				&& !p.IsDeleted
+			select p
+		).FirstOrDefaultAsync(cancellationToken);
+		if (role is not null) {
+			return role;
+		}
+
+		role = tenantId is Guid tid
+			? Role.CreateTenantRole(
+				tid,
+				name,
+				"Organization owner with full access",
+				isFullAccess: true
+			)
+			: Role.CreateStaffRole(
+				name,
+				"Platform owner with full system access",
+				isFullAccess: true
+			);
+		await dbContext.Role.AddAsync(role, cancellationToken);
+		await dbContext.SaveChangesAsync(cancellationToken);
+		return role;
+	}
+
+	private async Task _AssignStaffFullAccessAsync(
+		AppDbContext dbContext,
+		Role staffRole,
+		CancellationToken cancellationToken
+	) {
+		if (staffRole.Id is not Guid staffRoleId) {
+			return;
+		}
+
+		var staffAccountIds = await (
+			from ua in dbContext.UserAccount
+			join u in dbContext.User on ua.UserId equals u.Id
+			where ua.Scope == AccountScope.Staff
+				&& !ua.IsDeleted
+				&& this._FullAccessEmails.Contains(u.Email)
+			select ua.Id
+		).ToListAsync(cancellationToken);
+
+		foreach (var accountId in staffAccountIds.OfType<Guid>()) {
+			await UserAccountSeeder._AddRoleLinkIfMissingAsync(
+				dbContext,
+				accountId,
+				staffRoleId,
+				cancellationToken
+			);
+		}
+	}
+
+	private static async Task _AssignTenantFullAccessAsync(
+		AppDbContext dbContext,
+		Guid userId,
+		Guid tenantId,
+		CancellationToken cancellationToken
+	) {
+		var tenantRole = await UserAccountSeeder._EnsureFullAccessRoleAsync(
+			dbContext,
+			RoleScope.Tenant,
+			tenantId,
+			SystemRoleNames.TenantFullAccess,
+			cancellationToken
+		);
+		if (tenantRole.Id is not Guid tenantRoleId) {
+			return;
+		}
+
+		var accountId = await (
+			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
+			where ua.UserId == userId
+				&& ua.TenantId == tenantId
+			select ua.Id
+		).FirstOrDefaultAsync(cancellationToken);
+		if (accountId is not Guid memberAccountId) {
+			return;
+		}
+
+		await UserAccountSeeder._AddRoleLinkIfMissingAsync(
+			dbContext,
+			memberAccountId,
+			tenantRoleId,
+			cancellationToken
+		);
+	}
+
+	private static async Task _AddRoleLinkIfMissingAsync(
+		AppDbContext dbContext,
+		Guid accountId,
+		Guid roleId,
+		CancellationToken cancellationToken
+	) {
+		var exists = await dbContext.UserAccountRole.AnyAsync(
+			uap => uap.UserAccountId == accountId && uap.RoleId == roleId,
+			cancellationToken);
+		if (!exists) {
+			await dbContext.UserAccountRole.AddAsync(new UserAccountRole {
+				UserAccountId = accountId,
+				RoleId = roleId
+			}, cancellationToken);
+		}
 	}
 }

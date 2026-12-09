@@ -42,7 +42,7 @@ public sealed class LiveTenantMembershipGuardSpec {
 		new("Modules/Users/Services/TenantUserDetailsQueries.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted),
 		new("Modules/Users/Services/TenantUserIdentityService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted),
 		new("Modules/Users/Services/TenantUserMembershipOperations.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (re-read after an update)"),
-		new("Modules/Users/Services/TenantUserQueryService.cs", 5, LiveTenantMembershipGuardSpec._IncludesDeleted + " (cursor lookups)"),
+		new("Modules/Users/Services/TenantUserQueryService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (cursor lookups)"),
 		new("Lib/RequestAuthContext.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 	];
 

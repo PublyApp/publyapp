@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
@@ -206,6 +208,21 @@ public interface ITenantRoleQueryAsStaffService {
 		CancellationToken cancellationToken = default
 	);
 }
+
+// Server-side projection of one member row; the ids are nullable because the entity
+// ids are, and are coalesced when the page is mapped.
+internal sealed record TenantRoleUserRow(
+	Guid? UserAccountId,
+	Guid? UserId,
+	string Email,
+	string? FirstName,
+	string? LastName,
+	string? AvatarUrl,
+	UserStatus UserStatus,
+	AccountStatus AccountStatus,
+	bool IsFullAccess,
+	DateTime AssignedAt
+);
 
 [Service(ServiceLifetime.Scoped)]
 public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffService {
@@ -486,72 +503,34 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 			where uap.RoleId == args.RoleId
 				&& ua.TenantId == args.TenantId
 				&& !u.IsDeleted
-			select new {
-				UserAccountId = ua.Id,
-				UserId = u.Id,
+			select new TenantRoleUserRow(
+				ua.Id,
+				u.Id,
 				u.Email,
 				u.FirstName,
 				u.LastName,
 				u.AvatarUrl,
-				UserStatus = u.Status,
-				AccountStatus = ua.Status,
-				IsFullAccess = this._DbContext.UserAccountRole
+				u.Status,
+				ua.Status,
+				this._DbContext.UserAccountRole
 					.Any(other => other.UserAccountId == ua.Id
 						&& !other.Role.IsDeleted
 						&& other.Role.IsFullAccess),
 				// Use the junction CreatedAt as "assigned at" for default sorting.
-				AssignedAt = uap.CreatedAt,
-			};
-
-		if (search is not null) {
-			// Search is intentionally simple (ILIKE wildcard) for UX, mirroring the
-			// staff-roles Find precedent.
-			var wildcard = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			query = query.Where(x =>
-				EF.Functions.ILike(x.Email, wildcard, LikePatternUtils.LikeEscapeChar)
-				|| EF.Functions.ILike(x.FirstName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
-				|| EF.Functions.ILike(x.LastName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
+				uap.CreatedAt
 			);
-		}
 
-		// Keep this list's supported sort_id values explicit and small, mirroring the
-		// staff-roles Find precedent's sortable set.
-		//
-		// Every branch adds a UserAccountId tie-breaker (direction matching the primary sort).
-		// The primary sort fields routinely tie (status ties constantly; email/name/created_at
-		// can too), and without a unique tie-breaker Postgres may return tied rows in different
-		// orders across requests, causing adjacent offset pages to overlap or omit members.
-		var isAsc = effectiveSortOrder == SortOrder.Asc;
-		if (string.Equals(effectiveSortId, "created_at", StringComparison.OrdinalIgnoreCase)) {
-			query = isAsc
-				? query.OrderBy(x => x.AssignedAt).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.AssignedAt).ThenByDescending(x => x.UserAccountId);
-		} else if (string.Equals(effectiveSortId, "email", StringComparison.OrdinalIgnoreCase)) {
-			query = isAsc
-				? query.OrderBy(x => x.Email).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.Email).ThenByDescending(x => x.UserAccountId);
-		} else if (string.Equals(effectiveSortId, "first_name", StringComparison.OrdinalIgnoreCase)) {
-			query = isAsc
-				? query.OrderBy(x => x.FirstName).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.FirstName).ThenByDescending(x => x.UserAccountId);
-		} else if (string.Equals(effectiveSortId, "last_name", StringComparison.OrdinalIgnoreCase)) {
-			query = isAsc
-				? query.OrderBy(x => x.LastName).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.LastName).ThenByDescending(x => x.UserAccountId);
-		} else if (string.Equals(effectiveSortId, "status", StringComparison.OrdinalIgnoreCase)) {
-			// Sorts on the underlying global user status, the same simplification the
-			// staff-roles Find precedent makes, rather than the compound derived tenant
-			// status (which also folds in the membership-local AccountStatus).
-			query = isAsc
-				? query.OrderBy(x => x.UserStatus).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.UserStatus).ThenByDescending(x => x.UserAccountId);
-		} else if (string.Equals(effectiveSortId, "is_full_access", StringComparison.OrdinalIgnoreCase)) {
-			query = isAsc
-				? query.OrderBy(x => x.IsFullAccess).ThenBy(x => x.UserAccountId)
-				: query.OrderByDescending(x => x.IsFullAccess).ThenByDescending(x => x.UserAccountId);
-		} else {
+		query = TenantRoleQueryAsStaffService._ApplyRoleUserSearch(query, search);
+
+		var sorted = TenantRoleQueryAsStaffService._ApplyRoleUserSort(
+			query,
+			effectiveSortId,
+			effectiveSortOrder == SortOrder.Asc
+		);
+		if (sorted is null) {
 			return new FindTenantRoleUsersResult.InvalidSortId(effectiveSortId);
 		}
+		query = sorted;
 
 		// Count is used by the UI to render pagination controls.
 		var count = await query.CountAsync(cancellationToken);
@@ -559,22 +538,10 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 		var pageMembers = await query
 			.Skip((effectivePage - 1) * effectiveLimit)
 			.Take(effectiveLimit)
-			.Select(x => new {
-				UserAccountId = x.UserAccountId ?? Guid.Empty,
-				UserId = x.UserId ?? Guid.Empty,
-				x.Email,
-				x.FirstName,
-				x.LastName,
-				x.AvatarUrl,
-				x.UserStatus,
-				x.AccountStatus,
-				x.IsFullAccess,
-				JoinedAt = x.AssignedAt,
-			})
 			.ToListAsync(cancellationToken);
 
 		var pageUserAccountIds = pageMembers
-			.Select(member => member.UserAccountId)
+			.Select(member => member.UserAccountId ?? Guid.Empty)
 			.ToList();
 		var otherRoleRows = await (
 			from uap in this._DbContext.UserAccountRole.AsNoTracking()
@@ -593,27 +560,19 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 			}
 		).ToListAsync(cancellationToken);
 
-		var otherRolesByUserAccountId =
-			new Dictionary<Guid, List<TenantRoleUserRoleListItem>>();
-		foreach (var row in otherRoleRows) {
-			if (!otherRolesByUserAccountId.TryGetValue(
-				row.UserAccountId,
-				out var otherRoles
-			)) {
-				otherRoles = [];
-				otherRolesByUserAccountId[row.UserAccountId] = otherRoles;
-			}
-
-			otherRoles.Add(new TenantRoleUserRoleListItem(
-				row.RoleId,
-				row.Name
-			));
-		}
+		var otherRolesByUserAccountId = otherRoleRows
+			.GroupBy(row => row.UserAccountId)
+			.ToDictionary(
+				group => group.Key,
+				group => group
+					.Select(row => new TenantRoleUserRoleListItem(row.RoleId, row.Name))
+					.ToList()
+			);
 
 		var users = pageMembers
 			.Select(member => new TenantRoleUserListItem(
-				member.UserAccountId,
-				member.UserId,
+				member.UserAccountId ?? Guid.Empty,
+				member.UserId ?? Guid.Empty,
 				member.Email,
 				member.FirstName,
 				member.LastName,
@@ -621,9 +580,9 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 				member.UserStatus,
 				member.AccountStatus,
 				member.IsFullAccess,
-				member.JoinedAt,
+				member.AssignedAt,
 				otherRolesByUserAccountId.GetValueOrDefault(
-					member.UserAccountId,
+					member.UserAccountId ?? Guid.Empty,
 					[]
 				)
 			))
@@ -633,6 +592,67 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 			Users: users,
 			Count: count
 		);
+	}
+
+	private static IQueryable<TenantRoleUserRow> _ApplyRoleUserSearch(
+		IQueryable<TenantRoleUserRow> query,
+		string? search
+	) {
+		if (search is null) {
+			return query;
+		}
+
+		// Search is intentionally simple (ILIKE wildcard) for UX, mirroring the
+		// staff-roles Find precedent.
+		var wildcard = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
+		return query.Where(x =>
+			EF.Functions.ILike(x.Email, wildcard, LikePatternUtils.LikeEscapeChar)
+			|| EF.Functions.ILike(x.FirstName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
+			|| EF.Functions.ILike(x.LastName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
+		);
+	}
+
+	// Keep this list's supported sort_id values explicit and small, mirroring the
+	// staff-roles Find precedent's sortable set. Returns null for an unknown sort id.
+	//
+	// Every sort adds a UserAccountId tie-breaker (direction matching the primary sort).
+	// The primary sort fields routinely tie (status ties constantly; email/name/created_at
+	// can too), and without a unique tie-breaker Postgres may return tied rows in different
+	// orders across requests, causing adjacent offset pages to overlap or omit members.
+	private static IQueryable<TenantRoleUserRow>? _ApplyRoleUserSort(
+		IQueryable<TenantRoleUserRow> query,
+		string sortId,
+		bool isAsc
+	) {
+		return TenantRoleQueryAsStaffService._RoleUserSorts.TryGetValue(sortId, out var sort)
+			? sort(query, isAsc)
+			: null;
+	}
+
+	// Strategy as a table: one entry per supported sort_id.
+	private static readonly Dictionary<
+		string,
+		Func<IQueryable<TenantRoleUserRow>, bool, IQueryable<TenantRoleUserRow>>
+	> _RoleUserSorts = new(StringComparer.OrdinalIgnoreCase) {
+		["created_at"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.AssignedAt, asc),
+		["email"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.Email, asc),
+		["first_name"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.FirstName, asc),
+		["last_name"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.LastName, asc),
+		// Sorts on the underlying global user status, the same simplification the
+		// staff-roles Find precedent makes, rather than the compound derived tenant
+		// status (which also folds in the membership-local AccountStatus).
+		["status"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.UserStatus, asc),
+		["is_full_access"] = (q, asc) => TenantRoleQueryAsStaffService._Order(q, x => x.IsFullAccess, asc),
+	};
+
+	private static IQueryable<TenantRoleUserRow> _Order<TKey>(
+		IQueryable<TenantRoleUserRow> query,
+		Expression<Func<TenantRoleUserRow, TKey>> key,
+		bool isAsc
+	) {
+		return isAsc
+			? query.OrderBy(key).ThenBy(x => x.UserAccountId)
+			: query.OrderByDescending(key).ThenByDescending(x => x.UserAccountId);
 	}
 
 	public async Task<ResolveTenantRoleUserAssignmentsResult>
