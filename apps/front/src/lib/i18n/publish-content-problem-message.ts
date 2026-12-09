@@ -3,8 +3,6 @@ import { asCount, asPositiveInteger, asText } from './problem-extensions';
 // The caller's `t`, whatever namespaces it was opened with.
 type TFunction = (key: string, options: Record<string, unknown>) => string;
 
-const NAMESPACE = 'response-message';
-
 // Mirrors PublishContentFailure._ImageTypeNames (API): the API's English `detail` keeps its own
 // copy as the fallback for clients without the members. A known subtype keeps its usual spelling, any other one is upper-cased.
 const IMAGE_TYPE_NAMES = new Map([
@@ -69,7 +67,7 @@ const acceptedTypes = ({ t, language, extensions }: Context): string => {
 			]
 		: [];
 	if (names.length === 0) {
-		return t('publish-image-types-fallback', { ns: NAMESPACE });
+		return t('response-message:publish-image-types-fallback', {});
 	}
 	return new Intl.ListFormat(language, {
 		style: 'long',
@@ -164,11 +162,10 @@ export const translatePublishContentProblem = (
 		return undefined;
 	}
 
-	let message = t(sentence.key, { ns: NAMESPACE, ...sentence.params });
+	let message = t(sentence.key, { ns: 'response-message', ...sentence.params });
 	const segmentNumber = asPositiveInteger(extensions.segmentNumber);
 	if (segmentNumber !== undefined) {
-		message = t('publish-failure-segment', {
-			ns: NAMESPACE,
+		message = t('response-message:publish-failure-segment', {
 			index: segmentNumber,
 			message,
 		});
@@ -178,8 +175,7 @@ export const translatePublishContentProblem = (
 	if (destination === undefined) {
 		return message;
 	}
-	return t('publish-failure-destination', {
-		ns: NAMESPACE,
+	return t('response-message:publish-failure-destination', {
 		destination,
 		message,
 	});
