@@ -185,28 +185,10 @@ public sealed class UpdatePostForTenant {
 			);
 		}
 
-		if (postBody is not null
-			&& string.IsNullOrWhiteSpace(postBody)) {
-			return TypedProblems.ValidationProblem(
-				"Body must not be empty",
-				ResponseKeys.BadRequest,
-				new Dictionary<string, string[]> {
-					["body"] = ["Body must not be empty."],
-				}
-			);
-		}
-
-		if (postBody is not null
-			&& postBody.Length > PostValidationRules.BodyMaxLength) {
-			return TypedProblems.ValidationProblem(
-				"Body exceeds maximum length",
-				ResponseKeys.BadRequest,
-				new Dictionary<string, string[]> {
-					["body"] = [
-						$"Body must be {PostValidationRules.BodyMaxLength} characters or less."
-					],
-				}
-			);
+		var bodyProblem = PostValidationRules.FindBlankBody(postBody)
+			?? PostValidationRules.FindOversizeBody(postBody);
+		if (bodyProblem is not null) {
+			return bodyProblem;
 		}
 
 		var args = new UpdatePostArgs(
@@ -223,15 +205,16 @@ public sealed class UpdatePostForTenant {
 			args, cancellationToken
 		);
 
-		if (result is UpdatePostResult.NotFound) {
-			return TypedProblems.NotFound(
+		return result switch {
+			UpdatePostResult.Success success => await UpdatePostForTenant._CompleteAsync(
+				success, projectId, postBody, account.UserId, tenantId, postIdGuid,
+				uploadReferences, auditLogService, cancellationToken
+			),
+			UpdatePostResult.NotFound => TypedProblems.NotFound(
 				"Post not found",
 				ResponseKeys.NotFound
-			);
-		}
-
-		if (result is UpdatePostResult.ProjectNotFound) {
-			return TypedProblems.ValidationProblem(
+			),
+			UpdatePostResult.ProjectNotFound => TypedProblems.ValidationProblem(
 				"Project does not exist for this tenant",
 				ResponseKeys.NotFound,
 				new Dictionary<string, string[]> {
@@ -239,11 +222,8 @@ public sealed class UpdatePostForTenant {
 						"The referenced project does not exist in this tenant."
 					],
 				}
-			);
-		}
-
-		if (result is UpdatePostResult.ImageMissing) {
-			return TypedProblems.ValidationProblem(
+			),
+			UpdatePostResult.ImageMissing => TypedProblems.ValidationProblem(
 				"No image is attached to this post",
 				ResponseKeys.PostImageMissing,
 				new Dictionary<string, string[]> {
@@ -251,21 +231,15 @@ public sealed class UpdatePostForTenant {
 						"Alt text can only be set on an attached image."
 					],
 				}
-			);
-		}
-
-		if (result is UpdatePostResult.SegmentNotFound) {
-			return TypedProblems.ValidationProblem(
+			),
+			UpdatePostResult.SegmentNotFound => TypedProblems.ValidationProblem(
 				"A submitted segment id is not a segment of this post",
 				ResponseKeys.PostSegmentNotFound,
 				new Dictionary<string, string[]> {
 					["segmentIds"] = ["Every segment id must belong to this post."],
 				}
-			);
-		}
-
-		if (result is UpdatePostResult.SegmentsLocked) {
-			return TypedProblems.ValidationProblem(
+			),
+			UpdatePostResult.SegmentsLocked => TypedProblems.ValidationProblem(
 				"Segments that are already published cannot be changed",
 				ResponseKeys.PostSegmentsLocked,
 				new Dictionary<string, string[]> {
@@ -273,15 +247,24 @@ public sealed class UpdatePostForTenant {
 						"Published segments are read-only: keep their text and order."
 					],
 				}
-			);
-		}
-
-		if (result is not UpdatePostResult.Success success) {
-			throw new InvalidOperationException(
+			),
+			_ => throw new InvalidOperationException(
 				"Unhandled result type"
-			);
-		}
+			),
+		};
+	}
 
+	private static async Task<Ok<PostUpdated>> _CompleteAsync(
+		UpdatePostResult.Success success,
+		PatchField<Guid?> projectId,
+		string? postBody,
+		Guid userId,
+		Guid tenantId,
+		Guid postIdGuid,
+		IUploadAssetReferenceService uploadReferences,
+		IAuditLogService auditLogService,
+		CancellationToken cancellationToken
+	) {
 		var updatedPost = success.Post;
 		// Images of removed segments: release their blob references AFTER the commit (#807 F5).
 		foreach (var releasedPath in success.ReleasedImagePaths ?? []) {
@@ -290,14 +273,12 @@ public sealed class UpdatePostForTenant {
 
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
-				UserId: account.UserId,
+				UserId: userId,
 				Action: AuditActions.PostUpdated,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,
-					ProjectId = projectId.IsPresent
-						? projectId.Value
-						: null,
+					ProjectId = projectId.ValueOrDefault,
 					BodyLength = postBody?.Length,
 				}
 			),

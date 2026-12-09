@@ -115,7 +115,24 @@ public record UpdateTenantAsStaffArgs(
 	PatchField<string?> DefaultLocale,
 	PatchField<string?> Timezone,
 	PatchField<string?> Notes
-);
+) {
+	/// <summary>False for an empty PATCH: no field was submitted.</summary>
+	public bool HasAnyField {
+		get {
+			return this.Name is not null
+				|| this.MaxUsers is not null
+				|| this.LogoUrl.IsPresent
+				|| this.LegalName.IsPresent
+				|| this.Description.IsPresent
+				|| this.WebsiteUrl.IsPresent
+				|| this.BillingEmail.IsPresent
+				|| this.SupportEmail.IsPresent
+				|| this.DefaultLocale.IsPresent
+				|| this.Timezone.IsPresent
+				|| this.Notes.IsPresent;
+		}
+	}
+}
 
 public record FindTenantsAsStaffFilters(
 	string? Search,
