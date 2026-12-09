@@ -113,7 +113,6 @@ describe('useResponseMessageTranslator in French', () => {
 		['unprocessable-entity'],
 		['internal-server-error'],
 		['post-not-found'],
-		['publish-content-too-long'],
 	])('%s keeps the API detail instead of a generic translation', (key) => {
 		expect(translatorFor('fr')(key, {})).toBeUndefined();
 	});
@@ -235,4 +234,154 @@ describe('useResponseMessageTranslator in English', () => {
 	])('%s keeps the API detail, which is already English', (key, extensions) => {
 		expect(translatorFor('en')(key, extensions)).toBeUndefined();
 	});
+});
+
+// #2653: the API sends the problem key and structured members; the sentence is built
+// here in the user's language, so the same refusal reads the same in both.
+describe('publish-time content refusals', () => {
+	const tooLong = {
+		provider: 'Mastodon',
+		unit: 'characters',
+		actual: 612,
+		limit: 500,
+	};
+	const unsupported = {
+		provider: 'Bluesky',
+		imageIndex: 2,
+		contentType: 'image/gif',
+		acceptedImageContentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+	};
+
+	test.each([
+		[
+			'en',
+			'publish-content-too-long',
+			tooLong,
+			'The post text is too long for Mastodon: 612 characters, the limit is 500.',
+		],
+		[
+			'fr',
+			'publish-content-too-long',
+			tooLong,
+			'Le texte du billet est trop long pour Mastodon : 612 caractères, la limite est 500.',
+		],
+		[
+			'en',
+			'publish-content-too-long',
+			{ ...tooLong, unit: 'bytes', segmentNumber: 2, destination: '@me' },
+			'@me: Segment 2: The post text is too long for Mastodon: 612 bytes, the limit is 500.',
+		],
+		[
+			'fr',
+			'publish-content-too-long',
+			{ ...tooLong, unit: 'bytes', segmentNumber: 2, destination: '@me' },
+			'@me : Segment 2 : Le texte du billet est trop long pour Mastodon : 612 octets, la limite est 500.',
+		],
+		[
+			'en',
+			'publish-content-empty',
+			{},
+			'The post text is empty. Write some text or attach media before publishing.',
+		],
+		[
+			'fr',
+			'publish-content-empty',
+			{ segmentNumber: 3 },
+			'Segment 3 : Le segment est vide. Écrivez du texte ou retirez-le.',
+		],
+		[
+			'en',
+			'publish-media-required',
+			{ provider: 'Pixelfed' },
+			'Pixelfed posts need at least one image. Attach an image or deselect it.',
+		],
+		[
+			'fr',
+			'publish-threads-unsupported',
+			{ provider: 'Pixelfed' },
+			'Pixelfed ne peut pas publier un fil. Retirez les segments en trop ou cette destination.',
+		],
+		[
+			'en',
+			'publish-images-too-many',
+			{ provider: 'Bluesky', actual: 5, limit: 4 },
+			'The post has too many images for Bluesky: 5 images, the limit is 4.',
+		],
+		[
+			'fr',
+			'publish-images-too-many',
+			{ provider: 'Bluesky', actual: 1, limit: 0 },
+			"Le billet a trop d'images pour Bluesky : 1 image, la limite est 0.",
+		],
+		[
+			'en',
+			'publish-image-unsupported-type',
+			unsupported,
+			'Image 2 (image/gif) is not a type Bluesky accepts. Use JPEG, PNG, or WebP.',
+		],
+		[
+			'fr',
+			'publish-image-unsupported-type',
+			unsupported,
+			"L'image 2 (image/gif) n'est pas d'un type accepté par Bluesky. Utilisez JPEG, PNG ou WebP.",
+		],
+		[
+			'en',
+			'publish-image-alt-text-required',
+			{ provider: 'Mastodon', imageIndex: 1 },
+			'Mastodon needs a description (alt text) on every image: image 1 has none.',
+		],
+		[
+			'fr',
+			'publish-provider-disabled',
+			{ provider: 'bluesky', providerLabel: 'Bluesky' },
+			"Bluesky est désactivé par l'opérateur : retirez cette destination ou réessayez quand il sera réactivé",
+		],
+		[
+			'en',
+			'publish-provider-disabled',
+			{ providerLabel: 'Bluesky' },
+			'Bluesky is disabled by the operator: deselect this destination or try again once it is enabled',
+		],
+	] as const)(
+		'builds the %s sentence of %s from its members',
+		(language, key, extensions, expected) => {
+			expect(translatorFor(language)(key, extensions)).toBe(expected);
+		},
+	);
+
+	test.each(['en', 'fr'] as const)(
+		'names a generic supported type when the accepted list is empty (%s)',
+		(language) => {
+			const message = translatorFor(language)(
+				'publish-image-unsupported-type',
+				{
+					...unsupported,
+					acceptedImageContentTypes: [],
+				},
+			);
+
+			expect(message).toContain(
+				language === 'en'
+					? 'Use a supported image type.'
+					: "Utilisez un type d'image pris en charge.",
+			);
+		},
+	);
+
+	test.each([
+		['publish-content-too-long', { provider: 'Mastodon' }],
+		['publish-content-too-long', { ...tooLong, unit: 'furlongs' }],
+		['publish-images-too-many', { provider: 'Bluesky' }],
+		['publish-image-unsupported-type', { provider: 'Bluesky' }],
+		['publish-image-alt-text-required', { provider: 'Bluesky' }],
+		['publish-media-required', {}],
+		['publish-provider-disabled', {}],
+	])(
+		'%s keeps the API detail when its members are missing',
+		(key, extensions) => {
+			expect(translatorFor('en')(key, extensions)).toBeUndefined();
+			expect(translatorFor('fr')(key, extensions)).toBeUndefined();
+		},
+	);
 });

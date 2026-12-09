@@ -364,6 +364,10 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 		gifProblem.RootElement.GetProperty("translationKey").GetString()
 			.Should().Be("publish-image-unsupported-type");
 		gifProblem.RootElement.GetProperty("imageIndex").GetInt32().Should().Be(2);
+		// The front builds "use JPEG or PNG" from the accepted types: no English sentence needed.
+		var accepted = gifProblem.RootElement.GetProperty("acceptedImageContentTypes")
+			.EnumerateArray().Select(type => type.GetString()).ToList();
+		accepted.Should().Contain("image/png").And.NotContain("image/gif");
 
 		var manyPostId = await this._SeedAcmePostWithImagesAsync(
 			"image/png", "image/png", "image/png", "image/png", "image/png"

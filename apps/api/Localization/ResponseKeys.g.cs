@@ -495,32 +495,57 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublicationScheduleInProgress = new("publication-schedule-in-progress");
 
 	/// <summary>
-	/// The post has no text to publish
+	/// The post text is empty. Write some text or attach media before publishing.
 	/// </summary>
 	public static readonly TranslationKey PublishContentEmpty = new("publish-content-empty");
 
 	/// <summary>
-	/// The post text is too long for this destination
+	/// The post text is too long for {{provider}}: {{actual}} {{unit}}, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishContentTooLong = new("publish-content-too-long");
 
 	/// <summary>
-	/// A destination needs alt text on every image of the post
+	/// {{destination}}: {{message}}
+	/// </summary>
+	public static readonly TranslationKey PublishFailureDestination = new("publish-failure-destination");
+
+	/// <summary>
+	/// Segment {{index}}: {{message}}
+	/// </summary>
+	public static readonly TranslationKey PublishFailureSegment = new("publish-failure-segment");
+
+	/// <summary>
+	/// {{provider}} needs a description (alt text) on every image: image {{imageIndex}} has none.
 	/// </summary>
 	public static readonly TranslationKey PublishImageAltTextRequired = new("publish-image-alt-text-required");
 
 	/// <summary>
-	/// An image of the post is not a type this destination accepts
+	/// a supported image type
+	/// </summary>
+	public static readonly TranslationKey PublishImageTypesFallback = new("publish-image-types-fallback");
+
+	/// <summary>
+	/// Image {{imageIndex}} ({{contentType}}) is not a type {{provider}} accepts. Use {{types}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImageUnsupportedType = new("publish-image-unsupported-type");
 
 	/// <summary>
-	/// The post has more images than this destination accepts
+	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImagesTooMany = new("publish-images-too-many");
 
 	/// <summary>
-	/// This destination needs at least one image
+	/// The post has too many images for {{provider}}: {{count}} image, the limit is {{limit}}.
+	/// </summary>
+	public static readonly TranslationKey PublishImagesTooManyOne = new("publish-images-too-many_one");
+
+	/// <summary>
+	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
+	/// </summary>
+	public static readonly TranslationKey PublishImagesTooManyOther = new("publish-images-too-many_other");
+
+	/// <summary>
+	/// {{provider}} posts need at least one image. Attach an image or deselect it.
 	/// </summary>
 	public static readonly TranslationKey PublishMediaRequired = new("publish-media-required");
 
@@ -540,9 +565,24 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublishRenditionInvalid = new("publish-rendition-invalid");
 
 	/// <summary>
-	/// This destination cannot publish a thread
+	/// The segment is empty. Write some text or remove it.
+	/// </summary>
+	public static readonly TranslationKey PublishSegmentEmpty = new("publish-segment-empty");
+
+	/// <summary>
+	/// {{provider}} cannot publish a thread. Remove the extra segments or deselect it.
 	/// </summary>
 	public static readonly TranslationKey PublishThreadsUnsupported = new("publish-threads-unsupported");
+
+	/// <summary>
+	/// bytes
+	/// </summary>
+	public static readonly TranslationKey PublishUnitBytes = new("publish-unit-bytes");
+
+	/// <summary>
+	/// characters
+	/// </summary>
+	public static readonly TranslationKey PublishUnitCharacters = new("publish-unit-characters");
 
 	/// <summary>
 	/// Query parameter missing

@@ -25,6 +25,11 @@ public static class PublishContentProblems {
 			extensions["contentType"] = failure.ContentType;
 		}
 
+		// The front builds the "use JPEG or PNG" sentence from these.
+		if (failure.AcceptedImageContentTypes is not null) {
+			extensions["acceptedImageContentTypes"] = failure.AcceptedImageContentTypes;
+		}
+
 		if (failure.ProviderLabel is not null) {
 			extensions["providerLabel"] = failure.ProviderLabel;
 		}
