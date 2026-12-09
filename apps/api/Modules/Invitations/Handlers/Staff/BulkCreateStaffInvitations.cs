@@ -313,9 +313,8 @@ public sealed class BulkCreateStaffInvitations {
 			cancellationToken
 		);
 
-		// Invitation creation persisted a durable email outbox row per invitation in
-		// the same transaction (round-5 API F3); InvitationEmailOutboxDispatcher
-		// delivers them out-of-band, so there is nothing to schedule here.
+		// Each invitation and its email job were written in one transaction; the job
+		// queue delivers the emails, so there is nothing to schedule here.
 
 		// Audit logging
 		await auditLogService.LogAsync(

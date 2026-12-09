@@ -470,10 +470,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var now = DateTime.UtcNow;
 		var expiringBoundary = now.AddDays(7);
 		var pendingInvitationRows = await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& baseQuery.Any(tenant => tenant.Id == invitation.TenantId)
@@ -610,10 +608,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken);
 
 		var invitationCounts = (await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& tenantIds.Contains(invitation.TenantId.Value)
@@ -835,38 +831,34 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				// NOTE: No need to validate existing users/memberships for a BRAND NEW tenant!
 				// All validation is done in the validator (duplicates, owner requirement, etc.)
 				var invitationTokens = new List<(string Email, string Token)>();
-				var expiresAt = DateTime.UtcNow.AddDays(7);
+				var now = DateTime.UtcNow;
 
 				foreach (var (email, isOwner) in args.InitialUsers) {
-					var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
 					var roleIds = isOwner
 						? new List<Guid> { fullAccessRoleId }
 						: defaultRoleId is { } roleId
 							? new List<Guid> { roleId }
 							: new List<Guid>();
 
-					var invitation = Invitation.CreateTenantInvitationWithRoles(
+					var invitation = Invitation.IssueForTenant(
 						email,
 						tenantId,
 						roleIds,
 						args.InvitedByUserId,
-						expiresAt,
-						token
+						now
 					);
 
-					invitation.ValidateInvitationType();
 					this._DbContext.Invitation.Add(invitation);
 
 					// Durable delivery record in the same transaction as the
 					// invitation and the tenant itself (round-5 API F3).
 					var initialUserOutboxRow = InvitationEmailOutbox.CreateTenantInvitation(
-						email, args.Name, token
+						email, args.Name, invitation.Token
 					);
 					initialUserOutboxRow.Invitation = invitation;
 					this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
 
-					invitationTokens.Add((email, token));
+					invitationTokens.Add((email, invitation.Token));
 				}
 
 				await this._DbContext.SaveChangesAsync(cancellationToken);

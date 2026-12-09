@@ -320,7 +320,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				var createArgs = new CreateTenantInvitationArgs(
 					Email: email,
 					TenantId: tenantIdGuid,
-					TenantName: tenant.Name,
 					RoleIds: roleIds,
 					InvitedByUserId: account.UserId
 				);

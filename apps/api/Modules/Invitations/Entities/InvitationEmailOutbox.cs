@@ -108,23 +108,4 @@ public class InvitationEmailOutbox : BaseAttributes, INoTenantEntity {
 			Token = token
 		};
 	}
-
-	// Cancels any not-yet-delivered rows for an invitation that just became
-	// ineligible (revoked/accepted/superseded). Mutates tracked entities only —
-	// callers must still call SaveChangesAsync (round-6 API F3, sweep target).
-	public static async Task CancelPendingForInvitationAsync(
-		PublyApp.Api.Data.DbContext.AppDbContext dbContext,
-		Guid invitationId,
-		CancellationToken cancellationToken = default
-	) {
-		var rows = await dbContext.InvitationEmailOutbox
-			.Where(o => o.InvitationId == invitationId
-				&& (o.Status == InvitationEmailOutboxStatus.Pending
-					|| o.Status == InvitationEmailOutboxStatus.Processing))
-			.ToListAsync(cancellationToken);
-
-		foreach (var row in rows) {
-			row.Status = InvitationEmailOutboxStatus.Cancelled;
-		}
-	}
 }

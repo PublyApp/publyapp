@@ -101,8 +101,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			// Mark invitation as accepted
-			invitation.Status = InvitationStatus.Accepted;
-			invitation.AcceptedAt = DateTime.UtcNow;
+			invitation.Accept(DateTime.UtcNow);
 			// Synchronous outbox cancellation retired (design §5.4): the email job's
 			// send-time locked eligibility recheck is now the authoritative gate — an
 			// accepted invitation resolves to CancelledIneligible at send, in email_log.
@@ -199,8 +198,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			// Mark invitation as accepted
-			invitation.Status = InvitationStatus.Accepted;
-			invitation.AcceptedAt = DateTime.UtcNow;
+			invitation.Accept(DateTime.UtcNow);
 			// Synchronous outbox cancellation retired (design §5.4): the email job's
 			// send-time locked eligibility recheck is now the authoritative gate — an
 			// accepted invitation resolves to CancelledIneligible at send, in email_log.
@@ -330,8 +328,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 				tenant.UpdatedAt = DateTime.UtcNow;
 			}
 
-			invitation.Status = InvitationStatus.Accepted;
-			invitation.AcceptedAt = DateTime.UtcNow;
+			invitation.Accept(DateTime.UtcNow);
 			// Synchronous outbox cancellation retired (design §5.4): the email job's
 			// send-time locked eligibility recheck is now the authoritative gate — an
 			// accepted invitation resolves to CancelledIneligible at send, in email_log.
@@ -383,8 +380,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			return;
 		}
 
-		invitation.Status = InvitationStatus.Accepted;
-		invitation.AcceptedAt = DateTime.UtcNow;
+		invitation.Accept(DateTime.UtcNow);
 
 		// Synchronous outbox cancellation retired (design §5.4): the send-time locked
 		// eligibility recheck is the authoritative gate.

@@ -148,8 +148,7 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 			}
 
 			// Mutate via the EF tracker; one SaveChanges flushes them all.
-			invitation.Status = InvitationStatus.Revoked;
-			invitation.RevokedAt = now;
+			invitation.Revoke(now);
 			succeededCount++;
 
 			if (this._Logger.IsEnabled(LogLevel.Information)) {
@@ -228,8 +227,7 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 			return new RevokeInvitationForStaffResult.AlreadyAccepted();
 		}
 
-		invitation.Status = InvitationStatus.Revoked;
-		invitation.RevokedAt = DateTime.UtcNow;
+		invitation.Revoke(DateTime.UtcNow);
 
 		// Synchronous outbox cancellation retired (design §5.4): the email job's send-time
 		// locked eligibility recheck is now the authoritative gate — a revoked
