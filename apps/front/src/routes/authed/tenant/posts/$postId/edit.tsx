@@ -13,11 +13,11 @@ import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
-import { tenantPermissionsQueryOptions } from '~/lib/permissions/use-permissions';
 import {
 	isCustomized,
 	type DestinationOverrides,
 } from '~/lib/publishing/destination-overrides';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	tenantPostDetailsQueryOptions,
@@ -160,8 +160,8 @@ const postEditQueries = ({
 			variables: { tenantId, postId },
 		},
 		permissions: {
-			options: tenantPermissionsQueryOptions,
-			variables: { tenantId },
+			options: tenantPermissionsApi.effectivePermissions,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },
 	};

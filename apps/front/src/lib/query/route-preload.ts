@@ -1,6 +1,7 @@
 import type {
 	GetNextPageParamFunction,
 	QueryClient,
+	QueryFunction,
 	QueryFunctionContext,
 	QueryKey,
 	QueryMeta,
@@ -58,27 +59,158 @@ export type RouteInfiniteQueryOptions<
 	staleTime?: number;
 };
 
-/** One query the page renders: the factory plus the variables it is called
- * with. `variables` is `unknown` here and typed concretely by each route's
- * spec, which returns an unannotated object literal. */
+/** A react-query-kit declaration (`createQuery(...)`, #2766): the loader reads
+ * its key, fetcher and freshness through `getFetchOptions(variables)` — the
+ * same object the page's hook builds, so the two can never disagree. Erased
+ * to `never` variables and an opaque result exactly like `RouteQueryOptions`
+ * (see its note): the helper re-types the result once, in `planFromDeclaration`. */
+type RouteQueryDeclaration<TVariables = never> = {
+	getFetchOptions: (variables: TVariables) => { queryKey: QueryKey };
+};
+
+/** What `planFromDeclaration` reads back from `getFetchOptions` (infinite
+ * leaves are not supported yet: none exists, the first one adds the branch). */
+type KitFetchOptions = {
+	queryKey: QueryKey;
+	queryFn?: QueryFunction<unknown, QueryKey, never>;
+	staleTime?: number;
+	gcTime?: number;
+};
+
+/** One query the page renders: the factory (or kit declaration) plus the
+ * variables it is called with. `variables` is `unknown` here and typed
+ * concretely by each route's spec, which returns an unannotated object
+ * literal. */
 export type RouteQuerySpecEntry = {
-	options: RouteQueryOptions | RouteInfiniteQueryOptions;
+	options:
+		| RouteQueryOptions
+		| RouteInfiniteQueryOptions
+		| RouteQueryDeclaration;
 	variables: unknown;
+};
+
+/** What one spec entry warms: the key (checked for an observer first) and the
+ * call that fills the cache. Strategy per entry shape (legacy factory pair or
+ * kit declaration), built once so the loop below stays shape-agnostic. */
+type WarmPlan = {
+	queryKey: QueryKey;
+	warm: (queryClient: QueryClient, meta: QueryMeta) => Promise<void>;
+};
+
+/** Only when the source declares it: an explicit `undefined` would overwrite
+ * the QueryClient default and make every warm hover refetch (C1). */
+const withDefinedStaleTime = <T extends object>(
+	base: T,
+	staleTime: number | undefined,
+): T | (T & { staleTime: number }) =>
+	staleTime === undefined ? base : { ...base, staleTime };
+
+const planFromFactory = (
+	options: RouteQueryOptions<unknown> | RouteInfiniteQueryOptions<unknown>,
+	variables: unknown,
+): WarmPlan => {
+	const queryKey = options.queryKey(variables);
+	const staleTime = options.staleTime;
+
+	if ('initialPageParam' in options) {
+		return {
+			queryKey,
+			warm: async (queryClient, meta) => {
+				await queryClient.infiniteQuery(
+					withDefinedStaleTime(
+						{
+							queryKey,
+							queryFn: ({
+								pageParam,
+								signal,
+							}: QueryFunctionContext<QueryKey, unknown>) =>
+								options.fetcher(variables, pageParam, signal),
+							initialPageParam: options.initialPageParam,
+							// `GetNextPageParamFunction` is contravariant on the page type;
+							// the entry erased it, so re-type it at the one call site.
+							getNextPageParam:
+								options.getNextPageParam as GetNextPageParamFunction<
+									unknown,
+									unknown
+								>,
+							meta,
+						},
+						staleTime,
+					),
+				);
+			},
+		};
+	}
+
+	return {
+		queryKey,
+		warm: async (queryClient, meta) => {
+			await queryClient.query(
+				withDefinedStaleTime(
+					{ queryKey, queryFn: () => options.fetcher(variables), meta },
+					staleTime,
+				),
+			);
+		},
+	};
+};
+
+const planFromDeclaration = (
+	declaration: RouteQueryDeclaration<unknown>,
+	variables: unknown,
+): WarmPlan => {
+	// Single re-typing boundary: the declaration is erased to `{ queryKey }`
+	// (see RouteQueryDeclaration); both shapes are related, so one assertion.
+	const fetchOptions = declaration.getFetchOptions(
+		variables,
+	) as KitFetchOptions;
+	const { queryKey, queryFn, staleTime, gcTime } = fetchOptions;
+	// Spread only what the declaration set: an explicit `undefined` would
+	// overwrite the QueryClient defaults (C1).
+	const settings = {
+		...(staleTime !== undefined && { staleTime }),
+		...(gcTime !== undefined && { gcTime }),
+	};
+
+	return {
+		queryKey,
+		warm: async (queryClient, meta) => {
+			await queryClient.query({ queryKey, queryFn, meta, ...settings });
+		},
+	};
+};
+
+const toWarmPlan = (entry: RouteQuerySpecEntry): WarmPlan => {
+	// The spec couples a factory with its own variables at the call site; the
+	// entry type erases the pair to `never` (see RouteQueryOptions), so re-widen
+	// it once here — the single boundary that erases it. Both directions are
+	// related, so this is a legal single assertion: no `any`, no `never`.
+	const { options, variables } = entry as {
+		options:
+			| RouteQueryOptions<unknown>
+			| RouteInfiniteQueryOptions<unknown>
+			| RouteQueryDeclaration<unknown>;
+		variables: unknown;
+	};
+	if ('getFetchOptions' in options) {
+		return planFromDeclaration(options, variables);
+	}
+	return planFromFactory(options, variables);
 };
 
 /**
  * Warms every query the destination page renders, without awaiting: navigation
  * never waits for data (spec §4.2.2). A failure — a rejected fetch **or** a
- * synchronously throwing `queryKey` — is logged and swallowed: the page's own
- * `useQuery` at mount is the request that reports its cause through
+ * synchronously throwing key builder — is logged and swallowed: the page's own
+ * query hook at mount is the request that reports its cause through
  * `QueryDisplay` (spec §4.2.7).
  *
  * A query that already has an observer is skipped: the page that renders it
  * owns it, and re-warming it would clobber its options/meta and turn a hover
  * into a possible logout (M3, spec §8).
  *
- * A factory's `staleTime` is passed only when the factory declares one: an
- * explicit `staleTime: undefined` overwrites the QueryClient default in
+ * A source's `staleTime` is passed only when it declares one: an explicit
+ * `staleTime: undefined` overwrites the QueryClient default in
  * `defaultQueryOptions` (C1), turning every warm hover into a refetch.
  *
  * `meta.routePreload` is advisory only: `handleAuthedQueryError` skips it only
@@ -98,70 +230,19 @@ export const preloadRouteQueries = (
 
 	for (const entry of Object.values(spec)) {
 		try {
-			// The spec couples a factory with its own variables at the call site;
-			// the entry type erases the pair to `never` (see RouteQueryOptions), so
-			// re-widen it once here — the single boundary that erases it. Both
-			// directions are related, so this is a legal single assertion: no `any`,
-			// no `never`.
-			const { options, variables } = entry as {
-				options:
-					| RouteQueryOptions<unknown>
-					| RouteInfiniteQueryOptions<unknown>;
-				variables: unknown;
-			};
-			const queryKey = options.queryKey(variables);
+			const plan = toWarmPlan(entry);
 
 			// A mounted query is already managed by its page (M3): warming it would
 			// only clobber `query.options` and could earn a 401 the page's observer
 			// turns into a logout. Cold / unobserved only.
 			const existing = queryClient
 				.getQueryCache()
-				.find({ queryKey, exact: true });
+				.find({ queryKey: plan.queryKey, exact: true });
 			if (existing !== undefined && existing.getObserversCount() > 0) {
 				continue;
 			}
 
-			// Only when the factory declares it: an explicit `undefined` would
-			// overwrite the QueryClient default and make every warm hover refetch
-			// (C1). Two explicit call sites rather than a conditional spread.
-			const staleTime = options.staleTime;
-
-			if ('initialPageParam' in options) {
-				const infiniteOptions = {
-					queryKey,
-					queryFn: ({
-						pageParam,
-						signal,
-					}: QueryFunctionContext<QueryKey, unknown>) =>
-						options.fetcher(variables, pageParam, signal),
-					initialPageParam: options.initialPageParam,
-					// `GetNextPageParamFunction` is contravariant on the page type;
-					// the entry erased it, so re-type it at the one call site.
-					getNextPageParam:
-						options.getNextPageParam as GetNextPageParamFunction<
-							unknown,
-							unknown
-						>,
-					meta,
-				};
-				void (
-					staleTime === undefined
-						? queryClient.infiniteQuery(infiniteOptions)
-						: queryClient.infiniteQuery({ ...infiniteOptions, staleTime })
-				).catch(logFailure);
-				continue;
-			}
-
-			const queryOptions = {
-				queryKey,
-				queryFn: () => options.fetcher(variables),
-				meta,
-			};
-			void (
-				staleTime === undefined
-					? queryClient.query(queryOptions)
-					: queryClient.query({ ...queryOptions, staleTime })
-			).catch(logFailure);
+			void plan.warm(queryClient, meta).catch(logFailure);
 		} catch (error) {
 			logFailure(error);
 		}

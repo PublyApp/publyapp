@@ -25,9 +25,11 @@ vi.mock('~/lib/query/tenants-for-picker', () => ({
 	useResolvedWorkspaceTenantId: () => mocks.tenantId,
 }));
 
+// eslint-disable-next-line import/first
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
+
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { TENANT_PERMISSION } from './effective-permissions';
-// eslint-disable-next-line import/first
 import { usePermissions } from './use-permissions';
 
 let queryClient: QueryClient;
@@ -86,7 +88,7 @@ describe('usePermissions(tenant)', () => {
 		const { result } = renderHook(() => usePermissions(), { wrapper });
 		await waitFor(() => expect(result.current.status).toBe('ready'));
 
-		const key = ['tenant', 'effective-permissions', 'tenant-1'];
+		const key = tenantPermissionsApi.effectivePermissions.getKey('tenant-1');
 		const query = queryClient.getQueryCache().find({ queryKey: key });
 		expect(query).toBeDefined();
 		expect(query?.observers[0]?.options.staleTime).toBe(Infinity);
@@ -102,16 +104,14 @@ describe('usePermissions(tenant)', () => {
 
 		mocks.scopeAuthDataGet.mockRejectedValue(new Error('boom'));
 		await queryClient.refetchQueries({
-			queryKey: ['tenant', 'effective-permissions', 'tenant-1'],
+			queryKey: tenantPermissionsApi.effectivePermissions.getKey('tenant-1'),
 		});
 
 		await waitFor(() =>
 			expect(
-				queryClient.getQueryState([
-					'tenant',
-					'effective-permissions',
-					'tenant-1',
-				])?.status,
+				queryClient.getQueryState(
+					tenantPermissionsApi.effectivePermissions.getKey('tenant-1'),
+				)?.status,
 			).toBe('error'),
 		);
 		expect(result.current.status).toBe('ready');
