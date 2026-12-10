@@ -1,0 +1,7 @@
+# Temporary, owner-approved exception (2026-12-09), issue #2703.
+# libc6 2.43-2ubuntu2.7 in mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra;
+# Ubuntu ships the fix in 2.43-2ubuntu2.8 but Microsoft has not rebuilt the image yet.
+# Exposure: the OUTPUT_CHARSET environment variable, which only we set in the container.
+# The entry expires on its own: after this date the scan blocks again.
+# Remove it with the base-image digest bump that carries libc6 2.43-2ubuntu2.8.
+CVE-2026-136270 exp:2026-12-16

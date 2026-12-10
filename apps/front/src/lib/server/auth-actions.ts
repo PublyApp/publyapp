@@ -14,6 +14,7 @@ import {
 } from '@org/shared-ts/validations/auth.validations';
 
 import { createClient } from '../api-client/client-manager';
+import { parseServerInput } from './parse-server-input';
 import { classifyPrecheckFailure } from './precheck-outcome';
 import { throwServerFailure } from './server-failure';
 
@@ -112,7 +113,7 @@ const requestEmailVerificationWithClient = async (
  * transport outcome. It must not reveal whether an account exists.
  */
 export const requestEmailVerification = createServerFn({ method: 'POST' })
-	.validator((data): EmailInput => EmailInputSchema.parse(data))
+	.validator((data): EmailInput => parseServerInput(EmailInputSchema, data))
 	.handler(async ({ data }) => {
 		const client = createClient({ getSessionToken: () => undefined });
 
@@ -155,7 +156,9 @@ const serializeDeliveryFailure = (
 export const registerAndRequestEmailVerification = createServerFn({
 	method: 'POST',
 })
-	.validator((data): RegisterInput => RegisterInputSchema.parse(data))
+	.validator((data): RegisterInput =>
+		parseServerInput(RegisterInputSchema, data),
+	)
 	.handler(async ({ data }) => {
 		const client = createClient({ getSessionToken: () => undefined });
 		const result = await registerWithClient(client, data);
@@ -186,7 +189,7 @@ export const registerAndRequestEmailVerification = createServerFn({
  * network/transport failure.
  */
 export const requestPasswordReset = createServerFn({ method: 'POST' })
-	.validator((data): EmailInput => EmailInputSchema.parse(data))
+	.validator((data): EmailInput => parseServerInput(EmailInputSchema, data))
 	.handler(async ({ data }) => {
 		const client = createClient({ getSessionToken: () => undefined });
 		const body = {
@@ -225,7 +228,9 @@ type CheckEmailVerificationTokenResult =
  * `classifyPrecheckFailure` keeps that reason separate (users-auth-r6-F1).
  */
 export const checkEmailVerificationToken = createServerFn({ method: 'POST' })
-	.validator((data): CheckTokenInput => CheckTokenInputSchema.parse(data))
+	.validator((data): CheckTokenInput =>
+		parseServerInput(CheckTokenInputSchema, data),
+	)
 	.handler(async ({ data }): Promise<CheckEmailVerificationTokenResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
 
@@ -247,7 +252,9 @@ type CheckResetPasswordTokenResult =
 	| { ok: false; reason: 'invalid' | 'unavailable' };
 
 export const checkResetPasswordToken = createServerFn({ method: 'POST' })
-	.validator((data): CheckTokenInput => CheckTokenInputSchema.parse(data))
+	.validator((data): CheckTokenInput =>
+		parseServerInput(CheckTokenInputSchema, data),
+	)
 	.handler(async ({ data }): Promise<CheckResetPasswordTokenResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
 
@@ -276,7 +283,9 @@ const ResetPasswordInputSchema = z.object({
 });
 
 export const resetPassword = createServerFn({ method: 'POST' })
-	.validator((data): ResetPasswordInput => ResetPasswordInputSchema.parse(data))
+	.validator((data): ResetPasswordInput =>
+		parseServerInput(ResetPasswordInputSchema, data),
+	)
 	.handler(async ({ data }) => {
 		const client = createClient({ getSessionToken: () => undefined });
 		const body = {

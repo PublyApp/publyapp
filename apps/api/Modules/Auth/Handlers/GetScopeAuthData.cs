@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Services;
@@ -70,6 +72,7 @@ public sealed class GetScopeAuthData {
 		[FromServices] ITenantService tenantService,
 		[FromServices] IAccountService accountService,
 		[FromServices] IRoleService roleService,
+		[FromServices] IPermissionService permissionService,
 		CancellationToken cancellationToken
 	) {
 		if (!authContext.IsAuthenticated) {
@@ -87,42 +90,14 @@ public sealed class GetScopeAuthData {
 		}
 
 		if (query.IsStaffScope()) {
-			// Staff scope reuses this payload shape with a reserved scope identifier.
-			var isUserStaffUser = await accountService.IsUserStaffUserAsync(userId, cancellationToken);
-
-			if (!isUserStaffUser) {
-				if (logger.IsEnabled(LogLevel.Warning)) {
-					logger.LogWarning(
-						"Attempt to access staff auth data by user who is not a staff member, {@LogData}",
-						new {
-							UserId = userId,
-							Scope = query.Scope,
-						}
-					);
-				}
-
-				return TypedProblems.Forbidden("User is not a staff member", ResponseKeys.NotAStaffUser);
-			}
-
-			// Get the user's roles and permissions for the staff scope
-			var staffRoleItems = await roleService.GetStaffRolesWithPermissionsAsync(
+			return await GetScopeAuthData._GetStaffAuthDataAsync(
 				userId,
-				cancellationToken: cancellationToken
-			);
-
-			// Flatten permissions from all roles
-			var staffPermissions = staffRoleItems
-				.SelectMany(p => p.Permissions)
-				.Distinct()
-				.ToList();
-
-			return TypedResults.Ok(
-				new GetScopeAuthDataStaff {
-					Code = "staff",
-					Roles = staffRoleItems,
-					IsAdmin = staffRoleItems.Any(role => role.IsFullAccess),
-					Permissions = staffPermissions
-				}
+				query,
+				logger,
+				accountService,
+				roleService,
+				permissionService,
+				cancellationToken
 			);
 		}
 
@@ -193,18 +168,23 @@ public sealed class GetScopeAuthData {
 			);
 		}
 
+		// Roles come from RoleService, which does not check the account status, while Permissions
+		// and IsAdmin come from PermissionService, which excludes a suspended account. The payload
+		// may therefore list roles for a suspended account with empty permissions; the filters
+		// follow PermissionService, so nothing is granted. No shared usable-account specification
+		// exists to reuse, and a second copy of that rule is not added here.
 		var tenantRoleItems = await roleService.GetUserRolesWithPermissionsForTenantAsync(
 			userId,
 			tenantId,
 			cancellationToken
 		);
 
-		// This read must reflect the full effective permission set. Do not apply the write-side
-		// max-roles cap here or auth data can silently omit valid permissions.
-		var tenantPermissions = tenantRoleItems
-			.SelectMany(role => role.Permissions)
-			.Distinct()
-			.ToList();
+		// Same computation as the authorization filters, with no write-side max-roles cap, so the
+		// UI never shows more or less than the filters grant.
+		var tenantPermissionSet = await permissionService.GetTenantPermissionsAsync(
+			userId,
+			tenantId
+		);
 
 		return TypedResults.Ok(
 			new GetScopeAuthDataTenant {
@@ -212,8 +192,59 @@ public sealed class GetScopeAuthData {
 				Name = tenant.Name,
 				Code = tenant.Code,
 				Roles = tenantRoleItems,
-				IsAdmin = tenantRoleItems.Any(role => role.IsFullAccess),
-				Permissions = tenantPermissions
+				IsAdmin = PermissionLogic.IsFullAccess(tenantPermissionSet),
+				Permissions = tenantPermissionSet.ToList()
+			}
+		);
+	}
+
+	private static async Task<
+		Results<
+			Ok<GetScopeAuthDataStaff>,
+			Ok<GetScopeAuthDataTenant>,
+			AppForbiddenHttpResult
+		>
+	> _GetStaffAuthDataAsync(
+		Guid userId,
+		GetScopeAuthDataQuery query,
+		ILogger<GetScopeAuthData> logger,
+		IAccountService accountService,
+		IRoleService roleService,
+		IPermissionService permissionService,
+		CancellationToken cancellationToken
+	) {
+		// Staff scope reuses this payload shape with a reserved scope identifier.
+		var isUserStaffUser = await accountService.IsUserStaffUserAsync(userId, cancellationToken);
+
+		if (!isUserStaffUser) {
+			if (logger.IsEnabled(LogLevel.Warning)) {
+				logger.LogWarning(
+					"Attempt to access staff auth data by user who is not a staff member, {@LogData}",
+					new {
+						UserId = userId,
+						Scope = query.Scope,
+					}
+				);
+			}
+
+			return TypedProblems.Forbidden("User is not a staff member", ResponseKeys.NotAStaffUser);
+		}
+
+		// Get the user's roles and permissions for the staff scope
+		var staffRoleItems = await roleService.GetStaffRolesWithPermissionsAsync(
+			userId,
+			cancellationToken: cancellationToken
+		);
+
+		// Same computation as the authorization filters: a soft-deleted permission grants nothing.
+		var staffPermissionSet = await permissionService.GetPermissionsAsync(userId);
+
+		return TypedResults.Ok(
+			new GetScopeAuthDataStaff {
+				Code = "staff",
+				Roles = staffRoleItems,
+				IsAdmin = PermissionLogic.IsFullAccess(staffPermissionSet),
+				Permissions = staffPermissionSet.ToList()
 			}
 		);
 	}

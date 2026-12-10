@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -111,63 +113,23 @@ public sealed class AttachPostImageForTenant {
 			);
 		}
 
-		// Cheap early refusal so an image over the cap never reaches storage; the asset
-		// service re-checks authoritatively at insert time.
-		IReadOnlyList<IPostImage> existingImages = segmentId is { } ownerSegment
-			? await segmentService.ListAsync(
-				new FindOwnedSegmentArgs(tenantId, postIdGuid, ownerSegment), cancellationToken
-			)
-			: await assetService.ListByPostAsync(tenantId, postIdGuid, cancellationToken);
-		// A follow-up carries at most what a thread destination takes (0 to 4).
-		var imageCap = segmentId is null
-			? ProviderCapabilityRegistry.MaxImagesPerPost
-			: ProviderCapabilityRegistry.MaxImagesPerFollowUp;
-		if (existingImages.Count >= imageCap) {
-			return AttachPostImageForTenant._LimitReached(imageCap, segmentId is not null);
-		}
-		var maxBytes = AppEnvironment.Instance.UPLOAD_MAX_BYTES;
-		if (file.Length > maxBytes) {
-			return TypedProblems.PayloadTooLarge(
-				$"Image exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}",
-				ResponseKeys.PostImageTooLarge,
-				extensions: new Dictionary<string, object?> {
-					["maxBytes"] = (long)maxBytes,
-				}
-			);
+		var target = new PostImageTarget(tenantId, postIdGuid, segmentId);
+		var sizeProblem = await AttachPostImageForTenant._FindCapOrSizeProblemAsync(
+			file, target,
+			assetService, segmentService, cancellationToken
+		);
+		if (sizeProblem is not null) {
+			return sizeProblem;
 		}
 
 		// file.OpenReadStream() is seekable (ASP.NET Core buffers the multipart
 		// section before the handler runs): inspect headers, then rewind so the
 		// storage writer sees the full payload.
 		await using var uploadStream = file.OpenReadStream();
-		var inspection = ImageInspector.Inspect(uploadStream);
-		if (inspection is ImageInspector.UnknownType) {
-			return AttachPostImageForTenant._ValidationFailure(
-				"File must be a PNG, JPEG, or WEBP image",
-				ResponseKeys.PostImageUnsupportedType
-			);
-		}
-		if (inspection is ImageInspector.DegenerateDimensions) {
-			// A recognized image type declaring a zero/negative canvas: name the
-			// DIMENSIONS as the cause, not the (known) type.
-			return AttachPostImageForTenant._ValidationFailure(
-				"Image dimensions are invalid",
-				ResponseKeys.PostImageDimensionsInvalid
-			);
-		}
-		var inspected =
-			(ImageInspector.Inspected)inspection;
-
-		// Publishing carries static JPEG/PNG/WebP only (ProviderCapabilityRegistry): refuse
-		// GIF, animated WebP and APNG here with a clear message instead of failing
-		// at publish time.
-		if (!ProviderCapabilityRegistry.AcceptedImageContentTypes.Contains(inspected.ContentType)
-			|| AttachPostImageForTenant._IsAnimatedWebP(uploadStream, inspected)
-			|| AttachPostImageForTenant._IsAnimatedPng(uploadStream, inspected)) {
-			return AttachPostImageForTenant._ValidationFailure(
-				"Animated and GIF images are not supported; use a JPEG, PNG, or static WebP image",
-				ResponseKeys.PostImageAnimatedUnsupported
-			);
+		if (!AttachPostImageForTenant._TryInspectImage(
+			uploadStream, out var inspected, out var imageProblem
+		)) {
+			return imageProblem;
 		}
 		uploadStream.Position = 0;
 
@@ -182,67 +144,17 @@ public sealed class AttachPostImageForTenant {
 			);
 
 		if (admissionScope.Admission is UploadAdmissionResult.Rejected rejected) {
-			// Transparent failure cause (owner product rule): name which budget
-			// ran out and by how much, in plain words.
-			var scopeName = rejected.ExhaustedScope switch {
-				UploadBudgetScope.Global => "the shared storage budget",
-				UploadBudgetScope.CreatorUser => "your personal storage budget",
-				_ => throw new ArgumentOutOfRangeException(
-					nameof(rejected), rejected.ExhaustedScope, "Unhandled UploadBudgetScope"
-				),
-			};
-			var humanRequested = AttachPostImageForTenant._FormatBytes(rejected.RequestedBytes);
-			var humanAvailable = AttachPostImageForTenant._FormatBytes(Math.Max(0, rejected.AvailableBytes));
 			return TypedProblems.TooManyRequests(
-				$"Image refused: {scopeName} has {humanAvailable} free, which is less "
-				+ $"than this file's {humanRequested}. Remove unused images or wait "
+				$"Image refused: {rejected.DescribeShortfall()}. Remove unused images or wait "
 				+ "for capacity to free up.",
 				ResponseKeys.UploadBudgetExhausted
 			);
 		}
 
-		var admitted = (UploadAdmissionResult.Accepted)admissionScope.Admission;
-		var asset = admitted.Asset;
-
-		string relativePath;
-		try {
-			relativePath = await fileStorage.SaveAsync(
-				uploadStream, inspected.Extension, cancellationToken
-			);
-			asset.RelativePath = relativePath;
-			asset.ContentType = inspected.ContentType;
-			admissionScope.MarkCommitPending();
-		} catch (Exception exception) {
-			var cleanupConfirmed = exception is StorageWriteException {
-				CleanupConfirmed: true
-			};
-			string? attemptedPath = AttachPostImageForTenant._RelativePathOrNull(asset.RelativePath);
-			if (exception is StorageWriteException storageWriteException) {
-				attemptedPath = storageWriteException.RelativePath;
-				asset.RelativePath = storageWriteException.RelativePath;
-				// A destination write was ATTEMPTED: the blob's fate is unknown
-				// until cleanup confirms otherwise — keep bytes accounted for.
-				admissionScope.MarkCommitPending();
-			}
-			if (attemptedPath is not null && !cleanupConfirmed) {
-				try {
-					cleanupConfirmed = await fileStorage.DeleteAsync(
-						attemptedPath, CancellationToken.None
-					);
-				} catch (Exception cleanupException) {
-					logger.LogWarning(
-						cleanupException,
-						"Failed to clean up post image blob {Path} after a failed attach",
-						attemptedPath
-					);
-				}
-			}
-
-			await admissionScope.FailAsync(
-				releaseBudget: cleanupConfirmed, CancellationToken.None
-			);
-			throw;
-		}
+		var asset = ((UploadAdmissionResult.Accepted)admissionScope.Admission).Asset;
+		var relativePath = await AttachPostImageForTenant._StoreBlobAsync(
+			uploadStream, inspected, asset, admissionScope, fileStorage, logger, cancellationToken
+		);
 
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
@@ -273,61 +185,168 @@ public sealed class AttachPostImageForTenant {
 			relativePath, cancellationToken
 		);
 
-		// The try covers ONLY the entity write, on purpose: its failure is the one
-		// event that means "this blob never became one of the post's images". The
-		// inner catch handles the known 409 loser race (two appends claiming the
-		// same position) deterministically; the outer catch covers any other
-		// AttachAsync failure via a database re-check rather than an assumption
-		// about what committed.
-		Guid attachedId;
-		int attachedPosition;
+		var write = new PostImageWrite(
+			target,
+			account.UserId, relativePath, inspected, file.Length
+		);
+		return await AttachPostImageForTenant._PersistImageRowAsync(
+			write, assetService, segmentService, uploadReferences, logger, cancellationToken
+		);
+	}
+
+	/// <summary>
+	/// Cheap early refusals so an image over the cap or the byte limit never reaches storage;
+	/// the asset service re-checks the cap authoritatively at insert time.
+	/// </summary>
+	private static async Task<IResult?> _FindCapOrSizeProblemAsync(
+		IFormFile file,
+		PostImageTarget target,
+		IPostMediaAssetService assetService,
+		IPostSegmentMediaAssetService segmentService,
+		CancellationToken cancellationToken
+	) {
+		var existingImages = await AttachPostImageForTenant._ListImagesAsync(
+			target, assetService, segmentService, cancellationToken
+		);
+		// A follow-up carries at most what a thread destination takes (0 to 4).
+		var imageCap = target.SegmentId is null
+			? ProviderCapabilityRegistry.MaxImagesPerPost
+			: ProviderCapabilityRegistry.MaxImagesPerFollowUp;
+		if (existingImages.Count >= imageCap) {
+			return AttachPostImageForTenant._LimitReached(imageCap, target.SegmentId is not null);
+		}
+
+		var maxBytes = AppEnvironment.Instance.UPLOAD_MAX_BYTES;
+		if (file.Length > maxBytes) {
+			return TypedProblems.PayloadTooLarge(
+				$"Image exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}",
+				ResponseKeys.PostImageTooLarge,
+				extensions: new Dictionary<string, object?> {
+					["maxBytes"] = (long)maxBytes,
+				}
+			);
+		}
+
+		return null;
+	}
+
+	private static async Task<IReadOnlyList<IPostImage>> _ListImagesAsync(
+		PostImageTarget target,
+		IPostMediaAssetService assetService,
+		IPostSegmentMediaAssetService segmentService,
+		CancellationToken cancellationToken
+	) {
+		return target.SegmentId is { } ownerSegment
+			? await segmentService.ListAsync(
+				new FindOwnedSegmentArgs(target.TenantId, target.PostId, ownerSegment), cancellationToken
+			)
+			: await assetService.ListByPostAsync(target.TenantId, target.PostId, cancellationToken);
+	}
+
+	/// <summary>
+	/// Type and dimensions from server-side header parsing; false means
+	/// <c>problem</c> holds the refusal to return. Leaves the stream position
+	/// unspecified; the caller rewinds.
+	/// </summary>
+	private static bool _TryInspectImage(
+		Stream uploadStream,
+		[NotNullWhen(true)] out ImageInspector.Inspected? inspected,
+		[NotNullWhen(false)] out AppValidationProblemHttpResult? problem
+	) {
+		inspected = null;
+		var inspection = ImageInspector.Inspect(uploadStream);
+		if (inspection is ImageInspector.UnknownType) {
+			problem = AttachPostImageForTenant._ValidationFailure(
+				"File must be a PNG, JPEG, or WEBP image",
+				ResponseKeys.PostImageUnsupportedType
+			);
+			return false;
+		}
+		if (inspection is ImageInspector.DegenerateDimensions) {
+			// A recognized image type declaring a zero/negative canvas: name the
+			// DIMENSIONS as the cause, not the (known) type.
+			problem = AttachPostImageForTenant._ValidationFailure(
+				"Image dimensions are invalid",
+				ResponseKeys.PostImageDimensionsInvalid
+			);
+			return false;
+		}
+		var candidate = (ImageInspector.Inspected)inspection;
+
+		// Publishing carries static JPEG/PNG/WebP only (ProviderCapabilityRegistry): refuse
+		// GIF, animated WebP and APNG here with a clear message instead of failing
+		// at publish time.
+		if (!ProviderCapabilityRegistry.AcceptedImageContentTypes.Contains(candidate.ContentType)
+			|| AttachPostImageForTenant._IsAnimatedWebP(uploadStream, candidate)
+			|| AttachPostImageForTenant._IsAnimatedPng(uploadStream, candidate)) {
+			problem = AttachPostImageForTenant._ValidationFailure(
+				"Animated and GIF images are not supported; use a JPEG, PNG, or static WebP image",
+				ResponseKeys.PostImageAnimatedUnsupported
+			);
+			return false;
+		}
+
+		inspected = candidate;
+		problem = null;
+		return true;
+	}
+
+	/// <summary>
+	/// Writes the blob and stamps the admitted asset; on any failure settles the
+	/// reservation through the shared cleanup and rethrows.
+	/// </summary>
+	private static async Task<string> _StoreBlobAsync(
+		Stream uploadStream,
+		ImageInspector.Inspected inspected,
+		UploadAsset asset,
+		UploadAdmissionScope admissionScope,
+		IFileStorage fileStorage,
+		ILogger logger,
+		CancellationToken cancellationToken
+	) {
 		try {
-			if (segmentId is { } targetSegment) {
-				var segmentResult = await segmentService.AttachAsync(
-					new AttachSegmentMediaArgs(
-						TenantId: tenantId,
-						PostId: postIdGuid,
-						SegmentId: targetSegment,
-						RelativePath: relativePath,
-						ContentType: inspected.ContentType,
-						WidthPx: inspected.WidthPx,
-						HeightPx: inspected.HeightPx,
-						SizeBytes: file.Length,
-						UploadedByUserId: account.UserId
-					),
-					cancellationToken
-				);
-				if (segmentResult is AttachSegmentMediaResult.LimitReached segmentLimit) {
-					await uploadReferences.TryReleaseReferenceAsync(relativePath, cancellationToken);
-					return AttachPostImageForTenant._LimitReached(segmentLimit.MaxImages, forSegment: true);
-				}
+			var relativePath = await fileStorage.SaveAsync(
+				uploadStream, inspected.Extension, cancellationToken
+			);
+			asset.RelativePath = relativePath;
+			asset.ContentType = inspected.ContentType;
+			admissionScope.MarkCommitPending();
+			return relativePath;
+		} catch (Exception exception) {
+			await admissionScope.AbortWriteAsync(
+				exception, fileStorage,
+				(cleanupException, path) => logger.LogWarning(
+					cleanupException,
+					"Failed to clean up post image blob {Path} after a failed attach",
+					path
+				)
+			);
+			throw;
+		}
+	}
 
-				var segmentAttached = ((AttachSegmentMediaResult.Attached)segmentResult).Asset;
-				attachedId = segmentAttached.GetRequiredId();
-				attachedPosition = segmentAttached.Position;
-			} else {
-				var attachResult = await assetService.AttachAsync(
-					new AttachPostMediaArgs(
-						TenantId: tenantId,
-						PostId: postIdGuid,
-						RelativePath: relativePath,
-						ContentType: inspected.ContentType,
-						WidthPx: inspected.WidthPx,
-						HeightPx: inspected.HeightPx,
-						SizeBytes: file.Length,
-						UploadedByUserId: account.UserId
-					),
-					cancellationToken
+	// The try covers ONLY the entity write, on purpose: its failure is the one
+	// event that means "this blob never became one of the post's images". The
+	// inner catch handles the known 409 loser race (two appends claiming the
+	// same position) deterministically; the outer catch covers any other
+	// AttachAsync failure via a database re-check rather than an assumption
+	// about what committed.
+	private static async Task<IResult> _PersistImageRowAsync(
+		PostImageWrite write,
+		IPostMediaAssetService assetService,
+		IPostSegmentMediaAssetService segmentService,
+		IUploadAssetReferenceService uploadReferences,
+		ILogger logger,
+		CancellationToken cancellationToken
+	) {
+		try {
+			return write.Target.SegmentId is { } targetSegment
+				? await AttachPostImageForTenant._AttachToSegmentAsync(
+					write, targetSegment, segmentService, uploadReferences, cancellationToken
+				)
+				: await AttachPostImageForTenant._AttachToPostAsync(
+					write, assetService, uploadReferences, cancellationToken
 				);
-				if (attachResult is AttachPostMediaResult.LimitReached) {
-					await uploadReferences.TryReleaseReferenceAsync(relativePath, cancellationToken);
-					return AttachPostImageForTenant._LimitReached(ProviderCapabilityRegistry.MaxImagesPerPost);
-				}
-
-				var attached = ((AttachPostMediaResult.Attached)attachResult).Asset;
-				attachedId = attached.GetRequiredId();
-				attachedPosition = attached.Position;
-			}
 		} catch (DbUpdateException ex) when (
 			AttachPostImageForTenant._IsConcurrentAppendViolation(ex)
 		) {
@@ -335,7 +354,7 @@ public sealed class AttachPostImageForTenant {
 			// position. Release the reference we acquired so its blob is not left
 			// stuck at reference_count = 1 (#1616), and tell the client to retry.
 			await uploadReferences.TryReleaseReferenceAsync(
-				relativePath,
+				write.RelativePath,
 				cancellationToken
 			);
 			return TypedProblems.Conflict(
@@ -354,27 +373,48 @@ public sealed class AttachPostImageForTenant {
 				segmentService,
 				uploadReferences,
 				logger,
-				tenantId,
-				postIdGuid,
-				segmentId,
-				relativePath
+				write.Target,
+				write.RelativePath
 			);
 			throw;
 		}
+	}
 
-		return TypedResults.Created(
-			(string?)null,
-			new PostImageAttached {
-				Id = attachedId,
-				Position = attachedPosition,
-				Url = $"/files/{relativePath}",
-				Path = relativePath,
-				ContentType = inspected.ContentType,
-				WidthPx = inspected.WidthPx,
-				HeightPx = inspected.HeightPx,
-				AltText = null,
-			}
+	private static async Task<IResult> _AttachToSegmentAsync(
+		PostImageWrite write,
+		Guid segmentId,
+		IPostSegmentMediaAssetService segmentService,
+		IUploadAssetReferenceService uploadReferences,
+		CancellationToken cancellationToken
+	) {
+		var segmentResult = await segmentService.AttachAsync(
+			write.ToSegmentArgs(segmentId), cancellationToken
 		);
+		if (segmentResult is AttachSegmentMediaResult.LimitReached segmentLimit) {
+			await uploadReferences.TryReleaseReferenceAsync(write.RelativePath, cancellationToken);
+			return AttachPostImageForTenant._LimitReached(segmentLimit.MaxImages, forSegment: true);
+		}
+
+		var attached = ((AttachSegmentMediaResult.Attached)segmentResult).Asset;
+		return write.ToCreatedResult(attached.GetRequiredId(), attached.Position);
+	}
+
+	private static async Task<IResult> _AttachToPostAsync(
+		PostImageWrite write,
+		IPostMediaAssetService assetService,
+		IUploadAssetReferenceService uploadReferences,
+		CancellationToken cancellationToken
+	) {
+		var attachResult = await assetService.AttachAsync(
+			write.ToPostArgs(), cancellationToken
+		);
+		if (attachResult is AttachPostMediaResult.LimitReached) {
+			await uploadReferences.TryReleaseReferenceAsync(write.RelativePath, cancellationToken);
+			return AttachPostImageForTenant._LimitReached(ProviderCapabilityRegistry.MaxImagesPerPost);
+		}
+
+		var attached = ((AttachPostMediaResult.Attached)attachResult).Asset;
+		return write.ToCreatedResult(attached.GetRequiredId(), attached.Position);
 	}
 
 	/// <summary>
@@ -454,10 +494,6 @@ public sealed class AttachPostImageForTenant {
 		return inspected.ContentType == "image/png" && ImageAnimation.IsAnimatedPng(stream);
 	}
 
-	private static string? _RelativePathOrNull(string? candidate) {
-		return string.IsNullOrEmpty(candidate) ? null : candidate;
-	}
-
 	/// <summary>
 	/// Compensates a FAILED entity write by releasing the reference acquired for
 	/// <paramref name="relativePath"/> just before it. In a parallel attach storm
@@ -471,9 +507,7 @@ public sealed class AttachPostImageForTenant {
 		IPostSegmentMediaAssetService segmentService,
 		IUploadAssetReferenceService uploadReferences,
 		ILogger logger,
-		Guid tenantId,
-		Guid postId,
-		Guid? segmentId,
+		PostImageTarget target,
 		string relativePath
 	) {
 		// CancellationToken.None throughout: compensation must still run when the
@@ -489,11 +523,9 @@ public sealed class AttachPostImageForTenant {
 			// inverse bug. A live row holding OUR path therefore means "keep it";
 			// removing that row later releases this reference, so releasing here
 			// as well would double-release.
-			IReadOnlyList<IPostImage> liveAssets = segmentId is { } ownerSegment
-				? await segmentService.ListAsync(
-					new FindOwnedSegmentArgs(tenantId, postId, ownerSegment), CancellationToken.None
-				)
-				: await assetService.ListByPostAsync(tenantId, postId, CancellationToken.None);
+			var liveAssets = await AttachPostImageForTenant._ListImagesAsync(
+				target, assetService, segmentService, CancellationToken.None
+			);
 			if (liveAssets.Any(liveAsset => string.Equals(
 				liveAsset.RelativePath, relativePath, StringComparison.Ordinal
 			))) {
@@ -517,19 +549,6 @@ public sealed class AttachPostImageForTenant {
 				relativePath
 			);
 		}
-	}
-
-	private static string _FormatBytes(long bytes) {
-		if (bytes >= 1_000_000_000) {
-			return $"{bytes / 1_000_000_000.0:0.#} GB";
-		}
-		if (bytes >= 1_000_000) {
-			return $"{bytes / 1_000_000.0:0.#} MB";
-		}
-		if (bytes >= 1_000) {
-			return $"{bytes / 1_000.0:0.#} kB";
-		}
-		return $"{bytes} B";
 	}
 
 	private static AppValidationProblemHttpResult _ValidationFailure(
@@ -556,4 +575,62 @@ public record PostImageAttached {
 	public required int WidthPx { get; init; }
 	public required int HeightPx { get; init; }
 	public string? AltText { get; init; }
+}
+
+/// <summary>Which post (and optionally which follow-up segment) an image is attached to.</summary>
+internal sealed record PostImageTarget(Guid TenantId, Guid PostId, Guid? SegmentId);
+
+/// <summary>
+/// One admitted image ready to become a row: knows how to map itself to the media
+/// service arguments and to the 201 response, so the handler only orchestrates.
+/// </summary>
+internal sealed record PostImageWrite(
+	PostImageTarget Target,
+	Guid UploadedByUserId,
+	string RelativePath,
+	ImageInspector.Inspected Inspected,
+	long SizeBytes
+) {
+	internal AttachPostMediaArgs ToPostArgs() {
+		return new AttachPostMediaArgs(
+			TenantId: this.Target.TenantId,
+			PostId: this.Target.PostId,
+			RelativePath: this.RelativePath,
+			ContentType: this.Inspected.ContentType,
+			WidthPx: this.Inspected.WidthPx,
+			HeightPx: this.Inspected.HeightPx,
+			SizeBytes: this.SizeBytes,
+			UploadedByUserId: this.UploadedByUserId
+		);
+	}
+
+	internal AttachSegmentMediaArgs ToSegmentArgs(Guid segmentId) {
+		return new AttachSegmentMediaArgs(
+			TenantId: this.Target.TenantId,
+			PostId: this.Target.PostId,
+			SegmentId: segmentId,
+			RelativePath: this.RelativePath,
+			ContentType: this.Inspected.ContentType,
+			WidthPx: this.Inspected.WidthPx,
+			HeightPx: this.Inspected.HeightPx,
+			SizeBytes: this.SizeBytes,
+			UploadedByUserId: this.UploadedByUserId
+		);
+	}
+
+	internal IResult ToCreatedResult(Guid id, int position) {
+		return TypedResults.Created(
+			(string?)null,
+			new PostImageAttached {
+				Id = id,
+				Position = position,
+				Url = $"/files/{this.RelativePath}",
+				Path = this.RelativePath,
+				ContentType = this.Inspected.ContentType,
+				WidthPx = this.Inspected.WidthPx,
+				HeightPx = this.Inspected.HeightPx,
+				AltText = null,
+			}
+		);
+	}
 }

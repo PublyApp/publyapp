@@ -59,4 +59,14 @@ describe('ci-e2e-images', () => {
 			pushedDigest(reference, `localhost:5000/publyapp-e2e-front@${digest}\n`),
 		).toBe(digest);
 	});
+
+	it('drops the cache export only when asked', () => {
+		expect(composeFileArgs(false, false)).toEqual([
+			'-f',
+			'apps/front/docker-compose.test.yml',
+			'-f',
+			'apps/front/docker-compose.no-cache-export.yml',
+		]);
+		expect(composeFileArgs(false, true)).toEqual(composeFileArgs(false));
+	});
 });

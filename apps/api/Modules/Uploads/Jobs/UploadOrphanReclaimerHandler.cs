@@ -199,35 +199,70 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 			await this._WriteAuditQuietlyAsync(candidate, cancellationToken);
 		}
 
-		// ── Stale Reserved rows past the TTL ────────────────────────────────
-		// updated_at is stamped by the base mapping on every write; a Reserved row
-		// untouched longer than the TTL belongs to a writer that died before
-		// resolving its admission scope. Its bytes sit in reserved_bytes: delete
-		// the row and give them back on both scopes in the SAME statement. A live
-		// writer holding the row blocks this UPDATE until it commits/rolls back —
-		// and if it commits, the row is no longer Reserved and matches nothing.
-		var staleReleased = await this._DbContext.Database.ExecuteSqlAsync($"""
+		var staleReleased = await this._ReleaseStaleReservationsAsync(
+			staleTtlMinutes, cancellationToken
+		);
+
+		return (orphansDeleted, staleReleased);
+	}
+
+	// ── Stale Reserved rows past the TTL ────────────────────────────────
+	// updated_at is stamped by the base mapping on every write; a Reserved row
+	// untouched longer than the TTL belongs to a writer that died before
+	// resolving its admission scope. Its bytes sit in reserved_bytes: delete
+	// the row and give them back on both scopes in the SAME statement. A live
+	// writer holding the row blocks this statement until it commits/rolls back —
+	// and if it commits, the row is no longer Reserved and matches nothing.
+	//
+	// Pattern: aggregate-then-apply (Unit of Work flavour, one statement). An
+	// UPDATE ... FROM join applies at most ONE joined row per target row, so
+	// several stale reservations of the same creator used to release a single
+	// hold (#2727). The stale bytes are therefore SUMmed per budget row (global,
+	// then GROUP BY creator) before the UPDATE, and the budget rows are locked in
+	// the admission order (global row first, then creator rows by key) so this
+	// sweep can never deadlock against an admission taking the same two rows.
+	private async Task<int> _ReleaseStaleReservationsAsync(
+		int staleTtlMinutes,
+		CancellationToken cancellationToken
+	) {
+		return await this._DbContext.Database.ExecuteSqlAsync($"""
 			WITH stale AS (
-				SELECT id FROM upload_assets
+				SELECT id, size_bytes, created_by_user_id::text AS creator_key
+				FROM upload_assets
 				WHERE is_deleted = false
 					AND state = {(int)UploadAssetState.Reserved}
 					AND updated_at < now() - make_interval(mins => {staleTtlMinutes})
 				LIMIT {UploadOrphanReclaimerHandler._BatchSize}
 				FOR UPDATE SKIP LOCKED
+			), released AS (
+				SELECT {(int)UploadBudgetScope.Global} AS scope_kind,
+					NULL::text AS scope_key,
+					SUM(size_bytes) AS bytes
+				FROM stale
+				HAVING COUNT(*) > 0
+				UNION ALL
+				SELECT {(int)UploadBudgetScope.CreatorUser},
+					creator_key,
+					SUM(size_bytes)
+				FROM stale
+				GROUP BY creator_key
+			), locked AS (
+				SELECT b.id, r.bytes
+				FROM upload_budgets b
+				JOIN released r
+					ON r.scope_kind = b.scope_kind
+					AND r.scope_key IS NOT DISTINCT FROM b.scope_key
+				ORDER BY (b.scope_kind = {(int)UploadBudgetScope.Global}) DESC, b.scope_key
+				FOR UPDATE OF b
 			), budget_release AS (
 				UPDATE upload_budgets b
-				SET reserved_bytes = reserved_bytes - a.size_bytes
-				FROM upload_assets a
-				JOIN stale s ON s.id = a.id
-				WHERE (b.scope_kind = {(int)UploadBudgetScope.Global} AND b.scope_key IS NULL)
-					OR (b.scope_kind = {(int)UploadBudgetScope.CreatorUser}
-						AND b.scope_key = a.created_by_user_id::text)
+				SET reserved_bytes = b.reserved_bytes - l.bytes
+				FROM locked l
+				WHERE b.id = l.id
 			)
 			DELETE FROM upload_assets a USING stale s
 			WHERE a.id = s.id
 			""", cancellationToken);
-
-		return (orphansDeleted, staleReleased);
 	}
 
 	// Blob first: if removal fails the row survives untouched (plus a backoff

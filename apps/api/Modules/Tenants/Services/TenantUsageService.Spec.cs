@@ -336,12 +336,15 @@ public sealed class TenantUsageServiceSpec
 		Expression expression,
 		string entityName
 	) {
-		// Unwrap to find the lambda whose parameter is the root entity.
+		// A shared specification (e.g. UserAccount.IsLiveTenantMembership) is
+		// embedded as a constant lambda: expand it so the guard asserts what the
+		// specification means, then read the predicates over the root entity.
+		expression = new ConstantLambdaExpander().Visit(expression);
 		var lambda = TenantUsageServiceSpec._ExtractWhereLambda(expression);
-		var entityParam = lambda.Parameters[0];
+		var entityType = lambda.Parameters[0].Type;
 
-		var visitor = new IsDeletedNegationVisitor(entityParam);
-		visitor.Visit(lambda.Body);
+		var visitor = new IsDeletedNegationVisitor(entityType);
+		visitor.Visit(expression);
 
 		visitor.Found.Should().BeTrue(
 			$"the query for {entityName} must negate IsDeleted on the queried "
@@ -395,6 +398,19 @@ public sealed class TenantUsageServiceSpec
 		);
 	}
 
+	/// <summary>
+	/// Replaces a predicate passed as a captured specification (a constant
+	/// holding a lambda, as <c>Where(UserAccount.IsLiveTenantMembership)</c>
+	/// produces) by the lambda itself, so the visitors can see inside it.
+	/// </summary>
+	private sealed class ConstantLambdaExpander : ExpressionVisitor {
+		protected override Expression VisitConstant(ConstantExpression node) {
+			return node.Value is LambdaExpression lambda
+				? this.Visit(lambda)
+				: base.VisitConstant(node);
+		}
+	}
+
 	private sealed class LambdaFinder : ExpressionVisitor {
 		public LambdaExpression? Found { get; private set; }
 
@@ -411,15 +427,15 @@ public sealed class TenantUsageServiceSpec
 	/// inspects the LINQ expression, not the rendered SQL.
 	///
 	/// Entity-specific: only matches <c>!entity.IsDeleted</c> where
-	/// <c>entity</c> is the query's root parameter. A negation on a related
+	/// <c>entity</c> is a lambda parameter of the queried entity type. A negation on a related
 	/// entity (e.g. <c>!ua.User.IsDeleted</c>) does not count for the
 	/// entity-specific assertion.
 	/// </summary>
 	private sealed class IsDeletedNegationVisitor : ExpressionVisitor {
-		private readonly ParameterExpression _EntityParam;
+		private readonly Type _EntityType;
 
-		public IsDeletedNegationVisitor(ParameterExpression entityParam) {
-			this._EntityParam = entityParam;
+		public IsDeletedNegationVisitor(Type entityType) {
+			this._EntityType = entityType;
 		}
 
 		public bool Found { get; private set; }
@@ -449,12 +465,12 @@ public sealed class TenantUsageServiceSpec
 			} convert) {
 				expression = convert.Operand;
 			}
-			// Match `entity.IsDeleted` where entity IS the root parameter
-			// directly — NOT a member access chain like `entity.User.IsDeleted`.
+			// Match `entity.IsDeleted` where entity is a parameter of the
+			// queried type directly — NOT a member access chain like `entity.User.IsDeleted`.
 			return expression is MemberExpression {
 				Member.Name: "IsDeleted",
 				Expression: ParameterExpression param
-			} && param == this._EntityParam;
+			} && param.Type == this._EntityType;
 		}
 	}
 

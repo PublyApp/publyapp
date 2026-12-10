@@ -233,7 +233,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 		<>
 			<DataTable
 				testId="tenant-user-companies-table"
-				ariaLabel={t('companies')}
+				ariaLabel={t('organizations')}
 				columns={columns}
 				rows={rows}
 				query={query}
@@ -253,8 +253,8 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				onSizeChange={controller.onSizeChange}
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
-				searchPlaceholder={t('search-companies')}
-				noMatchTitle={t('no-matching-companies')}
+				searchPlaceholder={t('search-tenants')}
+				noMatchTitle={t('no-matching-organizations')}
 				selection={selection}
 			/>
 			<FloatingSelectionBar

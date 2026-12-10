@@ -140,16 +140,9 @@ public sealed class EditPostScheduleForTenant {
 			);
 		}
 
-		var pendingBody = postBody?.Value;
-		if (pendingBody is not null
-			&& string.IsNullOrWhiteSpace(pendingBody)) {
-			return TypedProblems.ValidationProblem(
-				"Body must not be empty",
-				ResponseKeys.BadRequest,
-				new Dictionary<string, string[]> {
-					["body"] = ["Body must not be empty."],
-				}
-			);
+		var blankBody = PostValidationRules.FindBlankBody(postBody?.Value);
+		if (blankBody is not null) {
+			return blankBody;
 		}
 
 		// Validates the whole edit (404/409/422 paths unchanged) and stages every

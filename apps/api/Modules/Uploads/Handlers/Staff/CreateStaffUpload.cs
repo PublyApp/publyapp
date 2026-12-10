@@ -7,7 +7,6 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Uploads.Audit;
-using PublyApp.Api.Modules.Uploads.Entities;
 
 namespace PublyApp.Api.Modules.Uploads.Handlers.Staff;
 
@@ -95,20 +94,8 @@ public sealed class CreateStaffUpload {
 			);
 
 		if (admissionScope.Admission is UploadAdmissionResult.Rejected rejected) {
-			// Transparent failure cause (owner product rule): name which budget ran
-			// out and by how much, in plain words, instead of a generic refusal.
-			var scopeName = rejected.ExhaustedScope switch {
-				UploadBudgetScope.Global => "the shared storage budget",
-				UploadBudgetScope.CreatorUser => "your personal storage budget",
-				_ => throw new ArgumentOutOfRangeException(
-					nameof(rejected), rejected.ExhaustedScope, "Unhandled UploadBudgetScope"
-				),
-			};
-			var humanRequested = CreateStaffUpload._FormatBytes(rejected.RequestedBytes);
-			var humanAvailable = CreateStaffUpload._FormatBytes(Math.Max(0, rejected.AvailableBytes));
 			return TypedProblems.TooManyRequests(
-				$"Upload refused: {scopeName} has {humanAvailable} free, which is less "
-				+ $"than this file's {humanRequested}. Delete unused files or wait for "
+				$"Upload refused: {rejected.DescribeShortfall()}. Delete unused files or wait for "
 				+ "capacity to free up.",
 				ResponseKeys.UploadBudgetExhausted
 			);
@@ -146,54 +133,17 @@ public sealed class CreateStaffUpload {
 				ContentType = contentType
 			});
 		} catch (Exception exception) {
-			var cleanupConfirmed = exception is StorageWriteException {
-				CleanupConfirmed: true
-			};
-			if (exception is StorageWriteException storageWriteException) {
-				asset.RelativePath = storageWriteException.RelativePath;
-				// A StorageWriteException means a destination write was ATTEMPTED:
-				// the blob's fate is unknown until cleanup confirms otherwise. Stamp
-				// commit-pending so FailAsync keeps the bytes accounted for (Stored
-				// orphan) instead of rolling the reservation away while bytes may
-				// still exist on disk.
-				admissionScope.MarkCommitPending();
-			}
-			var hasPath = !string.IsNullOrEmpty(asset.RelativePath);
-			if (hasPath && !cleanupConfirmed) {
-				try {
-					cleanupConfirmed = await fileStorage.DeleteAsync(
-						asset.RelativePath,
-						CancellationToken.None
-					);
-				} catch (Exception cleanupException) {
-					logger.LogWarning(
-						cleanupException,
-						"Failed to clean up upload blob {Path} after a failed upload operation",
-						asset.RelativePath
-					);
-				}
-			}
-
-			// A confirmed-cleanup failure releases the bytes back to every budget;
-			// an unconfirmed one keeps them accounted for via a Stored orphan row —
-			// never admitting more storage than this deployment can bound.
-			await admissionScope.FailAsync(releaseBudget: cleanupConfirmed, CancellationToken.None);
+			await admissionScope.AbortWriteAsync(
+				exception, fileStorage,
+				(cleanupException, path) => logger.LogWarning(
+					cleanupException,
+					"Failed to clean up upload blob {Path} after a failed upload operation",
+					path
+				)
+			);
 
 			throw;
 		}
-	}
-
-	private static string _FormatBytes(long bytes) {
-		if (bytes >= 1_000_000_000) {
-			return $"{bytes / 1_000_000_000.0:0.#} GB";
-		}
-		if (bytes >= 1_000_000) {
-			return $"{bytes / 1_000_000.0:0.#} MB";
-		}
-		if (bytes >= 1_000) {
-			return $"{bytes / 1_000.0:0.#} kB";
-		}
-		return $"{bytes} B";
 	}
 
 	private static AppValidationProblemHttpResult _ValidationFailure(
