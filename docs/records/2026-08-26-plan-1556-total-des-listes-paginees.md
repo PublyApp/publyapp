@@ -4,7 +4,7 @@
 - **Part of**: #282 (continuation of #1549)
 - **Branch**: `lane/wt-1556` (on `develop` `91d5539fe`, clean tree)
 - **Deliverable**: this plan + PR to `develop` stating `Closes #1556` and `Part of #282`.
-- **Writing model**: `tencent/hy3:free` (Nous Portal, effort high). Heavy file via
+- **Writing model**: an external free-tier model (effort high). Heavy file via
   `~/ai-orchestration-playbook/tools/heavy.sh`. No local e2e (CI front-e2e 4/4).
   No sub-agents (external harness CLIs blocked, exit 86).
 

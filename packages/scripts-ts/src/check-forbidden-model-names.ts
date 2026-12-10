@@ -6,8 +6,14 @@
  *   1. the file named by `FORBIDDEN_MODEL_NAMES_FILE`;
  *   2. `~/.config/publyapp/forbidden-model-names.txt`.
  * One name per line; blank lines and lines starting with `#` are ignored;
- * matching is a case-insensitive substring search. When neither file exists,
- * the check is skipped with a notice (exit 0), so CI and fresh clones pass.
+ * a name matches only as a whole token (between non-alphanumeric boundaries),
+ * case-insensitive. If FORBIDDEN_MODEL_NAMES_FILE is set but missing the check
+ * FAILS; it is skipped with a notice (exit 0) only when the variable is unset
+ * and the default file is absent, so CI and fresh clones pass.
+ *
+ * `exemptPaths` lists files (paths only, never names) that must keep names until
+ * the external closure validator accepts generic routes (#2734). It can only
+ * shrink: remove entries, never add.
  *
  * Usage: node ./packages/scripts-ts/src/check-forbidden-model-names.ts
  */
@@ -32,21 +38,41 @@ export const parseForbiddenNames = (content: string): string[] =>
 		.map((line) => line.trim().toLowerCase())
 		.filter((line) => line !== '' && !line.startsWith('#'));
 
+export const exemptPaths: readonly string[] = [
+	'.ai/project-closure-v1.json',
+	'packages/scripts-ts/src/project-closure-adapter.test.ts',
+];
+
 export type ForbiddenNameFinding = { file: string; line: number };
+
+const escapeRegExp = (value: string): string =>
+	value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
+export const buildNamesPattern = (names: readonly string[]): RegExp | null =>
+	names.length === 0
+		? null
+		: new RegExp(
+				`(?<![a-z0-9])(?:${names.map((name) => escapeRegExp(name)).join('|')})(?![a-z0-9])`,
+				'i',
+			);
 
 // Reports file and line only, never the matched name, so the list stays private.
 export const findForbiddenNames = (
 	files: ReadonlyArray<{ path: string; content: string }>,
 	names: readonly string[],
+	exempt: readonly string[] = exemptPaths,
 ): ForbiddenNameFinding[] => {
+	const pattern = buildNamesPattern(names);
 	const findings: ForbiddenNameFinding[] = [];
+	if (pattern === null) {
+		return findings;
+	}
 	for (const file of files) {
-		if (file.content.includes('\0')) {
+		if (exempt.includes(file.path) || file.content.includes('\0')) {
 			continue;
 		}
-		const lines = file.content.toLowerCase().split('\n');
-		for (const [index, text] of lines.entries()) {
-			if (names.some((name) => text.includes(name))) {
+		for (const [index, text] of file.content.split('\n').entries()) {
+			if (pattern.test(text)) {
 				findings.push({ file: file.path, line: index + 1 });
 			}
 		}
@@ -54,19 +80,42 @@ export const findForbiddenNames = (
 	return findings;
 };
 
-const resolveNamesFile = (): string | null => {
-	const candidate = process.env.FORBIDDEN_MODEL_NAMES_FILE || defaultNamesFile;
-	return existsSync(candidate) ? candidate : null;
+export type NamesFileResolution =
+	| { kind: 'found'; path: string }
+	| { kind: 'skip' }
+	| { kind: 'missing-explicit'; path: string };
+
+export const resolveNamesFile = (
+	env: Record<string, string | undefined> = process.env,
+	exists: (candidate: string) => boolean = existsSync,
+): NamesFileResolution => {
+	const explicit = env.FORBIDDEN_MODEL_NAMES_FILE;
+	if (explicit) {
+		if (!exists(explicit)) {
+			return { kind: 'missing-explicit', path: explicit };
+		}
+		return { kind: 'found', path: explicit };
+	}
+	if (!exists(defaultNamesFile)) {
+		return { kind: 'skip' };
+	}
+	return { kind: 'found', path: defaultNamesFile };
 };
 
 if (isDirectRun(import.meta.url)) {
-	const namesFile = resolveNamesFile();
-	if (namesFile === null) {
+	const resolution = resolveNamesFile();
+	if (resolution.kind === 'missing-explicit') {
+		console.error(
+			`FORBIDDEN_MODEL_NAMES_FILE is set but the file does not exist: ${resolution.path}`,
+		);
+		process.exit(1);
+	}
+	if (resolution.kind === 'skip') {
 		console.log(
 			'Forbidden model names check skipped: no names file (set FORBIDDEN_MODEL_NAMES_FILE or create ~/.config/publyapp/forbidden-model-names.txt).',
 		);
 	} else {
-		const names = parseForbiddenNames(readFileSync(namesFile, 'utf8'));
+		const names = parseForbiddenNames(readFileSync(resolution.path, 'utf8'));
 		const tracked = execFileSync('git', ['ls-files', '-z'], {
 			maxBuffer: 64 * 1024 * 1024,
 		})
