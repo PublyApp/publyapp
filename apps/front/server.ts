@@ -34,10 +34,7 @@ const server = serve({
 	// timeout. Own the drain instead: sweep idle sockets, then force-close at a
 	// 5 s bound and exit 0.
 	gracefulShutdown: false,
-	middleware: [
-		async (_request, next) => secureResponse(await next()),
-		staticFileHandler,
-	],
+	middleware: [(_request, next) => secureResponse(next), staticFileHandler],
 	fetch: (request) => handler.fetch(request),
 });
 

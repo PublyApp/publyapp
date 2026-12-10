@@ -414,14 +414,17 @@ Examples: `src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (the fir
 
 The front owns its response headers; the proxy is not trusted to add them (helmet left with
 Express, and for a while nothing replaced it). `src/server/security-headers.ts` is the one policy,
-applied by the `server.ts` middleware to every response (SSR, server functions, static files);
+applied by the `server.ts` middleware to every response of the production server and the e2e stack
+(SSR, server functions, static files, redirects, thrown errors turned into a 500). `vite dev` does not
+run `server.ts`, so it sends none of them; a COOP/CORP/XFO breakage shows up in e2e, not locally;
 `applyCspHeaders` (`src/server/csp.ts`) adds the CSP next to it. Values match the API's
 `SecurityHeadersExtensions` where they overlap: HSTS (1 year, `includeSubDomains`, never in
 development), `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options:
 DENY`. Front-only choices: `Cross-Origin-Opener-Policy: same-origin` (social connect flows are
 full-page redirects, not popups; a flow that opens a popup must move to `same-origin-allow-popups`
 in the same change) and `Cross-Origin-Resource-Policy: same-site` (not `same-origin`, so the apex
-and `www` hosts can load each other's assets). A new header is one entry in that table, with a
+and `www` hosts can load each other's assets) and a strict `Permissions-Policy` (camera, microphone,
+geolocation, payment, USB, ... denied; a feature that needs one must relax it in the same change). A new header is one entry in that table, with a
 test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
 
 ## Server-Function Boundary

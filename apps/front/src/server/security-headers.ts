@@ -23,6 +23,12 @@ const ALWAYS_ON_HEADERS: ReadonlyArray<readonly [string, string]> = [
 	['Origin-Agent-Cluster', '?1'],
 	['X-DNS-Prefetch-Control', 'off'],
 	['X-Permitted-Cross-Domain-Policies', 'none'],
+	// The front uses none of these features (checked: no media capture, geolocation,
+	// payment, USB or screen capture). Clipboard writes stay allowed (copy buttons).
+	[
+		'Permissions-Policy',
+		'camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), serial=(), hid=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()',
+	],
 ];
 
 const HSTS_VALUE = `max-age=${ONE_YEAR_SECONDS}; includeSubDomains`;
@@ -40,16 +46,45 @@ export const applySecurityHeaders = (
 	headers.delete('X-Powered-By');
 };
 
-/** Returns a copy of the response carrying the headers (a response from `fetch`/`Response.redirect` has immutable headers). */
+/**
+ * Sets the headers on the response in place (keeps srvx's fast path for static
+ * file streams). Only a response with immutable headers (`fetch`,
+ * `Response.redirect`) is copied.
+ */
 export const withSecurityHeaders = (
 	response: Response,
 	isDevelopment: boolean,
 ): Response => {
-	const headers = new Headers(response.headers);
-	applySecurityHeaders(headers, isDevelopment);
-	return new Response(response.body, {
-		status: response.status,
-		statusText: response.statusText,
-		headers,
-	});
+	try {
+		applySecurityHeaders(response.headers, isDevelopment);
+		return response;
+	} catch {
+		const headers = new Headers(response.headers);
+		applySecurityHeaders(headers, isDevelopment);
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers,
+		});
+	}
+};
+
+/**
+ * Runs the rest of the middleware chain and secures its response. A thrown
+ * handler error becomes a secured 500, so no response leaves without headers.
+ */
+export const secureNext = async (
+	next: () => Promise<Response> | Response,
+	isDevelopment: boolean,
+	onError: (error: unknown) => void,
+): Promise<Response> => {
+	try {
+		return withSecurityHeaders(await next(), isDevelopment);
+	} catch (error) {
+		onError(error);
+		return withSecurityHeaders(
+			new Response('Internal Server Error', { status: 500 }),
+			isDevelopment,
+		);
+	}
 };
