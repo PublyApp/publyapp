@@ -64,9 +64,9 @@ export const ErrorStateSurface = ({
 		role={role}
 		aria-live={ariaLive}
 		data-testid={testId}
-		// shrink-0: the list-page column must not squeeze it (#2315).
+		// shrink-0 (#2315); `*:py-12` pads the test-id block itself.
 		className={
-			scale === 'page' ? 'min-h-0 p-0' : 'min-h-60 shrink-0 px-6 py-12'
+			scale === 'page' ? 'min-h-0 p-0' : 'min-h-60 shrink-0 px-6 *:py-12'
 		}
 	>
 		<ErrorState.Pictogram icon={icon} tone={tone} />

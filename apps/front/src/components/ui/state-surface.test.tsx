@@ -88,6 +88,13 @@ describe('state-surface', () => {
 		expect(wrapper?.className).toContain('min-h-60');
 	});
 
+	test('inline vertical padding is applied to the block that carries the test id', () => {
+		render(<ErrorStateSurface title="Boom" testId="boom" />);
+		expect(screen.getByTestId('boom').parentElement?.className).toContain(
+			'*:py-12',
+		);
+	});
+
 	test('page scale has no minimum height of its own: the caller owns the room', () => {
 		render(<ErrorStateSurface scale="page" title="Boom" testId="boom" />);
 		const wrapper = screen.getByTestId('boom').parentElement;
