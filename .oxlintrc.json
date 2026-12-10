@@ -122,6 +122,51 @@
 			}
 		},
 		{
+			"files": ["apps/front/src/**", "apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-globals": [
+					"error",
+					{
+						"name": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform API."
+					},
+					{
+						"name": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform API."
+					}
+				]
+			}
+		},
+		{
+			"files": ["apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "expo-secure-store",
+								"message": "Use secureStorage (lib/secure-storage); only ExpoSecureStoreAdapter imports expo-secure-store."
+							}
+						]
+					}
+				],
+				"no-console": "error"
+			}
+		},
+		{
+			"files": [
+				"apps/front/src/lib/browser-storage/adapters/**",
+				"apps/mobile/src/lib/secure-storage/expo-secure-store-adapter.ts",
+				"**/*.test.ts",
+				"**/*.test.tsx"
+			],
+			"rules": {
+				"no-restricted-globals": "off",
+				"no-restricted-imports": "off"
+			}
+		},
+		{
 			"files": ["apps/front/src/**"],
 			"rules": {
 				"complexity": ["error", { "max": 60 }]

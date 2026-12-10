@@ -25,6 +25,7 @@ import {
 } from '~/lib/api-client/client-manager';
 import { AuthBrandProvider } from '~/lib/auth/auth-brand-context';
 import { isAuthPath } from '~/lib/auth/auth-paths';
+import { readBrowserCookies } from '~/lib/browser-cookie/browser-cookie';
 import { serializePublicRuntimeEnv } from '~/lib/env';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
@@ -201,10 +202,11 @@ const resolveRootContext = async (
 		}
 	}
 	const namespaces = collectI18nNamespaces(matches);
-	if (typeof document === 'undefined') {
+	const cookies = readBrowserCookies();
+	if (cookies === undefined) {
 		return loadI18nForRequest({ data: { namespaces } });
 	}
-	const cookieLocale = parseCookie(document.cookie)[LOCALE_COOKIE_KEY];
+	const cookieLocale = parseCookie(cookies)[LOCALE_COOKIE_KEY];
 	let locale = FALLBACK_LANGUAGE;
 	if (isSupportedLanguage(cookieLocale)) {
 		locale = cookieLocale;
