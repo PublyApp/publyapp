@@ -23,7 +23,7 @@ type InvalidLinkViewProps = {
 /**
  * Shared A6 "invalid or expired link" composition, reused by the verify-email
  * and reset-password token landings, and the accept-invitation invalid state.
- * Flat state-view family — no card, no backing disc (owner decision R3-1).
+ * Rendered through the shared state adapter (radan-ui ErrorState), no card.
  */
 export const InvalidLinkView = ({
 	description,

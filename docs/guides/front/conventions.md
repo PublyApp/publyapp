@@ -647,9 +647,8 @@ Defined once in radan-ui, not copied here: [the radan-ui binding rules](https://
 - Error views (4xx/5xx) and empty/no-match list states render the **one shared adapter**
   (`components/ui/state-surface.tsx`, over radan-ui's `ErrorState` / `EmptyState`). Only the heading element (`h1` on a full page vs a
   non-`h1` inside a list) and the inline table-body wrapper differ.
-- The icon is a **bigger flat glyph (~48px), tone-colored** (neutral = `--publy-foreground-muted`,
-  danger = `--publy-danger`, primary = `--publy-primary`) — no disc, ring, box, or ghost numeral,
-  and no separator rules between sections.
+- The icon, its rings and its tilted tile are drawn by radan-ui from the `tone` (neutral or danger);
+  callers pass a Tabler icon and never restyle it. No separator rules between sections.
 - Every error state offers an action: a 500 gets **Retry + Go to home**; retry must actually
   refetch (client-side), never `window.location`.
 
