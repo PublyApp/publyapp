@@ -24,13 +24,14 @@ import { ListPageHeader } from './list-page-header';
 import { useListPage } from './list-page-state';
 import { ListTable } from './list-table';
 import { ListToolbar } from './list-toolbar';
-import type {
-	ListColumn,
-	ListFiltersValue,
-	ListFilter,
-	ListMobileCard,
-	ListSelection,
-	ListTab,
+import {
+	type ListColumn,
+	type ListFiltersValue,
+	type ListFilter,
+	type ListMobileCard,
+	type ListSelection,
+	type ListTab,
+	openerFor,
 } from './list-types';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
@@ -104,6 +105,8 @@ export type ListPageProps<T extends { id: string }> = {
 	cards?: ReactNode;
 	totals: (rows: T[]) => Map<string, string>;
 	onOpen: (row: T) => void;
+	/** Rows it rejects show no open affordance (table button, Enter, card link). */
+	canOpen?: (row: T) => boolean;
 	openLabel: (row: T) => string;
 	mobileCard: (row: T) => ListMobileCard;
 	selection?: ListSelection;
@@ -134,6 +137,48 @@ export type ListPageProps<T extends { id: string }> = {
 const FilterGlyph = ({ icon }: { icon: TablerIcon }) =>
 	createElement(icon, { 'aria-hidden': true, className: 'size-4 shrink-0' });
 
+type PanelPage = {
+	panelCounts: FilterCounts;
+	shortcut: (key: string, value: string) => void;
+};
+
+/** One side-panel group per filter flagged `panel`, with its counters. */
+const toFilterPanelGroups = <T,>(
+	filters: ListFilter<T>[],
+	filtersValue: ListFiltersValue,
+	page: PanelPage,
+): ListPanelGroup[] =>
+	filters
+		.filter((filter) => filter.panel)
+		.map((filter) => ({
+			key: filter.key,
+			title: filter.label,
+			entries: filter.choices.map((choice) => ({
+				key: `${filter.key}:${choice.value}`,
+				label: choice.label,
+				icon: choice.icon ?? <FilterGlyph icon={filter.icon} />,
+				count: page.panelCounts[filter.key]?.[choice.value] ?? null,
+				active: filtersValue[filter.key]?.includes(choice.value) ?? false,
+				onClick: () => page.shortcut(filter.key, choice.value),
+			})),
+		}));
+
+/** The groups in the page's declared order; unlisted groups go last. */
+const orderPanelGroups = (
+	groups: ListPanelGroup[],
+	order?: readonly string[],
+): ListPanelGroup[] => {
+	if (!order) {
+		return groups;
+	}
+	const rank = new Map(order.map((key, index) => [key, index] as const));
+	return [...groups].sort(
+		(a, b) =>
+			(rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) -
+			(rank.get(b.key) ?? Number.MAX_SAFE_INTEGER),
+	);
+};
+
 /**
  * The one generic list page (Shopkart OS `sk-orgs/list-page.tsx` +
  * `ListConfig<T>`): title row, collapsible StatCards, optional tabs with
@@ -149,6 +194,7 @@ const FilterGlyph = ({ icon }: { icon: TablerIcon }) =>
 export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const { t } = useTranslation('common');
 	const page = useListPage(props);
+	const opener = openerFor(props.onOpen, props.canOpen);
 	const { filters, filtersValue } = props;
 	const countsKnown = props.countsKnown ?? true;
 	// #2291: one error state. The shared resolver owns the 5xx/4xx copy and
@@ -161,36 +207,13 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	// The shared list header owns that rule for every ListPage.
 	const forbidden = resolvedError?.kind === 'forbidden';
 
-	const filterPanelGroups: ListPanelGroup[] = [];
-	for (const filter of filters) {
-		if (!filter.panel) {
-			continue;
-		}
-		filterPanelGroups.push({
-			key: filter.key,
-			title: filter.label,
-			entries: filter.choices.map((choice) => ({
-				key: `${filter.key}:${choice.value}`,
-				label: choice.label,
-				icon: choice.icon ?? <FilterGlyph icon={filter.icon} />,
-				count: page.panelCounts[filter.key]?.[choice.value] ?? null,
-				active: filtersValue[filter.key]?.includes(choice.value) ?? false,
-				onClick: () => page.shortcut(filter.key, choice.value),
-			})),
-		});
-	}
-
-	const panelGroups = [...(props.panelGroups ?? []), ...filterPanelGroups];
-	if (props.panelOrder) {
-		const rank = new Map(
-			props.panelOrder.map((key, index) => [key, index] as const),
-		);
-		panelGroups.sort(
-			(a, b) =>
-				(rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) -
-				(rank.get(b.key) ?? Number.MAX_SAFE_INTEGER),
-		);
-	}
+	const panelGroups = orderPanelGroups(
+		[
+			...(props.panelGroups ?? []),
+			...toFilterPanelGroups(filters, filtersValue, page),
+		],
+		props.panelOrder,
+	);
 
 	// The table keeps its shell and shows the same flat state family the old
 	// DataTable rendered (owner decision R3-4b): a search miss gets the
@@ -233,6 +256,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 			head={page.head}
 			totals={page.totalCells}
 			onOpen={props.onOpen}
+			canOpen={props.canOpen}
 			openLabel={props.openLabel}
 			rowLabel={
 				props.rowLabel ??
@@ -252,7 +276,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 						return (
 							<ListCard
 								key={row.id}
-								onOpen={() => props.onOpen(row)}
+								onOpen={opener(row)}
 								openLabel={props.openLabel(row)}
 								code={card.code}
 								badges={card.badges}

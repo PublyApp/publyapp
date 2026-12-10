@@ -31,6 +31,18 @@ describe('ListCard', () => {
 		expect(onOpen).toHaveBeenCalledTimes(1);
 	});
 
+	test('a card with no open handler offers no open affordance', () => {
+		const { container } = render(
+			<ListCard openLabel="Ouvrir Acme" title="Acme" sub="12 membres" />,
+		);
+
+		expect(screen.queryByRole('link')).toBeNull();
+		expect(screen.getByText('Acme')).toBeTruthy();
+		const root = container.firstElementChild as HTMLElement;
+		expect(root.getAttribute('tabindex')).toBeNull();
+		expect(root.className).not.toContain('cursor-pointer');
+	});
+
 	test('shows the e-mail once when the code repeats the sub line', () => {
 		render(
 			<ListCard

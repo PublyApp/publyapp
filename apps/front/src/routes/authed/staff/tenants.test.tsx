@@ -715,6 +715,14 @@ describe('staff tenants route (organisations list)', () => {
 			expect(detailAnchors('Initech Archive')).toHaveLength(0);
 		});
 
+		test('an archived row offers no Open action, a live row does', () => {
+			renderPage();
+			expect(
+				screen.queryByRole('button', { name: /Ouvrir Initech/ }),
+			).toBeNull();
+			expect(screen.queryByRole('link', { name: /Ouvrir Initech/ })).toBeNull();
+		});
+
 		test('a live row keeps its link to the detail page', () => {
 			mocks.search = {};
 			mocks.useStaffTenantsQuery.mockReturnValue(queryResult());

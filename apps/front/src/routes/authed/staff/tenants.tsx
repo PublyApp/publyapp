@@ -234,16 +234,14 @@ const StaffTenantsPage = () => {
 			}
 			totals={buildTenantTotals(t, counts ?? null)}
 			// An archived organisation has no detail page (the API answers 404):
-			// its row only offers the restore action.
-			onOpen={(row) => {
-				if (row.deletedAt !== null) {
-					return;
-				}
+			// its row offers no open affordance, only the restore action.
+			canOpen={(row) => row.deletedAt === null}
+			onOpen={(row) =>
 				void navigate({
 					to: '/staff/tenants/$tenantId',
 					params: { tenantId: row.id },
-				});
-			}}
+				})
+			}
 			openLabel={(row) => t('list-open-row', { name: row.name })}
 			mobileCard={buildTenantMobileCard(t, locale)}
 			selection={{

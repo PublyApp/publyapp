@@ -47,8 +47,6 @@ export type StaffTenantsQueryVariables = {
 	sortOrder?: SortOrder;
 	cursor?: string;
 	size?: number;
-	/** Archived (soft-deleted) organisations join the list; sent only when true. */
-	includeDeleted?: boolean;
 };
 
 export type StaffTenantRow = {
@@ -236,24 +234,16 @@ export const invalidateAllStaffTenantScopes = (
 
 export const buildFindStaffTenantsQueryParameters = (
 	variables: StaffTenantsQueryVariables,
-) => {
-	const base = {
-		...toListQueryParameters({
-			q: variables.q,
-			sortId: variables.sortId,
-			sortOrder: variables.sortOrder,
-			size: variables.size,
-			pagination: { kind: 'cursor', cursor: variables.cursor },
-		}),
-		status: normalizeString(variables.status),
-	};
-	const parameters: typeof base & { includeDeleted?: boolean } = base;
-	// Sent only when true: the API hides archived organisations by default.
-	if (variables.includeDeleted === true) {
-		parameters.includeDeleted = true;
-	}
-	return parameters;
-};
+) => ({
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	status: normalizeString(variables.status),
+});
 
 export const toStaffTenantRows = (
 	items: TenantAsStaffListItem[] | null | undefined,
