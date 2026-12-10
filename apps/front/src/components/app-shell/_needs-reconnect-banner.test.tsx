@@ -47,10 +47,13 @@ vi.mock('~/lib/query/provider-capabilities', async (importOriginal) => ({
 	useDisabledProviders: () => new Set(disabledProviders),
 }));
 
-vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.manage'),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: () =>
+			permissionKeys.includes('*') ||
+			permissionKeys.includes('tenant.socialaccounts.manage'),
+	}),
 }));
 
 const EN_LABELS = {

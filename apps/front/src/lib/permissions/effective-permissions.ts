@@ -2,8 +2,11 @@
  * emits them (`Permission.CreateTenantPermission` prefixes every tenant key with
  * `tenant.`). */
 export const TENANT_PERMISSION = {
+	postsView: 'tenant.posts.view',
 	postsPublish: 'tenant.posts.publish',
 	socialAccountsPublish: 'tenant.socialaccounts.publish',
+	socialAccountsManage: 'tenant.socialaccounts.manage',
+	accessSettings: 'tenant.modules.access_settings',
 } as const;
 
 export type PermissionKey =

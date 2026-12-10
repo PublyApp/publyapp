@@ -138,6 +138,16 @@ describe('usePermissions(tenant)', () => {
 		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
 	});
 
+	test('enabled: false: no request, closed even with a resolved tenant', () => {
+		const { result } = renderHook(() => usePermissions({ enabled: false }), {
+			wrapper,
+		});
+
+		expect(mocks.scopeAuthDataGet).not.toHaveBeenCalled();
+		expect(result.current.status).toBe('pending');
+		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
+	});
+
 	test('a rejected request becomes status error and stays closed', async () => {
 		mocks.scopeAuthDataGet.mockRejectedValue(new Error('403'));
 		const { result } = renderHook(() => usePermissions(), { wrapper });

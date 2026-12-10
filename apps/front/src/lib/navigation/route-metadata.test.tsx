@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { toEffectivePermissions } from '~/lib/permissions/effective-permissions';
 
 import {
 	filterRailItemsByPermissions,
@@ -10,6 +11,9 @@ import {
 	shouldShowSecondaryPanel,
 	type AppRouteMetadata,
 } from './route-metadata';
+
+const grant = (...keys: string[]) =>
+	toEffectivePermissions({ permissions: keys });
 
 describe('front route metadata', () => {
 	test('staff visible rail label keys are scoped and exact', () => {
@@ -454,7 +458,7 @@ describe('front route metadata', () => {
 
 		test('filterRailItemsByPermissions keeps items whose required key is granted', () => {
 			const items = getRailItems('tenant');
-			const allowed = new Set<string>(['tenant.posts.view']);
+			const allowed = grant('tenant.posts.view');
 			const filtered = filterRailItemsByPermissions(items, allowed);
 			// `account` has no required key → always visible; `posts` survives
 			// because its key is granted; `settings` drops (key missing).
@@ -463,7 +467,7 @@ describe('front route metadata', () => {
 
 		test('filterRailItemsByPermissions keeps only unconditioned items when the set is empty', () => {
 			const items = getRailItems('tenant');
-			const filtered = filterRailItemsByPermissions(items, new Set());
+			const filtered = filterRailItemsByPermissions(items, grant());
 			// Only `account` survives (it requires no permission); `settings`
 			// and `posts` need keys the empty set doesn't grant.
 			expect(filtered.map((item) => item.id)).toEqual(['account']);
@@ -471,25 +475,11 @@ describe('front route metadata', () => {
 
 		test('filterRailItemsByPermissions keeps everything when every key is allowed', () => {
 			const items = getRailItems('tenant');
-			const allowed = new Set<string>([
-				'tenant.modules.access_dashboard',
+			const allowed = grant(
 				'tenant.modules.access_settings',
 				'tenant.posts.view',
-				'tenant.modules.access_users',
-			]);
+			);
 			const filtered = filterRailItemsByPermissions(items, allowed);
-			expect(filtered).toEqual(items);
-		});
-
-		test('the "*" admin sentinel keeps the whole rail visible without listing keys', () => {
-			// Full-access holders pass every TenantPermissionFilter gate via
-			// the backend's "*" sentinel (user-auth-data materialises it for
-			// the full-access role); scope-auth-data carries IsAdmin alongside
-			// role keys, so the filter honours the same sentinel instead of
-			// hiding modules from a full-access holder whose role lists no
-			// keys.
-			const items = getRailItems('tenant');
-			const filtered = filterRailItemsByPermissions(items, new Set(['*']));
 			expect(filtered).toEqual(items);
 		});
 
@@ -504,10 +494,10 @@ describe('front route metadata', () => {
 		});
 
 		test('getRailItemsForPath with a permission set narrows the rail to allowed items', () => {
-			const allowed = new Set<string>(['tenant.modules.access_settings']);
+			const allowed = grant('tenant.modules.access_settings');
 			expect(
 				getRailItemsForPath('/tenant/posts', {
-					allowedPermissions: allowed,
+					permissions: allowed,
 				}).map((i) => i.id),
 			).toEqual(['account', 'settings']);
 		});
@@ -553,7 +543,7 @@ describe('front route metadata', () => {
 			// decides. Under the OLD rule the `public-with-keys` entry would be
 			// hidden (non-empty list) and the result would be ['open']; the
 			// visibility rule keeps it, yielding ['open', 'public-with-keys'].
-			const allowed = new Set<string>(['something.unrelated']);
+			const allowed = grant('something.unrelated');
 			expect(
 				filterRailItemsByPermissions(items, allowed).map((i) => i.id),
 			).toEqual(['open', 'public-with-keys']);
@@ -604,7 +594,7 @@ describe('front route metadata', () => {
 
 		test("'public' entries require no permission key and survive an empty set", () => {
 			const items = getRailItems('tenant');
-			const filtered = filterRailItemsByPermissions(items, new Set());
+			const filtered = filterRailItemsByPermissions(items, grant());
 			// account is 'public' → stays; the gated entries drop. The point
 			// of #1629: openness is declared, not implied by an absent gate.
 			expect(filtered.map((item) => item.id)).toEqual(['account']);

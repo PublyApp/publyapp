@@ -18,6 +18,11 @@ import {
 	IconUsers,
 } from '@tabler/icons-react';
 import type { TablerIcon } from '@tabler/icons-react';
+import {
+	TENANT_PERMISSION,
+	type EffectivePermissions,
+	type PermissionKey,
+} from '~/lib/permissions/effective-permissions';
 import type { FileRouteTypes } from '~/routeTree.gen';
 
 export type ShellScope = 'staff' | 'tenant';
@@ -112,7 +117,7 @@ export type AppRouteMetadata =
 			 * the API enforces server-side on the underlying surface (#142). Hiding a
 			 * menu entry is convenience, NOT authorization.
 			 */
-			requiredPermissions: readonly [string, ...string[]];
+			requiredPermissions: readonly [PermissionKey, ...PermissionKey[]];
 	  });
 
 // -- Secondary panel rows
@@ -329,7 +334,7 @@ const TENANT_ROUTES: AppRouteMetadata[] = [
 		// → `modules.access_settings`), the same key the settings surface is
 		// governed by server-side.
 		visibility: 'permission-gated',
-		requiredPermissions: ['tenant.modules.access_settings'],
+		requiredPermissions: [TENANT_PERMISSION.accessSettings],
 	},
 	{
 		id: 'posts',
@@ -344,7 +349,7 @@ const TENANT_ROUTES: AppRouteMetadata[] = [
 		// GET /posts, so a hidden rail entry and a direct URL hit fail on the
 		// same missing grant (the #142 invariant the API spec pins).
 		visibility: 'permission-gated',
-		requiredPermissions: ['tenant.posts.view'],
+		requiredPermissions: [TENANT_PERMISSION.postsView],
 	},
 ];
 
@@ -375,12 +380,12 @@ export const getRailItems = (scope: ShellScope): AppRouteMetadata[] => {
 
 export type RailPermissionOptions = {
 	/**
-	 * The signed-in user's effective permission keys for the current scope
-	 * (the `permissions` list of `/auth/scope-auth-data`). When omitted, NO
-	 * filtering happens — pre-permission callers (unit tests, shells that
-	 * render before auth data lands) keep seeing the full rail.
+	 * The signed-in user's effective permissions for the current scope. When
+	 * omitted, NO filtering happens — pre-permission callers (unit tests,
+	 * shells that render before the permissions land) keep seeing the full
+	 * rail.
 	 */
-	allowedPermissions?: Set<string>;
+	permissions?: EffectivePermissions;
 };
 
 /**
@@ -394,21 +399,14 @@ export type RailPermissionOptions = {
  */
 export const filterRailItemsByPermissions = (
 	items: AppRouteMetadata[],
-	allowedPermissions: Set<string>,
-): AppRouteMetadata[] => {
-	// "*" is the backend's full-access sentinel (materialised by
-	// user-auth-data for the tenant's full-access role and honoured by
-	// TenantPermissionFilter): every rail entry stays visible.
-	if (allowedPermissions.has('*')) {
-		return items;
-	}
-	return items.filter(
+	permissions: EffectivePermissions,
+): AppRouteMetadata[] =>
+	items.filter(
 		(item) =>
 			item.visibility === 'public' ||
 			(item.visibility === 'permission-gated' &&
-				item.requiredPermissions.every((key) => allowedPermissions.has(key))),
+				permissions.can(...item.requiredPermissions)),
 	);
-};
 
 export const getRailItemsForPath = (
 	pathname: string,
@@ -420,12 +418,12 @@ export const getRailItemsForPath = (
 	}
 
 	const items = getRailItems(scope);
-	const allowed = options?.allowedPermissions;
-	if (!allowed) {
+	const permissions = options?.permissions;
+	if (!permissions) {
 		return items;
 	}
 
-	return filterRailItemsByPermissions(items, allowed);
+	return filterRailItemsByPermissions(items, permissions);
 };
 
 const getActiveAppRoute = (pathname: string): AppRouteMetadata | undefined => {

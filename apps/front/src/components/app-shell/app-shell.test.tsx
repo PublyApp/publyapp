@@ -154,8 +154,15 @@ vi.mock('./_needs-reconnect-banner', () => ({
 // the shell suites exercise layout/breadcrumb/banner behaviour without a
 // query layer. The AUTHORITATIVE permission-filter tests live in
 // route-metadata.test.tsx (pure) and the e2e/integration surface.
-vi.mock('~/lib/query/scope-auth-data', () => ({
-	useTenantSurfacePermissions: () => mocks.tenantPermissions,
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () =>
+		mocks.tenantPermissions === undefined
+			? { status: 'pending', can: () => false }
+			: {
+					status: 'ready',
+					can: (...keys: string[]) =>
+						keys.every((key) => mocks.tenantPermissions?.includes(key)),
+				},
 }));
 
 vi.mock('~/components/ui/drawer', () => ({

@@ -36,7 +36,7 @@ import type {
 	AppRouteMetadata,
 	SecondaryPanelItem,
 } from '../../lib/navigation/route-metadata';
-import { useTenantSurfacePermissions } from '../../lib/query/scope-auth-data';
+import { usePermissions } from '../../lib/permissions/use-permissions';
 import { useUiStore } from '../../lib/store/ui-store';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
@@ -231,17 +231,15 @@ const AuthedWorkspaceShell = ({
 	});
 	const activeRoute = getActiveRailItem(pathname);
 	// #142 — the tenant rail narrows to what the signed-in member may use.
-	// Permissions come from /auth/scope-auth-data per resolved workspace
-	// tenant; while that payload is in flight (or no workspace resolves) it
-	// is absent and the FULL rail renders — hiding an entry must never be a
-	// lie of a loading state, and every gate stays independently enforced
-	// server-side anyway. The facade re-reads the same picker resolver under
-	// the identical `enabled` contract (shared query cache).
-	// preload-exempt: session-stable shell chrome (staleTime/gcTime Infinity), fetched once per workspace tenant
-	const tenantPermissions = useTenantSurfacePermissions(isTenantSurface);
+	// Permissions come from the permissions facade per resolved workspace
+	// tenant; until it is `ready` (in flight, error, no workspace) the FULL
+	// rail renders — hiding an entry must never be a lie of a loading state,
+	// and every gate stays independently enforced server-side anyway.
+	// preload-exempt: session-stable shell chrome (staleTime Infinity), fetched once per workspace tenant
+	const tenantPermissions = usePermissions({ enabled: isTenantSurface });
 	const railItems = getRailItemsForPath(pathname, {
-		allowedPermissions:
-			tenantPermissions !== undefined ? new Set(tenantPermissions) : undefined,
+		permissions:
+			tenantPermissions.status === 'ready' ? tenantPermissions : undefined,
 	});
 	const secondaryItems = getSecondaryPanelItems(pathname);
 	// #2291 M4: the panel heading names the page the user is actually on
