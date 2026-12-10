@@ -163,6 +163,7 @@ public sealed class PublicationFailureCategoryWireSpec {
 	[InlineData(PublicationFailureReason.MediaMissing, "media_missing")]
 	[InlineData(PublicationFailureReason.LeftAggregator, "left_aggregator")]
 	[InlineData(PublicationFailureReason.CannotConfirm, "cannot_confirm")]
+	[InlineData(PublicationFailureReason.ProviderNotSupported, "provider_not_supported")]
 	public void ItShouldFormatEachJobHandlerReasonAsItsWireCode(PublicationFailureReason reason, string wire) {
 		PublicationFailureCategoryWire.FormatReason(reason).Should().Be(wire);
 	}

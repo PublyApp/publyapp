@@ -474,6 +474,71 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		sessions.Opens.Should().Be(0, "not even a session is opened for it");
 	}
 
+	// #2739: a network with no native integration is refused at lookup. The account is fine,
+	// so it is never flagged; no session is opened and nothing is sent.
+	[Fact]
+	public async Task ItShouldFailWithProviderNotSupportedAndLeaveTheAccountActiveForANetworkWithNoNativeRoute() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Provider = SocialProvider.Facebook;
+		await db.SaveChangesAsync();
+		var publishProvider = new FakePublishProvider(PublishPublicationJobHandlerSpec._Published()) {
+			Supported = false,
+		};
+		var sessions = FakeSessions.Opened();
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, sessions);
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		publication.FailureReason.Should().Be(PublicationFailureReason.ProviderNotSupported);
+		publication.LastError.Should().BeNull("the sentence is the front's, the API stores only the code");
+		publishProvider.Requests.Should().BeEmpty();
+		sessions.Opens.Should().Be(0);
+		var reloaded = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		await db.Entry(reloaded).ReloadAsync();
+		reloaded.Status.Should().Be(SocialAccountStatus.Active, "reconnecting cannot help, the account is fine");
+	}
+
+	// The service-level outcome maps the same way, never as an account problem.
+	[Fact]
+	public async Task ItShouldMapANotSupportedPublishResultToProviderNotSupportedWithoutFlaggingTheAccount() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var publishProvider = new FakePublishProvider(new PublishResult.NotSupported("no native integration"));
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
+
+		await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		publication.FailureReason.Should().Be(PublicationFailureReason.ProviderNotSupported);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		await db.Entry(account).ReloadAsync();
+		account.Status.Should().Be(SocialAccountStatus.Active);
+	}
+
 	// The scheduled path: a row still Scheduled at dispatch time goes straight to Failed.
 	[Fact]
 	public async Task ItShouldFailAScheduledPublicationOfADisabledProviderAtDispatch() {
@@ -2690,6 +2755,12 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		}
 
 		public List<PublishRequest> Requests { get; } = [];
+
+		public bool Supported { get; init; } = true;
+
+		public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+			return this.Supported;
+		}
 
 		public IReadOnlyList<string> RemoteRecords { get { return this._Records; } }
 

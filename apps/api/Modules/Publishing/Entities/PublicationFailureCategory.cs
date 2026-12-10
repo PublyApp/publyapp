@@ -57,6 +57,8 @@ public enum PublicationFailureReason {
 	LeftAggregator = 11,
 	/// <summary>The earlier write could not be confirmed, so nothing was sent again.</summary>
 	CannotConfirm = 12,
+	/// <summary>The network has no integration on the account's route; the account itself is fine.</summary>
+	ProviderNotSupported = 13,
 }
 
 /// <summary>
@@ -88,6 +90,7 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.MediaMissing => "media_missing",
 			PublicationFailureReason.LeftAggregator => "left_aggregator",
 			PublicationFailureReason.CannotConfirm => "cannot_confirm",
+			PublicationFailureReason.ProviderNotSupported => "provider_not_supported",
 			_ => throw new ArgumentOutOfRangeException(
 				nameof(reason), reason, "Unhandled PublicationFailureReason"
 			),
@@ -339,6 +342,7 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.AlreadyMaybePublished
 				or PublicationFailureReason.LeftAggregator
 				or PublicationFailureReason.CannotConfirm
+				or PublicationFailureReason.ProviderNotSupported
 				or null => null,
 			_ => null,
 		};

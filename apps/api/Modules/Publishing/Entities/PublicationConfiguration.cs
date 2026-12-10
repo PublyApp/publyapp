@@ -35,7 +35,7 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_Publication_FailureReason",
-			"failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)"
+			"failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)"
 		));
 
 		builder.ToTable(table => table.HasCheckConstraint(

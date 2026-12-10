@@ -212,6 +212,19 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			);
 		}
 
+		if (!this._SocialPublish.IsSupported(targetAccount.Provider, targetAccount.DeliveryRoute)) {
+			// No integration for this network on this route (#2739): the account is fine, so it is
+			// not flagged. Nothing is sent and no session is opened.
+			return await this._FailRunAsync(
+				run,
+				null,
+				PublicationFailureCategory.Unknown,
+				PublicationFailureReason.ProviderNotSupported,
+				cancellationToken,
+				PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total)
+			);
+		}
+
 		var effective = run.Effective;
 		var contentFailure = PublishValidationService.Validate(
 			effective.Body,
@@ -584,6 +597,15 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 					content.Cause,
 					PublicationFailureCategory.FixContent,
 					PublicationFailureReason.ContentRefused,
+					cancellationToken,
+					progress
+				);
+			case PublishResult.NotSupported:
+				return await this._FailRunAsync(
+					run,
+					null,
+					PublicationFailureCategory.Unknown,
+					PublicationFailureReason.ProviderNotSupported,
 					cancellationToken,
 					progress
 				);

@@ -92,6 +92,7 @@
 	"publication-reason-media-missing-in-segment": "Image {{image}} of segment {{segment}} is no longer available.",
 	"publication-reason-left-aggregator": "The page left the aggregator after a post that could not be confirmed. Check the page.",
 	"publication-reason-cannot-confirm": "The earlier write could not be confirmed, so nothing was sent again.",
+	"publication-reason-provider-not-supported": "This network cannot be published to from this account yet. Your account is fine, nothing to reconnect.",
 	"publication-progress": "Published {{published}} of {{total}} segments; segment {{segment}} failed.",
 	"publication-with-progress": "{{progress}} {{message}}",
 	"publication-reason-with-cause": "{{message}} ({{cause}})",
