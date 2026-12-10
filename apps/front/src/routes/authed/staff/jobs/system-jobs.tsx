@@ -17,12 +17,12 @@ import {
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffDeadLettersQueryOptions,
-	staffJobPermissionsQueryOptions,
 	staffJobQueueQueryOptions,
 	staffSystemJobDefinitionsQueryOptions,
 	toStaffSystemJobDefinitionRows,
 	useStaffSystemJobDefinitionsQuery,
 } from '~/lib/query/staff-jobs';
+import { staffJobsApi } from '~/lib/query/staff-jobs-api';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { jobLabel } from './_job-catalogue';
@@ -95,8 +95,8 @@ const staffSystemJobsQueries = ({
 			variables: { size: 1 },
 		},
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffJobsApi.permissions,
+			variables: undefined,
 		},
 	};
 };

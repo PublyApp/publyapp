@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 
@@ -89,6 +90,11 @@ export const currentUserApi = router('current-user', {
 		retry: false,
 	}),
 });
+
+/** Re-resolves the signed-in user everywhere it is read (tab-sync logout). */
+export const invalidateCurrentUser = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) => queryClient.invalidateQueries({ queryKey: currentUserApi.getKey() });
 
 type CurrentUserQueryOptions = {
 	enabled?: boolean;

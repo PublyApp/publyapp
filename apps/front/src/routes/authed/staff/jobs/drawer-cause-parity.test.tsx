@@ -60,7 +60,7 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<
 			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
 		>(),
-	// The detail hook is local to dead-letter.tsx (not exported): `useQuery` is the only real seam.
+	// The detail hook (`useStaffDeadLetterDetailsQuery`) lives in lib/query/staff-jobs.ts: `useQuery` is the real seam.
 	useQuery: vi.fn<(options: UseQueryOptions) => Record<string, unknown>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
@@ -705,7 +705,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			'staff-jobs',
 			'dead-letter',
 			'detail',
-			'dl-1',
+			{ deadLetterId: 'dl-1' },
 		]);
 	});
 });
