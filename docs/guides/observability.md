@@ -1,19 +1,16 @@
 # Observability: custom meters and job metrics
 
-OpenTelemetry export is attached by `ConfigureOpenTelemetry()` (`apps/api/Lib/Diagnostics/OpenTelemetryConfigExtensions.cs`) only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. A .NET `Meter` only leaves the process when the metrics pipeline subscribes to its name ([#2788](https://github.com/PublyApp/publyapp/issues/2788)).
+## What is exported, and where
+
+OpenTelemetry export is attached by `ConfigureOpenTelemetry()` (`apps/api/Lib/Diagnostics/OpenTelemetryConfigExtensions.cs`) **only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set**. Today only the local Aspire AppHost sets it, so the metrics below are visible in the local Aspire dashboard. **Production has no collector yet**: nothing sets the variable there, so nothing leaves the process in production. Choosing a backend or collector is an owner decision, tracked separately ([#2788](https://github.com/PublyApp/publyapp/issues/2788) only makes the metrics exportable). Until then the job counters keep their structured-log twins for log-based alerting.
 
 ## Adding a custom meter
 
-One catalogue, `ApiMeters` (`apps/api/Lib/Diagnostics/ApiMeters.cs`), holds every custom meter name:
-
-1. Add a `const string` to `ApiMeters` and list it in `ApiMeters.All`.
-2. Create the meter from that constant (`new Meter(ApiMeters.X)`), never from a string literal.
-
-`WithMetrics(...)` calls `AddApiMeters()` once, which registers all of `ApiMeters.All`. Do not call `AddMeter` anywhere else. `ApiMetersRegistrationSpec` fails when a `PublyApp.*` meter exists in the process without being in `ApiMeters.All`, and proves the job instruments reach a metrics reader.
+Name every custom `Meter` (and `ActivitySource`) `PublyApp.<Area>`. The metrics pipeline subscribes with one wildcard, `AddMeter("PublyApp.*")` (`OpenTelemetryConfigExtensions.CustomTelemetryPattern`, shared with traces), so a new meter is exported with no registration and no list to update. A meter named outside `PublyApp.*` is not exported. `OpenTelemetryMetricsExportSpec` proves the job instruments and a probe meter `PublyApp.SpecProbe` reach an in-process exporter through that same pattern.
 
 ## Exported job metrics (meter `PublyApp.Jobs`)
 
-Every instrument carries `instance` (the worker replica id, same value as `job_queue.locked_by`).
+The `JobsMetrics` instruments (counters, histograms, `jobs.last_success_at`) carry `instance` (the worker replica id, same value as `job_queue.locked_by`). Because it is `{MachineName}:{Guid}` per process, every restart opens a new series set per `instance x tag combination`: mind this cardinality once a production backend exists (a View dropping `instance` is the likely answer). The `JobQueueMonitorService` gauges carry no `instance` tag; they are told apart by the resource `service.instance.id`.
 
 | Instrument | Type | Tags | Meaning |
 | --- | --- | --- | --- |
@@ -37,7 +34,7 @@ Every instrument carries `instance` (the worker replica id, same value as `job_q
 | `email.log_failures_1h` | observable gauge | none | Failed email log rows in the last hour |
 | `jobs.queue_dead_tuples` | observable gauge | none | PostgreSQL dead tuples in `job_queue` |
 | `jobs.prepared_state_overdue_seconds` | observable gauge | none | Prepared-state sweep lag; no value before the first sample |
-| `scheduler.leader_present` | observable gauge | none | 1 if a scheduler leader exists, 0 if not; every replica reports |
+| `scheduler.leader_present` | observable gauge | none | 1 if a scheduler leader exists, 0 if not; every replica reports; no value before the first sample |
 | `scheduler.last_sync_at` | observable gauge | none | Last scheduler sync (leader only) |
 
 Observable gauges read the latest sample taken every 60 s by `JobQueueMonitorService`.

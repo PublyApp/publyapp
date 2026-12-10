@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Diagnostics;
 using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Messaging.Entities;
 
@@ -136,7 +135,7 @@ public sealed class JobQueueMonitorService : BackgroundService, IDisposable {
 
 		// Gauges pull from the latest sample. Named on the engine meter so every
 		// job-related signal lives under one meter (§7.1/§7.2).
-		this._Meter = new Meter(ApiMeters.Jobs);
+		this._Meter = new Meter(JobsMetrics.MeterName);
 
 		this._Meter.CreateObservableGauge("jobs.due_depth", this._ObserveDueDepth);
 		this._Meter.CreateObservableGauge("jobs.oldest_due_age_seconds", this._ObserveOldestDueAge);

@@ -1,7 +1,5 @@
 using System.Diagnostics.Metrics;
 
-using PublyApp.Api.Lib.Diagnostics;
-
 namespace PublyApp.Api.Infrastructure.Jobs;
 
 /// <summary>
@@ -13,11 +11,12 @@ namespace PublyApp.Api.Infrastructure.Jobs;
 /// by instance, which it can only do if the instance is on the wire.
 ///
 /// Every counter increment has a structured-log twin (event name + the same tags), so
-/// log-based alerting works before any metrics exporter exists; an OTel/Prometheus
-/// exporter is a wiring follow-up, not a redesign.
+/// log-based alerting works without a metrics backend. The meter matches the
+/// <c>PublyApp.*</c> OpenTelemetry wildcard; export rules and the instrument list are in
+/// <c>docs/guides/observability.md</c> (no production collector yet).
 /// </summary>
 public sealed class JobsMetrics {
-	public const string MeterName = ApiMeters.Jobs;
+	public const string MeterName = "PublyApp.Jobs";
 
 	private static readonly Meter _Meter = new(JobsMetrics.MeterName);
 
