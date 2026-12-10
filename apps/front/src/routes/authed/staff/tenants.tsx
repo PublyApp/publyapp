@@ -32,6 +32,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { TenantBulkActions } from './_tenants-list-bulk-actions';
 import { tenantColumns } from './_tenants-list-columns';
 import {
+	buildArchivedTenantTotals,
 	buildTenantFacetCounts,
 	buildTenantFilters,
 	buildTenantPanelFacetCounts,
@@ -161,6 +162,14 @@ const StaffTenantsPage = () => {
 
 	// Read once for the whole table (and warmed by the loader), not per row.
 	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
+	// With « archived » in the status filter the footer describes the archived
+	// rows, not the live figures the API counts.
+	const archivedTotals = search.status.includes('archived')
+		? {
+				only: isArchivedOnly(search.status),
+				count: panel?.status?.archived ?? 0,
+			}
+		: null;
 	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
 
 	const filtersValue: ListFiltersValue = {
@@ -232,7 +241,11 @@ const StaffTenantsPage = () => {
 					<TenantStatCards counts={counts ?? null} t={t} />
 				)
 			}
-			totals={buildTenantTotals(t, counts ?? null)}
+			totals={
+				archivedTotals
+					? buildArchivedTenantTotals(t, counts ?? null, archivedTotals)
+					: buildTenantTotals(t, counts ?? null)
+			}
 			// An archived organisation has no detail page (the API answers 404):
 			// its row offers no open affordance, only the restore action.
 			canOpen={(row) => row.deletedAt === null}

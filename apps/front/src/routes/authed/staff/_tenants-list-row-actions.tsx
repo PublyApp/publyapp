@@ -121,6 +121,8 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 				description={spec.description}
 				confirmLabel={spec.label}
 				isPending={spec.isPending}
+				// Only destructive actions confirm in the red tone (conventions guide).
+				tone={spec.tone === 'destructive' ? 'danger' : 'primary'}
 				onConfirm={() => void perform()}
 				onOpenChange={setIsOpen}
 			/>

@@ -138,6 +138,8 @@ const TRANSLATIONS = {
 	'list-total-active_other': '{{count}} actives',
 	'list-total-pending_one': '{{count}} en attente',
 	'list-total-pending_other': '{{count}} en attente',
+	'list-total-archived_one': '{{count}} archivée',
+	'list-total-archived_other': '{{count}} archivées',
 	'list-total-suspended_one': '{{count}} suspendue',
 	'list-total-suspended_other': '{{count}} suspendues',
 	'list-total-active-week': '{{count}} actives cette semaine',
@@ -675,10 +677,32 @@ describe('staff tenants route (organisations list)', () => {
 						nextCursor: null,
 						totalCount: 1,
 						counts,
-						panelCounts,
+						panelCounts: {
+							...panelCounts,
+							status: { ...panelCounts.status, archived: 1 },
+						},
 					},
 				}),
 			);
+		});
+
+		test('the restore confirmation is not destructive', () => {
+			renderPage();
+			fireEvent.click(
+				screen.getByTestId('staff-tenants-table-actions-tenant-3'),
+			);
+			fireEvent.click(screen.getByRole('menuitem', { name: /Restaurer/ }));
+			expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+				'primary',
+			);
+		});
+
+		test('the footer totals describe the archived rows, not the live ones', () => {
+			renderPage();
+			// 1 archived row listed: never the live « 2 organisations · 1 active… ».
+			expect(screen.queryByText(/2 organisations/)).toBeNull();
+			expect(screen.getAllByText('1 archivée').length).toBeGreaterThan(0);
+			expect(screen.getAllByText('1 organisation').length).toBeGreaterThan(0);
 		});
 
 		test('shows the restore action for a holder of tenants.restore', () => {

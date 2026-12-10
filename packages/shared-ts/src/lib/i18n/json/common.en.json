@@ -1692,6 +1692,8 @@
 	"list-total-pending_other": "{{count}} pending",
 	"list-total-suspended_one": "{{count}} suspended",
 	"list-total-suspended_other": "{{count}} suspended",
+	"list-total-archived_one": "{{count}} archived",
+	"list-total-archived_other": "{{count}} archived",
 	"list-export-file": "organizations",
 	"list-aria": "Organizations (staff)",
 	"list-select-row": "Select {{name}}",
