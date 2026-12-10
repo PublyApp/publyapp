@@ -99,6 +99,8 @@
 	"publication-category-reconnect": "Reconnect",
 	"publication-category-retry-later": "Retry later",
 	"publication-category-unknown": "Unknown",
+	"publication-category-unsupported": "Not supported",
+	"publication-category-message-unsupported": "This network cannot be published to from this account yet. Nothing to reconnect or retry.",
 	"publication-retry-disabled-permission": "You need publishing permissions to retry.",
 	"publication-retry-disabled-reconnect": "Reconnect the account first, then retry.",
 	"publication-retry-disabled-superseded": "Retry is only available on the newest publication of this post and account.",

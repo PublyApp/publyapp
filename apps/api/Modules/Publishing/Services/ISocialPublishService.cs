@@ -18,9 +18,7 @@ public interface ISocialPublishService {
 	/// opened, so an unsupported network is refused at lookup instead of surfacing as an
 	/// account to reconnect (#2739).
 	/// </summary>
-	bool IsSupported(SocialProvider provider, DeliveryRoute route) {
-		return true;
-	}
+	bool IsSupported(SocialProvider provider, DeliveryRoute route);
 
 	/// <summary>
 	/// READ-ONLY check of an ambiguous earlier write (#2176); never writes. The default

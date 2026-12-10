@@ -30,7 +30,7 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_Publication_FailureCategory",
-			"failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5)"
+			"failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5, 6)"
 		));
 
 		builder.ToTable(table => table.HasCheckConstraint(

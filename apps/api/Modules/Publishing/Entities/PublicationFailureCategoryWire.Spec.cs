@@ -37,6 +37,15 @@ public sealed class PublicationFailureCategoryWireSpec {
 		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Paused, null).Should().Be("reconnect");
 		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, PublicationFailureCategory.NeedsReview)
 			.Should().Be("needs_review");
+		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, PublicationFailureCategory.Unsupported)
+			.Should().Be("unsupported");
+	}
+
+	[Fact]
+	public void ItShouldShowAnUnsupportedNetworkUnderItsOwnCategoryEvenWhenOnlyTheReasonIsStored() {
+		PublicationFailureCategoryWire.FormatForStatus(
+			PublicationStatus.Failed, null, PublicationFailureReason.ProviderNotSupported
+		).Should().Be("unsupported");
 	}
 
 	[Theory]

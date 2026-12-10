@@ -16,6 +16,7 @@ describe('publicationFailurePresentation', () => {
 		['retry_later', 'retry'],
 		['unknown', 'retry'],
 		['needs_review', 'review'],
+		['unsupported', 'none'],
 	])('%s maps to one primary action (%s)', (category, action) => {
 		expect(
 			publicationFailurePresentation('failed', category, true)?.primaryAction,
@@ -123,6 +124,7 @@ describe('failureCauseMessageKey', () => {
 		['retry_later', 'posts:publication-category-message-retry-later'],
 		['unknown', 'posts:publication-category-message-unknown'],
 		['needs_review', 'posts:publication-category-message-needs-review'],
+		['unsupported', 'posts:publication-category-message-unsupported'],
 	])('%s has its own translated message', (category, key) => {
 		expect(failureCauseMessageKey('failed', category)).toBe(key);
 	});

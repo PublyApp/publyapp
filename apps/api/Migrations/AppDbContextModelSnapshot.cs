@@ -1631,7 +1631,7 @@ namespace PublyApp.Api.Migrations
 
                     b.ToTable("publications", t =>
                         {
-                            t.HasCheckConstraint("CK_Publication_FailureCategory", "failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5)");
+                            t.HasCheckConstraint("CK_Publication_FailureCategory", "failure_category IS NULL OR failure_category IN (1, 2, 3, 4, 5, 6)");
 
                             t.HasCheckConstraint("CK_Publication_FailureDetail", "(failure_segment IS NULL OR failure_segment >= 1) AND (failure_segment_total IS NULL OR failure_segment_total >= 1) AND (failure_image IS NULL OR failure_image >= 1)");
 

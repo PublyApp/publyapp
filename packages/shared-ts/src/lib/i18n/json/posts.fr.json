@@ -99,6 +99,8 @@
 	"publication-category-reconnect": "Reconnexion",
 	"publication-category-retry-later": "Réessayer plus tard",
 	"publication-category-unknown": "Inconnu",
+	"publication-category-unsupported": "Non pris en charge",
+	"publication-category-message-unsupported": "Ce réseau n'est pas encore pris en charge pour ce compte. Rien à reconnecter ni à relancer.",
 	"publication-retry-disabled-permission": "Vous devez avoir les droits de publication pour réessayer.",
 	"publication-retry-disabled-reconnect": "Reconnectez d'abord le compte, puis réessayez.",
 	"publication-retry-disabled-superseded": "Seule la publication la plus récente de ce post et de ce compte peut être relancée.",
