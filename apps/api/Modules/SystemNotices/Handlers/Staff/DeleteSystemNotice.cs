@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.SystemNotices.Audit;
 using PublyApp.Api.Modules.SystemNotices.Services;
 
 namespace PublyApp.Api.Modules.SystemNotices.Handlers.Staff;
@@ -45,7 +45,7 @@ public sealed class DeleteSystemNotice {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.SystemNoticeDeleted,
+				Action: SystemNoticeAuditActions.System.Notice.Deleted,
 				TargetId: noticeIdGuid
 			),
 			cancellationToken

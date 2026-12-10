@@ -11,8 +11,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -481,7 +481,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		await BulkActionAudits.WriteManyBestEffortAsync(
 			auditLogService,
 			actorUserId,
-			AuditActions.InvitationCreated,
+			InvitationAuditActions.Invitation.Created,
 			succeededInvitations.Select(invitation => invitation.InvitationId).ToList(),
 			invitationId => new {
 				Email = emailByInvitationId[invitationId],
