@@ -573,6 +573,8 @@ describe('staff user details route shell', () => {
 		const alertDialog = screen.getByRole('alertdialog', {
 			name: 'Suspend staff member',
 		});
+		// Suspending is destructive: the confirm button stays red.
+		expect(alertDialog.getAttribute('data-tone')).toBe('danger');
 		const confirmButton = within(alertDialog).getByRole('button', {
 			name: 'Suspend',
 		});

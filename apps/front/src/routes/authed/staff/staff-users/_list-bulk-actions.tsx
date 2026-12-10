@@ -10,6 +10,7 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -66,10 +67,6 @@ const INELIGIBLE_MESSAGE_KEYS = {
 	reactivate: 'bulk-reactivate-disabled-no-suspended-users',
 	delete: 'bulk-delete-disabled-until-all-suspended',
 } satisfies Record<StaffUserActionKey, string>;
-
-/** Confirm tone rule (conventions guide): red only for a destructive action. */
-const confirmToneFor = (action: StaffUserPendingAction): 'danger' | 'primary' =>
-	action === 'reactivate' ? 'primary' : 'danger';
 
 const getConfirmDialogConfig = (
 	action: StaffUserPendingAction,
@@ -267,7 +264,7 @@ export const StaffUsersListBulkActions = ({
 				title={dialogConfig.title}
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
-				tone={confirmToneFor(pendingAction)}
+				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}
 				onConfirm={() => {
 					if (pendingAction) {

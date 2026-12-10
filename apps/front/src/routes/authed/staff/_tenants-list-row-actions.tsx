@@ -9,7 +9,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import {
+	ConfirmDialog,
+	confirmToneForVariant,
+} from '~/components/ui/confirm-dialog';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
@@ -121,8 +124,7 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 				description={spec.description}
 				confirmLabel={spec.label}
 				isPending={spec.isPending}
-				// Red only for a destructive action (conventions guide, confirm tone).
-				tone={spec.tone === 'destructive' ? 'danger' : 'primary'}
+				tone={confirmToneForVariant(spec.tone)}
 				onConfirm={() => void perform()}
 				onOpenChange={setIsOpen}
 			/>

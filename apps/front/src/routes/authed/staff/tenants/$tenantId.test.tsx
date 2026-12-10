@@ -582,6 +582,37 @@ describe('staff tenant details route', () => {
 		expect(mocks.removeQueries).toHaveBeenCalled();
 	});
 
+	test.each([
+		{ status: 401, shouldLogout: true },
+		{ status: 403, shouldLogout: false },
+	])(
+		'a $status failure while deleting closes the dialog, stays on the page and logs out only when the session ended',
+		async ({ status, shouldLogout }) => {
+			mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
+			mocks.deleteTenantMutation.mockRejectedValue({
+				status,
+				responseStatusCode: status,
+			});
+			mocks.shouldLogoutForFailure.mockReturnValue(shouldLogout);
+			renderRouteComponent(Route);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+			const dialog = await screen.findByRole('alertdialog');
+			fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+			await waitFor(() => {
+				expect(mocks.shouldLogoutForFailure).toHaveBeenCalled();
+			});
+			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(mocks.removeQueries).not.toHaveBeenCalled();
+			await waitFor(() => {
+				expect(screen.queryByTestId('logout-redirect') !== null).toBe(
+					shouldLogout,
+				);
+			});
+		},
+	);
+
 	test('renders the not-found view for 400 malformed-id failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
 			stubHookResult<typeof useStaffTenantDetailsQuery>(

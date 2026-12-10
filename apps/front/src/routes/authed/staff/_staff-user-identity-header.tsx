@@ -6,6 +6,7 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 
 import { ConfirmHeaderInfo } from './_staff-user-delete-confirm';
 import {
@@ -26,10 +27,6 @@ type HeaderUser = {
 /** Identity header of the staff user details page: back link, avatar,
  * name with role/status pills, edit link and the suspend/reactivate
  * confirm dialog. Extracted so each render unit stays reviewable. */
-/** Confirm tone rule (conventions guide): red only for a destructive action. */
-const confirmToneFor = (labelKey: string): 'danger' | 'primary' =>
-	labelKey === 'reactivate' ? 'primary' : 'danger';
-
 export const StaffUserIdentityHeader = ({
 	user,
 	userId,
@@ -112,7 +109,7 @@ export const StaffUserIdentityHeader = ({
 							title={t(getSuspendDialogKeys(user.status).titleKey)}
 							description={t(getSuspendDialogKeys(user.status).descriptionKey)}
 							confirmLabel={t(`common:${getSuspendLabelKey(user.status)}`)}
-							tone={confirmToneFor(getSuspendLabelKey(user.status))}
+							tone={lifecycleConfirmTone(getSuspendLabelKey(user.status))}
 							isPending={isLifecyclePending}
 							onConfirm={() => {
 								onConfirmLifecycle();

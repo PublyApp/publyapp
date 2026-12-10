@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { IconX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 
@@ -29,6 +30,25 @@ export type ConfirmDialogProps = {
 const footerButtonClass =
 	'h-auto min-h-9 max-w-full py-1.5 text-center whitespace-normal';
 
+/** Confirm tone rule (conventions guide): red only for a destructive action.
+ * The one place that turns an action's own menu variant into a dialog tone. */
+export const confirmToneForVariant = (
+	variant: string | null | undefined,
+): 'danger' | 'primary' => (variant === 'destructive' ? 'danger' : 'primary');
+
+/** Keeps the last tone while the dialog closes: callers derive the tone from a
+ * pending action that is already null by then, which flashed the default red. */
+export const useStickyTone = (
+	isOpen: boolean,
+	tone: 'danger' | 'primary',
+): 'danger' | 'primary' => {
+	const [shownTone, setShownTone] = useState(tone);
+	if (isOpen && shownTone !== tone) {
+		setShownTone(tone);
+	}
+	return isOpen ? tone : shownTone;
+};
+
 export const ConfirmDialog = ({
 	isOpen,
 	title,
@@ -44,6 +64,7 @@ export const ConfirmDialog = ({
 }: ConfirmDialogProps) => {
 	const { t } = useTranslation('common');
 	const resolvedCancelLabel = cancelLabel ?? t('cancel');
+	const effectiveTone = useStickyTone(isOpen, tone);
 
 	return (
 		<DialogPrimitive.Root
@@ -61,7 +82,7 @@ export const ConfirmDialog = ({
 				<DialogPrimitive.Popup
 					role="alertdialog"
 					data-slot="confirm-dialog"
-					data-tone={tone}
+					data-tone={effectiveTone}
 					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex w-[min(480px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-0 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
 					<div
@@ -110,7 +131,7 @@ export const ConfirmDialog = ({
 						</Button>
 						<Button
 							type="button"
-							variant={tone === 'danger' ? 'destructive' : 'default'}
+							variant={effectiveTone === 'danger' ? 'destructive' : 'default'}
 							className={`${footerButtonClass} font-semibold`}
 							onClick={onConfirm}
 							loading={isPending}

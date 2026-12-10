@@ -13,7 +13,10 @@ import {
 	BulkActionsMenu,
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
-import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import {
+	ConfirmDialog,
+	confirmToneForVariant,
+} from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import {
 	displayLocalMutationFailure,
@@ -99,7 +102,7 @@ const confirmToneFor = (
 	action: PendingLifecycleAction,
 ): 'danger' | 'primary' => {
 	const item = items.find((candidate) => candidate.key === action);
-	return item && item.variant !== 'destructive' ? 'primary' : 'danger';
+	return confirmToneForVariant(item?.variant);
 };
 
 /**

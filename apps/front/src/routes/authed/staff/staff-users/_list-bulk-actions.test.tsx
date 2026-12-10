@@ -331,6 +331,9 @@ describe('#820 StaffUsersListBulkActions', () => {
 				'Are you sure you want to suspend 1 staff member(s)?',
 			),
 		).toBeTruthy();
+		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+			'danger',
+		);
 		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 
 		await waitFor(() =>

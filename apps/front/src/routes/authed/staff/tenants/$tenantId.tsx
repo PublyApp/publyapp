@@ -12,6 +12,7 @@ import {
 	DetailGrid,
 	DetailMain,
 } from '~/components/ui/detail-layout';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffTenantUsersQueryOptions,
@@ -75,11 +76,6 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 		variables: tenantUsersPreviewVariables(tenantId),
 	},
 });
-
-/** Confirm tone rule (conventions guide): red only for a destructive action. */
-const lifecycleConfirmTone = (
-	action: PendingLifecycleAction,
-): 'danger' | 'primary' => (action === 'reactivate' ? 'primary' : 'danger');
 
 const StaffTenantDetailsPage = () => {
 	const { tenantId } = Route.useParams();
