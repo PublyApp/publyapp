@@ -1033,13 +1033,10 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				[args.TenantId],
 				cancellationToken
 			);
-			var isActiveMember =
-				member.Status != AccountStatus.Suspended
-				&& await this._DbContext.User.AnyAsync(u =>
-					u.Id == member.UserId
-					&& !u.IsDeleted
-					&& u.Status != UserStatus.Suspended,
-					cancellationToken);
+			var memberUser = await this._DbContext.User
+				.AsNoTracking()
+				.SingleOrDefaultAsync(u => u.Id == member.UserId, cancellationToken);
+			var isActiveMember = memberUser is not null && member.IsUsableFor(memberUser);
 			var activeFullAccessCount =
 				await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
 					this._DbContext,

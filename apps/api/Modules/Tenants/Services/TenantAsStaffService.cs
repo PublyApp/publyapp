@@ -1056,11 +1056,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		// Atomic update with WHERE clause checking current state (race condition safe)
 		var rowsAffected = await this._DbContext.Tenant
-			.Where(t =>
-				t.Id == tenantId &&
-				!t.IsDeleted &&
-				t.Status != TenantStatus.Suspended &&
-				t.Status == TenantStatus.Active)
+			.Where(Tenant.IsUsable)
+			.Where(t => t.Id == tenantId)
 			.ExecuteUpdateAsync(
 				setters => setters
 					.SetProperty(t => t.Status, TenantStatus.Suspended)
