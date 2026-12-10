@@ -1,6 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-
 using PublyApp.Api.Data;
 
 namespace PublyApp.Api.Modules.Uploads.Entities;
@@ -21,29 +18,21 @@ namespace PublyApp.Api.Modules.Uploads.Entities;
 /// between them; release subtracts from reserved. Both run inside the caller's
 /// transaction so a rolled-back upload never leaves phantom reservations.
 /// </summary>
-[Table("upload_budgets")]
 public class UploadBudget : INoTenantEntity {
-	[Key]
-	[Column("id")]
 	public Guid? Id { get; set; }
 
-	[Column("scope_kind")]
 	public UploadBudgetScope ScopeKind { get; set; } = UploadBudgetScope.Global;
 
 	/// <summary>
 	/// Scope discriminator: null for the global pool; the creator user id or the
 	/// purpose string otherwise. Unique per (scope_kind, scope_key).
 	/// </summary>
-	[Column("scope_key")]
 	public string? ScopeKey { get; set; }
 
-	[Column("max_bytes")]
 	public required long MaxBytes { get; set; }
 
-	[Column("reserved_bytes")]
 	public long ReservedBytes { get; set; }
 
-	[Column("committed_bytes")]
 	public long CommittedBytes { get; set; }
 }
 

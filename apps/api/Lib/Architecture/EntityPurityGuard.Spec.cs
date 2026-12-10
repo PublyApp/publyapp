@@ -19,12 +19,9 @@ namespace PublyApp.Api.Lib.Architecture;
 /// or <c>System.ComponentModel.DataAnnotations.Schema</c>.
 /// Kept on purpose: pure validation attributes (<c>[EmailAddress]</c> on <c>User</c>) and the
 /// <c>System.ComponentModel.DataAnnotations</c> namespace, because they describe input rules,
-/// not the database; JSON attributes too. <c>BaseAttributes</c> (in <c>Data/</c>, not in an
-/// <c>Entities/</c> folder) still carries its <c>[Key]</c>/<c>[Column]</c> attributes: it is the
-/// shared base of every entity and moves with the last batch.
-/// The allow-list is exact (file + hit count) and can only shrink: an entry whose file has fewer
-/// or more hits than listed fails, a file with hits and no entry fails, a missing file fails.
-/// Migrating a module means deleting its entries.
+/// not the database; JSON attributes too. The shared bases in <c>Data/BaseAttributes.cs</c> are
+/// scanned the same way (their mapping lives in <c>BaseAttributesMapping</c>).
+/// There is no allow-list and no exception: any hit fails.
 /// </summary>
 public sealed class EntityPurityGuardSpec {
 	private static readonly HashSet<string> _MappingAttributes = new(StringComparer.Ordinal) {
@@ -48,30 +45,8 @@ public sealed class EntityPurityGuardSpec {
 
 	private const string _EfCoreNamespace = "Microsoft.EntityFrameworkCore";
 
-	// Modules not migrated yet (#2690). Delete an entry when its file is clean; never add one.
-	private static readonly Dictionary<string, int> _NotMigrated = new(StringComparer.Ordinal) {
-		["Modules/Aggregators/Entities/AggregatorConnection.cs"] = 9,
-		["Modules/Impersonations/Entities/ImpersonationSessionEnd.cs"] = 6,
-		["Modules/Messaging/Entities/EmailLog.cs"] = 19,
-		["Modules/Messaging/Entities/EmailLogEvidenceEvent.cs"] = 12,
-		["Modules/Messaging/Entities/EmailPreparedSend.cs"] = 7,
-		["Modules/Permissions/Entities/Permission.cs"] = 10,
-		["Modules/Projects/Entities/Project.cs"] = 9,
-		["Modules/RateLimiting/Entities/RateLimitCounter.cs"] = 8,
-		["Modules/Roles/Entities/Role.cs"] = 11,
-		["Modules/Roles/Entities/RolePermission.cs"] = 6,
-		["Modules/SystemNotices/Entities/SystemNotice.cs"] = 11,
-		["Modules/Tenants/Entities/Tenant.cs"] = 18,
-		["Modules/Tenants/Entities/TenantStatusHistory.cs"] = 11,
-		["Modules/Uploads/Entities/UploadAsset.cs"] = 10,
-		["Modules/Uploads/Entities/UploadBudget.cs"] = 9,
-		["Modules/Users/Entities/User.cs"] = 16,
-		["Modules/Users/Entities/UserAccount.cs"] = 12,
-		["Modules/Users/Entities/UserAccountRole.cs"] = 6
-	};
-
 	[Fact]
-	public void ItShouldFindNoMappingAttributeOrEfCoreUsingOutsideTheAllowList() {
+	public void ItShouldFindNoMappingAttributeOrEfCoreUsingOnAnyEntity() {
 		var apiRoot = ApiSourceRoot.Find();
 		var actual = EntityPurityGuardSpec._EntityFiles(apiRoot)
 			.Select(file => (
@@ -81,21 +56,12 @@ public sealed class EntityPurityGuardSpec {
 			.Where(entry => entry.Hits > 0)
 			.ToDictionary(entry => entry.File, entry => entry.Hits, StringComparer.Ordinal);
 
-		var problems = new List<string>();
-		foreach (var (file, hits) in actual.OrderBy(entry => entry.Key, StringComparer.Ordinal)) {
-			if (!EntityPurityGuardSpec._NotMigrated.TryGetValue(file, out var allowed)) {
-				problems.Add($"{file}: {hits} mapping attribute(s)/EF Core using(s); move them to its IEntityTypeConfiguration<T>");
-			} else if (allowed != hits) {
-				problems.Add($"{file}: allow-list says {allowed}, file has {hits}; update the entry (it may only go down) or delete it at 0");
-			}
-		}
-
-		foreach (var file in EntityPurityGuardSpec._NotMigrated.Keys.Except(actual.Keys, StringComparer.Ordinal)) {
-			problems.Add($"{file}: allow-listed but clean or missing; delete the entry");
-		}
+		var problems = actual
+			.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+			.Select(entry => $"{entry.Key}: {entry.Value} mapping attribute(s)/EF Core using(s); move them to its IEntityTypeConfiguration<T>");
 
 		string.Join('\n', problems).Should().BeEmpty(
-			"entities under Modules/*/Entities must not carry EF Core mapping attributes or EF Core usings (#2690)"
+			"entities under Modules/*/Entities and the shared base classes must not carry EF Core mapping attributes or EF Core usings (#2690)"
 		);
 	}
 
@@ -154,9 +120,11 @@ public sealed class EntityPurityGuardSpec {
 	private static IEnumerable<string> _EntityFiles(string apiRoot) {
 		var modulesRoot = Path.Combine(apiRoot, "Modules");
 
-		return Directory.EnumerateFiles(modulesRoot, "*.cs", SearchOption.AllDirectories)
+		var moduleEntities = Directory.EnumerateFiles(modulesRoot, "*.cs", SearchOption.AllDirectories)
 			.Where(file => Path.GetRelativePath(modulesRoot, file).Replace('\\', '/').Split('/') is [_, "Entities", ..])
 			.Where(file => !file.EndsWith(".Spec.cs", StringComparison.Ordinal)
 				&& !file.EndsWith("Configuration.cs", StringComparison.Ordinal));
+
+		return moduleEntities.Append(Path.Combine(apiRoot, "Data", "BaseAttributes.cs"));
 	}
 }

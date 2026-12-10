@@ -1,7 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
-
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -9,12 +6,9 @@ using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Projects.Entities;
 
-[Table("projects")]
-[Index(nameof(Project.TenantId), nameof(Project.Name), IsUnique = true)]
 public class Project : BaseAttributes, ITenantEntity {
 	private PublyApp.Api.Modules.Tenants.Entities.Tenant? _Tenant;
 
-	[Column("tenant_id")]
 	public required Guid TenantId { get; set; }
 	[JsonIgnore]
 	public PublyApp.Api.Modules.Tenants.Entities.Tenant Tenant {
@@ -22,16 +16,12 @@ public class Project : BaseAttributes, ITenantEntity {
 		set { this._Tenant = value; }
 	}
 
-	[Column("name")]
 	public required string Name { get; set; }
 
-	[Column("description")]
 	public string? Description { get; set; }
 
-	[Column("brand_identity")]
 	public string? BrandIdentity { get; set; } // JSON or text field for brand info
 
-	[Column("status")]
 	// Project lifecycle. Removing a project uses soft-delete audit fields, not Inactive.
 	public ProjectStatus Status { get; set; } = ProjectStatus.Active;
 

@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -8,41 +7,31 @@ namespace PublyApp.Api.Modules.Roles.Entities;
 /// <summary>
 /// Unified role table for all scopes (Staff, Tenant, Project)
 /// </summary>
-[Table("roles")]
 public class Role : BaseAttributes, IOptionalTenantEntity {
-	[Column("tenant_id")]
 	public Guid? TenantId { get; set; }  // Nullable for staff roles
 	[JsonIgnore]
 	public PublyApp.Api.Modules.Tenants.Entities.Tenant? Tenant { get; set; }
 
-	[Column("project_id")]
 	public Guid? ProjectId { get; set; }  // Nullable for staff/tenant roles
 	[JsonIgnore]
 	public PublyApp.Api.Modules.Projects.Entities.Project? Project { get; set; }
 
-	[Column("name")]
 	public string Name { get; set; } = string.Empty;
 
-	[Column("description")]
 	public string? Description { get; set; }
 
-	[Column("icon")]
 	public string? Icon { get; set; }
 
-	[Column("tone")]
 	public string? Tone { get; set; }
 
-	[Column("scope")]
 	public RoleScope Scope { get; set; }
 
-	[Column("is_default")]
 	public bool IsDefault { get; set; }
 
 	// A system role that grants every permission in its scope. There is exactly one
 	// per scope (staff, and one per tenant); it is seeded and cannot be edited or deleted.
 	// PermissionService materialises the effective `*` for its holders, so no parallel
 	// permission mechanism is needed.
-	[Column("is_full_access")]
 	public bool IsFullAccess { get; set; }
 
 	// Computed properties for easy identification
