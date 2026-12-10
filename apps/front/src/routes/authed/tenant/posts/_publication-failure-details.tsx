@@ -142,26 +142,30 @@ export const PublicationFailureDetails = ({
 						{t('posts:publication-action-mark-published')}
 					</Button>
 				) : null}
-				<Button
-					variant={
-						presentation.primaryAction === 'retry' ? 'default' : 'outline'
-					}
-					size="sm"
-					disabled={
-						!availability.enabled || retry.isPending || markPublished.isPending
-					}
-					loading={retry.isPending}
-					title={retryTitle}
-					onClick={() => {
-						if (isReview) {
-							setPendingReview('retry');
-							return;
+				{presentation.primaryAction === 'none' ? null : (
+					<Button
+						variant={
+							presentation.primaryAction === 'retry' ? 'default' : 'outline'
 						}
-						retry.mutate({ tenantId, publicationId: publication.id });
-					}}
-				>
-					{t('posts:publish-retry')}
-				</Button>
+						size="sm"
+						disabled={
+							!availability.enabled ||
+							retry.isPending ||
+							markPublished.isPending
+						}
+						loading={retry.isPending}
+						title={retryTitle}
+						onClick={() => {
+							if (isReview) {
+								setPendingReview('retry');
+								return;
+							}
+							retry.mutate({ tenantId, publicationId: publication.id });
+						}}
+					>
+						{t('posts:publish-retry')}
+					</Button>
+				)}
 			</div>
 			<ReviewConfirmDialog
 				pendingReview={pendingReview}

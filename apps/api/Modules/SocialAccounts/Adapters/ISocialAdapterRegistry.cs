@@ -7,5 +7,8 @@ namespace PublyApp.Api.Modules.SocialAccounts.Adapters;
 /// so a network claimed twice fails at startup instead of on the first publish.
 /// </summary>
 public interface ISocialAdapterRegistry {
+	/// <summary>Whether an adapter serves the network: the lookup that never throws.</summary>
+	bool Supports(SocialProvider network);
+
 	ISocialPublisher Publisher(SocialProvider network);
 }
