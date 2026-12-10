@@ -8,7 +8,7 @@ import { staticMiddleware as createStaticMiddleware } from 'srvx/static';
 // this file without dragging build output into the program. Node resolves the
 // alias's `default` condition to `./dist/server/server.js` at runtime; the
 // `types` condition (resolved only by tsc) points at types/server-build.d.ts.
-import handler, { validateRuntimeEnv } from '#server-build';
+import handler, { secureResponse, validateRuntimeEnv } from '#server-build';
 
 import { installGracefulShutdown } from './server-shutdown.ts';
 
@@ -34,7 +34,10 @@ const server = serve({
 	// timeout. Own the drain instead: sweep idle sockets, then force-close at a
 	// 5 s bound and exit 0.
 	gracefulShutdown: false,
-	middleware: [staticFileHandler],
+	middleware: [
+		async (_request, next) => secureResponse(await next()),
+		staticFileHandler,
+	],
 	fetch: (request) => handler.fetch(request),
 });
 

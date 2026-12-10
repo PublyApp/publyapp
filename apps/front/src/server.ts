@@ -19,6 +19,7 @@ import {
 import { getPublicEnv, getServerEnv, isDevelopmentRuntime } from './lib/env';
 import { negotiateLocale } from './lib/i18n/server';
 import { applyCspHeaders } from './server/csp';
+import { withSecurityHeaders } from './server/security-headers';
 import { seo } from './utils/seo';
 
 type StreamHandlerContext = Parameters<typeof defaultStreamHandler>[0];
@@ -223,6 +224,10 @@ export const resolveOrigin = (request: Request): string => {
 	const requestUrl = new URL(request.url);
 	return requestUrl.origin;
 };
+
+/** Applied by the `server.ts` middleware, so SSR, server functions and static files all carry the security headers. */
+export const secureResponse = (response: Response): Response =>
+	withSecurityHeaders(response, isDevelopmentRuntime());
 
 export default {
 	fetch: createStartHandler(

@@ -28,4 +28,6 @@ declare const handler: ServerBuildHandler;
 
 export function validateRuntimeEnv(): void;
 
+export function secureResponse(response: Response): Response;
+
 export default handler;

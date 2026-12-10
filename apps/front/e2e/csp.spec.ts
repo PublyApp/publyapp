@@ -185,6 +185,33 @@ test.describe('CSP headers', { tag: ['@public', '@713'] }, () => {
 		}
 	});
 
+	test('serves the security headers helmet used to set on every surface (#2769)', async ({
+		request,
+	}) => {
+		for (const surface of SURFACES) {
+			const headers = (await request.get(surface.path)).headers();
+
+			expect(headers['x-content-type-options'], surface.path).toBe('nosniff');
+			expect(headers['referrer-policy'], surface.path).toBe(
+				'strict-origin-when-cross-origin',
+			);
+			expect(headers['cross-origin-opener-policy'], surface.path).toBe(
+				'same-origin',
+			);
+			expect(headers['cross-origin-resource-policy'], surface.path).toBe(
+				'same-site',
+			);
+			expect(headers['x-frame-options'], surface.path).toBe('DENY');
+			expect(headers['origin-agent-cluster'], surface.path).toBe('?1');
+			expect(headers['x-dns-prefetch-control'], surface.path).toBe('off');
+			expect(headers['x-permitted-cross-domain-policies'], surface.path).toBe(
+				'none',
+			);
+			expect(headers['x-powered-by'], surface.path).toBeUndefined();
+			// HSTS is production-only; the e2e server runs in development.
+		}
+	});
+
 	test('mints unique nonce per document request', async ({ request }) => {
 		const first = await assertSurface(request, {
 			path: '/',
