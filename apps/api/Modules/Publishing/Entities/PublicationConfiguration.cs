@@ -5,6 +5,24 @@ namespace PublyApp.Api.Modules.Publishing.Entities;
 
 public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publication> {
 	public void Configure(EntityTypeBuilder<Publication> builder) {
+		builder.ToTable("publications");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.PostId).HasColumnName("post_id");
+		builder.Property(entity => entity.SocialAccountId).HasColumnName("social_account_id");
+		builder.Property(entity => entity.Status).HasColumnName("status");
+		builder.Property(entity => entity.ScheduledAtUtc).HasColumnName("scheduled_at_utc");
+		builder.Property(entity => entity.ScheduledTimeZone).HasColumnName("scheduled_time_zone");
+		builder.Property(entity => entity.ExternalRecordId).HasColumnName("external_record_id");
+		builder.Property(entity => entity.ExternalUrl).HasColumnName("external_url");
+		builder.Property(entity => entity.LastError).HasColumnName("last_error");
+		builder.Property(entity => entity.FailureCategory).HasColumnName("failure_category");
+		builder.Property(entity => entity.FailureReason).HasColumnName("failure_reason");
+		builder.Property(entity => entity.Attempts).HasColumnName("attempts");
+		builder.Property(entity => entity.DeliveryRoute).HasColumnName("delivery_route");
+		builder.Property(entity => entity.AggregatorKind).HasColumnName("aggregator_kind");
+		builder.Property(entity => entity.AggregatorConnectionId).HasColumnName("aggregator_connection_id");
+		builder.Property(entity => entity.AggregatorPostId).HasColumnName("aggregator_post_id");
+		builder.Property(entity => entity.IdempotencyKey).HasColumnName("idempotency_key");
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_Publication_Status",
 			"status IN (10, 20, 30, 40, 50)"
@@ -60,6 +78,11 @@ public sealed class PublicationConfiguration : IEntityTypeConfiguration<Publicat
 			.HasIndex(publication => new { publication.TenantId, publication.AggregatorPostId })
 			.HasDatabaseName("ix_publications_tenant_aggregator_post")
 			.HasFilter("aggregator_post_id IS NOT NULL");
+
+		// Failure detail numbers (#2653); columns named here, not on the entity.
+		builder.Property(publication => publication.FailureSegment).HasColumnName("failure_segment");
+		builder.Property(publication => publication.FailureSegmentTotal).HasColumnName("failure_segment_total");
+		builder.Property(publication => publication.FailureImage).HasColumnName("failure_image");
 
 		// Schedule value object columns: the zone label stays bounded to the same
 		// limit the PublicationSchedule.Create validator enforces.

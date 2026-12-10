@@ -110,7 +110,6 @@
 		"ci.yml::docs-react::Resolve React Doctor base",
 		"ci.yml::docs-react::Run React Doctor",
 		"ci.yml::docs-react::Run trusted first-party postinstall",
-		"ci.yml::docs-react::Setup .NET",
 		"ci.yml::docs-react::Setup Node",
 		"ci.yml::docs-react::Setup just",
 		"ci.yml::docs-react::Test and check conventions copies",
@@ -197,7 +196,6 @@
 		"ci.yml::front-build::Install workspace dependencies",
 		"ci.yml::front-build::Materialize .env.development",
 		"ci.yml::front-build::Run trusted first-party postinstall",
-		"ci.yml::front-build::Setup .NET",
 		"ci.yml::front-build::Setup Node",
 		"ci.yml::front-build::Setup just",
 		"ci.yml::front-build::Smoke front production server",
@@ -212,7 +210,6 @@
 		"ci.yml::front-guards::Install workspace dependencies",
 		"ci.yml::front-guards::Materialize .env.development",
 		"ci.yml::front-guards::Run trusted first-party postinstall",
-		"ci.yml::front-guards::Setup .NET",
 		"ci.yml::front-guards::Setup Node",
 		"ci.yml::front-guards::Setup just",
 		"ci.yml::front-guards::Test front (non-vitest report-all)",
@@ -229,7 +226,6 @@
 		"ci.yml::front-quality::Lint front",
 		"ci.yml::front-quality::Materialize .env.development",
 		"ci.yml::front-quality::Run trusted first-party postinstall",
-		"ci.yml::front-quality::Setup .NET",
 		"ci.yml::front-quality::Setup Node",
 		"ci.yml::front-quality::Setup just",
 		"ci.yml::front-quality::Typecheck front",
@@ -273,7 +269,6 @@
 		"ci.yml::guards::Install workspace dependencies",
 		"ci.yml::guards::Materialize .env.development",
 		"ci.yml::guards::Run trusted first-party postinstall",
-		"ci.yml::guards::Setup .NET",
 		"ci.yml::guards::Setup Node",
 		"ci.yml::guards::Setup just",
 		"ci.yml::guards::Test API path-filter coverage",
@@ -314,7 +309,6 @@
 		"ci.yml::quality-js::Lint repository",
 		"ci.yml::quality-js::Materialize .env.development",
 		"ci.yml::quality-js::Run trusted first-party postinstall",
-		"ci.yml::quality-js::Setup .NET",
 		"ci.yml::quality-js::Setup Node",
 		"ci.yml::quality-js::Setup just",
 		"ci.yml::quality-js::Test lint plugin",
@@ -358,8 +352,8 @@
 			"reason": "No exact local command match for run step \"Run full API test suite\"; normalized workflow command(s): [\"just test-api-shard ${{ matrix.shard }} 8\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Set up .NET": {
-			"reason_hash": "989f9f4478e810c2",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
+			"reason_hash": "0897b0587214b527",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::api::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
@@ -382,16 +376,16 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::api-contract::Set up .NET": {
-			"reason_hash": "989f9f4478e810c2",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
+			"reason_hash": "0897b0587214b527",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::api-contract::Set up pnpm": {
 			"reason_hash": "8cb4dc1db08cf526",
 			"reason": "Hosted-only action step \"Set up pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::api-contract::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::api-contract::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
@@ -458,8 +452,8 @@
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
 		},
 		"ci.yml::audit-development::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Upload ci-lane-result": {
 			"reason_hash": "ce20a76bb70cda2d",
@@ -490,8 +484,8 @@
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
 		},
 		"ci.yml::audit-production::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Upload ci-lane-result": {
 			"reason_hash": "f8ff1e4e95497203",
@@ -585,17 +579,13 @@
 			"reason_hash": "fd102e8eec848d3e",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
-		"ci.yml::docs-react::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
-		},
 		"ci.yml::docs-react::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::docs-react::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::docs-react::Test and check conventions copies": {
 			"reason_hash": "88c23393adffe203",
@@ -742,8 +732,8 @@
 			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"pnpm --filter front exec playwright install chromium --with-deps\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Setup Node": {
-			"reason_hash": "2dc552884ecf37b2",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "7dbe0bf6fe428ac8",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Start e2e stack": {
 			"reason_hash": "8288a3b7530fa095",
@@ -814,8 +804,8 @@
 			"reason": "No exact local command match for run step \"Run Playwright shard\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-playwright-shard.ts ${{ matrix.shard }} 6\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Setup Node": {
-			"reason_hash": "4e8ec84731dc50a2",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "3dfac805b8eb1977",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Start e2e stack": {
 			"reason_hash": "8288a3b7530fa095",
@@ -877,17 +867,13 @@
 			"reason_hash": "fd102e8eec848d3e",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
-		"ci.yml::front-build::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
-		},
 		"ci.yml::front-build::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::front-build::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-build::Smoke front production server": {
 			"reason_hash": "ce7281924655d293",
@@ -914,12 +900,8 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::front-guards::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
-		},
-		"ci.yml::front-guards::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-guards::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
@@ -1001,17 +983,13 @@
 			"reason_hash": "fd102e8eec848d3e",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
-		"ci.yml::front-quality::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
-		},
 		"ci.yml::front-quality::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::front-quality::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-quality::Typecheck front": {
 			"reason_hash": "af3c4b9dbfddb95e",
@@ -1054,8 +1032,8 @@
 			"reason": "No exact local command match for run step \"Run vitest shard\"; normalized workflow command(s): [\"pnpm --filter front exec vitest run --shard=${{ matrix.shard }}/4\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-vitest::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-vitest::Upload ci-lane-result": {
 			"reason_hash": "666fa7f2b553dff3",
@@ -1098,8 +1076,8 @@
 			"reason": "No exact local command match for run step \"Verify develop push certification\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-develop-push-certification.ts --verify\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::gate::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::gate::Upload live PR snapshot": {
 			"reason_hash": "2f4b7808ebcc9050",
@@ -1177,17 +1155,13 @@
 			"reason_hash": "fd102e8eec848d3e",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
-		"ci.yml::guards::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
-		},
 		"ci.yml::guards::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::guards::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::guards::Test API path-filter coverage": {
 			"reason_hash": "c179b1d67b6442c6",
@@ -1274,16 +1248,16 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
 		"ci.yml::quality-dotnet::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
+			"reason_hash": "5e36657951fde036",
+			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Test .NET audit fixtures": {
 			"reason_hash": "f1ca31bf3738f4af",
@@ -1341,17 +1315,13 @@
 			"reason_hash": "fd102e8eec848d3e",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
-		"ci.yml::quality-js::Setup .NET": {
-			"reason_hash": "a326b109d23604c6",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\"},\"env\":null}."
-		},
 		"ci.yml::quality-js::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::quality-js::Setup Node": {
-			"reason_hash": "aa20c961b008e8f3",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+			"reason_hash": "0e1ce78931766276",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::quality-js::Test lint plugin": {
 			"reason_hash": "56bbbe497f28f32e",

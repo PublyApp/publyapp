@@ -242,7 +242,7 @@ The backend follows **Vertical Slice Architecture** using a **domain-first** mod
 ```
 apps/api/Modules/<Domain>/
 ├── Entities/                     # EF Core entities for the domain
-├── Services/                     # Domain services (business logic)
+├── Services/                     # Domain services (load, call entity, save)
 ├── Seeders/                      # Seeders for the domain
 ├── Permissions/                  # Permission definitions (used by seeder)
 ├── Endpoints/                    # Minimal API mappings (by route scope)
@@ -270,6 +270,10 @@ apps/api/Modules/<Domain>/
 For the complete module structure rules (module organization, junction entities, infrastructure placement,
 slice boundaries, permission enforcement, vertical slice design principles, and decision tree), see:
 [`docs/guides/api-module-structure.md`](docs/guides/api-module-structure.md)
+
+**Rich domain (owner decision 2026-12-09):** a rule about one entity is a method or specification on that entity,
+the slice only loads, calls it and saves; entities carry no EF attribute. Rules, examples and the reviewer checklist:
+[`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`docs/guides/glossary.md`](docs/guides/glossary.md).
 
 **Key principles (always apply):**
 - Domain-first modules: `apps/api/Modules/<Domain>/` — route scope expressed via handler folders + endpoint groups
@@ -471,6 +475,7 @@ is replaced by `conventions catalog`, which carries the same invariant and its o
 assertion.
 
 **Admission (tenant predicate guard).** `apps/api/Lib/Architecture/TenantPredicateGuard.Spec.cs` (and the `RequireTenantScope` specs that pin its companion helper) is an owner-mandated exception to the « Bespoke guard admission » hard rule below (owner request in issue [#2460](https://github.com/PublyApp/publyapp/issues/2460), step 3, 21/11/2026). Red/green proof: before the guard, adding `&& p.TenantId == tenantId` to the `where !p.IsDeleted` clause of the `from p in this._DbContext.Post.AsNoTracking()` query in `PostService.FindForTenantAsync` (`PostService.cs`, around line 251) builds and passes the whole suite (the global tenant filter already scopes it, so the predicate is silent duplication); with the guard, that same line fails `ItShouldFindNoUnlistedHandWrittenTenantPredicateOnAFilteredEntity`, and removing a listed predicate fails it too (stale entry). Replay: add the line, run `dotnet test --filter FullyQualifiedName~TenantPredicateGuardSpec` in `apps/api/Tests`, revert. Invariant: tenant scoping lives in one place (`AppDbContext.TenantFilterName`). Maintenance cost: one ~225-line Roslyn syntactic scan plus an exact allow-list (file, predicate text, count, reason; three entries today), updated whenever a justified predicate is added or removed. Why not an existing tool: no compiler or EF analyzer flags a redundant predicate on a filtered entity; a behavioural two-tenant test proves isolation but cannot forbid duplication. Retirement condition: the allow-list holds only the justified ones (the platform job, the staff project count and the two `PermissionService` `UserAccount` columns); the pending step is to move the rule to an analyzer in `packages/lint-cs` or an EF interceptor test, after which this spec is deleted.
+**Admission (live tenant membership guard).** `apps/api/Lib/Architecture/LiveTenantMembershipGuard.Spec.cs` (issue [#2674](https://github.com/PublyApp/publyapp/issues/2674)), same owner-mandated duplication rule as the tenant predicate guard. Red/green proof: adding `&& ua.Scope == AccountScope.Tenant` back to the `AccountProfileService` tenant-member query (which now uses `UserAccount.IsLiveTenantMembership`) fails `ItShouldFindNoUnlistedHandWrittenTenantScopeComparison`; reverted, it passes. Replay: `dotnet test --filter FullyQualifiedName~LiveTenantMembershipGuardSpec` in `apps/api/Tests`. Invariant: the live tenant membership rule lives in `UserAccount.IsLiveTenantMembership` only. Maintenance cost: one ~120-line Roslyn syntactic scan plus an exact per-file allow-list (file, count, reason), updated when a justified comparison is added or removed. Why not an existing tool: no analyzer knows this domain rule. Retirement condition: an analyzer in `packages/lint-cs` enforces it, then this spec is deleted.
 
 ## C# Coding Standards
 

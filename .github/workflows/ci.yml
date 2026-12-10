@@ -106,11 +106,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -193,10 +190,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["quality-js.checkout","quality-js.install_pnpm","quality-js.setup_node","quality-js.setup_dotnet","quality-js.setup_just","quality-js.install_workspace","quality-js.trusted_postinstall","quality-js.prepare_hooks","quality-js.materialize_env"],"quality":["quality-js.assert_pins","quality-js.format","quality-js.lint","quality-js.complexity","quality-js.lint_ts_test","quality-js.lint_ts_typecheck","quality-js.client_typecheck","quality-js.knip","quality-js.shared_typecheck","quality-js.shared_test"]}'
+          CI_LANE_SPECS: '{"setup":["quality-js.checkout","quality-js.install_pnpm","quality-js.setup_node","quality-js.setup_just","quality-js.install_workspace","quality-js.trusted_postinstall","quality-js.prepare_hooks","quality-js.materialize_env"],"quality":["quality-js.assert_pins","quality-js.format","quality-js.lint","quality-js.complexity","quality-js.lint_ts_test","quality-js.lint_ts_typecheck","quality-js.client_typecheck","quality-js.knip","quality-js.shared_typecheck","quality-js.shared_test"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"quality-js.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-js.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-js.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-js.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-js.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-js.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-js.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-js.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-js.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-js.assert_pins":{"outcome":"${{ steps.assert_pins.outcome }}"},"quality-js.format":{"outcome":"${{ steps.format.outcome }}"},"quality-js.lint":{"outcome":"${{ steps.lint.outcome }}"},"quality-js.complexity":{"outcome":"${{ steps.complexity.outcome }}"},"quality-js.lint_ts_test":{"outcome":"${{ steps.lint_ts_test.outcome }}"},"quality-js.lint_ts_typecheck":{"outcome":"${{ steps.lint_ts_typecheck.outcome }}"},"quality-js.client_typecheck":{"outcome":"${{ steps.client_typecheck.outcome }}"},"quality-js.knip":{"outcome":"${{ steps.knip.outcome }}"},"quality-js.shared_typecheck":{"outcome":"${{ steps.shared_typecheck.outcome }}"},"quality-js.shared_test":{"outcome":"${{ steps.shared_test.outcome }}"}}'
+          CI_STEP_RESULTS: '{"quality-js.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-js.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-js.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-js.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-js.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-js.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-js.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-js.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"quality-js.assert_pins":{"outcome":"${{ steps.assert_pins.outcome }}"},"quality-js.format":{"outcome":"${{ steps.format.outcome }}"},"quality-js.lint":{"outcome":"${{ steps.lint.outcome }}"},"quality-js.complexity":{"outcome":"${{ steps.complexity.outcome }}"},"quality-js.lint_ts_test":{"outcome":"${{ steps.lint_ts_test.outcome }}"},"quality-js.lint_ts_typecheck":{"outcome":"${{ steps.lint_ts_typecheck.outcome }}"},"quality-js.client_typecheck":{"outcome":"${{ steps.client_typecheck.outcome }}"},"quality-js.knip":{"outcome":"${{ steps.knip.outcome }}"},"quality-js.shared_typecheck":{"outcome":"${{ steps.shared_typecheck.outcome }}"},"quality-js.shared_test":{"outcome":"${{ steps.shared_test.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -229,11 +226,18 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup .NET
         id: setup_dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '11.0.100'
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            .config/dotnet-tools.json
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -320,11 +324,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -452,10 +453,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["guards.checkout","guards.install_pnpm","guards.setup_node","guards.setup_dotnet","guards.setup_just","guards.install_workspace","guards.trusted_postinstall","guards.prepare_hooks","guards.materialize_env"],"quality":["guards.ci_guard_suite","guards.ci_guard_spawners","guards.ci_drift_tests","guards.npm_audit_runner","guards.production_audit_test","guards.formatter_scope","guards.front_lint_test","guards.ci_contract_tests","guards.ci_drift","guards.action_versions","guards.project_closure","guards.quality.not-applicable"],"tracked-guards":["guards.no_ignored_tracked","guards.no_dockerignore_shadow"],"api-paths":["guards.api-paths-tests","guards.api-paths"],"quality-gates":["guards.quality_ratchet","guards.catalog"]}'
+          CI_LANE_SPECS: '{"setup":["guards.checkout","guards.install_pnpm","guards.setup_node","guards.setup_just","guards.install_workspace","guards.trusted_postinstall","guards.prepare_hooks","guards.materialize_env"],"quality":["guards.ci_guard_suite","guards.ci_guard_spawners","guards.ci_drift_tests","guards.npm_audit_runner","guards.production_audit_test","guards.formatter_scope","guards.front_lint_test","guards.ci_contract_tests","guards.ci_drift","guards.action_versions","guards.project_closure","guards.quality.not-applicable"],"tracked-guards":["guards.no_ignored_tracked","guards.no_dockerignore_shadow"],"api-paths":["guards.api-paths-tests","guards.api-paths"],"quality-gates":["guards.quality_ratchet","guards.catalog"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant","tracked-guards":"relevant","api-paths":"relevant","quality-gates":"relevant"}'
-          CI_STEP_RESULTS: '{"guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"guards.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"guards.ci_guard_suite":{"outcome":"${{ steps.ci_guard_suite.outcome }}"},"guards.ci_guard_spawners":{"outcome":"${{ steps.ci_guard_spawners.outcome }}"},"guards.ci_drift_tests":{"outcome":"${{ steps.ci_drift_tests.outcome }}"},"guards.npm_audit_runner":{"outcome":"${{ steps.npm_audit_runner.outcome }}"},"guards.production_audit_test":{"outcome":"${{ steps.production_audit_test.outcome }}"},"guards.formatter_scope":{"outcome":"${{ steps.formatter_scope.outcome }}"},"guards.front_lint_test":{"outcome":"${{ steps.front_lint_test.outcome }}"},"guards.ci_contract_tests":{"outcome":"${{ steps.ci_contract_tests.outcome }}"},"guards.ci_drift":{"outcome":"${{ steps.ci_drift.outcome }}"},"guards.action_versions":{"outcome":"${{ steps.action_versions.outcome }}"},"guards.project_closure":{"outcome":"${{ steps.project_closure.outcome }}"},"guards.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"},"guards.no_ignored_tracked":{"outcome":"${{ steps.no_ignored_tracked.outcome }}"},"guards.no_dockerignore_shadow":{"outcome":"${{ steps.no_dockerignore_shadow.outcome }}"},"guards.api-paths-tests":{"outcome":"${{ steps.api-paths-tests.outcome }}"},"guards.api-paths":{"outcome":"${{ steps.api-paths.outcome }}"},"guards.quality_ratchet":{"outcome":"${{ steps.quality_ratchet.outcome }}"},"guards.catalog":{"outcome":"${{ steps.catalog.outcome }}"}}'
+          CI_STEP_RESULTS: '{"guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"guards.ci_guard_suite":{"outcome":"${{ steps.ci_guard_suite.outcome }}"},"guards.ci_guard_spawners":{"outcome":"${{ steps.ci_guard_spawners.outcome }}"},"guards.ci_drift_tests":{"outcome":"${{ steps.ci_drift_tests.outcome }}"},"guards.npm_audit_runner":{"outcome":"${{ steps.npm_audit_runner.outcome }}"},"guards.production_audit_test":{"outcome":"${{ steps.production_audit_test.outcome }}"},"guards.formatter_scope":{"outcome":"${{ steps.formatter_scope.outcome }}"},"guards.front_lint_test":{"outcome":"${{ steps.front_lint_test.outcome }}"},"guards.ci_contract_tests":{"outcome":"${{ steps.ci_contract_tests.outcome }}"},"guards.ci_drift":{"outcome":"${{ steps.ci_drift.outcome }}"},"guards.action_versions":{"outcome":"${{ steps.action_versions.outcome }}"},"guards.project_closure":{"outcome":"${{ steps.project_closure.outcome }}"},"guards.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"},"guards.no_ignored_tracked":{"outcome":"${{ steps.no_ignored_tracked.outcome }}"},"guards.no_dockerignore_shadow":{"outcome":"${{ steps.no_dockerignore_shadow.outcome }}"},"guards.api-paths-tests":{"outcome":"${{ steps.api-paths-tests.outcome }}"},"guards.api-paths":{"outcome":"${{ steps.api-paths.outcome }}"},"guards.quality_ratchet":{"outcome":"${{ steps.quality_ratchet.outcome }}"},"guards.catalog":{"outcome":"${{ steps.catalog.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -488,11 +489,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -597,10 +595,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["docs-react.checkout","docs-react.install_pnpm","docs-react.setup_node","docs-react.setup_dotnet","docs-react.setup_just","docs-react.install_workspace","docs-react.trusted_postinstall","docs-react.prepare_hooks","docs-react.materialize_env"],"quality":["docs-react.action_pins","docs-react.deploy_env_docs","docs-react.quality.not-applicable"],"docs":["docs-react.docs_links_test","docs-react.docs_prune_test","docs-react.docs_links","docs-react.docs_prune","docs-react.conventions_sync","docs-react.docs.not-applicable"],"react":["docs-react.resolve_react_base","docs-react.react_doctor","docs-react.react.not-applicable"]}'
+          CI_LANE_SPECS: '{"setup":["docs-react.checkout","docs-react.install_pnpm","docs-react.setup_node","docs-react.setup_just","docs-react.install_workspace","docs-react.trusted_postinstall","docs-react.prepare_hooks","docs-react.materialize_env"],"quality":["docs-react.action_pins","docs-react.deploy_env_docs","docs-react.quality.not-applicable"],"docs":["docs-react.docs_links_test","docs-react.docs_prune_test","docs-react.docs_links","docs-react.docs_prune","docs-react.conventions_sync","docs-react.docs.not-applicable"],"react":["docs-react.resolve_react_base","docs-react.react_doctor","docs-react.react.not-applicable"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}","docs":"${{ needs.classify.outputs.docs }}","react":"${{ needs.classify.outputs.react }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"docs-react.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"docs-react.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"docs-react.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"docs-react.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"docs-react.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"docs-react.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"docs-react.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"docs-react.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"docs-react.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"docs-react.action_pins":{"outcome":"${{ steps.action_pins.outcome }}"},"docs-react.deploy_env_docs":{"outcome":"${{ steps.deploy_env_docs.outcome }}"},"docs-react.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"},"docs-react.docs_links_test":{"outcome":"${{ steps.docs_links_test.outcome }}"},"docs-react.docs_prune_test":{"outcome":"${{ steps.docs_prune_test.outcome }}"},"docs-react.docs_links":{"outcome":"${{ steps.docs_links.outcome }}"},"docs-react.docs_prune":{"outcome":"${{ steps.docs_prune.outcome }}"},"docs-react.conventions_sync":{"outcome":"${{ steps.conventions_sync.outcome }}"},"docs-react.docs.not-applicable":{"outcome":"${{ steps.docs-sentinel.outcome }}"},"docs-react.resolve_react_base":{"outcome":"${{ steps.resolve_react_base.outcome }}"},"docs-react.react_doctor":{"outcome":"${{ steps.react_doctor.outcome }}"},"docs-react.react.not-applicable":{"outcome":"${{ steps.react-sentinel.outcome }}"}}'
+          CI_STEP_RESULTS: '{"docs-react.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"docs-react.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"docs-react.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"docs-react.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"docs-react.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"docs-react.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"docs-react.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"docs-react.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"docs-react.action_pins":{"outcome":"${{ steps.action_pins.outcome }}"},"docs-react.deploy_env_docs":{"outcome":"${{ steps.deploy_env_docs.outcome }}"},"docs-react.quality.not-applicable":{"outcome":"${{ steps.quality-sentinel.outcome }}"},"docs-react.docs_links_test":{"outcome":"${{ steps.docs_links_test.outcome }}"},"docs-react.docs_prune_test":{"outcome":"${{ steps.docs_prune_test.outcome }}"},"docs-react.docs_links":{"outcome":"${{ steps.docs_links.outcome }}"},"docs-react.docs_prune":{"outcome":"${{ steps.docs_prune.outcome }}"},"docs-react.conventions_sync":{"outcome":"${{ steps.conventions_sync.outcome }}"},"docs-react.docs.not-applicable":{"outcome":"${{ steps.docs-sentinel.outcome }}"},"docs-react.resolve_react_base":{"outcome":"${{ steps.resolve_react_base.outcome }}"},"docs-react.react_doctor":{"outcome":"${{ steps.react_doctor.outcome }}"},"docs-react.react.not-applicable":{"outcome":"${{ steps.react-sentinel.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -633,11 +631,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -706,10 +701,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-build.checkout","front-build.install_pnpm","front-build.setup_node","front-build.setup_dotnet","front-build.setup_just","front-build.install_workspace","front-build.trusted_postinstall","front-build.prepare_hooks","front-build.materialize_env"],"front":["front-build.front_build","front-build.front_css","front-build.front_font","front-build.front_smoke","front-build.front_react_compiler","front-build.front_runtime_env"]}'
+          CI_LANE_SPECS: '{"setup":["front-build.checkout","front-build.install_pnpm","front-build.setup_node","front-build.setup_just","front-build.install_workspace","front-build.trusted_postinstall","front-build.prepare_hooks","front-build.materialize_env"],"front":["front-build.front_build","front-build.front_css","front-build.front_font","front-build.front_smoke","front-build.front_react_compiler","front-build.front_runtime_env"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"front-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-build.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-build.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-build.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-build.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-build.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-build.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-build.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-build.front_build":{"outcome":"${{ steps.front_build.outcome }}"},"front-build.front_css":{"outcome":"${{ steps.front_css.outcome }}"},"front-build.front_font":{"outcome":"${{ steps.front_font.outcome }}"},"front-build.front_smoke":{"outcome":"${{ steps.front_smoke.outcome }}"},"front-build.front_react_compiler":{"outcome":"${{ steps.front_react_compiler.outcome }}"},"front-build.front_runtime_env":{"outcome":"${{ steps.front_runtime_env.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-build.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-build.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-build.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-build.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-build.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-build.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-build.front_build":{"outcome":"${{ steps.front_build.outcome }}"},"front-build.front_css":{"outcome":"${{ steps.front_css.outcome }}"},"front-build.front_font":{"outcome":"${{ steps.front_font.outcome }}"},"front-build.front_smoke":{"outcome":"${{ steps.front_smoke.outcome }}"},"front-build.front_react_compiler":{"outcome":"${{ steps.front_react_compiler.outcome }}"},"front-build.front_runtime_env":{"outcome":"${{ steps.front_runtime_env.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -742,11 +737,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -787,11 +779,11 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-guards.checkout","front-guards.install_pnpm","front-guards.setup_node","front-guards.setup_dotnet","front-guards.setup_just","front-guards.install_workspace","front-guards.trusted_postinstall","front-guards.prepare_hooks","front-guards.materialize_env"],"front":["front-guards.front"]}'
+          CI_LANE_SPECS: '{"setup":["front-guards.checkout","front-guards.install_pnpm","front-guards.setup_node","front-guards.setup_just","front-guards.install_workspace","front-guards.trusted_postinstall","front-guards.prepare_hooks","front-guards.materialize_env"],"front":["front-guards.front"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
           CI_NESTED_REPORT_PATH: 'apps/front/test-results/non-vitest-report.json'
-          CI_STEP_RESULTS: '{"front-guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-guards.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-guards.front":{"outcome":"${{ steps.front.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-guards.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-guards.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-guards.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-guards.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-guards.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-guards.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-guards.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-guards.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-guards.front":{"outcome":"${{ steps.front.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -824,11 +816,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Setup .NET
-        id: setup_dotnet
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: '11.0.100'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -899,10 +888,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["front-quality.checkout","front-quality.install_pnpm","front-quality.setup_node","front-quality.setup_dotnet","front-quality.setup_just","front-quality.install_workspace","front-quality.trusted_postinstall","front-quality.prepare_hooks","front-quality.materialize_env"],"front":["front-quality.front_typecheck","front-quality.front_lint","front-quality.front_design","front-quality.front_column","front-quality.front_static","front-quality.front_proofs","front-quality.front_vitest_coverage"]}'
+          CI_LANE_SPECS: '{"setup":["front-quality.checkout","front-quality.install_pnpm","front-quality.setup_node","front-quality.setup_just","front-quality.install_workspace","front-quality.trusted_postinstall","front-quality.prepare_hooks","front-quality.materialize_env"],"front":["front-quality.front_typecheck","front-quality.front_lint","front-quality.front_design","front-quality.front_column","front-quality.front_static","front-quality.front_proofs","front-quality.front_vitest_coverage"]}'
           CI_CLASSIFIER_OUTPUTS: '{"front":"${{ needs.classify.outputs.front }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"front-quality.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-quality.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-quality.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-quality.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"front-quality.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-quality.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-quality.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-quality.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-quality.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-quality.front_typecheck":{"outcome":"${{ steps.front_typecheck.outcome }}"},"front-quality.front_lint":{"outcome":"${{ steps.front_lint.outcome }}"},"front-quality.front_design":{"outcome":"${{ steps.front_design.outcome }}"},"front-quality.front_column":{"outcome":"${{ steps.front_column.outcome }}"},"front-quality.front_static":{"outcome":"${{ steps.front_static.outcome }}"},"front-quality.front_proofs":{"outcome":"${{ steps.front_proofs.outcome }}"},"front-quality.front_vitest_coverage":{"outcome":"${{ steps.front_vitest_coverage.outcome }}"}}'
+          CI_STEP_RESULTS: '{"front-quality.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"front-quality.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"front-quality.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"front-quality.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"front-quality.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"front-quality.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"front-quality.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"front-quality.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"front-quality.front_typecheck":{"outcome":"${{ steps.front_typecheck.outcome }}"},"front-quality.front_lint":{"outcome":"${{ steps.front_lint.outcome }}"},"front-quality.front_design":{"outcome":"${{ steps.front_design.outcome }}"},"front-quality.front_column":{"outcome":"${{ steps.front_column.outcome }}"},"front-quality.front_static":{"outcome":"${{ steps.front_static.outcome }}"},"front-quality.front_proofs":{"outcome":"${{ steps.front_proofs.outcome }}"},"front-quality.front_vitest_coverage":{"outcome":"${{ steps.front_vitest_coverage.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -933,6 +922,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Audit development dependencies
         id: audit
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -988,6 +979,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Audit production dependencies
         id: audit
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -1043,6 +1036,11 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '11.0.100'
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            .config/dotnet-tools.json
       - name: Setup Node
         id: setup_node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -1110,6 +1108,11 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: '11.0.100'
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            .config/dotnet-tools.json
       - name: Set up pnpm
         id: install_pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -1120,6 +1123,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -1203,6 +1208,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Install dependencies
         id: install_dependencies
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'
@@ -1475,6 +1482,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Assert exact pins
         id: assert-pins
         if: always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'
@@ -1615,6 +1624,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Assert exact pins
         id: assert-pins
         if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'
@@ -1830,14 +1841,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
       - name: Install pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 10.13.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Download exact upstream result artifacts

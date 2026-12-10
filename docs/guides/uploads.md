@@ -87,7 +87,7 @@ the release→reacquire race unlosable.
 
 `IUploadAdmissionService.BeginReservationAsync(staffUserId, bytes, purpose)`:
 
-1. Opens ONE `Serializable` transaction.
+1. Opens ONE `ReadCommitted` transaction (#2725).
 2. Seeds any missing budget rows for the global scope and this creator.
 3. Adds `bytes` to `reserved_bytes` with a **conditional UPDATE**
    (`max_bytes - reserved_bytes - committed_bytes >= bytes`). Zero rows updated =
@@ -99,9 +99,11 @@ the release→reacquire race unlosable.
    stale numbers.
 
 There is no read-check-write window left to race; concurrent admissions serialise
-on the budget tuples. Serializable aborts (SQLSTATE `40001`/`40P01`) are retried
-with randomised exponential backoff inside the service — a serialization failure is
-a scheduling event, never an admission verdict surfaced to the caller.
+on the budget tuples: a waiter blocks on the row lock taken by the conditional
+UPDATE, then Postgres re-checks the headroom predicate on the committed row. Admissions
+lock the global row, then the creator row; the orphan reclaimer does not follow that
+order yet. SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
+exponential backoff inside the service — never an admission verdict surfaced to the caller.
 
 Fail-closed: a missing or unreadable budget row rejects admission instead of
 admitting unbounded bytes.

@@ -44,6 +44,37 @@ public abstract record UploadAdmissionResult {
 		public long AvailableBytes {
 			get { return this.MaxBytes - this.UsedBytes; }
 		}
+
+		/// <summary>
+		/// Which budget ran out and by how much, in plain words (owner product rule: a
+		/// transparent failure cause). Callers wrap it in their own "refused" sentence.
+		/// </summary>
+		public string DescribeShortfall() {
+			var scopeName = this.ExhaustedScope switch {
+				UploadBudgetScope.Global => "the shared storage budget",
+				UploadBudgetScope.CreatorUser => "your personal storage budget",
+				_ => throw new ArgumentOutOfRangeException(
+					"rejected", this.ExhaustedScope, "Unhandled UploadBudgetScope"
+				),
+			};
+			var humanAvailable = Rejected._FormatBytes(Math.Max(0, this.AvailableBytes));
+			var humanRequested = Rejected._FormatBytes(this.RequestedBytes);
+			return $"{scopeName} has {humanAvailable} free, "
+				+ $"which is less than this file's {humanRequested}";
+		}
+
+		private static string _FormatBytes(long bytes) {
+			if (bytes >= 1_000_000_000) {
+				return $"{bytes / 1_000_000_000.0:0.#} GB";
+			}
+			if (bytes >= 1_000_000) {
+				return $"{bytes / 1_000_000.0:0.#} MB";
+			}
+			if (bytes >= 1_000) {
+				return $"{bytes / 1_000.0:0.#} kB";
+			}
+			return $"{bytes} B";
+		}
 	}
 }
 
@@ -170,6 +201,47 @@ public sealed class UploadAdmissionScope : IAsyncDisposable {
 		}
 	}
 
+	/// <summary>
+	/// The failure path of a blob write under this scope: stamp what a failed
+	/// storage write attempted, try to delete the blob, then settle the reservation.
+	/// A confirmed-cleanup failure releases the bytes back to every budget; an
+	/// unconfirmed one keeps them accounted for via a Stored orphan row — never
+	/// admitting more storage than this deployment can bound. The caller rethrows.
+	/// </summary>
+	/// <param name="logCleanupFailure">Logs a failed blob deletion (exception, blob path).</param>
+	internal async Task AbortWriteAsync(
+		Exception failure,
+		IFileStorage fileStorage,
+		Action<Exception, string> logCleanupFailure
+	) {
+		var asset = ((UploadAdmissionResult.Accepted)this.Admission).Asset;
+		var cleanupConfirmed = failure is StorageWriteException {
+			CleanupConfirmed: true
+		};
+		if (failure is StorageWriteException storageWriteException) {
+			asset.RelativePath = storageWriteException.RelativePath;
+			// A StorageWriteException means a destination write was ATTEMPTED: the
+			// blob's fate is unknown until cleanup confirms otherwise. Stamp
+			// commit-pending so FailAsync keeps the bytes accounted for (Stored
+			// orphan) instead of rolling the reservation away while bytes may
+			// still exist on disk.
+			this.MarkCommitPending();
+		}
+
+		var attemptedPath = asset.RelativePath;
+		if (!string.IsNullOrEmpty(attemptedPath) && !cleanupConfirmed) {
+			try {
+				cleanupConfirmed = await fileStorage.DeleteAsync(
+					attemptedPath, CancellationToken.None
+				);
+			} catch (Exception cleanupException) {
+				logCleanupFailure(cleanupException, attemptedPath);
+			}
+		}
+
+		await this.FailAsync(releaseBudget: cleanupConfirmed, CancellationToken.None);
+	}
+
 	private async Task _RollbackQuietlyAsync() {
 		try {
 			await this.Transaction.RollbackAsync();
@@ -192,7 +264,7 @@ public sealed class UploadAdmissionScope : IAsyncDisposable {
 /// <summary>
 /// Durable upload byte admission accounting (#807 F1). Replaces phase 1's
 /// process-local counter: budgets live in <c>upload_budgets</c>, reservations as
-/// Reserved rows in <c>upload_assets</c>, and each admission opens ONE serialisable
+/// Reserved rows in <c>upload_assets</c>, and each admission opens ONE read-committed
 /// database transaction whose conditional UPDATEs against the budget rows add bytes
 /// only when headroom exists AT EXECUTION TIME on the locked tuple. Concurrent
 /// admissions therefore serialise on the budget rows themselves — over-admission
@@ -210,21 +282,33 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	// endpoint; snake_case wire value per the API contract naming split.
 	public const string StaffUploadPurpose = "staff_upload";
 
-	// Serializable-retry tuning. Attempts are generous because bursts of
-	// concurrent admissions serialise on the same budget tuple; the randomised
-	// exponential backoff stops the losers from retrying in lockstep.
-	// _RetryMaxAttempts must cover the burst size of the widest in-suite race
-	// spec (16 concurrent admissions, UploadAdmissionServiceSpec): a slower
-	// runner stretches each attempt's commit window, so 8 attempts exhausted
-	// there (#1467 run 32936347299). 12 attempts with an ~800 ms backoff
-	// ceiling keep every loser alive until a winner finishes committing.
-	// Justification: CI run 32936347299 failed with 8 attempts on the
-	// 2-core GitHub runner; 12 is the minimum that passes everywhere.
+	// Safety-net retry tuning (40001/40P01). Admissions normally queue on row
+	// locks under READ COMMITTED and never abort; this retry only absorbs a
+	// serialization failure or a deadlock victim (for example against the orphan
+	// reclaimer, which does not follow the admission lock order). Attempts stay
+	// generous and the randomised exponential backoff stops losers retrying in
+	// lockstep. History: with the former SERIALIZABLE isolation, CI run
+	// 32936347299 exhausted 8 attempts on the 2-core runner (#1467), hence 12.
 	private const int _RetryMaxAttempts = 12;
 	private const int _RetryBackoffBaseMs = 10;
 	private const int _RetryBackoffMaxShift = 6;
 	private const int _RetryBackoffJitterMs = 40;
 	private const int _RetryBackoffCeilingMs = 800;
+
+	// Pessimistic locking, not optimistic retry (#2725). The admission transaction
+	// is READ COMMITTED: its conditional UPDATEs take the budget tuple's row lock,
+	// so concurrent admissions QUEUE on that lock and, once it frees, re-evaluate
+	// the headroom predicate against the freshly committed row (Postgres
+	// re-checks the WHERE on the updated version). Under SERIALIZABLE the snapshot
+	// is fixed at the first statement, so every waiter that outlived a winner
+	// aborted with 40001 and burned a retry; a burst wider than the retry budget
+	// then failed spuriously. Admissions (and their commit/fail paths) always lock
+	// the global row, then the creator row, so queued admissions cannot deadlock
+	// each other. The orphan reclaimer does NOT follow this order yet (it updates
+	// both in one multi-row statement); a 40P01 against it is absorbed by the
+	// safety-net retry below. Tracked in a separate issue.
+	private const System.Data.IsolationLevel _AdmissionIsolation =
+		System.Data.IsolationLevel.ReadCommitted;
 
 	internal AppDbContext DbContext {
 		get { return dbContext; }
@@ -244,9 +328,11 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 			);
 		}
 
-		// Serializable transactions abort with 40001 (or deadlock-abort 40P01)
-		// when concurrent admissions race on the same budget tuples; the loser
-		// must RETRY with fresh state, never surface the failure to the caller
+		// Safety net: the READ COMMITTED admission queues on row locks, so 40001
+		// should no longer occur and 40P01 only on a cycle with a writer that does
+		// not follow the admission lock order (the orphan reclaimer). Should
+		// either abort an attempt anyway, the loser must RETRY with fresh state,
+		// never surface the failure to the caller
 		// (a serialization failure is a scheduling event, not an admission
 		// verdict). EF wraps provider errors raised by SaveChangesAsync in
 		// DbUpdateException, so unwrap before matching the SQLSTATE.
@@ -306,7 +392,7 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 		CancellationToken cancellationToken
 	) {
 		var transaction = await dbContext.Database.BeginTransactionAsync(
-			System.Data.IsolationLevel.Serializable, cancellationToken
+			UploadAdmissionService._AdmissionIsolation, cancellationToken
 		);
 
 		await this._EnsureBudgetRowsExistAsync(staffUserId, cancellationToken);

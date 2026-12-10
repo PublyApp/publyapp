@@ -10,7 +10,7 @@ Each `apps/api/Modules/<Domain>/` module is a complete vertical slice containing
 
 - **Entities** (`Entities/*.cs`) — database models for the domain
 - **Junction entities** — live with their primary entity's domain
-- **Services** (`Services/*.cs`) — domain business logic and orchestration
+- **Services** (`Services/*.cs`) — load, call the entity, save; cross-entity rules and orchestration
 - **Handlers** (`Handlers/<Scope>/*.cs`) — HTTP request handlers
 - **Endpoints** (`Endpoints/*.cs`) — route mappings per scope (anonymous/staff/tenant)
 - **Permissions** (`Permissions/*.cs`) — permission constants/objects for seeding + route enforcement
@@ -78,7 +78,7 @@ row identifiers like a standalone `id` column.
 
 ## Domain Service Split Rules
 
-- Services own database access, business rules, transactions, and concurrency invariants.
+- A rule about one entity lives on the entity ([`domain-model.md`](domain-model.md)); services own database access, cross-entity rules, transactions, and concurrency invariants (load, call the entity, save).
 - Handlers orchestrate HTTP concerns only; do not inject or use `AppDbContext` in handlers.
 - Services must not depend on other domain/application services. Inject `AppDbContext` and
   infrastructure dependencies directly instead.

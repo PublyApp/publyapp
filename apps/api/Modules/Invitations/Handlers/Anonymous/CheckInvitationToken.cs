@@ -64,7 +64,7 @@ public sealed class CheckInvitationToken {
 		var invitation = lookup.Invitation;
 
 		// check if invitation is for the given email
-		if (!string.Equals(invitation.Email, email, StringComparison.OrdinalIgnoreCase)) {
+		if (!invitation.IsAddressedTo(email)) {
 			if (logger.IsEnabled(LogLevel.Debug)) {
 				logger.LogDebug("Invalid invitation token: @{LogData}", new {
 					Email = email,
