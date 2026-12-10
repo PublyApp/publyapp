@@ -41,6 +41,15 @@ public sealed class UserAccountSpec {
 	}
 
 	[Fact]
+	public void ItShouldReadTheUserParameterNotTheNavigation() {
+		var account = UserAccountSpec._Account(AccountStatus.Active, UserStatus.Active);
+		var suspendedUser = new User { Email = "other@example.com", Password = "hashed-password", Status = UserStatus.Suspended };
+
+		account.IsUsableFor(suspendedUser).Should().BeFalse();
+		account.IsUsableFor(account.User).Should().BeTrue();
+	}
+
+	[Fact]
 	public void ItShouldRequireALiveTenantMembershipToBeAUsableTenantMembership() {
 		var staff = UserAccountSpec._Account(AccountStatus.Active, UserStatus.Active);
 		staff.Scope = AccountScope.Staff;

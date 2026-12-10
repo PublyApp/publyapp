@@ -18,9 +18,12 @@ namespace PublyApp.Api.Lib.Architecture;
 /// or <c>!t.IsDeleted &amp;&amp; t.Status == TenantStatus.Active</c>. Syntactic scan of <c>Modules/</c>,
 /// <c>Lib/</c>, <c>Infrastructure/</c>, <c>Data/</c> (not <c>Lib/Testing</c>, not specs, not the entities
 /// that define the rules). The allow-list is exact (file + count + reason): a new copy fails and an
-/// entry that no longer matches fails too. Blind spots: a comparison through a pattern
-/// (<c>x.Status is not AccountStatus.Suspended</c>), and a justified copy swapped for a new one in the
-/// same file (the count stays equal).
+/// entry that no longer matches fails too. The account shape is <c>!= AccountStatus.Suspended</c> or
+/// <c>== AccountStatus.Active</c> (the enum has two values), with any qualification of the enum name.
+/// Blind spots: a comparison through a pattern (<c>x.Status is not AccountStatus.Suspended</c>), a
+/// <c>using static</c> bare <c>Suspended</c>, a tenant shape split across two <c>where</c> clauses or
+/// written as <c>Tenant.IsActive(t.Status)</c>, the raw SQL of <c>TenantAsStaffService._BulkSuspendTenantRowsAsync</c>,
+/// and a justified copy swapped for a new one in the same file (the count stays equal).
 /// </summary>
 public sealed class UsableRuleGuardSpec {
 	private sealed record Allowed(string File, int Count, string Reason);
@@ -37,6 +40,8 @@ public sealed class UsableRuleGuardSpec {
 
 	private static readonly Allowed[] _TenantAllowList = [];
 
+	private const int _MinimumScannedFiles = 500;
+
 	private static readonly string[] _ScannedFolders = ["Modules", "Lib", "Infrastructure", "Data"];
 
 	[Fact]
@@ -46,13 +51,18 @@ public sealed class UsableRuleGuardSpec {
 	}
 
 	[Fact]
+	public void ItShouldScanTheSourceTree() {
+		UsableRuleGuardSpec._ScannedFileCount().Should().BeGreaterThan(UsableRuleGuardSpec._MinimumScannedFiles, "an empty scan would pass vacuously");
+	}
+
+	[Fact]
 	public void ItShouldFindNoUnlistedHandWrittenUsableTenantShape() {
 		UsableRuleGuardSpec._Mismatches(UsableRuleGuardSpec._Scan(UsableRuleGuardSpec._CountTenantShapes), UsableRuleGuardSpec._TenantAllowList)
 			.Should().BeEmpty("use Tenant.IsUsable; allow-list a file only if the query is not that rule");
 	}
 
 	[Fact]
-	public void ItShouldCountOnlyInequalityWithTheSuspendedAccountStatus() {
+	public void ItShouldCountTheSuspendedInequalityAndTheActiveEqualityOfTheAccountStatus() {
 		const string source = """
 			class C {
 				void M() {
@@ -61,11 +71,14 @@ public sealed class UsableRuleGuardSpec {
 					var c = db.UserAccount.Where(ua => ua.Status == AccountStatus.Suspended);
 					var d = db.UserAccount.Where(ua => ua.User.Status != UserStatus.Suspended);
 					var e = db.UserAccount.Where(UserAccount.IsUsable);
+					var f = db.UserAccount.Where(ua => ua.Status == AccountStatus.Active);
+					var g = db.UserAccount.Where(ua => ua.Status != PublyApp.Api.Modules.Users.Entities.AccountStatus.Suspended);
+					var h = db.UserAccount.Where(ua => ua.Status != AccountStatus.Active);
 				}
 			}
 			""";
 
-		UsableRuleGuardSpec._CountAccountComparisons(source).Should().Be(2);
+		UsableRuleGuardSpec._CountAccountComparisons(source).Should().Be(4);
 	}
 
 	[Fact]
@@ -95,12 +108,21 @@ public sealed class UsableRuleGuardSpec {
 		UsableRuleGuardSpec._Mismatches(new Dictionary<string, int> { ["G.cs"] = 1 }, allowed).Should().HaveCount(2);
 	}
 
-	private static Dictionary<string, int> _Scan(Func<string, int> count) {
+	private static IEnumerable<string> _ScannedFiles() {
 		var apiRoot = ApiSourceRoot.Find();
 		return UsableRuleGuardSpec._ScannedFolders
 			.SelectMany(folder => Directory.EnumerateFiles(Path.Combine(apiRoot, folder), "*.cs", SearchOption.AllDirectories))
 			.Select(file => Path.GetRelativePath(apiRoot, file).Replace('\\', '/'))
-			.Where(UsableRuleGuardSpec._IsScanned)
+			.Where(UsableRuleGuardSpec._IsScanned);
+	}
+
+	private static int _ScannedFileCount() {
+		return UsableRuleGuardSpec._ScannedFiles().Count();
+	}
+
+	private static Dictionary<string, int> _Scan(Func<string, int> count) {
+		var apiRoot = ApiSourceRoot.Find();
+		return UsableRuleGuardSpec._ScannedFiles()
 			.Select(file => (File: file, Count: count(File.ReadAllText(Path.Combine(apiRoot, file)))))
 			.Where(entry => entry.Count > 0)
 			.ToDictionary(entry => entry.File, entry => entry.Count);
@@ -127,15 +149,20 @@ public sealed class UsableRuleGuardSpec {
 
 	private static int _CountAccountComparisons(string source) {
 		return UsableRuleGuardSpec._Nodes<BinaryExpressionSyntax>(source)
-			.Count(binary => binary.IsKind(SyntaxKind.NotEqualsExpression)
-				&& (UsableRuleGuardSpec._IsMember(binary.Left, "Status", binary.Right, "AccountStatus", "Suspended")
-					|| UsableRuleGuardSpec._IsMember(binary.Right, "Status", binary.Left, "AccountStatus", "Suspended")));
+			.Count(binary => (binary.IsKind(SyntaxKind.NotEqualsExpression) && UsableRuleGuardSpec._IsStatusComparison(binary, "AccountStatus", "Suspended"))
+				|| (binary.IsKind(SyntaxKind.EqualsExpression) && UsableRuleGuardSpec._IsStatusComparison(binary, "AccountStatus", "Active")));
 	}
 
-	private static bool _IsMember(ExpressionSyntax statusSide, string statusName, ExpressionSyntax enumSide, string enumType, string enumValue) {
-		return statusSide is MemberAccessExpressionSyntax { Name.Identifier.Text: var name } && name == statusName
-			&& enumSide is MemberAccessExpressionSyntax { Name.Identifier.Text: var value, Expression: IdentifierNameSyntax { Identifier.Text: var type } }
-			&& value == enumValue && type == enumType;
+	private static bool _IsStatusComparison(BinaryExpressionSyntax binary, string enumType, string enumValue) {
+		return UsableRuleGuardSpec._IsMember(binary.Left, binary.Right, enumType, enumValue)
+			|| UsableRuleGuardSpec._IsMember(binary.Right, binary.Left, enumType, enumValue);
+	}
+
+	private static bool _IsMember(ExpressionSyntax statusSide, ExpressionSyntax enumSide, string enumType, string enumValue) {
+		return statusSide is MemberAccessExpressionSyntax { Name.Identifier.Text: "Status" }
+			&& enumSide is MemberAccessExpressionSyntax { Name.Identifier.Text: var value, Expression: var qualifier }
+			&& value == enumValue
+			&& (qualifier is IdentifierNameSyntax { Identifier.Text: var type } ? type == enumType : qualifier is MemberAccessExpressionSyntax { Name.Identifier.Text: var qualified } && qualified == enumType);
 	}
 
 	private static int _CountTenantShapes(string source) {
@@ -161,8 +188,7 @@ public sealed class UsableRuleGuardSpec {
 	private static bool _IsActiveTenantStatus(ExpressionSyntax operand) {
 		return operand is BinaryExpressionSyntax binary
 			&& binary.IsKind(SyntaxKind.EqualsExpression)
-			&& (UsableRuleGuardSpec._IsMember(binary.Left, "Status", binary.Right, "TenantStatus", "Active")
-				|| UsableRuleGuardSpec._IsMember(binary.Right, "Status", binary.Left, "TenantStatus", "Active"));
+			&& (UsableRuleGuardSpec._IsStatusComparison(binary, "TenantStatus", "Active"));
 	}
 
 	private static IEnumerable<T> _Nodes<T>(string source) where T : SyntaxNode {
