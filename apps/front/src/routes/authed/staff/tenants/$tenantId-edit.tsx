@@ -148,7 +148,7 @@ const StaffTenantEditRoute = () => {
 
 	const renderTenantMissingSlot = (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-response-incomplete')}

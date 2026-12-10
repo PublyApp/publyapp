@@ -134,9 +134,9 @@ describe('QueryDisplay', () => {
 		render(<QueryDisplay query={errorQuery} />);
 
 		const announcement = screen.getByRole('alert');
-		expect(announcement.className).toContain('publy-state-surface');
+		expect(announcement.getAttribute('aria-live')).toBe('assertive');
 		expect(
-			announcement.querySelector('.publy-state-icon-cluster'),
+			announcement.querySelector('[aria-hidden="true"] svg'),
 		).not.toBeNull();
 	});
 

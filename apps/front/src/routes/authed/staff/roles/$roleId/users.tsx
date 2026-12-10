@@ -182,7 +182,7 @@ const StaffRoleUsersPage = () => {
 
 	const notFoundNode = (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('staff-role-not-found')}
 			description={t('staff-role-payload-empty')}

@@ -245,7 +245,7 @@ const RootErrorBoundaryContent = ({
 			return (
 				<AppErrorView
 					embedded={false}
-					icon={<IconLock aria-hidden="true" className="size-7" />}
+					icon={IconLock}
 					code={t('error-401-code')}
 					title={t('authentication-required')}
 					description={t('sign-in-required-description')}
@@ -268,7 +268,7 @@ const RootErrorBoundaryContent = ({
 		return (
 			<AppErrorView
 				embedded={false}
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('error-401-code')}
 				title={t('session-expired')}
 				description={t('session-no-longer-valid-description')}
@@ -294,7 +294,7 @@ const RootErrorBoundaryContent = ({
 			embedded={false}
 			error={error}
 			kind={resolved.kind}
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			title={t('something-went-wrong')}
 			description={t('unexpected-app-error-description')}
 			onRetry={retry}

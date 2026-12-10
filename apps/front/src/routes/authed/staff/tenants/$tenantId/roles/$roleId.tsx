@@ -123,7 +123,7 @@ const StaffTenantRoleDetailsPage = () => {
 	if (!tenant) {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('common:error-500-code')}
 				title={t('common:tenant-details-error-title')}
 				description={t('common:tenant-response-incomplete')}
@@ -168,7 +168,7 @@ const StaffTenantRoleDetailsPage = () => {
 	if (!role) {
 		return (
 			<AppErrorView
-				icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+				icon={IconSearchOff}
 				code={t('common:error-404-code')}
 				title={t('common:tenant-role-not-found-title')}
 				description={t('common:tenant-role-payload-empty')}

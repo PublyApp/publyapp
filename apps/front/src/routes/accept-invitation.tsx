@@ -328,7 +328,7 @@ const AcceptInvitationRoute = () => {
 	if (loaderData.view === 'invalid') {
 		return (
 			<InvalidLinkView
-				icon={<IconMailX aria-hidden="true" className="size-7" />}
+				icon={IconMailX}
 				title={t('auth-invitation-invalid')}
 				description={t('auth-invitation-invalid-description')}
 				testId="accept-invitation-invalid-link-view"

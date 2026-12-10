@@ -407,51 +407,31 @@ describe('ListPage state DOM', () => {
 		expect(screen.getByTestId('list-error')).toMatchInlineSnapshot(`
 			<div
 			  aria-live="assertive"
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="status"
+			  class="flex w-full max-w-sm flex-col items-center text-center"
 			  data-testid="list-error"
-			  data-tone="danger"
 			  role="alert"
 			>
 			  <div
 			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="status"
-			    data-scale="inline"
-			    data-tone="danger"
+			    class="relative grid size-36 place-items-center"
 			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-36"
-			      viewBox="0 0 144 144"
-			    >
-			      <circle
-			        class="publy-status-ring"
-			        cx="72"
-			        cy="72"
-			        r="71.5"
-			      />
-			      <circle
-			        class="publy-status-ring publy-status-ring--inner"
-			        cx="72"
-			        cy="72"
-			        r="55.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="status"
-			      data-tone="danger"
+			    <span
+			      class="absolute inset-0 rounded-full border opacity-30 bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)]"
+			    />
+			    <span
+			      class="absolute inset-4 rounded-full border opacity-60 bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)]"
+			    />
+			    <span
+			      class="relative grid size-16 rotate-[-6deg] place-items-center rounded-control border shadow-raised-control bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)] text-[var(--radan-ui-status-breached-foreground)]"
 			    >
 			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-server-off"
+			        class="tabler-icon tabler-icon-server-off size-8 rotate-[6deg]"
 			        fill="none"
 			        height="24"
 			        stroke="currentColor"
 			        stroke-linecap="round"
 			        stroke-linejoin="round"
-			        stroke-width="2"
+			        stroke-width="1.75"
 			        viewBox="0 0 24 24"
 			        width="24"
 			        xmlns="http://www.w3.org/2000/svg"
@@ -472,20 +452,18 @@ describe('ListPage state DOM', () => {
 			          d="M3 3l18 18"
 			        />
 			      </svg>
-			    </div>
+			    </span>
 			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-4 text-xl focus:outline-none"
-			    >
-			      error-500-title
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      error-500-description
-			    </p>
+			  <div
+			    class="mt-4 text-xl font-semibold text-balance"
+			  >
+			    error-500-title
 			  </div>
+			  <p
+			    class="mt-2 text-sm text-pretty text-muted-foreground"
+			  >
+			    error-500-description
+			  </p>
 			  <div
 			    class="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center"
 			  >
@@ -560,51 +538,31 @@ describe('ListPage state DOM', () => {
 
 		expect(screen.getByTestId('list-empty')).toMatchInlineSnapshot(`
 			<div
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="empty"
+			  class="flex flex-col items-center px-4 text-center py-12"
 			  data-testid="list-empty"
-			  data-tone="neutral"
 			  role="status"
 			>
 			  <div
 			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="empty"
-			    data-scale="inline"
-			    data-tone="neutral"
+			    class="relative size-[120px]"
 			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-[120px]"
-			      viewBox="0 0 120 120"
-			    >
-			      <circle
-			        class="publy-empty-ring"
-			        cx="60"
-			        cy="60"
-			        r="59.5"
-			      />
-			      <circle
-			        class="publy-empty-ring publy-empty-ring--inner"
-			        cx="60"
-			        cy="60"
-			        r="45.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="empty"
-			      data-tone="neutral"
+			    <span
+			      class="absolute inset-0 rounded-full border bg-card opacity-45"
+			    />
+			    <span
+			      class="absolute rounded-full border bg-card opacity-90 inset-3.5"
+			    />
+			    <span
+			      class="absolute top-1/2 left-1/2 flex -translate-1/2 -rotate-6 items-center justify-center border bg-background shadow-[var(--radan-ui-effect-raised-control)] size-14 rounded-control"
 			    >
 			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-inbox"
+			        class="tabler-icon tabler-icon-inbox rotate-6 size-7 text-muted-foreground"
 			        fill="none"
 			        height="24"
 			        stroke="currentColor"
 			        stroke-linecap="round"
 			        stroke-linejoin="round"
-			        stroke-width="2"
+			        stroke-width="1.5"
 			        viewBox="0 0 24 24"
 			        width="24"
 			        xmlns="http://www.w3.org/2000/svg"
@@ -616,20 +574,18 @@ describe('ListPage state DOM', () => {
 			          d="M4 13h3l3 3h4l3 -3h3"
 			        />
 			      </svg>
-			    </div>
+			    </span>
 			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-3 text-lg"
-			    >
-			      list-empty-title
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      list-empty
-			    </p>
+			  <div
+			    class="mt-3 font-semibold text-balance text-lg"
+			  >
+			    list-empty-title
 			  </div>
+			  <p
+			    class="mt-1.5 max-w-[380px] text-pretty text-muted-foreground text-sm leading-normal"
+			  >
+			    list-empty
+			  </p>
 			</div>
 		`);
 	});
