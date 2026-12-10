@@ -156,6 +156,105 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	}
 
 	[Fact]
+	public async Task ItShouldReleaseCommittedBytesPerCreatorWhenSeveralCreatorsShareABatch() {
+		var paths = new[] {
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-a1"),
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-a2"),
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-b1"),
+		};
+		var creatorA = await this._SeedUserAsync();
+		var creatorB = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(paths[0], creatorA, 2048, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(paths[1], creatorA, 4096, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(paths[2], creatorB, 1024, UploadAssetState.Orphaned);
+		foreach (var path in paths) {
+			await this._MakeOrphanEligibleAsync(path);
+			await this._SeedBlobFileAsync(path);
+		}
+		var globalBefore = await this._ReadGlobalBudgetAsync();
+
+		await this._RunHandlerAsync();
+
+		(await this._ReadGlobalBudgetAsync()).Should().Be(globalBefore - 7168,
+			"the global pool gets back every orphan of the batch, once per row");
+		(await this._ReadCreatorBudgetAsync(creatorA)).Should().Be(0,
+			"creator A gets back exactly its own 2048 + 4096");
+		(await this._ReadCreatorBudgetAsync(creatorB)).Should().Be(0,
+			"creator B gets back exactly its own 1024, not the batch total");
+
+		foreach (var path in paths) {
+			await this._CleanupAsync(path);
+		}
+	}
+
+	// #2731: the release must lock the global budget row BEFORE any creator row —
+	// the admission order — or it can deadlock against an admission. While another
+	// transaction holds the creator row, the reclaimer must already hold the global
+	// row it queued behind, so a NOWAIT lock on the global row has to fail.
+	[Fact]
+	public async Task ItShouldLockTheGlobalBudgetRowBeforeTheCreatorRowsWhenReleasingCommittedBytes() {
+		var path = UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-lock-order");
+		var userId = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(path, userId, 2048, UploadAssetState.Orphaned);
+		await this._MakeOrphanEligibleAsync(path);
+		await this._SeedBlobFileAsync(path);
+
+		// Rewrite the global row last so its newest tuple version sits AFTER the
+		// creator row in the heap: a statement that locks in scan order would then
+		// take the creator row first (the #2731 deadlock shape).
+		await using (var reorder = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await reorder.Database.ExecuteSqlAsync($"""
+				UPDATE upload_budgets SET committed_bytes = committed_bytes
+				WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
+				""");
+		}
+
+		await using var holder = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await using var holderTransaction = await holder.Database.BeginTransactionAsync();
+		await holder.Database.ExecuteSqlAsync($"""
+			SELECT 1 FROM upload_budgets
+			WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+				AND scope_key = {userId.ToString()}
+			FOR UPDATE
+			""");
+
+		var handlerRun = Task.Run(() => this._RunHandlerAsync());
+		try {
+			await using var probe = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+			var waiting = 0;
+			for (var attempt = 0; attempt < 100 && waiting == 0; attempt++) {
+				await Task.Delay(100);
+				waiting = await probe.Database.SqlQuery<int>($"""
+					SELECT count(*)::int AS "Value" FROM pg_stat_activity
+					WHERE wait_event_type = 'Lock' AND query LIKE '%budget_release%'
+					""").SingleAsync();
+			}
+			waiting.Should().BeGreaterThan(0,
+				"the reclaimer must be queued behind the held creator row");
+
+			var globalLocked = false;
+			await using (var probeTransaction = await probe.Database.BeginTransactionAsync()) {
+				try {
+					await probe.Database.ExecuteSqlAsync($"""
+						SELECT 1 FROM upload_budgets
+						WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
+						FOR UPDATE NOWAIT
+						""");
+				} catch (Exception exception) when (exception.ToString().Contains("55P03")) {
+					globalLocked = true;
+				}
+			}
+			globalLocked.Should().BeTrue(
+				"the global row is locked first (admission order) while the creator row is awaited");
+		} finally {
+			await holderTransaction.CommitAsync();
+			await handlerRun;
+		}
+
+		await this._CleanupAsync(path);
+	}
+
+	[Fact]
 	public async Task ItShouldReleaseEveryStaleReservationOfOneCreatorInTheSameBatch() {
 		var firstPath = UploadOrphanReclaimerHandlerSpec._UniquePath("stale-reserved-a");
 		var secondPath = UploadOrphanReclaimerHandlerSpec._UniquePath("stale-reserved-b");

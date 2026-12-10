@@ -184,19 +184,28 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				""")
 			.ToListAsync(cancellationToken);
 
-		var orphansDeleted = 0;
+		// Blob first, per candidate (a failure only postpones that row), then ONE
+		// statement releases the committed bytes of every row whose blob is gone.
+		var removed = new List<ReclaimCandidate>(candidates.Count);
 		foreach (var candidate in candidates) {
 			cancellationToken.ThrowIfCancellationRequested();
-
-			if (!await this._TryRemoveBlobAsync(candidate)) {
-				continue;
+			if (await this._TryRemoveBlobAsync(candidate)) {
+				removed.Add(candidate);
 			}
-			if (!await this._MarkOrphanDeletedAndReleaseCommittedBytesAsync(candidate)) {
-				continue;
-			}
+		}
 
-			orphansDeleted += 1;
-			await this._WriteAuditQuietlyAsync(candidate, cancellationToken);
+		var orphansDeleted = 0;
+		if (removed.Count > 0) {
+			var deletedIds = await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
+				removed, cancellationToken
+			);
+			foreach (var candidate in removed) {
+				if (!deletedIds.Contains(candidate.Id)) {
+					continue;
+				}
+				orphansDeleted += 1;
+				await this._WriteAuditQuietlyAsync(candidate, cancellationToken);
+			}
 		}
 
 		var staleReleased = await this._ReleaseStaleReservationsAsync(
@@ -318,23 +327,29 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 		}
 	}
 
-	// The atomic reclaim: one statement locks the row, RESTATES every eligibility
-	// condition (state Orphaned, zero references, past the grace horizon — the
-	// final TOCTOU recheck), subtracts the bytes from BOTH committed budgets, and
-	// flips the row to Deleted. All or nothing: either the row is Deleted and
-	// every budget was debited, or nothing happened. Returns true when this call
-	// performed the transition.
-	private async Task<bool> _MarkOrphanDeletedAndReleaseCommittedBytesAsync(
-		string relativePath,
-		long sizeBytes
+	// The atomic reclaim: one statement locks the rows, RESTATES every eligibility
+	// condition (state Orphaned/Stored, zero references, past the grace horizon —
+	// the final TOCTOU recheck), subtracts the bytes from BOTH committed budgets,
+	// and flips the rows to Deleted. All or nothing per statement. Returns the ids
+	// this call actually transitioned.
+	//
+	// Pattern: aggregate-then-apply, same as _ReleaseStaleReservationsAsync (#2727):
+	// the bytes are SUMmed per budget row (global, then GROUP BY creator) before the
+	// UPDATE, and the budget rows are locked in the admission order (global row
+	// first, then creator rows by key) so this release can never deadlock against
+	// an admission taking the same rows (#2731).
+	private async Task<HashSet<Guid>> _MarkOrphansDeletedAndReleaseCommittedBytesAsync(
+		IReadOnlyList<ReclaimCandidate> candidates,
+		CancellationToken cancellationToken
 	) {
-		var deleted = await this._DbContext.Database.ExecuteSqlAsync($"""
+		var ids = candidates.Select(candidate => candidate.Id).ToArray();
+		var deleted = await this._DbContext.Database.SqlQuery<Guid>($"""
 			WITH target AS (
-				SELECT id FROM upload_assets
-				WHERE relative_path = {relativePath}
+				SELECT id, size_bytes, created_by_user_id::text AS creator_key
+				FROM upload_assets
+				WHERE id = ANY({ids})
 					AND is_deleted = false
 					AND reference_count = 0
-					AND size_bytes = {sizeBytes}
 					AND (
 						(state = {(int)UploadAssetState.Orphaned}
 							AND delete_not_before IS NOT NULL
@@ -342,30 +357,42 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 						OR (state = {(int)UploadAssetState.Stored}
 							AND delete_not_before IS NULL)
 					)
+				ORDER BY id
+				FOR UPDATE
+			), released AS (
+				SELECT {(int)UploadBudgetScope.Global} AS scope_kind,
+					NULL::text AS scope_key,
+					SUM(size_bytes) AS bytes
+				FROM target
+				HAVING COUNT(*) > 0
+				UNION ALL
+				SELECT {(int)UploadBudgetScope.CreatorUser},
+					creator_key,
+					SUM(size_bytes)
+				FROM target
+				GROUP BY creator_key
+			), locked AS (
+				SELECT b.id, r.bytes
+				FROM upload_budgets b
+				JOIN released r
+					ON r.scope_kind = b.scope_kind
+					AND r.scope_key IS NOT DISTINCT FROM b.scope_key
+				ORDER BY (b.scope_kind = {(int)UploadBudgetScope.Global}) DESC, b.scope_key
+				FOR UPDATE OF b
 			), budget_release AS (
 				UPDATE upload_budgets b
-				SET committed_bytes = b.committed_bytes - {sizeBytes}
-				FROM target t
-				JOIN upload_assets a ON a.id = t.id
-				WHERE (b.scope_kind = {(int)UploadBudgetScope.Global} AND b.scope_key IS NULL)
-					OR (b.scope_kind = {(int)UploadBudgetScope.CreatorUser}
-						AND b.scope_key = a.created_by_user_id::text)
+				SET committed_bytes = b.committed_bytes - l.bytes
+				FROM locked l
+				WHERE b.id = l.id
 			)
 			UPDATE upload_assets a
 			SET state = {(int)UploadAssetState.Deleted},
 				updated_at = NOW()
 			FROM target t
 			WHERE a.id = t.id
-			""");
-		return deleted == 1;
-	}
-
-	private Task<bool> _MarkOrphanDeletedAndReleaseCommittedBytesAsync(
-		ReclaimCandidate candidate
-	) {
-		return this._MarkOrphanDeletedAndReleaseCommittedBytesAsync(
-			candidate.RelativePath, candidate.SizeBytes
-		);
+			RETURNING a.id AS "Value"
+			""").ToListAsync(cancellationToken);
+		return deleted.ToHashSet();
 	}
 
 	// History for the operator (owner transparency rule): the blob is physically

@@ -62,10 +62,11 @@ registered for both `APP_ROLE=api` and `APP_ROLE=worker`), scheduled hourly at :
    and deletes each blob through `IFileStorage`. A blob that reports it survived
    leaves its row fully accounted and just gets `updated_at` bumped — a 5-minute
    retry backoff, never an unaccounted byte.
-2. **Atomic SQL sweep:** one statement re-states EVERY eligibility predicate under
-   `FOR UPDATE SKIP LOCKED` on the asset row (the final TOCTOU recheck), flips the
-   row to `Deleted`, and decrements `committed_bytes` by `size_bytes` on the global
-   AND creator budget rows in the same statement.
+2. **Atomic SQL sweep:** one statement per batch re-states EVERY eligibility
+   predicate under `FOR UPDATE` on the asset rows (the final TOCTOU recheck), flips
+   the rows to `Deleted`, and decrements `committed_bytes` on the global AND creator
+   budget rows in the same statement — the bytes summed per budget row, locked
+   global first then creators by key (the admission order, #2731).
 3. **Stale reservations:** `Reserved` rows untouched past
    `UPLOAD_STALE_RESERVATION_TTL_MINUTES` are hard-deleted in a second CTE of the
    same statement, releasing their `reserved_bytes` — the crash-recovery path that
@@ -102,7 +103,7 @@ There is no read-check-write window left to race; concurrent admissions serialis
 on the budget tuples: a waiter blocks on the row lock taken by the conditional
 UPDATE, then Postgres re-checks the headroom predicate on the committed row. Admissions
 lock the global row, then the creator row; the reclaimer's stale-reservation release
-follows that order (#2727), its orphaned committed-bytes release does not yet (#2731). SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
+and its orphaned committed-bytes release both follow that order (#2727, #2731): the freed bytes are summed per budget row, then the rows are locked global first, creators by key. SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
 exponential backoff inside the service — never an admission verdict surfaced to the caller.
 
 Fail-closed: a missing or unreadable budget row rejects admission instead of
