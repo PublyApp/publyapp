@@ -32,13 +32,11 @@ import {
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
 import {
 	TENANT_RESTORE_PERMISSION,
 	type PendingLifecycleAction,
 } from './_tenants-list-row-actions';
-
-const TENANT_STATUS_ACTIVE = 'Active';
-const TENANT_STATUS_SUSPENDED = 'Suspended';
 
 type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
@@ -139,45 +137,8 @@ export const TenantBulkActions = ({
 		bulkDeleteMutation.isPending ||
 		bulkRestoreMutation.isPending;
 
-	const eligibleIdsFor = (action: PendingLifecycleAction): string[] => {
-		if (action === 'restore') {
-			// Without the permission the item stays visible but nothing is eligible.
-			if (!mayRestore) {
-				return [];
-			}
-			return selectedTenants.flatMap((tenant) =>
-				tenant.deletedAt !== null ? [tenant.id] : [],
-			);
-		}
-		// Live lifecycle actions never target an archived row.
-		const liveTenants = selectedTenants.filter(
-			(tenant) => tenant.deletedAt === null,
-		);
-		if (action === 'suspend') {
-			return liveTenants.flatMap((tenant) =>
-				tenant.status === TENANT_STATUS_ACTIVE ? [tenant.id] : [],
-			);
-		}
-		if (action === 'reactivate') {
-			return liveTenants.flatMap((tenant) =>
-				tenant.status === TENANT_STATUS_SUSPENDED ? [tenant.id] : [],
-			);
-		}
-		if (action === 'delete') {
-			const allSelectedAreSuspended =
-				selectedTenants.length > 0 &&
-				selectedTenants.every(
-					(tenant) =>
-						tenant.deletedAt === null &&
-						tenant.status === TENANT_STATUS_SUSPENDED,
-				);
-			if (allSelectedAreSuspended) {
-				return selectedTenants.map((tenant) => tenant.id);
-			}
-			return [];
-		}
-		return [];
-	};
+	const eligibleIdsFor = (action: PendingLifecycleAction): string[] =>
+		bulkEligibleIds(action, selectedTenants, mayRestore);
 
 	const ineligibleMessageFor = (action: PendingLifecycleAction): string => {
 		if (action === 'restore') {

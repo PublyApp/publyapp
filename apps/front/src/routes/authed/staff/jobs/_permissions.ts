@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { toStaffPermissionGate } from '~/lib/permissions/use-has-staff-permission';
 import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
 
 export type StaffJobPermissions = {
@@ -26,15 +25,21 @@ export const useStaffJobPermissions = (): StaffJobPermissions => {
 	});
 
 	// Mirror the API-side PermissionFilter semantics: a full-access staff
-	// account bypasses per-key checks entirely (see `toStaffPermissionGate`).
-	const can = toStaffPermissionGate(query.data);
+	// account bypasses per-key checks entirely, so its (often empty) grants
+	// list must not produce a dead UI — every action stays available.
+	const data = query.data;
+	const isStaff = data?.code === 'staff';
+	const isAdmin = isStaff && data?.isAdmin === true;
+	const permissions = isStaff ? (data.permissions ?? []) : [];
 
 	return {
 		isPending: query.isPending,
 		loadError: query.isError,
-		canView: can('staff.jobs.view'),
-		canRequeue: can('staff.jobs.requeue'),
-		canUpdateSystemJob: can('staff.jobs.system_job_update'),
-		canTriggerSystemJob: can('staff.jobs.system_job_trigger'),
+		canView: isAdmin || permissions.includes('staff.jobs.view'),
+		canRequeue: isAdmin || permissions.includes('staff.jobs.requeue'),
+		canUpdateSystemJob:
+			isAdmin || permissions.includes('staff.jobs.system_job_update'),
+		canTriggerSystemJob:
+			isAdmin || permissions.includes('staff.jobs.system_job_trigger'),
 	};
 };
