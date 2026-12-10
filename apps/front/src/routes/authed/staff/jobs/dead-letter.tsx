@@ -13,6 +13,7 @@ import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffDeadLettersQueryOptions,
@@ -23,7 +24,6 @@ import {
 	useStaffDeadLettersQuery,
 	type StaffDeadLetterRow,
 } from '~/lib/query/staff-jobs';
-import { staffJobsApi } from '~/lib/query/staff-jobs-api';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -99,7 +99,7 @@ const deadLetterQueries = ({
 		variables: { size: 1 },
 	},
 	permissions: {
-		options: staffJobsApi.permissions,
+		options: staffPermissionsApi.effective,
 		variables: undefined,
 	},
 });

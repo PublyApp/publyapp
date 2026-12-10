@@ -14,6 +14,7 @@ import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffDeadLettersQueryOptions,
@@ -22,7 +23,6 @@ import {
 	toStaffSystemJobDefinitionRows,
 	useStaffSystemJobDefinitionsQuery,
 } from '~/lib/query/staff-jobs';
-import { staffJobsApi } from '~/lib/query/staff-jobs-api';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { jobLabel } from './_job-catalogue';
@@ -95,7 +95,7 @@ const staffSystemJobsQueries = ({
 			variables: { size: 1 },
 		},
 		permissions: {
-			options: staffJobsApi.permissions,
+			options: staffPermissionsApi.effective,
 			variables: undefined,
 		},
 	};

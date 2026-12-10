@@ -61,6 +61,10 @@ const readPathname = (meta: Record<string, unknown> | undefined): string => {
  *
  * Root session gate: a route-loader hover must never run session validation,
  * so the shell's call carries `// preload-exempt` (PR #997).
+ *
+ * HOOK-ONLY: the fetcher needs `meta.pathname`, which `getOptions` /
+ * `getFetchOptions` / `fetchQuery` never set (it throws without it). Never
+ * preload or `fetchQuery` this leaf.
  */
 export const authSurfaceApi = router(['front', 'auth'], {
 	surfaceRedirectCode: router.query<string | null, SessionSurface>({

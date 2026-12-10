@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -583,5 +583,21 @@ describe('successMessage keys resolve in shared-ts common locale bundles (#1627 
 			Object.hasOwn(sharedFr.common, key),
 			`successMessage key "${key}" is missing from shared-ts common.fr.json`,
 		).toBe(true);
+	});
+});
+
+describe('invalidateStaffJobsQueries scope', () => {
+	test('leaves the staff permission family alone (a requeue must not refetch grants)', async () => {
+		const { staffPermissionsApi } = await import('./permissions-api');
+		const queryClient = new QueryClient();
+		const grantsKey = staffPermissionsApi.effective.getKey();
+		const queueKey = ['staff', 'staff-jobs', 'queue'];
+		queryClient.setQueryData(grantsKey, { code: 'staff' });
+		queryClient.setQueryData(queueKey, []);
+
+		await invalidateStaffJobsQueries(queryClient);
+
+		expect(queryClient.getQueryState(queueKey)?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(grantsKey)?.isInvalidated).toBe(false);
 	});
 });

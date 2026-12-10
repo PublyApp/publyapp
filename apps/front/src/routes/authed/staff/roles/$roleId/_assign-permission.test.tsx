@@ -5,15 +5,15 @@ import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 type PermissionsFetcher =
-	(typeof import('~/lib/query/staff-jobs-api'))['staffJobsApi']['permissions']['fetcher'];
+	(typeof import('~/lib/query/permissions-api'))['staffPermissionsApi']['effective']['fetcher'];
 
 const mocks = vi.hoisted(() => ({ fetcher: vi.fn<PermissionsFetcher>() }));
 
-vi.mock('~/lib/query/staff-jobs-api', async () => {
+vi.mock('~/lib/query/permissions-api', async () => {
 	const { router } = await import('react-query-kit');
 	return {
-		staffJobsApi: router(['perm-test'], {
-			permissions: router.query({ fetcher: mocks.fetcher }),
+		staffPermissionsApi: router(['perm-test'], {
+			effective: router.query({ fetcher: mocks.fetcher }),
 		}),
 	};
 });

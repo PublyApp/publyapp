@@ -16,8 +16,8 @@ import {
 	buildTableApiVariables,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { staffJobsApi } from '~/lib/query/staff-jobs-api';
 import {
 	staffRoleUsersQueryOptions,
 	toStaffRoleUserRows,
@@ -84,7 +84,7 @@ const staffRoleUsersQueries = ({
 		},
 		// The caller's effective grants: the assign action needs two of them.
 		permissions: {
-			options: staffJobsApi.permissions,
+			options: staffPermissionsApi.effective,
 			variables: undefined,
 		},
 		users: {
