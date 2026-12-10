@@ -507,9 +507,9 @@
 			"reason": "No exact local command match for run step \"Pull stack images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-image-trust.ts pull\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Run Playwright smoke lane": {
-			"hash": "5fa6584a32bd40fc",
+			"hash": "489f12d709592c38",
 			"mirror": null,
-			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"pnpm --filter front exec playwright install chromium --with-deps\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-playwright-install.ts\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary. The install step retries and skips apt unless Chromium has a missing shared library (#2800)."
 		},
 		"ci.yml::e2e-smoke::Setup Node": {
 			"hash": "ad3b17b6522564ed",
