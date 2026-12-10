@@ -10,7 +10,7 @@ export type ConnectDrawerKey =
 export type ReconnectFlow = 'fediverse' | 'discord' | 'bluesky';
 
 export type ProviderDescriptor = {
-	/** i18n key (`settings` namespace) of the network's name. */
+	/** Namespace-qualified i18n key of the network's name (the key-coverage guard resolves an unqualified labelKey against 'common'). */
 	labelKey: string;
 	/** Posts on this network carry a visibility (#2186). */
 	hasVisibility: boolean;
@@ -29,53 +29,53 @@ export type ProviderDescriptor = {
  * the connect-button order. */
 export const PROVIDER_DESCRIPTORS = {
 	mastodon: {
-		labelKey: 'provider-mastodon',
+		labelKey: 'settings:provider-mastodon',
 		hasVisibility: true,
 		reconnectFlow: 'fediverse',
 		connect: {
 			drawer: 'mastodonOpen',
-			labelKey: 'connect-mastodon',
+			labelKey: 'settings:connect-mastodon',
 			primary: false,
 		},
 	},
 	pixelfed: {
-		labelKey: 'provider-pixelfed',
+		labelKey: 'settings:provider-pixelfed',
 		hasVisibility: true,
 		reconnectFlow: 'fediverse',
 		connect: {
 			drawer: 'pixelfedOpen',
-			labelKey: 'connect-pixelfed',
+			labelKey: 'settings:connect-pixelfed',
 			primary: false,
 		},
 	},
 	discord_webhook: {
-		labelKey: 'provider-discord',
+		labelKey: 'settings:provider-discord',
 		hasVisibility: false,
 		reconnectFlow: 'discord',
 		connect: {
 			drawer: 'discordOpen',
-			labelKey: 'connect-discord',
+			labelKey: 'settings:connect-discord',
 			primary: false,
 		},
 	},
 	bluesky: {
-		labelKey: 'provider-bluesky',
+		labelKey: 'settings:provider-bluesky',
 		hasVisibility: false,
 		reconnectFlow: 'bluesky',
 		connect: {
 			drawer: 'connectOpen',
-			labelKey: 'connect-bluesky',
+			labelKey: 'settings:connect-bluesky',
 			primary: true,
 		},
 	},
 	facebook: {
-		labelKey: 'provider-facebook',
+		labelKey: 'settings:provider-facebook',
 		hasVisibility: false,
 		reconnectFlow: null,
 		connect: null,
 	},
 	instagram: {
-		labelKey: 'provider-instagram',
+		labelKey: 'settings:provider-instagram',
 		hasVisibility: false,
 		reconnectFlow: null,
 		connect: null,
@@ -89,7 +89,7 @@ export const PROVIDER_WIRES = Object.keys(
 ) as ProviderWire[];
 
 /** Neutral label for a wire value with no descriptor: never another network's. */
-const UNKNOWN_PROVIDER_LABEL_KEY = 'provider-unknown';
+const UNKNOWN_PROVIDER_LABEL_KEY = 'settings:provider-unknown';
 
 const descriptorOf = (provider: string): ProviderDescriptor | undefined =>
 	Object.hasOwn(PROVIDER_DESCRIPTORS, provider)

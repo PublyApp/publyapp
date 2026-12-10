@@ -23,20 +23,22 @@ export const ConnectButtons = ({
 
 	return (
 		<div className="flex flex-wrap justify-end gap-2">
-			{buttons
-				.filter((button) => !disabledProviders.has(button.provider))
-				.map((button) => (
-					<Button
-						key={button.provider}
-						type="button"
-						variant={button.primary ? 'default' : 'outline'}
-						disabled={disabled}
-						onClick={() => onOpen(button.drawer)}
-					>
-						<IconPlugConnected aria-hidden="true" className="size-4" />
-						{t(button.labelKey)}
-					</Button>
-				))}
+			{buttons.flatMap((button) =>
+				disabledProviders.has(button.provider)
+					? []
+					: [
+							<Button
+								key={button.provider}
+								type="button"
+								variant={button.primary ? 'default' : 'outline'}
+								disabled={disabled}
+								onClick={() => onOpen(button.drawer)}
+							>
+								<IconPlugConnected aria-hidden="true" className="size-4" />
+								{t(button.labelKey)}
+							</Button>,
+						],
+			)}
 		</div>
 	);
 };

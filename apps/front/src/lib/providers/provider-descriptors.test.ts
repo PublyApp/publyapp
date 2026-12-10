@@ -31,10 +31,12 @@ describe('provider descriptors', () => {
 	});
 
 	test('ItShouldNeverLabelAnUnknownProviderAsAnotherNetwork', () => {
-		expect(providerLabelKey('threads')).toBe('provider-unknown');
-		expect(providerLabelKey('')).toBe('provider-unknown');
-		expect(providerLabelKey('bluesky')).toBe('provider-bluesky');
-		expect(providerLabelKey('discord_webhook')).toBe('provider-discord');
+		expect(providerLabelKey('threads')).toBe('settings:provider-unknown');
+		expect(providerLabelKey('')).toBe('settings:provider-unknown');
+		expect(providerLabelKey('bluesky')).toBe('settings:provider-bluesky');
+		expect(providerLabelKey('discord_webhook')).toBe(
+			'settings:provider-discord',
+		);
 	});
 
 	test('ItShouldKnowWhichProvidersHaveAVisibility', () => {
