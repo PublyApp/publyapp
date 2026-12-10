@@ -5,6 +5,7 @@ using Npgsql;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Uploads.Entities;
 
 namespace PublyApp.Api.Infrastructure.Storage;
@@ -57,23 +58,10 @@ public abstract record UploadAdmissionResult {
 					"rejected", this.ExhaustedScope, "Unhandled UploadBudgetScope"
 				),
 			};
-			var humanAvailable = Rejected._FormatBytes(Math.Max(0, this.AvailableBytes));
-			var humanRequested = Rejected._FormatBytes(this.RequestedBytes);
+			var humanAvailable = ByteSizeFormatter.Format(this.AvailableBytes, ByteRounding.Floor);
+			var humanRequested = ByteSizeFormatter.Format(this.RequestedBytes);
 			return $"{scopeName} has {humanAvailable} free, "
 				+ $"which is less than this file's {humanRequested}";
-		}
-
-		private static string _FormatBytes(long bytes) {
-			if (bytes >= 1_000_000_000) {
-				return $"{bytes / 1_000_000_000.0:0.#} GB";
-			}
-			if (bytes >= 1_000_000) {
-				return $"{bytes / 1_000_000.0:0.#} MB";
-			}
-			if (bytes >= 1_000) {
-				return $"{bytes / 1_000.0:0.#} kB";
-			}
-			return $"{bytes} B";
 		}
 	}
 }

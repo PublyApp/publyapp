@@ -285,7 +285,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		problem.GetProperty("maxBytes").GetInt64().Should().Be(AppEnvironment.Instance.UPLOAD_MAX_BYTES);
 		problem.GetProperty("detail").GetString().Should().Be(
 			"File exceeds the maximum size of "
-			+ PublyApp.Api.Modules.Uploads.UploadLimits.FormatLimit(AppEnvironment.Instance.UPLOAD_MAX_BYTES)
+			+ ByteSizeFormatter.Format(AppEnvironment.Instance.UPLOAD_MAX_BYTES, ByteRounding.Floor)
 		);
 	}
 
