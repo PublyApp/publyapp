@@ -430,16 +430,19 @@ const ShellBreadcrumbs = () => {
 		},
 		...breadcrumbTail,
 	];
+	// Stable per-position identity: kind + destination (or entity-query
+	// marker) + ordinal. Index alone is not a key; content alone could
+	// collide when a trail legitimately repeats a label at different depths.
+	const breadcrumbKeys = breadcrumbs.map((item, index) => {
+		const discriminator =
+			item.kind === 'label' ? item.labelKey : `entity:${item.select.length}`;
+		return `${discriminator}-${index}-${item.to ?? ''}`;
+	});
 
 	return (
 		<nav aria-label={t('nav-breadcrumb')} className="app-shell-breadcrumbs">
 			{breadcrumbs.map((item, index) => (
-				// Stable per-position identity: kind + destination (or entity-query
-				// marker) + ordinal. Index alone is not a key; content alone could
-				// collide when a trail legitimately repeats a label at different depths.
-				<Fragment
-					key={`${item.kind === 'label' ? item.labelKey : `entity:${item.select.length}`}-${index}-${item.to ?? ''}`}
-				>
+				<Fragment key={breadcrumbKeys[index]}>
 					{index > 0 ? (
 						<IconChevronRight
 							aria-hidden="true"
