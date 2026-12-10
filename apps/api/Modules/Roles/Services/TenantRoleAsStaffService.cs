@@ -7,6 +7,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
@@ -968,7 +969,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			await this._DbContext.UserAccountRole.AddAsync(assignment, cancellationToken);
 			this._AddAuditEntry(
 				args,
-				AuditActions.TenantRoleUserAssigned,
+				RoleAuditActions.Tenant.Role.User.Assigned,
 				roleAudit,
 				memberAudit
 			);
@@ -1056,7 +1057,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		this._DbContext.ForceHardDelete(existing);
 		this._AddAuditEntry(
 			args,
-			AuditActions.TenantRoleUserUnassigned,
+			RoleAuditActions.Tenant.Role.User.Unassigned,
 			roleAudit,
 			memberAudit
 		);

@@ -56,7 +56,8 @@ public sealed class GetUserTenantsForPicker {
 		}
 
 		var result = await accountService.GetUserTenantsForPickerAsync(
-			userId, GetUserTenantsForPicker._MaxTenantsInList, cancellationToken
+			new GetUserTenantsArgs(userId, GetUserTenantsForPicker._MaxTenantsInList, authContext.RestrictedTenantId()),
+			cancellationToken
 		);
 
 		return TypedResults.Ok(new GetUserTenantsForPickerResponse {

@@ -4,8 +4,8 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Uploads.Entities;
 
 namespace PublyApp.Api.Modules.Uploads.Jobs;
@@ -380,7 +380,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 			await this._AuditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: candidate.CreatedByUserId,
-					Action: AuditActions.UploadAssetDeleted,
+					Action: UploadAuditActions.Upload.Asset.Deleted,
 					TargetId: null,
 					Details: new {
 						Path = candidate.RelativePath,

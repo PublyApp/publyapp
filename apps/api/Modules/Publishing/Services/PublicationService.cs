@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -576,7 +578,7 @@ public sealed class PublicationService : IPublicationService {
 
 		this._AddAuditEntry(
 			args.ActorUserId,
-			AuditActions.PostUpdated,
+			PostAuditActions.Post.Updated,
 			postId,
 			new {
 				args.TenantId,
@@ -734,7 +736,7 @@ public sealed class PublicationService : IPublicationService {
 	private void _AddAuditEntry(SchedulePublicationArgs args) {
 		this._AddAuditEntry(
 			args.ActorUserId,
-			AuditActions.PublicationScheduled,
+			PublishingAuditActions.Publication.Scheduled,
 			args.PostId,
 			new {
 				args.TenantId,
@@ -815,7 +817,7 @@ public sealed class PublicationService : IPublicationService {
 		if (deletedCount > 0) {
 			this._AddAuditEntry(
 				actorUserId,
-				AuditActions.PublicationScheduleCancelled,
+				PublishingAuditActions.Publication.Schedule.Cancelled,
 				postId,
 				new {
 					TenantId = tenantId,

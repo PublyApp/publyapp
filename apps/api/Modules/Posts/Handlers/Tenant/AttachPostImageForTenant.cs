@@ -8,12 +8,12 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Posts.Services;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 using PublyApp.Api.Modules.Uploads;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Uploads.Entities;
 using PublyApp.Api.Modules.Uploads.Services;
 
@@ -159,7 +159,7 @@ public sealed class AttachPostImageForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.UploadCreated,
+				Action: UploadAuditActions.Upload.Created,
 				TargetId: null,
 				Details: new {
 					PostId = postIdGuid,

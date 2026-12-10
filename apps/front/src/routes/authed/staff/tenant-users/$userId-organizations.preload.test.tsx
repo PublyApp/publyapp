@@ -33,9 +33,9 @@ definePreloadSuite({
 	],
 	endpoints: [
 		[['staff', 'tenantUsers', 'byUserId', 'get'], 1],
-		[['staff', 'tenantUsers', 'byUserId', 'companies', 'get'], 2],
+		[['staff', 'tenantUsers', 'byUserId', 'companies', 'get'], 1],
 	],
-	warmed: 3,
+	warmed: 2,
 	variants: [
 		{
 			title:
