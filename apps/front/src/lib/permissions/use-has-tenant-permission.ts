@@ -1,6 +1,6 @@
 import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { currentUserApi } from '~/lib/query/permissions-api';
+import { currentUserApi } from '~/lib/query/auth';
 // The ACTIVE WORKSPACE tenant as the shell itself resolves it (persisted
 // preference when it names an active tenant in the picker list, otherwise a
 // lone active tenant auto-resolves) — NOT an auth source: the tenant-scoped

@@ -88,7 +88,7 @@ describe('usePermissions(tenant)', () => {
 		const { result } = renderHook(() => usePermissions(), { wrapper });
 		await waitFor(() => expect(result.current.status).toBe('ready'));
 
-		const key = tenantPermissionsApi.effectivePermissions.getKey('tenant-1');
+		const key = tenantPermissionsApi.effective.getKey('tenant-1');
 		const query = queryClient.getQueryCache().find({ queryKey: key });
 		expect(query).toBeDefined();
 		expect(query?.observers[0]?.options.staleTime).toBe(Infinity);
@@ -104,13 +104,13 @@ describe('usePermissions(tenant)', () => {
 
 		mocks.scopeAuthDataGet.mockRejectedValue(new Error('boom'));
 		await queryClient.refetchQueries({
-			queryKey: tenantPermissionsApi.effectivePermissions.getKey('tenant-1'),
+			queryKey: tenantPermissionsApi.effective.getKey('tenant-1'),
 		});
 
 		await waitFor(() =>
 			expect(
 				queryClient.getQueryState(
-					tenantPermissionsApi.effectivePermissions.getKey('tenant-1'),
+					tenantPermissionsApi.effective.getKey('tenant-1'),
 				)?.status,
 			).toBe('error'),
 		);

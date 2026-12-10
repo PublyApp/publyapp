@@ -160,7 +160,7 @@ const postEditQueries = ({
 			variables: { tenantId, postId },
 		},
 		permissions: {
-			options: tenantPermissionsApi.effectivePermissions,
+			options: tenantPermissionsApi.effective,
 			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },

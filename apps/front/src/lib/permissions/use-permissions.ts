@@ -20,7 +20,7 @@ export type PermissionsView = {
  * workspace). Errors never reach the caller: they close the gate. */
 export const usePermissions = (): PermissionsView => {
 	const tenantId = useResolvedWorkspaceTenantId();
-	const query = tenantPermissionsApi.effectivePermissions.useQuery({
+	const query = tenantPermissionsApi.effective.useQuery({
 		variables: tenantId ?? skipToken,
 		select: toEffectivePermissions,
 	});

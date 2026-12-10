@@ -151,6 +151,11 @@
 									"useQuery",
 									"useSuspenseQuery",
 									"useInfiniteQuery",
+									"useSuspenseInfiniteQuery",
+									"useQueries",
+									"useSuspenseQueries",
+									"usePrefetchQuery",
+									"usePrefetchInfiniteQuery",
 									"useMutation",
 									"queryOptions",
 									"infiniteQueryOptions"

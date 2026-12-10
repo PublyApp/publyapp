@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 
 import type { GetUserAuthDataResult } from '@org/client-ts/models/index';
 import { getUserFullName } from '@org/shared-ts/utils/user.utils';
 
+import { session } from './kit';
 import { toTrimmedOrNull } from './wire-normalizers';
 
 export type CurrentUser = {
@@ -19,10 +19,6 @@ export type CurrentUser = {
 	 * Empty array while unscoped or for users with no tenant permissions. */
 	tenantPermissionKeys: string[];
 };
-
-/** @internal Build an invalidation/removal key from this via `scopedKey()`
- * rather than hand-assembling a prefixed array at a call site. */
-export const CURRENT_USER_QUERY_KEY = ['current-user'] as const;
 
 export const toCurrentUser = (
 	result: GetUserAuthDataResult | null | undefined,
@@ -54,21 +50,45 @@ export const toCurrentUser = (
 	};
 };
 
-// `/auth/user-auth-data` is scope-agnostic: it must authenticate whichever
-// account is signed in (tenant or staff), so this bypasses the staff-only
-// `buildScopedQueryOptions` factory and reads through the session-neutral
-// client instead (r3-shell-F3 — a tenant session was previously invisible
-// here, since `getOrCreateStaffClient()` never carries a tenant token).
-const fetchCurrentUser = async (): Promise<GetUserAuthDataResult> => {
-	const client = getClientManager().getOrCreateSessionClient();
-	const result = await client.auth.userAuthData.get();
+/** What the gates read: `["*"]` for a tenant Admin, role keys, or `[]`. */
+type TenantPermissionKeysResult = { tenantPermissionKeys: string[] };
 
-	if (!result) {
-		throw new Error('current user auth data result was empty');
-	}
-
-	return result;
-};
+/**
+ * The `current-user` family: `getKey()` (`['current-user']`) is the prefix
+ * logout and tab-sync invalidate, and it reaches both leaves.
+ *
+ * `me` reads through the scope-neutral session client (r3-shell-F3).
+ * Session-stable: login/logout invalidate the family, so no refocus refetch.
+ * `tenantPermissionKeys` is the same endpoint scoped to the ACTIVE WORKSPACE
+ * tenant (`me` sends no `?tenant_id=`, so the C3 backend answers `[]`).
+ */
+export const currentUserApi = router('current-user', {
+	me: session.query<GetUserAuthDataResult>({
+		fetch: (client) => client.auth.userAuthData.get(),
+		staleTime: Infinity,
+		refetchOnWindowFocus: false,
+	}),
+	tenantPermissionKeys: session.query<TenantPermissionKeysResult, string>({
+		fetch: async (client, tenantId) => {
+			const result = await client.auth.userAuthData.get({
+				queryParameters: { tenantId },
+			});
+			if (!result) {
+				return result;
+			}
+			// Drop the null holes the generated model allows (as toCurrentUser).
+			const keys = Array.isArray(result.tenantPermissionKeys)
+				? result.tenantPermissionKeys.filter(
+						(k): k is string => typeof k === 'string' && k.length > 0,
+					)
+				: [];
+			return { tenantPermissionKeys: keys };
+		},
+		staleTime: Infinity,
+		refetchOnWindowFocus: false,
+		retry: false,
+	}),
+});
 
 type CurrentUserQueryOptions = {
 	enabled?: boolean;
@@ -86,17 +106,9 @@ type CurrentUserQueryOptions = {
 	authSurface?: boolean;
 };
 
-// Session-stable: the signed-in user only changes on login/logout, both of
-// which already invalidate this query explicitly (tab-sync-listener's
-// cross-tab 'login'/'logout' handlers, use-logout's same-tab clear()) — a
-// tab-refocus refetch is redundant, not a freshness fix.
 export const useCurrentUserQuery = (options?: CurrentUserQueryOptions) =>
-	useQuery({
-		queryKey: [...CURRENT_USER_QUERY_KEY],
-		queryFn: fetchCurrentUser,
+	currentUserApi.me.useQuery({
 		enabled: options?.enabled,
 		retry: options?.retry,
-		staleTime: Infinity,
-		refetchOnWindowFocus: false,
 		meta: options?.authSurface ? { skipAuthedErrorBackstop: true } : undefined,
 	});

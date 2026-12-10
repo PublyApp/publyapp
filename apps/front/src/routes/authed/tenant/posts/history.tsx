@@ -71,7 +71,7 @@ const postHistoryQueries = ({
 			variables: { ...variables, limit: variables.size, tenantId },
 		},
 		permissions: {
-			options: tenantPermissionsApi.effectivePermissions,
+			options: tenantPermissionsApi.effective,
 			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },

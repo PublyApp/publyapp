@@ -65,13 +65,16 @@ export type RouteInfiniteQueryOptions<
  * to `never` variables and an opaque result exactly like `RouteQueryOptions`
  * (see its note): the helper re-types the result once, in `planFromDeclaration`. */
 type RouteQueryDeclaration<TVariables = never> = {
-	getFetchOptions: (variables: TVariables) => { queryKey: QueryKey };
+	getFetchOptions: (variables: TVariables) => {
+		queryKey: QueryKey;
+		initialPageParam?: unknown;
+	};
 };
 
-/** What `planFromDeclaration` reads back from `getFetchOptions` (infinite
- * leaves are not supported yet: none exists, the first one adds the branch). */
+/** What `planFromDeclaration` reads back from `getFetchOptions`. */
 type KitFetchOptions = {
 	queryKey: QueryKey;
+	initialPageParam?: unknown;
 	queryFn?: QueryFunction<unknown, QueryKey, never>;
 	staleTime?: number;
 	gcTime?: number;
@@ -164,7 +167,11 @@ const planFromDeclaration = (
 	const fetchOptions = declaration.getFetchOptions(
 		variables,
 	) as KitFetchOptions;
-	const { queryKey, queryFn, staleTime, gcTime } = fetchOptions;
+	const { queryKey, queryFn, staleTime, gcTime, initialPageParam } =
+		fetchOptions;
+	if (initialPageParam !== undefined) {
+		throw new Error('route preload: infinite leaves are not supported');
+	}
 	// Spread only what the declaration set: an explicit `undefined` would
 	// overwrite the QueryClient defaults (C1).
 	const settings = {

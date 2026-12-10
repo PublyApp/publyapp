@@ -3,6 +3,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { describe, expect, test, vi } from 'vitest';
 
+import { logger } from '@org/shared-ts/lib/logger';
+
 import { preloadRouteQueries } from './route-preload';
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
@@ -20,6 +22,11 @@ const family = router(['test', 'family'], {
 		staleTime: Infinity,
 	}),
 	plain: router.query<string>({ fetcher: plainFetcher }),
+	paged: router.infiniteQuery<string[], void, number>({
+		fetcher: (_variables, { pageParam }) => Promise.resolve([`p${pageParam}`]),
+		initialPageParam: 0,
+		getNextPageParam: () => undefined,
+	}),
 });
 
 describe('preloadRouteQueries with a react-query-kit declaration', () => {
@@ -71,5 +78,15 @@ describe('preloadRouteQueries with a react-query-kit declaration', () => {
 		});
 
 		expect(plainFetcher).not.toHaveBeenCalled();
+	});
+
+	test('refuses an infinite leaf instead of caching a non-paged shape under its key', async () => {
+		const queryClient = new QueryClient();
+		preloadRouteQueries(queryClient, {
+			paged: { options: family.paged, variables: undefined },
+		});
+
+		await vi.waitFor(() => expect(logger.warn).toHaveBeenCalled());
+		expect(queryClient.getQueryData(family.paged.getKey())).toBeUndefined();
 	});
 });

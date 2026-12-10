@@ -420,13 +420,15 @@ together; pages, loaders and invalidations read that declaration, so nothing spe
 Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
 slice; new code and every touched module use this pattern.
 
-**Declaring.** One router per API module, one leaf per query, through the scope wrappers of
+**Declaring.** One router per API family, one leaf per query, through the scope wrappers of
 `lib/query/kit.ts` (`tenantScope`, `session`; a scope is added with the slice that first needs
 it), the only place a declaration picks its API client (Strategy). Example:
 `lib/query/permissions-api.ts`.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
-  detail sits under its family's key and one prefix covers line, list and children.
+  detail sits under its family's key and one prefix covers line, list and children. The router key
+  is at least scope + family (`['tenant', 'permissions']`): `api.getKey()` is the family prefix.
+  A family is never half router, half hand-written keys.
 - `fetch` returns the payload; an empty response throws, never `undefined` data.
 - Freshness (`staleTime`, `gcTime`, `retry`, `refetchOnWindowFocus`) is declared on the leaf, not
   in the calling hook, so the page and the loader cannot diverge.
@@ -445,7 +447,8 @@ reads `api.leaf` as the identity `module#api.leaf` on both sides. Invalidation:
 for one entry; never hand-assemble a key array at a call site.
 
 **Lint.** `no-restricted-imports` (`.oxlintrc.json`, `apps/front/src`) rejects outside
-`src/lib/query/**` and tests `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useMutation`,
+`src/lib/query/**` and tests `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation`,
+`useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`,
 `queryOptions`, `infiniteQueryOptions` from `@tanstack/react-query` and `router` from
 `react-query-kit`; the standalone `create*` hooks of `react-query-kit` are rejected everywhere but
 tests (a router leaf is the one identity the guards understand). Files not yet moved are listed
