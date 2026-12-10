@@ -2,6 +2,7 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
@@ -357,20 +358,84 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 		await this._CleanupAsync(healthyPath);
 	}
 
+	// #2762 round 2: a drifted row refused with 23514 must leave the scan window
+	// (backoff), otherwise more than one batch of them sits at the head of the
+	// scan forever and the healthy orphans behind them are never reclaimed.
+	[Fact]
+	public async Task ItShouldReclaimAHealthyOrphanBehindMoreDriftedRowsThanOneBatch() {
+		var prefix = $"uploads/spec-reclaimer/drift-queue-{Guid.NewGuid():N}";
+		var healthyPath = $"{prefix}/healthy.png";
+		var driftedCreator = await this._SeedUserAsync();
+		var healthyCreator = await this._SeedUserAsync();
+		const int driftedCount = 205;
+		for (var index = 0; index < driftedCount; index++) {
+			await this._SeedLiveAssetAsync(
+				$"{prefix}/drifted-{index}.png", driftedCreator, 1024, UploadAssetState.Orphaned
+			);
+		}
+		await this._SeedLiveAssetAsync(healthyPath, healthyCreator, 1024, UploadAssetState.Orphaned);
+		await using (var setup = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			// Every drifted row sorts before the healthy one (older horizon) and its
+			// creator's committed bytes are gone: each release is refused with 23514.
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_assets
+				SET updated_at = NOW() - interval '8 days',
+					delete_not_before = NOW() - interval '2 days'
+				WHERE relative_path LIKE {prefix + "/drifted-%"}
+				""");
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_assets
+				SET updated_at = NOW() - interval '8 days',
+					delete_not_before = NOW() - interval '1 day'
+				WHERE relative_path = {healthyPath}
+				""");
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_budgets SET committed_bytes = 0
+				WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+					AND scope_key = {driftedCreator.ToString()}
+				""");
+		}
+
+		var logger = new WarningCountingLogger();
+		for (var pass = 0; pass < 3; pass++) {
+			await this._RunHandlerAsync(logger: logger);
+		}
+
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == healthyPath))
+			.State.Should().Be(UploadAssetState.Deleted,
+				"drifted rows must not starve the healthy orphan queued behind them");
+		(await verify.UploadAsset.AsNoTracking()
+			.CountAsync(a => a.RelativePath.StartsWith(prefix + "/drifted-")
+				&& a.State == UploadAssetState.Orphaned))
+			.Should().Be(driftedCount, "drifted rows stay Orphaned and fully accounted");
+		logger.Warnings.Should().BeLessThan(10,
+			"warnings are aggregated per batch, not one per drifted row");
+
+		await using var cleanup = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await cleanup.Database.ExecuteSqlAsync($"""
+			DELETE FROM upload_assets WHERE relative_path LIKE {prefix + "/%"}
+			""");
+	}
+
 	// #2762 review M3: the budget half of both release statements is the ONE
 	// shared builder, so the lock order cannot drift in one copy.
 	[Fact]
 	public void ItShouldBuildBothReleaseStatementsFromTheSharedBudgetReleaseBuilder() {
-		var committed = UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "committed_bytes");
-		var reserved = UploadOrphanReclaimerHandler.BudgetReleaseCtes("stale", "reserved_bytes");
+		var committed = UploadOrphanReclaimerHandler.BudgetReleaseCtes(
+			UploadOrphanReclaimerHandler.ReleaseSource.Target,
+			UploadOrphanReclaimerHandler.BudgetColumn.CommittedBytes
+		);
+		var reserved = UploadOrphanReclaimerHandler.BudgetReleaseCtes(
+			UploadOrphanReclaimerHandler.ReleaseSource.Stale,
+			UploadOrphanReclaimerHandler.BudgetColumn.ReservedBytes
+		);
 
 		UploadOrphanReclaimerHandler.OrphanReleaseSql().Should().Contain(committed);
 		UploadOrphanReclaimerHandler.StaleReleaseSql().Should().Contain(reserved);
 		committed.Should().Contain("ORDER BY (b.scope_kind = 10) DESC, b.scope_key");
 		committed.Replace("target", "stale").Replace("committed_bytes", "reserved_bytes")
 			.Should().Be(reserved, "the two statements differ only by source CTE and column");
-		var act = () => UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "max_bytes");
-		act.Should().Throw<ArgumentOutOfRangeException>();
 	}
 
 	[Fact]
@@ -631,14 +696,17 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	// Fresh context per assertion batch: raw SQL reads/writes must never ride a
 	// shared change tracker, and hard DELETEs bypass the soft-delete interceptor.
 
-	private async Task<JobOutcome> _RunHandlerAsync(IFileStorage? storage = null) {
+	private async Task<JobOutcome> _RunHandlerAsync(
+		IFileStorage? storage = null,
+		ILogger<UploadOrphanReclaimerHandler>? logger = null
+	) {
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		using var scope = this._Fixture.Factory.Services.CreateScope();
 		var handler = new UploadOrphanReclaimerHandler(
 			dbContext,
 			storage ?? scope.ServiceProvider.GetRequiredService<IFileStorage>(),
 			scope.ServiceProvider.GetRequiredService<IAuditLogService>(),
-			NullLogger<UploadOrphanReclaimerHandler>.Instance
+			logger ?? NullLogger<UploadOrphanReclaimerHandler>.Instance
 		);
 		return await handler.HandleAsync(UploadOrphanReclaimerHandlerSpec._FakeContext(handler.JobType), CancellationToken.None);
 	}
@@ -924,6 +992,30 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			this.Deleted.Add(relativePath);
 			await afterDelete(relativePath);
 			return true;
+		}
+	}
+
+	private sealed class WarningCountingLogger : ILogger<UploadOrphanReclaimerHandler> {
+		public int Warnings { get; private set; }
+
+		public IDisposable? BeginScope<TState>(TState state) where TState : notnull {
+			return null;
+		}
+
+		public bool IsEnabled(LogLevel logLevel) {
+			return true;
+		}
+
+		public void Log<TState>(
+			LogLevel logLevel,
+			EventId eventId,
+			TState state,
+			Exception? exception,
+			Func<TState, Exception?, string> formatter
+		) {
+			if (logLevel == LogLevel.Warning) {
+				this.Warnings += 1;
+			}
 		}
 	}
 }

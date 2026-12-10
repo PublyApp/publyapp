@@ -75,6 +75,10 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	// large backlog must never hold locks or bloat WAL in one unbounded statement.
 	private const int _BatchSize = 200;
 
+	// Hard stop for one run's drain loop (200 x 200 = 40 000 rows): the drain is
+	// bounded even if a scan keeps coming back full.
+	private const int _MaxBatchesPerRun = 200;
+
 	// After a failed blob removal the row's updated_at is bumped, hiding it from
 	// the scan for this long — a retry backoff so a persistently stuck blob cannot
 	// sit at the head of the delete_not_before ordering and starve the rest.
@@ -113,20 +117,26 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	) {
 		var totalOrphansDeleted = 0;
 		var totalStaleReservationsReleased = 0;
-		int orphansDeleted;
+		int scanned;
 		int staleReleased;
+		var batches = 0;
 
-		// Drain until neither class fills its batch. A full scan whose candidates
-		// ALL fail blob removal makes no delete progress (their updated_at bumps
-		// hide them from the next scan) — stop instead of spinning.
+		// Drain while a class fills its batch. A scanned row is always either
+		// reclaimed, backed off (blob failure or drifted budget: updated_at bump
+		// hides it from the next scan) or no longer a candidate, so a full scan
+		// full of stuck rows does not stop the sweep: the next scan reaches the
+		// healthy rows behind them. The batch cap is the hard stop against a
+		// pathological loop.
 		do {
 			cancellationToken.ThrowIfCancellationRequested();
-			(orphansDeleted, staleReleased) =
+			int orphansDeleted;
+			(scanned, orphansDeleted, staleReleased) =
 				await this._ReclaimBatchAsync(cancellationToken);
 			totalOrphansDeleted += orphansDeleted;
 			totalStaleReservationsReleased += staleReleased;
-		} while ((orphansDeleted == UploadOrphanReclaimerHandler._BatchSize || staleReleased == UploadOrphanReclaimerHandler._BatchSize)
-			&& (orphansDeleted > 0 || staleReleased > 0));
+			batches += 1;
+		} while ((scanned == UploadOrphanReclaimerHandler._BatchSize || staleReleased == UploadOrphanReclaimerHandler._BatchSize)
+			&& batches < UploadOrphanReclaimerHandler._MaxBatchesPerRun);
 
 		if ((totalOrphansDeleted > 0 || totalStaleReservationsReleased > 0)
 			&& this._Logger.IsEnabled(LogLevel.Information)) {
@@ -148,7 +158,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	/// budget rows (admission order), and applies row deletion + budget release
 	/// atomically — the bytes follow the row, never a pre-read snapshot.
 	/// </summary>
-	private async Task<(int OrphansDeleted, int StaleReleased)> _ReclaimBatchAsync(
+	private async Task<(int Scanned, int OrphansDeleted, int StaleReleased)> _ReclaimBatchAsync(
 		CancellationToken cancellationToken
 	) {
 		var staleTtlMinutes = AppEnvironment.Instance.UPLOAD_STALE_RESERVATION_TTL_MINUTES;
@@ -195,7 +205,9 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 		// eligibility recheck, so a late acquire (which only accepts Stored or
 		// Referenced) can no longer revive a row whose blob is about to go away.
 		// Candidates that lost the race (acquired meanwhile) are dropped here.
-		var claimedIds = await this._ClaimCandidatesAsync(candidates, cancellationToken);
+		var claimedIds = await this._ClaimCandidatesAsync(
+			candidates, storedOrphanTtlMinutes, cancellationToken
+		);
 
 		// Blob next, per claimed candidate (a failure only postpones that row), then
 		// ONE statement releases the committed bytes of every row whose blob is gone.
@@ -212,13 +224,20 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 
 		var orphansDeleted = 0;
 		if (removed.Count > 0) {
-			var deletedIds = await this._ReleaseOrphansAsync(removed, cancellationToken);
-			foreach (var candidate in removed) {
-				if (!deletedIds.Contains(candidate.Id)) {
-					continue;
+			// The release fills deletedIds as it goes, so the audit trail still covers
+			// every row already released when a later row of the fallback is
+			// interrupted (transient error, cancellation).
+			var deletedIds = new HashSet<Guid>();
+			try {
+				await this._ReleaseOrphansAsync(removed, deletedIds, cancellationToken);
+			} finally {
+				foreach (var candidate in removed) {
+					if (!deletedIds.Contains(candidate.Id)) {
+						continue;
+					}
+					orphansDeleted += 1;
+					await this._WriteAuditQuietlyAsync(candidate, CancellationToken.None);
 				}
-				orphansDeleted += 1;
-				await this._WriteAuditQuietlyAsync(candidate, cancellationToken);
 			}
 		}
 
@@ -226,7 +245,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 			staleTtlMinutes, cancellationToken
 		);
 
-		return (orphansDeleted, staleReleased);
+		return (candidates.Count, orphansDeleted, staleReleased);
 	}
 
 	// ── Stale Reserved rows past the TTL ────────────────────────────────
@@ -257,7 +276,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 		return "WITH "
 			+ UploadOrphanReclaimerHandler._StaleReservationsSourceSql()
 			+ ", "
-			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes("stale", "reserved_bytes")
+			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes(ReleaseSource.Stale, BudgetColumn.ReservedBytes)
 			+ " DELETE FROM upload_assets a USING stale s WHERE a.id = s.id";
 	}
 
@@ -282,22 +301,18 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	/// <summary>
 	/// The ONE definition of the budget half of every release statement (the
 	/// invariant behind #2727 and #2731). Aggregate-then-apply: the bytes of
-	/// <paramref name="sourceCte"/> (columns <c>size_bytes</c>,
+	/// <paramref name="source"/> (columns <c>size_bytes</c>,
 	/// <c>creator_key</c>) are SUMmed per budget row (global, then GROUP BY
 	/// creator) so several rows of one creator release ALL their bytes, and the
 	/// budget rows are locked in the admission order (global row first, then
 	/// creator rows by key) so a release can never deadlock against an admission
 	/// taking the same rows. Returns three CTEs (<c>released</c>, <c>locked</c>,
 	/// <c>budget_release</c>) without a leading comma. Both arguments are
-	/// allow-listed constants, never user input.
+	/// enums mapped to constant SQL names, never user input.
 	/// </summary>
-	internal static string BudgetReleaseCtes(string sourceCte, string budgetColumn) {
-		if (sourceCte is not ("stale" or "target")) {
-			throw new ArgumentOutOfRangeException(nameof(sourceCte), sourceCte, "Unknown source CTE.");
-		}
-		if (budgetColumn is not ("reserved_bytes" or "committed_bytes")) {
-			throw new ArgumentOutOfRangeException(nameof(budgetColumn), budgetColumn, "Unknown budget column.");
-		}
+	internal static string BudgetReleaseCtes(ReleaseSource source, BudgetColumn column) {
+		var sourceCte = source == ReleaseSource.Stale ? "stale" : "target";
+		var budgetColumn = column == BudgetColumn.ReservedBytes ? "reserved_bytes" : "committed_bytes";
 		var global = (int)UploadBudgetScope.Global;
 		var creator = (int)UploadBudgetScope.CreatorUser;
 		return $"""
@@ -390,6 +405,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	// behind the row lock and then fails against Orphaned.
 	private async Task<HashSet<Guid>> _ClaimCandidatesAsync(
 		IReadOnlyList<ReclaimCandidate> candidates,
+		int storedOrphanTtlMinutes,
 		CancellationToken cancellationToken
 	) {
 		if (candidates.Count == 0) {
@@ -408,6 +424,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 					AND state = {2}
 					AND reference_count = 0
 					AND delete_not_before IS NULL
+					AND updated_at < now() - make_interval(mins => {3})
 				RETURNING id
 			)
 			SELECT id AS "Value" FROM claimed
@@ -424,6 +441,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				ids,
 				(int)UploadAssetState.Orphaned,
 				(int)UploadAssetState.Stored,
+				storedOrphanTtlMinutes,
 			]
 		).ToListAsync(cancellationToken);
 		return claimed.ToHashSet();
@@ -433,29 +451,30 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	// ONE statement for the whole batch; if it is refused by the accounting check
 	// constraint (23514: a budget row would go below zero, i.e. the stored
 	// numbers already drifted), the batch falls back to one statement per row so
-	// the healthy rows still progress and only the drifted row stays stuck (its
-	// blob is gone, the row stays Orphaned and fully accounted, and the next pass
-	// retries it). Clamping at zero would hide the drift and break the invariant
+	// the healthy rows still progress. A row refused again stays Orphaned and
+	// fully accounted (its blob is gone) but is BACKED OFF like a blob failure:
+	// its updated_at bump moves it out of the scan window, so drifted rows can
+	// never sit at the head of the scan and starve the healthy orphans behind
+	// them. Clamping at zero would hide the drift and break the invariant
 	// "committed_bytes == sum of live rows", so it is deliberately NOT done.
-	private async Task<HashSet<Guid>> _ReleaseOrphansAsync(
+	// ONE aggregated warning per batch, never one per row.
+	private async Task _ReleaseOrphansAsync(
 		IReadOnlyList<ReclaimCandidate> removed,
+		HashSet<Guid> deleted,
 		CancellationToken cancellationToken
 	) {
 		try {
-			return await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
-				removed, cancellationToken
+			deleted.UnionWith(
+				await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
+					removed, cancellationToken
+				)
 			);
+			return;
 		} catch (Exception exception) when (UploadOrphanReclaimerHandler._IsCheckViolation(exception)) {
-			if (this._Logger.IsEnabled(LogLevel.Warning)) {
-				this._Logger.LogWarning(
-					"upload-orphan-reclaim could not release a whole batch because a budget "
-					+ "row would go negative (its stored numbers drifted); retrying the "
-					+ "batch one asset at a time so healthy rows still progress"
-				);
-			}
+			// Fall through to the per-row retry below.
 		}
 
-		var deleted = new HashSet<Guid>();
+		var refused = 0;
 		foreach (var candidate in removed) {
 			cancellationToken.ThrowIfCancellationRequested();
 			try {
@@ -465,17 +484,21 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 					)
 				);
 			} catch (Exception exception) when (UploadOrphanReclaimerHandler._IsCheckViolation(exception)) {
-				if (this._Logger.IsEnabled(LogLevel.Warning)) {
-					this._Logger.LogWarning(
-						"upload-orphan-reclaim left asset {AssetId} accounted: releasing its "
-						+ "bytes would push a budget below zero (drifted numbers need an "
-						+ "operator); its blob is already gone and it is retried next pass",
-						candidate.Id
-					);
-				}
+				refused += 1;
+				await this._BackOffCandidateAsync(candidate);
 			}
 		}
-		return deleted;
+
+		if (this._Logger.IsEnabled(LogLevel.Warning)) {
+			this._Logger.LogWarning(
+				"upload-orphan-reclaim: a budget row would go negative (its stored numbers "
+				+ "drifted). The batch was retried one asset at a time: {ReleasedCount} "
+				+ "released, {StuckCount} left accounted (blob already gone, backed off and "
+				+ "retried later; the drifted budget needs an operator)",
+				deleted.Count,
+				refused
+			);
+		}
 	}
 
 	private static bool _IsCheckViolation(Exception exception) {
@@ -502,7 +525,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				FOR UPDATE
 			),
 			"""
-			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "committed_bytes")
+			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes(ReleaseSource.Target, BudgetColumn.CommittedBytes)
 			+ """
 
 			UPDATE upload_assets a
@@ -564,6 +587,18 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				);
 			}
 		}
+	}
+
+	/// <summary>Source CTE of a release statement (rows whose bytes are released).</summary>
+	internal enum ReleaseSource {
+		Stale,
+		Target,
+	}
+
+	/// <summary>Which budget counter a release statement decrements.</summary>
+	internal enum BudgetColumn {
+		ReservedBytes,
+		CommittedBytes,
 	}
 
 	/// <summary>Projection for the candidate scan (not an entity).</summary>
