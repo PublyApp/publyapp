@@ -158,18 +158,33 @@ export const tenantColumns = (
 			'organisation',
 			290,
 			IconBuilding,
-			(row) => (
-				<Link
-					to="/staff/tenants/$tenantId"
-					params={{ tenantId: row.id }}
-					className="flex min-w-0 items-center gap-2.5 no-underline"
-				>
-					<PersonAvatar name={row.name} avatarUrl={row.logoUrl} />
-					<span className="publy-record-link min-w-0 truncate" title={row.name}>
-						{row.name}
-					</span>
-				</Link>
-			),
+			(row) => {
+				const identity = (
+					<>
+						<PersonAvatar name={row.name} avatarUrl={row.logoUrl} />
+						<span
+							className="publy-record-link min-w-0 truncate"
+							title={row.name}
+						>
+							{row.name}
+						</span>
+					</>
+				);
+				const layout = 'flex min-w-0 items-center gap-2.5 no-underline';
+				// An archived organisation has no detail page (the API answers 404).
+				if (row.deletedAt !== null) {
+					return <div className={layout}>{identity}</div>;
+				}
+				return (
+					<Link
+						to="/staff/tenants/$tenantId"
+						params={{ tenantId: row.id }}
+						className={layout}
+					>
+						{identity}
+					</Link>
+				);
+			},
 			(row) => row.name,
 		),
 		column(

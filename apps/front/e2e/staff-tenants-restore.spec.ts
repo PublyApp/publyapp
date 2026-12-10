@@ -24,13 +24,14 @@ const mockArchiveRestoreFlow = async (page: Page) => {
 	await page.route(
 		(url) =>
 			isApiPath(url.toString(), STAFF_TENANTS_PATH) ||
-			url.pathname === `${STAFF_TENANTS_PATH}/${TENANT_ID}` ||
-			url.pathname === `${STAFF_TENANTS_PATH}/${TENANT_ID}/restore`,
+			isApiPath(url.toString(), `${STAFF_TENANTS_PATH}/${TENANT_ID}`) ||
+			isApiPath(url.toString(), `${STAFF_TENANTS_PATH}/${TENANT_ID}/restore`),
 		async (route) => {
 			const request = route.request();
 			const { pathname, searchParams } = new URL(request.url());
+			const method = request.method();
 
-			if (request.method() === 'GET' && pathname === STAFF_TENANTS_PATH) {
+			if (method === 'GET' && pathname === STAFF_TENANTS_PATH) {
 				const asksArchived = (searchParams.get('status') ?? '')
 					.split(',')
 					.includes('archived');
@@ -58,10 +59,10 @@ const mockArchiveRestoreFlow = async (page: Page) => {
 				return;
 			}
 
-			if (request.method() === 'DELETE') {
+			if (method === 'DELETE') {
 				archived = true;
 				calls.push('DELETE');
-			} else if (request.method() === 'POST') {
+			} else if (method === 'POST') {
 				archived = false;
 				calls.push('POST restore');
 			} else {
@@ -99,12 +100,15 @@ test.describe(
 			await page.getByRole('button', { name: 'Delete' }).last().click();
 			await expect(tenantRow(page, TENANT_NAME)).toHaveCount(0);
 
-			// Archives filter: the archived row is listed again with its badge.
+			// « Archived » status: the page asks the API for status=archived and
+			// lists the archived row again, with its badge.
 			const archivedRequest = page.waitForRequest(
 				(request) =>
 					request.method() === 'GET' &&
 					isApiPath(request.url(), STAFF_TENANTS_PATH) &&
-					new URL(request.url()).searchParams.get('include_deleted') === 'true',
+					(new URL(request.url()).searchParams.get('status') ?? '')
+						.split(',')
+						.includes('archived'),
 			);
 			await page
 				.getByTestId('app-shell-secondary-panel')

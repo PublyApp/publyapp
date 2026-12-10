@@ -698,10 +698,28 @@ describe('staff tenants route (organisations list)', () => {
 			).toBeNull();
 		});
 
-		test('an archived row is not opened: it has no detail page', () => {
+		// The mobile card is a role="link" without href (its click is a no-op for
+		// archived rows), so the detail link is the anchor to the route.
+		const detailAnchors = (name: string) =>
+			screen
+				.queryAllByRole('link')
+				.filter(
+					(link) =>
+						link.getAttribute('href') !== null &&
+						(link.textContent ?? '').includes(name),
+				);
+
+		test('an archived row has no link to a detail page', () => {
 			renderPage();
-			fireEvent.click(screen.getAllByText('Initech Archive')[0]);
-			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(screen.getAllByText('Initech Archive').length).toBeGreaterThan(0);
+			expect(detailAnchors('Initech Archive')).toHaveLength(0);
+		});
+
+		test('a live row keeps its link to the detail page', () => {
+			mocks.search = {};
+			mocks.useStaffTenantsQuery.mockReturnValue(queryResult());
+			renderPage();
+			expect(detailAnchors('Acme Corporation').length).toBeGreaterThan(0);
 		});
 
 		test('marks the row with the Archivée badge', () => {

@@ -61,12 +61,12 @@ const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
 const SERVER_SORT_IDS = new Set(['name', 'status', 'created_at', 'updated_at']);
 
-/** The page's list query, declared once: the loader warms it and the page reads
- * the same variables. The loader takes the first page (no cursor, decision 4). */
 /** Only « archived » is selected: the empty state then speaks of the archive. */
 const isArchivedOnly = (statuses: readonly string[]): boolean =>
 	statuses.length === 1 && statuses[0] === 'archived';
 
+/** The page's list query, declared once: the loader warms it and the page reads
+ * the same variables. The loader takes the first page (no cursor, decision 4). */
 const staffTenantsQueries = ({
 	search,
 }: {
