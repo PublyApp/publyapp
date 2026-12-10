@@ -1,5 +1,4 @@
 import { IconLink, IconUserMinus } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,17 +19,10 @@ import {
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
-import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	globalTenantUserCompaniesQueryOptions,
-	invalidateGlobalTenantUsers,
-	toGlobalTenantUserBulkUnlinkSummary,
 	toGlobalTenantUserCompanyRows,
-	useBulkUnlinkGlobalTenantUserCompaniesMutation,
 	useGlobalTenantUserCompaniesQuery,
 } from '~/lib/query/staff-global-tenant-users';
 import {
@@ -52,6 +44,7 @@ import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
 import { buildOrganizationColumns } from './_organizations-columns';
 import { globalTenantUserQueries } from './_queries';
+import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const TenantUserOrganizationsTabPage = () => {
@@ -287,10 +280,9 @@ const OrganizationsBulkActions = ({
 	selection: ReturnType<typeof useRowSelection>;
 }) => {
 	const { t } = useTranslation('common');
-	const queryClient = useQueryClient();
 	const [isOpen, setOpen] = useState(false);
-	const bulkUnlink = useBulkUnlinkGlobalTenantUserCompaniesMutation();
-	const [shouldLogout, setShouldLogout] = useState(false);
+	const { unlink, isPending, shouldLogout } =
+		useUnlinkTenantUserCompanies(userId);
 
 	// #1604 — derive selectedIds from the visible rows list, not from the
 	// raw selection map. `useRowSelection`'s prune effect runs after the
@@ -312,49 +304,10 @@ const OrganizationsBulkActions = ({
 	const isOverLimit = selectedIds.length > BULK_ACTION_MAX_COUNT;
 
 	const confirmRemoveSelectedOrganizations = async () => {
-		try {
-			const result = await bulkUnlink.mutateAsync({
-				userId,
-				tenantIds: selectedIds,
-			});
-			const summary = toGlobalTenantUserBulkUnlinkSummary(result);
-			setOpen(false);
+		const isDone = await unlink(selectedIds);
+		setOpen(false);
+		if (isDone) {
 			selection.clearSelection();
-			await invalidateGlobalTenantUsers(queryClient);
-
-			if (summary.failedCount === 0) {
-				toastLocalMutationResult.success(
-					t('tenant-user-company-bulk-remove-success', {
-						count: summary.succeededCount,
-					}),
-					t('bulk-action-rows-may-leave-filter'),
-				);
-				return;
-			}
-
-			// Only hint that rows may leave the filtered view when at least
-			// one row actually changed state. On a total failure
-			// (succeededCount === 0) nothing left the view, so the hint
-			// would contradict the leading count message.
-			toastLocalMutationResult.error(
-				t('tenant-user-company-bulk-remove-partial-success', {
-					succeeded: summary.succeededCount,
-					failed: summary.failedCount,
-				}),
-				summary.succeededCount > 0
-					? t('bulk-action-rows-may-leave-filter')
-					: undefined,
-			);
-		} catch (error) {
-			setOpen(false);
-			if (shouldLogoutForFailure(error)) {
-				setShouldLogout(true);
-				return;
-			}
-			await displayLocalMutationFailure(
-				error,
-				t('tenant-user-company-bulk-remove-failure'),
-			);
 		}
 	};
 
@@ -380,7 +333,7 @@ const OrganizationsBulkActions = ({
 							label: t('remove-selected-organizations'),
 							icon: <IconUserMinus />,
 							variant: 'destructive',
-							disabled: bulkUnlink.isPending,
+							disabled: isPending,
 						},
 					]}
 					onMenuItemClick={() => {
@@ -397,7 +350,7 @@ const OrganizationsBulkActions = ({
 				})}
 				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
-				isPending={bulkUnlink.isPending}
+				isPending={isPending}
 				onConfirm={() => {
 					void confirmRemoveSelectedOrganizations();
 				}}

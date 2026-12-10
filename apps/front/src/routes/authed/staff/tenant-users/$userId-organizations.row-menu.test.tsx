@@ -21,23 +21,34 @@ import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 
+type UnlinkResult = { succeededCount: number; failedCount: number };
+type ToastFn = (message: string, description?: string) => void;
+
 const mocks = vi.hoisted(() => ({
 	unlink:
 		vi.fn<
-			(input: {
-				userId: string;
-				tenantIds: string[];
-			}) => Promise<{ succeededCount: number; failedCount: number }>
+			(input: { userId: string; tenantIds: string[] }) => Promise<UnlinkResult>
 		>(),
+	invalidate: vi.fn<() => Promise<void>>(),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
-	invalidateGlobalTenantUsers: () => Promise.resolve(),
-	toGlobalTenantUserCompanyRows: vi.fn<() => string[]>(),
+	invalidateGlobalTenantUsers: mocks.invalidate,
+	toGlobalTenantUserBulkUnlinkSummary: (result: UnlinkResult) => result,
 	useBulkUnlinkGlobalTenantUserCompaniesMutation: () => ({
 		mutateAsync: mocks.unlink,
 		isPending: false,
 	}),
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	displayLocalMutationFailure: vi.fn<() => Promise<void>>(),
+	toastLocalMutationResult: {
+		success: mocks.toastSuccess,
+		error: mocks.toastError,
+	},
 }));
 
 vi.mock('../tenants/$tenantId/_tenant-display', () => ({
@@ -83,34 +94,63 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
+const confirmRemoval = async (
+	language: 'en' | 'fr',
+	labels: { trigger: string; item: string; confirm: string },
+) => {
+	renderActionsCell(language);
+	await openMenu(labels.trigger);
+	fireEvent.click(await screen.findByRole('menuitem', { name: labels.item }));
+	const confirm = await screen.findByRole('button', { name: labels.confirm });
+	fireEvent.click(confirm);
+	return confirm;
+};
+
+const EN = {
+	trigger: 'Actions for Acme',
+	item: 'Remove from organization',
+	confirm: 'Remove',
+};
+const FR = {
+	trigger: 'Actions pour Acme',
+	item: "Retirer de l'organisation",
+	confirm: 'Retirer',
+};
+
 describe('organisations row menu', () => {
-	test('(en) menu offers remove, confirm says Remove and unlinks the row', async () => {
+	test('(en) remove unlinks the row, refreshes and toasts the removal', async () => {
 		mocks.unlink.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
-		renderActionsCell('en');
-		await openMenu('Actions for Acme');
-		fireEvent.click(
-			await screen.findByRole('menuitem', { name: 'Remove from organization' }),
+		await confirmRemoval('en', EN);
+		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledTimes(1));
+		expect(mocks.unlink).toHaveBeenCalledWith({
+			userId: 'user-1',
+			tenantIds: ['org-1'],
+		});
+		expect(mocks.toastSuccess).toHaveBeenCalledWith(
+			'Successfully removed this user from 1 organization(s).',
+			'Some rows may no longer appear in the filtered view.',
 		);
-		const confirm = await screen.findByRole('button', { name: 'Remove' });
-		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-		fireEvent.click(confirm);
-		await waitFor(() =>
-			expect(mocks.unlink).toHaveBeenCalledWith({
-				userId: 'user-1',
-				tenantIds: ['org-1'],
-			}),
-		);
+		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
 
-	test('(fr) confirm says Retirer, not Supprimer', async () => {
-		renderActionsCell('fr');
-		await openMenu('Actions pour Acme');
-		fireEvent.click(
-			await screen.findByRole('menuitem', {
-				name: "Retirer de l'organisation",
-			}),
+	test('(fr) confirm says Retirer and the toast says retiré, not supprimé', async () => {
+		mocks.unlink.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
+		await confirmRemoval('fr', FR);
+		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledTimes(1));
+		expect(mocks.toastSuccess.mock.calls[0]?.[0]).toBe(
+			'Utilisateur retiré de 1 organisation(s) avec succès.',
 		);
-		expect(await screen.findByRole('button', { name: 'Retirer' })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+	});
+
+	test('(en) a refused removal (last admin) shows an error, never a success', async () => {
+		mocks.unlink.mockResolvedValue({ succeededCount: 0, failedCount: 1 });
+		await confirmRemoval('en', EN);
+		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+		expect(mocks.toastError).toHaveBeenCalledWith(
+			'Removed 0 organization(s), 1 failed.',
+			undefined,
+		);
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 	});
 });

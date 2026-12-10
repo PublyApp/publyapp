@@ -1,5 +1,4 @@
 import { IconUserMinus } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -9,20 +8,11 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { BrandTile } from '~/components/ui/initials-avatar';
-import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
-import {
-	invalidateGlobalTenantUsers,
-	toGlobalTenantUserCompanyRows,
-	useBulkUnlinkGlobalTenantUserCompaniesMutation,
-} from '~/lib/query/staff-global-tenant-users';
+import type { toGlobalTenantUserCompanyRows } from '~/lib/query/staff-global-tenant-users';
 import { formatDateTime } from '~/utils/format-time';
 
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-
 import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-display';
+import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 
@@ -103,26 +93,13 @@ const OrganizationRowActions = ({
 	row: OrganizationRow;
 }) => {
 	const { t } = useTranslation('common');
-	const queryClient = useQueryClient();
 	const [isOpen, setOpen] = useState(false);
-	const bulkUnlink = useBulkUnlinkGlobalTenantUserCompaniesMutation();
-	const [shouldLogout, setShouldLogout] = useState(false);
+	const { unlink, isPending, shouldLogout } =
+		useUnlinkTenantUserCompanies(userId);
 
-	const confirmRemoveUserFromTenant = async () => {
-		try {
-			await bulkUnlink.mutateAsync({ userId, tenantIds: [row.id] });
-		} catch (error) {
-			setOpen(false);
-			if (shouldLogoutForFailure(error)) {
-				setShouldLogout(true);
-				return;
-			}
-			await displayLocalMutationFailure(error, t('an-error-occurred'));
-			return;
-		}
+	const confirmRemove = async () => {
+		await unlink([row.id]);
 		setOpen(false);
-		await invalidateGlobalTenantUsers(queryClient);
-		toastLocalMutationResult.success(t('user-removed-success'));
 	};
 
 	if (shouldLogout) {
@@ -137,7 +114,7 @@ const OrganizationRowActions = ({
 			>
 				<DropdownMenuItem
 					variant="destructive"
-					disabled={bulkUnlink.isPending}
+					disabled={isPending}
 					onClick={() => setOpen(true)}
 				>
 					<IconUserMinus className="size-[15px]" />
@@ -150,9 +127,9 @@ const OrganizationRowActions = ({
 				description={t('confirm-remove-user-from-tenant-details')}
 				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
-				isPending={bulkUnlink.isPending}
+				isPending={isPending}
 				onConfirm={() => {
-					void confirmRemoveUserFromTenant();
+					void confirmRemove();
 				}}
 				onOpenChange={setOpen}
 			/>
