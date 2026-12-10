@@ -15,7 +15,7 @@ public enum ByteRounding {
 /// The one byte-size text of the API (#2708): decimal units (1 KB = 1000 B),
 /// "B/KB/MB/GB", invariant culture, one decimal at most. Mirrors the front's
 /// <c>formatBytes</c> (English units) so a refusal text and a screen agree.
-/// Strategy by <see cref="ByteRounding"/>; every refusal message goes through here.
+/// The rounding mode is <see cref="ByteRounding"/>; every refusal message goes through here.
 /// </summary>
 public static class ByteSizeFormatter {
 	private static readonly string[] _Units = ["B", "KB", "MB", "GB"];

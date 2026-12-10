@@ -1,4 +1,5 @@
 using PublyApp.Api.Infrastructure.Storage;
+using PublyApp.Api.Lib.Utils;
 
 using SkiaSharp;
 
@@ -130,7 +131,7 @@ internal static class ImageDerivative {
 		}
 
 		return new CannotFit(
-			$"it could not be compressed below {maxBytes} bytes"
+			$"it could not be compressed below {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}"
 		);
 	}
 

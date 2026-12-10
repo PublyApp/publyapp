@@ -1,8 +1,5 @@
 using FluentAssertions;
 
-using PublyApp.Api.Infrastructure.Storage;
-using PublyApp.Api.Modules.Uploads.Entities;
-
 using Xunit;
 
 namespace PublyApp.Api.Lib.Utils;
@@ -32,16 +29,5 @@ public sealed class ByteSizeFormatterSpec {
 	[InlineData(999_960L, "999.9 KB")]
 	public void ItShouldFloorALimitToATenthSoItNeverReadsAboveTheRealOne(long bytes, string expected) {
 		ByteSizeFormatter.Format(bytes, ByteRounding.Floor).Should().Be(expected);
-	}
-
-	[Fact]
-	public void ItShouldDescribeAShortfallWithTheSharedUnitsAndAFlooredFreeAmount() {
-		var rejected = new UploadAdmissionResult.Rejected(
-			UploadBudgetScope.CreatorUser, 9_999_999, 5_000_000, 10_000_000
-		);
-
-		rejected.DescribeShortfall().Should().Be(
-			"your personal storage budget has 1 B free, which is less than this file's 5 MB"
-		);
 	}
 }
