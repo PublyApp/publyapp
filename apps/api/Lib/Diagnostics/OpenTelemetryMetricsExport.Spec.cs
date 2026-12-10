@@ -2,7 +2,6 @@ using System.Diagnostics.Metrics;
 
 using FluentAssertions;
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using OpenTelemetry;
@@ -24,20 +23,18 @@ public sealed class OpenTelemetryMetricsExportSpec {
 	[Fact]
 	public void ItShouldExportTheJobMetricsThroughTheMetricsPipeline() {
 		var exported = OpenTelemetryMetricsExportSpec._Collect(() => {
+			// No JobQueueMonitorService here: a second live monitor would publish zero-valued
+			// PublyApp.Jobs gauges that parallel gauge specs could read. The probe spec below
+			// already proves any PublyApp.* meter, gauges included, is subscribed.
 			var metrics = new JobsMetrics(new JobWorkerInstance(), NullLogger<JobsMetrics>.Instance);
-			var monitor = new JobQueueMonitorService(
-				new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-				NullLogger<JobQueueMonitorService>.Instance,
-				new SchedulerSyncState()
-			);
 			metrics.Claimed("spec-job");
 			metrics.HandlerDuration("spec-job", "succeeded", 0.5);
-			return monitor;
+			return null;
 		});
 
 		exported.Should().Contain(
-			["jobs.claimed", "jobs.handler_duration", "jobs.dlq_size"],
-			"counters, histograms and the monitor's observable gauges all sit on a PublyApp.* meter"
+			["jobs.claimed", "jobs.handler_duration"],
+			"the job counters and histograms sit on a PublyApp.* meter"
 		);
 	}
 
@@ -53,8 +50,8 @@ public sealed class OpenTelemetryMetricsExportSpec {
 	}
 
 	// Builds the pipeline, runs the arrange step (which creates meters), flushes, disposes
-	// whatever the step returned, and returns the exported instrument names.
-	private static List<string> _Collect(Func<IDisposable> arrange) {
+	// whatever the step returned (JobsMetrics owns a static meter, so it returns null), and returns the exported instrument names.
+	private static List<string> _Collect(Func<IDisposable?> arrange) {
 		var exported = new List<string>();
 		using var provider = Sdk.CreateMeterProviderBuilder()
 			.AddMeter(OpenTelemetryConfigExtensions.CustomTelemetryPattern)

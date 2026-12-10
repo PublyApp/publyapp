@@ -2,7 +2,7 @@
 
 ## What is exported, and where
 
-OpenTelemetry export is attached by `ConfigureOpenTelemetry()` (`apps/api/Lib/Diagnostics/OpenTelemetryConfigExtensions.cs`) **only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set**. Today only the local Aspire AppHost sets it, so the metrics below are visible in the local Aspire dashboard. **Production has no collector yet**: nothing sets the variable there, so nothing leaves the process in production. Choosing a backend or collector is an owner decision, tracked separately ([#2788](https://github.com/PublyApp/publyapp/issues/2788) only makes the metrics exportable). Until then the job counters keep their structured-log twins for log-based alerting.
+OpenTelemetry export is attached by `ConfigureOpenTelemetry()` (`apps/api/Lib/Diagnostics/OpenTelemetryConfigExtensions.cs`) **only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set**. Today only the local Aspire AppHost sets it, so the metrics below are visible in the local Aspire dashboard. **Production has no collector yet**: nothing sets the variable there, so nothing leaves the process in production. Choosing a backend or collector is an owner decision, tracked in [#2790](https://github.com/PublyApp/publyapp/issues/2790). Until then the job counters keep their structured-log twins for log-based alerting.
 
 ## Adding a custom meter
 
@@ -37,4 +37,4 @@ The `JobsMetrics` instruments (counters, histograms, `jobs.last_success_at`) car
 | `scheduler.leader_present` | observable gauge | none | 1 if a scheduler leader exists, 0 if not; every replica reports; no value before the first sample |
 | `scheduler.last_sync_at` | observable gauge | none | Last scheduler sync (leader only) |
 
-Observable gauges read the latest sample taken every 60 s by `JobQueueMonitorService`.
+Observable gauges read the latest sample taken every 60 s by `JobQueueMonitorService`, except `scheduler.last_sync_at`, which is read live. Create one `Meter` per name: two live meters with the same name publish two series of the same instruments.
