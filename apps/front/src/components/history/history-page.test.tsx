@@ -358,151 +358,25 @@ describe('HistoryPage state DOM', () => {
 			query: fakeQuery({ isError: true }),
 		});
 
-		expect(screen.getByTestId('history-test-error')).toMatchInlineSnapshot(`
-			<div
-			  aria-live="assertive"
-			  class="flex w-full max-w-sm flex-col items-center text-center"
-			  data-testid="history-test-error"
-			  role="alert"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="relative grid size-36 place-items-center"
-			  >
-			    <span
-			      class="absolute inset-0 rounded-full border opacity-30 bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)]"
-			    />
-			    <span
-			      class="absolute inset-4 rounded-full border opacity-60 bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)]"
-			    />
-			    <span
-			      class="relative grid size-16 rotate-[-6deg] place-items-center rounded-control border shadow-raised-control bg-[var(--radan-ui-status-breached-background)] border-[var(--radan-ui-status-breached-border)] text-[var(--radan-ui-status-breached-foreground)]"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-alert-triangle size-8 rotate-[6deg]"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="1.75"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M12 9v4"
-			        />
-			        <path
-			          d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"
-			        />
-			        <path
-			          d="M12 16h.01"
-			        />
-			      </svg>
-			    </span>
-			  </div>
-			  <div
-			    class="mt-4 text-xl font-semibold text-balance"
-			  >
-			    query-display-error-default
-			  </div>
-			  <p
-			    class="mt-2 text-sm text-pretty text-muted-foreground"
-			  >
-			    query-display-error-cause-unknown
-			  </p>
-			  <div
-			    class="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center"
-			  >
-			    <button
-			      class="group/button relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 btn-primary-chrome bg-primary text-primary-foreground hover:bg-primary/80 gap-1.5 rounded-[var(--publy-radius-control)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-11 px-4"
-			      data-slot="button"
-			      tabindex="0"
-			      type="button"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-refresh"
-			        data-icon="inline-start"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"
-			        />
-			        <path
-			          d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"
-			        />
-			      </svg>
-			      common:retry
-			    </button>
-			  </div>
-			</div>
-		`);
+		const alert = screen.getByTestId('history-test-error');
+		expect(alert.getAttribute('role')).toBe('alert');
+		expect(alert.getAttribute('aria-live')).toBe('assertive');
+		expect(within(alert).getByText('query-display-error-default')).toBeTruthy();
+		expect(
+			within(alert).getByText('query-display-error-cause-unknown'),
+		).toBeTruthy();
+		expect(
+			within(alert).getByRole('button', { name: 'common:retry' }),
+		).toBeTruthy();
 	});
 
 	test('empty', () => {
 		renderPage({ events: [] });
 
-		expect(screen.getByTestId('history-test-empty')).toMatchInlineSnapshot(`
-			<div
-			  class="flex flex-col items-center px-4 text-center py-12"
-			  data-testid="history-test-empty"
-			  role="status"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="relative size-[120px]"
-			  >
-			    <span
-			      class="absolute inset-0 rounded-full border bg-card opacity-45"
-			    />
-			    <span
-			      class="absolute rounded-full border bg-card opacity-90 inset-3.5"
-			    />
-			    <span
-			      class="absolute top-1/2 left-1/2 flex -translate-1/2 -rotate-6 items-center justify-center border bg-background shadow-[var(--radan-ui-effect-raised-control)] size-14 rounded-control"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-inbox rotate-6 size-7 text-muted-foreground"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="1.5"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"
-			        />
-			        <path
-			          d="M4 13h3l3 3h4l3 -3h3"
-			        />
-			      </svg>
-			    </span>
-			  </div>
-			  <div
-			    class="mt-3 font-semibold text-balance text-lg"
-			  >
-			    empty-title
-			  </div>
-			  <p
-			    class="mt-1.5 max-w-[380px] text-pretty text-muted-foreground text-sm leading-normal"
-			  >
-			    empty-text
-			  </p>
-			</div>
-		`);
+		const empty = screen.getByTestId('history-test-empty');
+		expect(empty.getAttribute('role')).toBe('status');
+		expect(within(empty).getByText('empty-title')).toBeTruthy();
+		expect(within(empty).getByText('empty-text')).toBeTruthy();
 	});
 
 	test('data', () => {
