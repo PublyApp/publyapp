@@ -440,6 +440,12 @@ export interface BulkRemoveTenantUsersResult extends AdditionalDataHolder, Parsa
      */
     succeededCount?: number | null;
 }
+export interface BulkRestoreTenantsAsStaffBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The tenantIds property
+     */
+    tenantIds?: UntypedNode | null;
+}
 export interface BulkRevokeStaffInvitationsBody extends AdditionalDataHolder, Parsable {
     /**
      * The invitationIds property
@@ -945,6 +951,15 @@ export function createBulkRemoveTenantUsersFailedItemFromDiscriminatorValue(pars
 // @ts-ignore
 export function createBulkRemoveTenantUsersResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkRemoveTenantUsersResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkRestoreTenantsAsStaffBody}
+ */
+// @ts-ignore
+export function createBulkRestoreTenantsAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkRestoreTenantsAsStaffBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3839,6 +3854,17 @@ export function deserializeIntoBulkRemoveTenantUsersResult(bulkRemoveTenantUsers
         "failedCount": n => { bulkRemoveTenantUsersResult.failedCount = n.getNumberValue(); },
         "failedItems": n => { bulkRemoveTenantUsersResult.failedItems = n.getCollectionOfObjectValues<BulkRemoveTenantUsersFailedItem>(createBulkRemoveTenantUsersFailedItemFromDiscriminatorValue); },
         "succeededCount": n => { bulkRemoveTenantUsersResult.succeededCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param BulkRestoreTenantsAsStaffBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkRestoreTenantsAsStaffBody(bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "tenantIds": n => { bulkRestoreTenantsAsStaffBody.tenantIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
     }
 }
 /**
@@ -9469,6 +9495,18 @@ export function serializeBulkRemoveTenantUsersResult(writer: SerializationWriter
     writer.writeCollectionOfObjectValues<BulkRemoveTenantUsersFailedItem>("failedItems", bulkRemoveTenantUsersResult.failedItems, serializeBulkRemoveTenantUsersFailedItem);
     writer.writeNumberValue("succeededCount", bulkRemoveTenantUsersResult.succeededCount);
     writer.writeAdditionalData(bulkRemoveTenantUsersResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param BulkRestoreTenantsAsStaffBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkRestoreTenantsAsStaffBody(writer: SerializationWriter, bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkRestoreTenantsAsStaffBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("tenantIds", bulkRestoreTenantsAsStaffBody.tenantIds);
+    writer.writeAdditionalData(bulkRestoreTenantsAsStaffBody.additionalData);
 }
 /**
  * Serializes information the current object
