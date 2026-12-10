@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Modules.SystemNotices.Entities;
 
 namespace PublyApp.Api.Modules.SystemNotices.Services;
@@ -94,10 +95,14 @@ public class SystemNoticeService : ISystemNoticeService {
 	private readonly AppDbContext _DbContext;
 	private readonly ILogger<SystemNoticeService> _Logger;
 
+	private readonly PaginationSettings _Pagination;
+
 	public SystemNoticeService(
 		AppDbContext dbContext,
-		ILogger<SystemNoticeService> logger
+		ILogger<SystemNoticeService> logger,
+		PaginationSettings pagination
 	) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 		this._Logger = logger;
 	}
@@ -140,7 +145,7 @@ public class SystemNoticeService : ISystemNoticeService {
 	) {
 		var cursor = args.Cursor;
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 

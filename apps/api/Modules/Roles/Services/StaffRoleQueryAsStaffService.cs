@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -103,9 +104,13 @@ public interface IStaffRoleQueryAsStaffService {
 public sealed class StaffRoleQueryAsStaffService : IStaffRoleQueryAsStaffService {
 	private readonly AppDbContext _DbContext;
 
+	private readonly PaginationSettings _Pagination;
+
 	public StaffRoleQueryAsStaffService(
-		AppDbContext dbContext
+		AppDbContext dbContext,
+		PaginationSettings pagination
 	) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 	}
 
@@ -135,7 +140,7 @@ public sealed class StaffRoleQueryAsStaffService : IStaffRoleQueryAsStaffService
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit =
-			args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			args.Limit ?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
 		var search = args.Search;

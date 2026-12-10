@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -148,10 +149,14 @@ public interface IStaffRoleUserAssignmentAsStaffService {
 public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsStaffService {
 	private readonly AppDbContext _DbContext;
 
+	private readonly PaginationSettings _Pagination;
+
 	public StaffRoleUserAssignmentAsStaffService(
 		AppDbContext dbContext,
-		ILogger<StaffRoleUserAssignmentAsStaffService> logger
+		ILogger<StaffRoleUserAssignmentAsStaffService> logger,
+		PaginationSettings pagination
 	) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 		_ = logger;
 	}
@@ -162,7 +167,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 	) {
 		var effectivePage = args.Page ?? 1;
 		var effectiveLimit =
-			args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			args.Limit ?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var search = args.Search;

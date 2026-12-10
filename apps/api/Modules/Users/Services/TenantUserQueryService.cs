@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -90,7 +91,10 @@ public interface ITenantUserQueryService {
 public class TenantUserQueryService : ITenantUserQueryService {
 	private readonly AppDbContext _DbContext;
 
-	public TenantUserQueryService(AppDbContext dbContext) {
+	private readonly PaginationSettings _Pagination;
+
+	public TenantUserQueryService(AppDbContext dbContext, PaginationSettings pagination) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 	}
 
@@ -102,7 +106,7 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;

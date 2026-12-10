@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Services;
@@ -64,7 +65,10 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 	private readonly AppDbContext _DbContext;
 	private readonly ILogger<InvitationQueryService> _Logger;
 
-	public InvitationQueryService(AppDbContext dbContext, ILogger<InvitationQueryService> logger) {
+	private readonly PaginationSettings _Pagination;
+
+	public InvitationQueryService(AppDbContext dbContext, ILogger<InvitationQueryService> logger, PaginationSettings pagination) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 		this._Logger = logger;
 	}
@@ -205,7 +209,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var cursor = args.Cursor;
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var statuses = args.Statuses;
@@ -456,7 +460,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var cursor = args.Cursor;
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var filters = args.Filters;

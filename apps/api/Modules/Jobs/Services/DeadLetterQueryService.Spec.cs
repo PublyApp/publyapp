@@ -2,6 +2,8 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
@@ -46,6 +48,36 @@ Cursor: Guid.Empty,
 			page.NextCursor.Should().BeNull();
 			page.Data.Select(row => row.FailedAt)
 				.Should().BeInDescendingOrder();
+		} finally {
+			await this._CleanupAsync(jobType);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldPageWithTheInjectedDefaultLimitWhenNoLimitIsGiven() {
+		var jobType = DeadLetterQueryServiceSpec._NewJobType("limit");
+
+		try {
+			await this._SeedRowAsync(jobType, minutesAgo: 30);
+			await this._SeedRowAsync(jobType, minutesAgo: 20);
+			await this._SeedRowAsync(jobType, minutesAgo: 10);
+
+			var service = await this._CreateServiceAsync(
+				new PaginationSettings(DefaultLimit: 2)
+			);
+			var result = await service.FindAsync(new FindDeadLetterItemsArgs(
+				Cursor: Guid.Empty,
+				Limit: null,
+				TenantId: null,
+				ExternalStateStatusCsv: null,
+				JobType: jobType,
+				Search: null
+			));
+
+			var page = result.Should().BeOfType<FindDeadLetterItemsResult.Success>()
+				.Subject.Data;
+			page.Data.Should().HaveCount(2);
+			page.NextCursor.Should().NotBeNull();
 		} finally {
 			await this._CleanupAsync(jobType);
 		}
@@ -291,9 +323,14 @@ Cursor: cursor,
 		}
 	}
 
-	private async Task<DeadLetterQueryService> _CreateServiceAsync() {
+	private async Task<DeadLetterQueryService> _CreateServiceAsync(
+		PaginationSettings? pagination = null
+	) {
 		var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		return new DeadLetterQueryService(dbContext);
+		return new DeadLetterQueryService(
+			dbContext,
+			pagination ?? PaginationSettings.FromEnvironment(AppEnvironment.Instance)
+		);
 	}
 
 	private async Task<Guid> _SeedRowAsync(

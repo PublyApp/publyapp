@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Bluesky;
@@ -196,11 +197,15 @@ public sealed class SocialAccountService {
 	private readonly ICredentialProtector _Protector;
 	private readonly IBlueskyClient _Bluesky;
 
+	private readonly PaginationSettings _Pagination;
+
 	public SocialAccountService(
 		AppDbContext db,
 		ICredentialProtector protector,
-		IBlueskyClient bluesky
+		IBlueskyClient bluesky,
+		PaginationSettings pagination
 	) {
+		this._Pagination = pagination;
 		this._Db = db;
 		this._Protector = protector;
 		this._Bluesky = bluesky;
@@ -227,7 +232,7 @@ public sealed class SocialAccountService {
 		this._Db.RequireTenantScope();
 		var cursor = args.Cursor;
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? FindSocialAccountsArgs.DefaultSortId;
 

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
@@ -496,7 +497,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			.Options;
 
 		await using var exportDbContext = new AppDbContext(options);
-		var queryService = new TenantUserQueryService(exportDbContext);
+		var queryService = new TenantUserQueryService(exportDbContext, PaginationSettings.FromEnvironment(AppEnvironment.Instance));
 		var auditLogService = new BarrierAuditLogService();
 		var authContext = new RequestAuthContext {
 			AccountStaff = UserAccount.CreateStaffAccount(Guid.NewGuid())

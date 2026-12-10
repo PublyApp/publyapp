@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -88,7 +89,10 @@ public sealed class PublicationListService : IPublicationListService {
 
 	private readonly AppDbContext _Db;
 
-	public PublicationListService(AppDbContext db) {
+	private readonly PaginationSettings _Pagination;
+
+	public PublicationListService(AppDbContext db, PaginationSettings pagination) {
+		this._Pagination = pagination;
 		this._Db = db;
 	}
 
@@ -98,7 +102,7 @@ public sealed class PublicationListService : IPublicationListService {
 	) {
 		this._Db.RequireTenantScope();
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? this._Pagination.DefaultLimit;
 
 		var query = this._Db.Publication
 			.AsNoTracking()

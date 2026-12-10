@@ -2,6 +2,8 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
@@ -215,7 +217,7 @@ Cursor: cursor,
 
 	private async Task<JobQueueQueryService> _CreateServiceAsync() {
 		var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		return new JobQueueQueryService(dbContext);
+		return new JobQueueQueryService(dbContext, PaginationSettings.FromEnvironment(AppEnvironment.Instance));
 	}
 
 	private async Task<Guid> _SeedRowAsync(

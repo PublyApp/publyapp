@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 
@@ -100,7 +101,10 @@ public interface IJobQueueQueryService {
 }
 
 [Service(ServiceLifetime.Scoped)]
-public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryService {
+public class JobQueueQueryService(
+	AppDbContext dbContext,
+	PaginationSettings pagination
+) : IJobQueueQueryService {
 	private static readonly Dictionary<string, JobQueueStatus>
 		_StatusCsvValues = new(StringComparer.OrdinalIgnoreCase) {
 			["pending"] = JobQueueStatus.Pending,
@@ -112,7 +116,7 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? pagination.DefaultLimit;
 
 		var statuses = JobQueryFilters.ParseStatusCsv(
 			args.StatusCsv, JobQueueQueryService._StatusCsvValues, out var hasValidStatuses

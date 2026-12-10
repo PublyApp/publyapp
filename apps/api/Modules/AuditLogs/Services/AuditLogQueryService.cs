@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 
 namespace PublyApp.Api.Modules.AuditLogs.Services;
@@ -142,7 +143,10 @@ public interface IAuditLogQueryService {
 public class AuditLogQueryService : IAuditLogQueryService {
 	private readonly AppDbContext _DbContext;
 
-	public AuditLogQueryService(AppDbContext dbContext) {
+	private readonly PaginationSettings _Pagination;
+
+	public AuditLogQueryService(AppDbContext dbContext, PaginationSettings pagination) {
+		this._Pagination = pagination;
 		this._DbContext = dbContext;
 	}
 
@@ -151,7 +155,7 @@ public class AuditLogQueryService : IAuditLogQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? this._Pagination.DefaultLimit;
 		var effectiveSortOrder =
 			args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -47,6 +48,7 @@ public sealed class FindTenantActivityForStaff {
 		[FromServices] ITenantAsStaffService tenantAsStaffService,
 		[FromServices]
 			ITenantActivityQueryService tenantActivityQueryService,
+		[FromServices] PaginationSettings pagination,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(tenantId, out var tenantIdGuid)) {
@@ -89,8 +91,7 @@ public sealed class FindTenantActivityForStaff {
 				TenantId: tenantIdGuid,
 				Cursor: cursorGuid,
 				Limit: query.GetLimit()
-					?? AppEnvironment.Instance
-						.PAGINATION_DEFAULT_LIMIT,
+					?? pagination.DefaultLimit,
 				SortId: query.GetSortId() ?? "created_at",
 				SortOrder: query.GetSortOrder()
 			),

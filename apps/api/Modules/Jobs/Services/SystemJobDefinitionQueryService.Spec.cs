@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Jobs.Quartz;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
@@ -309,7 +311,8 @@ Cursor: Guid.Empty,
 					dbContext,
 					NullLogger<EnqueueSystemJobJob>.Instance
 				)
-			)
+			),
+			PaginationSettings.FromEnvironment(AppEnvironment.Instance)
 		);
 	}
 
