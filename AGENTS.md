@@ -554,7 +554,7 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 **Quick reference:**
 - After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
-- New permission: add to `Seeder.cs`, use `PermissionFilter` on endpoint, check via `AuthContext.HasPermission()`
+- New permission: declare it in the module's `Permissions/` slice class (registered in `apps/api/Lib/AppPermissions.cs`, seeded by `PermissionSeeder`), enforce with `.WithPermission([...])` on the endpoint
 
 ## Project Conventions
 
@@ -564,7 +564,7 @@ For detailed conventions (route naming, API response format with JSON examples, 
 **Key rules (always apply):**
 For the complete list of custom lint rules with severity and source, see [`docs/guides/lint-rules.md`](docs/guides/lint-rules.md).
 
-- Backend routes use kebab-case; constants in `RoutePath.cs` (backend) and `constants.ts` (frontend)
+- Backend routes use kebab-case; constants in `apps/api/Lib/Routes/Routes.cs` + per-module `Routes.<Domain>.cs` (backend), `apps/front/src/routes.ts` (frontend routes)
 - Errors: `AppProblemDetails` (400/401/403/404/500) + `ValidationProblemDetails` (422) — both RFC 7807
 - **Transparent failure causes (owner product rule, 2026-08-22):** every failure the backend persists or returns carries a human-readable cause and, where one exists, the next action — a `Failed`/`Paused`/`NeedsReconnect` row stores a sanitised `LastError`/cause (never a secret, never a stack trace), a job failure records the provider's classified reason, and a problem response names what went wrong in plain words. Never `Failed` with an empty reason, never a generic "something went wrong". Spec: `docs/records/2026-08-22-spec-epic-d-publishing-scheduling.md` §1.7; UI counterpart in `DESIGN.md` (error states).
 - Frontend/Node: use `logger` from `@org/shared-ts/lib/logger` (not `console.*`) (enforced by `publy/no-console-in-source`)

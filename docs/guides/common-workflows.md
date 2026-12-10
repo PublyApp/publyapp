@@ -1,97 +1,72 @@
 # Common Workflows
 
-> Extracted from `AGENTS.md` — step-by-step checklists for common development tasks.
+> Step-by-step checklists for common development tasks. Standing rules live once, in `AGENTS.md`
+> and the guides linked below; this file only sequences them.
 
-## Adding a New Feature
+## Adding a Feature
 
-**Backend:**
-1. Create module directory: `apps/api/Modules/<Domain>/`
-2. Create service: `[Feature]Service.cs`
-3. Create handlers in `Handlers/` directory
-4. Create validators using FluentValidation
-5. Register endpoints in `[Feature]Endpoints.cs`
-6. Add route constants to `apps/api/Lib/RoutePath.cs`
-7. Add translation keys to `packages/shared-ts/src/lib/i18n/json/response-message.en.json`
-8. If database changes: `just db-add MigrationName` then `just db-migrate`
-9. Generate client: `just generate-client`
+**Backend** (module layout: [`api-module-structure.md`](api-module-structure.md)):
 
-**Frontend:**
-1. Create route file in `app/routes/[section]/[page]/`
-2. Add route to `app/routes.ts`
-3. Create query/mutation hooks using `react-query-kit`
-4. Use auto-generated API client from `packages/client-ts`
-5. Add translations to `packages/shared-ts/src/lib/i18n/json/common.en.json` (shared-ts is the only home of the `common` catalogue; front consumes it at runtime, there is no front copy to update)
+1. Work in `apps/api/Modules/<Domain>/` (`Entities/`, `Services/`, `Endpoints/`, `Handlers/<Staff|Tenant|Anonymous>/`, `Permissions/`, `Seeders/`).
+2. Add route constants in a per-module partial class `apps/api/Modules/<Domain>/Routes.<Domain>.cs` (extends `Routes` from `apps/api/Lib/Routes/Routes.cs`; example: `Routes.Roles.cs`).
+3. Write the handler (one per operation), a service, and a FluentValidation validator ([`validator-conventions.md`](validator-conventions.md)).
+4. Map the endpoint in `Endpoints/<Domain>EndpointsFor<Scope>.cs`: `.WithPermission([...])`, `.WithReqBodyValidation<T>()` / `.WithReqQueryValidation<T>()`, a rate-limit policy ([`api-rate-limiting.md`](api-rate-limiting.md)).
+5. Add translation keys to `packages/shared-ts/src/lib/i18n/json/response-message.en.json` and `response-message.fr.json`. The C# `ResponseKeys` class is generated from the `en` file at build.
+6. Database change: see "Adding a Database Entity".
+7. Contract changed: see "Updating the API Contract".
 
-## Updating API Contract
+**Frontend** (`apps/front`, see [`front/index.md`](front/index.md) and [`front/conventions.md`](front/conventions.md)):
 
-**After changing request/response types or endpoints:**
+1. Declare the route in the virtual route config `apps/front/src/routes.ts` and create the file under `apps/front/src/routes/`. Files that must not become routes start with `_`. `routeTree.gen.ts` is generated, never edit it.
+2. Put query/mutation code in `apps/front/src/lib/query/<resource>.ts` (pattern: `staff-roles.ts`, built on `buildScopedQueryOptions` / `buildScopedMutationOptions` from `@org/shared-ts/lib/query/create-hooks`). Preload in the route loader, render with `QueryDisplay` (see "Route data preload" and "Query State Rendering" in `front/conventions.md`).
+3. Call the API through the generated client (`@org/client-ts/...`, obtained via `getClientManager()` from `~/lib/api-client/client-manager`).
+4. Add UI strings to the catalogues in `packages/shared-ts/src/lib/i18n/json/` (`common.en.json` / `common.fr.json`, or the namespace that fits). `apps/front/src/i18n/locales/` has no copy to update.
+
+## Updating the API Contract
+
+After changing request/response types or endpoints:
 
 ```bash
-# 1. Regenerate apps/api/openapi.json, then the TypeScript client from it
-just generate-client
-
-# 2. Update frontend code to use new types
+just generate-client   # regenerates apps/api/openapi.json, then packages/client-ts via Kiota
 ```
 
-The TypeScript client is auto-generated - never modify files in `packages/client-ts/` manually.
+Then update the frontend code to the new types. Never edit `packages/client-ts/` by hand.
+Guardrails: [`openapi-kiota-safeguards.md`](openapi-kiota-safeguards.md). Naming of wire fields: [`project-conventions.md`](project-conventions.md).
 
-## Adding Database Entities
+## Adding a Database Entity
 
-1. Create entity class in `apps/api/Modules/<Domain>/Entities/[Entity].cs`
-2. Implement appropriate tenant interface: `ITenantEntity`, `IOptionalTenantEntity`, or `INoTenantEntity`
-3. Inherit from `BaseAttributes` for automatic audit tracking
-4. Add `DbSet<[Entity]>` to `AppDbContext`
-5. Configure entity in `OnModelCreating` if needed
-6. Create migration: `just db-add Add[Entity]Table`
-7. Review and apply: `just db-migrate`
+Rules: [`domain-model.md`](domain-model.md), [`api-module-structure.md`](api-module-structure.md).
 
-## Adding a Bulk Action Endpoint
+1. Create `apps/api/Modules/<Domain>/Entities/<Entity>.cs`, plus an `<Entity>Configuration.cs` next to it (EF configurations are picked up automatically by `ApplyConfigurationsFromAssembly`).
+2. Implement one tenant interface from `apps/api/Data/IEntity.cs`: `ITenantEntity`, `IOptionalTenantEntity` or `INoTenantEntity`.
+3. Inherit `BaseAttributes` (`apps/api/Data/BaseAttributes.cs`) for audit fields. Pure junction entities are the exception: see `AGENTS.md`.
+4. Add a `DbSet<Entity>` property to `apps/api/Data/DbContext/AppDbContext.cs`.
+5. `just dev` must be running (the recipes fail fast without the AppHost Postgres), then:
 
-For UX rules, mutation hook patterns, and i18n key conventions, see
-[`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md). Quick
-backend + frontend checklist:
-
-1. **Handler** under `Handlers/<Scope>/` accepting an array body; validate
-   it with FluentValidation using `maxCount: 100` (mirrors the frontend
-   `BULK_ACTION_MAX_COUNT` constant).
-2. **Service method** that batches: a single SELECT for the targeted
-   rows, a single tracker mutation pass, and one `SaveChangesAsync` —
-   not a loop calling the per-item method.
-3. **Audit log** via `LogManyAsync` so each affected entity gets one
-   audit row in the same transaction.
-4. **Endpoint** registered with the appropriate `.WithPermission()`.
-5. **Frontend selection-actions** wired through the shared MRT toolbar
-   slot; respect `BULK_ACTION_MAX_COUNT` client-side.
-6. **Mutation hook** with split try/catch so partial failures surface
-   the right toast and don't swallow audit/refresh side effects.
-7. **i18n keys** added to both `en` and `fr` `response-message.json`
-   plus the relevant `common.json` namespaces.
-
-## Handling Permissions
-
-**Adding a new permission:**
-1. Add permission to database seed in `apps/api/Data/Seeder.cs`
-2. Use `PermissionFilter` on endpoints that require it
-3. Check permissions in handlers via `AuthContext`
-
-**Example:**
-```csharp
-public static async Task<Results<
-    Ok<Response>,
-    AppForbiddenHttpResult
->> Handle(
-    [FromServices] IAuthContext auth,
-    // ... other params
-)
-{
-    if (!auth.HasPermission("staff_member.update"))
-    {
-        return TypedProblems.Forbidden(
-            "Forbidden",
-            ResponseKeys.Forbidden
-        );
-    }
-
-    // ... handler logic
-}
+```bash
+just db-add Add<Entity>Table
+just db-migrate
 ```
+
+6. Review the generated migration in `apps/api/Migrations/`. Migration safety gate: `just ci-migration-expand-contract`.
+7. A new seeder is a class implementing `IEntitySeeder` (`apps/api/Data/IEntitySeeder.cs`); `AppDbContext` discovers them by reflection and runs them by `Order`.
+
+## Adding a Bulk Action
+
+UX rules, mutation-hook shape and backend contract: [`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md) (read its normative/not-normative split first).
+
+1. **Handler** under `Handlers/<Scope>/` taking an id array, validated with `maxCount: 100` (frontend constant `BULK_ACTION_MAX_COUNT`, `packages/shared-ts/src/lib/constants.ts`).
+2. **Service method** that batches: one SELECT, one tracker pass, one `SaveChangesAsync`, not a loop over the per-item method. `apps/api/Lib/Bulk/BulkActionRunner.cs` is the shared runner.
+3. **Audit** through `IAuditLogService` (`LogManyAsync`), one row per affected entity.
+4. **Endpoint** with `.WithPermission(...)`; route constant `BulkDelete`-style (`/bulk-<action>`), see `Routes.Roles.cs`.
+5. **Frontend**: pass a `selection` (`useRowSelection`) to `DataTable` (`apps/front/src/components/table/`); the actions live in a route-local `_<name>-bulk-actions.tsx` using `BulkActionsTrigger` (`apps/front/src/components/ui/bulk-actions-trigger.tsx`). Example: `apps/front/src/routes/authed/staff/roles/_roles-bulk-actions.tsx`.
+6. **i18n**: keys in `response-message.{en,fr}.json` and the relevant `common` namespaces.
+
+## Adding a Permission
+
+1. Declare it in the slice class `apps/api/Modules/<Domain>/Permissions/<Domain>PermissionsFor<Scope>.cs` with `Permission.DeclareStaff(...)` (or the tenant equivalent), `en` and `fr` labels (example: `RolePermissionsForStaff.cs`).
+2. If it is a new slice, add a property for it in `StaffScopePermissions` / `TenantScopePermissions` in `apps/api/Lib/AppPermissions.cs`. `PermissionSeeder` seeds the whole catalogue from there (via `PermissionCatalogWalker`); there is no hand-written seed list.
+3. Enforce it at the route: `.WithPermission([AppPermissions.Staff.<Slice>.<KEY>])` on the endpoint (`PermissionFilter`, `apps/api/Lib/Filters/PermissionFilter.cs`). All listed permissions are required.
+4. Catalogue snapshot specs (`apps/api/Modules/Permissions/Entities/*CatalogSnapshot.Spec.cs`) will fail until updated: update them deliberately.
+
+Handlers do not re-check permissions; they read the caller from `IRequestAuthContext` when they need it (`GetRequiredStaffAccount()`, `MayActOnTenant(...)`).

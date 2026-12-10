@@ -1,99 +1,46 @@
 # Project Conventions
 
-> Extracted from `AGENTS.md` — cross-cutting conventions not covered by the C# or frontend coding standards guides.
+> Cross-cutting conventions not covered by the C# or frontend coding standards guides.
+> Standing rules live once in `AGENTS.md`; this file holds the detail it points to.
 
 ## Route Naming
 
-- Backend routes use kebab-case: `/staff/staff-users`
-- Route constants defined in `apps/api/Lib/RoutePath.cs`
-- Frontend route constants in `packages/shared-ts/src/lib/constants.ts`
+- Backend routes use kebab-case: `/staff/staff-users`.
+- Backend route constants: `apps/api/Lib/Routes/Routes.cs` (scope roots) plus one partial class per module, `apps/api/Modules/<Domain>/Routes.<Domain>.cs`.
+- Frontend routes are declared in `apps/front/src/routes.ts`; path segment names shared with the backend live in `packages/shared-ts/src/lib/constants.ts`.
 
 ## API Contract Naming
 
-Use different naming conventions for different layers instead of forcing one style
-everywhere:
+Use a different convention per layer instead of forcing one style everywhere:
 
-- Internal .NET symbols stay **PascalCase**: `UpdatedAt`, `SortId`, `UserId`
-- Database column names stay **snake_case** via EF mappings: `updated_at`
-- JSON body/response fields stay **camelCase** unless there is a deliberate
-  contract migration
-- URL/query parameter names use **snake_case**: `sort_id`, `sort_order`,
-  `updated_at`, `user_id`
-- Multi-word wire-format option values also use **snake_case**:
-  `created_at`, `updated_at`, `user_account_count`
-- Never use collapsed lowercase wire names or option values like `updatedat`
-
-### Why this split exists
-
-- PascalCase is idiomatic for C# code and EF entities
-- snake_case is easier to read in URLs than smashed lowercase
-- camelCase remains the current JSON contract style used by generated clients
-- This avoids accidental partial migrations where query params, JSON fields, and
-  C# property names all drift independently
-
-### Agent rule
+- Internal .NET symbols stay **PascalCase**: `UpdatedAt`, `SortId`, `UserId`.
+- Database column names stay **snake_case** via EF mappings: `updated_at`.
+- JSON body/response fields stay **camelCase** unless there is a deliberate contract migration.
+- URL/query parameter names use **snake_case**: `sort_id`, `sort_order`, `user_id`.
+- Multi-word wire-format option values also use **snake_case**: `created_at`, `user_account_count`.
+- Never use collapsed lowercase wire names or option values like `updatedat`.
 
 When adding or changing API contracts:
 
-1. Keep handler/query/body DTO property names idiomatic in C#
-2. Use `[FromQuery(Name = "...")]` to expose **snake_case** query params on the
-   wire
-3. Keep query value allowlists in **snake_case** when the value has multiple
-   words
-4. Regenerate OpenAPI and the TypeScript client after wire-contract changes
+1. Keep handler/query/body DTO property names idiomatic in C#.
+2. Expose snake_case query params with `[FromQuery(Name = "...")]` (see `apps/api/Lib/PaginatedQuery.cs`).
+3. Keep query value allowlists in snake_case when the value has several words.
+4. Run `just generate-client` after wire-contract changes.
 
 ## API Response Format
 
-**Success responses:**
-```csharp
-// For message-only successes (optional, some endpoints return Ok<T> with domain data instead)
-public record ApiResponse {
-    public string Message { get; set; } = string.Empty;
-    public string Key { get; set; } = string.Empty;
-}
-```
-
-**Error responses:**
-```jsonc
-// AppProblemDetails (400/401/403/404/500)
-{
-  "type": "https://httpstatuses.com/403",
-  "title": "Forbidden",
-  "status": 403,
-  "detail": "User does not have permissions",
-  "translationKey": "forbidden",
-  "traceId": "00-...-..."
-}
-```
-
-```jsonc
-// ValidationProblemDetails (422)
-{
-  "type": "https://httpstatuses.com/422",
-  "title": "Validation Failed",
-  "status": 422,
-  "detail": "Request body validation failed",
-  "translationKey": "request-body-validation-failed",
-  "errors": {
-    "email": ["Email is required"]
-  }
-}
-```
+- Message-only successes return `ApiResponse` (`Message`, `Key`; `apps/api/Lib/ApiResponse.cs`). Endpoints that return domain data return `Ok<T>` / `Created<T>` with the entity DTO instead.
+- Errors are RFC 7807 problem details built only through `TypedProblems.*` (`apps/api/Lib/ProblemResults/TypedProblems.cs`): `AppProblemDetails` for 400/401/403/404/500, `ValidationProblemDetails` (with an `errors` map) for 422. Both carry a `translationKey` the frontend translates.
+- Translation keys come from `packages/shared-ts/src/lib/i18n/json/response-message.en.json` (generated into `ResponseKeys` at build).
 
 ## Validation
 
-- Backend: FluentValidation validators applied via filters
-- Frontend: Zod schemas with React Hook Form
-- Shared validation logic in `packages/shared-ts/src/lib/zod/`
-- Bulk-action endpoints cap input size via a shared constant: backend validators use `maxCount: 100` and the frontend mirrors it through `BULK_ACTION_MAX_COUNT` in `packages/shared-ts/src/lib/constants.ts`. Keep the two in sync when changing the cap.
+- Backend: FluentValidation validators applied through endpoint extensions (`WithReqBodyValidation`, `WithReqQueryValidation`); see [`validator-conventions.md`](validator-conventions.md).
+- Frontend: Zod schemas with React Hook Form. Shared schemas live in `packages/shared-ts/src/validations/`; Zod helpers in `packages/shared-ts/src/lib/zod/`.
+- Bulk-action endpoints cap input at 100 ids: backend validators use `maxCount: 100`, the frontend mirrors it through `BULK_ACTION_MAX_COUNT` in `packages/shared-ts/src/lib/constants.ts`. Keep both in sync.
 
 ## Error Handling
 
-- Backend: Structured logging with Serilog, contextual error information
-- Frontend: React Router error boundaries, custom error pages (400, 403, 404, 500)
-- Always log before rethrowing exceptions
-- Frontend/Node app code: Prefer `logger` from `@org/shared-ts/lib/logger` over the global `console` object
-  - Rationale: consistent formatting + environment-safe (browser/SSR) behavior
-  - If a request/loader context provides a logger (e.g. React Router `args.context.logger` / `getServerLoader`), prefer `context.logger` over importing the global singleton so logs can be request-scoped
-  - Avoid committing `console.*` in React components, hooks, libs, SSR entrypoints, etc.
-  - **Exceptions:** scripts/build tooling/config where importing the logger isn't feasible (e.g. `packages/scripts-ts/**`, `apps/*/_vite/**`, `*.config.*`, `*.mjs`, `server.js`), or intentionally user-facing CLI output
+- Backend: structured logging with `ILogger`/Serilog and contextual information; always log before rethrowing.
+- Frontend: error views, the 401/403 logout split and mutation feedback are specified in [`front/conventions.md`](front/conventions.md) ("Error Views and Logout", "Mutation Feedback Ownership") and [`frontend-error-handling.md`](frontend-error-handling.md) (`ApiFailure`; only its sections labelled front are current).
+- Frontend/Node code: use `logger` from `@org/shared-ts/lib/logger`, not `console.*` (enforced by `publy/no-console-in-source`, see [`lint-rules.md`](lint-rules.md)). The rule covers application source files only; test files and Node CLI entrypoints are not reported.
