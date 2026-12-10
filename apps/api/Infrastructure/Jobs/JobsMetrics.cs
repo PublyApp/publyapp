@@ -1,5 +1,7 @@
 using System.Diagnostics.Metrics;
 
+using PublyApp.Api.Lib.Diagnostics;
+
 namespace PublyApp.Api.Infrastructure.Jobs;
 
 /// <summary>
@@ -15,7 +17,7 @@ namespace PublyApp.Api.Infrastructure.Jobs;
 /// exporter is a wiring follow-up, not a redesign.
 /// </summary>
 public sealed class JobsMetrics {
-	public const string MeterName = "PublyApp.Jobs";
+	public const string MeterName = ApiMeters.Jobs;
 
 	private static readonly Meter _Meter = new(JobsMetrics.MeterName);
 

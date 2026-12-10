@@ -97,6 +97,7 @@ just knip                              # Check for unused dependencies
 ```
 
 Dependency health (Dependabot + `pnpm audit`): [`docs/guides/dependency-health.md`](docs/guides/dependency-health.md).
+Observability (custom meters, exported job metrics): [`docs/guides/observability.md`](docs/guides/observability.md).
 
 ### Git hooks — active in every worktree, no manual step (issue #1852)
 

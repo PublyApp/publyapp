@@ -70,6 +70,7 @@ public static class OpenTelemetryConfigExtensions {
 				.AddOtlpExporter()
 			)
 			.WithMetrics(metrics => metrics
+				.AddApiMeters()
 				.AddRuntimeInstrumentation()
 				.AddAspNetCoreInstrumentation()
 				.AddHttpClientInstrumentation()
