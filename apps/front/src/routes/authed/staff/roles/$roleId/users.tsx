@@ -1,13 +1,7 @@
 import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import {
-	useCallback,
-	useMemo,
-	useState,
-	type Dispatch,
-	type SetStateAction,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -110,7 +104,7 @@ const buildPageHandlers = ({
 }: {
 	hasNextPage: boolean;
 	hasPreviousPage: boolean;
-	setPageIndex: Dispatch<SetStateAction<number>>;
+	setPageIndex: (update: (current: number) => number) => void;
 }) => ({
 	onNextPage: () => {
 		if (hasNextPage) {

@@ -462,7 +462,7 @@ describe('QueryDisplay variants', () => {
 		expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 		// No « Retour à l'accueil » link and no 240 px state surface inside the widget.
 		expect(screen.queryByRole('link')).toBeNull();
-		expect(document.querySelector('.publy-state-surface')).toBeNull();
+		expect(document.querySelector('.min-h-60')).toBeNull();
 	});
 
 	test('inline error retry calls refetch', () => {

@@ -44,13 +44,9 @@ export const StateSurface = ({
 	</EmptyState>
 );
 
-const rootClassName = {
-	inline: 'min-h-60 px-6 py-12',
-	page: 'min-h-0 p-0',
-} as const;
-
 const liveRegionOf = { alert: 'assertive', status: 'polite' } as const;
 
+/** The tinted status block: errors, and `role="status"` success states. */
 export const ErrorStateSurface = ({
 	icon = IconAlertCircle,
 	tone = 'danger',
@@ -68,7 +64,10 @@ export const ErrorStateSurface = ({
 		role={role}
 		aria-live={ariaLive}
 		data-testid={testId}
-		className={rootClassName[scale]}
+		// shrink-0: the list-page column must not squeeze it (#2315).
+		className={
+			scale === 'page' ? 'min-h-0 p-0' : 'min-h-60 shrink-0 px-6 py-12'
+		}
 	>
 		<ErrorState.Pictogram icon={icon} tone={tone} />
 		{scale === 'page' ? (

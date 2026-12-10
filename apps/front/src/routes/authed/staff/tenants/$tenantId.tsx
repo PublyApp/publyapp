@@ -176,11 +176,6 @@ const TenantDetailsLoaded = ({
 		t,
 	});
 	const lifecycleConfirmLabel = isActive ? t('suspend') : t('reactivate');
-	const closeOnDismiss = (isOpen: boolean) => {
-		if (!isOpen) {
-			setPendingAction(null);
-		}
-	};
 
 	return (
 		<TenantDetailsPageShell
@@ -220,7 +215,7 @@ const TenantDetailsLoaded = ({
 				confirmLabel={lifecycleConfirmLabel}
 				isPending={lifecycle.isLifecyclePending}
 				onConfirm={() => void lifecycle.handleLifecycleConfirm()}
-				onOpenChange={closeOnDismiss}
+				onOpenChange={(isOpen) => isOpen || setPendingAction(null)}
 			/>
 			<ConfirmDialog
 				isOpen={pendingAction === 'delete'}
@@ -229,7 +224,7 @@ const TenantDetailsLoaded = ({
 				confirmLabel={t('delete')}
 				isPending={lifecycle.isDeletePending}
 				onConfirm={() => void lifecycle.handleDeleteConfirm()}
-				onOpenChange={closeOnDismiss}
+				onOpenChange={(isOpen) => isOpen || setPendingAction(null)}
 			/>
 		</TenantDetailsPageShell>
 	);

@@ -89,6 +89,7 @@ export const TenantPortalEmptyState = ({
 			<ErrorStateSurface
 				scale="inline"
 				tone="danger"
+				role="status"
 				icon={IconBuildingOff}
 				title={t('all-organizations-deleted-title')}
 				description={t('all-organizations-deleted-description')}

@@ -3,6 +3,7 @@
  */
 import { IconSearchOff } from '@tabler/icons-react';
 import { cleanup, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import {
@@ -78,5 +79,52 @@ describe('state-surface', () => {
 		expect(
 			screen.getByTestId('nomatch').querySelector('svg.tabler-icon-search-off'),
 		).toBeTruthy();
+	});
+
+	test('inline error blocks never shrink inside a bounded flex column (#2315)', () => {
+		render(<ErrorStateSurface title="Boom" testId="boom" />);
+		const wrapper = screen.getByTestId('boom').parentElement;
+		expect(wrapper?.className).toContain('shrink-0');
+		expect(wrapper?.className).toContain('min-h-60');
+	});
+
+	test('page scale has no minimum height of its own: the caller owns the room', () => {
+		render(<ErrorStateSurface scale="page" title="Boom" testId="boom" />);
+		const wrapper = screen.getByTestId('boom').parentElement;
+		expect(wrapper?.className).toContain('min-h-0');
+		expect(wrapper?.className).not.toContain('shrink-0');
+	});
+
+	test('titleRef reaches the h1 so the caller can move focus to it', () => {
+		const ref = createRef<HTMLHeadingElement>();
+		render(<ErrorStateSurface scale="page" title="Lost" titleRef={ref} />);
+		expect(ref.current).toBe(screen.getByRole('heading', { level: 1 }));
+		ref.current?.focus();
+		expect(document.activeElement).toBe(ref.current);
+	});
+
+	test('afterDescription sits between the description and the actions', () => {
+		render(
+			<ErrorStateSurface
+				title="Sent"
+				description="Check your inbox."
+				afterDescription={<span>hint</span>}
+				actions={<button type="button">Home</button>}
+				testId="sent"
+			/>,
+		);
+		const order = [...screen.getByTestId('sent').children].map(
+			(node) => node.textContent,
+		);
+		expect(order.indexOf('Check your inbox.')).toBeLessThan(
+			order.indexOf('hint'),
+		);
+		expect(order.indexOf('hint')).toBeLessThan(order.indexOf('Home'));
+	});
+
+	test('an explicit ariaLive wins over the role default', () => {
+		render(<ErrorStateSurface title="Soft" ariaLive="off" testId="soft" />);
+		expect(screen.getByTestId('soft').getAttribute('aria-live')).toBe('off');
+		expect(screen.getByTestId('soft').getAttribute('role')).toBe('alert');
 	});
 });
