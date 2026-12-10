@@ -1,3 +1,4 @@
+import { IconUserMinus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +7,7 @@ import { formatTenantUserAccessLabel } from '~/components/members/member-access-
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import {
 	displayLocalMutationFailure,
@@ -84,18 +86,16 @@ export const buildOrganizationColumns = (
 			enableSorting: false,
 			meta: { width: '40px', align: 'center' },
 			cell: ({ row }) => (
-				<DataTableRowActions
-					ariaLabel={t('actions-for', { name: row.original.name })}
-					testId={`tenant-user-company-actions-${row.original.id}`}
-				>
-					<ConfirmRemoveSingleOrganization userId={userId} row={row.original} />
-				</DataTableRowActions>
+				<OrganizationRowActions userId={userId} row={row.original} />
 			),
 		},
 	];
 };
 
-const ConfirmRemoveSingleOrganization = ({
+/** Row menu (Compound: DataTableRowActions + DropdownMenuItem) whose single
+ * action opens the shared ConfirmDialog; the dialog sits beside the menu so it
+ * survives the dropdown closing. Same mutation as the bulk action. */
+const OrganizationRowActions = ({
 	userId,
 	row,
 }: {
@@ -130,17 +130,32 @@ const ConfirmRemoveSingleOrganization = ({
 	}
 
 	return (
-		<ConfirmDialog
-			isOpen={isOpen}
-			title={t('remove-user-from-tenant')}
-			description={t('confirm-remove-user-from-tenant-details')}
-			confirmLabel={t('remove')}
-			tone="danger"
-			isPending={bulkUnlink.isPending}
-			onConfirm={() => {
-				void confirmRemoveUserFromTenant();
-			}}
-			onOpenChange={setOpen}
-		/>
+		<>
+			<DataTableRowActions
+				ariaLabel={t('actions-for', { name: row.name })}
+				testId={`tenant-user-company-actions-${row.id}`}
+			>
+				<DropdownMenuItem
+					variant="destructive"
+					disabled={bulkUnlink.isPending}
+					onClick={() => setOpen(true)}
+				>
+					<IconUserMinus className="size-[15px]" />
+					{t('remove-user-from-tenant')}
+				</DropdownMenuItem>
+			</DataTableRowActions>
+			<ConfirmDialog
+				isOpen={isOpen}
+				title={t('remove-user-from-tenant')}
+				description={t('confirm-remove-user-from-tenant-details')}
+				confirmLabel={t('remove-from-organization-confirm')}
+				tone="danger"
+				isPending={bulkUnlink.isPending}
+				onConfirm={() => {
+					void confirmRemoveUserFromTenant();
+				}}
+				onOpenChange={setOpen}
+			/>
+		</>
 	);
 };

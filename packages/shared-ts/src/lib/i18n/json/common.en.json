@@ -854,6 +854,7 @@
 	"tenant-user-bulk-remove-partial-success": "Removed {{succeeded}} user(s), {{failed}} failed.",
 	"tenant-user-bulk-remove-failure": "Failed to remove selected users from this organization.",
 	"remove-selected-organizations": "Remove from selected organizations",
+	"remove-from-organization-confirm": "Remove",
 	"confirm-bulk-remove-tenant-user-companies": "Are you sure you want to remove this user from {{count}} selected organization(s)?",
 	"tenant-user-company-bulk-remove-success": "Successfully removed this user from {{count}} organization(s).",
 	"tenant-user-company-bulk-remove-partial-success": "Removed {{succeeded}} organization(s), {{failed}} failed.",

@@ -395,7 +395,7 @@ const OrganizationsBulkActions = ({
 				description={t('confirm-bulk-remove-tenant-user-companies', {
 					count: selectedIds.length,
 				})}
-				confirmLabel={t('remove')}
+				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
 				isPending={bulkUnlink.isPending}
 				onConfirm={() => {
