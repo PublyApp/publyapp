@@ -21,7 +21,11 @@ import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 
-type UnlinkResult = { succeededCount: number; failedCount: number };
+type UnlinkResult = {
+	succeededCount: number;
+	failedCount: number;
+	failedItems?: { tenantId: string | null; error: string | null }[];
+};
 type ToastFn = (message: string, description?: string) => void;
 
 const mocks = vi.hoisted(() => ({
@@ -36,7 +40,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	invalidateGlobalTenantUsers: mocks.invalidate,
-	toGlobalTenantUserBulkUnlinkSummary: (result: UnlinkResult) => result,
+	toGlobalTenantUserBulkUnlinkSummary: (result: UnlinkResult) => ({
+		failedItems: [],
+		...result,
+	}),
 	useBulkUnlinkGlobalTenantUserCompaniesMutation: () => ({
 		mutateAsync: mocks.unlink,
 		isPending: false,
@@ -128,7 +135,7 @@ describe('organisations row menu', () => {
 		});
 		expect(mocks.toastSuccess).toHaveBeenCalledWith(
 			'Successfully removed this user from 1 organization(s).',
-			'Some rows may no longer appear in the filtered view.',
+			undefined,
 		);
 		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
@@ -152,5 +159,34 @@ describe('organisations row menu', () => {
 			undefined,
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
+	test('(en) a refused row shows the API reason', async () => {
+		mocks.unlink.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 1,
+			failedItems: [
+				{ tenantId: 'org-1', error: 'Cannot remove the last admin' },
+			],
+		});
+		await confirmRemoval('en', EN);
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				'Removed 0 organization(s), 1 failed.',
+				'Cannot remove the last admin',
+			),
+		);
+	});
+
+	test('(en) the dialog closes before the refetch ends, so a second click sends nothing', async () => {
+		mocks.unlink.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
+		mocks.invalidate.mockReturnValueOnce(new Promise<void>(() => undefined));
+		const confirm = await confirmRemoval('en', EN);
+		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledTimes(1));
+		fireEvent.click(confirm);
+		await waitFor(() =>
+			expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull(),
+		);
+		expect(mocks.unlink).toHaveBeenCalledTimes(1);
 	});
 });

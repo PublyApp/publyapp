@@ -281,8 +281,10 @@ const OrganizationsBulkActions = ({
 }) => {
 	const { t } = useTranslation('common');
 	const [isOpen, setOpen] = useState(false);
-	const { unlink, isPending, shouldLogout } =
-		useUnlinkTenantUserCompanies(userId);
+	const { unlink, isPending, shouldLogout } = useUnlinkTenantUserCompanies(
+		userId,
+		'bulk',
+	);
 
 	// #1604 — derive selectedIds from the visible rows list, not from the
 	// raw selection map. `useRowSelection`'s prune effect runs after the
@@ -304,11 +306,12 @@ const OrganizationsBulkActions = ({
 	const isOverLimit = selectedIds.length > BULK_ACTION_MAX_COUNT;
 
 	const confirmRemoveSelectedOrganizations = async () => {
-		const isDone = await unlink(selectedIds);
-		setOpen(false);
-		if (isDone) {
-			selection.clearSelection();
-		}
+		await unlink(selectedIds, (isAnswered) => {
+			setOpen(false);
+			if (isAnswered) {
+				selection.clearSelection();
+			}
+		});
 	};
 
 	if (shouldLogout) {
