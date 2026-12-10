@@ -187,6 +187,10 @@ namespace PublyApp.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<Guid?>("ImpersonatedTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("impersonated_tenant_id");
+
                     b.Property<Guid?>("ImpersonatingStaffUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("impersonating_staff_user_id");
