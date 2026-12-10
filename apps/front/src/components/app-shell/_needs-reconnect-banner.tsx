@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
-import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useDisabledProviders } from '~/lib/query/provider-capabilities';
 import {
 	toSocialAccountRows,
@@ -18,7 +19,9 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 	// preload-exempt: app-shell widget on a resolved workspace tenant; the layout has no loader and Integrations declares the same factory
 	const accountsQuery = useSocialAccountsQuery({ tenantId });
 	// preload-exempt: session-stable permission gate (staleTime Infinity), fetched once per workspace tenant
-	const canManage = useCanManageSocialAccounts();
+	const canManage = usePermissions().can(
+		TENANT_PERMISSION.socialAccountsManage,
+	);
 	// preload-exempt: app-shell widget on a resolved workspace tenant; static operator flag, fail-open until answered, Integrations preloads the same factory
 	const disabledProviders = useDisabledProviders(tenantId);
 

@@ -100,6 +100,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
 		stop ??= await this._ReconcileEarlierWritesAsync(run, context, cancellationToken);
+		stop ??= await this._RefuseUnsupportedAsync(run, cancellationToken);
 		stop ??= await this._ReopenForCurrentRouteAsync(run, context, cancellationToken);
 		return stop ?? await this._PublishAsync(run, context, cancellationToken);
 	}
@@ -344,6 +345,14 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		CancellationToken cancellationToken
 	) {
 		var publication = run.Publication;
+		if (run.Account is { } served && !this._SocialPublish.IsSupported(served.Provider, route ?? served.DeliveryRoute)) {
+			// No session exists for this route (a native network with no integration): nothing can
+			// have been written on it, and _RefuseUnsupportedAsync refuses the run after reconcile.
+			run.Session = new SocialSession(string.Empty, string.Empty, string.Empty, string.Empty);
+			run.SessionRoute = route ?? served.DeliveryRoute;
+			return null;
+		}
+
 		var sessionResult = route is { } snapshot
 			? await this._SocialSessionProvider.OpenSessionForRouteAsync(
 				publication.SocialAccountId, snapshot, cancellationToken
@@ -371,6 +380,35 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		run.Session = opened.Session;
 		run.SessionRoute = route ?? run.Account?.DeliveryRoute;
 		return null;
+	}
+
+	/// <summary>
+	/// A network with no integration on the account's current route is refused at lookup (#2739):
+	/// the account is fine, so it is not flagged. It runs AFTER the reconcile of an earlier
+	/// write, so a post an aggregator may already hold is adopted or parked first, never
+	/// reported as unsupported.
+	/// </summary>
+	private async Task<JobOutcome?> _RefuseUnsupportedAsync(_Run run, CancellationToken cancellationToken) {
+		if (run.Account is not { } account
+			|| this._SocialPublish.IsSupported(account.Provider, account.DeliveryRoute)) {
+			return null;
+		}
+
+		// Every segment is already on the provider (adopted by the reconcile): nothing is left to write.
+		if (run.Completed.Count >= run.Total && run.Completed.Find(segment => segment.Position == 0) is { } root) {
+			return await this._SucceedAsync(
+				run.Publication, root.RecordId, root.RecordUrl, run.Publication.AggregatorPostId, cancellationToken
+			);
+		}
+
+		return await this._FailRunAsync(
+			run,
+			null,
+			PublicationFailureCategory.Unsupported,
+			PublicationFailureReason.ProviderNotSupported,
+			cancellationToken,
+			PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total)
+		);
 	}
 
 	private async Task<JobOutcome?> _ReconcileEarlierWritesAsync(
@@ -584,6 +622,15 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 					content.Cause,
 					PublicationFailureCategory.FixContent,
 					PublicationFailureReason.ContentRefused,
+					cancellationToken,
+					progress
+				);
+			case PublishResult.NotSupported:
+				return await this._FailRunAsync(
+					run,
+					null,
+					PublicationFailureCategory.Unsupported,
+					PublicationFailureReason.ProviderNotSupported,
 					cancellationToken,
 					progress
 				);
@@ -1152,7 +1199,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.RecordSuccess(DateTime.UtcNow);
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 
@@ -1165,13 +1212,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			candidate => candidate.Id == socialAccountId && !candidate.IsDeleted,
 			cancellationToken
 		);
-		// A disconnect the user chose (Revoked) is never downgraded to NeedsReconnect.
-		if (account is null || account.Status == SocialAccountStatus.Revoked) {
+		// A disconnect the user chose (Revoked) is never downgraded (entity rule).
+		if (account is null || !account.MarkNeedsReconnect(sanitisedCause)) {
 			return;
 		}
 
-		account.Status = SocialAccountStatus.NeedsReconnect;
-		account.LastError = sanitisedCause;
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 }

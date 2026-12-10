@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Handlers.Tenant;
@@ -37,7 +37,7 @@ public sealed class DeleteAggregatorConnectionForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.AggregatorConnectionRemoved,
+				Action: AggregatorAuditActions.Aggregator.Connection.Removed,
 				TargetId: null,
 				Details: new { TenantId = tenantId, Kind = kind }
 			),

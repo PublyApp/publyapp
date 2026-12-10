@@ -107,12 +107,14 @@ vi.mock('~/lib/query/tenant-projects', async (importOriginal) => ({
 	toTenantProjectItems: () => [{ id: 'p1', name: 'Acme' }],
 }));
 
-vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useHasTenantPermission: (key: string) =>
-		permissionKeys.includes(key) || permissionKeys.includes('*'),
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.manage'),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (...keys: string[]) =>
+			keys.every(
+				(key) => permissionKeys.includes(key) || permissionKeys.includes('*'),
+			),
+	}),
 }));
 
 // Wiring tests stop at this seam: the drawer/dialog own their behaviour in

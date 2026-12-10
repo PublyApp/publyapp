@@ -11,8 +11,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -76,7 +76,7 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 		await using var db = this._Fixture.OpenDb();
 		var audits = await db.Context.AuditLog
-			.Where(log => log.Action == AuditActions.PublishNowStarted)
+			.Where(log => log.Action == PublishingAuditActions.Post.PublishNow.Started)
 			.Where(log => log.TargetId == Guid.Parse(postId))
 			.ToListAsync();
 		audits.Should().NotBeEmpty(

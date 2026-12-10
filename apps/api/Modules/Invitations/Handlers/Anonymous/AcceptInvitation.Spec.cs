@@ -13,7 +13,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 
@@ -329,7 +329,7 @@ public sealed class AcceptInvitationSpec
 		var signIn = await dbContext.Context.AuditLog
 			.SingleAsync(log =>
 				log.UserId == accepted.UserId
-				&& log.Action == AuditActions.LoginSucceeded
+				&& log.Action == AuthAuditActions.Auth.Login.Succeeded
 			);
 		signIn.TargetId.Should().BeNull();
 		signIn.Details.Should().BeNull();

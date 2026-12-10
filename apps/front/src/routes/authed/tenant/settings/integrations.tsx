@@ -18,7 +18,8 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StateSurface } from '~/components/ui/state-surface';
-import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
 	providerHasVisibility,
 	providerLabelKey,
@@ -394,7 +395,9 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 const TenantSettingsIntegrationsPage = () => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
 	// preload-exempt: session-stable permission gate mounted by the app shell, fetched once per workspace tenant
-	const canManage = useCanManageSocialAccounts();
+	const canManage = usePermissions().can(
+		TENANT_PERMISSION.socialAccountsManage,
+	);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
 	const socialAccountsQuery = useSocialAccountsQuery(
