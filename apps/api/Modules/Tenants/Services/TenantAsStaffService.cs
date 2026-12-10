@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
 
 using Npgsql;
@@ -46,6 +48,8 @@ public class TenantAsStaffListItem {
 	// Set only when the request names a user: whether that user already has a
 	// live membership in this tenant. Null when no user was named.
 	public bool? IsLinkedToUser { get; init; }
+	// Set only for an archived (soft-deleted) row, which the staff list shows on request.
+	public DateTime? DeletedAt { get; init; }
 }
 
 public record CreateTenantWithInitialUsersResult {
@@ -147,7 +151,8 @@ public record UpdateTenantAsStaffArgs(
 public record FindTenantsAsStaffFilters(
 	string? Search,
 	IReadOnlySet<TenantStatus>? Status,
-	Guid? LinkedUserId = null
+	Guid? LinkedUserId = null,
+	bool IncludeDeleted = false
 );
 
 public record FindTenantsAsStaffArgs(
@@ -386,8 +391,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
-		// Cursor sort field handlers work on Tenant entities only.
-		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(cancellationToken);
+		// Archived rows join the list only when staff ask for them.
+		var visibleTenant = TenantAsStaffService._VisibleTenants(
+			args.Filters?.IncludeDeleted is true
+		);
+
+		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(visibleTenant, cancellationToken);
 
 		// Validate sortId via TryGetValue
 		if (
@@ -402,7 +411,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// Build base query on Tenant entity only (no joins for pagination)
 		IQueryable<Tenant> baseQuery = this._DbContext.Tenant
 			.AsNoTracking()
-			.Where(t => !t.IsDeleted && t.Id.HasValue);
+			.Where(visibleTenant)
+			.Where(t => t.Id.HasValue);
 
 		// Apply search filter
 		if (args.Filters?.Search is { } search) {
@@ -481,7 +491,13 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		);
 	}
 
+	private static Expression<Func<Tenant, bool>> _VisibleTenants(bool includeDeleted) {
+		return t => includeDeleted || !t.IsDeleted;
+	}
+
+	// Cursor lookups use the same visibility rule as the list itself.
 	private Dictionary<string, CursorSortFieldHandler<Tenant>> _CreateTenantSortFieldHandlers(
+		Expression<Func<Tenant, bool>> visibleTenant,
 		CancellationToken cancellationToken
 	) {
 		return new Dictionary<string, CursorSortFieldHandler<Tenant>>(
@@ -490,7 +506,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["created_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.CreatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -498,7 +514,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["updated_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.UpdatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -506,7 +522,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["name"] = CursorSortFieldHandlerFactory.Create<Tenant, string, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Name,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -514,7 +530,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["status"] = CursorSortFieldHandlerFactory.Create<Tenant, TenantStatus, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Status,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -762,6 +778,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				PostsThisMonthCount = metrics.Posts.GetValueOrDefault(tenantId, 0),
 				PendingInvitationsCount = metrics.Invitations.GetValueOrDefault(tenantId, 0),
 				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
+				DeletedAt = t.IsDeleted ? t.DeletedAt : null,
 			};
 		}).ToList();
 	}

@@ -76,6 +76,8 @@ const staffTenantsQueries = ({
 				// The API filters by status server-side, so a status filter reaches
 				// matching organisations on later pages instead of only the loaded one.
 				status: serializeTenantStatusFilter(search.status),
+				// Archived organisations are fetched only when the « Archives » filter is on.
+				includeDeleted: search.archived.length > 0,
 				sortId: serverSort ? sort.id : 'created_at',
 				sortOrder: serverSort ? sort.order : 'desc',
 			},
@@ -120,6 +122,7 @@ const StaffTenantsPage = () => {
 			search.occupancy.join(','),
 			search.locale.join(','),
 			search.invitations.join(','),
+			search.archived.join(','),
 			search.sortId ?? DEFAULT_SORT.id,
 			search.sortOrder ?? DEFAULT_SORT.order,
 		].join('|'),
@@ -155,6 +158,7 @@ const StaffTenantsPage = () => {
 		occupancy: search.occupancy,
 		locale: search.locale,
 		invitations: search.invitations,
+		archived: search.archived,
 	};
 
 	const setFilters = (next: ListFiltersValue): void => {
@@ -165,6 +169,7 @@ const StaffTenantsPage = () => {
 			locale: (next.locale ?? []) as TenantListSearchParams['locale'],
 			invitations: (next.invitations ??
 				[]) as TenantListSearchParams['invitations'],
+			archived: (next.archived ?? []) as TenantListSearchParams['archived'],
 			cursor: undefined,
 		});
 	};
@@ -208,7 +213,9 @@ const StaffTenantsPage = () => {
 			counts={buildTenantFacetCounts(counts, panel)}
 			panelCounts={buildTenantPanelFacetCounts(panel)}
 			countsKnown={countsKnown}
-			emptyText={t('list-empty')}
+			emptyText={
+				search.archived.length > 0 ? t('list-empty-archived') : t('list-empty')
+			}
 			locale={locale}
 			cards={
 				query.isPending ? undefined : (

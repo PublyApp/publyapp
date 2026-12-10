@@ -8745,6 +8745,14 @@
             }
           },
           {
+            "name": "include_deleted",
+            "in": "query",
+            "description": "Archived (soft-deleted) organisations are hidden unless this is true.\nThey are not filtered out by an index: the partial indexes exclude deleted\nrows, which is acceptable at archive volumes (plan #365, phase B).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -23556,6 +23564,13 @@
               "null",
               "boolean"
             ]
+          },
+          "deletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

@@ -440,6 +440,12 @@ export interface BulkRemoveTenantUsersResult extends AdditionalDataHolder, Parsa
      */
     succeededCount?: number | null;
 }
+export interface BulkRestoreTenantsAsStaffBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The tenantIds property
+     */
+    tenantIds?: UntypedNode | null;
+}
 export interface BulkRevokeStaffInvitationsBody extends AdditionalDataHolder, Parsable {
     /**
      * The invitationIds property
@@ -945,6 +951,15 @@ export function createBulkRemoveTenantUsersFailedItemFromDiscriminatorValue(pars
 // @ts-ignore
 export function createBulkRemoveTenantUsersResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkRemoveTenantUsersResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkRestoreTenantsAsStaffBody}
+ */
+// @ts-ignore
+export function createBulkRestoreTenantsAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkRestoreTenantsAsStaffBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3843,6 +3858,17 @@ export function deserializeIntoBulkRemoveTenantUsersResult(bulkRemoveTenantUsers
 }
 /**
  * The deserialization information for the current model
+ * @param BulkRestoreTenantsAsStaffBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkRestoreTenantsAsStaffBody(bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "tenantIds": n => { bulkRestoreTenantsAsStaffBody.tenantIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param BulkRevokeStaffInvitationsBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -6466,6 +6492,7 @@ export function deserializeIntoTenantAsStaffListItem(tenantAsStaffListItem: Part
         "connectedAccountsCount": n => { tenantAsStaffListItem.connectedAccountsCount = n.getNumberValue(); },
         "createdAt": n => { tenantAsStaffListItem.createdAt = n.getDateValue(); },
         "defaultLocale": n => { tenantAsStaffListItem.defaultLocale = n.getStringValue(); },
+        "deletedAt": n => { tenantAsStaffListItem.deletedAt = n.getDateValue(); },
         "id": n => { tenantAsStaffListItem.id = n.getGuidValue(); },
         "isLinkedToUser": n => { tenantAsStaffListItem.isLinkedToUser = n.getBooleanValue(); },
         "lastActivityAt": n => { tenantAsStaffListItem.lastActivityAt = n.getDateValue(); },
@@ -9472,6 +9499,18 @@ export function serializeBulkRemoveTenantUsersResult(writer: SerializationWriter
 }
 /**
  * Serializes information the current object
+ * @param BulkRestoreTenantsAsStaffBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkRestoreTenantsAsStaffBody(writer: SerializationWriter, bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkRestoreTenantsAsStaffBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("tenantIds", bulkRestoreTenantsAsStaffBody.tenantIds);
+    writer.writeAdditionalData(bulkRestoreTenantsAsStaffBody.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param BulkRevokeStaffInvitationsBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -12278,6 +12317,7 @@ export function serializeTenantAsStaffListItem(writer: SerializationWriter, tena
     writer.writeNumberValue("connectedAccountsCount", tenantAsStaffListItem.connectedAccountsCount);
     writer.writeDateValue("createdAt", tenantAsStaffListItem.createdAt);
     writer.writeStringValue("defaultLocale", tenantAsStaffListItem.defaultLocale);
+    writer.writeDateValue("deletedAt", tenantAsStaffListItem.deletedAt);
     writer.writeGuidValue("id", tenantAsStaffListItem.id);
     writer.writeBooleanValue("isLinkedToUser", tenantAsStaffListItem.isLinkedToUser);
     writer.writeDateValue("lastActivityAt", tenantAsStaffListItem.lastActivityAt);
@@ -13833,6 +13873,10 @@ export interface TenantAsStaffListItem extends AdditionalDataHolder, Parsable {
      * The defaultLocale property
      */
     defaultLocale?: string | null;
+    /**
+     * The deletedAt property
+     */
+    deletedAt?: Date | null;
     /**
      * The id property
      */

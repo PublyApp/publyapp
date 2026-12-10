@@ -45,6 +45,14 @@ public class FindTenantsAsStaffQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "linked_user_id")]
 	public Guid? LinkedUserId { get; set; }
 
+	/// <summary>
+	/// Archived (soft-deleted) organisations are hidden unless this is true.
+	/// They are not filtered out by an index: the partial indexes exclude deleted
+	/// rows, which is acceptable at archive volumes (plan #365, phase B).
+	/// </summary>
+	[FromQuery(Name = "include_deleted")]
+	public bool? IncludeDeleted { get; set; }
+
 	public IReadOnlySet<TenantStatus>? GetStatusesOrNull() {
 		if (this.Status is null) {
 			return null;
@@ -226,7 +234,8 @@ public sealed class FindTenantsAsStaff {
 			Filters: new FindTenantsAsStaffFilters(
 				Search: findTenantsAsStaffQuery.Search.ToTrimmedOrNull(),
 				Status: findTenantsAsStaffQuery.GetStatusesOrNull(),
-				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId
+				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId,
+				IncludeDeleted: findTenantsAsStaffQuery.IncludeDeleted is true
 			)
 		);
 

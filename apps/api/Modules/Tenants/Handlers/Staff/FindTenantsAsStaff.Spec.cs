@@ -933,6 +933,71 @@ public sealed class FindTenantsAsStaffSpec
 			.Which.IsLinkedToUser.Should().BeTrue();
 	}
 
+	[Fact]
+	public async Task ItShouldHideArchivedTenantsUnlessIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-hidden-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+
+		var hidden = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker),
+			token
+		);
+		var hiddenExplicit = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "false"),
+			token
+		);
+
+		hidden.Data.Should().BeEmpty();
+		hiddenExplicit.Data.Should().BeEmpty();
+		archivedId.Should().NotBeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldListArchivedTenantsWithDeletedAtWhenIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-shown-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "true"),
+			token
+		);
+
+		result.Data.Should().HaveCount(2);
+		result.Data.Should().ContainSingle(t => t.DeletedAt != null)
+			.Which.Id.Should().Be(archivedId);
+		result.Data.Should().ContainSingle(t => t.DeletedAt == null);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectANonBooleanIncludeDeleted() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			TenantTestHelper.GetFindUrl(includeDeleted: "maybe")
+		).WithSessionToken(token);
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	private async Task<Guid> _SeedArchivedTenantAsync(string name) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: TenantStatus.Suspended
+		);
+		await using var db = this._Fixture.OpenDb();
+		var tenant = await db.Context.Tenant.Where(t => t.Id == tenantId).FirstAsync();
+		tenant.IsDeleted = true;
+		tenant.DeletedAt = DateTime.UtcNow;
+		await db.Context.SaveChangesAsync();
+		return tenantId;
+	}
+
 	private async Task<Guid> _SeedUserLinkedToTenantAsync(Guid tenantId, bool isDeleted = false) {
 		await using var db = this._Fixture.OpenDb();
 		var user = new User {
@@ -993,6 +1058,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
 		public bool? IsLinkedToUser { get; init; }
+		public DateTime? DeletedAt { get; init; }
 		public string Status { get; init; } = string.Empty;
 	}
 }

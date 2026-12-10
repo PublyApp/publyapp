@@ -20,16 +20,23 @@ export type TenantLocaleFilter = (typeof TENANT_LOCALE_FILTERS)[number];
 const TENANT_INVITATION_FILTERS = ['with', 'without'] as const;
 export type TenantInvitationFilter = (typeof TENANT_INVITATION_FILTERS)[number];
 
+// « Archives »: lists archived (soft-deleted) organisations next to the live
+// ones, so staff can restore them.
+const TENANT_ARCHIVED_FILTERS = ['archived'] as const;
+export type TenantArchivedFilter = (typeof TENANT_ARCHIVED_FILTERS)[number];
+
 const TENANT_STATUS_FILTER_SET = new Set<string>(TENANT_STATUS_FILTERS);
 const TENANT_OCCUPANCY_FILTER_SET = new Set<string>(TENANT_OCCUPANCY_FILTERS);
 const TENANT_LOCALE_FILTER_SET = new Set<string>(TENANT_LOCALE_FILTERS);
 const TENANT_INVITATION_FILTER_SET = new Set<string>(TENANT_INVITATION_FILTERS);
+const TENANT_ARCHIVED_FILTER_SET = new Set<string>(TENANT_ARCHIVED_FILTERS);
 
 export type TenantListSearchParams = TableSearchParams & {
 	status: TenantStatusFilter[];
 	occupancy: TenantOccupancyFilter[];
 	locale: TenantLocaleFilter[];
 	invitations: TenantInvitationFilter[];
+	archived: TenantArchivedFilter[];
 };
 
 export type TenantListSearchParamInput = TableSearchParamInput & {
@@ -37,6 +44,7 @@ export type TenantListSearchParamInput = TableSearchParamInput & {
 	occupancy?: unknown;
 	locale?: unknown;
 	invitations?: unknown;
+	archived?: unknown;
 };
 
 /** A comma-separated multi-select, canonicalised to the known values' order. */
@@ -102,6 +110,11 @@ export const parseTenantListSearchParams = (
 	occupancy: parseTenantOccupancyFilter(search.occupancy),
 	locale: parseTenantLocaleFilter(search.locale),
 	invitations: parseTenantInvitationFilter(search.invitations),
+	archived: parseChoiceFilter(
+		search.archived,
+		TENANT_ARCHIVED_FILTERS,
+		TENANT_ARCHIVED_FILTER_SET,
+	),
 });
 
 export type TenantListWireParams = {
@@ -109,6 +122,7 @@ export type TenantListWireParams = {
 	occupancy?: string;
 	locale?: string;
 	invitations?: string;
+	archived?: string;
 } & TableSearchWireParams;
 
 export const serializeTenantListSearchParams = (
@@ -122,4 +136,5 @@ export const serializeTenantListSearchParams = (
 		params.invitations,
 		TENANT_INVITATION_FILTERS,
 	),
+	archived: serializeChoiceFilter(params.archived, TENANT_ARCHIVED_FILTERS),
 });
