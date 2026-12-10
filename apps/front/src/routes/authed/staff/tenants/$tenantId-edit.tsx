@@ -2,7 +2,7 @@ import { IconAlertCircle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -29,6 +29,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import {
 	useTenantLocaleOptions,
 	useTenantTimezoneOptions,
+	type TranslateFn,
 } from '../_tenant-form-shared';
 import { UnsavedChangesDialog } from '../_unsaved-changes-dialog';
 import {
@@ -67,6 +68,40 @@ const tenantEditQueries = ({ tenantId }: { tenantId: string }) => ({
 		variables: { tenantId },
 	},
 });
+
+const formatLastActive = (t: TranslateFn, value: Date | null) => {
+	const parts = getRelativeTimeParts(value);
+	// data-honesty-ignore: relative-time "never active" fallback, not a fabricated identity
+	return parts ? t(parts.key, { count: parts.count }) : '—';
+};
+
+/** Maps a validation failure from the API onto the form's field errors. */
+const applyServerFailure = (
+	methods: UseFormReturn<EditTenantFormValues>,
+	t: TranslateFn,
+	error: unknown,
+) => {
+	const failure = toApiFailure(error);
+	if (failure.kind !== 'validation') {
+		return;
+	}
+	const plan = planTenantEditFieldErrors(
+		failure.fieldErrors,
+		getFailureMessage(failure, { fallback: t('tenant-update-failed') }),
+	);
+	for (const fieldError of plan.fieldErrors) {
+		methods.setError(fieldError.field, {
+			type: 'server',
+			message: fieldError.message,
+		});
+	}
+	if (plan.rootMessage !== null) {
+		methods.setError('root.server', {
+			type: 'server',
+			message: plan.rootMessage,
+		});
+	}
+};
 
 const StaffTenantEditRoute = () => {
 	const { tenantId } = Route.useParams() as { tenantId: string };
@@ -188,27 +223,7 @@ const StaffTenantEditRoute = () => {
 							return;
 						}
 
-						const failure = toApiFailure(error);
-						if (failure.kind === 'validation') {
-							const plan = planTenantEditFieldErrors(
-								failure.fieldErrors,
-								getFailureMessage(failure, {
-									fallback: t('tenant-update-failed'),
-								}),
-							);
-							for (const fieldError of plan.fieldErrors) {
-								methods.setError(fieldError.field, {
-									type: 'server',
-									message: fieldError.message,
-								});
-							}
-							if (plan.rootMessage !== null) {
-								methods.setError('root.server', {
-									type: 'server',
-									message: plan.rootMessage,
-								});
-							}
-						}
+						applyServerFailure(methods, t, error);
 						return;
 					}
 
@@ -230,15 +245,6 @@ const StaffTenantEditRoute = () => {
 				const slugFieldCode = tenant.code ?? '—';
 				// data-honesty-ignore: tenant code is a documented OPTIONAL field — a tenant without an assigned workspace slug has none, this is not fabricated identity data
 				const previewCode = tenant.code ?? '—';
-
-				const formatLastActive = (value: Date | null): string => {
-					const parts = getRelativeTimeParts(value);
-					// data-honesty-ignore: relative-time "never active" fallback, not a fabricated identity
-					if (parts) {
-						return t(parts.key, { count: parts.count });
-					}
-					return '—';
-				};
 
 				return (
 					<FormPageLayout width={960} data-testid="staff-tenant-edit-page">
@@ -284,7 +290,7 @@ const StaffTenantEditRoute = () => {
 									previewCode={previewCode}
 									previewMaxUsers={previewMaxUsers}
 									websiteHostname={getWebsiteHostname(watchedWebsiteUrl)}
-									lastActiveLabel={formatLastActive(tenant.lastActivityAt)}
+									lastActiveLabel={formatLastActive(t, tenant.lastActivityAt)}
 								/>
 							</div>
 

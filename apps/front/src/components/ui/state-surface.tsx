@@ -7,12 +7,7 @@ import { IconAlertCircle, IconInbox, IconSearchOff } from '@tabler/icons-react';
 import type { ReactNode, Ref } from 'react';
 import type { ErrorTone } from '~/components/ui/error-tone';
 
-/**
- * Adapter over the shared radan-ui `EmptyState` / `ErrorState` blocks: the
- * app keeps its call-site vocabulary (title, description, actions, testId)
- * and the library owns the pictogram, the type scale and the spacing. No
- * local look lives here.
- */
+/** Adapter over the radan-ui `EmptyState` / `ErrorState` blocks: no local look. */
 type StateSurfaceProps = {
 	icon?: StateIcon;
 	ariaLive?: 'polite' | 'assertive' | 'off';

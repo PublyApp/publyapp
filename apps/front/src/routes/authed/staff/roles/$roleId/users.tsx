@@ -1,7 +1,13 @@
 import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import {
+	useCallback,
+	useMemo,
+	useState,
+	type Dispatch,
+	type SetStateAction,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -94,6 +100,30 @@ const staffRoleUsersQueries = ({
 	};
 };
 
+const isSessionLost = (errors: unknown[]) =>
+	errors.some((error) => error !== null && shouldLogoutForFailure(error));
+
+const buildPageHandlers = ({
+	hasNextPage,
+	hasPreviousPage,
+	setPageIndex,
+}: {
+	hasNextPage: boolean;
+	hasPreviousPage: boolean;
+	setPageIndex: Dispatch<SetStateAction<number>>;
+}) => ({
+	onNextPage: () => {
+		if (hasNextPage) {
+			setPageIndex((current) => current + 1);
+		}
+	},
+	onPreviousPage: () => {
+		if (hasPreviousPage) {
+			setPageIndex((current) => Math.max(current - 1, 0));
+		}
+	},
+});
+
 const StaffRoleUsersPage = () => {
 	const navigate = Route.useNavigate();
 	const { roleId } = Route.useParams();
@@ -173,10 +203,7 @@ const StaffRoleUsersPage = () => {
 
 	const detailError = detailQuery.error;
 	const usersError = usersQuery.error;
-	const sessionLost = [detailError, usersError].some(
-		(error) => error !== null && shouldLogoutForFailure(error),
-	);
-	if (shouldLogout || sessionLost) {
+	if (shouldLogout || isSessionLost([detailError, usersError])) {
 		return <LogoutRedirect />;
 	}
 
@@ -194,6 +221,11 @@ const StaffRoleUsersPage = () => {
 	const hasPreviousPage = pageIndex > 0;
 	const hasNextPage =
 		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
+	const { onNextPage, onPreviousPage } = buildPageHandlers({
+		hasNextPage,
+		hasPreviousPage,
+		setPageIndex,
+	});
 	return (
 		<QueryDisplay
 			query={detailQuery}
@@ -302,16 +334,8 @@ const StaffRoleUsersPage = () => {
 										setPageIndex(0);
 										controller.onSizeChange(nextSize);
 									}}
-									onNextPage={() => {
-										if (hasNextPage) {
-											setPageIndex((current) => current + 1);
-										}
-									}}
-									onPreviousPage={() => {
-										if (hasPreviousPage) {
-											setPageIndex((current) => Math.max(current - 1, 0));
-										}
-									}}
+									onNextPage={onNextPage}
+									onPreviousPage={onPreviousPage}
 									onOpen={(row) =>
 										void navigate({
 											to: '/staff/staff-users/$userId',
