@@ -101,8 +101,8 @@ the release→reacquire race unlosable.
 There is no read-check-write window left to race; concurrent admissions serialise
 on the budget tuples: a waiter blocks on the row lock taken by the conditional
 UPDATE, then Postgres re-checks the headroom predicate on the committed row. Admissions
-lock the global row, then the creator row; the orphan reclaimer does not follow that
-order yet. SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
+lock the global row, then the creator row; the reclaimer's stale-reservation release
+follows that order (#2727), its orphaned committed-bytes release does not yet (#2731). SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
 exponential backoff inside the service — never an admission verdict surfaced to the caller.
 
 Fail-closed: a missing or unreadable budget row rejects admission instead of
