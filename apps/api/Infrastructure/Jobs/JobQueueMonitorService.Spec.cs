@@ -756,7 +756,9 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		var thresholdSeconds =
 			AppEnvironment.Instance.EMAIL_PREPARED_SWEEP_MAX_LAG_MINUTES * 60;
 
-		var capturingMonitor = new JobQueueMonitorService(
+		// Disposed: every monitor owns a live "PublyApp.Jobs" Meter, and an undisposed one
+		// would keep publishing an empty sample into every later MeterListener read.
+		using var capturingMonitor = new JobQueueMonitorService(
 			this._Fixture.Factory.Services.GetRequiredService<IServiceScopeFactory>(),
 			logger,
 			new SchedulerSyncState()
