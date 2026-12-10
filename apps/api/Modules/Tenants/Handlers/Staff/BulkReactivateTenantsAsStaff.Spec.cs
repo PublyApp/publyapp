@@ -8,7 +8,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -85,7 +85,7 @@ public sealed class BulkReactivateTenantsAsStaffSpec
 
 		var auditLogs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
-			AuditActions.TenantBulkReactivated,
+			TenantAuditActions.Tenant.Bulk.Reactivated,
 			actorUserId,
 			startedAt
 		);
@@ -172,7 +172,7 @@ public sealed class BulkReactivateTenantsAsStaffSpec
 
 		var auditLogs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
-			AuditActions.TenantBulkReactivated,
+			TenantAuditActions.Tenant.Bulk.Reactivated,
 			actorUserId,
 			startedAt
 		);

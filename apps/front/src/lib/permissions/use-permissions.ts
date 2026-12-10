@@ -44,17 +44,26 @@ export type PermissionsView = {
  * Facade: one question, « may the signed-in user do K in this scope? ».
  * Owns the endpoint, client, cache key and activation (tenant of the active
  * workspace). Errors never reach the caller: they close the gate. */
-export const usePermissions = (): PermissionsView => {
-	const tenantId = useResolvedWorkspaceTenantId();
+export const usePermissions = (
+	options: { enabled?: boolean } = {},
+): PermissionsView => {
+	// `enabled: false` (the shell on a staff surface) keeps the picker and the
+	// permissions request idle: both authenticate with the tenant session only.
+	const enabled = options.enabled ?? true;
+	const tenantId = useResolvedWorkspaceTenantId({ enabled });
 	const query = useQuery({
 		queryKey: tenantPermissionsQueryOptions.queryKey({ tenantId }),
 		queryFn: () => tenantPermissionsQueryOptions.fetcher({ tenantId }),
-		enabled: tenantId !== null,
+		enabled: enabled && tenantId !== null,
 		staleTime: tenantPermissionsQueryOptions.staleTime,
 		refetchOnWindowFocus: false,
 		select: toEffectivePermissions,
 	});
 
+	// Not applicable on this surface: never surface a cached tenant result.
+	if (!enabled) {
+		return { status: 'pending', can: NO_PERMISSIONS.can };
+	}
 	// Stale data wins over a failed refetch (session-stable, as before).
 	if (query.isSuccess || query.data !== undefined) {
 		return { status: 'ready', can: query.data.can };

@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -42,7 +42,7 @@ public sealed class BulkReactivateStaffUsers {
 					"Bulk reactivate staff users completed: {Succeeded} succeeded, {Failed} failed",
 				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
-					AuditActions.StaffUserBulkReactivated,
+					UserAuditActions.Staff.User.Bulk.Reactivated,
 					(result, requestedUserIds, _) => new {
 						RequestedCount = requestedUserIds.Count,
 						SucceededCount = result.SucceededCount,
