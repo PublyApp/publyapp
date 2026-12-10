@@ -6,7 +6,7 @@
 - **Deliverable**: this plan + PR to `develop` stating `Closes #1556` and `Part of #282`.
 - **Writing model**: `tencent/hy3:free` (Nous Portal, effort high). Heavy file via
   `~/ai-orchestration-playbook/tools/heavy.sh`. No local e2e (CI front-e2e 4/4).
-  No sub-agents (`opencode`/`claude`/`codex` blocked, exit 86).
+  No sub-agents (external harness CLIs blocked, exit 86).
 
 ## Applied decision (owner arbitration, 2026-08-26)
 
