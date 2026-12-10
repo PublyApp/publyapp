@@ -15,6 +15,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 // The API only sends free text for a refused item (no code yet), so the 3
 // known sentences are mapped to i18n keys; anything else shows no reason.
+// Replace with stable API codes: #2759.
 const REFUSAL_KEYS = new Map<string, string>([
 	[
 		'Cannot remove the last admin from the tenant',
