@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
@@ -38,9 +40,9 @@ namespace PublyApp.Api.Modules.Uploads.Jobs;
 /// - **Stored orphans past the retention TTL** (<c>UPLOAD_STORED_ORPHAN_TTL_MINUTES</c>,
 ///   default one day): rows the admission scope's fail-soft path kept FULLY
 ///   ACCOUNTED because a blob MAY exist (state remains <see cref="UploadAssetState.Stored"/>,
-///   zero references, no deletion horizon). Once the TTL passes, a confirmed blob
-///   removal reclaims their committed bytes; a surviving blob leaves them
-///   accounted with the retry backoff — the last unbounded-growth path, closed.
+///   zero references, no deletion horizon). Once the TTL passes they are claimed
+///   (Orphaned) and a confirmed blob removal reclaims their committed bytes; a
+///   surviving blob leaves them accounted (Orphaned) with the retry backoff — the last unbounded-growth path, closed.
 ///
 /// Safety contract:
 /// - The mutating statement restates every eligibility condition INSIDE the row
@@ -48,10 +50,14 @@ namespace PublyApp.Api.Modules.Uploads.Jobs;
 ///   under the tuple lock that closes the release/acquire race (an acquire
 ///   committing between the candidate scan and the reclaim serialises behind the
 ///   lock, sees a non-Orphaned/non-zero row, and reclaims nothing).
-/// - Every reclaim is ONE self-contained auto-commit statement: an at-least-once
-///   re-run is provably harmless because a Deleted/deleted row cannot match again
-///   (F13 idempotency), and each pass acts only on rows still in their eligible
-///   state.
+/// - Stored candidates are CLAIMED first (Stored to Orphaned, horizon = now, same
+///   eligibility recheck) in one statement BEFORE any blob is deleted: an acquire
+///   only accepts Stored/Referenced rows, so a late acquire fails cleanly instead
+///   of reviving a row whose blob is going away.
+/// - Each reclaim batch is ONE self-contained auto-commit statement: an
+///   at-least-once re-run is provably harmless because a Deleted/deleted row
+///   cannot match again (F13 idempotency), and each pass acts only on rows still
+///   in their eligible state.
 /// - A blob removal failure bumps the row's <c>updated_at</c>, pushing it out of
 ///   the scan window for a retry backoff, so one stuck blob can never starve the
 ///   candidates queued behind it — and the database never loses accounting for
@@ -136,9 +142,10 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	}
 
 	/// <summary>
-	/// One bounded sweep over both candidate classes. Each reclaim is its own
-	/// auto-commit statement whose CTE takes the row locks (SKIP LOCKED so a
-	/// concurrent sweep never deadlocks) and applies row deletion + budget release
+	/// One bounded sweep over both candidate classes. The candidate scan takes
+	/// SKIP LOCKED locks so two sweeps never fight over a row; the batch release is
+	/// one auto-commit statement that locks its rows (consistent id order) and the
+	/// budget rows (admission order), and applies row deletion + budget release
 	/// atomically — the bytes follow the row, never a pre-read snapshot.
 	/// </summary>
 	private async Task<(int OrphansDeleted, int StaleReleased)> _ReclaimBatchAsync(
@@ -184,11 +191,20 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				""")
 			.ToListAsync(cancellationToken);
 
-		// Blob first, per candidate (a failure only postpones that row), then ONE
-		// statement releases the committed bytes of every row whose blob is gone.
+		// Claim first: Stored candidates become Orphaned (horizon = now) under the
+		// eligibility recheck, so a late acquire (which only accepts Stored or
+		// Referenced) can no longer revive a row whose blob is about to go away.
+		// Candidates that lost the race (acquired meanwhile) are dropped here.
+		var claimedIds = await this._ClaimCandidatesAsync(candidates, cancellationToken);
+
+		// Blob next, per claimed candidate (a failure only postpones that row), then
+		// ONE statement releases the committed bytes of every row whose blob is gone.
 		var removed = new List<ReclaimCandidate>(candidates.Count);
 		foreach (var candidate in candidates) {
 			cancellationToken.ThrowIfCancellationRequested();
+			if (!claimedIds.Contains(candidate.Id)) {
+				continue;
+			}
 			if (await this._TryRemoveBlobAsync(candidate)) {
 				removed.Add(candidate);
 			}
@@ -196,9 +212,7 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 
 		var orphansDeleted = 0;
 		if (removed.Count > 0) {
-			var deletedIds = await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
-				removed, cancellationToken
-			);
+			var deletedIds = await this._ReleaseOrphansAsync(removed, cancellationToken);
 			foreach (var candidate in removed) {
 				if (!deletedIds.Contains(candidate.Id)) {
 					continue;
@@ -222,38 +236,82 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 	// the row and give them back on both scopes in the SAME statement. A live
 	// writer holding the row blocks this statement until it commits/rolls back —
 	// and if it commits, the row is no longer Reserved and matches nothing.
-	//
-	// Pattern: aggregate-then-apply (Unit of Work flavour, one statement). An
-	// UPDATE ... FROM join applies at most ONE joined row per target row, so
-	// several stale reservations of the same creator used to release a single
-	// hold (#2727). The stale bytes are therefore SUMmed per budget row (global,
-	// then GROUP BY creator) before the UPDATE, and the budget rows are locked in
-	// the admission order (global row first, then creator rows by key) so this
-	// sweep can never deadlock against an admission taking the same two rows.
+	// The budget half is the shared BudgetReleaseCtes builder (sum per budget
+	// row, locks in the admission order: global first, then creators by key).
 	private async Task<int> _ReleaseStaleReservationsAsync(
 		int staleTtlMinutes,
 		CancellationToken cancellationToken
 	) {
-		return await this._DbContext.Database.ExecuteSqlAsync($"""
-			WITH stale AS (
+		return await this._DbContext.Database.ExecuteSqlRawAsync(
+			UploadOrphanReclaimerHandler.StaleReleaseSql(),
+			[
+				(int)UploadAssetState.Reserved,
+				staleTtlMinutes,
+				UploadOrphanReclaimerHandler._BatchSize,
+			],
+			cancellationToken
+		);
+	}
+
+	internal static string StaleReleaseSql() {
+		return "WITH "
+			+ UploadOrphanReclaimerHandler._StaleReservationsSourceSql()
+			+ ", "
+			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes("stale", "reserved_bytes")
+			+ " DELETE FROM upload_assets a USING stale s WHERE a.id = s.id";
+	}
+
+	// The ONLY statement here that spells SKIP LOCKED, kept in a method that
+	// assembles nothing at runtime (the SKIP LOCKED inventory forbids runtime
+	// string assembly next to the clause). Parameters: {0} Reserved state,
+	// {1} stale TTL minutes, {2} batch size.
+	private static string _StaleReservationsSourceSql() {
+		return """
+			stale AS (
 				SELECT id, size_bytes, created_by_user_id::text AS creator_key
 				FROM upload_assets
 				WHERE is_deleted = false
-					AND state = {(int)UploadAssetState.Reserved}
-					AND updated_at < now() - make_interval(mins => {staleTtlMinutes})
-				LIMIT {UploadOrphanReclaimerHandler._BatchSize}
+					AND state = {0}
+					AND updated_at < now() - make_interval(mins => {1})
+				LIMIT {2}
 				FOR UPDATE SKIP LOCKED
-			), released AS (
-				SELECT {(int)UploadBudgetScope.Global} AS scope_kind,
+			)
+			""";
+	}
+
+	/// <summary>
+	/// The ONE definition of the budget half of every release statement (the
+	/// invariant behind #2727 and #2731). Aggregate-then-apply: the bytes of
+	/// <paramref name="sourceCte"/> (columns <c>size_bytes</c>,
+	/// <c>creator_key</c>) are SUMmed per budget row (global, then GROUP BY
+	/// creator) so several rows of one creator release ALL their bytes, and the
+	/// budget rows are locked in the admission order (global row first, then
+	/// creator rows by key) so a release can never deadlock against an admission
+	/// taking the same rows. Returns three CTEs (<c>released</c>, <c>locked</c>,
+	/// <c>budget_release</c>) without a leading comma. Both arguments are
+	/// allow-listed constants, never user input.
+	/// </summary>
+	internal static string BudgetReleaseCtes(string sourceCte, string budgetColumn) {
+		if (sourceCte is not ("stale" or "target")) {
+			throw new ArgumentOutOfRangeException(nameof(sourceCte), sourceCte, "Unknown source CTE.");
+		}
+		if (budgetColumn is not ("reserved_bytes" or "committed_bytes")) {
+			throw new ArgumentOutOfRangeException(nameof(budgetColumn), budgetColumn, "Unknown budget column.");
+		}
+		var global = (int)UploadBudgetScope.Global;
+		var creator = (int)UploadBudgetScope.CreatorUser;
+		return $"""
+			released AS (
+				SELECT {global} AS scope_kind,
 					NULL::text AS scope_key,
 					SUM(size_bytes) AS bytes
-				FROM stale
+				FROM {sourceCte}
 				HAVING COUNT(*) > 0
 				UNION ALL
-				SELECT {(int)UploadBudgetScope.CreatorUser},
+				SELECT {creator},
 					creator_key,
 					SUM(size_bytes)
-				FROM stale
+				FROM {sourceCte}
 				GROUP BY creator_key
 			), locked AS (
 				SELECT b.id, r.bytes
@@ -261,17 +319,15 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 				JOIN released r
 					ON r.scope_kind = b.scope_kind
 					AND r.scope_key IS NOT DISTINCT FROM b.scope_key
-				ORDER BY (b.scope_kind = {(int)UploadBudgetScope.Global}) DESC, b.scope_key
+				ORDER BY (b.scope_kind = {global}) DESC, b.scope_key
 				FOR UPDATE OF b
 			), budget_release AS (
 				UPDATE upload_budgets b
-				SET reserved_bytes = b.reserved_bytes - l.bytes
+				SET {budgetColumn} = b.{budgetColumn} - l.bytes
 				FROM locked l
 				WHERE b.id = l.id
 			)
-			DELETE FROM upload_assets a USING stale s
-			WHERE a.id = s.id
-			""", cancellationToken);
+			""";
 	}
 
 	// Blob first: if removal fails the row survives untouched (plus a backoff
@@ -327,71 +383,151 @@ public sealed class UploadOrphanReclaimerHandler : IJobHandler {
 		}
 	}
 
-	// The atomic reclaim: one statement locks the rows, RESTATES every eligibility
-	// condition (state Orphaned/Stored, zero references, past the grace horizon —
-	// the final TOCTOU recheck), subtracts the bytes from BOTH committed budgets,
-	// and flips the rows to Deleted. All or nothing per statement. Returns the ids
-	// this call actually transitioned.
-	//
-	// Pattern: aggregate-then-apply, same as _ReleaseStaleReservationsAsync (#2727):
-	// the bytes are SUMmed per budget row (global, then GROUP BY creator) before the
-	// UPDATE, and the budget rows are locked in the admission order (global row
-	// first, then creator rows by key) so this release can never deadlock against
-	// an admission taking the same rows (#2731).
+	// The claim: flips every still-unreferenced Stored candidate to Orphaned
+	// (horizon = now) BEFORE its blob is touched, under the same eligibility
+	// recheck, and returns the ids that are now safe to reclaim (just claimed, or
+	// already Orphaned and past their horizon). A concurrent acquire serialises
+	// behind the row lock and then fails against Orphaned.
+	private async Task<HashSet<Guid>> _ClaimCandidatesAsync(
+		IReadOnlyList<ReclaimCandidate> candidates,
+		CancellationToken cancellationToken
+	) {
+		if (candidates.Count == 0) {
+			return [];
+		}
+		var ids = candidates.Select(candidate => candidate.Id).ToArray();
+		var claimed = await this._DbContext.Database.SqlQueryRaw<Guid>(
+			"""
+			WITH claimed AS (
+				UPDATE upload_assets
+				SET state = {1},
+					delete_not_before = now(),
+					updated_at = now()
+				WHERE id = ANY({0})
+					AND is_deleted = false
+					AND state = {2}
+					AND reference_count = 0
+					AND delete_not_before IS NULL
+				RETURNING id
+			)
+			SELECT id AS "Value" FROM claimed
+			UNION
+			SELECT id FROM upload_assets
+			WHERE id = ANY({0})
+				AND is_deleted = false
+				AND state = {1}
+				AND reference_count = 0
+				AND delete_not_before IS NOT NULL
+				AND delete_not_before <= now()
+			""",
+			[
+				ids,
+				(int)UploadAssetState.Orphaned,
+				(int)UploadAssetState.Stored,
+			]
+		).ToListAsync(cancellationToken);
+		return claimed.ToHashSet();
+	}
+
+	// Batch release with the fallback for a drifted budget. The healthy path is
+	// ONE statement for the whole batch; if it is refused by the accounting check
+	// constraint (23514: a budget row would go below zero, i.e. the stored
+	// numbers already drifted), the batch falls back to one statement per row so
+	// the healthy rows still progress and only the drifted row stays stuck (its
+	// blob is gone, the row stays Orphaned and fully accounted, and the next pass
+	// retries it). Clamping at zero would hide the drift and break the invariant
+	// "committed_bytes == sum of live rows", so it is deliberately NOT done.
+	private async Task<HashSet<Guid>> _ReleaseOrphansAsync(
+		IReadOnlyList<ReclaimCandidate> removed,
+		CancellationToken cancellationToken
+	) {
+		try {
+			return await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
+				removed, cancellationToken
+			);
+		} catch (Exception exception) when (UploadOrphanReclaimerHandler._IsCheckViolation(exception)) {
+			if (this._Logger.IsEnabled(LogLevel.Warning)) {
+				this._Logger.LogWarning(
+					"upload-orphan-reclaim could not release a whole batch because a budget "
+					+ "row would go negative (its stored numbers drifted); retrying the "
+					+ "batch one asset at a time so healthy rows still progress"
+				);
+			}
+		}
+
+		var deleted = new HashSet<Guid>();
+		foreach (var candidate in removed) {
+			cancellationToken.ThrowIfCancellationRequested();
+			try {
+				deleted.UnionWith(
+					await this._MarkOrphansDeletedAndReleaseCommittedBytesAsync(
+						[candidate], cancellationToken
+					)
+				);
+			} catch (Exception exception) when (UploadOrphanReclaimerHandler._IsCheckViolation(exception)) {
+				if (this._Logger.IsEnabled(LogLevel.Warning)) {
+					this._Logger.LogWarning(
+						"upload-orphan-reclaim left asset {AssetId} accounted: releasing its "
+						+ "bytes would push a budget below zero (drifted numbers need an "
+						+ "operator); its blob is already gone and it is retried next pass",
+						candidate.Id
+					);
+				}
+			}
+		}
+		return deleted;
+	}
+
+	private static bool _IsCheckViolation(Exception exception) {
+		for (var current = exception; current is not null; current = current.InnerException) {
+			if (current is PostgresException { SqlState: PostgresErrorCodes.CheckViolation }) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	internal static string OrphanReleaseSql() {
+		return """
+			WITH target AS (
+				SELECT id, size_bytes, created_by_user_id::text AS creator_key
+				FROM upload_assets
+				WHERE id = ANY({0})
+					AND is_deleted = false
+					AND reference_count = 0
+					AND state = {1}
+					AND delete_not_before IS NOT NULL
+					AND delete_not_before <= now()
+				ORDER BY id
+				FOR UPDATE
+			),
+			"""
+			+ UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "committed_bytes")
+			+ """
+
+			UPDATE upload_assets a
+			SET state = {2},
+				updated_at = NOW()
+			FROM target t
+			WHERE a.id = t.id
+			RETURNING a.id AS "Value"
+			""";
+	}
+
+	// The atomic reclaim: one statement locks the claimed rows, RESTATES every
+	// eligibility condition (Orphaned, zero references, past the horizon — the
+	// final TOCTOU recheck), subtracts the bytes from BOTH committed budgets via
+	// the shared BudgetReleaseCtes builder, and flips the rows to Deleted. All or
+	// nothing per statement. Returns the ids this call actually transitioned.
 	private async Task<HashSet<Guid>> _MarkOrphansDeletedAndReleaseCommittedBytesAsync(
 		IReadOnlyList<ReclaimCandidate> candidates,
 		CancellationToken cancellationToken
 	) {
 		var ids = candidates.Select(candidate => candidate.Id).ToArray();
-		var deleted = await this._DbContext.Database.SqlQuery<Guid>($"""
-			WITH target AS (
-				SELECT id, size_bytes, created_by_user_id::text AS creator_key
-				FROM upload_assets
-				WHERE id = ANY({ids})
-					AND is_deleted = false
-					AND reference_count = 0
-					AND (
-						(state = {(int)UploadAssetState.Orphaned}
-							AND delete_not_before IS NOT NULL
-							AND delete_not_before <= now())
-						OR (state = {(int)UploadAssetState.Stored}
-							AND delete_not_before IS NULL)
-					)
-				ORDER BY id
-				FOR UPDATE
-			), released AS (
-				SELECT {(int)UploadBudgetScope.Global} AS scope_kind,
-					NULL::text AS scope_key,
-					SUM(size_bytes) AS bytes
-				FROM target
-				HAVING COUNT(*) > 0
-				UNION ALL
-				SELECT {(int)UploadBudgetScope.CreatorUser},
-					creator_key,
-					SUM(size_bytes)
-				FROM target
-				GROUP BY creator_key
-			), locked AS (
-				SELECT b.id, r.bytes
-				FROM upload_budgets b
-				JOIN released r
-					ON r.scope_kind = b.scope_kind
-					AND r.scope_key IS NOT DISTINCT FROM b.scope_key
-				ORDER BY (b.scope_kind = {(int)UploadBudgetScope.Global}) DESC, b.scope_key
-				FOR UPDATE OF b
-			), budget_release AS (
-				UPDATE upload_budgets b
-				SET committed_bytes = b.committed_bytes - l.bytes
-				FROM locked l
-				WHERE b.id = l.id
-			)
-			UPDATE upload_assets a
-			SET state = {(int)UploadAssetState.Deleted},
-				updated_at = NOW()
-			FROM target t
-			WHERE a.id = t.id
-			RETURNING a.id AS "Value"
-			""").ToListAsync(cancellationToken);
+		var deleted = await this._DbContext.Database.SqlQueryRaw<Guid>(
+			UploadOrphanReclaimerHandler.OrphanReleaseSql(),
+			[ids, (int)UploadAssetState.Orphaned, (int)UploadAssetState.Deleted]
+		).ToListAsync(cancellationToken);
 		return deleted.ToHashSet();
 	}
 

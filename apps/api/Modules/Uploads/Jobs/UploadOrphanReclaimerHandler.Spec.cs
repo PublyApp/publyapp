@@ -12,6 +12,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Uploads.Entities;
+using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -187,71 +188,189 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 		}
 	}
 
-	// #2731: the release must lock the global budget row BEFORE any creator row —
-	// the admission order — or it can deadlock against an admission. While another
-	// transaction holds the creator row, the reclaimer must already hold the global
-	// row it queued behind, so a NOWAIT lock on the global row has to fail.
+	// #2731, deterministic. The admission order is: global row, then creator row.
+	// The old release locked in heap order, so with the global tuple physically
+	// AFTER the creator tuple it took the creator row first and deadlocked against
+	// an admission (holder = admission step 1 on the global row, then step 2 on
+	// the creator row). CLUSTER on a temporary index forces that physical order,
+	// the ctid check proves the precondition, and lock_timeout turns the deadlock
+	// into a failure instead of a hang.
 	[Fact]
-	public async Task ItShouldLockTheGlobalBudgetRowBeforeTheCreatorRowsWhenReleasingCommittedBytes() {
+	public async Task ItShouldNeverHoldACreatorBudgetRowWhileQueuedBehindTheGlobalRow() {
 		var path = UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-lock-order");
 		var userId = await this._SeedUserAsync();
 		await this._SeedLiveAssetAsync(path, userId, 2048, UploadAssetState.Orphaned);
 		await this._MakeOrphanEligibleAsync(path);
 		await this._SeedBlobFileAsync(path);
 
-		// Rewrite the global row last so its newest tuple version sits AFTER the
-		// creator row in the heap: a statement that locks in scan order would then
-		// take the creator row first (the #2731 deadlock shape).
-		await using (var reorder = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
-			await reorder.Database.ExecuteSqlAsync($"""
-				UPDATE upload_budgets SET committed_bytes = committed_bytes
-				WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
-				""");
+		await using (var layout = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await layout.Database.ExecuteSqlRawAsync(
+				"CREATE INDEX tmp_budget_global_last ON upload_budgets (scope_kind DESC, scope_key)");
+			await layout.Database.ExecuteSqlRawAsync(
+				"CLUSTER upload_budgets USING tmp_budget_global_last");
+			await layout.Database.ExecuteSqlRawAsync("DROP INDEX tmp_budget_global_last");
+			await layout.Database.ExecuteSqlRawAsync("ANALYZE upload_budgets");
+			var globalIsPhysicallyLast = await layout.Database.SqlQuery<bool>($"""
+				SELECT (SELECT ctid FROM upload_budgets
+						WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL)
+					> (SELECT ctid FROM upload_budgets
+						WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+							AND scope_key = {userId.ToString()}) AS "Value"
+				""").SingleAsync();
+			globalIsPhysicallyLast.Should().BeTrue(
+				"precondition: the global tuple must sit after the creator tuple");
 		}
 
 		await using var holder = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await using var holderTransaction = await holder.Database.BeginTransactionAsync();
+		var holderPid = await holder.Database.SqlQuery<int>(
+			$"""SELECT pg_backend_pid() AS "Value" """).SingleAsync();
 		await holder.Database.ExecuteSqlAsync($"""
 			SELECT 1 FROM upload_budgets
-			WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
-				AND scope_key = {userId.ToString()}
+			WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
 			FOR UPDATE
 			""");
 
 		var handlerRun = Task.Run(() => this._RunHandlerAsync());
+		Exception? admissionFailure = null;
 		try {
 			await using var probe = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-			var waiting = 0;
-			for (var attempt = 0; attempt < 100 && waiting == 0; attempt++) {
+			var queued = 0;
+			for (var attempt = 0; attempt < 100 && queued == 0; attempt++) {
 				await Task.Delay(100);
-				waiting = await probe.Database.SqlQuery<int>($"""
+				queued = await probe.Database.SqlQuery<int>($"""
 					SELECT count(*)::int AS "Value" FROM pg_stat_activity
-					WHERE wait_event_type = 'Lock' AND query LIKE '%budget_release%'
+					WHERE {holderPid} = ANY(pg_blocking_pids(pid))
 					""").SingleAsync();
 			}
-			waiting.Should().BeGreaterThan(0,
-				"the reclaimer must be queued behind the held creator row");
+			queued.Should().BeGreaterThan(0,
+				"the reclaimer must be queued behind the held global row");
 
-			var globalLocked = false;
-			await using (var probeTransaction = await probe.Database.BeginTransactionAsync()) {
-				try {
-					await probe.Database.ExecuteSqlAsync($"""
-						SELECT 1 FROM upload_budgets
-						WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
-						FOR UPDATE NOWAIT
-						""");
-				} catch (Exception exception) when (exception.ToString().Contains("55P03")) {
-					globalLocked = true;
-				}
+			try {
+				await holder.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'");
+				await holder.Database.ExecuteSqlAsync($"""
+					SELECT 1 FROM upload_budgets
+					WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+						AND scope_key = {userId.ToString()}
+					FOR UPDATE
+					""");
+			} catch (Exception exception) {
+				admissionFailure = exception;
 			}
-			globalLocked.Should().BeTrue(
-				"the global row is locked first (admission order) while the creator row is awaited");
 		} finally {
-			await holderTransaction.CommitAsync();
-			await handlerRun;
+			if (admissionFailure is null) {
+				await holderTransaction.CommitAsync();
+			} else {
+				await holderTransaction.RollbackAsync();
+			}
 		}
 
+		admissionFailure.Should().BeNull(
+			"the admission's second step (creator row) must not wait on a reclaimer that "
+			+ "already holds it while queued behind the global row");
+		var act = async () => await handlerRun;
+		await act.Should().NotThrowAsync(
+			"the reclaimer must not be chosen as a deadlock victim either");
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == path))
+			.State.Should().Be(UploadAssetState.Deleted);
+
 		await this._CleanupAsync(path);
+	}
+
+	// #2762 review M1: a Stored candidate is CLAIMED (Orphaned) before any blob is
+	// deleted, so an acquire landing while the batch is still deleting blobs fails
+	// instead of reviving a row whose blob is gone.
+	[Fact]
+	public async Task ItShouldRefuseALateAcquireOnAStoredCandidateWhoseBlobIsBeingDeleted() {
+		var firstPath = UploadOrphanReclaimerHandlerSpec._UniquePath("claim-first");
+		var secondPath = UploadOrphanReclaimerHandlerSpec._UniquePath("claim-second");
+		var userId = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(firstPath, userId, 2048, UploadAssetState.Stored);
+		await Task.Delay(20);
+		await this._SeedLiveAssetAsync(secondPath, userId, 1024, UploadAssetState.Stored);
+		await this._BackdateUpdatedAtAsync(firstPath, minutes: 10_000);
+		await this._BackdateUpdatedAtAsync(secondPath, minutes: 10_000);
+
+		var lateAcquire = false;
+		var storage = new RecordingFileStorage(async deletedPath => {
+			if (deletedPath != secondPath) {
+				return;
+			}
+			using var scope = this._Fixture.Factory.Services.CreateScope();
+			lateAcquire = await scope.ServiceProvider
+				.GetRequiredService<IUploadAssetReferenceService>()
+				.TryAddReferenceAsync(firstPath);
+		});
+
+		await this._RunHandlerAsync(storage);
+
+		storage.Deleted.Should().Contain(firstPath, "precondition: the first blob is deleted before the second");
+		lateAcquire.Should().BeFalse(
+			"the first row is already claimed (Orphaned): a late acquire must be refused");
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == firstPath))
+			.State.Should().Be(UploadAssetState.Deleted,
+				"no live Referenced row may be left without its blob");
+
+		await this._CleanupAsync(firstPath);
+		await this._CleanupAsync(secondPath);
+	}
+
+	// #2762 review m5: one drifted creator budget must not block the healthy rows
+	// of the batch; the drifted row stays accounted (Orphaned) and is retried.
+	[Fact]
+	public async Task ItShouldStillReleaseHealthyRowsWhenOneCreatorBudgetHasDrifted() {
+		var driftedPath = UploadOrphanReclaimerHandlerSpec._UniquePath("drifted");
+		var healthyPath = UploadOrphanReclaimerHandlerSpec._UniquePath("healthy");
+		var driftedCreator = await this._SeedUserAsync();
+		var healthyCreator = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(driftedPath, driftedCreator, 2048, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(healthyPath, healthyCreator, 1024, UploadAssetState.Orphaned);
+		await this._MakeOrphanEligibleAsync(driftedPath);
+		await this._MakeOrphanEligibleAsync(healthyPath);
+		await this._SeedBlobFileAsync(driftedPath);
+		await this._SeedBlobFileAsync(healthyPath);
+		await using (var drift = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await drift.Database.ExecuteSqlAsync($"""
+				UPDATE upload_budgets SET committed_bytes = 0
+				WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+					AND scope_key = {driftedCreator.ToString()}
+				""");
+		}
+		var globalBefore = await this._ReadGlobalBudgetAsync();
+
+		var outcome = await this._RunHandlerAsync();
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == healthyPath))
+			.State.Should().Be(UploadAssetState.Deleted, "the healthy row still progresses");
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == driftedPath))
+			.State.Should().Be(UploadAssetState.Orphaned,
+				"the drifted row stays accounted instead of corrupting the numbers");
+		(await this._ReadGlobalBudgetAsync()).Should().Be(globalBefore - 1024,
+			"only the healthy row's bytes left the global pool");
+		(await this._ReadCreatorBudgetAsync(healthyCreator)).Should().Be(0);
+
+		await this._CleanupAsync(driftedPath);
+		await this._CleanupAsync(healthyPath);
+	}
+
+	// #2762 review M3: the budget half of both release statements is the ONE
+	// shared builder, so the lock order cannot drift in one copy.
+	[Fact]
+	public void ItShouldBuildBothReleaseStatementsFromTheSharedBudgetReleaseBuilder() {
+		var committed = UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "committed_bytes");
+		var reserved = UploadOrphanReclaimerHandler.BudgetReleaseCtes("stale", "reserved_bytes");
+
+		UploadOrphanReclaimerHandler.OrphanReleaseSql().Should().Contain(committed);
+		UploadOrphanReclaimerHandler.StaleReleaseSql().Should().Contain(reserved);
+		committed.Should().Contain("ORDER BY (b.scope_kind = 10) DESC, b.scope_key");
+		committed.Replace("target", "stale").Replace("committed_bytes", "reserved_bytes")
+			.Should().Be(reserved, "the two statements differ only by source CTE and column");
+		var act = () => UploadOrphanReclaimerHandler.BudgetReleaseCtes("target", "max_bytes");
+		act.Should().Throw<ArgumentOutOfRangeException>();
 	}
 
 	[Fact]
@@ -769,6 +888,42 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			CancellationToken cancellationToken = default
 		) {
 			return Task.FromResult(false);
+		}
+	}
+
+	/// <summary>
+	/// Storage double that reports every blob removed, records the paths, and
+	/// runs a hook after each delete (to simulate a concurrent writer).
+	/// </summary>
+	private sealed class RecordingFileStorage(Func<string, Task> afterDelete) : IFileStorage {
+		public List<string> Deleted { get; } = [];
+
+		public string RootPath {
+			get { return Path.Combine(Path.GetTempPath(), "upload-reclaimer-spec-unused"); }
+		}
+
+		public Task<string> SaveAsync(
+			Stream content,
+			string extension,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException("This spec double never saves.");
+		}
+
+		public Task<byte[]?> ReadAsync(
+			string relativePath,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException("This spec double never reads.");
+		}
+
+		public async Task<bool> DeleteAsync(
+			string relativePath,
+			CancellationToken cancellationToken = default
+		) {
+			this.Deleted.Add(relativePath);
+			await afterDelete(relativePath);
+			return true;
 		}
 	}
 }
