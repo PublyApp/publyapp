@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 
 WORKDIR /src
 
@@ -76,7 +76,7 @@ RUN dotnet tool run dotnet-ef migrations bundle --configuration Release --verbos
 # chiseled image cannot do (it sets DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true and ships no
 # /usr/share/zoneinfo). Npgsql's Kerberos support (libgssapi-krb5-2) is NOT installed and
 # not needed: every connection string uses password auth, never Integrated Security.
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:7155f29d8f7a7e45497d1b47ff8ea880919f1a8879d02368cd63bec71ef8d5f0 AS migrate
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33 AS migrate
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API migrator"
 
@@ -95,7 +95,7 @@ USER $APP_UID
 
 ENTRYPOINT ["./efbundle"]
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:7155f29d8f7a7e45497d1b47ff8ea880919f1a8879d02368cd63bec71ef8d5f0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33 AS runtime
 LABEL org.opencontainers.image.source="https://github.com/PublyApp/publyapp"
 LABEL org.opencontainers.image.description="PublyApp API runtime"
 
