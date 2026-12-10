@@ -368,6 +368,9 @@ describe('#820 StaffUsersListBulkActions', () => {
 				'Are you sure you want to reactivate 2 staff member(s)?',
 			),
 		).toBeTruthy();
+		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+			'primary',
+		);
 		fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
 
 		await waitFor(() =>

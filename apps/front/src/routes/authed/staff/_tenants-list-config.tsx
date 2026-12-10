@@ -210,24 +210,6 @@ export const buildTenantTotals =
  * sole status filter, `count` the archived organisations matching the search. */
 export type ArchivedTotals = { only: boolean; count: number };
 
-const ARCHIVED_FOOTER_DASH_COLUMNS = [
-	'code',
-	'members',
-	'occupancy',
-	'projects',
-	'channels',
-	'postsMonth',
-	'invitations',
-	'owners',
-	'roles',
-	'locale',
-	'timezone',
-	'website',
-	'billingEmail',
-	'createdAt',
-	'lastActivityAt',
-];
-
 /** The footer while archived organisations are listed: the live figures
  * (members, seats, projects…) do not describe those rows, so only the
  * organisation count and the archived count are shown. */
@@ -239,8 +221,9 @@ export const buildArchivedTenantTotals =
 	) =>
 	(): Map<string, string> => {
 		const live = archived.only ? 0 : (counts?.total ?? 0);
+		// Every column of the live footer, dashed: one source for the column ids.
 		const map = new Map<string, string>(
-			ARCHIVED_FOOTER_DASH_COLUMNS.map((id) => [id, DASH]),
+			[...buildTenantTotals(t, null)().keys()].map((id) => [id, DASH]),
 		);
 		map.set(
 			'name',

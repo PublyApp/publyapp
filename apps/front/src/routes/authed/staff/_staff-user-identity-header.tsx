@@ -108,6 +108,12 @@ export const StaffUserIdentityHeader = ({
 							title={t(getSuspendDialogKeys(user.status).titleKey)}
 							description={t(getSuspendDialogKeys(user.status).descriptionKey)}
 							confirmLabel={t(`common:${getSuspendLabelKey(user.status)}`)}
+							// Reactivating is not destructive (confirm tone rule, conventions guide).
+							tone={
+								getSuspendLabelKey(user.status) === 'reactivate'
+									? 'primary'
+									: 'danger'
+							}
 							isPending={isLifecyclePending}
 							onConfirm={() => {
 								onConfirmLifecycle();

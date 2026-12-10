@@ -249,6 +249,8 @@ const StaffTenantDetailsPage = () => {
 							title={lifecycleTitle}
 							description={lifecycleDescription}
 							confirmLabel={lifecycleConfirmLabel}
+							// Reactivating is not destructive (confirm tone rule, conventions guide).
+							tone={pendingAction === 'reactivate' ? 'primary' : 'danger'}
 							isPending={isLifecyclePending}
 							onConfirm={() => void handleLifecycleConfirm()}
 							onOpenChange={(isOpen) => {

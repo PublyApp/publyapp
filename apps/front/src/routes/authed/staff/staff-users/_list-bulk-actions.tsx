@@ -264,6 +264,8 @@ export const StaffUsersListBulkActions = ({
 				title={dialogConfig.title}
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
+				// Reactivating is not destructive (confirm tone rule, conventions guide).
+				tone={pendingAction === 'reactivate' ? 'primary' : 'danger'}
 				isPending={isActionPending}
 				onConfirm={() => {
 					if (pendingAction) {

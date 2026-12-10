@@ -512,6 +512,20 @@ describe('staff tenant details route', () => {
 		expect(deleteButton.disabled).toBe(true);
 	});
 
+	test('Suspend confirms in the red tone, Reactivate in the primary one', async () => {
+		renderRouteComponent(Route);
+		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+		const suspendDialog = await screen.findByRole('alertdialog');
+		expect(suspendDialog.getAttribute('data-tone')).toBe('danger');
+		cleanup();
+
+		mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
+		renderRouteComponent(Route);
+		fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
+		const reactivateDialog = await screen.findByRole('alertdialog');
+		expect(reactivateDialog.getAttribute('data-tone')).toBe('primary');
+	});
+
 	test('confirming Suspend calls the suspend mutation and invalidates tenant queries', async () => {
 		mocks.suspendTenantMutation.mockResolvedValue(undefined);
 		renderRouteComponent(Route);

@@ -92,10 +92,6 @@ const getBulkConfirmDialogConfig = (
 	}
 };
 
-/** Only a destructive action confirms in the red tone (conventions guide). */
-const bulkDialogTone = (action: PendingLifecycleAction): 'danger' | 'primary' =>
-	action === 'reactivate' || action === 'restore' ? 'primary' : 'danger';
-
 /**
  * The organisations list's bulk lifecycle actions. Menu items always render
  * (docs/guides/bulk-action-ux-conventions.md): an ineligible click shows the
@@ -262,6 +258,11 @@ export const TenantBulkActions = ({
 		},
 	];
 
+	// The dialog tone follows the menu item: red only for a destructive action.
+	const pendingItem = menuItems.find((item) => item.key === pendingAction);
+	const dialogTone =
+		pendingItem && pendingItem.variant !== 'destructive' ? 'primary' : 'danger';
+
 	return (
 		<>
 			<DropdownMenu>
@@ -285,7 +286,7 @@ export const TenantBulkActions = ({
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
-				tone={bulkDialogTone(pendingAction)}
+				tone={dialogTone}
 				onConfirm={() => {
 					if (pendingAction) {
 						void performBulkAction(pendingAction);
