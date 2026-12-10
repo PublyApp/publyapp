@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.SocialAccounts.Audit;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Handlers.Tenant;
@@ -91,7 +91,7 @@ public sealed class SetSocialAccountProjectsForTenant {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.SocialAccountProjectsSet,
+					Action: SocialAccountAuditActions.Socialaccount.Projects.Set,
 					TargetId: accountId,
 					Details: new {
 						TenantId = tenantId,

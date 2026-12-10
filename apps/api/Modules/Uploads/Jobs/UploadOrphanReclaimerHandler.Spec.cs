@@ -9,8 +9,8 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Uploads.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -73,7 +73,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 
 		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var audits = await verify.AuditLog.AsNoTracking()
-			.Where(a => a.Action == AuditActions.UploadAssetDeleted
+			.Where(a => a.Action == UploadAuditActions.Upload.Asset.Deleted
 				&& a.Details != null && a.Details.Contains(path))
 			.ToListAsync();
 		audits.Should().HaveCount(1,
@@ -247,7 +247,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			"the second pass must find nothing eligible and debit nothing further");
 		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		(await verify.AuditLog.AsNoTracking().CountAsync(a =>
-				a.Action == AuditActions.UploadAssetDeleted && a.Details != null
+				a.Action == UploadAuditActions.Upload.Asset.Deleted && a.Details != null
 				&& a.Details.Contains(path)))
 			.Should().Be(1, "one physical deletion, one audit entry");
 
@@ -630,7 +630,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	// Deleted asset row must leave without tripping the soft-delete interceptor.
 	private async Task _CleanupAsync(string path) {
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		var auditAction = AuditActions.UploadAssetDeleted;
+		var auditAction = UploadAuditActions.Upload.Asset.Deleted;
 		var auditPattern = $"%{path}%";
 		await dbContext.Database.ExecuteSqlAsync($"""
 			DELETE FROM audit_logs
