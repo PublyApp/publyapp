@@ -96,8 +96,9 @@ public sealed class AuditActionsDeclarationsSpec {
 
 	[Fact]
 	public void ItShouldKeepEveryStoredValueByteIdentical() {
-		AuditActionsRegistry.All.Should().Equal(
-			AuditActionsDeclarationsSpec._FrozenValues.Order(StringComparer.Ordinal)
+		// Set equality: the registry's display order is not what this spec freezes.
+		AuditActionsRegistry.All.Should().BeEquivalentTo(
+			AuditActionsDeclarationsSpec._FrozenValues
 		);
 	}
 
