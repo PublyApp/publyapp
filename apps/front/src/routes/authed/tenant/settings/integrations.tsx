@@ -19,6 +19,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StateSurface } from '~/components/ui/state-surface';
 import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+import {
+	providerHasVisibility,
+	providerLabelKey,
+	reconnectFlowOf,
+} from '~/lib/providers/provider-descriptors';
 import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
 import type { FediverseProvider } from '~/lib/query/mastodon-connect';
 import {
@@ -72,10 +77,6 @@ import { VisibilityDrawer } from './_visibility-drawer';
 const DEFAULT_SORT = { id: 'handle', order: 'asc' as const };
 const DEFAULT_SIZE = 100;
 
-/** Only Mastodon and Pixelfed posts have a visibility (#2186). */
-const hasVisibility = (provider: string): boolean =>
-	provider === 'mastodon' || provider === 'pixelfed';
-
 const visibilityLabelKey = (visibility: SocialVisibility): string => {
 	switch (visibility) {
 		case 'unlisted':
@@ -84,24 +85,6 @@ const visibilityLabelKey = (visibility: SocialVisibility): string => {
 			return 'visibility-private';
 		default:
 			return 'visibility-public';
-	}
-};
-
-/** Wire provider -> label key; an unknown wire value falls back to Bluesky. */
-const providerLabelKey = (provider: string): string => {
-	switch (provider) {
-		case 'mastodon':
-			return 'provider-mastodon';
-		case 'pixelfed':
-			return 'provider-pixelfed';
-		case 'discord_webhook':
-			return 'provider-discord';
-		case 'facebook':
-			return 'provider-facebook';
-		case 'instagram':
-			return 'provider-instagram';
-		default:
-			return 'provider-bluesky';
 	}
 };
 
@@ -166,7 +149,7 @@ const buildColumns = (
 			enableSorting: false,
 			meta: { width: '150px', hideBelow: 1024 },
 			cell: ({ row }) =>
-				hasVisibility(row.original.provider) ? (
+				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
 				) : (
 					<span aria-hidden="true">—</span>
@@ -224,7 +207,7 @@ const buildColumns = (
 							{t('reconnect')}
 						</DropdownMenuItem>
 					)}
-					{hasVisibility(row.original.provider) ? (
+					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
 							{t('visibility-action')}
@@ -273,8 +256,11 @@ const fediverseProviderOf = (
 	ui: DrawerUiState,
 	reconnectProvider: string | undefined,
 ): FediverseProvider | null => {
-	if (reconnectProvider === 'mastodon' || reconnectProvider === 'pixelfed') {
-		return reconnectProvider;
+	if (
+		reconnectProvider !== undefined &&
+		reconnectFlowOf(reconnectProvider) === 'fediverse'
+	) {
+		return reconnectProvider as FediverseProvider;
 	}
 	if (ui.pixelfedOpen) {
 		return 'pixelfed';
@@ -316,12 +302,14 @@ const IntegrationsDrawers = ({
 }: IntegrationsDrawersProps) => {
 	const reconnectAccount = ui.reconnectAccount;
 	const fediverseProvider = fediverseProviderOf(ui, reconnectAccount?.provider);
-	const isDiscordReconnect = reconnectAccount?.provider === 'discord_webhook';
+	const reconnectFlow = reconnectAccount
+		? reconnectFlowOf(reconnectAccount.provider)
+		: null;
+	const isDiscordReconnect = reconnectFlow === 'discord';
 	const isFediverseReconnect =
 		reconnectAccount !== null && fediverseProvider !== null;
 	const isBlueskyReconnect =
-		reconnectAccount?.provider === 'bluesky' &&
-		reconnectAccount.deliveryRoute === 'native';
+		reconnectFlow === 'bluesky' && reconnectAccount?.deliveryRoute === 'native';
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();
@@ -334,14 +322,18 @@ const IntegrationsDrawers = ({
 				open={fediverseProvider !== null}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={isFediverseReconnect ? reconnectAccount : undefined}
+				account={
+					isFediverseReconnect ? (reconnectAccount ?? undefined) : undefined
+				}
 				provider={fediverseProvider ?? 'mastodon'}
 			/>
 			<DiscordConnectDrawer
 				open={ui.discordOpen || isDiscordReconnect}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={isDiscordReconnect ? reconnectAccount : undefined}
+				account={
+					isDiscordReconnect ? (reconnectAccount ?? undefined) : undefined
+				}
 			/>
 			<BlueskyConnectDrawer
 				mode={reconnectAccount ? 'reconnect' : 'connect'}
