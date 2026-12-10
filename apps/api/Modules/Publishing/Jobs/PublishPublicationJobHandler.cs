@@ -1152,7 +1152,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.RecordSuccess(DateTime.UtcNow);
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 
@@ -1165,13 +1165,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			candidate => candidate.Id == socialAccountId && !candidate.IsDeleted,
 			cancellationToken
 		);
-		// A disconnect the user chose (Revoked) is never downgraded to NeedsReconnect.
-		if (account is null || account.Status == SocialAccountStatus.Revoked) {
+		// A disconnect the user chose (Revoked) is never downgraded (entity rule).
+		if (account is null || !account.MarkNeedsReconnect(sanitisedCause)) {
 			return;
 		}
 
-		account.Status = SocialAccountStatus.NeedsReconnect;
-		account.LastError = sanitisedCause;
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 }
