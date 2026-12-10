@@ -119,6 +119,94 @@
 			}
 		},
 		{
+			"files": ["apps/front/src/**", "apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-globals": [
+					"error",
+					{
+						"name": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"name": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					}
+				],
+				"no-restricted-properties": [
+					"error",
+					{
+						"object": "window",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "window",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "globalThis",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "globalThis",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "self",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "self",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "document",
+						"property": "cookie",
+						"message": "Read cookies through readBrowserCookies (lib/browser-cookie)."
+					}
+				]
+			}
+		},
+		{
+			"files": ["apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "expo-secure-store",
+								"message": "Use secureStorage (lib/secure-storage); only ExpoSecureStoreAdapter imports expo-secure-store."
+							}
+						]
+					}
+				],
+				"no-console": "error"
+			}
+		},
+		{
+			"files": [
+				"apps/front/src/lib/browser-storage/adapters/**",
+				"apps/front/src/lib/browser-cookie/browser-cookie.ts",
+				"apps/mobile/src/lib/secure-storage/expo-secure-store-adapter.ts",
+				"apps/front/src/__tests__/**",
+				"apps/front/src/**/*.test.ts",
+				"apps/front/src/**/*.test.tsx",
+				"apps/mobile/src/**/*.test.ts",
+				"apps/mobile/src/**/*.test.tsx"
+			],
+			"rules": {
+				"no-restricted-globals": "off",
+				"no-restricted-properties": "off",
+				"no-restricted-imports": "off"
+			}
+		},
+		{
 			"files": ["apps/front/src/**"],
 			"rules": {
 				"complexity": ["error", { "max": 60 }]
