@@ -166,14 +166,17 @@ describe('organisations row menu', () => {
 			succeededCount: 0,
 			failedCount: 1,
 			failedItems: [
-				{ tenantId: 'org-1', error: 'Cannot remove the last admin' },
+				{
+					tenantId: 'org-1',
+					error: 'Cannot remove the last admin from the tenant',
+				},
 			],
 		});
 		await confirmRemoval('en', EN);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
 				'Removed 0 organization(s), 1 failed.',
-				'Cannot remove the last admin',
+				'Cannot remove the last admin of this organization.',
 			),
 		);
 	});
@@ -188,5 +191,40 @@ describe('organisations row menu', () => {
 			expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull(),
 		);
 		expect(mocks.unlink).toHaveBeenCalledTimes(1);
+	});
+
+	test('(fr) a refused row shows the reason in French', async () => {
+		mocks.unlink.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 1,
+			failedItems: [
+				{
+					tenantId: 'org-1',
+					error: 'Cannot remove the last admin from the tenant',
+				},
+			],
+		});
+		await confirmRemoval('fr', FR);
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				'0 organisation(s) retirée(s), 1 échec(s).',
+				'Impossible de retirer le dernier administrateur de cette organisation.',
+			),
+		);
+	});
+
+	test('(en) an unknown refusal text shows no reason', async () => {
+		mocks.unlink.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 1,
+			failedItems: [{ tenantId: 'org-1', error: 'Something odd' }],
+		});
+		await confirmRemoval('en', EN);
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				'Removed 0 organization(s), 1 failed.',
+				undefined,
+			),
+		);
 	});
 });

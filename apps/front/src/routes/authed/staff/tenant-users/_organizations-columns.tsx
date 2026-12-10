@@ -94,10 +94,8 @@ const OrganizationRowActions = ({
 }) => {
 	const { t } = useTranslation('common');
 	const [isOpen, setOpen] = useState(false);
-	const { unlink, isPending, shouldLogout } = useUnlinkTenantUserCompanies(
-		userId,
-		'row',
-	);
+	const { unlink, isPending, shouldLogout } =
+		useUnlinkTenantUserCompanies(userId);
 
 	const confirmRemove = async () => {
 		await unlink([row.id], () => setOpen(false));

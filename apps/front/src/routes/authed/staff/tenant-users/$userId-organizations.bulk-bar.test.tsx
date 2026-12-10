@@ -199,6 +199,7 @@ const RESOURCES: I18nResources = {
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const TENANT_ID = '22222222-2222-2222-2222-222222222222';
+const SECOND_TENANT_ID = '33333333-3333-3333-3333-333333333333';
 
 // Same shape `toGlobalTenantUserCompanyRows` produces (itself mocked here).
 const companyRows: GlobalTenantUserCompanyRow[] = [
@@ -211,15 +212,27 @@ const companyRows: GlobalTenantUserCompanyRow[] = [
 		createdAt: new Date('2026-07-01T09:00:00Z'),
 		updatedAt: new Date('2026-07-02T10:00:00Z'),
 	},
+	{
+		id: SECOND_TENANT_ID,
+		name: 'Beta Inc',
+		logoUrl: null,
+		isFullAccess: false,
+		status: 'Active',
+		createdAt: new Date('2026-07-01T09:00:00Z'),
+		updatedAt: new Date('2026-07-02T10:00:00Z'),
+	},
 ];
 
 /** Row-checkbox accessible name derived FROM THE REAL BUNDLE of that
  * language (`select-row-named`: "Select {{name}}" / "Sélectionner {{name}}")
  * — never hardcoded English. */
-const rowCheckboxName = (language: SupportedLanguage): string =>
+const rowCheckboxName = (
+	language: SupportedLanguage,
+	id: string = TENANT_ID,
+): string =>
 	(language === 'en' ? enLocale.common : frLocale.common)[
 		'select-row-named'
-	].replace('{{name}}', TENANT_ID);
+	].replace('{{name}}', id);
 
 describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real router, real bundles)', () => {
 	let i18n: I18nInstance;
@@ -384,6 +397,11 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		fireEvent.click(
 			await screen.findByRole('checkbox', { name: rowCheckboxName('en') }),
 		);
+		fireEvent.click(
+			await screen.findByRole('checkbox', {
+				name: rowCheckboxName('en', SECOND_TENANT_ID),
+			}),
+		);
 		const trigger = await screen.findByRole('button', {
 			name: 'Bulk actions',
 			expanded: false,
@@ -417,6 +435,11 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 
 		fireEvent.click(
 			await screen.findByRole('checkbox', { name: rowCheckboxName('en') }),
+		);
+		fireEvent.click(
+			await screen.findByRole('checkbox', {
+				name: rowCheckboxName('en', SECOND_TENANT_ID),
+			}),
 		);
 		const trigger = await screen.findByRole('button', {
 			name: 'Bulk actions',
