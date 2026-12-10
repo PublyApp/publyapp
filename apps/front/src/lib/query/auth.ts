@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 
@@ -20,9 +20,13 @@ export type CurrentUser = {
 	tenantPermissionKeys: string[];
 };
 
-/** @internal Build an invalidation/removal key from this via `scopedKey()`
- * rather than hand-assembling a prefixed array at a call site. */
-export const CURRENT_USER_QUERY_KEY = ['current-user'] as const;
+/** Module-private since #2766: callers use `invalidateCurrentUser`. */
+const CURRENT_USER_QUERY_KEY = ['current-user'] as const;
+
+/** Re-resolves the signed-in user everywhere it is read (tab-sync logout). */
+export const invalidateCurrentUser = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) => queryClient.invalidateQueries({ queryKey: [...CURRENT_USER_QUERY_KEY] });
 
 export const toCurrentUser = (
 	result: GetUserAuthDataResult | null | undefined,

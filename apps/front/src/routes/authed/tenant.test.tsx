@@ -98,6 +98,18 @@ vi.mock('@tanstack/react-query', () => ({
 	}),
 }));
 
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: {
+			useQuery: () => ({
+				data: 'tenant' as string | null,
+				error: undefined,
+				status: 'success' as const,
+			}),
+		},
+	},
+}));
+
 vi.mock('~/lib/hooks/use-hydrated', () => ({
 	useHydrated: () => true,
 }));

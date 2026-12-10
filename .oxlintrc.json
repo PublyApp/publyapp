@@ -132,13 +132,7 @@
 			"excludeFiles": [
 				"apps/front/src/lib/query/**",
 				"apps/front/src/**/*.test.{ts,tsx}",
-				"apps/front/src/test-helpers/**",
-				"apps/front/src/routes/__root.tsx",
-				"apps/front/src/routes/authed/staff/_staff-list-team.tsx",
-				"apps/front/src/routes/authed/staff/jobs/_permissions.ts",
-				"apps/front/src/routes/authed/staff/jobs/dead-letter.tsx",
-				"apps/front/src/routes/authed/staff/roles/$roleId/_assign-permission.ts",
-				"apps/front/src/lib/navigation/entity-crumb.tsx"
+				"apps/front/src/test-helpers/**"
 			],
 			"rules": {
 				"no-restricted-imports": [

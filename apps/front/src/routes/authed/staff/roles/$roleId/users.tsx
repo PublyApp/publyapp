@@ -17,7 +17,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
+import { staffJobsApi } from '~/lib/query/staff-jobs-api';
 import {
 	staffRoleUsersQueryOptions,
 	toStaffRoleUserRows,
@@ -84,8 +84,8 @@ const staffRoleUsersQueries = ({
 		},
 		// The caller's effective grants: the assign action needs two of them.
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffJobsApi.permissions,
+			variables: undefined,
 		},
 		users: {
 			options: staffRoleUsersQueryOptions,

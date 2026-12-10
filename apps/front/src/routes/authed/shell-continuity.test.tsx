@@ -41,7 +41,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
 	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
+	// The entity crumb (`lib/query/entity-crumb-query`) still reads through it.
 	useQuery: () => mocks.sessionQueryState,
+}));
+
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: { useQuery: () => mocks.sessionQueryState },
+	},
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
