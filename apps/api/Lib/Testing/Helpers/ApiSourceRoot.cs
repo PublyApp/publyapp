@@ -11,16 +11,4 @@ public static class ApiSourceRoot {
 			"api"
 		);
 	}
-
-	/// <summary>
-	/// Every non-spec source file under <c>Modules/*/Entities/</c> (subfolders included): the one
-	/// definition of "an entity file" shared by the entity architecture guards.
-	/// </summary>
-	public static IEnumerable<string> ModuleEntityFiles(string apiRoot) {
-		var modulesRoot = Path.Combine(apiRoot, "Modules");
-
-		return Directory.EnumerateFiles(modulesRoot, "*.cs", SearchOption.AllDirectories)
-			.Where(file => Path.GetRelativePath(modulesRoot, file).Replace('\\', '/').Split('/') is [_, "Entities", ..])
-			.Where(file => !file.EndsWith(".Spec.cs", StringComparison.Ordinal));
-	}
 }

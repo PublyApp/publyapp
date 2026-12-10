@@ -118,8 +118,12 @@ public sealed class EntityPurityGuardSpec {
 	}
 
 	private static IEnumerable<string> _EntityFiles(string apiRoot) {
-		var moduleEntities = ApiSourceRoot.ModuleEntityFiles(apiRoot)
-			.Where(file => !file.EndsWith("Configuration.cs", StringComparison.Ordinal));
+		var modulesRoot = Path.Combine(apiRoot, "Modules");
+
+		var moduleEntities = Directory.EnumerateFiles(modulesRoot, "*.cs", SearchOption.AllDirectories)
+			.Where(file => Path.GetRelativePath(modulesRoot, file).Replace('\\', '/').Split('/') is [_, "Entities", ..])
+			.Where(file => !file.EndsWith(".Spec.cs", StringComparison.Ordinal)
+				&& !file.EndsWith("Configuration.cs", StringComparison.Ordinal));
 
 		return moduleEntities.Append(Path.Combine(apiRoot, "Data", "BaseAttributes.cs"));
 	}
