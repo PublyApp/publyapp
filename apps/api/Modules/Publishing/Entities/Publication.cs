@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Posts.Entities;
-using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Publishing.Entities;
 

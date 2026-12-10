@@ -1,4 +1,4 @@
-namespace PublyApp.Api.Modules.Publishing.Lib;
+namespace PublyApp.Api.Modules.Publishing.Entities;
 
 /// <summary>
 /// The numbers a failure sentence needs (#2653): the failing thread segment (1-based) and the

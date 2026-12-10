@@ -54,7 +54,7 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 	/// Specification of a tenant membership that may act today: live
 	/// (<see cref="IsLiveTenantMembership"/>), account not suspended, user
 	/// neither deleted nor suspended. Apply it with
-	/// <c>UserAccountQueries.WhereUsableTenantMembership</c>.
+	/// <see cref="PublyApp.Api.Modules.Users.Services.UserAccountQueries.WhereUsableTenantMembership"/>.
 	/// </summary>
 	public static Expression<Func<UserAccount, bool>> IsUsableTenantMembershipRest { get; } =
 		ua => ua.Status != AccountStatus.Suspended
