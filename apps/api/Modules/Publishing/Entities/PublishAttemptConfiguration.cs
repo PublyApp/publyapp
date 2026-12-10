@@ -5,6 +5,17 @@ namespace PublyApp.Api.Modules.Publishing.Entities;
 
 public sealed class PublishAttemptConfiguration : IEntityTypeConfiguration<PublishAttempt> {
 	public void Configure(EntityTypeBuilder<PublishAttempt> builder) {
+		builder.ToTable("publication_publish_attempts");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.PublicationId).HasColumnName("publication_id");
+		builder.Property(entity => entity.SegmentPosition).HasColumnName("segment_position");
+		builder.Property(entity => entity.AttemptNumber).HasColumnName("attempt_number");
+		builder.Property(entity => entity.Operation).HasColumnName("operation");
+		builder.Property(entity => entity.ContentFingerprint).HasColumnName("content_fingerprint");
+		builder.Property(entity => entity.IdempotencyKey).HasColumnName("idempotency_key");
+		builder.Property(entity => entity.SubmissionState).HasColumnName("submission_state");
+		builder.Property(entity => entity.ExternalRecordId).HasColumnName("external_record_id");
+		builder.Property(entity => entity.ExternalUrl).HasColumnName("external_url");
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_PublishAttempt_SubmissionState",
 			"submission_state IN (1, 2, 3, 4, 5)"

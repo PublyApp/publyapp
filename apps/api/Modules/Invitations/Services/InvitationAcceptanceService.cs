@@ -266,11 +266,9 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			var existingTenantAccount = await (
-				from ua in this._DbContext.UserAccount
+				from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 				where ua.UserId == userId
 					&& ua.TenantId == tenantId
-					&& ua.Scope == AccountScope.Tenant
-					&& !ua.IsDeleted
 				select ua
 			).FirstOrDefaultAsync(cancellationToken);
 

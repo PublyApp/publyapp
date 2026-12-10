@@ -1,6 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 
@@ -32,21 +30,14 @@ public enum InvitationEmailOutboxStatus {
 /// cancellation or process shutdown. Delivery is performed out-of-band by
 /// InvitationEmailOutboxDispatcher (round-5 API F3).
 /// </summary>
-[Table("invitation_email_outbox")]
-[Index(nameof(InvitationEmailOutbox.Status), nameof(InvitationEmailOutbox.NextAttemptAt))]
-[Index(nameof(InvitationEmailOutbox.InvitationId))]
 public class InvitationEmailOutbox : BaseAttributes, INoTenantEntity {
-	[Column("email")]
 	public required string Email { get; set; }
 
-	[Column("kind")]
 	public InvitationEmailKind Kind { get; set; }
 
 	// Only present for InvitationEmailKind.TenantInvitation.
-	[Column("tenant_name")]
 	public string? TenantName { get; set; }
 
-	[Column("token")]
 	public required string Token { get; set; }
 
 	// Links this row back to the invitation it delivers a link for, so revoke/accept
@@ -54,7 +45,6 @@ public class InvitationEmailOutbox : BaseAttributes, INoTenantEntity {
 	// right before sending (round-6 API F3). Nullable only because it is populated
 	// via EF's same-SaveChanges FK fixup from the newly created Invitation
 	// (store-generated uuidv7 id) — always set by every current producer.
-	[Column("invitation_id")]
 	public Guid? InvitationId { get; set; }
 	public Invitation? Invitation { get; set; }
 
@@ -66,26 +56,19 @@ public class InvitationEmailOutbox : BaseAttributes, INoTenantEntity {
 	// (their outcome is the new job, not a cancellation), and because it lives on the
 	// source row it OUTLIVES the fold job, which is deleted on success before R2's
 	// straggler back-copy. The R1 dispatcher/entity ship unchanged and ignore it.
-	[Column("folded_job_id")]
 	public Guid? FoldedJobId { get; set; }
 
-	[Column("status")]
 	public InvitationEmailOutboxStatus Status { get; set; } = InvitationEmailOutboxStatus.Pending;
 
-	[Column("attempt_count")]
 	public int AttemptCount { get; set; }
 
-	[Column("last_error")]
 	public string? LastError { get; set; }
 
-	[Column("next_attempt_at")]
 	public DateTime NextAttemptAt { get; set; } = DateTime.UtcNow;
 
-	[Column("sent_at")]
 	public DateTime? SentAt { get; set; }
 
 	// Set when a dispatcher instance claims this row for delivery (round-6 API F2).
-	[Column("claimed_at")]
 	public DateTime? ClaimedAt { get; set; }
 
 	public static InvitationEmailOutbox CreateTenantInvitation(

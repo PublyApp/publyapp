@@ -5,6 +5,17 @@ namespace PublyApp.Api.Modules.Posts.Entities;
 
 public sealed class PostMediaAssetConfiguration : IEntityTypeConfiguration<PostMediaAsset> {
 	public void Configure(EntityTypeBuilder<PostMediaAsset> builder) {
+		builder.ToTable("post_media_assets");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.PostId).HasColumnName("post_id");
+		builder.Property(entity => entity.Position).HasColumnName("position");
+		builder.Property(entity => entity.RelativePath).HasColumnName("relative_path");
+		builder.Property(entity => entity.ContentType).HasColumnName("content_type");
+		builder.Property(entity => entity.AltText).HasColumnName("alt_text");
+		builder.Property(entity => entity.WidthPx).HasColumnName("width_px");
+		builder.Property(entity => entity.HeightPx).HasColumnName("height_px");
+		builder.Property(entity => entity.SizeBytes).HasColumnName("size_bytes");
+		builder.Property(entity => entity.UploadedByUserId).HasColumnName("uploaded_by_user_id");
 		// Ordered images (#2170): positions are unique per post among live rows,
 		// so two concurrent appends cannot claim the same slot (the loser hits a
 		// unique violation) and the order is never ambiguous. Soft-deleted rows

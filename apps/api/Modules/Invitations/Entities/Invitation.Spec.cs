@@ -107,6 +107,36 @@ public sealed class InvitationSpec {
 		invitation.CanBeAccepted(InvitationSpec._Now).Should().BeFalse();
 	}
 
+	[Fact]
+	public void ItShouldBeAddressedToTheSameAddress() {
+		var invitation = InvitationSpec._BuildFor("invitee@example.com");
+
+		invitation.IsAddressedTo("invitee@example.com").Should().BeTrue();
+	}
+
+	[Fact]
+	public void ItShouldBeAddressedToTheSameAddressInAnotherCase() {
+		var invitation = InvitationSpec._BuildFor("invitee@example.com");
+
+		invitation.IsAddressedTo("Invitee@Example.COM").Should().BeTrue();
+	}
+
+	[Fact]
+	public void ItShouldNotBeAddressedToAnotherAddress() {
+		var invitation = InvitationSpec._BuildFor("invitee@example.com");
+
+		invitation.IsAddressedTo("someone.else@example.com").Should().BeFalse();
+	}
+
+	private static Invitation _BuildFor(string email) {
+		return new Invitation {
+			Email = email,
+			Token = "token",
+			ExpiresAt = DateTime.UtcNow.AddDays(1),
+			InvitedByUserId = Guid.NewGuid(),
+		};
+	}
+
 	private static Invitation _Build(InvitationStatus status, DateTime expiresAt) {
 		return new Invitation {
 			Email = "person@example.com",

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 
@@ -44,10 +45,32 @@ public enum PublicationFailureReason {
 	AttemptsExhausted = 5,
 	/// <summary>The provider rejected the account's credentials.</summary>
 	AccountNeedsReconnect = 6,
+	/// <summary>The operator switched the provider off: a plain retry works once it is back.</summary>
+	OperatorDisabled = 7,
+	/// <summary>The post no longer fits the provider; the cause carries what no longer fits.</summary>
+	PostUnpublishable = 8,
+	/// <summary>The provider refused the content; the cause is the provider's own text.</summary>
+	ContentRefused = 9,
+	/// <summary>An image of the post is gone from storage; the detail names which one.</summary>
+	MediaMissing = 10,
+	/// <summary>The page left the aggregator after an unconfirmed post.</summary>
+	LeftAggregator = 11,
+	/// <summary>The earlier write could not be confirmed, so nothing was sent again.</summary>
+	CannotConfirm = 12,
 }
 
+/// <summary>
+/// The numbers a failure sentence needs (#2653): the failing thread segment (1-based) and the
+/// thread length, and the missing image (1-based). All null when the sentence has none.
+/// </summary>
+public readonly record struct PublicationFailureDetail(int? Segment = null, int? SegmentTotal = null, int? Image = null);
+
 /// <summary>A row's stored cause read as a stable reason code plus provider-written text.</summary>
-public readonly record struct PublicationFailureCause(PublicationFailureReason? Reason, string? Cause);
+public readonly record struct PublicationFailureCause(
+	PublicationFailureReason? Reason,
+	string? Cause,
+	PublicationFailureDetail Detail = default
+);
 
 public static class PublicationFailureCategoryWire {
 	public static string? FormatReason(PublicationFailureReason? reason) {
@@ -59,6 +82,12 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.AlreadyMaybePublished => "already_maybe_published",
 			PublicationFailureReason.AttemptsExhausted => "attempts_exhausted",
 			PublicationFailureReason.AccountNeedsReconnect => "account_needs_reconnect",
+			PublicationFailureReason.OperatorDisabled => "operator_disabled",
+			PublicationFailureReason.PostUnpublishable => "post_unpublishable",
+			PublicationFailureReason.ContentRefused => "content_refused",
+			PublicationFailureReason.MediaMissing => "media_missing",
+			PublicationFailureReason.LeftAggregator => "left_aggregator",
+			PublicationFailureReason.CannotConfirm => "cannot_confirm",
 			_ => throw new ArgumentOutOfRangeException(
 				nameof(reason), reason, "Unhandled PublicationFailureReason"
 			),
@@ -83,44 +112,163 @@ public static class PublicationFailureCategoryWire {
 		),
 		("publishing did not succeed after ", PublicationFailureReason.AttemptsExhausted, true),
 		("the social account needs reconnecting: ", PublicationFailureReason.AccountNeedsReconnect, true),
+		("the post can no longer be published: ", PublicationFailureReason.PostUnpublishable, true),
+		(
+			"the page left the aggregator after an unconfirmed post; check the page",
+			PublicationFailureReason.LeftAggregator,
+			false
+		),
+		("cannot confirm the earlier write", PublicationFailureReason.CannotConfirm, false),
 	];
+
+	// Legacy sentences with a variable part: the provider label ("Bluesky refused the content: X",
+	// "Bluesky publishing is disabled by the operator; ...") or the image position. The named
+	// groups give the provider text ("cause") and the numbers.
+	private static readonly (Regex Pattern, PublicationFailureReason Reason)[] _LegacyReasonPatterns = [
+		(
+			new Regex(
+				@"^[A-Za-z ]+ publishing is disabled by the operator; retry once it is enabled again$",
+				RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)
+			),
+			PublicationFailureReason.OperatorDisabled
+		),
+		(
+			new Regex(
+				@"^[A-Za-z ]+ refused the content: (?<cause>.*)$",
+				RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline,
+				TimeSpan.FromMilliseconds(100)
+			),
+			PublicationFailureReason.ContentRefused
+		),
+		(
+			new Regex(
+				@"^image (?<image>\d+)(?: of segment (?<segment>\d+))? is no longer available$",
+				RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)
+			),
+			PublicationFailureReason.MediaMissing
+		),
+	];
+
+	// "Published 2 of 5 segments; segment 3 failed: " stacked in front of a thread's cause.
+	private static readonly Regex _LegacyProgressPrefix = new(
+		@"^Published \d+ of (?<total>\d+) segments; segment (?<segment>\d+) failed: ",
+		RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)
+	);
 
 	private const string _LegacyReviewSuffix = ". Check the role, then mark it published or retry";
 
 	/// <summary>
-	/// The reason and provider-written cause of a Failed/Paused row: the stored reason
-	/// when there is one, else the known legacy English sentence recognised by prefix
-	/// (one place, #2653). The cause never carries an API-authored sentence.
+	/// The reason, detail and provider-written cause of a Failed/Paused row: the stored
+	/// reason when there is one, else the known legacy English sentence recognised by prefix
+	/// or pattern (one place, #2653). The cause never carries an API-authored sentence.
 	/// </summary>
-	public static PublicationFailureCause Resolve(string? storedCause, PublicationFailureReason? storedReason) {
+	public static PublicationFailureCause Resolve(
+		string? storedCause, PublicationFailureReason? storedReason, PublicationFailureDetail storedDetail = default
+	) {
 		if (storedReason is not null) {
-			return new PublicationFailureCause(storedReason, PublicationFailureCategoryWire.CauseOrNull(storedCause));
+			// A row written before the detail columns may still carry the progress prefix.
+			var (remainder, detail) = PublicationFailureCategoryWire._SplitProgress(
+				LastErrorSanitiser.Sanitize(storedCause)?.Trim(), storedDetail
+			);
+			// #2671 parked rows with AlreadyMaybePublished and these English sentences as the cause.
+			if (storedReason is PublicationFailureReason.AlreadyMaybePublished
+				&& PublicationFailureCategoryWire._RecogniseLegacy(remainder) is {
+					Reason: PublicationFailureReason.LeftAggregator or PublicationFailureReason.CannotConfirm,
+				} parked) {
+				return parked with { Detail = detail };
+			}
+
+			return new PublicationFailureCause(
+				storedReason, PublicationFailureCategoryWire.CauseOrNull(remainder), detail
+			);
 		}
 
 		var sanitised = LastErrorSanitiser.Sanitize(storedCause)?.Trim();
+		var (rest, progressDetail) = PublicationFailureCategoryWire._SplitProgress(sanitised, storedDetail);
+		if (PublicationFailureCategoryWire._RecogniseLegacy(rest) is { } legacy) {
+			return legacy with {
+				Detail = new PublicationFailureDetail(
+					legacy.Detail.Segment ?? progressDetail.Segment,
+					legacy.Detail.SegmentTotal ?? progressDetail.SegmentTotal,
+					legacy.Detail.Image
+				),
+			};
+		}
+
+		return new PublicationFailureCause(null, PublicationFailureCategoryWire.CauseOrNull(rest), progressDetail);
+	}
+
+	// The text after the stacked progress prefix of an old thread failure, with the prefix read
+	// as a detail; the text unchanged and the stored detail when there is no prefix.
+	private static (string? Remainder, PublicationFailureDetail Detail) _SplitProgress(
+		string? sanitised, PublicationFailureDetail storedDetail
+	) {
+		var match = sanitised is null ? null : PublicationFailureCategoryWire._LegacyProgressPrefix.Match(sanitised);
+		if (sanitised is null || match is not { Success: true }) {
+			return (sanitised, storedDetail);
+		}
+
+		return (
+			sanitised[match.Length..],
+			new PublicationFailureDetail(
+				PublicationFailureCategoryWire._GroupNumber(match, "segment"),
+				PublicationFailureCategoryWire._GroupNumber(match, "total")
+			)
+		);
+	}
+
+	private static PublicationFailureCause? _RecogniseLegacy(string? sanitised) {
+		if (sanitised is null) {
+			return null;
+		}
+
 		foreach (var (prefix, reason, hasCause) in PublicationFailureCategoryWire._LegacyReasonPrefixes) {
-			if (sanitised is not null && sanitised.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+			if (sanitised.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+				var inner = hasCause
+					? PublicationFailureCategoryWire._LegacyCause(sanitised, prefix)
+					: default;
+				return new PublicationFailureCause(reason, inner.Cause, inner.Detail);
+			}
+		}
+
+		foreach (var (pattern, reason) in PublicationFailureCategoryWire._LegacyReasonPatterns) {
+			var match = pattern.Match(sanitised);
+			if (match.Success) {
 				return new PublicationFailureCause(
 					reason,
-					hasCause ? PublicationFailureCategoryWire._LegacyCause(sanitised, prefix) : null
+					PublicationFailureCategoryWire.CauseOrNull(match.Groups["cause"].Value),
+					new PublicationFailureDetail(
+						PublicationFailureCategoryWire._GroupNumber(match, "segment"),
+						null,
+						PublicationFailureCategoryWire._GroupNumber(match, "image")
+					)
 				);
 			}
 		}
 
-		return new PublicationFailureCause(null, PublicationFailureCategoryWire.CauseOrNull(storedCause));
+		return null;
 	}
 
-	/// <summary>The reason and cause shown for a row: only Failed/Paused rows carry either.</summary>
+	private static int? _GroupNumber(Match match, string group) {
+		return match.Groups[group].Success
+			? int.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture)
+			: null;
+	}
+
+	/// <summary>The reason, detail and cause shown for a row: only Failed/Paused rows carry any.</summary>
 	public static PublicationFailureCause ResolveForStatus(
-		PublicationStatus status, string? storedCause, PublicationFailureReason? storedReason
+		PublicationStatus status,
+		string? storedCause,
+		PublicationFailureReason? storedReason,
+		PublicationFailureDetail storedDetail = default
 	) {
 		return status is PublicationStatus.Failed or PublicationStatus.Paused
-			? PublicationFailureCategoryWire.Resolve(storedCause, storedReason)
+			? PublicationFailureCategoryWire.Resolve(storedCause, storedReason, storedDetail)
 			: new PublicationFailureCause(null, null);
 	}
 
 	// "publishing did not succeed after 5 attempts: X" keeps its text after "attempts: ".
-	private static string? _LegacyCause(string sanitised, string prefix) {
+	private static PublicationFailureCause _LegacyCause(string sanitised, string prefix) {
 		var rest = sanitised[prefix.Length..];
 		var attemptsMarker = rest.IndexOf("attempts: ", StringComparison.Ordinal);
 		if (prefix.StartsWith("publishing", StringComparison.Ordinal)) {
@@ -131,10 +279,10 @@ public static class PublicationFailureCategoryWire {
 			rest = rest[..^PublicationFailureCategoryWire._LegacyReviewSuffix.Length];
 		}
 
-		// An exhausted run parked for review nests one legacy sentence in the other: keep
-		// only the provider text at the bottom.
+		// An exhausted run parked for review nests one legacy sentence (or the progress
+		// prefix) in the other: keep only the provider text at the bottom, and its numbers.
 		var inner = PublicationFailureCategoryWire.Resolve(rest, null);
-		return inner.Reason is null ? PublicationFailureCategoryWire.CauseOrNull(rest) : inner.Cause;
+		return new PublicationFailureCause(null, inner.Cause, inner.Detail);
 	}
 
 	public static string Format(PublicationFailureCategory category) {
@@ -153,18 +301,47 @@ public static class PublicationFailureCategoryWire {
 	/// <summary>
 	/// The category a Failed/Paused row is shown under, as its wire value; null on every
 	/// other status. Rows that failed before categories existed read as Reconnect
-	/// (Paused) or Unknown (Failed) (#647). One rule for every publication list.
+	/// (Paused) or Unknown (Failed) (#647), unless their legacy cause is recognised as a
+	/// reason whose category is known: the category then follows the reason, so the badge
+	/// and the actions agree with the sentence. One rule for every publication list.
 	/// </summary>
-	public static string? FormatForStatus(PublicationStatus status, PublicationFailureCategory? stored) {
+	public static string? FormatForStatus(
+		PublicationStatus status, PublicationFailureCategory? stored, PublicationFailureReason? reason = null
+	) {
 		if (status is not (PublicationStatus.Failed or PublicationStatus.Paused)) {
 			return null;
 		}
 
+		var category = stored is null or PublicationFailureCategory.Unknown
+			? PublicationFailureCategoryWire._CategoryOf(reason) ?? stored
+			: stored;
 		return PublicationFailureCategoryWire.Format(
-			stored ?? (status == PublicationStatus.Paused
+			category ?? (status == PublicationStatus.Paused
 				? PublicationFailureCategory.Reconnect
 				: PublicationFailureCategory.Unknown)
 		);
+	}
+
+	// The category each reason is written with by the job handler and the account handlers.
+	// The review reasons have none: a needs-review row is only ever stored as such, so a
+	// legacy row is never offered the mark-as-published action.
+	private static PublicationFailureCategory? _CategoryOf(PublicationFailureReason? reason) {
+		return reason switch {
+			PublicationFailureReason.AccountDisconnected
+				or PublicationFailureReason.AccountNeedsReconnect => PublicationFailureCategory.Reconnect,
+			PublicationFailureReason.PostDeleted
+				or PublicationFailureReason.PostUnpublishable
+				or PublicationFailureReason.ContentRefused
+				or PublicationFailureReason.MediaMissing => PublicationFailureCategory.FixContent,
+			PublicationFailureReason.MissedWhilePaused
+				or PublicationFailureReason.AttemptsExhausted
+				or PublicationFailureReason.OperatorDisabled => PublicationFailureCategory.RetryLater,
+			PublicationFailureReason.AlreadyMaybePublished
+				or PublicationFailureReason.LeftAggregator
+				or PublicationFailureReason.CannotConfirm
+				or null => null,
+			_ => null,
+		};
 	}
 
 	// English sentences older versions stored as the cause when a provider supplied

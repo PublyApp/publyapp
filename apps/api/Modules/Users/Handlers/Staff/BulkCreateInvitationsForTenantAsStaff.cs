@@ -159,15 +159,29 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 	}
 }
 
-internal sealed record BulkItemContext(
-	Guid TenantId,
-	Guid ActorUserId,
-	HashSet<Guid> ValidRoleIds,
-	HashSet<string> ExistingInvitationEmails,
-	HashSet<string> SeenEmails
-);
+internal sealed class BulkTenantInvitationItemContext {
+	public BulkTenantInvitationItemContext(
+		Guid tenantId,
+		Guid actorUserId,
+		HashSet<Guid> validRoleIds,
+		HashSet<string> existingInvitationEmails,
+		HashSet<string> seenEmails
+	) {
+		this.TenantId = tenantId;
+		this.ActorUserId = actorUserId;
+		this.ValidRoleIds = validRoleIds;
+		this.ExistingInvitationEmails = existingInvitationEmails;
+		this.SeenEmails = seenEmails;
+	}
 
-internal readonly record struct BulkItemOutcome(
+	public Guid TenantId { get; }
+	public Guid ActorUserId { get; }
+	public HashSet<Guid> ValidRoleIds { get; }
+	public HashSet<string> ExistingInvitationEmails { get; }
+	public HashSet<string> SeenEmails { get; }
+}
+
+internal readonly record struct BulkTenantInvitationItemOutcome(
 	BulkCreateTenantInvitationsFailedItem? Failure,
 	(Guid InvitationId, string Email)? Created
 );
@@ -255,12 +269,14 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			)
 			: [];
 
-		var context = new BulkItemContext(
-			TenantId: tenantIdGuid,
-			ActorUserId: account.UserId,
-			ValidRoleIds: validRoleIds.ToHashSet(),
-			ExistingInvitationEmails: existingInvitationEmails.ToHashSet(StringComparer.OrdinalIgnoreCase),
-			SeenEmails: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		var context = new BulkTenantInvitationItemContext(
+			tenantId: tenantIdGuid,
+			actorUserId: account.UserId,
+			validRoleIds: validRoleIds.ToHashSet(),
+			existingInvitationEmails: existingInvitationEmails.ToHashSet(
+				StringComparer.OrdinalIgnoreCase
+			),
+			seenEmails: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		);
 		var succeededInvitations = new List<(Guid InvitationId, string Email)>();
 		for (var i = 0; i < invitations.Count; i++) {
@@ -298,20 +314,20 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		});
 	}
 
-	private static BulkItemOutcome _Failed(
+	private static BulkTenantInvitationItemOutcome _Failed(
 		int index,
 		string email,
 		string message,
 		string translationKey
 	) {
-		return new BulkItemOutcome(
+		return new BulkTenantInvitationItemOutcome(
 			new BulkCreateTenantInvitationsFailedItem(index, email, message, translationKey),
 			null
 		);
 	}
 
-	private static async Task<BulkItemOutcome> _CreateItemAsync(
-		BulkItemContext context,
+	private static async Task<BulkTenantInvitationItemOutcome> _CreateItemAsync(
+		BulkTenantInvitationItemContext context,
 		int index,
 		BulkCreateInvitationsForTenantAsStaffItem item,
 		IAccountService accountService,
@@ -376,7 +392,10 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				);
 			}
 
-			return new BulkItemOutcome(null, (success.Invitation.GetRequiredId(), email));
+			return new BulkTenantInvitationItemOutcome(
+				null,
+				(success.Invitation.GetRequiredId(), email)
+			);
 		} catch (Exception ex) {
 			logger.LogWarning(
 				ex,
@@ -397,8 +416,8 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 	/// Returns the failure when the e-mail cannot be invited (staff account, already a member,
 	/// pending invitation), or null when the invitation may be created.
 	/// </summary>
-	private static async Task<BulkItemOutcome?> _FindTargetFailureAsync(
-		BulkItemContext context,
+	private static async Task<BulkTenantInvitationItemOutcome?> _FindTargetFailureAsync(
+		BulkTenantInvitationItemContext context,
 		int index,
 		string email,
 		IAccountService accountService,
@@ -419,7 +438,9 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			);
 		}
 
-		if (invitationTarget is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant) {
+		if (invitationTarget
+			is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant
+		) {
 			return BulkCreateInvitationsForTenantAsStaff._Failed(
 				index,
 				email,

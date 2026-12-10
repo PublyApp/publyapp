@@ -115,7 +115,24 @@ public record UpdateTenantAsStaffArgs(
 	PatchField<string?> DefaultLocale,
 	PatchField<string?> Timezone,
 	PatchField<string?> Notes
-);
+) {
+	/// <summary>False for an empty PATCH: no field was submitted.</summary>
+	public bool HasAnyField {
+		get {
+			return this.Name is not null
+				|| this.MaxUsers is not null
+				|| this.LogoUrl.IsPresent
+				|| this.LegalName.IsPresent
+				|| this.Description.IsPresent
+				|| this.WebsiteUrl.IsPresent
+				|| this.BillingEmail.IsPresent
+				|| this.SupportEmail.IsPresent
+				|| this.DefaultLocale.IsPresent
+				|| this.Timezone.IsPresent
+				|| this.Notes.IsPresent;
+		}
+	}
+}
 
 public record FindTenantsAsStaffFilters(
 	string? Search,
@@ -432,7 +449,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// Map to flattened API DTO
 		var items = TenantAsStaffService._MapTenantListItems(tenants, metrics, linkedTenantIds);
 
-
 		return new FindTenantsAsStaffServiceResult.Success(
 			new CursorPaginatedResult<TenantAsStaffListItem> {
 				Data = items,
@@ -484,7 +500,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		};
 	}
 
-	private async Task<(TenantListCounts Counts, TenantPanelCounts PanelCounts)> _FindTenantListCountsAsync(
+	private async Task<
+		(TenantListCounts Counts, TenantPanelCounts PanelCounts)
+	> _FindTenantListCountsAsync(
 		IQueryable<Tenant> baseQuery,
 		IQueryable<Tenant> searchQuery,
 		bool hasStatusFilter,
@@ -506,6 +524,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var projects = await (
 			from project in this._DbContext.Project.AsNoTracking()
 			where !project.IsDeleted
+				// JUSTIFIED explicit tenant: staff list counts projects of many tenants.
 				&& baseQuery.Any(tenant => tenant.Id == project.TenantId)
 			select project
 		).CountAsync(cancellationToken);
@@ -627,7 +646,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			projectsCountDict[row.TenantId] = row.Count;
 		}
 
-		// One grouped query per metric over this page's tenant ids only.
 		var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
 		var ownersCountDict = (await (
@@ -837,7 +855,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				);
 			}
 
-			// 1. Create tenant
+			// Create tenant
 			var tenant = TenantAsStaffService._NewPendingTenant(args, code);
 
 			try {
@@ -851,9 +869,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 					cancellationToken
 				);
 
-				// 4. Create invitations with the role each initial user was given.
-				var invitationTokens = TenantAsStaffService._AddInitialUserInvitations(
-					this._DbContext,
+				// Create invitations with the role each initial user was given.
+				var invitationTokens = this._AddInitialUserInvitations(
 					args,
 					tenantId,
 					fullAccessRoleId,
@@ -951,8 +968,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 	// NOTE: No need to validate existing users/memberships for a BRAND NEW tenant!
 	// All validation is done in the validator (duplicates, owner requirement, etc.)
-	private static List<(string Email, string Token)> _AddInitialUserInvitations(
-		AppDbContext dbContext,
+	private List<(string Email, string Token)> _AddInitialUserInvitations(
 		CreateTenantWithInitialUsersArgs args,
 		Guid tenantId,
 		Guid fullAccessRoleId,
@@ -973,7 +989,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				now
 			);
 
-			dbContext.Invitation.Add(invitation);
+			this._DbContext.Invitation.Add(invitation);
 
 			// Durable delivery record in the same transaction as the
 			// invitation and the tenant itself (round-5 API F3).
@@ -981,7 +997,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				email, args.Name, invitation.Token
 			);
 			initialUserOutboxRow.Invitation = invitation;
-			dbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
+			this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
 
 			invitationTokens.Add((email, invitation.Token));
 		}

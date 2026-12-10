@@ -398,7 +398,7 @@ Handlers MUST NOT:
 - Inject or use `PublyApp.Api...DbContext` directly.
 - Own database query composition.
 - Implement transaction boundaries.
-- Contain reusable domain/business logic that belongs in services.
+- Contain cross-entity rules; a rule about one entity lives on the entity (`docs/guides/domain-model.md`).
 - Return non-RFC-7807 error helpers such as `TypedResults.Forbid()`.
 
 ### Type placement
@@ -523,7 +523,7 @@ public static async Task<Ok> Handle(
 **Service responsibilities:**
 
 - All database access (DbContext)
-- Business logic
+- Cross-entity rules (single-entity rules live on the entity; handlers orchestrate)
 - Transaction management
 - Domain event coordination
 

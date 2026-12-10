@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 using PublyApp.Api.Data.DbContext;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Jobs.Entities;
@@ -57,8 +56,6 @@ public sealed class EntityConfigurationConventionSpec {
 	/// cross-check is.
 	/// </summary>
 	private static readonly Dictionary<Type, string> _AnnotationMappedEntities = new() {
-		[typeof(AuditLog)] = "audit_logs",
-		[typeof(InvitationEmailOutbox)] = "invitation_email_outbox",
 		[typeof(SystemNotice)] = "system_notices"
 	};
 

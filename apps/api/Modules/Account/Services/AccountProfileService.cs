@@ -129,11 +129,9 @@ public class AccountProfileService : IAccountProfileService {
 		CancellationToken cancellationToken
 	) {
 		return await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			where ua.UserId == userId
 				&& ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& ua.Status != AccountStatus.Suspended
 				&& !ua.User.IsDeleted
 				&& ua.User.Status != UserStatus.Suspended

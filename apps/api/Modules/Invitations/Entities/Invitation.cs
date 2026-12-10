@@ -1,8 +1,5 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq.Expressions;
 using System.Text.Json.Serialization;
-
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Lib;
@@ -14,46 +11,30 @@ using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
 namespace PublyApp.Api.Modules.Invitations.Entities;
 
-[Table("invitations")]
-[Index(nameof(Invitation.Email), nameof(Invitation.Scope), nameof(Invitation.Status))]
-[Index(nameof(Invitation.InvitedByUserId))]
-[Index(nameof(Invitation.ExpiresAt))]
-[Index(nameof(Invitation.TenantId), nameof(Invitation.Scope))]
-[Index(nameof(Invitation.Token), IsUnique = true)]
 public class Invitation : BaseAttributes, IOptionalTenantEntity {
-	[Column("email")]
 	public required string Email { get; set; }
 
-	[Column("scope")]
 	public InvitationScope Scope { get; set; } = InvitationScope.Tenant;
 
-	[Column("tenant_id")]
 	public Guid? TenantId { get; set; }
 	[JsonIgnore]
 	public TenantEntity? Tenant { get; set; }
 
-	[Column("project_id")]
 	public Guid? ProjectId { get; set; }
 	[JsonIgnore]
 	public ProjectEntity? Project { get; set; }
 
-	[Column("token")]
 	public required string Token { get; set; }
 
-	[Column("expires_at")]
 	public required DateTime ExpiresAt { get; set; }
 
-	[Column("status")]
 	// Persisted invitation lifecycle. Expiration is derived from Pending + ExpiresAt.
 	public InvitationStatus Status { get; set; } = InvitationStatus.Pending;
 
-	[Column("accepted_at")]
 	public DateTime? AcceptedAt { get; set; }
 
-	[Column("revoked_at")]
 	public DateTime? RevokedAt { get; set; }
 
-	[Column("invited_by_user_id")]
 	public required Guid InvitedByUserId { get; set; }
 
 	private UserEntity? _InvitedByUser;
@@ -68,7 +49,6 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 	public ICollection<InvitationRole> InvitationRoles { get; set; } = new List<InvitationRole>();
 
 	// Helper property for easy access
-	[NotMapped]
 	public List<Guid> RoleIds {
 		get {
 			return this.InvitationRoles.Select(ip => ip.RoleId).ToList();
@@ -258,6 +238,14 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 					$"Unhandled InvitationScope: {this.Scope}"
 				);
 		}
+	}
+
+	/// <summary>
+	/// True when <paramref name="email"/> is the address this invitation was sent to
+	/// (case-insensitive).
+	/// </summary>
+	public bool IsAddressedTo(string email) {
+		return string.Equals(this.Email, email, StringComparison.OrdinalIgnoreCase);
 	}
 
 	public bool CanBeAccepted(DateTime utcNow) {

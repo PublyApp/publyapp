@@ -125,10 +125,8 @@ public class TenantUsageService : ITenantUsageService {
 		Guid tenantId
 	) {
 		return (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua
 		);
@@ -143,10 +141,8 @@ public class TenantUsageService : ITenantUsageService {
 		Guid tenantId
 	) {
 		return (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 				&& ua.Status == AccountStatus.Active
 			select ua

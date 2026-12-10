@@ -305,11 +305,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	/// <summary>
 	/// Creates a new staff role with permissions and user assignments.
 	/// </summary>
-	/// <param name="name">The name of the role</param>
-	/// <param name="description">Optional description for the role</param>
-	/// <param name="permissions">List of permission keys to assign</param>
-	/// <param name="emails">List of user emails to assign or invite</param>
-	/// <param name="invitedByUserId">User ID creating the role</param>
+	/// <param name="args">
+	/// Name, optional description, permission keys to assign, emails to assign or invite,
+	/// the inviting user ID, and optional icon and tone of the role
+	/// </param>
 	/// <param name="cancellationToken">Cancellation token</param>
 	/// <returns>
 	/// Success with statistics, or error result if validation fails
@@ -645,12 +644,12 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			.ToList();
 
 		// Check for existing pending invitations
-		var existingInvitations = await (
-			from i in this._DbContext.Invitation
-			where missingEmails.Contains(i.Email)
-				&& i.Scope == InvitationScope.Staff
-			select i.Email.ToLowerInvariant()
-		).ToListAsync(cancellationToken);
+		var now = DateTime.UtcNow;
+		var existingInvitations = await this._DbContext.Invitation
+			.Where(Invitation.IsOpen(now))
+			.Where(i => missingEmails.Contains(i.Email) && i.Scope == InvitationScope.Staff)
+			.Select(i => i.Email.ToLowerInvariant())
+			.ToListAsync(cancellationToken);
 
 		// Filter out emails with pending invitations
 		var emailsNeedingInvitations = missingEmails
@@ -665,7 +664,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				email,
 				new List<Guid> { roleId },
 				invitedByUserId,
-				DateTime.UtcNow
+				now
 			);
 
 			newInvitations.Add(invitation);

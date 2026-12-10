@@ -12,6 +12,7 @@ import { SESSION_TOKEN_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import { selectToken } from '@org/shared-ts/lib/session/parse';
 
 import { createClient } from '../api-client/client-manager';
+import { parseServerInput } from './parse-server-input';
 import { classifyPrecheckFailure } from './precheck-outcome';
 import { throwServerFailure } from './server-failure';
 import {
@@ -48,7 +49,7 @@ type InvitationInfoResult =
  */
 export const loadInvitationInfo = createServerFn({ method: 'POST' })
 	.validator((data): CheckInvitationInput =>
-		CheckInvitationInputSchema.parse(data),
+		parseServerInput(CheckInvitationInputSchema, data),
 	)
 	.handler(async ({ data }): Promise<InvitationInfoResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
@@ -120,7 +121,7 @@ type AcceptInvitationResult = {
  */
 export const acceptInvitation = createServerFn({ method: 'POST' })
 	.validator((data): AcceptInvitationInput =>
-		AcceptInvitationInputSchema.parse(data),
+		parseServerInput(AcceptInvitationInputSchema, data),
 	)
 	.handler(async ({ data }): Promise<AcceptInvitationResult> => {
 		let sessionTokenHeader: string | undefined;

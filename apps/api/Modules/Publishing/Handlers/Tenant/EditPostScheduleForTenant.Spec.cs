@@ -376,6 +376,20 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 	}
 
+	[Fact]
+	public async Task ItShouldReturn422WhenTheSubmittedBodyIsBlank() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+
+		using var request =
+			new HttpRequestMessage(HttpMethod.Patch, EditPostScheduleForTenantSpec._ScheduleUrl(postId))
+				.WithSessionToken(token)
+				.WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new { body = "   " });
+
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+
 	// #2184: the edit endpoint cannot deselect a destination, so a disabled provider must not
 	// block editing the shared text; dispatch refuses the send later.
 	[Fact]
