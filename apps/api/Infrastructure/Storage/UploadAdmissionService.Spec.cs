@@ -202,6 +202,47 @@ public sealed class UploadAdmissionServiceSpec : IAsyncLifetime {
 	}
 
 	[Fact]
+	public async Task ItShouldSeedExactlyOneBudgetRowPerKeyWhenFirstAdmissionsRaceOnAMissingGlobalRow() {
+		const int Attempts = 12;
+		var chunk = Math.Min(UploadAdmissionServiceSpec._GlobalBudget / 20, UploadAdmissionServiceSpec._PerStaffBudget / 4);
+		var userIds = new List<Guid>();
+		for (var index = 0; index < Attempts; index += 1) {
+			userIds.Add(await this._SeedUserAsync());
+		}
+		using (var scope = this._Fixture.Factory.Services.CreateScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			await db.Database.ExecuteSqlRawAsync("DELETE FROM upload_budgets");
+		}
+
+		var attempts = userIds.Select(userId => Task.Run(async () => {
+			await using var scope = await this._CreateService()
+				.BeginReservationAsync(userId, chunk, UploadAdmissionServiceSpec._Purpose);
+			if (scope.Admission is not UploadAdmissionResult.Accepted accepted) {
+				return scope.Admission;
+			}
+			accepted.Asset.RelativePath = $"uploads/spec-seed-race/{Guid.NewGuid():N}.bin";
+			scope.MarkCommitPending();
+			await scope.CommitAsync();
+			return scope.Admission;
+		})).ToArray();
+		var results = await Task.WhenAll(attempts);
+
+		var rows = await this._CreateService().DbContext.UploadBudget
+			.AsNoTracking().ToListAsync();
+		rows.Count(b => b.ScopeKind == UploadBudgetScope.Global).Should().Be(1);
+		rows.Where(b => b.ScopeKind == UploadBudgetScope.CreatorUser)
+			.Select(b => b.ScopeKey).Should().BeEquivalentTo(
+				userIds.Select(id => id.ToString()),
+				"exactly one creator row per racing user"
+			);
+		var accepted = results.OfType<UploadAdmissionResult.Accepted>().ToList();
+		accepted.Sum(a => a.Asset.SizeBytes)
+			.Should().BeLessThanOrEqualTo(UploadAdmissionServiceSpec._GlobalBudget);
+		rows.Single(b => b.ScopeKind == UploadBudgetScope.Global).CommittedBytes
+			.Should().Be(accepted.Sum(a => a.Asset.SizeBytes));
+	}
+
+	[Fact]
 	public async Task ItShouldKeepAccountingDurableAcrossFreshServiceInstances() {
 		// Phase 1's counter reset on process restart; phase 2's budgets live in
 		// Postgres, so a brand-new service instance MUST see committed bytes.

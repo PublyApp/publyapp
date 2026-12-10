@@ -8,9 +8,10 @@ namespace PublyApp.Api.Modules.Uploads.Entities;
 /// when configured, one row per creator (<see cref="UploadBudgetScope.CreatorUser"/>). All
 /// budget arithmetic happens inside the database via a conditional
 /// <c>UPDATE ... SET reserved_bytes = reserved_bytes + n WHERE headroom &gt;= n</c>
-/// executed on a serialisable transaction against THIS row — Postgres row-locks
-/// the single tuple, so concurrent admissions serialise and over-admission is
-/// impossible by construction (no read-check-write race).
+/// executed on a READ COMMITTED transaction against THIS row — Postgres row-locks
+/// the single tuple, so concurrent admissions queue on the lock, re-check headroom
+/// on the committed row, and over-admission is impossible by construction (no
+/// read-check-write race). A 40001/40P01 abort is absorbed by a safety-net retry.
 ///
 /// <c>reserved_bytes</c> holds bytes of assets still being written;
 /// <c>committed_bytes</c> holds bytes whose blobs exist durably. Commit moves n
