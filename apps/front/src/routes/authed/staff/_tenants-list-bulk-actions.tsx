@@ -19,7 +19,6 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
-import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import {
 	invalidateStaffTenants,
 	type StaffTenantRow,
@@ -33,10 +32,7 @@ import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
-import {
-	TENANT_RESTORE_PERMISSION,
-	type PendingLifecycleAction,
-} from './_tenants-list-row-actions';
+import type { PendingLifecycleAction } from './_tenants-list-row-actions';
 
 type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
@@ -104,9 +100,12 @@ const getBulkConfirmDialogConfig = (
 export const TenantBulkActions = ({
 	rows,
 	selection,
+	mayRestore,
 	onSessionExpired,
 }: {
 	rows: StaffTenantRow[];
+	/** The caller holds the restore permission (read once by the page). */
+	mayRestore: boolean;
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
@@ -118,7 +117,6 @@ export const TenantBulkActions = ({
 	const bulkReactivateMutation = useBulkReactivateStaffTenantsMutation();
 	const bulkDeleteMutation = useBulkDeleteStaffTenantsMutation();
 	const bulkRestoreMutation = useBulkRestoreStaffTenantsMutation();
-	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
 
 	// One mutation per action: the lookup replaces an if/else chain (strategy).
 	const bulkMutations = {

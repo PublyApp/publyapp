@@ -15,7 +15,6 @@ import {
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
-import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import {
 	invalidateStaffTenants,
 	type StaffTenantRow,
@@ -131,6 +130,7 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 
 type ActionProps = {
 	tenant: StaffTenantRow;
+	mayRestore: boolean;
 	t: Translate;
 	onSessionExpired: () => void;
 };
@@ -191,9 +191,13 @@ const useDeleteAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
 	});
 };
 
-const useRestoreAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+const useRestoreAction = ({
+	tenant,
+	mayRestore,
+	t,
+	onSessionExpired,
+}: ActionProps) => {
 	const mutation = useRestoreStaffTenantMutation();
-	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
 	return useLifecycleAction({
 		tenant,
 		eligible: !isLive(tenant) && mayRestore,
@@ -218,13 +222,16 @@ const useRestoreAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
  */
 export const TenantLifecycleActionsCell = ({
 	tenant,
+	mayRestore,
 	onSessionExpired,
 }: {
 	tenant: StaffTenantRow;
+	/** The caller holds `TENANT_RESTORE_PERMISSION` (read once by the page). */
+	mayRestore: boolean;
 	onSessionExpired: () => void;
 }) => {
 	const { t } = useTranslation('common');
-	const props = { tenant, t, onSessionExpired };
+	const props = { tenant, mayRestore, t, onSessionExpired };
 	const restore = useRestoreAction(props);
 	const reactivate = useReactivateAction(props);
 	const suspend = useSuspendAction(props);

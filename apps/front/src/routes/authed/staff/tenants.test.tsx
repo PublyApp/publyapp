@@ -30,7 +30,7 @@ import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 
 /** The URL search the route mock resolves (only what these tests set). */
-type MockSearch = { status?: string; archived?: string };
+type MockSearch = { status?: string };
 
 type ToastFn = (message: string) => void;
 
@@ -179,8 +179,6 @@ const TRANSLATIONS = {
 	'bulk-restore': 'Restaurer la sélection',
 	'bulk-restore-disabled-no-archived-tenants':
 		'Sélectionnez au moins une organisation archivée à restaurer.',
-	'list-archived': 'Archives',
-	'list-archived-choice': 'Archivées',
 	'list-status-archived': 'Archivée',
 	'list-empty-archived': 'Aucune organisation archivée.',
 	'bulk-actions': 'Actions groupées',
@@ -669,7 +667,7 @@ describe('staff tenants route (organisations list)', () => {
 		};
 
 		beforeEach(() => {
-			mocks.search = { archived: 'archived' };
+			mocks.search = { status: 'archived' };
 			mocks.useStaffTenantsQuery.mockReturnValue(
 				queryResult({
 					data: {
@@ -698,6 +696,12 @@ describe('staff tenants route (organisations list)', () => {
 			expect(
 				screen.queryByTestId('staff-tenants-table-actions-tenant-3'),
 			).toBeNull();
+		});
+
+		test('an archived row is not opened: it has no detail page', () => {
+			renderPage();
+			fireEvent.click(screen.getAllByText('Initech Archive')[0]);
+			expect(mocks.navigate).not.toHaveBeenCalled();
 		});
 
 		test('marks the row with the Archivée badge', () => {

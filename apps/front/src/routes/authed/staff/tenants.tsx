@@ -17,7 +17,9 @@ import {
 	resolveSort,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
+import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
 import {
 	staffTenantsQueryOptions,
 	toStaffTenantRows,
@@ -41,7 +43,10 @@ import {
 	toggleAllTenantSelection,
 	toggleTenantSelection,
 } from './_tenants-list-config';
-import { TenantLifecycleActionsCell } from './_tenants-list-row-actions';
+import {
+	TENANT_RESTORE_PERMISSION,
+	TenantLifecycleActionsCell,
+} from './_tenants-list-row-actions';
 import { TenantStatCards } from './_tenants-list-stat-cards';
 import {
 	parseTenantListSearchParams,
@@ -58,6 +63,10 @@ const SERVER_SORT_IDS = new Set(['name', 'status', 'created_at', 'updated_at']);
 
 /** The page's list query, declared once: the loader warms it and the page reads
  * the same variables. The loader takes the first page (no cursor, decision 4). */
+/** Only « archived » is selected: the empty state then speaks of the archive. */
+const isArchivedOnly = (statuses: readonly string[]): boolean =>
+	statuses.length === 1 && statuses[0] === 'archived';
+
 const staffTenantsQueries = ({
 	search,
 }: {
@@ -69,6 +78,8 @@ const staffTenantsQueries = ({
 	const serverSort = SERVER_SORT_IDS.has(sort.id);
 
 	return {
+		// The restore gate reads it: warmed here so the row menu never appears late.
+		permissions: { options: staffJobPermissionsQueryOptions, variables: {} },
 		tenants: {
 			options: staffTenantsQueryOptions,
 			variables: {
@@ -76,8 +87,6 @@ const staffTenantsQueries = ({
 				// The API filters by status server-side, so a status filter reaches
 				// matching organisations on later pages instead of only the loaded one.
 				status: serializeTenantStatusFilter(search.status),
-				// Archived organisations are fetched only when the « Archives » filter is on.
-				includeDeleted: search.archived.length > 0,
 				sortId: serverSort ? sort.id : 'created_at',
 				sortOrder: serverSort ? sort.order : 'desc',
 			},
@@ -122,7 +131,6 @@ const StaffTenantsPage = () => {
 			search.occupancy.join(','),
 			search.locale.join(','),
 			search.invitations.join(','),
-			search.archived.join(','),
 			search.sortId ?? DEFAULT_SORT.id,
 			search.sortOrder ?? DEFAULT_SORT.order,
 		].join('|'),
@@ -151,6 +159,8 @@ const StaffTenantsPage = () => {
 	// The panel counters ignore the other filters but respect the search (#2275).
 	const panel = query.data?.panelCounts;
 
+	// Read once for the whole table (and warmed by the loader), not per row.
+	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
 	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
 
 	const filtersValue: ListFiltersValue = {
@@ -158,7 +168,6 @@ const StaffTenantsPage = () => {
 		occupancy: search.occupancy,
 		locale: search.locale,
 		invitations: search.invitations,
-		archived: search.archived,
 	};
 
 	const setFilters = (next: ListFiltersValue): void => {
@@ -169,7 +178,6 @@ const StaffTenantsPage = () => {
 			locale: (next.locale ?? []) as TenantListSearchParams['locale'],
 			invitations: (next.invitations ??
 				[]) as TenantListSearchParams['invitations'],
-			archived: (next.archived ?? []) as TenantListSearchParams['archived'],
 			cursor: undefined,
 		});
 	};
@@ -214,7 +222,9 @@ const StaffTenantsPage = () => {
 			panelCounts={buildTenantPanelFacetCounts(panel)}
 			countsKnown={countsKnown}
 			emptyText={
-				search.archived.length > 0 ? t('list-empty-archived') : t('list-empty')
+				isArchivedOnly(search.status)
+					? t('list-empty-archived')
+					: t('list-empty')
 			}
 			locale={locale}
 			cards={
@@ -223,12 +233,17 @@ const StaffTenantsPage = () => {
 				)
 			}
 			totals={buildTenantTotals(t, counts ?? null)}
-			onOpen={(row) =>
+			// An archived organisation has no detail page (the API answers 404):
+			// its row only offers the restore action.
+			onOpen={(row) => {
+				if (row.deletedAt !== null) {
+					return;
+				}
 				void navigate({
 					to: '/staff/tenants/$tenantId',
 					params: { tenantId: row.id },
-				})
-			}
+				});
+			}}
 			openLabel={(row) => t('list-open-row', { name: row.name })}
 			mobileCard={buildTenantMobileCard(t, locale)}
 			selection={{
@@ -239,6 +254,7 @@ const StaffTenantsPage = () => {
 			renderActions={(row) => (
 				<TenantLifecycleActionsCell
 					tenant={row}
+					mayRestore={mayRestore}
 					onSessionExpired={onSessionExpired}
 				/>
 			)}
@@ -283,6 +299,7 @@ const StaffTenantsPage = () => {
 					<TenantBulkActions
 						rows={rows}
 						selection={selection}
+						mayRestore={mayRestore}
 						onSessionExpired={onSessionExpired}
 					/>
 				</FloatingSelectionBar>

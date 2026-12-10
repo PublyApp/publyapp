@@ -13,70 +13,68 @@ const TENANT_NAME = 'Initech Suspended Co';
 const tenantRow = (page: Page, name: string) => page.getByRole('row', { name });
 
 /** A stateful API double: the organisation is live until DELETE archives it,
- * listed only when `include_deleted=true` while archived, and POST /restore
+ * listed only under `status=archived` while archived, and POST /restore
  * brings it back. Returns the requests the restore flow made. */
 const mockArchiveRestoreFlow = async (page: Page) => {
 	let archived = false;
 	const calls: string[] = [];
 
-	await page.route('**/staff/tenants**', async (route) => {
-		const request = route.request();
-		const url = request.url();
-		const { pathname, searchParams } = new URL(url);
+	// Only the three calls of this flow are answered; anything else under
+	// /staff/tenants falls through to the real API.
+	await page.route(
+		(url) =>
+			isApiPath(url.toString(), STAFF_TENANTS_PATH) ||
+			url.pathname === `${STAFF_TENANTS_PATH}/${TENANT_ID}` ||
+			url.pathname === `${STAFF_TENANTS_PATH}/${TENANT_ID}/restore`,
+		async (route) => {
+			const request = route.request();
+			const { pathname, searchParams } = new URL(request.url());
 
-		if (request.method() === 'GET' && isApiPath(url, STAFF_TENANTS_PATH)) {
-			const includeDeleted = searchParams.get('include_deleted') === 'true';
-			calls.push(`GET include_deleted=${includeDeleted}`);
-			const visible = !archived || includeDeleted;
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({
-					data: visible
-						? [
-								{
-									id: TENANT_ID,
-									name: TENANT_NAME,
-									status: 'Suspended',
-									usersCount: 2,
-									maxUsers: 10,
-									deletedAt: archived ? '2026-11-01T10:00:00Z' : null,
-								},
-							]
-						: [],
-					nextCursor: null,
-				}),
-			});
-			return;
-		}
+			if (request.method() === 'GET' && pathname === STAFF_TENANTS_PATH) {
+				const asksArchived = (searchParams.get('status') ?? '')
+					.split(',')
+					.includes('archived');
+				calls.push(`GET archived=${asksArchived}`);
+				const visible = archived ? asksArchived : !asksArchived;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({
+						data: visible
+							? [
+									{
+										id: TENANT_ID,
+										name: TENANT_NAME,
+										status: 'Suspended',
+										usersCount: 2,
+										maxUsers: 10,
+										deletedAt: archived ? '2026-11-01T10:00:00Z' : null,
+									},
+								]
+							: [],
+						nextCursor: null,
+					}),
+				});
+				return;
+			}
 
-		if (request.method() === 'DELETE' && pathname.endsWith(TENANT_ID)) {
-			archived = true;
-			calls.push('DELETE');
+			if (request.method() === 'DELETE') {
+				archived = true;
+				calls.push('DELETE');
+			} else if (request.method() === 'POST') {
+				archived = false;
+				calls.push('POST restore');
+			} else {
+				await route.fallback();
+				return;
+			}
 			await route.fulfill({
 				status: 200,
 				contentType: 'application/json',
 				body: JSON.stringify({}),
 			});
-			return;
-		}
-
-		if (
-			request.method() === 'POST' &&
-			pathname.endsWith(`${TENANT_ID}/restore`)
-		) {
-			archived = false;
-			calls.push('POST restore');
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({}),
-			});
-			return;
-		}
-
-		await route.fallback();
-	});
+		},
+	);
 
 	return calls;
 };
@@ -113,7 +111,7 @@ test.describe(
 				.getByRole('button', { name: 'Archived' })
 				.click();
 			await archivedRequest;
-			await expect(page).toHaveURL(/[?&]archived=archived(?:&|$)/);
+			await expect(page).toHaveURL(/[?&]status=archived(?:&|$)/);
 			await expect(tenantRow(page, TENANT_NAME)).toBeVisible();
 			await expect(
 				tenantRow(page, TENANT_NAME).getByText('Archived'),

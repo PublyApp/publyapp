@@ -1,5 +1,4 @@
 import {
-	IconArchive,
 	IconChartPie,
 	IconCircleDashed,
 	IconLanguage,
@@ -35,6 +34,7 @@ const TENANT_STATUS_ORDER = [
 	'active',
 	'pending',
 	'suspended',
+	'archived',
 ] as const satisfies readonly TenantStatusFilterKey[];
 
 /** The « Langues » panel values, in the prototype's order. */
@@ -112,7 +112,9 @@ export const buildTenantFilters = (
 			label: t(`list-status-${status}`),
 			icon: <StatusIcon status={status} />,
 		})),
-		valueOf: (row) => tenantStatusKey(row.status) ?? [],
+		// An archived row keeps its last live status but is only an « archived » one.
+		valueOf: (row) =>
+			row.deletedAt === null ? (tenantStatusKey(row.status) ?? []) : 'archived',
 	},
 	{
 		key: 'occupancy',
@@ -125,14 +127,6 @@ export const buildTenantFilters = (
 			{ value: 'available', label: t('list-seats-available') },
 		],
 		valueOf: (row) => occupancyBand(row) ?? [],
-	},
-	{
-		key: 'archived',
-		label: t('list-archived'),
-		icon: IconArchive,
-		panel: true,
-		choices: [{ value: 'archived', label: t('list-archived-choice') }],
-		valueOf: (row) => (row.deletedAt === null ? [] : 'archived'),
 	},
 	{
 		key: 'locale',
@@ -320,6 +314,7 @@ export const buildTenantFacetCounts = (
 			active: panel?.status?.active ?? null,
 			pending: panel?.status?.pending ?? null,
 			suspended: panel?.status?.suspended ?? null,
+			archived: panel?.status?.archived ?? null,
 		},
 		occupancy: {
 			full: counts?.full ?? null,
@@ -341,6 +336,7 @@ export const buildTenantPanelFacetCounts = (
 		active: panel?.status?.active ?? null,
 		pending: panel?.status?.pending ?? null,
 		suspended: panel?.status?.suspended ?? null,
+		archived: panel?.status?.archived ?? null,
 	},
 	occupancy: {
 		full: panel?.seats?.full ?? null,

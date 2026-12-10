@@ -24,8 +24,12 @@ definePreloadSuite({
 	linkTo: '/staff/tenants',
 	path: '/staff/tenants',
 	linkLabel: 'open tenants',
-	endpoints: [[['staff', 'tenants', 'get'], 1]],
-	warmed: 1,
+	endpoints: [
+		[['staff', 'tenants', 'get'], 1],
+		// The restore gate's permission payload, warmed with the list.
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 	pageTestId: 'staff-tenants-table',
 	variants: [
 		{
