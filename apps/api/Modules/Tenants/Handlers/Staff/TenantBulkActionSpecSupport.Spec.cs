@@ -42,6 +42,61 @@ internal static class TenantBulkActionSpecSupport {
 		);
 	}
 
+	public static string GetBulkRestoreUrl() {
+		return PathUtils.Join(
+			Routes.Staff.Root,
+			Routes.Tenants.ForStaff.Root,
+			Routes.Tenants.ForStaff.BulkRestore
+		);
+	}
+
+	// Seeds a tenant already soft-deleted (as DeleteTenantAsync leaves it).
+	public static async Task<SeededTenantSnapshot> SeedDeletedTenantAsync(
+		ApiFixture fixture,
+		string namePrefix,
+		TenantStatus status = TenantStatus.Suspended
+	) {
+		var seeded = await TenantBulkActionSpecSupport.SeedTenantAsync(
+			fixture,
+			namePrefix,
+			status
+		);
+		await using var db = fixture.OpenDb();
+		_ = await db.Context.Tenant
+			.IgnoreQueryFilters()
+			.Where(t => t.Id == seeded.TenantId)
+			.ExecuteUpdateAsync(setters => setters
+				.SetProperty(t => t.IsDeleted, true)
+				.SetProperty(t => t.DeletedAt, DateTime.UtcNow));
+
+		return seeded;
+	}
+
+	// Seeds a deleted tenant plus a live tenant re-using its code (the unique
+	// index covers live rows only), so restoring the deleted one must conflict.
+	public static async Task<SeededTenantSnapshot> SeedDeletedTenantWithLiveCodeOwnerAsync(
+		ApiFixture fixture,
+		string namePrefix
+	) {
+		var deleted = await TenantBulkActionSpecSupport.SeedDeletedTenantAsync(
+			fixture,
+			namePrefix
+		);
+		var row = await TenantBulkActionSpecSupport
+			.GetTenantIgnoringFiltersAsync(fixture, deleted.TenantId);
+		if (row is null) {
+			throw new InvalidOperationException("Seeded tenant could not be loaded.");
+		}
+
+		_ = await TenantTestHelper.SeedTenantAsync(
+			fixture,
+			$"{namePrefix} Live Owner {Guid.NewGuid():N}",
+			code: row.Code
+		);
+
+		return deleted;
+	}
+
 	public static HttpRequestMessage CreateJsonRequest(
 		string url,
 		string? sessionToken,

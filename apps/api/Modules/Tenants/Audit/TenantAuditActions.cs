@@ -12,11 +12,13 @@ public static class TenantAuditActions {
 		public const string Reactivated = "tenant.reactivated";
 		public const string Updated = "tenant.updated";
 		public const string Deleted = "tenant.deleted";
+		public const string Restored = "tenant.restored";
 
 		public static class Bulk {
 			public const string Suspended = "tenant.bulk.suspended";
 			public const string Reactivated = "tenant.bulk.reactivated";
 			public const string Deleted = "tenant.bulk.deleted";
+			public const string Restored = "tenant.bulk.restored";
 		}
 	}
 }
