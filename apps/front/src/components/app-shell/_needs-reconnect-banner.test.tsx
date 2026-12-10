@@ -50,9 +50,10 @@ vi.mock('~/lib/query/provider-capabilities', async (importOriginal) => ({
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
 		status: 'ready',
-		can: () =>
-			permissionKeys.includes('*') ||
-			permissionKeys.includes('tenant.socialaccounts.manage'),
+		can: (...keys: string[]) =>
+			keys.every(
+				(key) => permissionKeys.includes('*') || permissionKeys.includes(key),
+			),
 	}),
 }));
 

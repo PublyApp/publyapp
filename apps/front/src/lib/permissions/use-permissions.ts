@@ -60,6 +60,10 @@ export const usePermissions = (
 		select: toEffectivePermissions,
 	});
 
+	// Not applicable on this surface: never surface a cached tenant result.
+	if (!enabled) {
+		return { status: 'pending', can: NO_PERMISSIONS.can };
+	}
 	// Stale data wins over a failed refetch (session-stable, as before).
 	if (query.isSuccess || query.data !== undefined) {
 		return { status: 'ready', can: query.data.can };

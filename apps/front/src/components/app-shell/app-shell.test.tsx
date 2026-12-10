@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
 	// #142 facade hook return value; `undefined` = loading/unresolved → the
 	// full rail renders (the shell must not filter on an absent payload).
 	tenantPermissions: undefined as string[] | undefined,
+	// `enabled` option the shell passed to the permissions facade last render.
+	permissionsEnabled: undefined as boolean | undefined,
 	linkPrevSearch: {},
 	// Not exercising breadcrumb behavior in this file (this app-shell unit
 	// suite mocks the router wholesale — the AUTHORITATIVE breadcrumb tests
@@ -155,14 +157,17 @@ vi.mock('./_needs-reconnect-banner', () => ({
 // query layer. The AUTHORITATIVE permission-filter tests live in
 // route-metadata.test.tsx (pure) and the e2e/integration surface.
 vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () =>
-		mocks.tenantPermissions === undefined
-			? { status: 'pending', can: () => false }
-			: {
-					status: 'ready',
-					can: (...keys: string[]) =>
-						keys.every((key) => mocks.tenantPermissions?.includes(key)),
-				},
+	usePermissions: (options?: { enabled?: boolean }) => {
+		mocks.permissionsEnabled = options?.enabled;
+		if (mocks.tenantPermissions === undefined) {
+			return { status: 'pending', can: () => false };
+		}
+		return {
+			status: 'ready',
+			can: (...keys: string[]) =>
+				keys.every((key) => mocks.tenantPermissions?.includes(key)),
+		};
+	},
 }));
 
 vi.mock('~/components/ui/drawer', () => ({
@@ -573,6 +578,23 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		);
 
 		expect(screen.queryByTestId('drawer-root')).toBeNull();
+	});
+
+	test('the shell disables the tenant permissions request on a staff surface and enables it on a tenant one', () => {
+		const { unmount } = render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+		expect(mocks.permissionsEnabled).toBe(false);
+		unmount();
+
+		render(
+			<AppShell mode="authed" pathname="/tenant/account">
+				content
+			</AppShell>,
+		);
+		expect(mocks.permissionsEnabled).toBe(true);
 	});
 
 	test('the shell renders no SimpleBar wrapper — native styled scrollbars own the main area', () => {
