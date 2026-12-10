@@ -20,6 +20,9 @@ using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Invitations.Jobs;
 using PublyApp.Api.Modules.Jobs.Jobs;
 using PublyApp.Api.Modules.Messaging.Jobs;
+using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.SocialAccounts.Providers.Mastodon;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 using Xunit;
 
@@ -135,6 +138,12 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 
 		AppRoleCompositionSpec._AssertJobProducerResolves(host.Services, "worker");
 		AppRoleCompositionSpec._AssertEmailJobHandlersResolve(host.Services);
+
+		// The worker resolves the real session routing and the publish handler (#2739): no
+		// fallback placeholder stands in for the session provider any more.
+		scope.ServiceProvider.GetRequiredService<ISocialSessionProvider>()
+			.Should().BeOfType<RoutingSocialSessionAdapter>();
+		scope.ServiceProvider.GetRequiredService<PublishPublicationJobHandler>();
 	}
 
 	// --- all role: both surfaces -------------------------------------------------

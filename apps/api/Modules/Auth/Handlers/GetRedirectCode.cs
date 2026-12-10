@@ -69,21 +69,49 @@ public sealed class GetRedirectCode {
 		}
 
 		// Staff users always redirect to staff dashboard
-		if (isUserStaffUser) {
+		// (never an impersonation session: it falls through to its single tenant)
+		if (isUserStaffUser && authContext.MayActOnStaffSurface()) {
 			return TypedResults.Ok(new GetRedirectCodeResult { RedirectCode = "staff" });
 		}
 
 		// Load tenants once - used by both hint validation and fallback
 		var tenantsResult = await accountService.GetUserTenantsForPickerAsync(
-			userId, limit: 50, cancellationToken: cancellationToken
+			new GetUserTenantsArgs(userId, 50, authContext.RestrictedTenantId()), cancellationToken
 		);
 
+		var hintResult = await GetRedirectCode._TryTenantHintAsync(
+			query,
+			authContext,
+			userId,
+			tenantsResult,
+			accountService,
+			logger,
+			cancellationToken
+		);
+
+		return TypedResults.Ok(
+			hintResult ?? GetRedirectCode._SelectFromTenants(userId, tenantsResult, logger)
+		);
+	}
+
+	// Returns the hinted tenant when the user may use it, otherwise null (fall through to selection).
+	private static async Task<GetRedirectCodeResult?> _TryTenantHintAsync(
+		GetRedirectCodeQuery query,
+		IRequestAuthContext authContext,
+		Guid userId,
+		UserTenantsForPickerResult tenantsResult,
+		IAccountService accountService,
+		ILogger<GetRedirectCode> logger,
+		CancellationToken cancellationToken
+	) {
 		var tenantIdHint = query.GetTenantId();
 
 		// If tenant hint provided, validate access (including tenant status)
 		if (tenantIdHint is Guid hintTenantId) {
+			// An impersonation session never confirms a tenant other than its own.
 			var isMemberOfActiveTenant =
-				await accountService.IsUserMemberOfActiveTenantAsync(
+				authContext.MayActOnTenant(hintTenantId)
+				&& await accountService.IsUserMemberOfActiveTenantAsync(
 					userId, hintTenantId, cancellationToken
 				);
 
@@ -95,10 +123,10 @@ public sealed class GetRedirectCode {
 						hintTenantId, userId
 					);
 				}
-				return TypedResults.Ok(new GetRedirectCodeResult {
+				return new GetRedirectCodeResult {
 					RedirectCode = hintTenantId.ToString(),
 					HasSuspendedTenants = tenantsResult.HasSuspendedTenants,
-				});
+				};
 			}
 
 			// Hint is stale/invalid - fall through to tenant selection
@@ -111,6 +139,14 @@ public sealed class GetRedirectCode {
 			}
 		}
 
+		return null;
+	}
+
+	private static GetRedirectCodeResult _SelectFromTenants(
+		Guid userId,
+		UserTenantsForPickerResult tenantsResult,
+		ILogger<GetRedirectCode> logger
+	) {
 		// No accessible tenants and no deleted tenant membership - unauthorized
 		if (tenantsResult.TotalCount == 0 && !tenantsResult.HasDeletedTenants) {
 			if (logger.IsEnabled(LogLevel.Warning)) {
@@ -119,9 +155,9 @@ public sealed class GetRedirectCode {
 					userId
 				);
 			}
-			return TypedResults.Ok(new GetRedirectCodeResult {
+			return new GetRedirectCodeResult {
 				RedirectCode = "unauthorized",
-			});
+			};
 		}
 
 		// Exactly 1 ACTIVE tenant - redirect directly
@@ -135,10 +171,10 @@ public sealed class GetRedirectCode {
 					userId, activeTenant.Id
 				);
 			}
-			return TypedResults.Ok(new GetRedirectCodeResult {
+			return new GetRedirectCodeResult {
 				RedirectCode = activeTenant.Id.ToString(),
 				HasSuspendedTenants = tenantsResult.HasSuspendedTenants,
-			});
+			};
 		}
 
 		// Multiple active tenants OR all suspended - show picker
@@ -148,9 +184,9 @@ public sealed class GetRedirectCode {
 				userId, tenantsResult.TotalCount, tenantsResult.ActiveCount
 			);
 		}
-		return TypedResults.Ok(new GetRedirectCodeResult {
+		return new GetRedirectCodeResult {
 			RedirectCode = "tenant-picker",
 			HasSuspendedTenants = tenantsResult.HasSuspendedTenants,
-		});
+		};
 	}
 }

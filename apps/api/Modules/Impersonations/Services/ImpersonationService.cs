@@ -5,6 +5,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Entities;
+using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Users.Services;
 namespace PublyApp.Api.Modules.Impersonations.Services;
 
@@ -40,10 +41,6 @@ public interface IImpersonationService {
 
 	Task<Session> CreateImpersonationSessionAsync(
 		CreateImpersonationSessionArgs args,
-		CancellationToken cancellationToken = default);
-
-	Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
 		CancellationToken cancellationToken = default);
 }
 
@@ -95,6 +92,7 @@ public class ImpersonationService : IImpersonationService {
 			Token = ImpersonationService._GenerateSessionToken(),
 			ExpiresAt = expiresAt,
 			IsImpersonation = true,
+			ImpersonatedTenantId = tenantId,
 			ImpersonatingStaffUserId = staffUserId,
 			ImpersonationReason = reason,
 			ImpersonationExpiresAt = expiresAt
@@ -171,7 +169,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: args.EndedByStaffUserId,
-			action: AuditActions.ImpersonationEnded,
+			action: ImpersonationAuditActions.Impersonation.Ended,
 			targetId: args.SessionId,
 			details: new {
 				ImpersonatedUserId = session.UserId,
@@ -194,7 +192,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: staffUserId,
-			action: AuditActions.ImpersonationStarted,
+			action: ImpersonationAuditActions.Impersonation.Started,
 			targetId: tenantId,
 			details: new {
 				Reason = reason,
@@ -205,31 +203,6 @@ public class ImpersonationService : IImpersonationService {
 		);
 
 		_ = this._DbContext.AuditLog.Add(auditLog);
-	}
-
-	public async Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
-		CancellationToken cancellationToken = default
-	) {
-		var sessionQuery =
-			from s in this._DbContext.Session
-			where s.Token == sessionToken && s.IsImpersonation
-			select s;
-
-		var session = await sessionQuery.FirstOrDefaultAsync(cancellationToken);
-
-		if (session is null || !session.IsImpersonationValid()) {
-			return false;
-		}
-
-		// The session stays valid only while the impersonated user still has a usable
-		// tenant membership (same rule as the tenant request filter).
-		var liveMembershipQuery =
-			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
-			where ua.UserId == session.UserId
-			select ua.Id;
-
-		return await liveMembershipQuery.AnyAsync(cancellationToken);
 	}
 
 	private static string _GenerateSessionToken() {

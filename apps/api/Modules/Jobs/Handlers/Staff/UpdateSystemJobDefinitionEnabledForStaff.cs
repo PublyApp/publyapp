@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Services;
 
 namespace PublyApp.Api.Modules.Jobs.Handlers.Staff;
@@ -106,8 +106,8 @@ public sealed class UpdateSystemJobDefinitionEnabledForStaff {
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
 				Action: updated.IsEnabled
-					? AuditActions.JobSystemJobEnabled
-					: AuditActions.JobSystemJobDisabled,
+					? JobAuditActions.Job.SystemJob.Enabled
+					: JobAuditActions.Job.SystemJob.Disabled,
 				TargetId: parsedId,
 				Details: new { IsEnabled = updated.IsEnabled }
 			),

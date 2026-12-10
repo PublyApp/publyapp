@@ -1,3 +1,4 @@
+using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Lib;
@@ -7,6 +8,21 @@ public interface IRequestAuthContext {
 	string? SessionToken { get; set; }
 	Guid? UserId { get; set; }
 	bool IsAuthenticated { get; }
+
+	/// <summary>
+	/// The session behind the request, set by SessionAuthFilter. Handlers never read it: they ask
+	/// <see cref="MayActOnTenant"/>, <see cref="MayActOnStaffSurface"/> and <see cref="RestrictedTenantId"/>.
+	/// </summary>
+	Session? Session { get; set; }
+
+	/// <summary>Whether the session may act on this tenant (impersonation sessions: only their own).</summary>
+	bool MayActOnTenant(Guid tenantId);
+
+	/// <summary>Whether the session may use the staff surface (impersonation sessions may not).</summary>
+	bool MayActOnStaffSurface();
+
+	/// <summary>The only tenant the session may list or act on, null when it is not restricted.</summary>
+	Guid? RestrictedTenantId();
 
 	// Staff scope
 	UserAccount? AccountStaff { get; set; }
@@ -35,6 +51,20 @@ public class RequestAuthContext : IRequestAuthContext {
 	// Session/Identity
 	public string? SessionToken { get; set; }
 	public Guid? UserId { get; set; }
+
+	public Session? Session { get; set; }
+
+	public bool MayActOnTenant(Guid tenantId) {
+		return this.Session?.IsUsableForTenant(tenantId) ?? true;
+	}
+
+	public bool MayActOnStaffSurface() {
+		return this.Session?.IsUsableOnStaffSurface() ?? true;
+	}
+
+	public Guid? RestrictedTenantId() {
+		return this.Session?.RestrictedTenantId();
+	}
 
 	public bool IsAuthenticated {
 		get {

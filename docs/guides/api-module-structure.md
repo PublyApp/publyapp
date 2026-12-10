@@ -15,6 +15,7 @@ Each `apps/api/Modules/<Domain>/` module is a complete vertical slice containing
 - **Handlers** (`Handlers/<Scope>/*.cs`) — HTTP request handlers
 - **Endpoints** (`Endpoints/*.cs`) — route mappings per scope (anonymous/staff/tenant)
 - **Permissions** (`Permissions/*.cs`) — permission constants/objects for seeding + route enforcement
+- **Audit actions** (`Audit/<Module>AuditActions.cs`) — the audit actions the module writes: a static class marked `[AuditActionsDeclaration]`, nested classes following the stored value (`tenant.role.created` is `RoleAuditActions.Tenant.Role.Created`). `AuditActionsRegistry` discovers every marked class, so a new action is one constant in its module and needs no other registration. A shared event is declared once, by the module that owns it; other modules reference that declaration. Stored values never change (a spec freezes the full list)
 
 ## Module Examples
 

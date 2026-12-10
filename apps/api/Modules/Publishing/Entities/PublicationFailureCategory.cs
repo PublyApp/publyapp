@@ -20,6 +20,11 @@ public enum PublicationFailureCategory {
 	/// provider role, then marks the post published or retries.
 	/// </summary>
 	NeedsReview = 5,
+	/// <summary>
+	/// The network has no integration on the account's route (#2739): retrying cannot help,
+	/// so the UI offers no retry. The account itself is fine.
+	/// </summary>
+	Unsupported = 6,
 }
 
 /// <summary>
@@ -52,4 +57,6 @@ public enum PublicationFailureReason {
 	LeftAggregator = 11,
 	/// <summary>The earlier write could not be confirmed, so nothing was sent again.</summary>
 	CannotConfirm = 12,
+	/// <summary>The network has no integration on the account's route; the account itself is fine.</summary>
+	ProviderNotSupported = 13,
 }

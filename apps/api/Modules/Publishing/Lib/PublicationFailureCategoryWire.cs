@@ -22,6 +22,7 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.MediaMissing => "media_missing",
 			PublicationFailureReason.LeftAggregator => "left_aggregator",
 			PublicationFailureReason.CannotConfirm => "cannot_confirm",
+			PublicationFailureReason.ProviderNotSupported => "provider_not_supported",
 			_ => throw new ArgumentOutOfRangeException(
 				nameof(reason), reason, "Unhandled PublicationFailureReason"
 			),
@@ -226,6 +227,7 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureCategory.RetryLater => "retry_later",
 			PublicationFailureCategory.Unknown => "unknown",
 			PublicationFailureCategory.NeedsReview => "needs_review",
+			PublicationFailureCategory.Unsupported => "unsupported",
 			_ => throw new ArgumentOutOfRangeException(
 				nameof(category), category, "Unhandled PublicationFailureCategory"
 			),
@@ -267,6 +269,7 @@ public static class PublicationFailureCategoryWire {
 				or PublicationFailureReason.PostUnpublishable
 				or PublicationFailureReason.ContentRefused
 				or PublicationFailureReason.MediaMissing => PublicationFailureCategory.FixContent,
+			PublicationFailureReason.ProviderNotSupported => PublicationFailureCategory.Unsupported,
 			PublicationFailureReason.MissedWhilePaused
 				or PublicationFailureReason.AttemptsExhausted
 				or PublicationFailureReason.OperatorDisabled => PublicationFailureCategory.RetryLater,

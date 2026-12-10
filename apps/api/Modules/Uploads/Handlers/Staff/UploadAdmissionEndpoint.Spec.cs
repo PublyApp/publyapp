@@ -15,7 +15,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -131,7 +131,7 @@ public sealed class UploadAdmissionEndpointSpec : IClassFixture<ApiFixture> {
 	private async Task<int> _CountUploadAuditsAsync() {
 		await using var db = this._Fixture.OpenDb();
 		return await db.Context.AuditLog.CountAsync(
-			log => log.Action == AuditActions.UploadCreated
+			log => log.Action == UploadAuditActions.Upload.Created
 		);
 	}
 
@@ -245,7 +245,7 @@ public sealed class UploadAdmissionConfiguredBudgetEndpointSpec : IClassFixture<
 	private async Task<int> _CountUploadAuditsAsync() {
 		await using var db = this._Fixture.OpenDb();
 		return await db.Context.AuditLog.CountAsync(
-			log => log.Action == AuditActions.UploadCreated
+			log => log.Action == UploadAuditActions.Upload.Created
 		);
 	}
 

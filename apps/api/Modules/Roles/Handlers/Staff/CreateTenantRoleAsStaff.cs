@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
 
@@ -183,7 +183,7 @@ public sealed class CreateTenantRoleAsStaff {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.TenantRoleCreated,
+					Action: RoleAuditActions.Tenant.Role.Created,
 					TargetId: success.Role.Id,
 					Details: new {
 						// Keep audit payload aligned with preview/table data so staff can reconcile

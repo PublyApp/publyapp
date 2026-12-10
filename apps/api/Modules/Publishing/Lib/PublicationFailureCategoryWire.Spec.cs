@@ -39,6 +39,15 @@ public sealed class PublicationFailureCategoryWireSpec {
 		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Paused, null).Should().Be("reconnect");
 		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, PublicationFailureCategory.NeedsReview)
 			.Should().Be("needs_review");
+		PublicationFailureCategoryWire.FormatForStatus(PublicationStatus.Failed, PublicationFailureCategory.Unsupported)
+			.Should().Be("unsupported");
+	}
+
+	[Fact]
+	public void ItShouldShowAnUnsupportedNetworkUnderItsOwnCategoryEvenWhenOnlyTheReasonIsStored() {
+		PublicationFailureCategoryWire.FormatForStatus(
+			PublicationStatus.Failed, null, PublicationFailureReason.ProviderNotSupported
+		).Should().Be("unsupported");
 	}
 
 	[Theory]
@@ -165,6 +174,7 @@ public sealed class PublicationFailureCategoryWireSpec {
 	[InlineData(PublicationFailureReason.MediaMissing, "media_missing")]
 	[InlineData(PublicationFailureReason.LeftAggregator, "left_aggregator")]
 	[InlineData(PublicationFailureReason.CannotConfirm, "cannot_confirm")]
+	[InlineData(PublicationFailureReason.ProviderNotSupported, "provider_not_supported")]
 	public void ItShouldFormatEachJobHandlerReasonAsItsWireCode(PublicationFailureReason reason, string wire) {
 		PublicationFailureCategoryWire.FormatReason(reason).Should().Be(wire);
 	}

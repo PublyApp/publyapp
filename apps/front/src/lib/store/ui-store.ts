@@ -33,16 +33,7 @@ type PersistedColorValue = {
 
 const isBrowser = typeof window !== 'undefined';
 
-const DEFAULT_UI_STATE: UiState = {
-	colorScheme: DEFAULT_COLOR_SCHEME,
-	sidebarOpen: DEFAULT_SIDEBAR_OPEN,
-};
-
 const readLocalStorageValue = (key: string): string | null => {
-	if (!isBrowser) {
-		return null;
-	}
-
 	return browserStorage.get(key);
 };
 
@@ -92,10 +83,6 @@ const parsePersistedSidebarState = (value: string | null): boolean | null => {
 };
 
 const readLegacySidebarState = (): boolean => {
-	if (!isBrowser) {
-		return DEFAULT_SIDEBAR_OPEN;
-	}
-
 	const rawColorState = readLocalStorageValue(COLOR_SCHEME_STORAGE_KEY);
 	if (!rawColorState) {
 		return DEFAULT_SIDEBAR_OPEN;
@@ -115,10 +102,6 @@ const readLegacySidebarState = (): boolean => {
 };
 
 const readPersistedSidebarOpen = (): boolean => {
-	if (!isBrowser) {
-		return DEFAULT_SIDEBAR_OPEN;
-	}
-
 	const persistedSidebarOpen = parsePersistedSidebarState(
 		readLocalStorageValue(SIDEBAR_OPEN_STORAGE_KEY),
 	);
@@ -131,10 +114,6 @@ const readPersistedSidebarOpen = (): boolean => {
 };
 
 const writeColorScheme = (colorScheme: ColorScheme) => {
-	if (!isBrowser) {
-		return;
-	}
-
 	browserStorage.set(
 		COLOR_SCHEME_STORAGE_KEY,
 		JSON.stringify({
@@ -147,10 +126,6 @@ const writeColorScheme = (colorScheme: ColorScheme) => {
 };
 
 const writeSidebarOpen = (sidebarOpen: boolean) => {
-	if (!isBrowser) {
-		return;
-	}
-
 	browserStorage.set(SIDEBAR_OPEN_STORAGE_KEY, JSON.stringify(sidebarOpen));
 };
 
@@ -193,10 +168,6 @@ const readPersistedUiState = (): Pick<
 	UiState,
 	'colorScheme' | 'sidebarOpen'
 > => {
-	if (!isBrowser) {
-		return DEFAULT_UI_STATE;
-	}
-
 	const colorScheme = parsePersistedColorState(
 		readLocalStorageValue(COLOR_SCHEME_STORAGE_KEY),
 	);
