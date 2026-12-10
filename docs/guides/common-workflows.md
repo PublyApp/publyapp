@@ -41,7 +41,7 @@ Rules: [`domain-model.md`](domain-model.md), [`api-module-structure.md`](api-mod
 2. Implement one tenant interface from `apps/api/Data/IEntity.cs`: `ITenantEntity`, `IOptionalTenantEntity` or `INoTenantEntity`.
 3. Inherit `BaseAttributes` (`apps/api/Data/BaseAttributes.cs`) for audit fields. Pure junction entities are the exception: see `AGENTS.md`.
 4. Add a `DbSet<Entity>` property to `apps/api/Data/DbContext/AppDbContext.cs`.
-5. `just dev` must be running (the recipes fail fast without the AppHost Postgres), then:
+5. Then (`just db-migrate` fails fast unless `just dev` is running the AppHost Postgres):
 
 ```bash
 just db-add Add<Entity>Table
@@ -55,8 +55,8 @@ just db-migrate
 
 UX rules, mutation-hook shape and backend contract: [`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md) (read its normative/not-normative split first).
 
-1. **Handler** under `Handlers/<Scope>/` taking an id array, validated with `maxCount: 100` (frontend constant `BULK_ACTION_MAX_COUNT`, `packages/shared-ts/src/lib/constants.ts`).
-2. **Service method** that batches: one SELECT, one tracker pass, one `SaveChangesAsync`, not a loop over the per-item method. `apps/api/Lib/Bulk/BulkActionRunner.cs` is the shared runner.
+1. **Handler** under `Handlers/<Scope>/` taking an id array, validated with `maxCount: 100` (cap and its frontend twin: [`project-conventions.md`](project-conventions.md#validation)). `apps/api/Lib/Bulk/BulkActionRunner.cs` is the shared handler-side runner (parse ids, run the operation, audit, build the response); see the existing `Handlers/Staff/Bulk*.cs`.
+2. **Service method** that batches: one SELECT, one tracker pass, one `SaveChangesAsync`, not a loop over the per-item method.
 3. **Audit** through `IAuditLogService` (`LogManyAsync`), one row per affected entity.
 4. **Endpoint** with `.WithPermission(...)`; route constant `BulkDelete`-style (`/bulk-<action>`), see `Routes.Roles.cs`.
 5. **Frontend**: pass a `selection` (`useRowSelection`) to `DataTable` (`apps/front/src/components/table/`); the actions live in a route-local `_<name>-bulk-actions.tsx` using `BulkActionsTrigger` (`apps/front/src/components/ui/bulk-actions-trigger.tsx`). Example: `apps/front/src/routes/authed/staff/roles/_roles-bulk-actions.tsx`.
@@ -69,4 +69,4 @@ UX rules, mutation-hook shape and backend contract: [`bulk-action-ux-conventions
 3. Enforce it at the route: `.WithPermission([AppPermissions.Staff.<Slice>.<KEY>])` on the endpoint (`PermissionFilter`, `apps/api/Lib/Filters/PermissionFilter.cs`). All listed permissions are required.
 4. Catalogue snapshot specs (`apps/api/Modules/Permissions/Entities/*CatalogSnapshot.Spec.cs`) will fail until updated: update them deliberately.
 
-Handlers do not re-check permissions; they read the caller from `IRequestAuthContext` when they need it (`GetRequiredStaffAccount()`, `MayActOnTenant(...)`).
+Route-level `.WithPermission()` is the preferred pattern; the dynamic fallback is for the rare case the scope cannot be in the route. See [`api-module-structure.md`](api-module-structure.md) ("Pattern 1" / "Pattern 2").

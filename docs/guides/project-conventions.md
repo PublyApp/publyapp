@@ -7,7 +7,7 @@
 
 - Backend routes use kebab-case: `/staff/staff-users`.
 - Backend route constants: `apps/api/Lib/Routes/Routes.cs` (scope roots) plus one partial class per module, `apps/api/Modules/<Domain>/Routes.<Domain>.cs`.
-- Frontend routes are declared in `apps/front/src/routes.ts`; path segment names shared with the backend live in `packages/shared-ts/src/lib/constants.ts`.
+- Frontend routes are declared in `apps/front/src/routes.ts`.
 
 ## API Contract Naming
 
@@ -29,8 +29,7 @@ When adding or changing API contracts:
 
 ## API Response Format
 
-- Message-only successes return `ApiResponse` (`Message`, `Key`; `apps/api/Lib/ApiResponse.cs`). Endpoints that return domain data return `Ok<T>` / `Created<T>` with the entity DTO instead.
-- Errors are RFC 7807 problem details built only through `TypedProblems.*` (`apps/api/Lib/ProblemResults/TypedProblems.cs`): `AppProblemDetails` for 400/401/403/404/500, `ValidationProblemDetails` (with an `errors` map) for 422. Both carry a `translationKey` the frontend translates.
+- Success and error shapes (`ApiResponse`, `TypedProblems.*`, RFC 7807, 422 `errors` map) are in `AGENTS.md` (Backend Architecture, Project Conventions); sources: `apps/api/Lib/ApiResponse.cs`, `apps/api/Lib/ProblemResults/TypedProblems.cs`.
 - Translation keys come from `packages/shared-ts/src/lib/i18n/json/response-message.en.json` (generated into `ResponseKeys` at build).
 
 ## Validation
@@ -43,4 +42,4 @@ When adding or changing API contracts:
 
 - Backend: structured logging with `ILogger`/Serilog and contextual information; always log before rethrowing.
 - Frontend: error views, the 401/403 logout split and mutation feedback are specified in [`front/conventions.md`](front/conventions.md) ("Error Views and Logout", "Mutation Feedback Ownership") and [`frontend-error-handling.md`](frontend-error-handling.md) (`ApiFailure`; only its sections labelled front are current).
-- Frontend/Node code: use `logger` from `@org/shared-ts/lib/logger`, not `console.*` (enforced by `publy/no-console-in-source`, see [`lint-rules.md`](lint-rules.md)). The rule covers application source files only; test files and Node CLI entrypoints are not reported.
+- Frontend/Node code: use `logger`, not `console.*` (`AGENTS.md`; scope and exemptions of `publy/no-console-in-source`: [`lint-rules.md`](lint-rules.md)).

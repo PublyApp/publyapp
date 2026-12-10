@@ -558,7 +558,7 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 
 ## Project Conventions
 
-For detailed conventions (route naming, API response format with JSON examples, validation, error handling, logger rules), see:
+For detailed conventions (route naming, API response format, validation, error handling, logger rules), see:
 [`docs/guides/project-conventions.md`](docs/guides/project-conventions.md)
 
 **Key rules (always apply):**
