@@ -1,4 +1,9 @@
-import { IconPlayerPause, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+	IconArchiveOff,
+	IconPlayerPause,
+	IconRefresh,
+	IconTrash,
+} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,17 +13,32 @@ import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
+import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import {
 	invalidateStaffTenants,
 	type StaffTenantRow,
 	useDeleteStaffTenantMutation,
 	useReactivateStaffTenantMutation,
+	useRestoreStaffTenantMutation,
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
+import {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-export type PendingLifecycleAction = 'suspend' | 'reactivate' | 'delete' | null;
+export type PendingLifecycleAction =
+	| 'suspend'
+	| 'reactivate'
+	| 'delete'
+	| 'restore'
+	| null;
+
+/** The staff permission that gates restoring an archived organisation. */
+export const TENANT_RESTORE_PERMISSION = 'staff.tenants.restore';
 
 const TENANT_STATUS_ACTIVE = 'Active';
 const TENANT_STATUS_SUSPENDED = 'Suspended';
@@ -40,6 +60,12 @@ const getConfirmDialogConfig = (
 				title: t('reactivate-tenant'),
 				description: t('reactivate-tenant-confirm', { name: tenantName }),
 				confirmLabel: t('reactivate'),
+			};
+		case 'restore':
+			return {
+				title: t('restore-tenant'),
+				description: t('restore-tenant-confirm', { name: tenantName }),
+				confirmLabel: t('restore'),
 			};
 		case 'delete':
 			return {
@@ -71,17 +97,30 @@ export const TenantLifecycleActionsCell = ({
 	const suspendTenantMutation = useSuspendStaffTenantMutation();
 	const reactivateTenantMutation = useReactivateStaffTenantMutation();
 	const deleteTenantMutation = useDeleteStaffTenantMutation();
+	const restoreTenantMutation = useRestoreStaffTenantMutation();
+	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
 
-	const canSuspend = tenant.status === TENANT_STATUS_ACTIVE;
-	const canReactivate = tenant.status === TENANT_STATUS_SUSPENDED;
-	const canDelete = tenant.status === TENANT_STATUS_SUSPENDED;
+	// An archived organisation keeps its last live status, but only a restore
+	// applies to it: the live lifecycle actions would target a hidden row.
+	const isArchived = tenant.deletedAt !== null;
+	const canSuspend = !isArchived && tenant.status === TENANT_STATUS_ACTIVE;
+	const canReactivate =
+		!isArchived && tenant.status === TENANT_STATUS_SUSPENDED;
+	const canDelete = !isArchived && tenant.status === TENANT_STATUS_SUSPENDED;
+	const canRestore = isArchived && mayRestore;
 	const isActionPending =
 		suspendTenantMutation.isPending ||
 		reactivateTenantMutation.isPending ||
-		deleteTenantMutation.isPending;
+		deleteTenantMutation.isPending ||
+		restoreTenantMutation.isPending;
 
-	const performAction = async (action: 'suspend' | 'reactivate' | 'delete') => {
+	const performAction = async (
+		action: 'suspend' | 'reactivate' | 'delete' | 'restore',
+	) => {
 		try {
+			if (action === 'restore') {
+				await restoreTenantMutation.mutateAsync({ tenantId: tenant.id });
+			}
 			if (action === 'suspend') {
 				await suspendTenantMutation.mutateAsync({ tenantId: tenant.id });
 			}
@@ -95,6 +134,14 @@ export const TenantLifecycleActionsCell = ({
 			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
+				return;
+			}
+			if (action === 'restore') {
+				toastLocalMutationResult.error(
+					getFailureMessage(toApiFailure(error), {
+						fallback: t('tenant-restore-failure'),
+					}),
+				);
 			}
 			return;
 		}
@@ -103,7 +150,7 @@ export const TenantLifecycleActionsCell = ({
 		await invalidateStaffTenants(queryClient);
 	};
 
-	if (!canSuspend && !canReactivate && !canDelete) {
+	if (!canSuspend && !canReactivate && !canDelete && !canRestore) {
 		return (
 			<span className="text-muted-foreground">
 				<span aria-hidden="true">—</span>
@@ -120,6 +167,15 @@ export const TenantLifecycleActionsCell = ({
 				ariaLabel={t('actions-for', { name: tenant.name })}
 				testId={`staff-tenants-table-actions-${tenant.id}`}
 			>
+				{canRestore ? (
+					<DropdownMenuItem
+						disabled={isActionPending}
+						onClick={() => setPendingAction('restore')}
+					>
+						<IconArchiveOff />
+						{t('restore')}
+					</DropdownMenuItem>
+				) : null}
 				{canReactivate ? (
 					<DropdownMenuItem
 						disabled={isActionPending}

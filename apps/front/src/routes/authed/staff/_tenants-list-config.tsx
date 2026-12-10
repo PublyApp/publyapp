@@ -1,4 +1,5 @@
 import {
+	IconArchive,
 	IconChartPie,
 	IconCircleDashed,
 	IconLanguage,
@@ -6,8 +7,6 @@ import {
 import type { FilterCounts } from '~/components/list/filter-menu';
 import type { ListFilter } from '~/components/list/list-types';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
@@ -19,7 +18,11 @@ import type {
 } from '@org/client-ts/models/index';
 
 import { tenantColumns } from './_tenants-list-columns';
-import { StatusIcon, type TenantStatusFilterKey } from './_tenants-list-model';
+import {
+	StatusIcon,
+	TenantStatusBadge,
+	type TenantStatusFilterKey,
+} from './_tenants-list-model';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -124,6 +127,14 @@ export const buildTenantFilters = (
 		valueOf: (row) => occupancyBand(row) ?? [],
 	},
 	{
+		key: 'archived',
+		label: t('list-archived'),
+		icon: IconArchive,
+		panel: true,
+		choices: [{ value: 'archived', label: t('list-archived-choice') }],
+		valueOf: (row) => (row.deletedAt === null ? [] : 'archived'),
+	},
+	{
 		key: 'locale',
 		label: t('list-languages'),
 		icon: IconLanguage,
@@ -217,11 +228,7 @@ export const buildTenantMobileCard =
 		}
 		return {
 			code: row.code ?? DASH,
-			badges: status ? (
-				<StatusPill tone={statusPillTone(row.status)}>
-					{t(`list-status-${status}`)}
-				</StatusPill>
-			) : null,
+			badges: <TenantStatusBadge row={row} statusKey={status} t={t} />,
 			end,
 			title: row.name,
 			sub:

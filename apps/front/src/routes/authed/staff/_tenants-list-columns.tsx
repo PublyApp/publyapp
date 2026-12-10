@@ -27,8 +27,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { ListColumn } from '~/components/list/list-types';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { cn } from '~/lib/utils';
 import { formatShortDate, getRelativeTimeParts } from '~/utils/format-time';
@@ -38,13 +36,7 @@ import {
 	occupancyPercent,
 	tenantStatusKey,
 } from './_tenants-list-config';
-import type { TenantStatusFilterKey } from './_tenants-list-model';
-
-const STATUS_LABEL_KEY = {
-	active: 'list-status-active',
-	pending: 'list-status-pending',
-	suspended: 'list-status-suspended',
-} satisfies Record<TenantStatusFilterKey, string>;
+import { TenantStatusBadge } from './_tenants-list-model';
 
 const dash = <span className="text-muted-foreground">—</span>;
 
@@ -205,14 +197,10 @@ export const tenantColumns = (
 			IconCircleDashed,
 			(row) => {
 				const key = tenantStatusKey(row.status);
-				if (!key) {
+				if (!key && row.deletedAt === null) {
 					return dash;
 				}
-				return (
-					<StatusPill tone={statusPillTone(row.status)}>
-						{t(STATUS_LABEL_KEY[key])}
-					</StatusPill>
-				);
+				return <TenantStatusBadge row={row} statusKey={key} t={t} />;
 			},
 			(row) => row.status,
 		),

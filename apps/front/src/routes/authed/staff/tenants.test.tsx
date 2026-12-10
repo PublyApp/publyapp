@@ -11,9 +11,12 @@ import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
+import type { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import type {
 	useBulkDeleteStaffTenantsMutation,
 	useBulkReactivateStaffTenantsMutation,
+	useBulkRestoreStaffTenantsMutation,
+	useRestoreStaffTenantMutation,
 	useBulkSuspendStaffTenantsMutation,
 	useDeleteStaffTenantMutation,
 	useReactivateStaffTenantMutation,
@@ -27,7 +30,7 @@ import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 
 /** The URL search the route mock resolves (only what these tests set). */
-type MockSearch = { status?: string };
+type MockSearch = { status?: string; archived?: string };
 
 type ToastFn = (message: string) => void;
 
@@ -50,6 +53,10 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<typeof useBulkReactivateStaffTenantsMutation>(),
 	useBulkDeleteStaffTenantsMutation:
 		vi.fn<typeof useBulkDeleteStaffTenantsMutation>(),
+	hasStaffPermission: vi.fn<typeof useHasStaffPermission>(() => true),
+	useRestoreStaffTenantMutation: vi.fn<typeof useRestoreStaffTenantMutation>(),
+	useBulkRestoreStaffTenantsMutation:
+		vi.fn<typeof useBulkRestoreStaffTenantsMutation>(),
 	toast: {
 		success: vi.fn<ToastFn>(),
 		error: vi.fn<ToastFn>(),
@@ -167,6 +174,15 @@ const TRANSLATIONS = {
 	reactivate: 'Réactiver',
 	delete: 'Supprimer',
 	'no-lifecycle-actions': 'Aucune action',
+	restore: 'Restaurer',
+	'restore-tenant': 'Restaurer l’organisation',
+	'bulk-restore': 'Restaurer la sélection',
+	'bulk-restore-disabled-no-archived-tenants':
+		'Sélectionnez au moins une organisation archivée à restaurer.',
+	'list-archived': 'Archives',
+	'list-archived-choice': 'Archivées',
+	'list-status-archived': 'Archivée',
+	'list-empty-archived': 'Aucune organisation archivée.',
 	'bulk-actions': 'Actions groupées',
 	'bulk-suspend': 'Suspendre la sélection',
 	'bulk-reactivate': 'Réactiver la sélection',
@@ -245,6 +261,12 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 	useBulkReactivateStaffTenantsMutation:
 		mocks.useBulkReactivateStaffTenantsMutation,
 	useBulkDeleteStaffTenantsMutation: mocks.useBulkDeleteStaffTenantsMutation,
+	useRestoreStaffTenantMutation: mocks.useRestoreStaffTenantMutation,
+	useBulkRestoreStaffTenantsMutation: mocks.useBulkRestoreStaffTenantsMutation,
+}));
+
+vi.mock('~/lib/permissions/use-has-staff-permission', () => ({
+	useHasStaffPermission: mocks.hasStaffPermission,
 }));
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
@@ -284,6 +306,7 @@ const rows = [
 		projectsCount: 4,
 		maxUsers: 50,
 		lastActivityAt: new Date('2026-10-24T10:00:00Z'),
+		deletedAt: null,
 	},
 	{
 		id: 'tenant-2',
@@ -294,6 +317,7 @@ const rows = [
 		projectsCount: 1,
 		maxUsers: 10,
 		lastActivityAt: null,
+		deletedAt: null,
 	},
 ];
 
@@ -386,6 +410,25 @@ describe('staff tenants route (organisations list)', () => {
 						ReturnType<
 							typeof useBulkReactivateStaffTenantsMutation
 						>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.hasStaffPermission.mockReturnValue(true);
+		mocks.useRestoreStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useRestoreStaffTenantMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useRestoreStaffTenantMutation>['mutateAsync']
+					>(),
+				isPending: false,
+			}),
+		);
+		mocks.useBulkRestoreStaffTenantsMutation.mockReturnValue(
+			stubHookResult<typeof useBulkRestoreStaffTenantsMutation>({
+				mutateAsync:
+					vi.fn<
+						ReturnType<typeof useBulkRestoreStaffTenantsMutation>['mutateAsync']
 					>(),
 				isPending: false,
 			}),
@@ -610,6 +653,93 @@ describe('staff tenants route (organisations list)', () => {
 		renderPage();
 		fireEvent.click(screen.getByTestId('staff-tenants-table-actions-tenant-1'));
 		expect(screen.getByRole('menuitem', { name: /Suspendre/ })).toBeTruthy();
+	});
+
+	describe('archived organisations', () => {
+		const archivedRow = {
+			id: 'tenant-3',
+			name: 'Initech Archive',
+			logoUrl: null,
+			status: 'Suspended',
+			usersCount: 0,
+			projectsCount: 0,
+			maxUsers: 5,
+			lastActivityAt: null,
+			deletedAt: new Date('2026-11-01T10:00:00Z'),
+		};
+
+		beforeEach(() => {
+			mocks.search = { archived: 'archived' };
+			mocks.useStaffTenantsQuery.mockReturnValue(
+				queryResult({
+					data: {
+						data: [archivedRow],
+						nextCursor: null,
+						totalCount: 1,
+						counts,
+						panelCounts,
+					},
+				}),
+			);
+		});
+
+		test('shows the restore action for a holder of tenants.restore', () => {
+			renderPage();
+			fireEvent.click(
+				screen.getByTestId('staff-tenants-table-actions-tenant-3'),
+			);
+			expect(screen.getByRole('menuitem', { name: /Restaurer/ })).toBeTruthy();
+			expect(screen.queryByRole('menuitem', { name: /Suspendre/ })).toBeNull();
+		});
+
+		test('hides the restore action without the permission', () => {
+			mocks.hasStaffPermission.mockReturnValue(false);
+			renderPage();
+			expect(
+				screen.queryByTestId('staff-tenants-table-actions-tenant-3'),
+			).toBeNull();
+		});
+
+		test('marks the row with the Archivée badge', () => {
+			renderPage();
+			expect(screen.getAllByText('Archivée').length).toBeGreaterThan(0);
+		});
+
+		test('the bulk menu always renders the restore item; an ineligible click toasts', async () => {
+			mocks.search = {};
+			mocks.useStaffTenantsQuery.mockReturnValue(queryResult());
+			renderPage();
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Acme/ })[0],
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: /Actions groupées/ }),
+			);
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: /Restaurer la sélection/ }),
+			);
+			expect(mocks.toast.warning).toHaveBeenCalledWith(
+				'Sélectionnez au moins une organisation archivée à restaurer.',
+			);
+		});
+
+		test('an empty archive explains itself through the empty state', () => {
+			mocks.useStaffTenantsQuery.mockReturnValue(
+				queryResult({
+					data: {
+						data: [],
+						nextCursor: null,
+						totalCount: 0,
+						counts,
+						panelCounts,
+					},
+				}),
+			);
+			renderPage();
+			expect(
+				screen.getAllByText('Aucune organisation archivée.').length,
+			).toBeGreaterThan(0);
+		});
 	});
 
 	test('selecting a row reveals the bulk bar and the bulk trigger', async () => {

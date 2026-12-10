@@ -5,6 +5,9 @@
  */
 
 import { IconCircleCheck, IconCircleX, IconClock } from '@tabler/icons-react';
+import { StatusPill } from '~/components/ui/product-page';
+import { statusPillTone } from '~/components/ui/status-tone';
+import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { cn } from '~/lib/utils';
 
 export type TenantStatusFilterKey = 'active' | 'pending' | 'suspended';
@@ -28,5 +31,35 @@ export const StatusIcon = ({ status }: { status: TenantStatusFilterKey }) => {
 			aria-hidden="true"
 			className={cn('size-4 shrink-0', STATUS_TEXT[status])}
 		/>
+	);
+};
+
+const STATUS_LABEL_KEY = {
+	active: 'list-status-active',
+	pending: 'list-status-pending',
+	suspended: 'list-status-suspended',
+} satisfies Record<TenantStatusFilterKey, string>;
+
+/** The row's status pill. An archived organisation reads « Archivée » whatever
+ * its last live status was, so it is never mistaken for a suspended one. */
+export const TenantStatusBadge = ({
+	row,
+	statusKey,
+	t,
+}: {
+	row: StaffTenantRow;
+	statusKey: TenantStatusFilterKey | null;
+	t: (key: string) => string;
+}) => {
+	if (row.deletedAt !== null) {
+		return <StatusPill tone="neutral">{t('list-status-archived')}</StatusPill>;
+	}
+	if (!statusKey) {
+		return null;
+	}
+	return (
+		<StatusPill tone={statusPillTone(row.status)}>
+			{t(STATUS_LABEL_KEY[statusKey])}
+		</StatusPill>
 	);
 };
