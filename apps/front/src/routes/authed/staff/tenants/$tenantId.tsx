@@ -76,6 +76,11 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 });
 
+/** Confirm tone rule (conventions guide): red only for a destructive action. */
+const lifecycleConfirmTone = (
+	action: PendingLifecycleAction,
+): 'danger' | 'primary' => (action === 'reactivate' ? 'primary' : 'danger');
+
 const StaffTenantDetailsPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -179,10 +184,7 @@ const StaffTenantDetailsPage = () => {
 						await deleteMutation.mutateAsync({ tenantId: tenant.id });
 					} catch (error) {
 						setPendingAction(null);
-						if (shouldLogoutForFailure(error)) {
-							setShouldLogout(true);
-							return;
-						}
+						setShouldLogout(shouldLogoutForFailure(error));
 						return;
 					}
 
@@ -249,8 +251,7 @@ const StaffTenantDetailsPage = () => {
 							title={lifecycleTitle}
 							description={lifecycleDescription}
 							confirmLabel={lifecycleConfirmLabel}
-							// Reactivating is not destructive (confirm tone rule, conventions guide).
-							tone={pendingAction === 'reactivate' ? 'primary' : 'danger'}
+							tone={lifecycleConfirmTone(pendingAction)}
 							isPending={isLifecyclePending}
 							onConfirm={() => void handleLifecycleConfirm()}
 							onOpenChange={(isOpen) => {

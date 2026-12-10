@@ -61,6 +61,16 @@ const STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS = {
 	delete: 'staff-user-bulk-delete-partial-success',
 } satisfies Record<StaffUserActionKey, string>;
 
+const INELIGIBLE_MESSAGE_KEYS = {
+	suspend: 'bulk-suspend-disabled-no-active-users',
+	reactivate: 'bulk-reactivate-disabled-no-suspended-users',
+	delete: 'bulk-delete-disabled-until-all-suspended',
+} satisfies Record<StaffUserActionKey, string>;
+
+/** Confirm tone rule (conventions guide): red only for a destructive action. */
+const confirmToneFor = (action: StaffUserPendingAction): 'danger' | 'primary' =>
+	action === 'reactivate' ? 'primary' : 'danger';
+
 const getConfirmDialogConfig = (
 	action: StaffUserPendingAction,
 	count: number,
@@ -138,15 +148,8 @@ export const StaffUsersListBulkActions = ({
 		return [];
 	};
 
-	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
-		if (action === 'suspend') {
-			return t('bulk-suspend-disabled-no-active-users');
-		}
-		if (action === 'reactivate') {
-			return t('bulk-reactivate-disabled-no-suspended-users');
-		}
-		return t('bulk-delete-disabled-until-all-suspended');
-	};
+	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
+		t(INELIGIBLE_MESSAGE_KEYS[action]);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -264,8 +267,7 @@ export const StaffUsersListBulkActions = ({
 				title={dialogConfig.title}
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
-				// Reactivating is not destructive (confirm tone rule, conventions guide).
-				tone={pendingAction === 'reactivate' ? 'primary' : 'danger'}
+				tone={confirmToneFor(pendingAction)}
 				isPending={isActionPending}
 				onConfirm={() => {
 					if (pendingAction) {

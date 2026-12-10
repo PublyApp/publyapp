@@ -26,6 +26,10 @@ type HeaderUser = {
 /** Identity header of the staff user details page: back link, avatar,
  * name with role/status pills, edit link and the suspend/reactivate
  * confirm dialog. Extracted so each render unit stays reviewable. */
+/** Confirm tone rule (conventions guide): red only for a destructive action. */
+const confirmToneFor = (labelKey: string): 'danger' | 'primary' =>
+	labelKey === 'reactivate' ? 'primary' : 'danger';
+
 export const StaffUserIdentityHeader = ({
 	user,
 	userId,
@@ -108,12 +112,7 @@ export const StaffUserIdentityHeader = ({
 							title={t(getSuspendDialogKeys(user.status).titleKey)}
 							description={t(getSuspendDialogKeys(user.status).descriptionKey)}
 							confirmLabel={t(`common:${getSuspendLabelKey(user.status)}`)}
-							// Reactivating is not destructive (confirm tone rule, conventions guide).
-							tone={
-								getSuspendLabelKey(user.status) === 'reactivate'
-									? 'primary'
-									: 'danger'
-							}
+							tone={confirmToneFor(getSuspendLabelKey(user.status))}
 							isPending={isLifecyclePending}
 							onConfirm={() => {
 								onConfirmLifecycle();
