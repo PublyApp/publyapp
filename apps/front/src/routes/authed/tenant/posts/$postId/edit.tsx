@@ -277,7 +277,7 @@ const TenantPostEditPage = () => {
 			}
 			ErrorSlot={
 				<AppErrorView
-					icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+					icon={IconAlertCircle}
 					title={t('common:error-loading-data')}
 					description={getFailureMessage(toApiFailure(detailsQuery.error), {
 						fallback: t('common:an-error-occurred'),

@@ -536,8 +536,8 @@ executable guard is
 Render TanStack Query loading / error / empty / data ladders through the shared
 `QueryDisplay` component (`apps/front/src/components/query-display.tsx`), not a hand-rolled
 `if (isPending) ... if (isError) ... return <div>{data}</div>` ladder. `QueryDisplay` keeps the
-loading, error, and empty states visually consistent (it composes `StateView` /
-`StateSurface`; the page skeletons it renders through `LoadingSlot` are radan-ui `Bone`
+loading, error, and empty states visually consistent (it composes
+`StateSurface`, the adapter over radan-ui's `EmptyState` / `ErrorState`; the page skeletons it renders through `LoadingSlot` are radan-ui `Bone`
 parts), and it is the single place to evolve those states.
 
 The `publy/prefer-query-display` oxlint rule is **enforced at `"error"`**. It catches the two shapes
@@ -689,15 +689,11 @@ Defined once in radan-ui, not copied here: [the radan-ui binding rules](https://
 
 ### Error & empty states
 
-- Error views (4xx/5xx) and empty/no-match list states are **flat**: no card box, no ring, no
-  shadow, no backing disc/tile behind the icon.
-- Both render the **one shared primitive** (`components/ui/state-view.tsx`) at the **same visual
-  scale** — an empty table and a 500 page read as the same family (48px tone-colored glyph,
-  matching title/description/action sizing). Only the heading element (`h1` on a full page vs a
+- Error views (4xx/5xx) and empty/no-match list states render the **one shared adapter**
+  (`components/ui/state-surface.tsx`, over radan-ui's `ErrorState` / `EmptyState`). Only the heading element (`h1` on a full page vs a
   non-`h1` inside a list) and the inline table-body wrapper differ.
-- The icon is a **bigger flat glyph (~48px), tone-colored** (neutral = `--publy-foreground-muted`,
-  danger = `--publy-danger`, primary = `--publy-primary`) — no disc, ring, box, or ghost numeral,
-  and no separator rules between sections.
+- The icon, its rings and its tilted tile are drawn by radan-ui from the `tone` (neutral or danger);
+  callers pass a Tabler icon and never restyle it. No separator rules between sections.
 - Every error state offers an action: a 500 gets **Retry + Go to home**; retry must actually
   refetch (client-side), never `window.location`.
 

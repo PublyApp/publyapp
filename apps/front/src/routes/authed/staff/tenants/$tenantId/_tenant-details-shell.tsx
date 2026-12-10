@@ -82,7 +82,7 @@ const MissingTenantView = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('tenant-not-found-title')}
 			// #2291 M1: a 404 shows its own translated message. The API's
@@ -117,7 +117,7 @@ export const TenantDetailsError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-details-error-description')}
@@ -146,7 +146,7 @@ export const TenantDetailsIncomplete = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-response-incomplete')}
