@@ -206,29 +206,9 @@ const usePanelMotionReady = (): boolean => {
 	return isReady;
 };
 
-// Pre-existing size finding (~310 lines before C3 added two). Splitting the
-// workspace shell is a standalone maintainability change with its own
-// regression surface — deliberately NOT bundled into the C3 feature.
-// react-doctor-disable-next-line react-doctor/no-giant-component -- tracked for a dedicated split PR
-const AuthedWorkspaceShell = ({
-	children,
-	pathname,
-	search,
-}: {
-	children: ReactNode;
-	pathname: string;
-	search: AppShellSearch;
-}) => {
-	const { t } = useTranslation('common');
-	const sidebarOpen = useUiStore((state) => state.sidebarOpen);
-	const toggleSidebarOpen = useUiStore((state) => state.toggleSidebarOpen);
-	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
-	const isPanelMotionReady = usePanelMotionReady();
-	const isTenantSurface = getShellScope(pathname) === 'tenant';
-	// preload-exempt: the shell mounts the workspace picker itself (observer present) and the /tenant layout spec declares it
-	const workspaceTenantId = useResolvedWorkspaceTenantId({
-		enabled: isTenantSurface,
-	});
+/** Rail wiring (Facade over the permissions facade + route metadata): the
+ * active entry and the entries the member may see. */
+const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 	const activeRoute = getActiveRailItem(pathname);
 	// #142 — the tenant rail narrows to what the signed-in member may use.
 	// Permissions come from the permissions facade per resolved workspace
@@ -241,40 +221,189 @@ const AuthedWorkspaceShell = ({
 		permissions:
 			tenantPermissions.status === 'ready' ? tenantPermissions : undefined,
 	});
-	const secondaryItems = getSecondaryPanelItems(pathname);
-	// #2291 M4: the panel heading names the page the user is actually on
-	// (« Membres du staff », « Profils », « Rapports » …), never the
-	// broader module label (« Équipe », « Tableau de bord ») that the H1 does
-	// not repeat. Filter-shortcut variants carry a `search` and are skipped:
-	// their label describes a filter, not the section, so a filtered URL
-	// deliberately falls back to the rail item's section label.
+
+	return { activeRoute, railItems };
+};
+
+/** The tenant-only banner stack: renders nothing on a staff surface. */
+const TenantSurfaceBanners = ({ enabled }: { enabled: boolean }) => {
+	// preload-exempt: the shell mounts the workspace picker itself (observer present) and the /tenant layout spec declares it
+	const workspaceTenantId = useResolvedWorkspaceTenantId({ enabled });
+	if (!enabled || workspaceTenantId === null) {
+		return null;
+	}
+
+	return <NeedsReconnectBanner tenantId={workspaceTenantId} />;
+};
+
+/** #2291 M4: the panel heading names the page the user is actually on
+ * (« Membres du staff », « Profils », « Rapports » …), never the broader
+ * module label that the H1 does not repeat. Filter-shortcut variants carry a
+ * `search` and are skipped: their label describes a filter, not the section,
+ * so a filtered URL falls back to the rail item's section label. */
+const useSecondaryPanelTitle = (
+	pathname: string,
+	search: AppShellSearch,
+	secondaryItems: SecondaryPanelItem[],
+	activeRoute: AppRouteMetadata | undefined,
+): string | null => {
+	const { t } = useTranslation('common');
 	const activeSecondaryItem = secondaryItems.find(
 		(item) =>
 			item.search === undefined &&
 			isSecondaryPanelItemActive(item, pathname, search),
 	);
-	let secondaryPanelTitle: string | null = null;
 	if (activeSecondaryItem) {
-		secondaryPanelTitle = t(activeSecondaryItem.labelKey);
-	} else if (activeRoute) {
-		secondaryPanelTitle = t(activeRoute.labelKey);
+		return t(activeSecondaryItem.labelKey);
 	}
-	// List pages own their secondary panel: it repeats the section links with
-	// API counts and appends the page's filter shortcuts. The static nav would
-	// otherwise render the same links twice, without counters.
-	const pageOwnsSecondaryNav = useMatches({
-		select: (matches) =>
-			matches.some(
-				(match) =>
-					(match.staticData as { pageOwnsSecondaryPanel?: boolean } | undefined)
-						?.pageOwnsSecondaryPanel === true,
-			),
-	});
-	// The logo is the scope home: a tenant user must never land on a staff
-	// destination (review #1131 round 2 — MAJOR). `/tenant` re-resolves the
-	// workspace (or shows the picker), so it is the tenant scope's root.
-	const homePath =
-		getShellScope(pathname) === 'tenant' ? '/tenant' : '/staff/dashboard';
+	if (activeRoute) {
+		return t(activeRoute.labelKey);
+	}
+
+	return null;
+};
+
+const SecondaryPanelNav = ({
+	items,
+	pathname,
+	search,
+	onNavigate,
+	className,
+}: {
+	items: SecondaryPanelItem[];
+	pathname: string;
+	search: AppShellSearch;
+	onNavigate?: () => void;
+	className: string;
+}) => {
+	const { t } = useTranslation('common');
+
+	return (
+		<nav className={className} aria-label={t('nav-secondary')}>
+			{items.map((item) => (
+				<SecondaryPanelNavItem
+					key={item.id}
+					item={item}
+					pathname={pathname}
+					search={search}
+					onNavigate={onNavigate}
+				/>
+			))}
+		</nav>
+	);
+};
+
+type SecondaryPanelProps = {
+	show: boolean;
+	title: string | null;
+	pageOwnsNav: boolean;
+	items: SecondaryPanelItem[];
+	pathname: string;
+	search: AppShellSearch;
+};
+
+const SecondaryPanelBody = ({
+	title,
+	pageOwnsNav,
+	items,
+	pathname,
+	search,
+}: Omit<SecondaryPanelProps, 'show'>) => {
+	if (pageOwnsNav) {
+		return (
+			<>
+				{/* The page's panel already repeats the section links (with
+				    their real counters) and its filter groups: it owns the
+				    whole panel, so no separate section header above it. The
+				    heading survives for assistive tech only. */}
+				<h2 id="app-shell-secondary-heading" className="sr-only">
+					{title}
+				</h2>
+				<div id="app-shell-page-panel" className="app-shell-page-panel" />
+			</>
+		);
+	}
+
+	return (
+		<>
+			<SecondaryPanelHeader title={title} />
+			<SecondaryPanelNav
+				className="app-shell-secondary-nav"
+				items={items}
+				pathname={pathname}
+				search={search}
+			/>
+			<div id="app-shell-page-panel" />
+		</>
+	);
+};
+
+const SecondaryPanel = ({ show, ...body }: SecondaryPanelProps) => (
+	<aside
+		className="app-shell-secondary-panel"
+		data-testid="app-shell-secondary-panel"
+		aria-labelledby="app-shell-secondary-heading"
+		aria-hidden={show ? undefined : true}
+		inert={show ? undefined : true}
+	>
+		<div className="app-shell-secondary-panel-inner">
+			<SecondaryPanelBody {...body} />
+		</div>
+	</aside>
+);
+
+const BreadcrumbCrumb = ({
+	item,
+	isLast,
+	params,
+}: {
+	item: CrumbSpec;
+	isLast: boolean;
+	params: Record<string, string>;
+}) => {
+	const { t } = useTranslation('common');
+	// #2291: label crumbs ellipsize like the entity crumb and expose their full
+	// text on hover. The entity crumb owns its own `title` (it is the
+	// user-supplied name), so the wrapper only titles the i18n label crumbs.
+	const labelText = item.kind === 'entity' ? undefined : t(item.labelKey);
+	const label: ReactNode =
+		item.kind === 'entity' ? (
+			<EntityCrumb spec={item} params={params} />
+		) : (
+			labelText
+		);
+	if (isLast) {
+		return (
+			<span
+				aria-current="page"
+				className="app-shell-breadcrumb-current"
+				title={labelText}
+			>
+				{label}
+			</span>
+		);
+	}
+	if (item.to) {
+		return (
+			<Link
+				to={item.to}
+				className="app-shell-breadcrumb-link"
+				title={labelText}
+			>
+				{label}
+			</Link>
+		);
+	}
+
+	return (
+		<span className="app-shell-breadcrumb-muted" title={labelText}>
+			{label}
+		</span>
+	);
+};
+
+const ShellBreadcrumbs = () => {
+	const { t } = useTranslation('common');
 	// The trail is a pure function of the current matches (i.e. of the URL),
 	// never of fetched data — every dynamic path param the deepest match's
 	// route declares MUST resolve to a named entity crumb (#973), and the
@@ -301,14 +430,130 @@ const AuthedWorkspaceShell = ({
 		},
 		...breadcrumbTail,
 	];
-	// Stable per-position identity: kind + destination (or entity-query
-	// marker) + ordinal. Index alone is not a key; content alone could collide
-	// when a trail legitimately repeats a label at different depths.
-	const breadcrumbKeys = breadcrumbs.map((item, index) => {
-		const discriminator =
-			item.kind === 'label' ? item.labelKey : `entity:${item.select.length}`;
-		return `${discriminator}-${index}-${item.to ?? ''}`;
+
+	return (
+		<nav aria-label={t('nav-breadcrumb')} className="app-shell-breadcrumbs">
+			{breadcrumbs.map((item, index) => (
+				// Stable per-position identity: kind + destination (or entity-query
+				// marker) + ordinal. Index alone is not a key; content alone could
+				// collide when a trail legitimately repeats a label at different depths.
+				<Fragment
+					key={`${item.kind === 'label' ? item.labelKey : `entity:${item.select.length}`}-${index}-${item.to ?? ''}`}
+				>
+					{index > 0 ? (
+						<IconChevronRight
+							aria-hidden="true"
+							className="app-shell-breadcrumb-chevron"
+						/>
+					) : null}
+					<BreadcrumbCrumb
+						item={item}
+						isLast={index === breadcrumbs.length - 1}
+						params={breadcrumbParams}
+					/>
+				</Fragment>
+			))}
+		</nav>
+	);
+};
+
+const MobileNavDrawer = ({
+	open,
+	onOpenChange,
+	railItems,
+	activeRouteId,
+	secondaryItems,
+	pathname,
+	search,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	railItems: AppRouteMetadata[];
+	activeRouteId: string | undefined;
+	secondaryItems: SecondaryPanelItem[];
+	pathname: string;
+	search: AppShellSearch;
+}) => {
+	const { t } = useTranslation('common');
+	const close = () => onOpenChange(false);
+
+	return (
+		<Drawer open={open} onOpenChange={onOpenChange}>
+			<DrawerContent
+				id="app-shell-mobile-nav-drawer"
+				data-testid="app-shell-mobile-nav-drawer"
+			>
+				<DrawerHeader>
+					<DrawerTitle>{t('nav-mobile-drawer-title')}</DrawerTitle>
+				</DrawerHeader>
+				<DrawerBody className="flex flex-col gap-4">
+					<nav
+						aria-label={t('nav-rail-primary')}
+						className="flex flex-col gap-1"
+					>
+						{railItems.map((item) => (
+							<RailLink
+								key={item.id}
+								item={item}
+								isActive={activeRouteId === item.id}
+								onNavigate={close}
+								showLabel
+							/>
+						))}
+					</nav>
+					{secondaryItems.length > 0 ? (
+						<SecondaryPanelNav
+							className="flex flex-col gap-1"
+							items={secondaryItems}
+							pathname={pathname}
+							search={search}
+							onNavigate={close}
+						/>
+					) : null}
+				</DrawerBody>
+			</DrawerContent>
+		</Drawer>
+	);
+};
+
+const AuthedWorkspaceShell = ({
+	children,
+	pathname,
+	search,
+}: {
+	children: ReactNode;
+	pathname: string;
+	search: AppShellSearch;
+}) => {
+	const { t } = useTranslation('common');
+	const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+	const toggleSidebarOpen = useUiStore((state) => state.toggleSidebarOpen);
+	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
+	const isPanelMotionReady = usePanelMotionReady();
+	const isTenantSurface = getShellScope(pathname) === 'tenant';
+	const { activeRoute, railItems } = useShellRail(pathname, isTenantSurface);
+	const secondaryItems = getSecondaryPanelItems(pathname);
+	const secondaryPanelTitle = useSecondaryPanelTitle(
+		pathname,
+		search,
+		secondaryItems,
+		activeRoute,
+	);
+	// List pages own their secondary panel: it repeats the section links with
+	// API counts and appends the page's filter shortcuts. The static nav would
+	// otherwise render the same links twice, without counters.
+	const pageOwnsSecondaryNav = useMatches({
+		select: (matches) =>
+			matches.some(
+				(match) =>
+					(match.staticData as { pageOwnsSecondaryPanel?: boolean } | undefined)
+						?.pageOwnsSecondaryPanel === true,
+			),
 	});
+	// The logo is the scope home: a tenant user must never land on a staff
+	// destination (review #1131 round 2 — MAJOR). `/tenant` re-resolves the
+	// workspace (or shows the picker), so it is the tenant scope's root.
+	const homePath = isTenantSurface ? '/tenant' : '/staff/dashboard';
 	const isDesktop = useMediaQuery('(min-width: 1024px)');
 	const showSecondaryPanel = shouldShowSecondaryPanel(pathname, {
 		sidebarOpen,
@@ -321,10 +566,6 @@ const AuthedWorkspaceShell = ({
 	// between 768px and 1023px. Panel state is driven by `sidebarOpen` for all
 	// route classes, and route-type state switching is intentionally gone.
 	const hasSecondaryPanel = isDesktop && secondaryItems.length >= 2;
-	const isSecondaryPanelOpenForToggle = sidebarOpen;
-	const handleToggleSecondaryPanel = toggleSidebarOpen;
-
-	const closeMobileNav = () => setIsMobileNavOpen(false);
 
 	return (
 		<div
@@ -348,58 +589,25 @@ const AuthedWorkspaceShell = ({
 					<img src={logoSvg} alt="PublyApp" className="size-8" />
 				</Link>
 				<div className="app-shell-rail-links">
-					{railItems.map((item) => {
-						const isActive = activeRoute?.id === item.id;
-
-						return <RailLink key={item.id} item={item} isActive={isActive} />;
-					})}
+					{railItems.map((item) => (
+						<RailLink
+							key={item.id}
+							item={item}
+							isActive={activeRoute?.id === item.id}
+						/>
+					))}
 				</div>
 				<div className="app-shell-rail-spacer" />
 			</nav>
 			{hasSecondaryPanel ? (
-				<aside
-					className="app-shell-secondary-panel"
-					data-testid="app-shell-secondary-panel"
-					aria-labelledby="app-shell-secondary-heading"
-					aria-hidden={showSecondaryPanel ? undefined : true}
-					inert={showSecondaryPanel ? undefined : true}
-				>
-					<div className="app-shell-secondary-panel-inner">
-						{pageOwnsSecondaryNav ? (
-							<>
-								{/* The page's panel already repeats the section links (with
-								    their real counters) and its filter groups: it owns the
-								    whole panel, so no separate section header above it. The
-								    heading survives for assistive tech only. */}
-								<h2 id="app-shell-secondary-heading" className="sr-only">
-									{secondaryPanelTitle}
-								</h2>
-								<div
-									id="app-shell-page-panel"
-									className="app-shell-page-panel"
-								/>
-							</>
-						) : (
-							<>
-								<SecondaryPanelHeader title={secondaryPanelTitle} />
-								<nav
-									className="app-shell-secondary-nav"
-									aria-label={t('nav-secondary')}
-								>
-									{secondaryItems.map((item) => (
-										<SecondaryPanelNavItem
-											key={item.id}
-											item={item}
-											pathname={pathname}
-											search={search}
-										/>
-									))}
-								</nav>
-								<div id="app-shell-page-panel" />
-							</>
-						)}
-					</div>
-				</aside>
+				<SecondaryPanel
+					show={showSecondaryPanel}
+					title={secondaryPanelTitle}
+					pageOwnsNav={pageOwnsSecondaryNav}
+					items={secondaryItems}
+					pathname={pathname}
+					search={search}
+				/>
 			) : null}
 			<div className="app-shell-body">
 				<header className="app-shell-topbar" data-testid="app-shell-topbar">
@@ -423,11 +631,11 @@ const AuthedWorkspaceShell = ({
 									size="icon-sm"
 									variant="ghost"
 									aria-label={
-										isSecondaryPanelOpenForToggle
+										sidebarOpen
 											? t('collapse-navigation-panel')
 											: t('expand-navigation-panel')
 									}
-									onClick={handleToggleSecondaryPanel}
+									onClick={toggleSidebarOpen}
 									className="app-shell-sidebar-toggle"
 									data-testid="app-shell-sidebar-toggle"
 								>
@@ -439,69 +647,7 @@ const AuthedWorkspaceShell = ({
 								<div className="app-shell-topbar-separator" />
 							</>
 						) : null}
-						<nav
-							aria-label={t('nav-breadcrumb')}
-							className="app-shell-breadcrumbs"
-						>
-							{breadcrumbs.map((item, index) => {
-								const isLast = index === breadcrumbs.length - 1;
-								// #2291: label crumbs ellipsize like the entity crumb and
-								// expose their full text on hover. The entity crumb owns its
-								// own `title` (it is the user-supplied name), so the wrapper
-								// only titles the i18n label crumbs.
-								const labelText =
-									item.kind === 'entity' ? undefined : t(item.labelKey);
-								const label: ReactNode =
-									item.kind === 'entity' ? (
-										<EntityCrumb spec={item} params={breadcrumbParams} />
-									) : (
-										labelText
-									);
-								const path = item.to;
-								let content: ReactNode;
-								if (isLast) {
-									content = (
-										<span
-											aria-current="page"
-											className="app-shell-breadcrumb-current"
-											title={labelText}
-										>
-											{label}
-										</span>
-									);
-								} else if (path) {
-									content = (
-										<Link
-											to={path}
-											className="app-shell-breadcrumb-link"
-											title={labelText}
-										>
-											{label}
-										</Link>
-									);
-								} else {
-									content = (
-										<span
-											className="app-shell-breadcrumb-muted"
-											title={labelText}
-										>
-											{label}
-										</span>
-									);
-								}
-								return (
-									<Fragment key={breadcrumbKeys[index]}>
-										{index > 0 ? (
-											<IconChevronRight
-												aria-hidden="true"
-												className="app-shell-breadcrumb-chevron"
-											/>
-										) : null}
-										{content}
-									</Fragment>
-								);
-							})}
-						</nav>
+						<ShellBreadcrumbs />
 					</div>
 					<div className="app-shell-topbar-right">
 						<ThemeToggle className="app-shell-topbar-action-btn" />
@@ -509,57 +655,18 @@ const AuthedWorkspaceShell = ({
 						<AppShellUserMenu />
 					</div>
 				</header>
-				{isTenantSurface && workspaceTenantId !== null ? (
-					<NeedsReconnectBanner tenantId={workspaceTenantId} />
-				) : null}
+				<TenantSurfaceBanners enabled={isTenantSurface} />
 				<main className="app-shell-main">{children}</main>
 			</div>
-			<Drawer open={isMobileNavOpen} onOpenChange={setIsMobileNavOpen}>
-				<DrawerContent
-					id="app-shell-mobile-nav-drawer"
-					data-testid="app-shell-mobile-nav-drawer"
-				>
-					<DrawerHeader>
-						<DrawerTitle>{t('nav-mobile-drawer-title')}</DrawerTitle>
-					</DrawerHeader>
-					<DrawerBody className="flex flex-col gap-4">
-						<nav
-							aria-label={t('nav-rail-primary')}
-							className="flex flex-col gap-1"
-						>
-							{railItems.map((item) => {
-								const isActive = activeRoute?.id === item.id;
-
-								return (
-									<RailLink
-										key={item.id}
-										item={item}
-										isActive={isActive}
-										onNavigate={closeMobileNav}
-										showLabel
-									/>
-								);
-							})}
-						</nav>
-						{secondaryItems.length > 0 ? (
-							<nav
-								aria-label={t('nav-secondary')}
-								className="flex flex-col gap-1"
-							>
-								{secondaryItems.map((item) => (
-									<SecondaryPanelNavItem
-										key={item.id}
-										item={item}
-										pathname={pathname}
-										search={search}
-										onNavigate={closeMobileNav}
-									/>
-								))}
-							</nav>
-						) : null}
-					</DrawerBody>
-				</DrawerContent>
-			</Drawer>
+			<MobileNavDrawer
+				open={isMobileNavOpen}
+				onOpenChange={setIsMobileNavOpen}
+				railItems={railItems}
+				activeRouteId={activeRoute?.id}
+				secondaryItems={secondaryItems}
+				pathname={pathname}
+				search={search}
+			/>
 		</div>
 	);
 };
