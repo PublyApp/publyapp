@@ -140,15 +140,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: mocks.requeueMutation.mutateAsync,
 			isPending: mocks.requeueMutation.isPending,
 		})),
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 

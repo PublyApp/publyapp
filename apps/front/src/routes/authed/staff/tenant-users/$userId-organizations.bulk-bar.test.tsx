@@ -84,6 +84,7 @@ type FakeCompaniesQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	detailsCompanyCount: { value: 1 },
 	toGlobalTenantUserCompanyRows: vi.fn<typeof toGlobalTenantUserCompanyRows>(),
 	useGlobalTenantUserCompaniesQuery:
 		vi.fn<
@@ -122,7 +123,7 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	},
 	toGlobalTenantUserCompanyRows: mocks.toGlobalTenantUserCompanyRows,
 	useGlobalTenantUserDetailsQuery: () => ({
-		data: undefined,
+		data: {},
 		error: null,
 		isPending: false,
 		isError: false,
@@ -162,7 +163,7 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 		lastName: 'User',
 		status: 'Active',
 		avatarUrl: null,
-		companyCount: 1,
+		companyCount: mocks.detailsCompanyCount.value,
 		createdAt: null,
 		updatedAt: null,
 		displayName: 'Alex User',
@@ -226,6 +227,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.detailsCompanyCount.value = 1;
 		mocks.toGlobalTenantUserCompanyRows.mockReturnValue(companyRows);
 		mocks.useGlobalTenantUserCompaniesQuery.mockReturnValue({
 			data: { data: companyRows, nextCursor: null },
@@ -323,6 +325,22 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 			).toBeNull();
 		});
 	}
+
+	test('(en) #2724 the counter shows the live-membership total, not the listed page length', async () => {
+		// The table lists one row; the details total says two: the counter must
+		// follow the total (it used to count a size-1 companies page).
+		mocks.detailsCompanyCount.value = 2;
+		await renderAtOrganizationsTab('en');
+
+		expect((await screen.findByTestId('company-count')).textContent).toBe(
+			'2 linked organizations',
+		);
+		expect(
+			mocks.useGlobalTenantUserCompaniesQuery.mock.calls.every(
+				([variables]) => variables.size !== 1,
+			),
+		).toBe(true);
+	});
 
 	test('(en) the menu item comes from the real en bundle', async () => {
 		await renderAtOrganizationsTab('en');
