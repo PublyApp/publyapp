@@ -81,6 +81,8 @@
 	"tenant-max-users-below-count": "Le nombre maximum d'utilisateurs ne peut pas être inférieur au nombre actuel d'utilisateurs",
 	"tenant-deleted-success": "L'organisation a été supprimée avec succès",
 	"tenant-not-suspended-cannot-delete": "Seules les organisations suspendues peuvent être supprimées",
+	"tenant-restored-success": "L'organisation a été restaurée avec succès",
+	"tenant-not-deleted-cannot-restore": "Seules les organisations supprimées peuvent être restaurées",
 	"user-removed-success": "L'utilisateur a été retiré de l'organisation avec succès",
 	"cannot-remove-last-admin": "Impossible de retirer le dernier administrateur de l'organisation",
 	"cannot-demote-last-admin": "Impossible de rétrograder le dernier administrateur de l'organisation",

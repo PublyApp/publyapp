@@ -42,6 +42,36 @@ internal static class TenantBulkActionSpecSupport {
 		);
 	}
 
+	public static string GetBulkRestoreUrl() {
+		return PathUtils.Join(
+			Routes.Staff.Root,
+			Routes.Tenants.ForStaff.Root,
+			Routes.Tenants.ForStaff.BulkRestore
+		);
+	}
+
+	// Seeds a tenant already soft-deleted (as DeleteTenantAsync leaves it).
+	public static async Task<SeededTenantSnapshot> SeedDeletedTenantAsync(
+		ApiFixture fixture,
+		string namePrefix,
+		TenantStatus status = TenantStatus.Suspended
+	) {
+		var seeded = await TenantBulkActionSpecSupport.SeedTenantAsync(
+			fixture,
+			namePrefix,
+			status
+		);
+		await using var db = fixture.OpenDb();
+		_ = await db.Context.Tenant
+			.IgnoreQueryFilters()
+			.Where(t => t.Id == seeded.TenantId)
+			.ExecuteUpdateAsync(setters => setters
+				.SetProperty(t => t.IsDeleted, true)
+				.SetProperty(t => t.DeletedAt, DateTime.UtcNow));
+
+		return seeded;
+	}
+
 	public static HttpRequestMessage CreateJsonRequest(
 		string url,
 		string? sessionToken,

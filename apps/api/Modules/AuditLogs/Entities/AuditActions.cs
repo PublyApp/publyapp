@@ -9,6 +9,8 @@ public static class AuditActions {
 	public const string TenantBulkSuspended = "tenant.bulk.suspended";
 	public const string TenantBulkReactivated = "tenant.bulk.reactivated";
 	public const string TenantBulkDeleted = "tenant.bulk.deleted";
+	public const string TenantRestored = "tenant.restored";
+	public const string TenantBulkRestored = "tenant.bulk.restored";
 	public const string ImpersonationStarted = "impersonation.started";
 	public const string ImpersonationEnded = "impersonation.ended";
 	public const string LoginSucceeded = "auth.login.succeeded";
