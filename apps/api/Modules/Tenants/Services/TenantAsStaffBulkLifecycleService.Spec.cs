@@ -8,8 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Messaging.Email;
-using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Tenants.Entities;
@@ -318,7 +316,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 			new InvitationEmailOutboxSignal(),
 			new UploadAssetReferenceService(dbContext),
 			NullLogger<TenantAsStaffService>.Instance,
-			PaginationSettings.FromEnvironment(AppEnvironment.Instance)
+			TestSettings.Pagination
 		);
 
 		return new ServiceSetup(dbContext, service, interceptor);

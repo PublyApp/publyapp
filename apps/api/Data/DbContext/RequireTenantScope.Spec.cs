@@ -8,7 +8,7 @@ using Moq;
 
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Settings;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Infrastructure;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
@@ -35,7 +35,7 @@ public sealed class RequireTenantScopeSpec {
 			db,
 			new Mock<ICredentialProtector>().Object,
 			new Mock<IBlueskyClient>().Object,
-			PaginationSettings.FromEnvironment(AppEnvironment.Instance)
+			TestSettings.Pagination
 		);
 	}
 
@@ -62,16 +62,16 @@ public sealed class RequireTenantScopeSpec {
 	private static Dictionary<string, Func<AppDbContext, Task>> _Reads() {
 		var id = Guid.NewGuid();
 		return new Dictionary<string, Func<AppDbContext, Task>> {
-			["PostService.GetByIdForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).GetByIdForTenantAsync(id),
-			["PostService.FindSegmentsAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).FindSegmentsAsync(id),
-			["PostService.ProjectExistsForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).ProjectExistsForTenantAsync(id),
+			["PostService.GetByIdForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, TestSettings.Pagination).GetByIdForTenantAsync(id),
+			["PostService.FindSegmentsAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, TestSettings.Pagination).FindSegmentsAsync(id),
+			["PostService.ProjectExistsForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, TestSettings.Pagination).ProjectExistsForTenantAsync(id),
 			["PublishTargetService.FindForTenantAsync"] = db => new PublishTargetService(db).FindForTenantAsync(),
 			["PublicationService.FindForPostAsync"] = db => new PublicationService(db, new HttpContextAccessor()).FindForPostAsync(id),
 			["PublicationRetryService.CheckAsync"] = db => new PublicationRetryService(db, new Mock<IJobEnqueuer>().Object).CheckAsync(id, CancellationToken.None),
-			["PostService.FindForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).FindForTenantAsync(new FindPostsArgs(Guid.Empty, null, null, null, null)),
-			["PostService.GetPublishedSegmentCountAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).GetPublishedSegmentCountAsync(id),
+			["PostService.FindForTenantAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, TestSettings.Pagination).FindForTenantAsync(new FindPostsArgs(Guid.Empty, null, null, null, null)),
+			["PostService.GetPublishedSegmentCountAsync"] = db => new PostService(db, NullLogger<PostService>.Instance, TestSettings.Pagination).GetPublishedSegmentCountAsync(id),
 			["PublicationService.FindScheduledAsync"] = db => new PublicationService(db, new HttpContextAccessor()).FindScheduledAsync(new FindScheduledPublicationsArgs(DateTime.UtcNow, DateTime.UtcNow, null, null, 1)),
-			["PublicationListService.FindForTenantAsync"] = db => new PublicationListService(db, PaginationSettings.FromEnvironment(AppEnvironment.Instance)).FindForTenantAsync(new FindPublicationsArgs(id, null, null, null)),
+			["PublicationListService.FindForTenantAsync"] = db => new PublicationListService(db, TestSettings.Pagination).FindForTenantAsync(new FindPublicationsArgs(id, null, null, null)),
 			["SocialAccountService.FindForTenantAsync"] = db => RequireTenantScopeSpec._Social(db).FindForTenantAsync(new FindSocialAccountsArgs(Guid.Empty, null, null, null, null)),
 			["SocialAccountService.FindNeedsReconnectAccountsAsync"] = db => RequireTenantScopeSpec._Social(db).FindNeedsReconnectAccountsAsync(CancellationToken.None),
 			["SocialAccountService.ReconnectForTenantAsync"] = db => RequireTenantScopeSpec._Social(db).ReconnectForTenantAsync(id, "pw"),

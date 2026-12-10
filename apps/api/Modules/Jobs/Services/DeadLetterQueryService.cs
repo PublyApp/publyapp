@@ -6,7 +6,6 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 
@@ -142,10 +141,7 @@ public interface IDeadLetterQueryService {
 /// here — same separation as <see cref="JobDeadLetterService"/>.
 /// </summary>
 [Service(ServiceLifetime.Scoped)]
-public class DeadLetterQueryService(
-	AppDbContext dbContext,
-	PaginationSettings pagination
-) : IDeadLetterQueryService {
+public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQueryService {
 	private static readonly Dictionary<string, int>
 		_StatusCsvValues = new(StringComparer.Ordinal) {
 			["0"] = (int)ExternalStateStatus.None,
@@ -162,7 +158,7 @@ public class DeadLetterQueryService(
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? pagination.DefaultLimit;
+			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
 		var statuses = JobQueryFilters.ParseStatusCsv(
 			args.ExternalStateStatusCsv, DeadLetterQueryService._StatusCsvValues, out var hasValidStatuses

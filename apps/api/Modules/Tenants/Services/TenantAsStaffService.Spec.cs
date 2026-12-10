@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Tenants.Entities;
@@ -50,7 +49,7 @@ public sealed class TenantAsStaffServiceSpec
 			new InvitationEmailOutboxSignal(),
 			new UploadAssetReferenceService(serviceDbContext),
 			NullLogger<TenantAsStaffService>.Instance,
-			PaginationSettings.FromEnvironment(AppEnvironment.Instance)
+			TestSettings.Pagination
 		);
 
 		var result = await service.UpdateTenantAsync(
@@ -244,7 +243,7 @@ public sealed class TenantAsStaffServiceSpec
 			fakeOutboxSignal,
 			new UploadAssetReferenceService(serviceDbContext),
 			NullLogger<TenantAsStaffService>.Instance,
-			PaginationSettings.FromEnvironment(AppEnvironment.Instance)
+			TestSettings.Pagination
 		);
 
 		var result = await service.CreateTenantWithInitialUsersAsync(

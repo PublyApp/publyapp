@@ -702,7 +702,7 @@ so the configured logging pipeline is guaranteed to be active.
 
 ## AppEnvironment (Configuration)
 
-All application configuration is loaded from environment variables via `AppEnvironment`. This class is initialized once at startup and provides static access throughout the application.
+All application configuration is read and validated from environment variables by `AppEnvironment`, once, at startup. `AppEnvironment` is the single reader; it is not a service locator.
 
 **Initialization (in Program.cs):**
 
@@ -710,19 +710,29 @@ All application configuration is loaded from environment variables via `AppEnvir
 AppEnvironment.Initialize(); // Must be called before anything else
 ```
 
-**Usage anywhere in the codebase:**
+**Consuming a setting: inject a typed settings record (one small record per need).**
 
 ```csharp
-// Direct static access - no DI required
-var env = AppEnvironment.Instance;
-var frontUrl = env.FRONT_URL;
-var tokenLength = env.INVITATION_TOKEN_LENGTH;
+// Lib/Settings/PaginationSettings.cs
+public sealed record PaginationSettings(int DefaultLimit) {
+	public static PaginationSettings FromEnvironment(AppEnvironment environment) {
+		return new PaginationSettings(environment.PAGINATION_DEFAULT_LIMIT);
+	}
+}
 
-// Or inline
-var headerKey = AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY;
+// Lib/ServiceRegistration.cs: a factory singleton, so the environment is read
+// on first resolution (OpenAPI generation registers services with none initialized).
+builder.Services.AddSingleton(_ => PaginationSettings.FromEnvironment(AppEnvironment.Instance));
+
+// Consumer: constructor injection, never AppEnvironment.Instance.
+public MyService(AppDbContext dbContext, PaginationSettings pagination) { ... }
 ```
 
-**Available properties:**
+- Add a new `*Settings` record (and its `FromEnvironment`) for each new need; do not widen an existing one with unrelated values.
+- **Do not add new `AppEnvironment.Instance` reads.** The static `Instance` is allowed only in `Program.cs`, `ServiceRegistration` and the `FromEnvironment` factories, plus code not yet migrated (tracked in issue #2743, module by module).
+- Specs build the record directly (`new PaginationSettings(DefaultLimit: 2)`) or use `TestSettings.Pagination`; no process-wide state.
+
+**Available properties (read through `FromEnvironment` factories, not at call sites):**
 
 | Category          | Properties                                                                                                                                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -730,7 +740,7 @@ var headerKey = AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY;
 | **App Settings**  | `APP_NAME`, `SESSION_TOKEN_HEADER_KEY`, `TENANT_ID_HEADER_KEY`, `DEFAULT_EMAIL_SENDER_EMAIL`, `DEFAULT_EMAIL_SENDER_NAME`                                                                                             |
 | **Token Config**  | `SESSION_EXPIRY_DAYS`, `EMAIL_VERIFY_TOKEN_VALIDITY_DURATION`, `PASSWORD_RESET_TOKEN_VALIDITY_DURATION`, `PASSWORD_MIN_LENGTH`, `EMAIL_VERIFY_TOKEN_LENGTH`, `PASSWORD_RESET_TOKEN_LENGTH`, `INVITATION_TOKEN_LENGTH` |
 | **Feature Flags** | `DI_MANIFEST_ENABLED`                                                                                                                                                                                                 |
-| **Constants**     | `MAX_ROLES_PER_USER`, `PAGINATION_DEFAULT_LIMIT`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
+| **Constants**     | `MAX_ROLES_PER_USER`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
 | **Computed**      | `IsDevelopment`, `IsProduction`, `EnvironmentName`                                                                                                                                                                    |
 
 **Environment files:**
@@ -739,12 +749,12 @@ var headerKey = AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY;
 - Development: `.env.development` — gitignored; copy it from `.env.example` locally
 - Deployed environments: configuration is injected by the active PaaS configuration/secrets service (Dokploy today), never loaded by the application from `.env.production`; a local ignored file may exist only as a manually imported personal reference
 
-**Why static access instead of DI?**
+**Why typed settings instead of the static `Instance`?**
 
-- Configuration is immutable after startup
-- Needed in static methods, extension methods, and places without DI
-- Avoids `IOptions<T>` boilerplate throughout the codebase
-- Validated once at startup with fail-fast behavior
+- A spec can change one setting for one case without a process-wide side effect (specs run in parallel)
+- Each consumer depends on the small abstraction it needs (SOLID D and S), not on one class holding every module's settings
+- The design-patterns rule forbids a static `Instance`: use the DI container lifetime
+- Validation stays at startup with fail-fast behavior, in `AppEnvironment`
 
 ## Service Dependencies
 
