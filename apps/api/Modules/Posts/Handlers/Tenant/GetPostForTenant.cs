@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Posts.Services;
 
 namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;

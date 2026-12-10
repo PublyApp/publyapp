@@ -1,8 +1,10 @@
 using FluentAssertions;
 
+using PublyApp.Api.Modules.Publishing.Entities;
+
 using Xunit;
 
-namespace PublyApp.Api.Modules.Publishing.Entities;
+namespace PublyApp.Api.Modules.Publishing.Lib;
 
 public sealed class PublicationFailureCategoryWireSpec {
 	[Theory]

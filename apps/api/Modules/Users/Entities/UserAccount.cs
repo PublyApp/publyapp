@@ -54,7 +54,7 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 	/// Specification of a tenant membership that may act today: live
 	/// (<see cref="IsLiveTenantMembership"/>), account not suspended, user
 	/// neither deleted nor suspended. Apply it with
-	/// <see cref="UserAccountQueries.WhereUsableTenantMembership"/>.
+	/// <c>UserAccountQueries.WhereUsableTenantMembership</c>.
 	/// </summary>
 	public static Expression<Func<UserAccount, bool>> IsUsableTenantMembershipRest { get; } =
 		ua => ua.Status != AccountStatus.Suspended
@@ -260,17 +260,4 @@ public enum TenantUserStatus {
 	Active = 0,
 	Suspended = 1,
 	GloballySuspended = 2,
-}
-
-public static class UserAccountQueries {
-	/// <summary>
-	/// The single rule for "this user may act in a tenant": a live tenant
-	/// membership whose account and user are both usable. Shared by the
-	/// per-request tenant check and the impersonation target selection.
-	/// </summary>
-	public static IQueryable<UserAccount> WhereUsableTenantMembership(this IQueryable<UserAccount> source) {
-		return source
-			.Where(UserAccount.IsLiveTenantMembership)
-			.Where(UserAccount.IsUsableTenantMembershipRest);
-	}
 }

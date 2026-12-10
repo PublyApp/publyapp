@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Publishing.Entities;
 
@@ -105,23 +106,5 @@ public class Publication : BaseAttributes, ITenantEntity {
 	/// <summary>The stored failure numbers as one value.</summary>
 	public PublicationFailureDetail FailureDetail() {
 		return new PublicationFailureDetail(this.FailureSegment, this.FailureSegmentTotal, this.FailureImage);
-	}
-}
-
-/// <summary>
-/// Wire formatting for publication status (snake_case wire values per repo rule).
-/// </summary>
-public static class PublicationWire {
-	public static string FormatStatus(PublicationStatus status) {
-		return status switch {
-			PublicationStatus.Scheduled => "scheduled",
-			PublicationStatus.InProgress => "in_progress",
-			PublicationStatus.Published => "published",
-			PublicationStatus.Failed => "failed",
-			PublicationStatus.Paused => "paused",
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(status), status, "Unhandled PublicationStatus"
-			),
-		};
 	}
 }

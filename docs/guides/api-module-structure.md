@@ -8,7 +8,8 @@
 
 Each `apps/api/Modules/<Domain>/` module is a complete vertical slice containing:
 
-- **Entities** (`Entities/*.cs`) — database models for the domain
+- **Entities** (`Entities/*.cs`) — database models for the domain; one type per file (enums next to their entity are the only exception), enforced by `EntityFileSingleTypeGuard`
+- **Lib** (`Lib/*.cs`) — domain helpers that are not entities: wire formatters (`PostWire`, in `Services/`), constant catalogues (`PermissionScopeKeyPrefix`) and small value records; each in its own file
 - **Junction entities** — live with their primary entity's domain
 - **Services** (`Services/*.cs`) — load, call the entity, save; cross-entity rules and orchestration
 - **Handlers** (`Handlers/<Scope>/*.cs`) — HTTP request handlers
