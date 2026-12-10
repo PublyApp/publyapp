@@ -173,6 +173,43 @@ public sealed class RestoreTenantAsStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturnForbiddenForStaffWithOnlyDeletePermission() {
+		var staffToken = await TenantBulkActionSpecSupport
+			.CreateStaffUserTokenWithPermissionAsync(
+				this._Fixture,
+				this._AuthClient,
+				"restore-delete-only",
+				AppPermissions.Staff.Tenants.DELETE.Key
+			);
+		var tenant = await this._SeedDeletedAsync("Restore Delete Only");
+
+		using var response = await this._SendAsync(staffToken, tenant.TenantId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldReturnBadRequestWithKeyWhenLiveTenantOwnsTheCode() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenant = await TenantBulkActionSpecSupport
+			.SeedDeletedTenantWithLiveCodeOwnerAsync(
+				this._Fixture,
+				"Restore Code Conflict"
+			);
+
+		using var response = await this._SendAsync(staffToken, tenant.TenantId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		await response.ShouldBeProblemAsync("tenant-code-conflict-cannot-restore");
+		var row = await TenantBulkActionSpecSupport
+			.GetTenantIgnoringFiltersAsync(this._Fixture, tenant.TenantId);
+		Assert.NotNull(row);
+		row.IsDeleted.Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturnForbiddenForTenantUser() {
 		var tenantToken = await this._AuthClient.LoginAsAcmeAdminAsync();
 		var tenant = await this._SeedDeletedAsync("Restore Tenant User");

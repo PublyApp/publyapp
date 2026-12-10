@@ -790,6 +790,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantAlreadySuspended = new("tenant-already-suspended");
 
 	/// <summary>
+	/// Cannot restore: another organization already uses this code
+	/// </summary>
+	public static readonly TranslationKey TenantCodeConflictCannotRestore = new("tenant-code-conflict-cannot-restore");
+
+	/// <summary>
 	/// Organization deleted successfully
 	/// </summary>
 	public static readonly TranslationKey TenantDeletedSuccess = new("tenant-deleted-success");

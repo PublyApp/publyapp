@@ -162,6 +162,61 @@ public sealed class BulkRestoreTenantsAsStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturnForbiddenForStaffWithOnlyDeletePermission() {
+		var staffToken = await TenantBulkActionSpecSupport
+			.CreateStaffUserTokenWithPermissionAsync(
+				this._Fixture,
+				this._AuthClient,
+				"bulk-restore-delete-only",
+				AppPermissions.Staff.Tenants.DELETE.Key
+			);
+		var tenant = await this._SeedDeletedAsync("Bulk Restore Delete Only");
+
+		using var response = await this._Http.SendAsync(
+			BulkRestoreTenantsAsStaffSpec._CreateRequest(
+				staffToken,
+				new { tenantIds = new[] { tenant.TenantId } }
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldReportCodeConflictPerItemWithoutFailingTheBatch() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var conflicted = await TenantBulkActionSpecSupport
+			.SeedDeletedTenantWithLiveCodeOwnerAsync(
+				this._Fixture,
+				"Bulk Restore Code Conflict"
+			);
+		var fine = await this._SeedDeletedAsync("Bulk Restore Code Fine");
+
+		using var response = await this._Http.SendAsync(
+			BulkRestoreTenantsAsStaffSpec._CreateRequest(
+				staffToken,
+				new { tenantIds = new[] { conflicted.TenantId, fine.TenantId } }
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var result = await response.Content
+			.ReadFromJsonAsync<BulkTenantActionResponse>();
+		Assert.NotNull(result);
+		result.SucceededCount.Should().Be(1);
+		result.FailedCount.Should().Be(1);
+		result.FailedItems.Should().ContainSingle(item =>
+			item.TenantId == conflicted.TenantId
+			&& item.Error == "Tenant code is already used by another tenant");
+		var fineRow = await TenantBulkActionSpecSupport
+			.GetTenantIgnoringFiltersAsync(this._Fixture, fine.TenantId);
+		Assert.NotNull(fineRow);
+		fineRow.IsDeleted.Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturnUnauthorizedWithoutSession() {
 		using var response = await this._Http.SendAsync(
 			BulkRestoreTenantsAsStaffSpec._CreateRequest(

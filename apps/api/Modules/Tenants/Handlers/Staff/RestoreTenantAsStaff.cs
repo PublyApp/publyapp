@@ -23,65 +23,37 @@ public sealed class RestoreTenantAsStaff {
 		[FromServices] ILogger<RestoreTenantAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
-		if (!Guid.TryParse(tenantId, out var tenantIdGuid)) {
-			return TypedProblems.BadRequest(
-				"Invalid tenant ID",
-				ResponseKeys.MalformedId
-			);
-		}
-
-		var result = await tenantService.RestoreTenantByIdForStaffAsync(
-			tenantIdGuid, cancellationToken
-		);
-
-		if (result is RestoreTenantResult.NotFound) {
-			return TypedProblems.NotFound(
-				"Tenant not found",
-				ResponseKeys.TenantNotFound
-			);
-		}
-		if (result is RestoreTenantResult.NotDeleted) {
-			return TypedProblems.BadRequest(
-				"Only deleted tenants can be restored",
-				ResponseKeys.TenantNotDeletedCannotRestore
-			);
-		}
-		var account = authContext.GetRequiredStaffAccount();
-
-		if (result is not RestoreTenantResult.Success success) {
-			throw new InvalidOperationException(
-				$"Unknown restore tenant result: {result.GetType().Name}"
-			);
-		}
-		var tenant = success.Tenant;
-
-		// The restore already committed above; audit persistence is best-effort
-		// from here so it never turns an already-successful mutation into a 500
-		// (round-5 API F2 — sweep of every post-commit side effect).
-		try {
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: account.UserId,
-					Action: AuditActions.TenantRestored,
-					TargetId: tenantIdGuid,
-					Details: new { TenantName = tenant.Name }
-				),
-				cancellationToken
-			);
-		} catch (Exception ex) {
-			logger.LogWarning(
-				ex,
-				"Failed to write audit log for tenant restore {TenantId} by staff user {UserId}",
-				tenantIdGuid,
-				account.UserId
-			);
-		}
-
-		return TypedResults.Ok(
-			ApiResponse.Create(
+		return await TenantLifecycleActionRunner.RunAsync(
+			tenantId,
+			new TenantLifecycleActionOptions(
+				"restore",
+				AuditActions.TenantRestored,
 				"Tenant restored successfully",
-				ResponseKeys.TenantRestoredSuccess
-			)
+				ResponseKeys.TenantRestoredSuccess,
+				async (id, ct) => await tenantService.RestoreTenantByIdForStaffAsync(id, ct) switch {
+					RestoreTenantResult.Success success =>
+						new TenantLifecycleOutcome.Success(success.Tenant),
+					RestoreTenantResult.NotFound =>
+						new TenantLifecycleOutcome.NotFound(),
+					RestoreTenantResult.NotDeleted =>
+						new TenantLifecycleOutcome.Refused(
+							"Only deleted tenants can be restored",
+							ResponseKeys.TenantNotDeletedCannotRestore
+						),
+					RestoreTenantResult.CodeConflict =>
+						new TenantLifecycleOutcome.Refused(
+							"Tenant code is already used by another tenant",
+							ResponseKeys.TenantCodeConflictCannotRestore
+						),
+					var unknown => throw new InvalidOperationException(
+						$"Unknown restore tenant result: {unknown.GetType().Name}"
+					),
+				}
+			),
+			auditLogService,
+			authContext,
+			logger,
+			cancellationToken
 		);
 	}
 }

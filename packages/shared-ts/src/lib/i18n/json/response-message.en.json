@@ -83,6 +83,7 @@
 	"tenant-not-suspended-cannot-delete": "Only suspended organizations can be deleted",
 	"tenant-restored-success": "Organization restored successfully",
 	"tenant-not-deleted-cannot-restore": "Only deleted organizations can be restored",
+	"tenant-code-conflict-cannot-restore": "Cannot restore: another organization already uses this code",
 	"user-removed-success": "User has been removed from the organization successfully",
 	"cannot-remove-last-admin": "Cannot remove the last admin from the organization",
 	"cannot-demote-last-admin": "Cannot demote the last admin from the organization",

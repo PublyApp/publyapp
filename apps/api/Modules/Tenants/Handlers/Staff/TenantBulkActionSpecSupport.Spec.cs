@@ -72,6 +72,31 @@ internal static class TenantBulkActionSpecSupport {
 		return seeded;
 	}
 
+	// Seeds a deleted tenant plus a live tenant re-using its code (the unique
+	// index covers live rows only), so restoring the deleted one must conflict.
+	public static async Task<SeededTenantSnapshot> SeedDeletedTenantWithLiveCodeOwnerAsync(
+		ApiFixture fixture,
+		string namePrefix
+	) {
+		var deleted = await TenantBulkActionSpecSupport.SeedDeletedTenantAsync(
+			fixture,
+			namePrefix
+		);
+		var row = await TenantBulkActionSpecSupport
+			.GetTenantIgnoringFiltersAsync(fixture, deleted.TenantId);
+		if (row is null) {
+			throw new InvalidOperationException("Seeded tenant could not be loaded.");
+		}
+
+		_ = await TenantTestHelper.SeedTenantAsync(
+			fixture,
+			$"{namePrefix} Live Owner {Guid.NewGuid():N}",
+			code: row.Code
+		);
+
+		return deleted;
+	}
+
 	public static HttpRequestMessage CreateJsonRequest(
 		string url,
 		string? sessionToken,

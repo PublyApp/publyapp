@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Infrastructure.Storage;
@@ -84,6 +86,8 @@ public abstract record RestoreTenantResult {
 	public sealed record Success(Tenant Tenant) : RestoreTenantResult;
 	public sealed record NotFound : RestoreTenantResult;
 	public sealed record NotDeleted : RestoreTenantResult;
+	// A live tenant already owns this code (unique index is on live rows only).
+	public sealed record CodeConflict : RestoreTenantResult;
 }
 
 // Result type shared by the bulk lifecycle actions; service-facing only,
@@ -1399,16 +1403,21 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// Atomic conditional update (race-condition safe): of two concurrent
 		// restores exactly one matches the IsDeleted guard.
 		var now = DateTime.UtcNow;
-		var rowsAffected = await this._DbContext.Tenant
-			.IgnoreQueryFilters()
-			.Where(t => t.Id == tenantId && t.IsDeleted)
-			.ExecuteUpdateAsync(
-				setters => setters
-					.SetProperty(t => t.IsDeleted, false)
-					.SetProperty(t => t.DeletedAt, (DateTime?)null)
-					.SetProperty(t => t.UpdatedAt, now),
-				cancellationToken
-			);
+		int rowsAffected;
+		try {
+			rowsAffected = await this._DbContext.Tenant
+				.IgnoreQueryFilters()
+				.Where(t => t.Id == tenantId && t.IsDeleted)
+				.ExecuteUpdateAsync(
+					setters => setters
+						.SetProperty(t => t.IsDeleted, false)
+						.SetProperty(t => t.DeletedAt, (DateTime?)null)
+						.SetProperty(t => t.UpdatedAt, now),
+					cancellationToken
+				);
+		} catch (Exception ex) when (TenantAsStaffService._IsUniqueViolation(ex)) {
+			return new RestoreTenantResult.CodeConflict();
+		}
 
 		// Re-read either way: the success path needs the row for the audit
 		// details, the zero-row path needs it to tell NotFound from NotDeleted.
@@ -1426,18 +1435,32 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			: new RestoreTenantResult.Success(tenant);
 	}
 
-	public Task<BulkTenantActionResult> BulkRestoreTenantsForStaffAsync(
+	public async Task<BulkTenantActionResult> BulkRestoreTenantsForStaffAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		return TenantAsStaffService._BulkLifecycleAsync(
+		var conflictIds = new HashSet<Guid>();
+		var result = await TenantAsStaffService._BulkLifecycleAsync(
 			tenantIds,
 			findStates: this._FindBulkTenantDeletedFlagsAsync,
 			candidateError: TenantAsStaffService._RequireDeleted,
 			missedError: "Tenant is not deleted",
-			updateRows: this._BulkRestoreTenantRowsAsync,
+			updateRows: (ids, ct) => this._BulkRestoreTenantRowsAsync(ids, conflictIds, ct),
 			cancellationToken: cancellationToken
 		);
+		if (conflictIds.Count == 0) {
+			return result;
+		}
+
+		// Tenants whose code a live tenant now owns are reported as such
+		// instead of the generic "not deleted" missed-row message.
+		var failedItems = result.FailedItems
+			.Select(item => conflictIds.Contains(item.TenantId)
+				? item with { Error = TenantAsStaffService.CodeConflictError }
+				: item)
+			.ToList();
+
+		return result with { FailedItems = failedItems };
 	}
 
 	public Task<BulkTenantActionResult> BulkSuspendAsync(
@@ -1490,6 +1513,16 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return status == TenantStatus.Active
 			? null
 			: "Tenant is not active";
+	}
+
+	internal const string CodeConflictError = "Tenant code is already used by another tenant";
+
+	private static bool _IsUniqueViolation(Exception exception) {
+		return exception switch {
+			PostgresException pg => PostgresErrors.IsUniqueViolation(pg),
+			DbUpdateException db => PostgresErrors.IsUniqueViolation(db),
+			_ => false,
+		};
 	}
 
 	private static string? _RequireDeleted(bool isDeleted) {
@@ -1551,15 +1584,39 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		);
 	}
 
+	// One statement for the whole batch; if a code conflict aborts it, retry
+	// row by row so only the conflicting tenants fail (reported per item).
 	private async Task<List<Guid>> _BulkRestoreTenantRowsAsync(
 		IReadOnlyCollection<Guid> tenantIds,
+		ISet<Guid> conflictIds,
 		CancellationToken cancellationToken
 	) {
 		if (tenantIds.Count == 0) {
 			return [];
 		}
 
-		var tenantIdArray = tenantIds.ToArray();
+		try {
+			return await this._RestoreRowsAsync(tenantIds.ToArray(), cancellationToken);
+		} catch (Exception ex) when (TenantAsStaffService._IsUniqueViolation(ex)) {
+			var restored = new List<Guid>();
+			foreach (var id in tenantIds) {
+				try {
+					restored.AddRange(
+						await this._RestoreRowsAsync([id], cancellationToken)
+					);
+				} catch (Exception rowEx) when (TenantAsStaffService._IsUniqueViolation(rowEx)) {
+					_ = conflictIds.Add(id);
+				}
+			}
+
+			return restored;
+		}
+	}
+
+	private async Task<List<Guid>> _RestoreRowsAsync(
+		Guid[] tenantIdArray,
+		CancellationToken cancellationToken
+	) {
 		var now = DateTime.UtcNow;
 
 		return await this._DbContext.Database.SqlQuery<Guid>(
