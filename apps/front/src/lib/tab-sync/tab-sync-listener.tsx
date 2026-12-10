@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
-import { CURRENT_USER_QUERY_KEY } from '~/lib/query/auth';
+import { currentUserApi } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
 	useUiStore,
@@ -68,7 +68,7 @@ export const TabSyncListener = () => {
 			// action 401s (review-r3-users-auth.md F14).
 			if (!isAuthedSurface(pathname)) {
 				void queryClient.invalidateQueries({
-					queryKey: CURRENT_USER_QUERY_KEY,
+					queryKey: currentUserApi.getKey(),
 				});
 				return;
 			}

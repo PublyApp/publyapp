@@ -1,38 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import type { QueryKey } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { skipToken } from '@tanstack/react-query';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import {
 	NO_PERMISSIONS,
 	toEffectivePermissions,
 	type EffectivePermissions,
-	type PermissionsPayload,
 } from './effective-permissions';
-
-type TenantPermissionsVariables = { tenantId: string | null };
-
-/** Preload spec (#2340) for the loaders: `{ options, variables: { tenantId } }`. */
-export const tenantPermissionsQueryOptions = {
-	queryKey: ({ tenantId }: TenantPermissionsVariables): QueryKey => [
-		'tenant',
-		'effective-permissions',
-		tenantId,
-	],
-	fetcher: async ({
-		tenantId,
-	}: TenantPermissionsVariables): Promise<PermissionsPayload> => {
-		const client = getClientManager().getOrCreateTenantScopeClient();
-		const result = await client.auth.scopeAuthData.get({
-			queryParameters: { scope: tenantId as string },
-		});
-
-		return result ?? {};
-	},
-	// Session-stable: roles change through admin actions; login/logout clear
-	// the whole cache.
-	staleTime: Infinity,
-};
 
 export type PermissionsView = {
 	status: 'pending' | 'error' | 'ready';
@@ -51,12 +25,8 @@ export const usePermissions = (
 	// permissions request idle: both authenticate with the tenant session only.
 	const enabled = options.enabled ?? true;
 	const tenantId = useResolvedWorkspaceTenantId({ enabled });
-	const query = useQuery({
-		queryKey: tenantPermissionsQueryOptions.queryKey({ tenantId }),
-		queryFn: () => tenantPermissionsQueryOptions.fetcher({ tenantId }),
-		enabled: enabled && tenantId !== null,
-		staleTime: tenantPermissionsQueryOptions.staleTime,
-		refetchOnWindowFocus: false,
+	const query = tenantPermissionsApi.effective.useQuery({
+		variables: enabled && tenantId !== null ? tenantId : skipToken,
 		select: toEffectivePermissions,
 	});
 

@@ -356,6 +356,8 @@ renders, never toasts, and a route needs no `pendingComponent` for it. Spec:
   query belongs to the page that renders it. The fetch carries `meta: { routePreload: true }`,
   and `handleAuthedQueryError` ignores that marker only while no observer is subscribed, so a
   `401` that lands after the click still logs out; a hover with nothing rendered stays silent.
+  A spec entry's `options` is either a legacy `lib/query` factory (`{ queryKey, fetcher }`) or a
+  react-query-kit router leaf (see « Query declarations with react-query-kit »).
 - **Tenant id** — `/tenant/*` has no tenant id in the path; a loader gets it from
   `resolveWorkspaceTenantIdFromCache(queryClient)` (`lib/query/tenants-for-picker.ts`) and warms
   nothing when it is `null`. The workspace picker query is declared by each tenant spec, not
@@ -409,6 +411,48 @@ Do not use a loader as a second fetch path with different keys — reuse the pag
 query-options factories (and, for a key with no named factory, extract one) so the cache dedupes.
 Examples: `src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (the first loader, #851),
 `$roleId.preload.test.tsx` and the other `*.preload.test.tsx` files.
+
+## Query declarations with react-query-kit (#2766)
+
+Every query and mutation is **declared once**, in `src/lib/query`, as a
+[react-query-kit](https://github.com/liaoliao666/react-query-kit) `router` leaf: key and fetcher
+together; pages, loaders and invalidations read that declaration, so nothing spells a key by hand.
+Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
+slice; new code and every touched module use this pattern.
+
+**Declaring.** One router per API family, one leaf per query, through the scope wrappers of
+`lib/query/kit.ts` (`tenantScope`, `session`; a scope is added with the slice that first needs
+it), the only place a declaration picks its API client (Strategy). Example:
+`lib/query/permissions-api.ts`.
+
+- The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
+  detail sits under its family's key and one prefix covers line, list and children. The router key
+  is at least scope + family (`['tenant', 'permissions']`): `api.getKey()` is the family prefix.
+  A family is never half router, half hand-written keys.
+- `fetch` returns the payload; an empty response throws, never `undefined` data.
+- Freshness (`staleTime`, `gcTime`, `retry`, `refetchOnWindowFocus`) is declared on the leaf, not
+  in the calling hook, so the page and the loader cannot diverge.
+- A query with no variables is called without variables, never `{}` (`getKey()` and `getKey({})`
+  are different keys). A query that waits for a value takes `variables: value ?? skipToken`, not
+  `enabled` plus a nullable variable. `strictVariables` makes a missing variable a compile error.
+- `select` belongs to the call. Suspense variants are not used: `QueryDisplay` renders every state.
+- No middleware (`use`): it wraps the hook only, `getOptions` / `getFetchOptions` (the loader
+  path) bypass it, so page and loader would diverge. Cross-cutting behaviour goes in `kit.ts`.
+
+**Using it.** Page: `api.leaf.useQuery({ variables, ...options })`. Loader: a spec entry names the
+leaf, `{ options: api.leaf, variables }`; `preloadRouteQueries` reads it through
+`getFetchOptions`, which carries the leaf's `staleTime` / `gcTime`, and the route-loader guard
+reads `api.leaf` as the identity `module#api.leaf` on both sides. Invalidation:
+`queryClient.invalidateQueries({ queryKey: api.getKey() })` for a family, `leaf.getKey(variables)`
+for one entry; never hand-assemble a key array at a call site.
+
+**Lint.** `no-restricted-imports` (`.oxlintrc.json`, `apps/front/src`) rejects outside
+`src/lib/query/**` and tests `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation`,
+`useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`,
+`queryOptions`, `infiniteQueryOptions` from `@tanstack/react-query` and `router` from
+`react-query-kit`; the standalone `create*` hooks of `react-query-kit` are rejected everywhere but
+tests (a router leaf is the one identity the guards understand). Files not yet moved are listed
+in the rule's `excludeFiles` and leave it as their slice lands.
 
 ## Server-Function Boundary
 
@@ -473,7 +517,8 @@ root/summary fallback. Query failures remain persistent. Aborts and mutation
 
 The global owner is `router.tsx`'s `MutationCache`; `QueryCache` remains
 query/auth-only. Direct `useMutation(...)` construction belongs in
-`src/lib/query`. Compound, bulk, export, and upload flows must name exactly one
+`src/lib/query` (enforced by `no-restricted-imports`, see « Query declarations with
+react-query-kit »). Compound, bulk, export, and upload flows must name exactly one
 global or local feedback owner. Use the current `MutationFeedbackMeta` fields:
 `successMessage` for a translated global success, `silentSuccess` for locally
 owned success, `validationHandledByForm` for exhaustively rendered inline

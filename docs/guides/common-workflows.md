@@ -5,6 +5,7 @@
 ## Adding a New Feature
 
 **Backend:**
+
 1. Create module directory: `apps/api/Modules/<Domain>/`
 2. Create service: `[Feature]Service.cs`
 3. Create handlers in `Handlers/` directory
@@ -16,9 +17,10 @@
 9. Generate client: `just generate-client`
 
 **Frontend:**
+
 1. Create route file in `app/routes/[section]/[page]/`
 2. Add route to `app/routes.ts`
-3. Create query/mutation hooks using `react-query-kit`
+3. Declare the query once in `apps/front/src/lib/query` as a `react-query-kit` router leaf (scope wrappers of `lib/query/kit.ts`); pages call `leaf.useQuery()`, loader specs name `options: leaf`, invalidations use `getKey()` — see [`front/conventions.md`](front/conventions.md) § "Query declarations with react-query-kit"
 4. Use auto-generated API client from `packages/client-ts`
 5. Add translations to `packages/shared-ts/src/lib/i18n/json/common.en.json` (shared-ts is the only home of the `common` catalogue; front consumes it at runtime, there is no front copy to update)
 
@@ -70,11 +72,13 @@ backend + frontend checklist:
 ## Handling Permissions
 
 **Adding a new permission:**
+
 1. Add permission to database seed in `apps/api/Data/Seeder.cs`
 2. Use `PermissionFilter` on endpoints that require it
 3. Check permissions in handlers via `AuthContext`
 
 **Example:**
+
 ```csharp
 public static async Task<Results<
     Ok<Response>,
