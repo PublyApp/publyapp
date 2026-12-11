@@ -49,8 +49,9 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 	PASSWORD_RESET_TOKEN_LENGTH="25" \
 	INVITATION_TOKEN_LENGTH="25"
 
-# One compile feeds both consumers: `build` (publish) and `migrations` (EF bundle) start
-# from `compiled`, so the project is built once and the two run side by side in BuildKit.
+# `build` (publish) and `migrations` (EF bundle) both start from `compiled` with --no-build,
+# so EF no longer runs its own pre-build of the project (3 compiles down to 2). The bundle's
+# generated project still compiles PublyApp.Api once more; that one is not shared yet.
 # RID-specific, framework-dependent: the aspnet base carries the runtime, and a RID-less
 # publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
 FROM sources AS compiled
