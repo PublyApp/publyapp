@@ -14,10 +14,10 @@ import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffDeadLettersQueryOptions,
-	staffJobPermissionsQueryOptions,
 	staffJobQueueQueryOptions,
 	staffSystemJobDefinitionsQueryOptions,
 	toStaffSystemJobDefinitionRows,
@@ -95,8 +95,8 @@ const staffSystemJobsQueries = ({
 			variables: { size: 1 },
 		},
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffPermissionsApi.effective,
+			variables: undefined,
 		},
 	};
 };

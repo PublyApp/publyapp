@@ -728,8 +728,8 @@
 			"reason": "No exact local command match for run step \"Pull stack images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-image-trust.ts pull\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Run Playwright smoke lane": {
-			"reason_hash": "421021c2517276d7",
-			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"pnpm --filter front exec playwright install chromium --with-deps\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason_hash": "62f4e4450051a000",
+			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-playwright-install.ts\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Setup Node": {
 			"reason_hash": "7dbe0bf6fe428ac8",

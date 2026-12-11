@@ -412,6 +412,23 @@ query-options factories (and, for a key with no named factory, extract one) so t
 Examples: `src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (the first loader, #851),
 `$roleId.preload.test.tsx` and the other `*.preload.test.tsx` files.
 
+## Security Headers (#2769)
+
+The front owns its response headers; the proxy is not trusted to add them (helmet left with
+Express, and for a while nothing replaced it). `src/server/security-headers.ts` is the one policy,
+applied by the `server.ts` middleware to every response of the production server and the e2e stack
+(SSR, server functions, static files, redirects, thrown errors turned into a 500). `vite dev` does not
+run `server.ts`, so it sends none of them; a COOP/CORP/XFO breakage shows up in e2e, not locally;
+`applyCspHeaders` (`src/server/csp.ts`) adds the CSP next to it. Values match the API's
+`SecurityHeadersExtensions` where they overlap: HSTS (1 year, `includeSubDomains`, never in
+development), `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options:
+DENY`. Front-only choices: `Cross-Origin-Opener-Policy: same-origin` (social connect flows are
+full-page redirects, not popups; a flow that opens a popup must move to `same-origin-allow-popups`
+in the same change) and `Cross-Origin-Resource-Policy: same-site` (not `same-origin`, so the apex
+and `www` hosts can load each other's assets) and a strict `Permissions-Policy` (camera, microphone,
+geolocation, payment, USB, ... denied; a feature that needs one must relax it in the same change). A new header is one entry in that table, with a
+test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
+
 ## Query declarations with react-query-kit (#2766)
 
 Every query and mutation is **declared once**, in `src/lib/query`, as a
@@ -421,9 +438,12 @@ Migration is family by family: modules still on `buildScopedQueryOptions` keep w
 slice; new code and every touched module use this pattern.
 
 **Declaring.** One router per API family, one leaf per query, through the scope wrappers of
-`lib/query/kit.ts` (`tenantScope`, `session`; a scope is added with the slice that first needs
-it), the only place a declaration picks its API client (Strategy). Example:
-`lib/query/permissions-api.ts`.
+`lib/query/kit.ts` (`staff`, `tenantScope`, `session`; a scope is added with the slice that first
+needs it), the only place a declaration picks its API client (Strategy). Example:
+`lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
+request needs no API client. Families not yet migrated (`staff-jobs.ts`,
+`staff-team-counters.ts`, the other `staff-*` modules) stay fully hand-written, every key in the
+family, until their slice: a family is never half router, half hand-written.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
   detail sits under its family's key and one prefix covers line, list and children. The router key
@@ -451,8 +471,9 @@ for one entry; never hand-assemble a key array at a call site.
 `useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`,
 `queryOptions`, `infiniteQueryOptions` from `@tanstack/react-query` and `router` from
 `react-query-kit`; the standalone `create*` hooks of `react-query-kit` are rejected everywhere but
-tests (a router leaf is the one identity the guards understand). Files not yet moved are listed
-in the rule's `excludeFiles` and leave it as their slice lands.
+tests (a router leaf is the one identity the guards understand). A generic consumer of
+externally supplied options is a hook in `lib/query` (`entity-crumb-query.ts`); a helper that
+wraps a key family (`invalidateCurrentUser`) lives there too.
 
 ## Server-Function Boundary
 

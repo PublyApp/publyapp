@@ -5,16 +5,18 @@ import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 type PermissionsFetcher =
-	(typeof import('~/lib/query/staff-jobs'))['staffJobPermissionsQueryOptions']['fetcher'];
+	(typeof import('~/lib/query/permissions-api'))['staffPermissionsApi']['effective']['fetcher'];
 
 const mocks = vi.hoisted(() => ({ fetcher: vi.fn<PermissionsFetcher>() }));
 
-vi.mock('~/lib/query/staff-jobs', () => ({
-	staffJobPermissionsQueryOptions: {
-		queryKey: () => ['perm-test'],
-		fetcher: mocks.fetcher,
-	},
-}));
+vi.mock('~/lib/query/permissions-api', async () => {
+	const { router } = await import('react-query-kit');
+	return {
+		staffPermissionsApi: router(['perm-test'], {
+			effective: router.query({ fetcher: mocks.fetcher }),
+		}),
+	};
+});
 
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 

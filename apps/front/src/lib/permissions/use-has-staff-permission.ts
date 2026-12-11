@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 
 import type { GetScopeAuthDataTenant } from '@org/client-ts/models/index';
 
@@ -20,10 +19,7 @@ export const toStaffPermissionGate = (
 
 /** Permission gate for staff UI affordances: closed while the payload loads. */
 export const useHasStaffPermission = (key: string): boolean => {
-	const query = useQuery({
-		queryKey: staffJobPermissionsQueryOptions.queryKey({}),
-		queryFn: () => staffJobPermissionsQueryOptions.fetcher({}),
-	});
+	const query = staffPermissionsApi.effective.useQuery();
 
 	return toStaffPermissionGate(query.data)(key);
 };

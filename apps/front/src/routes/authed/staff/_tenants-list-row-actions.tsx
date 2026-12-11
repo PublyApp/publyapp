@@ -54,6 +54,9 @@ type LifecycleAction = {
 	dialog: ReactNode;
 };
 
+const menuItems = (action: LifecycleAction) =>
+	action.eligible ? action.menuItem : null;
+
 type LifecycleActionSpec = {
 	tenant: StaffTenantRow;
 	eligible: boolean;
@@ -237,8 +240,6 @@ export const TenantLifecycleActionsCell = ({
 	const suspend = useSuspendAction(props);
 	const remove = useDeleteAction(props);
 	const actions = [restore, reactivate, suspend, remove];
-	const menuItems = (action: LifecycleAction) =>
-		action.eligible ? action.menuItem : null;
 
 	if (!actions.some((action) => action.eligible)) {
 		return (
