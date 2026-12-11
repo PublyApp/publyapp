@@ -21,61 +21,66 @@ const mockArchiveRestoreFlow = async (page: Page) => {
 
 	// Only the three calls of this flow are answered; anything else under
 	// /staff/tenants falls through to the real API.
-	await page.route(
-		(url) =>
-			isApiPath(url.toString(), STAFF_TENANTS_PATH) ||
-			isApiPath(url.toString(), `${STAFF_TENANTS_PATH}/${TENANT_ID}`) ||
-			isApiPath(url.toString(), `${STAFF_TENANTS_PATH}/${TENANT_ID}/restore`),
-		async (route) => {
-			const request = route.request();
-			const { pathname, searchParams } = new URL(request.url());
-			const method = request.method();
+	// '**' (not a predicate) so the design-system guard can check the glob;
+	// the handler itself narrows to the three paths below.
+	await page.route(`**${STAFF_TENANTS_PATH}**`, async (route) => {
+		const request = route.request();
+		const url = request.url();
+		const isFlowPath =
+			isApiPath(url, STAFF_TENANTS_PATH) ||
+			isApiPath(url, `${STAFF_TENANTS_PATH}/${TENANT_ID}`) ||
+			isApiPath(url, `${STAFF_TENANTS_PATH}/${TENANT_ID}/restore`);
+		if (!isFlowPath) {
+			await route.fallback();
+			return;
+		}
+		const { pathname, searchParams } = new URL(request.url());
+		const method = request.method();
 
-			if (method === 'GET' && pathname === STAFF_TENANTS_PATH) {
-				const asksArchived = (searchParams.get('status') ?? '')
-					.split(',')
-					.includes('archived');
-				calls.push(`GET archived=${asksArchived}`);
-				const visible = archived ? asksArchived : !asksArchived;
-				await route.fulfill({
-					status: 200,
-					contentType: 'application/json',
-					body: JSON.stringify({
-						data: visible
-							? [
-									{
-										id: TENANT_ID,
-										name: TENANT_NAME,
-										status: 'Suspended',
-										usersCount: 2,
-										maxUsers: 10,
-										deletedAt: archived ? '2026-11-01T10:00:00Z' : null,
-									},
-								]
-							: [],
-						nextCursor: null,
-					}),
-				});
-				return;
-			}
-
-			if (method === 'DELETE') {
-				archived = true;
-				calls.push('DELETE');
-			} else if (method === 'POST') {
-				archived = false;
-				calls.push('POST restore');
-			} else {
-				await route.fallback();
-				return;
-			}
+		if (method === 'GET' && pathname === STAFF_TENANTS_PATH) {
+			const asksArchived = (searchParams.get('status') ?? '')
+				.split(',')
+				.includes('archived');
+			calls.push(`GET archived=${asksArchived}`);
+			const visible = archived ? asksArchived : !asksArchived;
 			await route.fulfill({
 				status: 200,
 				contentType: 'application/json',
-				body: JSON.stringify({}),
+				body: JSON.stringify({
+					data: visible
+						? [
+								{
+									id: TENANT_ID,
+									name: TENANT_NAME,
+									status: 'Suspended',
+									usersCount: 2,
+									maxUsers: 10,
+									deletedAt: archived ? '2026-11-01T10:00:00Z' : null,
+								},
+							]
+						: [],
+					nextCursor: null,
+				}),
 			});
-		},
-	);
+			return;
+		}
+
+		if (method === 'DELETE') {
+			archived = true;
+			calls.push('DELETE');
+		} else if (method === 'POST') {
+			archived = false;
+			calls.push('POST restore');
+		} else {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({}),
+		});
+	});
 
 	return calls;
 };
