@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
 
 using Npgsql;
@@ -46,6 +48,8 @@ public class TenantAsStaffListItem {
 	// Set only when the request names a user: whether that user already has a
 	// live membership in this tenant. Null when no user was named.
 	public bool? IsLinkedToUser { get; init; }
+	// Set only for an archived (soft-deleted) row, which the staff list shows on request.
+	public DateTime? DeletedAt { get; init; }
 }
 
 public record CreateTenantWithInitialUsersResult {
@@ -147,8 +151,19 @@ public record UpdateTenantAsStaffArgs(
 public record FindTenantsAsStaffFilters(
 	string? Search,
 	IReadOnlySet<TenantStatus>? Status,
-	Guid? LinkedUserId = null
+	Guid? LinkedUserId = null,
+	TenantArchiveScope ArchiveScope = TenantArchiveScope.Live
 );
+
+/// <summary>
+/// Which lifecycle the staff list shows: live rows only (default), live and
+/// archived rows together, or archived rows (plus the asked live statuses).
+/// </summary>
+public enum TenantArchiveScope {
+	Live,
+	WithArchived,
+	Archived,
+}
 
 public record FindTenantsAsStaffArgs(
 	Guid Cursor,
@@ -202,7 +217,8 @@ public sealed record TenantListCounts(
 public sealed record TenantStatusPanelCounts(
 	int Active,
 	int Pending,
-	int Suspended
+	int Suspended,
+	int Archived
 );
 
 public sealed record TenantSeatsPanelCounts(
@@ -386,8 +402,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
-		// Cursor sort field handlers work on Tenant entities only.
-		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(cancellationToken);
+		var statusFilter = args.Filters?.Status;
+		var archiveScope = args.Filters?.ArchiveScope ?? TenantArchiveScope.Live;
+		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(
+			TenantAsStaffService._LifecycleLookupPredicate(archiveScope),
+			cancellationToken
+		);
 
 		// Validate sortId via TryGetValue
 		if (
@@ -399,37 +419,39 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			return new FindTenantsAsStaffServiceResult.InvalidSortId(effectiveSortId);
 		}
 
-		// Build base query on Tenant entity only (no joins for pagination)
-		IQueryable<Tenant> baseQuery = this._DbContext.Tenant
-			.AsNoTracking()
-			.Where(t => !t.IsDeleted && t.Id.HasValue);
+		// The rows: the lifecycle predicate is picked at build time (two query
+		// shapes), so the default live-only path keeps its partial indexes.
+		var search = args.Filters?.Search;
+		IQueryable<Tenant> baseQuery = TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant
+				.AsNoTracking()
+				.Where(TenantAsStaffService.ListPredicate(archiveScope, statusFilter))
+				.Where(t => t.Id.HasValue),
+			search
+		);
 
-		// Apply search filter
-		if (args.Filters?.Search is { } search) {
-			// Search semantics:
-			// - Name: substring match (ILIKE %q%) backed by pg_trgm index on tenants.name.
-			// - Code: prefix match only (StartsWith) so we can rely on the existing btree index
-			//   and avoid adding a second (GIN) index on the same column as the unique index.
-			var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			var codePrefix = search.ToLowerInvariant();
-			baseQuery = baseQuery.Where(t =>
-				EF.Functions.ILike(t.Name, pattern, LikePatternUtils.LikeEscapeChar) ||
-				t.Code.StartsWith(codePrefix)
-			);
+		// Counters describe live organisations only (archived ones are counted
+		// apart): the panel counters respect the search only, the stat cards
+		// also the live status filter.
+		IQueryable<Tenant> searchQuery = TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant.AsNoTracking().Where(t => !t.IsDeleted && t.Id.HasValue),
+			search
+		);
+		var facetQuery = searchQuery;
+		if (statusFilter is { Count: > 0 }) {
+			facetQuery = facetQuery.Where(t => statusFilter.Contains(t.Status));
 		}
-
-		// The panel counters respect the search only; the status filter then
-		// narrows the rows, the stat cards and the pagination.
-		IQueryable<Tenant> searchQuery = baseQuery;
-		if (args.Filters?.Status is { } statuses && statuses.Count > 0) {
-			baseQuery = baseQuery.Where(t => statuses.Contains(t.Status));
-		}
+		var archivedCount = await TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant.AsNoTracking().Where(t => t.IsDeleted && t.Id.HasValue),
+			search
+		).CountAsync(cancellationToken);
 
 		var now = DateTime.UtcNow;
 		var (counts, panelCounts) = await this._FindTenantListCountsAsync(
-			baseQuery,
+			facetQuery,
 			searchQuery,
-			args.Filters?.Status is { Count: > 0 },
+			statusFilter is { Count: > 0 },
+			archivedCount,
 			now,
 			cancellationToken
 		);
@@ -481,7 +503,58 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		);
 	}
 
+	private static IQueryable<Tenant> _ApplySearch(IQueryable<Tenant> query, string? search) {
+		if (search is null) {
+			return query;
+		}
+
+		// Search semantics:
+		// - Name: substring match (ILIKE %q%) backed by pg_trgm index on tenants.name.
+		// - Code: prefix match only (StartsWith) so we can rely on the existing btree index
+		//   and avoid adding a second (GIN) index on the same column as the unique index.
+		var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
+		var codePrefix = search.ToLowerInvariant();
+		return query.Where(t =>
+			EF.Functions.ILike(t.Name, pattern, LikePatternUtils.LikeEscapeChar) ||
+			t.Code.StartsWith(codePrefix)
+		);
+	}
+
+	// One predicate per scope, chosen when the query is built: the default
+	// live-only shape is a plain `NOT is_deleted`, which the partial indexes
+	// can serve (a captured flag would become a parameter and hide it).
+	internal static Expression<Func<Tenant, bool>> ListPredicate(
+		TenantArchiveScope scope,
+		IReadOnlySet<TenantStatus>? statuses
+	) {
+		var hasStatuses = statuses is { Count: > 0 };
+		var live = statuses ?? new HashSet<TenantStatus>();
+		return (scope, hasStatuses) switch {
+			(TenantArchiveScope.Archived, false) => t => t.IsDeleted,
+			(TenantArchiveScope.Archived, true) => t =>
+				t.IsDeleted || (!t.IsDeleted && live.Contains(t.Status)),
+			(TenantArchiveScope.WithArchived, false) => t => true,
+			(TenantArchiveScope.WithArchived, true) => t => live.Contains(t.Status),
+			(_, false) => t => !t.IsDeleted,
+			_ => t => !t.IsDeleted && live.Contains(t.Status),
+		};
+	}
+
+	// Cursor lookups only locate a row by id: they must reach every row the
+	// list can contain, whatever the status filter.
+	private static Expression<Func<Tenant, bool>> _LifecycleLookupPredicate(
+		TenantArchiveScope scope
+	) {
+		return scope switch {
+			TenantArchiveScope.Live => t => !t.IsDeleted,
+			TenantArchiveScope.WithArchived => t => true,
+			TenantArchiveScope.Archived => t => true,
+			_ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null),
+		};
+	}
+
 	private Dictionary<string, CursorSortFieldHandler<Tenant>> _CreateTenantSortFieldHandlers(
+		Expression<Func<Tenant, bool>> visibleTenant,
 		CancellationToken cancellationToken
 	) {
 		return new Dictionary<string, CursorSortFieldHandler<Tenant>>(
@@ -490,7 +563,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["created_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.CreatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -498,7 +571,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["updated_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.UpdatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -506,7 +579,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["name"] = CursorSortFieldHandlerFactory.Create<Tenant, string, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Name,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -514,7 +587,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["status"] = CursorSortFieldHandlerFactory.Create<Tenant, TenantStatus, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Status,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -528,6 +601,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		IQueryable<Tenant> baseQuery,
 		IQueryable<Tenant> searchQuery,
 		bool hasStatusFilter,
+		int archivedCount,
 		DateTime now,
 		CancellationToken cancellationToken
 	) {
@@ -565,7 +639,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			Status: new TenantStatusPanelCounts(
 				panelFacets.Active,
 				panelFacets.Pending,
-				panelFacets.Suspended
+				panelFacets.Suspended,
+				archivedCount
 			),
 			Seats: new TenantSeatsPanelCounts(
 				panelFacets.Full,
@@ -758,6 +833,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				PostsThisMonthCount = metrics.Posts.GetValueOrDefault(tenantId, 0),
 				PendingInvitationsCount = metrics.Invitations.GetValueOrDefault(tenantId, 0),
 				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
+				DeletedAt = t.IsDeleted ? t.DeletedAt : null,
 			};
 		}).ToList();
 	}

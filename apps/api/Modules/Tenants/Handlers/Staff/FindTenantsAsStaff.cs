@@ -45,6 +45,33 @@ public class FindTenantsAsStaffQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "linked_user_id")]
 	public Guid? LinkedUserId { get; set; }
 
+	/// <summary>
+	/// Archived (soft-deleted) organisations are hidden unless this is true.
+	/// They are not filtered out by an index: the partial indexes exclude deleted
+	/// rows, which is acceptable at archive volumes (plan #365, phase B).
+	/// </summary>
+	[FromQuery(Name = "include_deleted")]
+	public bool? IncludeDeleted { get; set; }
+
+	/// <summary>
+	/// <c>status=archived</c> lists archived organisations (together with the
+	/// other asked statuses); <c>include_deleted=true</c> lists them next to
+	/// every live row. Otherwise archived organisations stay hidden.
+	/// </summary>
+	public TenantArchiveScope GetArchiveScope() {
+		var asksArchived = (this.Status ?? string.Empty)
+			.Split(',', StringSplitOptions.TrimEntries)
+			.Any(part => string.Equals(part, FindTenantsAsStaffQuery.ArchivedStatusToken, StringComparison.OrdinalIgnoreCase));
+		if (asksArchived) {
+			return TenantArchiveScope.Archived;
+		}
+		return this.IncludeDeleted is true
+			? TenantArchiveScope.WithArchived
+			: TenantArchiveScope.Live;
+	}
+
+	public const string ArchivedStatusToken = "archived";
+
 	public IReadOnlySet<TenantStatus>? GetStatusesOrNull() {
 		if (this.Status is null) {
 			return null;
@@ -80,6 +107,7 @@ public class FindTenantsAsStaffQueryValidator
 		nameof(TenantStatus.Pending),
 		nameof(TenantStatus.Active),
 		nameof(TenantStatus.Suspended),
+		FindTenantsAsStaffQuery.ArchivedStatusToken,
 	];
 
 	private static readonly HashSet<string> _AllowedStatusSet =
@@ -140,6 +168,7 @@ public class TenantStatusPanelCountsResponse {
 	public int Active { get; set; }
 	public int Pending { get; set; }
 	public int Suspended { get; set; }
+	public int Archived { get; set; }
 }
 
 public class TenantSeatsPanelCountsResponse {
@@ -226,7 +255,8 @@ public sealed class FindTenantsAsStaff {
 			Filters: new FindTenantsAsStaffFilters(
 				Search: findTenantsAsStaffQuery.Search.ToTrimmedOrNull(),
 				Status: findTenantsAsStaffQuery.GetStatusesOrNull(),
-				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId
+				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId,
+				ArchiveScope: findTenantsAsStaffQuery.GetArchiveScope()
 			)
 		);
 
@@ -260,6 +290,7 @@ public sealed class FindTenantsAsStaff {
 						Active = success.PanelCounts.Status.Active,
 						Pending = success.PanelCounts.Status.Pending,
 						Suspended = success.PanelCounts.Status.Suspended,
+						Archived = success.PanelCounts.Status.Archived,
 					},
 					Seats = new TenantSeatsPanelCountsResponse {
 						Full = success.PanelCounts.Seats.Full,
