@@ -225,6 +225,39 @@ export const resolveOrigin = (request: Request): string => {
 	return requestUrl.origin;
 };
 
+const HEALTH_PATH = '/health';
+
+/**
+ * #2820: a request addressed to `www.` + the PUBLIC_ORIGIN host is the one alias
+ * Dokploy also routes to the front. Answer it with a 301 to the same path and
+ * query on PUBLIC_ORIGIN. Every other host (and `/health`) is left to the
+ * normal flow, so the host-header guard in `resolveOrigin` is unchanged.
+ */
+export const redirectToCanonicalHost = (
+	request: Request,
+): Response | undefined => {
+	const publicOrigin = getServerEnv().publicOrigin;
+	const host = request.headers.get('host');
+	if (publicOrigin === undefined || host === null) {
+		return undefined;
+	}
+	const canonical = new URL(publicOrigin);
+	if (
+		canonical.host.startsWith('www.') ||
+		host.toLowerCase() !== `www.${canonical.host}`
+	) {
+		return undefined;
+	}
+	const { pathname, search } = new URL(request.url);
+	if (pathname === HEALTH_PATH) {
+		return undefined;
+	}
+	return new Response(null, {
+		status: 301,
+		headers: { location: `${canonical.origin}${pathname}${search}` },
+	});
+};
+
 /** Applied by the `server.ts` middleware, so SSR, server functions, static files and thrown errors all carry the security headers. */
 export const secureResponse = (
 	next: () => Promise<Response> | Response,
