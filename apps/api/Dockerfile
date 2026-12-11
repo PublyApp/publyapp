@@ -5,7 +5,7 @@ WORKDIR /src
 # Cache order: everything the restore reads (project metadata, central package versions,
 # the tool manifest and each per-project Directory.Build.props that chooses the .artifacts
 # output root) is copied first, sources second. Editing a .cs file then invalidates only
-# the source copy and the publish, not the tool/package restore.
+# the source copy, the compile and the publish, not the tool/package restore.
 COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY .config ./.config
 COPY apps/api/Directory.Build.props apps/api/PublyApp.Api.csproj ./apps/api/
@@ -13,7 +13,7 @@ COPY packages/lint-cs/Directory.Build.props packages/lint-cs/PublyApp.Analyzers.
 COPY packages/scripts-cs/Directory.Build.props packages/scripts-cs/PublyApp.Scripts.csproj ./packages/scripts-cs/
 
 RUN dotnet tool restore
-# Restore the exact graph/RID the publish below uses; `dotnet publish --no-restore` reuses it.
+# Restore the exact graph/RID the compile below uses; `dotnet build --no-restore` reuses it.
 RUN dotnet restore apps/api/PublyApp.Api.csproj -p:Configuration=Release -p:SelfContained=false --runtime linux-x64
 
 COPY apps/api ./apps/api
@@ -24,7 +24,7 @@ COPY packages/shared-ts/src/lib/role-style/tenant-role-icons.json ./packages/sha
 
 # Build-time configuration for the `dotnet ef migrations bundle` step in the `migrations`
 # stage below, which boots the app and calls AppEnvironment.Initialize() — the only stage
-# that needs it (the `migrations` stage inherits it via FROM sources; the published image
+# that needs it (the `migrations` stage inherits it via FROM compiled, built FROM sources; the published image
 # never does; OpenAPI generation and translation-key generation read no runtime config).
 ENV ASPNETCORE_ENVIRONMENT=Production \
 	DOTNET_ENVIRONMENT=Production \
