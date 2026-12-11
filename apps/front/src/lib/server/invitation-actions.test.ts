@@ -11,13 +11,17 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<
 			() => Promise<{ email: string | null; roleName?: string } | undefined>
 		>(),
+	acceptPost: vi.fn<() => Promise<{ sessionToken?: string } | undefined>>(),
 }));
 
 vi.mock('../api-client/client-manager', () => ({
 	createClient: () => ({
 		invitations: {
 			check: { get: mocks.checkGet },
-			byToken: () => ({ details: { get: mocks.detailsGet } }),
+			byToken: () => ({
+				details: { get: mocks.detailsGet },
+				accept: { post: mocks.acceptPost },
+			}),
 		},
 	}),
 }));
@@ -54,8 +58,13 @@ vi.mock('@tanstack/react-start', () => ({
 	},
 }));
 
+import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '@org/shared-ts/lib/user-identity-limits';
+
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
-import { loadInvitationInfo } from './invitation-actions';
+import { acceptInvitation, loadInvitationInfo } from './invitation-actions';
 
 // users-auth-r6-F1: a transient failure (network/5xx) checking the
 // invitation must NOT collapse into the same "invalid link" bucket as a
@@ -124,4 +133,56 @@ describe('loadInvitationInfo', () => {
 			loadInvitationInfo({ data: { id: 'user-1', token: 'tok' } }),
 		).resolves.toEqual({ ok: false, reason: 'unavailable' });
 	});
+});
+
+describe('acceptInvitation name bounds', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.acceptPost.mockResolvedValue(undefined);
+	});
+
+	const newUser = (firstName: string, lastName: string) => ({
+		data: {
+			token: 'tok',
+			mode: 'new-user' as const,
+			firstName,
+			lastName,
+			password: 'a-long-enough-password-1',
+		},
+	});
+
+	test.each([
+		['firstName', FIRST_NAME_MAX_LENGTH],
+		['lastName', LAST_NAME_MAX_LENGTH],
+	] as const)(
+		'rejects a %s over the shared limit before calling the API',
+		async (field, limit) => {
+			const tooLong = 'a'.repeat(limit + 1);
+			const input =
+				field === 'firstName' ? newUser(tooLong, 'Ok') : newUser('Ok', tooLong);
+
+			await expect(
+				Promise.resolve().then(() => acceptInvitation(input)),
+			).rejects.toBeDefined();
+			expect(mocks.acceptPost).not.toHaveBeenCalled();
+		},
+	);
+
+	test.each([
+		['firstName', FIRST_NAME_MAX_LENGTH],
+		['lastName', LAST_NAME_MAX_LENGTH],
+	] as const)(
+		'lets a %s of exactly the shared limit through to the API',
+		async (field, limit) => {
+			const atLimit = 'a'.repeat(limit);
+			const input =
+				field === 'firstName' ? newUser(atLimit, 'Ok') : newUser('Ok', atLimit);
+
+			await Promise.resolve()
+				.then(() => acceptInvitation(input))
+				.catch(() => undefined);
+
+			expect(mocks.acceptPost).toHaveBeenCalledTimes(1);
+		},
+	);
 });

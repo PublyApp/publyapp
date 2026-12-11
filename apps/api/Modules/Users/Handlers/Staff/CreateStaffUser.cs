@@ -14,6 +14,7 @@ using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Services;
+using PublyApp.Api.Modules.Users.Validation;
 
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -59,13 +60,22 @@ public class CreateStaffUserBodyValidator
 			.MustBeRequiredEmail();
 
 		this.RuleFor(x => x.LastName)
-			.MustBeRequiredString("LastName");
+			.MustBeRequiredString(
+				"LastName",
+				UserValidationRules.LastNameMaxLength
+			);
 
 		this.RuleFor(x => x.FirstName)
-			.MustBeNullableNonEmptyString("FirstName");
+			.MustBeNullableNonEmptyString(
+				"FirstName",
+				UserValidationRules.FirstNameMaxLength
+			);
 
 		this.RuleFor(x => x.AvatarUrl)
-			.MustBeNullableUrl("AvatarUrl");
+			.MustBeNullableUrl(
+				"AvatarUrl",
+				UserValidationRules.AvatarUrlMaxLength
+			);
 
 		this.RuleFor(x => x.SendNotification)
 			.MustBeNullableBoolean(
