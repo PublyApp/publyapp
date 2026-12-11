@@ -316,6 +316,9 @@ const baseJobLaneContracts = {
 			'quality',
 			[
 				'quality-dotnet.dotnet_restore',
+				'quality-dotnet.api_test_build',
+				'quality-dotnet.api_test_stamp',
+				'quality-dotnet.api_test_upload',
 				'quality-dotnet.dotnet_build',
 				'quality-dotnet.nuget_audit',
 				'quality-dotnet.nuget_fixtures',
@@ -617,6 +620,7 @@ const matrixJobLaneContracts = Object.fromEntries([
 						'api.setup_dotnet',
 						'api.setup_node',
 						'api.setup_just',
+						'api.download_build',
 						'api.materialize_env',
 						'api.suite',
 						'api.test_results',

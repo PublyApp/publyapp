@@ -22,9 +22,13 @@ import { planWeighted } from './weighted-shard-plan.ts';
 // stdout. The shard job runs that filter and fails unless the executed total
 // equals the assigned count.
 
-/** A new class weighs one second per test; a shard also pays 139 s of fixed setup. */
+/** A new class weighs one second per test; a shard also pays 60 s of fixed setup. */
 export const DEFAULT_SECONDS_PER_UNKNOWN_TEST = 1;
-export const MEASURED_FIXED_SECONDS = 139;
+// Run 48702934607 (8 shards): job setup ~20 s, restore 10-17 s, Postgres start 8-11 s,
+// template build ~10 s, and 89-124 s of build + listing. The build now happens once in
+// CI quality (.NET) (#2710), leaving ~50-58 s plus the listing and artifact download:
+// 60 s, to be re-measured from the first CI run of the build-once lanes.
+export const MEASURED_FIXED_SECONDS = 60;
 
 const LISTING_HEADER = 'The following Tests are available:';
 const CLASS_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/;
@@ -33,8 +37,14 @@ const MODULE_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 /** Listed test count per fully-qualified class name. */
 export type Suite = Map<string, number>;
 
-/** Discovers the real suite: builds (if stale) and lists the API test project. */
-export const discoverSuite = (root: string = repoRoot()): Suite => {
+/**
+ * Discovers the real suite and lists the API test project. It builds (if stale),
+ * unless `prebuilt` says the `Test` output was built by an earlier CI job (#2710).
+ */
+export const discoverSuite = (
+	root: string = repoRoot(),
+	prebuilt = false,
+): Suite => {
 	const result = spawnSync(
 		'dotnet',
 		[
@@ -43,6 +53,7 @@ export const discoverSuite = (root: string = repoRoot()): Suite => {
 			'-c',
 			'Test',
 			'--no-restore',
+			...(prebuilt ? ['--no-build'] : []),
 			'--nologo',
 			'--list-tests',
 		],
@@ -396,7 +407,10 @@ if (isDirectRun(import.meta.url)) {
 		console.error(`invalid module selection: ${modulesArg}`);
 		process.exit(2);
 	}
-	let suite = discoverSuite();
+	let suite = discoverSuite(
+		repoRoot(),
+		process.env['API_TEST_PREBUILT'] === '1',
+	);
 	let selectedModules: string[] | undefined;
 	if (modules !== undefined) {
 		const filtered = filterSuiteByModules(suite, modules);

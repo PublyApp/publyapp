@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { resolveApiModules } from './api-test-selection.ts';
+import { verifyApiBuild } from './ci-api-build-stamp.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
@@ -14,6 +15,10 @@ import { repoRoot } from './repo-root.ts';
 // list and execute the whole suite, exactly as before.
 //
 //   node packages/scripts-ts/src/test-api-shard.ts <shard> <total>
+//
+// With `API_TEST_PREBUILT=1` (the CI shards) the output built once by CI quality
+// (.NET) is downloaded instead of compiled: the stamp is verified, the suite is
+// listed with `--no-build`, and a missing or foreign build fails the shard.
 //
 // Formerly the shebang body of `just test-api-shard`: `just` recipes are shell
 // glue only (docs/guides/languages.md), and this one extracted a plan with two
@@ -103,6 +108,16 @@ const run = async () => {
 		shard > total
 	) {
 		fail('usage: test-api-shard.ts <shard> <total>  (1 <= shard <= total)');
+	}
+
+	// CI (#2710): the `Test` output comes from the build job. Prove it is this
+	// commit's before anything lists or runs a test; locally the shard builds.
+	if (process.env['API_TEST_PREBUILT'] === '1') {
+		try {
+			verifyApiBuild();
+		} catch (error) {
+			fail(error instanceof Error ? error.message : String(error));
+		}
 	}
 
 	const restore = spawnSync(
