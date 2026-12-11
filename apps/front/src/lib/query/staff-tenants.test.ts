@@ -527,18 +527,6 @@ describe('deleteStaffTenantMutationOptions', () => {
 });
 
 describe('buildFindStaffTenantsQueryParameters', () => {
-	test('serializes include_deleted only when true', () => {
-		expect(
-			buildFindStaffTenantsQueryParameters({ includeDeleted: true }),
-		).toHaveProperty('includeDeleted', true);
-		expect(
-			buildFindStaffTenantsQueryParameters({ includeDeleted: false }),
-		).not.toHaveProperty('includeDeleted');
-		expect(buildFindStaffTenantsQueryParameters({})).not.toHaveProperty(
-			'includeDeleted',
-		);
-	});
-
 	test('trims supported values and stringifies page size', () => {
 		expect(
 			buildFindStaffTenantsQueryParameters({

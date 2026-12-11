@@ -14,6 +14,7 @@ import {
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import {
 	displayLocalMutationFailure,
@@ -90,6 +91,16 @@ const getBulkConfirmDialogConfig = (
 		default:
 			return { title: '', description: '', confirmLabel: '' };
 	}
+};
+
+/** Confirm tone rule (conventions guide): red only for a destructive action,
+ * read from the menu item itself so there is one source. */
+const confirmToneFor = (
+	items: readonly BulkActionMenuItem<TenantBulkActionKey>[],
+	action: PendingLifecycleAction,
+): 'danger' | 'primary' => {
+	const item = items.find((candidate) => candidate.key === action);
+	return confirmToneForVariant(item?.variant);
 };
 
 /**
@@ -281,6 +292,7 @@ export const TenantBulkActions = ({
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
+				tone={confirmToneFor(menuItems, pendingAction)}
 				onConfirm={() => {
 					if (pendingAction) {
 						void performBulkAction(pendingAction);

@@ -1,10 +1,17 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	renderHook,
+	screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
+import { useStickyTone } from './confirm-tone';
 
 const noop = () => undefined;
 
@@ -85,6 +92,22 @@ describe('ConfirmDialog', () => {
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
 			'primary',
 		);
+	});
+
+	test('keeps the last tone while the dialog closes instead of flashing red', () => {
+		const { result, rerender } = renderHook(
+			({ isOpen, tone }) => useStickyTone(isOpen, tone),
+			{
+				initialProps: { isOpen: true, tone: 'primary' as 'danger' | 'primary' },
+			},
+		);
+		expect(result.current).toBe('primary');
+
+		rerender({ isOpen: false, tone: 'danger' });
+		expect(result.current).toBe('primary');
+
+		rerender({ isOpen: true, tone: 'danger' });
+		expect(result.current).toBe('danger');
 	});
 
 	test('renders extra confirmation content (inset card, type-to-confirm) between body and footer', () => {

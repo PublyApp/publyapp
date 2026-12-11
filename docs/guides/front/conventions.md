@@ -694,6 +694,10 @@ Defined once in radan-ui, not copied here: [the radan-ui binding rules](https://
 - This applies to **detail views only**. List-page row actions and bulk-action menus, and
   repeatable form-field controls (e.g. "remove this row"), are exempt — destructive items there
   follow the bulk-action UX conventions.
+- **Confirm tone: red only for destructive actions.** A `ConfirmDialog` defaults to the red
+  (`danger`) tone. Delete, Remove, Revoke and Suspend keep it; Reactivate, Restore and other
+  non-destructive confirmations pass `tone="primary"`. Derive the tone from the action (its menu
+  item variant), never from a second list.
 - Header action clusters are cohesive: one button height and one radius across the cluster; use the
   `Button` system + `buttonVariants`, not ad-hoc heights/radii/`color-mix` inline colors.
 

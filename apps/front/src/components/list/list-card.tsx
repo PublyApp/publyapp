@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '~/lib/utils';
 
@@ -46,7 +46,8 @@ export const CardFoot = ({
 /**
  * One row of a list as a card below `md` (Shopkart OS `list-card.tsx`): a
  * header (code, badges, end), then the title, its sub line and the figures.
- * The whole card opens the row.
+ * The whole card opens the row; without `onOpen` it is a plain card (no link
+ * role, focus stop or pointer cursor).
  */
 export const ListCard = ({
 	onOpen,
@@ -58,7 +59,8 @@ export const ListCard = ({
 	sub,
 	children,
 }: {
-	onOpen: () => void;
+	/** Absent for a row that cannot be opened. */
+	onOpen?: () => void;
 	openLabel: string;
 	/** The header's small code; omit it when the card has none (a person's
 	 * name is the title, not a code) so nothing is shown twice. */
@@ -68,39 +70,51 @@ export const ListCard = ({
 	title: ReactNode;
 	sub?: ReactNode;
 	children?: ReactNode;
-}) => (
-	<div
-		role="link"
-		tabIndex={0}
-		aria-label={openLabel}
-		onClick={onOpen}
-		onKeyDown={(event) => {
-			if (event.key === 'Enter' && event.target === event.currentTarget) {
-				onOpen();
-			}
-		}}
-		className="cursor-pointer rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-	>
-		<div className="flex items-center gap-2 px-2 py-1.5">
-			{code && code !== title && code !== sub ? (
-				<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-					{code}
+}) => {
+	const opener =
+		onOpen === undefined
+			? undefined
+			: {
+					role: 'link',
+					tabIndex: 0,
+					'aria-label': openLabel,
+					onClick: onOpen,
+					onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+						if (event.key === 'Enter' && event.target === event.currentTarget) {
+							onOpen();
+						}
+					},
+				};
+
+	return (
+		<div
+			{...opener}
+			className={cn(
+				'rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+				opener && 'cursor-pointer',
+			)}
+		>
+			<div className="flex items-center gap-2 px-2 py-1.5">
+				{code && code !== title && code !== sub ? (
+					<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
+						{code}
+					</span>
+				) : null}
+				{badges}
+				<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+					{end}
 				</span>
-			) : null}
-			{badges}
-			<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-				{end}
-			</span>
-		</div>
-		<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
-			<div>
-				<p className="text-[15px] font-medium">{title}</p>
-				{sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
 			</div>
-			{children}
+			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
+				<div>
+					<p className="text-[15px] font-medium">{title}</p>
+					{sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+				</div>
+				{children}
+			</div>
 		</div>
-	</div>
-);
+	);
+};
 
 /** The table footer as a card (the recap): one figure per total. */
 const SummaryCard = ({

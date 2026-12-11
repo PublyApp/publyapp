@@ -10,6 +10,7 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -59,6 +60,12 @@ const STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS = {
 	suspend: 'staff-user-bulk-suspend-partial-success',
 	reactivate: 'staff-user-bulk-reactivate-partial-success',
 	delete: 'staff-user-bulk-delete-partial-success',
+} satisfies Record<StaffUserActionKey, string>;
+
+const INELIGIBLE_MESSAGE_KEYS = {
+	suspend: 'bulk-suspend-disabled-no-active-users',
+	reactivate: 'bulk-reactivate-disabled-no-suspended-users',
+	delete: 'bulk-delete-disabled-until-all-suspended',
 } satisfies Record<StaffUserActionKey, string>;
 
 const getConfirmDialogConfig = (
@@ -138,15 +145,8 @@ export const StaffUsersListBulkActions = ({
 		return [];
 	};
 
-	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
-		if (action === 'suspend') {
-			return t('bulk-suspend-disabled-no-active-users');
-		}
-		if (action === 'reactivate') {
-			return t('bulk-reactivate-disabled-no-suspended-users');
-		}
-		return t('bulk-delete-disabled-until-all-suspended');
-	};
+	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
+		t(INELIGIBLE_MESSAGE_KEYS[action]);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -264,6 +264,7 @@ export const StaffUsersListBulkActions = ({
 				title={dialogConfig.title}
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
+				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}
 				onConfirm={() => {
 					if (pendingAction) {

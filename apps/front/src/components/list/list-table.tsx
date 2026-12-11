@@ -17,7 +17,12 @@ import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { cn } from '~/lib/utils';
 
-import type { ColumnSpecs, ListColumn, ListSelection } from './list-types';
+import {
+	type ColumnSpecs,
+	type ListColumn,
+	type ListSelection,
+	openerFor,
+} from './list-types';
 
 const TABLE = 'w-full table-fixed border-separate border-spacing-0 text-sm';
 const defaultRowLabel = <T,>(row: T): string =>
@@ -142,6 +147,14 @@ const TableHead = ({
 	);
 };
 
+const totalWidth = (ids: string[], specs: ColumnSpecs): number => {
+	let width = 0;
+	for (const id of ids) {
+		width += specs.get(id)?.width ?? 120;
+	}
+	return width;
+};
+
 const TableRow = ({
 	cells,
 	rowIndex,
@@ -154,7 +167,8 @@ const TableRow = ({
 }: {
 	cells: { id: string; columnId: string; node: ReactNode }[];
 	rowIndex: number;
-	onOpen: () => void;
+	/** Absent for a row that cannot be opened: no Open button, Enter ignored. */
+	onOpen?: () => void;
 	openLabel: string;
 	selection?: ListSelection;
 	selected: boolean;
@@ -171,7 +185,7 @@ const TableRow = ({
 					return;
 				}
 				if (event.key === 'Enter') {
-					onOpen();
+					onOpen?.();
 					return;
 				}
 				// Vertical arrow navigation (shell F3): the rows are the grid's
@@ -226,15 +240,17 @@ const TableRow = ({
 									{cell.node}
 								</span>
 							</div>
-							<Button
-								variant="outline"
-								className="h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
-								onClick={onOpen}
-								aria-label={openLabel}
-							>
-								<IconExternalLink aria-hidden="true" className="size-3.5" />
-								{t('list-open')}
-							</Button>
+							{onOpen ? (
+								<Button
+									variant="outline"
+									className="h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+									onClick={onOpen}
+									aria-label={openLabel}
+								>
+									<IconExternalLink aria-hidden="true" className="size-3.5" />
+									{t('list-open')}
+								</Button>
+							) : null}
 						</div>
 					) : (
 						cell.node
@@ -358,6 +374,7 @@ export const ListTable = <T extends { id: string }>({
 	head,
 	totals,
 	onOpen,
+	canOpen,
 	openLabel,
 	rowLabel,
 	selection,
@@ -377,6 +394,8 @@ export const ListTable = <T extends { id: string }>({
 	head: HeadCell[];
 	totals: ReadonlyMap<string, string>;
 	onOpen: (row: T) => void;
+	/** Rows it rejects offer no open affordance; every row opens by default. */
+	canOpen?: (row: T) => boolean;
 	openLabel: (row: T) => string;
 	rowLabel?: (row: T) => string;
 	selection?: ListSelection;
@@ -389,10 +408,8 @@ export const ListTable = <T extends { id: string }>({
 	const headBox = useRef<HTMLDivElement>(null);
 	const footBox = useRef<HTMLDivElement>(null);
 	const scroller = useRef<HTMLDivElement>(null);
-	let minWidth = 0;
-	for (const id of ids) {
-		minWidth += specs.get(id)?.width ?? 120;
-	}
+	const minWidth = totalWidth(ids, specs);
+	const opener = openerFor(onOpen, canOpen);
 	// The header and totals are siblings of the scroller, so they do not share
 	// its scrollbar: measure the gutter it actually takes and narrow them by
 	// the same amount. ResizeObserver re-syncs when a scrollbar appears or
@@ -483,7 +500,7 @@ export const ListTable = <T extends { id: string }>({
 										key={row.id}
 										cells={row.cells}
 										rowIndex={rowIndex}
-										onOpen={() => onOpen(row.original)}
+										onOpen={opener(row.original)}
 										openLabel={openLabel(row.original)}
 										selection={selection}
 										selected={selection?.selectedIds.has(row.id) ?? false}

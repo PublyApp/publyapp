@@ -6,6 +6,7 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 
 import { ConfirmHeaderInfo } from './_staff-user-delete-confirm';
 import {
@@ -108,6 +109,7 @@ export const StaffUserIdentityHeader = ({
 							title={t(getSuspendDialogKeys(user.status).titleKey)}
 							description={t(getSuspendDialogKeys(user.status).descriptionKey)}
 							confirmLabel={t(`common:${getSuspendLabelKey(user.status)}`)}
+							tone={lifecycleConfirmTone(getSuspendLabelKey(user.status))}
 							isPending={isLifecyclePending}
 							onConfirm={() => {
 								onConfirmLifecycle();

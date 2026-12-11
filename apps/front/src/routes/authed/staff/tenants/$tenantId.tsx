@@ -12,6 +12,7 @@ import {
 	DetailGrid,
 	DetailMain,
 } from '~/components/ui/detail-layout';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffTenantUsersQueryOptions,
@@ -213,6 +214,7 @@ const TenantDetailsLoaded = ({
 				title={lifecycleTitle}
 				description={lifecycleDescription}
 				confirmLabel={lifecycleConfirmLabel}
+				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={lifecycle.isLifecyclePending}
 				onConfirm={() => void lifecycle.handleLifecycleConfirm()}
 				onOpenChange={(isOpen) => isOpen || setPendingAction(null)}

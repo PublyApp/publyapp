@@ -70,8 +70,12 @@ const Harness = ({
 	selection,
 	data = rows,
 	totals,
+	canOpen,
+	onOpen = () => undefined,
 }: {
 	sorting: SortingState;
+	canOpen?: (row: Row) => boolean;
+	onOpen?: (row: Row) => void;
 	onSortingChange: (next: SortingState) => void;
 	selection?: ListSelection;
 	data?: Row[];
@@ -98,7 +102,8 @@ const Harness = ({
 					['members', '15 membres'],
 				])
 			}
-			onOpen={() => undefined}
+			onOpen={onOpen}
+			canOpen={canOpen}
 			openLabel={(row) => `Ouvrir ${row.name}`}
 			selection={selection}
 			empty={<p>Vide</p>}
@@ -109,6 +114,29 @@ const Harness = ({
 };
 
 describe('ListTable', () => {
+	test('a row that cannot be opened has no Open button and ignores Enter', () => {
+		const onOpen = vi.fn<(row: Row) => void>();
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+				canOpen={(row) => row.id !== 'b'}
+				onOpen={onOpen}
+			/>,
+		);
+
+		expect(screen.getByRole('button', { name: 'Ouvrir Acme' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Ouvrir Globex' })).toBeNull();
+
+		const globex = screen.getByText('Globex').closest('tr') as HTMLElement;
+		fireEvent.keyDown(globex, { key: 'Enter' });
+		expect(onOpen).not.toHaveBeenCalled();
+
+		const acme = screen.getByText('Acme').closest('tr') as HTMLElement;
+		fireEvent.keyDown(acme, { key: 'Enter' });
+		expect(onOpen).toHaveBeenCalledTimes(1);
+	});
+
 	test('renders the rows, the pinned totals and the sticky header offset', () => {
 		render(
 			<Harness

@@ -512,6 +512,20 @@ describe('staff tenant details route', () => {
 		expect(deleteButton.disabled).toBe(true);
 	});
 
+	test('Suspend confirms in the red tone, Reactivate in the primary one', async () => {
+		renderRouteComponent(Route);
+		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+		const suspendDialog = await screen.findByRole('alertdialog');
+		expect(suspendDialog.getAttribute('data-tone')).toBe('danger');
+		cleanup();
+
+		mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
+		renderRouteComponent(Route);
+		fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }));
+		const reactivateDialog = await screen.findByRole('alertdialog');
+		expect(reactivateDialog.getAttribute('data-tone')).toBe('primary');
+	});
+
 	test('confirming Suspend calls the suspend mutation and invalidates tenant queries', async () => {
 		mocks.suspendTenantMutation.mockResolvedValue(undefined);
 		renderRouteComponent(Route);
@@ -567,6 +581,37 @@ describe('staff tenant details route', () => {
 		});
 		expect(mocks.removeQueries).toHaveBeenCalled();
 	});
+
+	test.each([
+		{ status: 401, shouldLogout: true },
+		{ status: 403, shouldLogout: false },
+	])(
+		'a $status failure while deleting closes the dialog, stays on the page and logs out only when the session ended',
+		async ({ status, shouldLogout }) => {
+			mocks.toStaffTenantDetails.mockReturnValue(SUSPENDED_TENANT);
+			mocks.deleteTenantMutation.mockRejectedValue({
+				status,
+				responseStatusCode: status,
+			});
+			mocks.shouldLogoutForFailure.mockReturnValue(shouldLogout);
+			renderRouteComponent(Route);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+			const dialog = await screen.findByRole('alertdialog');
+			fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+			await waitFor(() => {
+				expect(mocks.shouldLogoutForFailure).toHaveBeenCalled();
+			});
+			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(mocks.removeQueries).not.toHaveBeenCalled();
+			await waitFor(() => {
+				expect(screen.queryByTestId('logout-redirect') !== null).toBe(
+					shouldLogout,
+				);
+			});
+		},
+	);
 
 	test('renders the not-found view for 400 malformed-id failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
