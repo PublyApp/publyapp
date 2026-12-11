@@ -10,7 +10,8 @@ using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 
@@ -93,12 +94,12 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		var audits = await (
 			from entry in db.Context.AuditLog.AsNoTracking()
 			where entry.TargetId == Guid.Parse(postId)
-				&& (entry.Action == AuditActions.PublicationRescheduled
-					|| entry.Action == AuditActions.PostUpdated)
+				&& (entry.Action == PublishingAuditActions.Publication.Rescheduled
+					|| entry.Action == PostAuditActions.Post.Updated)
 			select entry.Action
 		).ToListAsync();
-		audits.Should().Contain(AuditActions.PostUpdated);
-		audits.Should().Contain(AuditActions.PublicationRescheduled);
+		audits.Should().Contain(PostAuditActions.Post.Updated);
+		audits.Should().Contain(PublishingAuditActions.Publication.Rescheduled);
 	}
 
 	[Fact]
@@ -374,6 +375,20 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
+	public async Task ItShouldReturn422WhenTheSubmittedBodyIsBlank() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+
+		using var request =
+			new HttpRequestMessage(HttpMethod.Patch, EditPostScheduleForTenantSpec._ScheduleUrl(postId))
+				.WithSessionToken(token)
+				.WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new { body = "   " });
+
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 	}
 
 	// #2184: the edit endpoint cannot deselect a destination, so a disabled provider must not

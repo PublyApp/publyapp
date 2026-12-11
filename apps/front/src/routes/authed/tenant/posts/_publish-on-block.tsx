@@ -1,13 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { formatBytes } from '~/lib/format-bytes';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import { BODY_KEY, isCustomized } from '~/lib/publishing/destination-overrides';
-import {
-	POSTS_PUBLISH,
-	SOCIAL_ACCOUNTS_PUBLISH,
-	useTenantPermissions,
-} from '~/lib/query/tenant-permissions';
-import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import { PublishLimitCounter } from './_publish-limit-counter';
 import { PublishScheduleRow } from './_publish-schedule-row';
@@ -85,8 +81,7 @@ export const PublishOnBlock = ({
 	disabled?: boolean;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
-	const tenantId = useResolvedWorkspaceTenantId();
-	const { hasPermission } = useTenantPermissions(tenantId);
+	const { can } = usePermissions();
 	const { selectedIds, destinations } = selection;
 	const submit = usePublishSubmit({
 		postId,
@@ -127,8 +122,10 @@ export const PublishOnBlock = ({
 	// D4 alignment (PR #1457): the front must promise only what the back will
 	// honor: hide the block unless the member holds both publish verbs.
 	if (
-		!hasPermission(POSTS_PUBLISH) ||
-		!hasPermission(SOCIAL_ACCOUNTS_PUBLISH)
+		!can(
+			TENANT_PERMISSION.postsPublish,
+			TENANT_PERMISSION.socialAccountsPublish,
+		)
 	) {
 		return null;
 	}

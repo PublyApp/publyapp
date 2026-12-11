@@ -5,6 +5,12 @@ namespace PublyApp.Api.Modules.Users.Entities;
 
 public sealed class UserAccountRoleConfiguration : IEntityTypeConfiguration<UserAccountRole> {
 	public void Configure(EntityTypeBuilder<UserAccountRole> builder) {
+		builder.ToTable("user_account_roles");
+		builder.Property(entity => entity.UserAccountId).HasColumnName("user_account_id");
+		builder.Property(entity => entity.RoleId).HasColumnName("role_id");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+		builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at");
+
 		// UserAccountRole mirrors the same active-state design. User/role assignment
 		// history is tracked via audit logs, while this table stores current membership only.
 		builder.HasKey(entity => new { entity.UserAccountId, entity.RoleId });

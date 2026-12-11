@@ -153,8 +153,8 @@ export const LinkCompaniesDrawerHost = ({
 							<Input
 								value={search}
 								onChange={(event) => setSearch(event.target.value)}
-								placeholder={t('search-companies')}
-								aria-label={t('search-companies')}
+								placeholder={t('search-tenants')}
+								aria-label={t('search-tenants')}
 								className="pl-9"
 								data-testid="link-companies-search"
 							/>

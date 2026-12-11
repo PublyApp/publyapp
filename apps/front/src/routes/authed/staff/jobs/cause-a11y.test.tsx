@@ -52,7 +52,7 @@ const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
-	// The detail hook is local to dead-letter.tsx (not exported): `useQuery` is the only real seam.
+	// The detail hook (`useStaffDeadLetterDetailsQuery`) lives in lib/query/staff-jobs.ts: `useQuery` is the real seam.
 	useQuery: vi.fn<(...args: unknown[]) => DetailQueryResult>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
@@ -109,15 +109,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 

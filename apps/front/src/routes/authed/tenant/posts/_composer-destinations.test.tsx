@@ -50,13 +50,8 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', () => ({
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => true,
-	}),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'ready', can: () => true }),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({

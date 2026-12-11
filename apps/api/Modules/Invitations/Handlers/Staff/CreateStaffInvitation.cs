@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
@@ -149,15 +149,14 @@ public sealed class CreateStaffInvitation {
 			cancellationToken
 		);
 
-		// Invitation creation persisted a durable email outbox row in the same
-		// transaction (round-5 API F3); InvitationEmailOutboxDispatcher delivers it
-		// out-of-band, so there is nothing to schedule here.
+		// The invitation and its email job were written in one transaction; the job
+		// queue delivers the email, so there is nothing to schedule here.
 
 		// Audit log
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.InvitationCreated,
+				Action: InvitationAuditActions.Invitation.Created,
 				TargetId: invitation.GetRequiredId(),
 				Details: new { Email = email, RoleId = roleId, Scope = "Staff" }
 			),

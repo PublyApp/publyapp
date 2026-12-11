@@ -6,6 +6,13 @@ namespace PublyApp.Api.Modules.Publishing.Entities;
 public sealed class PublicationSegmentResultConfiguration
 	: IEntityTypeConfiguration<PublicationSegmentResult> {
 	public void Configure(EntityTypeBuilder<PublicationSegmentResult> builder) {
+		builder.ToTable("publication_segment_results");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.PublicationId).HasColumnName("publication_id");
+		builder.Property(entity => entity.SegmentPosition).HasColumnName("segment_position");
+		builder.Property(entity => entity.ExternalRecordId).HasColumnName("external_record_id");
+		builder.Property(entity => entity.ExternalCid).HasColumnName("external_cid");
+		builder.Property(entity => entity.ExternalUrl).HasColumnName("external_url");
 		builder
 			.HasIndex(result => new { result.PublicationId, result.SegmentPosition })
 			.IsUnique()

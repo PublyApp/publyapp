@@ -38,6 +38,7 @@ const run = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	event: 'merge_group',
 	conclusion: 'success',
 	run_attempt: 1,
+	pull_request_base_refs: [],
 	...overrides,
 });
 
@@ -184,7 +185,7 @@ test('the gh reader queries the pushed commit and projects only the fields the d
 	assert.deepEqual(calls[0], [
 		`repos/PublyApp/publyapp/actions/runs?head_sha=${SHA}&per_page=100`,
 		'--jq',
-		'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt}]}',
+		'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt, pull_request_base_refs: [.pull_requests[]?.base.ref]}]}',
 	]);
 	assert.deepEqual(decoded, { total_count: 1, runs: [run()] });
 });

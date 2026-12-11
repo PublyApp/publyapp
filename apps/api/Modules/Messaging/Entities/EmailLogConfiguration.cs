@@ -5,6 +5,25 @@ namespace PublyApp.Api.Modules.Messaging.Entities;
 
 public sealed class EmailLogConfiguration : IEntityTypeConfiguration<EmailLog> {
 	public void Configure(EntityTypeBuilder<EmailLog> builder) {
+		builder.ToTable("email_log");
+		builder.Property(entity => entity.Id).HasColumnName("id");
+		builder.Property(entity => entity.JobId).HasColumnName("job_id");
+		builder.Property(entity => entity.LegacyOutboxId).HasColumnName("legacy_outbox_id");
+		builder.Property(entity => entity.Kind).HasColumnName("kind");
+		builder.Property(entity => entity.Recipient).HasColumnName("recipient");
+		builder.Property(entity => entity.Outcome).HasColumnName("outcome");
+		builder.Property(entity => entity.InvitationId).HasColumnName("invitation_id");
+		builder.Property(entity => entity.UserId).HasColumnName("user_id");
+		builder.Property(entity => entity.ProviderMessageId).HasColumnName("provider_message_id");
+		builder.Property(entity => entity.RequestSha256).HasColumnName("request_sha256");
+		builder.Property(entity => entity.Attempts).HasColumnName("attempts");
+		builder.Property(entity => entity.LastError).HasColumnName("last_error");
+		builder.Property(entity => entity.EvidenceSource).HasColumnName("evidence_source");
+		builder.Property(entity => entity.ProviderEventId).HasColumnName("provider_event_id");
+		builder.Property(entity => entity.OccurredAt).HasColumnName("occurred_at");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+		builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at");
+
 		// Append-only email delivery record (design §4.4, F20). Not a BaseAttributes
 		// entity — written once at a terminal outcome and never mutated/soft-deleted; the
 		// uuidv7 id + now() timestamps are configured explicitly here. Indexes serve the

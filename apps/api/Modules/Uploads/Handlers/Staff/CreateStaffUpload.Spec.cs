@@ -16,7 +16,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Uploads.Audit;
 
 using Xunit;
 
@@ -123,7 +123,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		);
 		await using var db = this._Fixture.OpenDb();
 		var auditLogExists = await db.Context.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.UploadCreated
+			a.Action == UploadAuditActions.Upload.Created
 			&& a.UserId == uploaderUserId
 				&& a.Details != null
 				&& a.Details.Contains(resultValue.Path)
@@ -285,7 +285,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		problem.GetProperty("maxBytes").GetInt64().Should().Be(AppEnvironment.Instance.UPLOAD_MAX_BYTES);
 		problem.GetProperty("detail").GetString().Should().Be(
 			"File exceeds the maximum size of "
-			+ PublyApp.Api.Modules.Uploads.UploadLimits.FormatLimit(AppEnvironment.Instance.UPLOAD_MAX_BYTES)
+			+ ByteSizeFormatter.Format(AppEnvironment.Instance.UPLOAD_MAX_BYTES, ByteRounding.Floor)
 		);
 	}
 

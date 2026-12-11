@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Tenants.Validation;
 
@@ -174,24 +174,6 @@ public sealed class UpdateTenantAsStaff {
 		var timezone = body.GetTimezone();
 		var notes = body.GetNotes();
 
-		// Guard against empty PATCH body
-		if (name is null
-			&& !logoUrl.IsPresent
-			&& maxUsers is null
-			&& !legalName.IsPresent
-			&& !description.IsPresent
-			&& !websiteUrl.IsPresent
-			&& !billingEmail.IsPresent
-			&& !supportEmail.IsPresent
-			&& !defaultLocale.IsPresent
-			&& !timezone.IsPresent
-			&& !notes.IsPresent) {
-			return TypedProblems.BadRequest(
-				"No fields to update",
-				ResponseKeys.BadRequest
-			);
-		}
-
 		var args = new UpdateTenantAsStaffArgs(
 			Name: name,
 			LogoUrl: logoUrl,
@@ -205,6 +187,14 @@ public sealed class UpdateTenantAsStaff {
 			Timezone: timezone,
 			Notes: notes
 		);
+
+		// Guard against empty PATCH body
+		if (!args.HasAnyField) {
+			return TypedProblems.BadRequest(
+				"No fields to update",
+				ResponseKeys.BadRequest
+			);
+		}
 
 		var result = await tenantService.UpdateTenantAsync(
 			tenantIdGuid, args, cancellationToken
@@ -242,29 +232,20 @@ public sealed class UpdateTenantAsStaff {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.TenantUpdated,
+					Action: TenantAuditActions.Tenant.Updated,
 					TargetId: tenantIdGuid,
 					Details: new {
 						Name = args.Name,
-						LogoUrl = args.LogoUrl.IsPresent
-							? args.LogoUrl.Value : null,
+						LogoUrl = args.LogoUrl.ValueOrDefault,
 						MaxUsers = args.MaxUsers,
-						LegalName = args.LegalName.IsPresent
-							? args.LegalName.Value : null,
-						Description = args.Description.IsPresent
-							? args.Description.Value : null,
-						WebsiteUrl = args.WebsiteUrl.IsPresent
-							? args.WebsiteUrl.Value : null,
-						BillingEmail = args.BillingEmail.IsPresent
-							? args.BillingEmail.Value : null,
-						SupportEmail = args.SupportEmail.IsPresent
-							? args.SupportEmail.Value : null,
-						DefaultLocale = args.DefaultLocale.IsPresent
-							? args.DefaultLocale.Value : null,
-						Timezone = args.Timezone.IsPresent
-							? args.Timezone.Value : null,
-						Notes = args.Notes.IsPresent
-							? args.Notes.Value : null,
+						LegalName = args.LegalName.ValueOrDefault,
+						Description = args.Description.ValueOrDefault,
+						WebsiteUrl = args.WebsiteUrl.ValueOrDefault,
+						BillingEmail = args.BillingEmail.ValueOrDefault,
+						SupportEmail = args.SupportEmail.ValueOrDefault,
+						DefaultLocale = args.DefaultLocale.ValueOrDefault,
+						Timezone = args.Timezone.ValueOrDefault,
+						Notes = args.Notes.ValueOrDefault,
 					}
 				),
 				cancellationToken

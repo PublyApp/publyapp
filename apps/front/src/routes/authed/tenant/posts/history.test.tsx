@@ -61,14 +61,9 @@ vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', async (importOriginal) => ({
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => mocks.canPublish,
-	}),
+	usePermissions: () => ({ status: 'ready', can: () => mocks.canPublish }),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -156,12 +151,6 @@ const EN_LABELS: TestLabelMap = {
 		'Failed · {{published}}/{{total}} published',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'posts:history-segments-progress': 'Thread progress',
 	'posts:history-segments-total': 'Whole thread',
 	'common:updated-at': 'Updated at',

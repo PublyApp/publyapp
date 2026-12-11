@@ -5,6 +5,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Entities;
+using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 namespace PublyApp.Api.Modules.Impersonations.Services;
 
@@ -41,10 +42,6 @@ public interface IImpersonationService {
 	Task<Session> CreateImpersonationSessionAsync(
 		CreateImpersonationSessionArgs args,
 		CancellationToken cancellationToken = default);
-
-	Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
-		CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -73,10 +70,8 @@ public class ImpersonationService : IImpersonationService {
 		var durationMinutes = args.DurationMinutes;
 
 		var tenantAccountQuery =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.Status != AccountStatus.Suspended
 			orderby this._DbContext.UserAccountRole.Any(uap =>
 				uap.UserAccountId == ua.Id
 				&& !uap.Role.IsDeleted
@@ -97,6 +92,7 @@ public class ImpersonationService : IImpersonationService {
 			Token = ImpersonationService._GenerateSessionToken(),
 			ExpiresAt = expiresAt,
 			IsImpersonation = true,
+			ImpersonatedTenantId = tenantId,
 			ImpersonatingStaffUserId = staffUserId,
 			ImpersonationReason = reason,
 			ImpersonationExpiresAt = expiresAt
@@ -173,7 +169,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: args.EndedByStaffUserId,
-			action: AuditActions.ImpersonationEnded,
+			action: ImpersonationAuditActions.Impersonation.Ended,
 			targetId: args.SessionId,
 			details: new {
 				ImpersonatedUserId = session.UserId,
@@ -196,7 +192,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: staffUserId,
-			action: AuditActions.ImpersonationStarted,
+			action: ImpersonationAuditActions.Impersonation.Started,
 			targetId: tenantId,
 			details: new {
 				Reason = reason,
@@ -207,20 +203,6 @@ public class ImpersonationService : IImpersonationService {
 		);
 
 		_ = this._DbContext.AuditLog.Add(auditLog);
-	}
-
-	public async Task<bool> ValidateImpersonationSessionAsync(
-		string sessionToken,
-		CancellationToken cancellationToken = default
-	) {
-		var sessionQuery =
-			from s in this._DbContext.Session
-			where s.Token == sessionToken && s.IsImpersonation
-			select s;
-
-		var session = await sessionQuery.FirstOrDefaultAsync(cancellationToken);
-
-		return session is not null && session.IsImpersonationValid();
 	}
 
 	private static string _GenerateSessionToken() {

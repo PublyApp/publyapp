@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Jobs.Services;
 
@@ -112,7 +112,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaff {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.JobDeadLetterTriageResolved,
+				Action: JobAuditActions.Job.DeadLetter.Triage.Resolved,
 				TargetId: parsedId,
 				Details: new {
 					PriorExternalStateStatus = (int)ExternalStateStatus.Unclassified,

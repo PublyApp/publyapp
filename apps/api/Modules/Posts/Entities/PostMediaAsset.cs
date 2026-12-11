@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -19,11 +18,9 @@ namespace PublyApp.Api.Modules.Posts.Entities;
 /// discipline as every other served URL). Deleting the owning post hard-deletes
 /// this row and releases that reference inside the same unit of work.
 /// </summary>
-[Table("post_media_assets")]
 public class PostMediaAsset : BaseAttributes, ITenantEntity, IPostImage {
 	private Tenant? _Tenant;
 
-	[Column("tenant_id")]
 	public required Guid TenantId { get; set; }
 	[JsonIgnore]
 	public Tenant Tenant {
@@ -31,7 +28,6 @@ public class PostMediaAsset : BaseAttributes, ITenantEntity, IPostImage {
 		set { this._Tenant = value; }
 	}
 
-	[Column("post_id")]
 	public required Guid PostId { get; set; }
 	[JsonIgnore]
 	public Post Post {
@@ -41,31 +37,23 @@ public class PostMediaAsset : BaseAttributes, ITenantEntity, IPostImage {
 	private Post? _Post;
 
 	/// <summary>0-based display/publish order among the post's live images.</summary>
-	[Column("position")]
 	public int Position { get; set; }
 
 	/// <summary>Storage-relative path owned by the uploads pipeline (blob referenced, never copied).</summary>
-	[Column("relative_path")]
 	public required string RelativePath { get; set; }
 
-	[Column("content_type")]
 	public required string ContentType { get; set; }
 
 	/// <summary>Accessibility text supplied by the user; nullable by design.</summary>
-	[Column("alt_text")]
 	public string? AltText { get; set; }
 
 	/// <summary>Intrinsic pixel width read from the image header at attach time.</summary>
-	[Column("width_px")]
 	public int WidthPx { get; set; }
 
 	/// <summary>Intrinsic pixel height read from the image header at attach time.</summary>
-	[Column("height_px")]
 	public int HeightPx { get; set; }
 
-	[Column("size_bytes")]
 	public long SizeBytes { get; set; }
 
-	[Column("uploaded_by_user_id")]
 	public required Guid UploadedByUserId { get; set; }
 }

@@ -32,7 +32,7 @@ export const SurfaceValidationError = ({
 	}
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('error-500-title')}
 			description={t('error-500-description')}

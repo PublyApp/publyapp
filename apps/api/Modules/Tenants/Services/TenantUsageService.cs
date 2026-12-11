@@ -125,10 +125,8 @@ public class TenantUsageService : ITenantUsageService {
 		Guid tenantId
 	) {
 		return (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !ua.User.IsDeleted
 			select ua
 		);
@@ -136,19 +134,16 @@ public class TenantUsageService : ITenantUsageService {
 
 	/// <summary>
 	/// Returns the raw <c>UsersActive</c> query so tests can instrument it
-	/// directly. Mirrors <see cref="UsersTotalQuery"/> plus an Active status
-	/// filter.
+	/// directly. Mirrors <see cref="UsersTotalQuery"/> restricted to the usable
+	/// rule (<see cref="UserAccount.IsUsable"/>): a suspended account or a
+	/// globally suspended user is not an active user.
 	/// </summary>
 	protected internal IQueryable<UserAccount> UsersActiveQuery(
 		Guid tenantId
 	) {
 		return (
-			from ua in this._DbContext.UserAccount.AsNoTracking()
+			from ua in this._DbContext.UserAccount.AsNoTracking().WhereUsableTenantMembership()
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-				&& ua.Status == AccountStatus.Active
 			select ua
 		);
 	}

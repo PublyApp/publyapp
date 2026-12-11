@@ -196,7 +196,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 			);
 
 			// Every gauge/tag series emits exactly the sampled value (ten series total).
-			var gauges = JobQueueMonitorServiceSpec._ReadGauges();
+			var gauges = JobQueueMonitorServiceSpec._ReadGauges(monitor);
 			gauges.DueHigh.Should().Be(after.DueDepthHigh);
 			gauges.DueBulk.Should().Be(after.DueDepthBulk);
 			gauges.OverLease.Should().Be(after.ProcessingOverLeaseCount);
@@ -231,6 +231,34 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		);
 	}
 
+	// #2732: another live monitor (the worker host's, in a parallel class) shares the meter
+	// name and reports 0. Created AFTER the monitor under test, it would be observed last, so
+	// a name-only reader returned 0 instead of the seeded count. Readers are scoped per monitor.
+	[Fact]
+	public async Task ItShouldReadOnlyTheMonitorUnderTestWhenAnotherLiveMonitorReportsZero() {
+		var jobType = $"{JobDeadLetter.MissingJobTypePrefix}spec.monitor-shadow.{Guid.NewGuid():N}";
+		await using var dbContext = await this._CreateDbContextAsync();
+		using var monitor = this._CreateMonitor();
+
+		try {
+			await JobQueueMonitorServiceSpec._SeedDeadLetterAsync(dbContext, jobType, count: 2);
+			var held = await monitor.SampleAsync(dbContext, CancellationToken.None);
+			held.MissingTriagedCount.Should().BeGreaterThanOrEqualTo(2);
+
+			using var shadowMonitor = this._CreateMonitor();
+			shadowMonitor.LastSample.MissingTriagedCount.Should().Be(0);
+
+			JobQueueMonitorServiceSpec._ReadGauges(monitor).UntriagedMissing.Should().Be(
+				held.MissingTriagedCount,
+				"a later live monitor reporting 0 must not shadow the monitor under test"
+			);
+		} finally {
+			await dbContext.Database.ExecuteSqlAsync(
+				$"DELETE FROM job_dead_letter WHERE job_type = {jobType}"
+			);
+		}
+	}
+
 	// #864/K-2, sampled end to end: a durable untriaged missing-anomaly row shows up in
 	// the sample's MissingTriagedCount and the jobs.dlq.untriaged_missing gauge with the
 	// exact seeded delta — triaging it (the acknowledgement stamp) drops both back.
@@ -250,7 +278,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 				before.MissingTriagedCount + 2,
 				"two durable untriaged missing-anomaly rows are counted exactly"
 			);
-			JobQueueMonitorServiceSpec._ReadGauges().UntriagedMissing.Should().Be(held.MissingTriagedCount);
+			JobQueueMonitorServiceSpec._ReadGauges(monitor).UntriagedMissing.Should().Be(held.MissingTriagedCount);
 
 			// The operator acknowledgement releases them from the held set (#636 will be
 			// the real writer; here the stamp itself is what is under test).
@@ -323,7 +351,15 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		long UntriagedMissing
 	);
 
-	private static GaugeReadings _ReadGauges() {
+	// Only the monitor under test: other live monitors share the meter name (the worker host
+	// in SystemJobDispatch.Spec.cs runs in parallel and reports 0), so a name-only filter
+	// would let their measurements overwrite ours. The service scopes its Meter to itself.
+	private static bool _IsOwnedBy(Instrument instrument, JobQueueMonitorService monitor) {
+		return instrument.Meter.Name == JobsMetrics.MeterName
+			&& object.ReferenceEquals(instrument.Meter.Scope, monitor);
+	}
+
+	private static GaugeReadings _ReadGauges(JobQueueMonitorService monitor) {
 		using var listener = new MeterListener();
 		long dueHigh = -1;
 		long dueBulk = -1;
@@ -337,7 +373,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		var oldestBulk = -1.0;
 
 		listener.InstrumentPublished = (instrument, activeListener) => {
-			if (instrument.Meter.Name != JobsMetrics.MeterName) {
+			if (!JobQueueMonitorServiceSpec._IsOwnedBy(instrument, monitor)) {
 				return;
 			}
 
@@ -617,7 +653,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 
 		// Pre-sample: presence is UNKNOWN — the gauge emits no measurement, and sync is owed
 		// by no one, so its gauge is silent too.
-		var before = JobQueueMonitorServiceSpec._ReadSchedulerGauges();
+		var before = JobQueueMonitorServiceSpec._ReadSchedulerGauges(monitor);
 		before.LeaderPresent.Should().BeNull(
 			"before any probe completes, leader presence is unknown — the gauge must emit "
 			+ "nothing rather than a fabricated healthy 1"
@@ -627,27 +663,27 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		// A real probe against this cloned DB (no leader) emits 0 — from the probe, not a
 		// pre-sample default.
 		await monitor.SampleAsync(dbContext, CancellationToken.None);
-		JobQueueMonitorServiceSpec._ReadSchedulerGauges().LeaderPresent.Should().Be(
+		JobQueueMonitorServiceSpec._ReadSchedulerGauges(monitor).LeaderPresent.Should().Be(
 			0, "an absent leader reads 0 from a real pg_locks probe, never a fabricated value"
 		);
 
 		// last_sync_at appears only once this replica leads and has completed a sync.
 		syncState.MarkLeadershipAcquired();
 		syncState.MarkSyncCompleted();
-		JobQueueMonitorServiceSpec._ReadSchedulerGauges().LastSyncAt.Should().NotBeNull(
+		JobQueueMonitorServiceSpec._ReadSchedulerGauges(monitor).LastSyncAt.Should().NotBeNull(
 			"a completed reconcile under leadership publishes scheduler.last_sync_at"
 		);
 	}
 
 	private sealed record SchedulerGaugeReadings(int? LeaderPresent, long? LastSyncAt);
 
-	private static SchedulerGaugeReadings _ReadSchedulerGauges() {
+	private static SchedulerGaugeReadings _ReadSchedulerGauges(JobQueueMonitorService monitor) {
 		using var listener = new MeterListener();
 		int? leaderPresent = null;
 		long? lastSyncAt = null;
 
 		listener.InstrumentPublished = (instrument, activeListener) => {
-			if (instrument.Meter.Name != JobsMetrics.MeterName) {
+			if (!JobQueueMonitorServiceSpec._IsOwnedBy(instrument, monitor)) {
 				return;
 			}
 
@@ -756,7 +792,9 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		var thresholdSeconds =
 			AppEnvironment.Instance.EMAIL_PREPARED_SWEEP_MAX_LAG_MINUTES * 60;
 
-		var capturingMonitor = new JobQueueMonitorService(
+		// Disposed: every monitor owns a live "PublyApp.Jobs" Meter, and an undisposed one
+		// stays registered (and sampled by any later MeterListener) for the rest of the process.
+		using var capturingMonitor = new JobQueueMonitorService(
 			this._Fixture.Factory.Services.GetRequiredService<IServiceScopeFactory>(),
 			logger,
 			new SchedulerSyncState()
@@ -801,7 +839,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 			);
 
 			var sample = await monitor.SampleAsync(dbContext, CancellationToken.None);
-			JobQueueMonitorServiceSpec._TryReadOverdueGauge().Should().Be(
+			JobQueueMonitorServiceSpec._TryReadOverdueGauge(monitor).Should().Be(
 				sample.PreparedStateOverdueSeconds,
 				"the observable gauge observes the latest sample, exactly like jobs.dlq_size"
 			);
@@ -823,7 +861,7 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 		monitor.LastSample.PreparedStateOverdueSeconds.Should().Be(
 			-1, "an instance that never sampled carries the UNKNOWN sentinel"
 		);
-		JobQueueMonitorServiceSpec._TryReadOverdueGauge().Should().BeNull(
+		JobQueueMonitorServiceSpec._TryReadOverdueGauge(monitor).Should().BeNull(
 			"UNKNOWN must emit NOTHING — no measurement may exist before a real sample"
 		);
 	}
@@ -831,12 +869,12 @@ public sealed class JobQueueMonitorServiceSpec : IClassFixture<ApiFixture> {
 	// Null when the gauge emitted no measurement at all (the UNKNOWN path): seeded with
 	// null rather than any numeric sentinel, so a fabricated emission can never coincide
 	// with the seed and fake a pass before the instrument exists.
-	private static double? _TryReadOverdueGauge() {
+	private static double? _TryReadOverdueGauge(JobQueueMonitorService monitor) {
 		using var listener = new MeterListener();
 		double? overdue = null;
 
 		listener.InstrumentPublished = (instrument, activeListener) => {
-			if (instrument.Meter.Name == JobsMetrics.MeterName
+			if (JobQueueMonitorServiceSpec._IsOwnedBy(instrument, monitor)
 				&& instrument.Name == "jobs.prepared_state_overdue_seconds") {
 				activeListener.EnableMeasurementEvents(instrument);
 			}

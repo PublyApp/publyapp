@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -56,6 +57,36 @@ internal static class RoleTestHelper {
 			db.Context.ForceHardDeleteRange(rolesToRemove);
 			await db.Context.SaveChangesAsync();
 		}
+	}
+
+	/// <summary>
+	/// Adds a throwaway catalogue permission with a unique key and, when asked, soft-deletes it
+	/// the way production does (a delete becomes <c>IsDeleted</c>, its role_permissions rows stay).
+	/// Never touches the seeded catalogue, so specs sharing the database cannot collide.
+	/// </summary>
+	public static async Task<string> CreateThrowawayPermissionAsync(
+		ApiFixture fixture,
+		PermissionScope scope,
+		bool softDeleted
+	) {
+		await using var db = fixture.OpenDb();
+
+		var key = $"permdel-{Guid.NewGuid():N}";
+		var permission = scope switch {
+			PermissionScope.Staff => Permission.CreateStaffPermission(key),
+			PermissionScope.Project => Permission.CreateProjectPermission(key),
+			PermissionScope.Tenant => Permission.CreateTenantPermission(key),
+			_ => throw new ArgumentOutOfRangeException(nameof(scope)),
+		};
+		_ = await db.Context.Permission.AddAsync(permission);
+		await db.Context.SaveChangesAsync();
+
+		if (softDeleted) {
+			db.Context.Permission.Remove(permission);
+			await db.Context.SaveChangesAsync();
+		}
+
+		return permission.Key;
 	}
 
 	/// <summary>Creates a tenant role and its permission rows.</summary>

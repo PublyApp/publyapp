@@ -79,7 +79,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 			return null;
 		}
 
-		if (!invitation.CanBeAccepted()) {
+		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
 			if (this._Logger.IsEnabled(LogLevel.Warning)) {
 				this._Logger.LogWarning(
 					"Invitation {InvitationId} cannot be accepted (expired, revoked, or deleted)",
@@ -102,7 +102,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 			return new InvitationTokenLookupResult(InvitationTokenStatus.NotFound, null);
 		}
 
-		if (invitation.CanBeAccepted()) {
+		if (invitation.CanBeAccepted(DateTime.UtcNow)) {
 			return new InvitationTokenLookupResult(InvitationTokenStatus.Valid, invitation);
 		}
 
@@ -630,11 +630,9 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		var expiringSoonThreshold = now.AddHours(48);
 
 		var pendingQuery =
-			from inv in this._DbContext.Invitation.AsNoTracking()
+			from inv in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where inv.TenantId == tenantId
 				&& inv.Scope == InvitationScope.Tenant
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > now
 				&& !inv.IsDeleted
 			select inv;
 

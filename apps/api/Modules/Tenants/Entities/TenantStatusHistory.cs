@@ -1,8 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-
-using Microsoft.EntityFrameworkCore;
-
 using PublyApp.Api.Data;
 
 namespace PublyApp.Api.Modules.Tenants.Entities;
@@ -23,20 +18,11 @@ namespace PublyApp.Api.Modules.Tenants.Entities;
 /// rows) is recorded in
 /// docs/records/2026-11-09-decision-tenant-status-history-trigger.md.
 /// </remarks>
-[Table("tenant_status_history")]
-[Index(nameof(TenantStatusHistory.TenantId), nameof(TenantStatusHistory.OccurredAt))]
-// The series query reads every transition up to the window's end, ordered by
-// (occurred_at, id): an index led by tenant_id cannot serve it (#2349 MEDIUM-1).
-[Index(nameof(TenantStatusHistory.OccurredAt), nameof(TenantStatusHistory.Id))]
 public class TenantStatusHistory : INoTenantEntity {
-	[Key]
-	[Column("id")]
 	public Guid Id { get; set; }
 
-	[Column("tenant_id")]
 	public Guid TenantId { get; set; }
 
-	[Column("status")]
 	public TenantLifecycleStatus Status { get; set; }
 
 	/// <summary>
@@ -44,10 +30,8 @@ public class TenantStatusHistory : INoTenantEntity {
 	/// migration's baseline row for a pre-existing tenant is dated at migration
 	/// time, never at the tenant's creation: the past is not invented.
 	/// </summary>
-	[Column("occurred_at")]
 	public DateTime OccurredAt { get; set; }
 
-	[Column("created_at")]
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

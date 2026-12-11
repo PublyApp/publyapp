@@ -35,6 +35,12 @@ public record UserTenantInfo {
 	public string? LogoUrl { get; init; }
 }
 
+/// <summary>
+/// Tenants of a user; <paramref name="OnlyTenantId"/> narrows the list to one tenant
+/// (impersonation sessions only see the tenant they were started for).
+/// </summary>
+public sealed record GetUserTenantsArgs(Guid UserId, int Limit, Guid? OnlyTenantId = null);
+
 public record UserTenantsResult {
 	public List<UserTenantInfo> Tenants { get; init; } = [];
 	public int TotalCount { get; init; }
@@ -85,12 +91,8 @@ public interface IAccountService {
 	Task<List<string>> GetEmailsWithTenantOrProjectAccountsAsync(List<string> emails, CancellationToken cancellationToken = default);
 	Task<List<string>> GetEmailsWithStaffAccountsAsync(List<string> emails, CancellationToken cancellationToken = default);
 	Task<List<UserAccount>> FindUserTenantAccountsAsync(Guid userId, int? limit = null, CancellationToken cancellationToken = default);
-	Task<UserTenantsResult> GetUserTenantsAsync(Guid userId, int limit = 5, CancellationToken cancellationToken = default);
-	Task<UserTenantsForPickerResult> GetUserTenantsForPickerAsync(
-		Guid userId,
-		int limit = 50,
-		CancellationToken cancellationToken = default
-	);
+	Task<UserTenantsResult> GetUserTenantsAsync(GetUserTenantsArgs args, CancellationToken cancellationToken = default);
+	Task<UserTenantsForPickerResult> GetUserTenantsForPickerAsync(GetUserTenantsArgs args, CancellationToken cancellationToken = default);
 	Task<CreateTenantAccountResult> CreateTenantAccountAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default);
 	Task AssignRoleToAccountAsync(Guid accountId, Guid roleId, CancellationToken cancellationToken = default);
 }
@@ -143,11 +145,9 @@ public class AccountService : IAccountService {
 	) {
 		// Active-account lookups must exclude globally suspended identities too.
 		var query =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsUsable)
 			where ua.UserId == userId
 			&& ua.Scope == AccountScope.Staff
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
 			select ua;
 
 		return await query.FirstOrDefaultAsync(cancellationToken);
@@ -159,12 +159,8 @@ public class AccountService : IAccountService {
 		CancellationToken cancellationToken = default
 	) {
 		var query =
-			from ua in this._DbContext.UserAccount
-			where ua.UserId == userId
-			&& ua.TenantId == tenantId
-			&& ua.Scope == AccountScope.Tenant
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			where ua.UserId == userId && ua.TenantId == tenantId
 			select ua;
 
 		return await query.FirstOrDefaultAsync(cancellationToken);
@@ -175,11 +171,9 @@ public class AccountService : IAccountService {
 		CancellationToken cancellationToken = default
 	) {
 		var query =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsUsable)
 			where ua.UserId == userId
 			&& ua.Scope == AccountScope.Staff
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
 			select ua;
 
 		return await query.AnyAsync(cancellationToken);
@@ -191,12 +185,8 @@ public class AccountService : IAccountService {
 		CancellationToken cancellationToken = default
 	) {
 		var query =
-			from ua in this._DbContext.UserAccount
-			where ua.UserId == userId
-			&& ua.TenantId == tenantId
-			&& ua.Scope == AccountScope.Tenant
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			where ua.UserId == userId && ua.TenantId == tenantId
 			select ua;
 
 		return await query.AnyAsync(cancellationToken);
@@ -211,14 +201,10 @@ public class AccountService : IAccountService {
 		// Checks both account status (not deleted, not suspended)
 		// AND tenant status (Active, not suspended, not deleted)
 		var query =
-			from ua in this._DbContext.UserAccount
-			join t in this._DbContext.Tenant on ua.TenantId equals t.Id
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			join t in this._DbContext.Tenant.Where(Tenant.IsUsable) on ua.TenantId equals t.Id
 			where ua.UserId == userId
 				&& ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-				&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
-				&& !t.IsDeleted && t.Status == TenantStatus.Active
 			select ua;
 
 		return await query.AnyAsync(cancellationToken);
@@ -247,11 +233,9 @@ public class AccountService : IAccountService {
 		// Note: AccountStatus.Suspended is intentionally NOT checked here.
 		// This is existence-based to align with unique constraint and prevent duplicate insert attempts.
 		return await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			where ua.UserId == userId
 				&& ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 			select ua
 		).AnyAsync(cancellationToken);
 	}
@@ -286,11 +270,9 @@ public class AccountService : IAccountService {
 					select ua
 				).Any(),
 				IsAlreadyMemberOfTenant = (
-					from ua in this._DbContext.UserAccount
+					from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 					where ua.UserId == u.Id
 						&& ua.TenantId == tenantId
-						&& ua.Scope == AccountScope.Tenant
-						&& !ua.IsDeleted
 					select ua
 				).Any(),
 			}
@@ -327,12 +309,10 @@ public class AccountService : IAccountService {
 
 		return await (
 			from u in this._DbContext.User
-			join ua in this._DbContext.UserAccount on u.Id equals ua.UserId
+			join ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership) on u.Id equals ua.UserId
 			where u.Email == normalizedEmail
 				&& ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
 				&& !u.IsDeleted
-				&& !ua.IsDeleted
 			select ua
 		).AnyAsync(cancellationToken);
 	}
@@ -444,12 +424,8 @@ public class AccountService : IAccountService {
 		var effectiveLimit = limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 
 		var query =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			where ua.UserId == userId
-			&& ua.Scope == AccountScope.Tenant
-			&& ua.TenantId != null
-			&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
 			select ua;
 
 		return await query.Take(effectiveLimit).ToListAsync(cancellationToken);
@@ -519,19 +495,15 @@ public class AccountService : IAccountService {
 	}
 
 	public async Task<UserTenantsResult> GetUserTenantsAsync(
-		Guid userId,
-		int limit = 5,
+		GetUserTenantsArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var (userId, limit, onlyTenantId) = args;
 		var baseQuery =
-			from ua in this._DbContext.UserAccount
-			join t in this._DbContext.Tenant on ua.TenantId equals t.Id
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
+			join t in this._DbContext.Tenant.Where(Tenant.IsUsable) on ua.TenantId equals t.Id
 			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.TenantId != null
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-				&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
-				&& !t.IsDeleted && t.Status == TenantStatus.Active
+				&& (onlyTenantId == null || ua.TenantId == onlyTenantId)
 			select new { ua, t };
 
 		var totalCount = await baseQuery.CountAsync(cancellationToken);
@@ -554,25 +526,23 @@ public class AccountService : IAccountService {
 	}
 
 	public async Task<UserTenantsForPickerResult> GetUserTenantsForPickerAsync(
-		Guid userId,
-		int limit = 50,
+		GetUserTenantsArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var (userId, limit, onlyTenantId) = args;
 		// Base query: all tenants the user is a member of (excluding deleted)
 		var baseQuery =
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			join t in this._DbContext.Tenant on ua.TenantId equals t.Id
 			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.TenantId != null
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended  // Account must be active
-				&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+				&& (onlyTenantId == null || ua.TenantId == onlyTenantId)
 				&& !t.IsDeleted                       // Tenant must not be deleted
 			select new { ua, t };
 
 		var totalCount = await baseQuery.CountAsync(cancellationToken);
 		var activeCount = await baseQuery
-			.Where(q => q.t.Status == TenantStatus.Active && q.t.Status != TenantStatus.Suspended)
+			.Select(q => q.t)
+			.Where(Tenant.IsUsable)
 			.CountAsync(cancellationToken);
 
 		// #258: memberships whose tenant was soft-deleted are invisible to the
@@ -581,13 +551,10 @@ public class AccountService : IAccountService {
 		// never invited anywhere". Explicit join: the UserAccount.Tenant
 		// navigation is nullable, so it cannot be dereferenced here (CS8602).
 		var deletedCount = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()
 			join t in this._DbContext.Tenant on ua.TenantId equals t.Id
 			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.TenantId != null
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-				&& !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended
+				&& (onlyTenantId == null || ua.TenantId == onlyTenantId)
 				&& t.IsDeleted
 			select ua
 		).CountAsync(cancellationToken);

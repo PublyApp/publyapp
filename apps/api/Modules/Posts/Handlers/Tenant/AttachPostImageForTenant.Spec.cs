@@ -231,7 +231,7 @@ public sealed class AttachPostImageForTenantSpec : IClassFixture<ApiFixture> {
 			.Which.GetInt64().Should().Be(AppEnvironment.Instance.UPLOAD_MAX_BYTES);
 		problem.Detail.Should().Be(
 			"Image exceeds the maximum size of "
-			+ PublyApp.Api.Modules.Uploads.UploadLimits.FormatLimit(AppEnvironment.Instance.UPLOAD_MAX_BYTES)
+			+ ByteSizeFormatter.Format(AppEnvironment.Instance.UPLOAD_MAX_BYTES, ByteRounding.Floor)
 		);
 		problem.Detail.Should().NotContain(
 			AppEnvironment.Instance.UPLOAD_MAX_BYTES.ToString(System.Globalization.CultureInfo.InvariantCulture)

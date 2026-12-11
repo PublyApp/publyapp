@@ -437,6 +437,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.Status.Should().Be(PublicationStatus.Failed);
 		publication.LastError.Should().Contain("too long", "the cause names the content problem");
 		publication.LastError.Should().Contain("301");
+		publication.FailureReason.Should().Be(PublicationFailureReason.PostUnpublishable);
 	}
 
 	// #2184: a disabled provider stops publishing for connected accounts too, with a
@@ -465,10 +466,78 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("Bluesky publishing is disabled by the operator");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
+		publication.LastError.Should().BeNull("the sentence is the front's, the API stores only the code");
+		publication.FailureSegment.Should().BeNull();
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
 		publishProvider.Requests.Should().BeEmpty("a disabled provider is never contacted");
 		sessions.Opens.Should().Be(0, "not even a session is opened for it");
+	}
+
+	// #2739: a network with no native integration is refused at lookup. The account is fine,
+	// so it is never flagged; no session is opened and nothing is sent.
+	[Fact]
+	public async Task ItShouldFailWithProviderNotSupportedAndLeaveTheAccountActiveForANetworkWithNoNativeRoute() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.Provider = SocialProvider.Facebook;
+		await db.SaveChangesAsync();
+		var publishProvider = new FakePublishProvider(PublishPublicationJobHandlerSpec._Published()) {
+			Supported = false,
+		};
+		var sessions = FakeSessions.Opened();
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, sessions);
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		publication.FailureReason.Should().Be(PublicationFailureReason.ProviderNotSupported);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.Unsupported);
+		publication.LastError.Should().BeNull("the sentence is the front's, the API stores only the code");
+		publishProvider.Requests.Should().BeEmpty();
+		sessions.Opens.Should().Be(0);
+		var reloaded = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		await db.Entry(reloaded).ReloadAsync();
+		reloaded.Status.Should().Be(SocialAccountStatus.Active, "reconnecting cannot help, the account is fine");
+	}
+
+	// The service-level outcome maps the same way, never as an account problem.
+	[Fact]
+	public async Task ItShouldMapANotSupportedPublishResultToProviderNotSupportedWithoutFlaggingTheAccount() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var publishProvider = new FakePublishProvider(new PublishResult.NotSupported("no native integration"));
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
+
+		await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Failed);
+		publication.FailureReason.Should().Be(PublicationFailureReason.ProviderNotSupported);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		await db.Entry(account).ReloadAsync();
+		account.Status.Should().Be(SocialAccountStatus.Active);
 	}
 
 	// The scheduled path: a row still Scheduled at dispatch time goes straight to Failed.
@@ -489,7 +558,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("disabled by the operator");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
 		publishProvider.Requests.Should().BeEmpty();
 	}
 
@@ -519,7 +588,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
-		publication.LastError.Should().StartWith("Published 1 of 3 segments; segment 2 failed: Bluesky publishing is disabled");
+		publication.FailureReason.Should().Be(PublicationFailureReason.OperatorDisabled);
+		publication.LastError.Should().BeNull();
+		publication.FailureSegment.Should().Be(2);
+		publication.FailureSegmentTotal.Should().Be(3);
 	}
 
 	[Fact]
@@ -551,6 +623,8 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			"the post body exceeds the 300 grapheme limit",
 			"the persisted cause names what went wrong in plain words"
 		);
+		publication.LastError.Should().NotContain("refused the content", "the sentence is the front's");
+		publication.FailureReason.Should().Be(PublicationFailureReason.ContentRefused);
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.FixContent);
 
 		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
@@ -1336,7 +1410,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publishProvider.Requests.Should().BeEmpty();
 		var publication = await PublishPublicationJobHandlerSpec._FreshPublicationAsync(db, seeded.PublicationId);
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("image 2 is no longer available");
+		publication.FailureReason.Should().Be(PublicationFailureReason.MediaMissing);
+		publication.LastError.Should().BeNull();
+		publication.FailureImage.Should().Be(2);
+		publication.FailureSegment.Should().BeNull("the root segment is not named");
 	}
 
 	[Fact]
@@ -1511,8 +1588,33 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
 		await db.Entry(publication).ReloadAsync();
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("Published 2 of 3 segments; segment 3 failed");
-		publication.LastError.Should().Contain("bad record");
+		publication.LastError.Should().Be("400 InvalidRequest: bad record");
+		publication.FailureReason.Should().Be(PublicationFailureReason.ContentRefused);
+		publication.FailureSegment.Should().Be(3);
+		publication.FailureSegmentTotal.Should().Be(3);
+	}
+
+	[Fact]
+	public async Task ItShouldPauseWithTheSegmentNumbersWhenALaterSegmentNeedsAReconnect() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		await PublishPublicationJobHandlerSpec._AddFollowUpsAsync(db, seeded, "two", "three");
+		var provider = new ThreadPublishProvider(
+			landBeforeFailing: 1,
+			new PublishResult.AccountFailure("InvalidToken: the session was revoked")
+		);
+
+		await PublishPublicationJobHandlerSpec._NewHandler(db, provider, FakeSessions.Opened()).HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded)),
+			CancellationToken.None
+		);
+
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AccountNeedsReconnect);
+		publication.LastError.Should().Be("InvalidToken: the session was revoked");
+		publication.FailureDetail().Should().Be(new PublicationFailureDetail(2, 3, null));
 	}
 
 	[Fact]
@@ -1598,6 +1700,12 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		public List<ReconcileRequest> Reconciles { get; } = [];
 
 		public int Writes { get; private set; }
+
+		public bool Supported { get; init; } = true;
+
+		public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+			return this.Supported;
+		}
 
 		// The connection a real publisher read the key from, reported before the write.
 		public Guid? KeyConnection { get; init; }
@@ -1870,6 +1978,70 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
 	}
 
+	// #2739 review: an earlier aggregated write whose outcome is unknown is checked with the
+	// aggregator BEFORE the network is declared unsupported on the account's new native route.
+	[Fact]
+	public async Task ItShouldParkAsLeftAggregatorNotProviderNotSupportedWhenAnUnknownAggregatedWriteCannotBeResent() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var connection = await PublishPublicationJobHandlerSpec._AggregateAsync(db, seeded);
+		var first = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("the aggregator did not answer in time");
+		}) { KeyConnection = connection.GetRequiredId() };
+		await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded);
+		await PublishPublicationJobHandlerSpec._MoveToNativeAsync(db, seeded);
+
+		var second = new JournalingProvider(
+			(_, _, _) => throw new InvalidOperationException("no write expected"),
+			new ReconcileResult.SafeToResend()
+		) { Supported = false };
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var outcome = await PublishPublicationJobHandlerSpec._RunAsync(retryDb, second, seeded, attempts: 1);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		second.Reconciles.Should().ContainSingle("the aggregator is asked first");
+		second.Requests.Should().BeEmpty();
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.FailureReason.Should().Be(PublicationFailureReason.LeftAggregator);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+	}
+
+	[Fact]
+	public async Task ItShouldAdoptAnUnknownAggregatedWriteTheAggregatorFoundEvenWhenTheNetworkIsNowUnsupported() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var connection = await PublishPublicationJobHandlerSpec._AggregateAsync(db, seeded);
+		var first = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("the aggregator did not answer in time");
+		}) { KeyConnection = connection.GetRequiredId() };
+		await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded);
+		await PublishPublicationJobHandlerSpec._MoveToNativeAsync(db, seeded);
+
+		var found = new CompletedSegment(0, "fb-found", "cid-0", "https://fb.example/found");
+		var second = new JournalingProvider(
+			(_, request, _) => Task.FromResult<PublishResult>(new PublishResult.Published(
+				request.CompletedSegments[0].RecordId, request.CompletedSegments[0].RecordUrl
+			)),
+			new ReconcileResult.Found(found)
+		) { Supported = false };
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var outcome = await PublishPublicationJobHandlerSpec._RunAsync(retryDb, second, seeded, attempts: 1);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Published);
+		publication.ExternalRecordId.Should().Be("fb-found");
+	}
+
+	private static async Task _MoveToNativeAsync(AppDbContext db, SeededPublication seeded) {
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.SocialAccountId);
+		account.DeliveryRoute = DeliveryRoute.Native;
+		account.AggregatorKind = null;
+		await db.SaveChangesAsync();
+	}
+
 	[Fact]
 	public async Task ItShouldResendAnAggregatedWriteWithTheSnapshottedConnectionsKey() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
@@ -1925,6 +2097,67 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		);
 	}
 
+	private static JournalingProvider _AmbiguousFirstWrite() {
+		return new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("502 bad gateway");
+		});
+	}
+
+	[Fact]
+	public async Task ItShouldParkAsMaybePublishedAndKeepNoStrayDetailWhenTheOperatorDisablesTheProviderAfterAnOpenWrite() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		await PublishPublicationJobHandlerSpec._RunAsync(
+			db, PublishPublicationJobHandlerSpec._AmbiguousFirstWrite(), seeded
+		);
+
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(
+			retryDb, new FakePublishProvider(null), FakeSessions.Opened(), null, new BlueskyDisabled()
+		);
+		await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded), 1),
+			CancellationToken.None
+		);
+
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		publication.FailureSegment.Should().BeNull("a single post has no progress");
+		publication.FailureImage.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldParkAsMaybePublishedWithoutALoneImageNumberWhenAnImageIsMissingAfterAnOpenWrite() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		await PublishPublicationJobHandlerSpec._RunAsync(
+			db, PublishPublicationJobHandlerSpec._AmbiguousFirstWrite(), seeded
+		);
+		var storage = PublishPublicationJobHandlerSpec._NewStorage();
+		await PublishPublicationJobHandlerSpec._SeedImagesAsync(
+			db, storage, seeded.PublicationId, ("image/png", ".png", TestImages.Png(12, 12), null)
+		);
+		var path = await db.PostMediaAsset
+			.Where(media => media.TenantId == seeded.TenantId)
+			.Select(media => media.RelativePath)
+			.SingleAsync();
+		await storage.DeleteAsync(path);
+
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await PublishPublicationJobHandlerSpec._NewHandler(
+			retryDb, new FakePublishProvider(null), FakeSessions.Opened(), storage
+		).HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(PublishPublicationJobHandlerSpec._PayloadOf(seeded), 1),
+			CancellationToken.None
+		);
+
+		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(retryDb, seeded.PublicationId);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		publication.FailureImage.Should().BeNull("the image belongs to a reason the parked row no longer carries");
+	}
+
 	[Fact]
 	public async Task ItShouldAskTheUserInsteadOfFailingWhenAnAmbiguousWriteExhaustsItsAttempts() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
@@ -1959,7 +2192,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		var firstOutcome = await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded);
 
-		firstOutcome.Should().BeOfType<JobOutcome.Retry>().Which.Error.Should().Contain("Published 1 of 3 segments");
+		firstOutcome.Should().BeOfType<JobOutcome.Retry>().Which.Error.Should().Be("connection reset after send");
 		(await this._AttemptsAsync(seeded.PublicationId)).Select(row => (row.SegmentPosition, row.SubmissionState))
 			.Should().Equal((0, SubmissionState.Accepted), (1, SubmissionState.Unknown));
 
@@ -2222,7 +2455,9 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		provider.Requests.Should().BeEmpty();
 		var publication = await PublishPublicationJobHandlerSpec._ReloadAsync(db, seeded.PublicationId);
 		publication.Status.Should().Be(PublicationStatus.Failed);
-		publication.LastError.Should().Contain("image 1 of segment 2 is no longer available");
+		publication.FailureReason.Should().Be(PublicationFailureReason.MediaMissing);
+		publication.FailureImage.Should().Be(1);
+		publication.FailureSegment.Should().Be(2);
 	}
 
 	[Fact]
@@ -2503,6 +2738,10 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 	// Lands the first N not-yet-completed segments through the progress callback
 	// (like the real provider does), then ends with the configured outcome.
 	private sealed class ThreadPublishProvider : ISocialPublishService {
+		public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+			return true;
+		}
+
 		private readonly int _LandBeforeFinishing;
 		private readonly PublishResult _Final;
 
@@ -2591,6 +2830,12 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		}
 
 		public List<PublishRequest> Requests { get; } = [];
+
+		public bool Supported { get; init; } = true;
+
+		public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+			return this.Supported;
+		}
 
 		public IReadOnlyList<string> RemoteRecords { get { return this._Records; } }
 

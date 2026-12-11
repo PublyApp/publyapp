@@ -8,6 +8,8 @@ import { BulkDeleteRequestBuilderRequestsMetadata, type BulkDeleteRequestBuilder
 // @ts-ignore
 import { BulkReactivateRequestBuilderRequestsMetadata, type BulkReactivateRequestBuilder } from './bulkReactivate/index.js';
 // @ts-ignore
+import { BulkRestoreRequestBuilderRequestsMetadata, type BulkRestoreRequestBuilder } from './bulkRestore/index.js';
+// @ts-ignore
 import { BulkSuspendRequestBuilderRequestsMetadata, type BulkSuspendRequestBuilder } from './bulkSuspend/index.js';
 // @ts-ignore
 import { type WithTenantItemRequestBuilder, WithTenantItemRequestBuilderNavigationMetadata, WithTenantItemRequestBuilderRequestsMetadata } from './item/index.js';
@@ -26,6 +28,10 @@ export interface TenantsRequestBuilder extends BaseRequestBuilder<TenantsRequest
      * The bulkReactivate property
      */
     get bulkReactivate(): BulkReactivateRequestBuilder;
+    /**
+     * The bulkRestore property
+     */
+    get bulkRestore(): BulkRestoreRequestBuilder;
     /**
      * The bulkSuspend property
      */
@@ -116,6 +122,9 @@ export const TenantsRequestBuilderNavigationMetadata: Record<Exclude<keyof Tenan
     },
     bulkReactivate: {
         requestsMetadata: BulkReactivateRequestBuilderRequestsMetadata,
+    },
+    bulkRestore: {
+        requestsMetadata: BulkRestoreRequestBuilderRequestsMetadata,
     },
     bulkSuspend: {
         requestsMetadata: BulkSuspendRequestBuilderRequestsMetadata,

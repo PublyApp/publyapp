@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Services;
 using PublyApp.Api.Modules.Uploads.Services;
 
@@ -74,7 +74,7 @@ public sealed class DeletePostForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PostDeleted,
+				Action: PostAuditActions.Post.Deleted,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,

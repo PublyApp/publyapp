@@ -28,6 +28,8 @@ export type WorkflowRun = {
 	id: number;
 	path: string;
 	run_attempt: number;
+	/** Base branches of the pull requests the run belongs to (empty for non-PR runs). */
+	pull_request_base_refs: readonly string[];
 };
 
 /** One page of the run list; `total_count` detects a truncated page. */
@@ -61,6 +63,9 @@ const notCertified = (reason: string): PushCertification => ({
 export const isDevelopPush = (eventName: string, ref: string): boolean =>
 	eventName === 'push' && ref === DEVELOP_REF;
 
+const isStringArray = (value: JsonValue): value is string[] =>
+	Array.isArray(value) && value.every((item) => typeof item === 'string');
+
 /** Decodes one listed run; throws on any missing field, never skips it. */
 export const parseWorkflowRun = (value: JsonValue): WorkflowRun => {
 	if (!isRecord(value)) {
@@ -80,7 +85,21 @@ export const parseWorkflowRun = (value: JsonValue): WorkflowRun => {
 		throw new Error('a workflow-run entry is malformed');
 	}
 
-	return { conclusion, event, head_branch, head_sha, id, path, run_attempt };
+	const bases = value.pull_request_base_refs;
+	if (bases !== undefined && !isStringArray(bases)) {
+		throw new Error('a workflow-run entry is malformed');
+	}
+
+	return {
+		conclusion,
+		event,
+		head_branch,
+		head_sha,
+		id,
+		path,
+		run_attempt,
+		pull_request_base_refs: bases ?? [],
+	};
 };
 
 /** Decodes the `{total_count, workflow_runs}` payload `gh api` returns. */
@@ -162,7 +181,7 @@ export const createGhWorkflowRunsReader =
 			[
 				`repos/${repository}/actions/runs?head_sha=${sha}&per_page=${RUNS_PER_PAGE}`,
 				'--jq',
-				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt}]}',
+				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt, pull_request_base_refs: [.pull_requests[]?.base.ref]}]}',
 			],
 			undefined,
 			run,
