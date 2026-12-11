@@ -237,6 +237,13 @@ the whole run, instead of repeating them in all eight shards:
 - The shards therefore never compile `Debug` and never install pnpm or workspace
   dependencies: their remaining tools are node (already on the runner), `just` and the .NET
   SDK, which is all `test-api-shard.ts` reads.
+- The `Test` build happens once, in CI quality (.NET): it uploads `apps/api/.artifacts`
+  (test bin + obj) with a `ci-api-build.json` stamp holding the commit. Each shard
+  downloads it and runs with `API_TEST_PREBUILT=1`: `ci-api-build-stamp.ts verify` fails the
+  shard when the artifact is missing, has no test assembly or comes from another commit, and
+  discovery and `dotnet test` run with `--no-build`. Locally the variable is unset, so
+  `just test-api-shard` still builds if stale. `just ci-quality-dotnet` builds the same
+  `Test` project.
 - `packages/scripts-ts/src/shard-api-tests.ts <shard> <total>` discovers the real suite
   once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** with the
   shared heaviest-first planner (`weighted-shard-plan.ts`, also used by the e2e shards),

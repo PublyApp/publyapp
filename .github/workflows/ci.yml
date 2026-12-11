@@ -279,7 +279,7 @@ jobs:
         with:
           name: api-test-build-${{ github.run_id }}
           path: |
-            apps/api/.artifacts/bin
+            apps/api/.artifacts/bin/PublyApp.Api.Tests
             apps/api/.artifacts/obj
             apps/api/.artifacts/ci-api-build.json
           if-no-files-found: error
