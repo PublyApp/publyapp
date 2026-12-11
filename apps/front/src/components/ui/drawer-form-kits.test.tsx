@@ -112,8 +112,8 @@ import {
 	resolveDrawerTagName,
 	registerDrawerGuardLifecycle,
 	scanDrawerSurfaces,
-} from './drawer-form-guard-support';
-import type { DrawerTagNameResult } from './drawer-form-guard-support';
+} from './__tests__/drawer-form-guard-support';
+import type { DrawerTagNameResult } from './__tests__/drawer-form-guard-support';
 
 registerDrawerGuardLifecycle();
 

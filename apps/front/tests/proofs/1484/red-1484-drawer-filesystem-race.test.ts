@@ -12,7 +12,7 @@
  * assertion failures.
  *
  * Primary mutation: in
- * apps/front/src/components/ui/drawer-form-guard-support.ts, change the readFileSync
+ * apps/front/src/components/ui/__tests__/drawer-form-guard-support.ts, change the readFileSync
  * catch's `if (isEnoent(error))` to `if (false)`. The post-stat named
  * assertion then passes because ENOENT propagates.
  *
@@ -27,8 +27,8 @@
  *    post-stat named test passes instead of staying red.
  *
  * The other independent drawer ENOENT catches are the recursive
- * `readDirectoryEntries` catch at drawer-form-guard-support.ts:4907 and the
- * `refreshFromFileSystemSync` catch at drawer-form-guard-support.ts:5092. They are
+ * `readDirectoryEntries` catch at __tests__/drawer-form-guard-support.ts:4907 and the
+ * `refreshFromFileSystemSync` catch at __tests__/drawer-form-guard-support.ts:5092. They are
  * covered by ordinary green regression tests named:
  * `skips a fixture directory deleted before recursive readdir (#1484)` and
  * `ignores an already-tracked fixture deleted before
@@ -47,7 +47,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	DRAWER_RACE_PROOF_FIXTURE,
 	scanDrawerSurfaces,
-} from '../../../src/components/ui/drawer-form-guard-support';
+} from '../../../src/components/ui/__tests__/drawer-form-guard-support';
 
 const isEnoent = (error: unknown): boolean =>
 	error instanceof Error && 'code' in error && error.code === 'ENOENT';

@@ -224,9 +224,9 @@ import {
 } from 'ts-morph';
 import { afterAll, afterEach, expect } from 'vitest';
 
-import { createGuardTempDir } from './drawer-guard-tmp-dir.ts';
+import { createGuardTempDir } from '../drawer-guard-tmp-dir.ts';
 
-export const FRONT_ROOT = path.resolve(import.meta.dirname, '../../..');
+export const FRONT_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const DRAWER_MODULE_RELATIVE_PATH = 'src/components/ui/drawer.tsx';
 const DRAWER_MODULE_PATH = path.join(FRONT_ROOT, DRAWER_MODULE_RELATIVE_PATH);
 
@@ -258,6 +258,7 @@ const FIXTURE_TMP_DIR = createGuardTempDir('publy-drawer-guard-').dir;
 
 const GUARD_TMP_DIR_MODULE_PATH = path.join(
 	import.meta.dirname,
+	'..',
 	'drawer-guard-tmp-dir.ts',
 );
 

@@ -45,7 +45,7 @@ import {
 	fixtureRel,
 	registerDrawerGuardLifecycle,
 	scanDrawerSurfaces,
-} from './drawer-form-guard-support';
+} from './__tests__/drawer-form-guard-support';
 
 registerDrawerGuardLifecycle();
 
