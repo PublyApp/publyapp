@@ -44,9 +44,10 @@ export const stampProblem = (
 	if (built !== commit) {
 		return `the prebuilt API output was built from ${String(built)}, this run is ${commit}`;
 	}
-	return assemblyExists
-		? null
-		: `the prebuilt API output has no ${TEST_ASSEMBLY}`;
+	if (!assemblyExists) {
+		return `the prebuilt API output has no ${TEST_ASSEMBLY}`;
+	}
+	return null;
 };
 
 const stampPath = (root: string): string =>
