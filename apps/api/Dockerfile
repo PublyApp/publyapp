@@ -49,17 +49,25 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 	PASSWORD_RESET_TOKEN_LENGTH="25" \
 	INVITATION_TOKEN_LENGTH="25"
 
-# `build` (publish) and `migrations` (EF bundle) both start from `sources`, so BuildKit
-# runs them in parallel instead of compiling the bundle after the publish.
-FROM sources AS build
+# One compile feeds both consumers: `build` (publish) and `migrations` (EF bundle) start
+# from `compiled`, so the project is built once and the two run side by side in BuildKit.
+# RID-specific, framework-dependent: the aspnet base carries the runtime, and a RID-less
+# publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
+FROM sources AS compiled
+RUN cd apps/api \
+	&& dotnet build -c Release \
+		--runtime linux-x64 \
+		--self-contained false \
+		--no-restore \
+		-p:DebugType=None \
+		-p:DebugSymbols=false
 
-# RID-specific, framework-dependent publish: the aspnet base carries the runtime, and a
-# RID-less publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
+FROM compiled AS build
 RUN cd apps/api \
 	&& dotnet publish -c Release -o /publish \
 		--runtime linux-x64 \
 		--self-contained false \
-		--no-restore \
+		--no-build \
 		-p:DebugType=None \
 		-p:DebugSymbols=false
 
@@ -68,11 +76,11 @@ RUN cd apps/api \
 # in the build stage, and copied into those stages with its owner already set.
 RUN mkdir -p /writable-artifacts/storage /writable-artifacts/logs
 
-FROM sources AS migrations
+FROM compiled AS migrations
 WORKDIR /src/apps/api
 
-# Build-time configuration is inherited from `sources` (single ENV block above).
-RUN dotnet tool run dotnet-ef migrations bundle --configuration Release --verbose --output /publish/efbundle
+# Build-time configuration is inherited from `sources` through `compiled` (single ENV block above).
+RUN dotnet tool run dotnet-ef migrations bundle --no-build --runtime linux-x64 --configuration Release --verbose --output /publish/efbundle
 
 # Chiseled ASP.NET runtime: no shell, no package manager, no curl/wget, no ICU/tzdata in
 # the plain variant. `-extra` is required, not optional: the app resolves IANA time zones
