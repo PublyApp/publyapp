@@ -183,7 +183,9 @@ export const writeProof = (
 		writeProofFile(
 			buildQueueProof({
 				...identity,
-				machineryEntries: [],
+				machineryEntries: [
+					{ mode: '100644', type: 'blob', object: NO_TREE, path: 'justfile' },
+				],
 				treeSha: NO_TREE,
 				classifierOutputs: {},
 			}),
