@@ -27,6 +27,10 @@ import { serializePublicRuntimeEnv } from '~/lib/env';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
 import { useOnline } from '~/lib/hooks/use-online';
+import {
+	rememberResources,
+	withLastKnownResources,
+} from '~/lib/i18n/last-known-resources';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
 import {
@@ -129,7 +133,10 @@ const loadClientRootContext = (
 	}
 	const pending = getClientLoadingInstance(locale).then(async (instance) => ({
 		locale,
-		...(await loadI18nContext(instance, locale, namespaces)),
+		...withLastKnownResources(
+			locale,
+			await loadI18nContext(instance, locale, namespaces),
+		),
 	}));
 	clientRootContextByKey.set(key, pending);
 	void pending.then((context) => {
@@ -675,6 +682,10 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 	const publicRuntimeEnv = serializePublicRuntimeEnv();
 	const isLogin = router.state.location.pathname === '/login';
 	const t = i18n.getFixedT(locale, 'common');
+
+	React.useEffect(() => {
+		rememberResources(locale, resources);
+	}, [locale, resources]);
 
 	React.useEffect(() => {
 		registerMutationToastI18n(i18n);
