@@ -229,8 +229,9 @@ const HEALTH_PATH = '/health';
 
 /**
  * #2820: a request addressed to `www.` + the PUBLIC_ORIGIN host is the one alias
- * Dokploy also routes to the front. Answer it with a 301 to the same path and
- * query on PUBLIC_ORIGIN. Every other host (and `/health`) is left to the
+ * Dokploy also routes to the front. Answer it with a 308 (permanent, and it
+ * keeps the method, so a POST stays a POST) to the same path and query on
+ * PUBLIC_ORIGIN. Every other host (and `/health`) is left to the
  * normal flow, so the host-header guard in `resolveOrigin` is unchanged.
  */
 export const redirectToCanonicalHost = (
@@ -253,7 +254,7 @@ export const redirectToCanonicalHost = (
 		return undefined;
 	}
 	return new Response(null, {
-		status: 301,
+		status: 308,
 		headers: { location: `${canonical.origin}${pathname}${search}` },
 	});
 };

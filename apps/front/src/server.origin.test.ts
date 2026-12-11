@@ -216,12 +216,12 @@ describe('redirectToCanonicalHost (#2820)', () => {
 	const req = (url: string, host: string): Request =>
 		new Request(url, { headers: { host } });
 
-	test('301 to PUBLIC_ORIGIN keeping path and query', () => {
+	test('308 to PUBLIC_ORIGIN keeping path and query', () => {
 		withOrigin('https://publyapp.com');
 		const response = redirectToCanonicalHost(
 			req('http://internal:3000/login?next=%2Fa&x=1', 'www.publyapp.com'),
 		);
-		expect(response?.status).toBe(301);
+		expect(response?.status).toBe(308);
 		expect(response?.headers.get('location')).toBe(
 			'https://publyapp.com/login?next=%2Fa&x=1',
 		);
