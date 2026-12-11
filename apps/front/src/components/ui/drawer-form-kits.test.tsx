@@ -7,7 +7,6 @@
  */
 import { unlinkSync, writeFileSync } from 'node:fs';
 
-import { SyntaxKind } from 'ts-morph';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -109,11 +108,10 @@ import {
 	fixturePath,
 	fixtureRel,
 	getScanProject,
-	resolveDrawerTagName,
 	registerDrawerGuardLifecycle,
 	scanDrawerSurfaces,
+	resolveTagNamesByText,
 } from './__tests__/drawer-form-guard-support';
-import type { DrawerTagNameResult } from './__tests__/drawer-form-guard-support';
 
 registerDrawerGuardLifecycle();
 
@@ -492,21 +490,7 @@ describe('drawer surface flex chain guard (#990)', () => {
 					`member-of-parameter fixture not loaded: ${TEMPORARY_MEMBER_OF_PARAMETER_FILE}`,
 				);
 			}
-			const reassignedNamesByFile = new Map<string, Set<string>>();
-			const resolvedByTagText = new Map<string, DrawerTagNameResult>();
-			for (const node of [
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				resolvedByTagText.set(
-					node.getTagNameNode().getText(),
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				);
-			}
+			const resolvedByTagText = resolveTagNamesByText(project, sourceFile);
 			// The array walk resolves `<option.Icon>` to `IconOne` — a real
 			// local component, i.e. null, NOT an opaque/unverifiable signal and
 			// NOT a drawer export. Killing the walk makes this UNVERIFIABLE.

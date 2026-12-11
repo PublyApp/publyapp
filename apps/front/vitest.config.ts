@@ -11,11 +11,13 @@ import { defineConfig } from 'vitest/config';
 // headroom instead of assuming this process owns the whole machine.
 const localWorkers = Math.max(2, Math.floor(cpus().length / 2));
 
-// CI runners have 4 vCPUs and run nothing else beside the shard, so half the
-// machine sat idle with 2 workers. 3 workers use most of it while keeping a
-// core for Vitest's own process and the OS; vitest.setup.ts already raises
-// asyncUtilTimeout to 25 s for contention flakes, which covers the extra
-// load. Local runs keep the half-the-cores default above.
+// The front-ci `vitest run --shard` job (ubuntu-latest, 4 vCPUs) runs nothing
+// else beside the shard, so half the machine sat idle with 2 workers. 3
+// workers use most of it while keeping a core for Vitest's own process and
+// the OS. The floor keys on `CI`, so it applies to every CI job that loads
+// this config (today only that job); vitest.setup.ts already raises
+// asyncUtilTimeout to 25 s for contention flakes. Local runs keep the
+// half-the-cores default above.
 const CI_MIN_WORKERS = 3;
 const maxWorkers = process.env.CI
 	? Math.max(localWorkers, CI_MIN_WORKERS)

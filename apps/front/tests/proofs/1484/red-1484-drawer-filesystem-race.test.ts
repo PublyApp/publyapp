@@ -27,8 +27,8 @@
  *    post-stat named test passes instead of staying red.
  *
  * The other independent drawer ENOENT catches are the recursive
- * `readDirectoryEntries` catch at __tests__/drawer-form-guard-support.ts:4907 and the
- * `refreshFromFileSystemSync` catch at __tests__/drawer-form-guard-support.ts:5092. They are
+ * `readDirectoryEntries` catch at __tests__/drawer-form-guard-support.ts:4916 and the
+ * `refreshFromFileSystemSync` catch at __tests__/drawer-form-guard-support.ts:5101. They are
  * covered by ordinary green regression tests named:
  * `skips a fixture directory deleted before recursive readdir (#1484)` and
  * `ignores an already-tracked fixture deleted before

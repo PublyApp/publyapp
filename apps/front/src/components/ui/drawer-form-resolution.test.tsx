@@ -8,7 +8,6 @@
 import { unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { SyntaxKind } from 'ts-morph';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -97,10 +96,10 @@ import {
 	fixturePath,
 	fixtureRel,
 	getScanProject,
-	resolveDrawerTagName,
 	resolveJsxTagNames,
 	registerDrawerGuardLifecycle,
 	scanDrawerSurfaces,
+	resolveTagNamesByText,
 } from './__tests__/drawer-form-guard-support';
 import type { DrawerTagNameResult } from './__tests__/drawer-form-guard-support';
 
@@ -331,21 +330,7 @@ describe('drawer surface flex chain guard (#990)', () => {
 					`shorthand fixture not loaded: ${TEMPORARY_SHORTHAND_MAP_DRAWER_FILE}`,
 				);
 			}
-			const reassignedNamesByFile = new Map<string, Set<string>>();
-			const resolvedByTagText = new Map<string, DrawerTagNameResult>();
-			for (const node of [
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				resolvedByTagText.set(
-					node.getTagNameNode().getText(),
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				);
-			}
+			const resolvedByTagText = resolveTagNamesByText(project, sourceFile);
 			expect(resolvedByTagText.get('Parts.DrawerContent')).toBe(
 				'DrawerContent',
 			);

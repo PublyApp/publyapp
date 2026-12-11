@@ -9719,6 +9719,30 @@ export const findCascadeWinningSelector = (
 	return winner;
 };
 
+// Resolves every JSX tag of a fixture file through the scanner's own tag
+// resolver, keyed by the tag text (shared by the kit and resolution slices).
+export const resolveTagNamesByText = (
+	project: Project,
+	sourceFile: SourceFile,
+): Map<string, DrawerTagNameResult> => {
+	const reassignedNamesByFile = new Map<string, Set<string>>();
+	const resolvedByTagText = new Map<string, DrawerTagNameResult>();
+	for (const node of [
+		...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
+		...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
+	]) {
+		resolvedByTagText.set(
+			node.getTagNameNode().getText(),
+			resolveDrawerTagName(
+				node.getTagNameNode(),
+				project,
+				reassignedNamesByFile,
+			),
+		);
+	}
+	return resolvedByTagText;
+};
+
 export const registerDrawerGuardLifecycle = (): void => {
 	afterEach(cleanup);
 
