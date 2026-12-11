@@ -102,6 +102,20 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffJobQueueQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffSystemJobDefinitionsQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) =>
+			mocks.useQuery({
+				queryKey: [
+					'staff',
+					'staff-jobs',
+					'deadLetterDetail',
+					{ deadLetterId: deadLetterId ?? '' },
+				],
+				enabled: Boolean(deadLetterId),
+			}),
 		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
 		toStaffDeadLetterRows: vi.fn<
 			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
@@ -694,8 +708,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 		expect(useQueryArgs.queryKey).toEqual([
 			'staff',
 			'staff-jobs',
-			'dead-letter',
-			'detail',
+			'deadLetterDetail',
 			{ deadLetterId: 'dl-1' },
 		]);
 	});

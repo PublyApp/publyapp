@@ -243,14 +243,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffJobsQueries',
 		run: async () => {
-			const {
-				invalidateStaffJobsQueries,
-				STAFF_JOBS_QUERY_KEY,
-				staffJobQueueDetailsQueryOptions,
-				staffDeadLetterDetailsQueryOptions,
-				staffSystemJobDefinitionDetailsQueryOptions,
-			} = await import('./staff-jobs');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffJobsQueries, staffJobsApi } =
+				await import('./staff-jobs');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffJobsQueries(client),
 			);
@@ -259,18 +253,12 @@ const REGISTRY = {
 				'invalidateStaffJobsQueries',
 				invalidated,
 				[
-					[
-						'queue list family root',
-						scopedKey('staff', [...STAFF_JOBS_QUERY_KEY, 'queue']),
-					],
+					['queue list family root', staffJobsApi.queue.getKey({})],
 					[
 						'dead-letters list family root',
-						scopedKey('staff', [...STAFF_JOBS_QUERY_KEY, 'dead-letter']),
+						staffJobsApi.deadLetters.getKey({}),
 					],
-					[
-						'system-jobs list family root',
-						scopedKey('staff', [...STAFF_JOBS_QUERY_KEY, 'system-jobs']),
-					],
+					['system-jobs list family root', staffJobsApi.systemJobs.getKey({})],
 				],
 			);
 			// LINE: each detail factory's REAL key, proven to be nested under the
@@ -283,17 +271,17 @@ const REGISTRY = {
 				[
 					[
 						'job-queue detail (the line)',
-						staffJobQueueDetailsQueryOptions.queryKey({ queueItemId: 'q1' }),
+						staffJobsApi.queueDetail.getKey({ queueItemId: 'q1' }),
 					],
 					[
 						'dead-letter detail (the line)',
-						staffDeadLetterDetailsQueryOptions.queryKey({
+						staffJobsApi.deadLetterDetail.getKey({
 							deadLetterId: 'dl1',
 						}),
 					],
 					[
 						'system-job-definition detail (the line)',
-						staffSystemJobDefinitionDetailsQueryOptions.queryKey({
+						staffJobsApi.systemJobDetail.getKey({
 							systemJobId: 'sj1',
 						}),
 					],

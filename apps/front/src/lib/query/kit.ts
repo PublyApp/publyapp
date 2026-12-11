@@ -1,4 +1,8 @@
-import { type RouterQueryOptions, router } from 'react-query-kit';
+import {
+	type RouterMutationOptions,
+	type RouterQueryOptions,
+	router,
+} from 'react-query-kit';
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -35,6 +39,14 @@ const required = <TData>(result: TData | null | undefined): TData => {
 	return result;
 };
 
+type ScopedMutationConfig<TData, TVariables> = Omit<
+	RouterMutationOptions<TData, TVariables>,
+	'mutationFn'
+> & {
+	/** The call a mutation makes; unlike a read, its result may be empty. */
+	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
+};
+
 const scoped = (pickClient: () => ApiClient) => ({
 	query: <TData, TVariables = void>({
 		fetch,
@@ -44,6 +56,14 @@ const scoped = (pickClient: () => ApiClient) => ({
 			...options,
 			fetcher: async (variables) =>
 				required(await fetch(pickClient(), variables)),
+		}),
+	mutation: <TData, TVariables = void>({
+		run,
+		...options
+	}: ScopedMutationConfig<TData, TVariables>) =>
+		router.mutation<TData, TVariables>({
+			...options,
+			mutationFn: (variables: TVariables) => run(pickClient(), variables),
 		}),
 });
 
