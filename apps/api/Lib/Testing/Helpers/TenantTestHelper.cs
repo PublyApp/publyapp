@@ -271,6 +271,17 @@ internal static class TenantTestHelper {
 	}
 
 	/// <summary>
+	/// Builds the restore URL for a tenant ID (string so malformed ids can be probed).
+	/// </summary>
+	public static string GetRestoreUrl(string tenantId) {
+		return PathUtils.Join(
+			AppRoutes.Staff.Root,
+			AppRoutes.Tenants.ForStaff.Root,
+			AppRoutes.Tenants.ForStaff.RestoreFn(tenantId)
+		);
+	}
+
+	/// <summary>
 	/// Updates a tenant via
 	/// PATCH /staff/tenants/{id}.
 	/// </summary>

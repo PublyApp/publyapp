@@ -30,11 +30,12 @@ method (in-memory) or a static `Expression<Func<T, bool>>` specification (EF-tra
   ```
   The swap is not a pure refactor: the old query lacks `!ua.IsDeleted`, tenant and project terms, the
   specification adds them (that is the intended fix of #2674).
-  Next in line: the **usable account** rule, scope-free (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended &&
-  !ua.User.IsDeleted && ua.User.Status != UserStatus.Suspended`), copied 9 times in
-  `Modules/Users/Services/AccountService.cs` (7 tenant copies, 2 staff copies near lines 149 and 181) and partly in
-  `PermissionService` / `ImpersonationService`. It becomes `UserAccount.IsUsable`, composed at the call site with
-  the scope filter: `IsLiveTenantMembership` for tenant, `ua.Scope == AccountScope.Staff` for staff.
+  Done in [#2737](https://github.com/PublyApp/publyapp/issues/2737): the **usable account** rule is
+  `UserAccount.IsUsable` (scope-free, composed at the call site with `IsLiveTenantMembership` or
+  `ua.Scope == AccountScope.Staff`; `WhereUsableTenantMembership()` for the tenant case) with its in-memory twin
+  `UserAccount.IsUsableFor(user)`, and the **usable tenant** rule is `Tenant.IsUsable`. Both are pinned by pure specs
+  and guarded by `UsableRuleGuard`. Still inline, owned by [#2689](https://github.com/PublyApp/publyapp/issues/2689):
+  `FullAccessRoleQueries` and `PermissionService`. Next in line: whatever #2689 leaves.
 - Keep the in-memory and the query forms side by side and say so (`IsTenantAccount` ↔
   `IsLiveTenantMembership`). Parse/derive helpers belong there too (`UserAccount.GetTenantStatus`,
   `Invitation.GetEffectiveStatus`, `Session.IsImpersonationValid`).
@@ -67,8 +68,8 @@ entity, saves. Neither holds a business `if` about one entity.
 
 - **Sign**: a handler, endpoint or service with a condition on one entity's fields that is not input
   validation, a load/save step or result-to-HTTP mapping.
-- **Before → After**: `AccountService` decides the usable-account rule inline in 9 queries
-  (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended && …`): the service should only load and call
+- **Before → After**: `AccountService` decided the usable-account rule inline in 9 queries
+  (`!ua.IsDeleted && ua.Status != AccountStatus.Suspended && …`); since #2737 it only loads and calls
   `UserAccount.IsUsable` (rule 1). `SuspendStaffUser` is the good shape on the HTTP side: it calls
   `IStaffUserLifecycleService.SuspendStaffUserAsync` and maps `NotFound` / `AlreadySuspended` /
   `CannotSuspendLastAdmin` to `TypedProblems`.

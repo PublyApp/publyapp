@@ -277,7 +277,9 @@ const EN_LABELS: TestLabelMap = {
 };
 
 const translate = (key: string, options?: Record<string, unknown>): string => {
-	const template = EN_LABELS[key] ?? key;
+	// Like i18next, resolve a namespace-qualified key (`settings:foo`) by its bare key.
+	const bareKey = key.slice(key.indexOf(':') + 1);
+	const template = EN_LABELS[key] ?? EN_LABELS[bareKey] ?? key;
 	if (!options) {
 		return template;
 	}

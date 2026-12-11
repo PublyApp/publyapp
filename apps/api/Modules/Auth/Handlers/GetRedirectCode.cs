@@ -163,7 +163,7 @@ public sealed class GetRedirectCode {
 		// Exactly 1 ACTIVE tenant - redirect directly
 		if (tenantsResult.ActiveCount == 1) {
 			var activeTenant = tenantsResult.Tenants.First(t =>
-				t.Status == TenantStatus.Active
+				Tenant.IsActive(t.Status)
 			);
 			if (logger.IsEnabled(LogLevel.Information)) {
 				logger.LogInformation(

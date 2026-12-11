@@ -8,10 +8,8 @@ import { DataTable } from '~/components/table/data-table';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import { PageHeader } from '~/components/ui/product-page';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
-import {
-	tenantPermissionsQueryOptions,
-	usePermissions,
-} from '~/lib/permissions/use-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPublications,
@@ -73,8 +71,8 @@ const postHistoryQueries = ({
 			variables: { ...variables, limit: variables.size, tenantId },
 		},
 		permissions: {
-			options: tenantPermissionsQueryOptions,
-			variables: { tenantId },
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },
 	};
