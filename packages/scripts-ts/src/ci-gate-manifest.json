@@ -1481,6 +1481,31 @@
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
 		},
+		"ci.yml::e2e-build::Wait before attestation retry": {
+			"hash": "a1eb247e091d3d32",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Wait before attestation retry\"; normalized workflow command(s): [\"sleep 30\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::e2e-build::Retry attest migrate image": {
+			"hash": "7bba7cb2148f8bb0",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Retry attest migrate image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-migrate.outcome == 'failure'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-migrate\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).migrate }}\"},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Retry attest api image": {
+			"hash": "69ced9fe7ea8ee30",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Retry attest api image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-api.outcome == 'failure'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-api\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).api }}\"},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Retry attest request-counter image": {
+			"hash": "5ed003b55165b5f9",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Retry attest request-counter image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-request-counter.outcome == 'failure'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-request-counter\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests)['request-counter'] }}\"},\"env\":null}."
+		},
+		"ci.yml::e2e-build::Retry attest front image": {
+			"hash": "527e115d4df496f8",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Retry attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-front.outcome == 'failure'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
+		},
 		"trivy-weekly.yml::scan::Checkout": {
 			"hash": "11ee605b2ca0dfd4",
 			"mirror": null,
