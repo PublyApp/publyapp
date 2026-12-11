@@ -110,6 +110,36 @@ export const loadNamespacesStrict = (
 		});
 	});
 
+type BackendConnectorState = Record<string, number>;
+
+const isBackendConnectorState = (
+	value: unknown,
+): value is BackendConnectorState =>
+	typeof value === 'object' && value !== null;
+
+/**
+ * i18next marks a namespace whose read failed as failed for good (state -1): a later
+ * `loadNamespaces` (and even `reloadResources`) skips it and resolves with no error and an EMPTY
+ * bundle, so after a network drop every key would render raw until a hard reload. Forgetting the
+ * failure for namespaces that have no bundle makes the next load really read them again.
+ */
+const forgetFailedNamespaces = (
+	instance: i18n,
+	locale: SupportedLanguage,
+	namespaces: readonly SupportedNamespace[],
+): void => {
+	const state: unknown = instance.services.backendConnector?.state;
+	if (!isBackendConnectorState(state)) {
+		return;
+	}
+	for (const namespace of namespaces) {
+		const key = `${locale}|${namespace}`;
+		if (state[key] === -1 && !instance.hasResourceBundle(locale, namespace)) {
+			delete state[key];
+		}
+	}
+};
+
 export const createBackendI18n = async (
 	locale: SupportedLanguage,
 ): Promise<i18n> => {
@@ -148,6 +178,7 @@ export const loadI18nContext = async (
 	namespaces: readonly SupportedNamespace[],
 ): Promise<I18nLoadResult> => {
 	try {
+		forgetFailedNamespaces(instance, locale, namespaces);
 		await loadNamespacesStrict(instance, GLOBAL_I18N_NAMESPACES);
 		const features = namespaces.filter(
 			(namespace) => !globalNamespaceSet.has(namespace),

@@ -86,4 +86,21 @@ describe('i18n Vite backend', () => {
 			'auth',
 		]);
 	});
+
+	test('retries a namespace that failed while offline once the network is back', async () => {
+		const instance = await createBackendI18n('fr');
+		const read = vi
+			.spyOn(i18nBackend, 'read')
+			.mockImplementation((_language, _namespace, done) => {
+				done(new Error('offline'), null);
+			});
+
+		const offline = await loadI18nContext(instance, 'fr', ['common']);
+		expect(offline.namespaceLoadError).toContain('offline');
+
+		read.mockRestore();
+		const online = await loadI18nContext(instance, 'fr', ['common']);
+		expect(online.namespaceLoadError).toBeNull();
+		expect(online.resources.fr?.common?.['offline-title']).toBeTypeOf('string');
+	});
 });
