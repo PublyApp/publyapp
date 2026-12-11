@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
@@ -94,7 +94,7 @@ public sealed class BulkAssignStaffRoleUsers {
 		await BulkActionAudits.WriteManyBestEffortAsync(
 			auditLogService,
 			actor.UserId,
-			AuditActions.StaffRoleUserAssigned,
+			RoleAuditActions.Staff.Role.User.Assigned,
 			success.AssignedUserIds,
 			_ => new { roleId = roleIdGuid },
 			(log, exception, _, succeededCount) => log.LogError(

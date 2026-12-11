@@ -2,6 +2,7 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
@@ -9,9 +10,10 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Uploads.Audit;
 using PublyApp.Api.Modules.Uploads.Entities;
+using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -73,7 +75,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 
 		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var audits = await verify.AuditLog.AsNoTracking()
-			.Where(a => a.Action == AuditActions.UploadAssetDeleted
+			.Where(a => a.Action == UploadAuditActions.Upload.Asset.Deleted
 				&& a.Details != null && a.Details.Contains(path))
 			.ToListAsync();
 		audits.Should().HaveCount(1,
@@ -153,6 +155,287 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			"releasing a reservation never touches committed bytes");
 
 		await this._CleanupAsync(path);
+	}
+
+	[Fact]
+	public async Task ItShouldReleaseCommittedBytesPerCreatorWhenSeveralCreatorsShareABatch() {
+		var paths = new[] {
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-a1"),
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-a2"),
+			UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-multi-b1"),
+		};
+		var creatorA = await this._SeedUserAsync();
+		var creatorB = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(paths[0], creatorA, 2048, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(paths[1], creatorA, 4096, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(paths[2], creatorB, 1024, UploadAssetState.Orphaned);
+		foreach (var path in paths) {
+			await this._MakeOrphanEligibleAsync(path);
+			await this._SeedBlobFileAsync(path);
+		}
+		var globalBefore = await this._ReadGlobalBudgetAsync();
+
+		await this._RunHandlerAsync();
+
+		(await this._ReadGlobalBudgetAsync()).Should().Be(globalBefore - 7168,
+			"the global pool gets back every orphan of the batch, once per row");
+		(await this._ReadCreatorBudgetAsync(creatorA)).Should().Be(0,
+			"creator A gets back exactly its own 2048 + 4096");
+		(await this._ReadCreatorBudgetAsync(creatorB)).Should().Be(0,
+			"creator B gets back exactly its own 1024, not the batch total");
+
+		foreach (var path in paths) {
+			await this._CleanupAsync(path);
+		}
+	}
+
+	// #2731, deterministic. The admission order is: global row, then creator row.
+	// The old release locked in heap order, so with the global tuple physically
+	// AFTER the creator tuple it took the creator row first and deadlocked against
+	// an admission (holder = admission step 1 on the global row, then step 2 on
+	// the creator row). CLUSTER on a temporary index forces that physical order,
+	// the ctid check proves the precondition, and lock_timeout turns the deadlock
+	// into a failure instead of a hang.
+	[Fact]
+	public async Task ItShouldNeverHoldACreatorBudgetRowWhileQueuedBehindTheGlobalRow() {
+		var path = UploadOrphanReclaimerHandlerSpec._UniquePath("orphan-lock-order");
+		var userId = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(path, userId, 2048, UploadAssetState.Orphaned);
+		await this._MakeOrphanEligibleAsync(path);
+		await this._SeedBlobFileAsync(path);
+
+		await using (var layout = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await layout.Database.ExecuteSqlRawAsync(
+				"CREATE INDEX tmp_budget_global_last ON upload_budgets (scope_kind DESC, scope_key)");
+			await layout.Database.ExecuteSqlRawAsync(
+				"CLUSTER upload_budgets USING tmp_budget_global_last");
+			await layout.Database.ExecuteSqlRawAsync("DROP INDEX tmp_budget_global_last");
+			await layout.Database.ExecuteSqlRawAsync("ANALYZE upload_budgets");
+			var globalIsPhysicallyLast = await layout.Database.SqlQuery<bool>($"""
+				SELECT (SELECT ctid FROM upload_budgets
+						WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL)
+					> (SELECT ctid FROM upload_budgets
+						WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+							AND scope_key = {userId.ToString()}) AS "Value"
+				""").SingleAsync();
+			globalIsPhysicallyLast.Should().BeTrue(
+				"precondition: the global tuple must sit after the creator tuple");
+		}
+
+		await using var holder = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await using var holderTransaction = await holder.Database.BeginTransactionAsync();
+		var holderPid = await holder.Database.SqlQuery<int>(
+			$"""SELECT pg_backend_pid() AS "Value" """).SingleAsync();
+		await holder.Database.ExecuteSqlAsync($"""
+			SELECT 1 FROM upload_budgets
+			WHERE scope_kind = {(int)UploadBudgetScope.Global} AND scope_key IS NULL
+			FOR UPDATE
+			""");
+
+		var handlerRun = Task.Run(() => this._RunHandlerAsync());
+		Exception? admissionFailure = null;
+		try {
+			await using var probe = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+			var queued = 0;
+			for (var attempt = 0; attempt < 100 && queued == 0; attempt++) {
+				await Task.Delay(100);
+				queued = await probe.Database.SqlQuery<int>($"""
+					SELECT count(*)::int AS "Value" FROM pg_stat_activity
+					WHERE {holderPid} = ANY(pg_blocking_pids(pid))
+					""").SingleAsync();
+			}
+			queued.Should().BeGreaterThan(0,
+				"the reclaimer must be queued behind the held global row");
+
+			try {
+				await holder.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'");
+				await holder.Database.ExecuteSqlAsync($"""
+					SELECT 1 FROM upload_budgets
+					WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+						AND scope_key = {userId.ToString()}
+					FOR UPDATE
+					""");
+			} catch (Exception exception) {
+				admissionFailure = exception;
+			}
+		} finally {
+			if (admissionFailure is null) {
+				await holderTransaction.CommitAsync();
+			} else {
+				await holderTransaction.RollbackAsync();
+			}
+		}
+
+		admissionFailure.Should().BeNull(
+			"the admission's second step (creator row) must not wait on a reclaimer that "
+			+ "already holds it while queued behind the global row");
+		var act = async () => await handlerRun;
+		await act.Should().NotThrowAsync(
+			"the reclaimer must not be chosen as a deadlock victim either");
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == path))
+			.State.Should().Be(UploadAssetState.Deleted);
+
+		await this._CleanupAsync(path);
+	}
+
+	// #2762 review M1: a Stored candidate is CLAIMED (Orphaned) before any blob is
+	// deleted, so an acquire landing while the batch is still deleting blobs fails
+	// instead of reviving a row whose blob is gone.
+	[Fact]
+	public async Task ItShouldRefuseALateAcquireOnAStoredCandidateWhoseBlobIsBeingDeleted() {
+		var firstPath = UploadOrphanReclaimerHandlerSpec._UniquePath("claim-first");
+		var secondPath = UploadOrphanReclaimerHandlerSpec._UniquePath("claim-second");
+		var userId = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(firstPath, userId, 2048, UploadAssetState.Stored);
+		await Task.Delay(20);
+		await this._SeedLiveAssetAsync(secondPath, userId, 1024, UploadAssetState.Stored);
+		await this._BackdateUpdatedAtAsync(firstPath, minutes: 10_000);
+		await this._BackdateUpdatedAtAsync(secondPath, minutes: 10_000);
+
+		var lateAcquire = false;
+		var storage = new RecordingFileStorage(async deletedPath => {
+			if (deletedPath != secondPath) {
+				return;
+			}
+			using var scope = this._Fixture.Factory.Services.CreateScope();
+			lateAcquire = await scope.ServiceProvider
+				.GetRequiredService<IUploadAssetReferenceService>()
+				.TryAddReferenceAsync(firstPath);
+		});
+
+		await this._RunHandlerAsync(storage);
+
+		storage.Deleted.Should().Contain(firstPath, "precondition: the first blob is deleted before the second");
+		lateAcquire.Should().BeFalse(
+			"the first row is already claimed (Orphaned): a late acquire must be refused");
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == firstPath))
+			.State.Should().Be(UploadAssetState.Deleted,
+				"no live Referenced row may be left without its blob");
+
+		await this._CleanupAsync(firstPath);
+		await this._CleanupAsync(secondPath);
+	}
+
+	// #2762 review m5: one drifted creator budget must not block the healthy rows
+	// of the batch; the drifted row stays accounted (Orphaned) and is retried.
+	[Fact]
+	public async Task ItShouldStillReleaseHealthyRowsWhenOneCreatorBudgetHasDrifted() {
+		var driftedPath = UploadOrphanReclaimerHandlerSpec._UniquePath("drifted");
+		var healthyPath = UploadOrphanReclaimerHandlerSpec._UniquePath("healthy");
+		var driftedCreator = await this._SeedUserAsync();
+		var healthyCreator = await this._SeedUserAsync();
+		await this._SeedLiveAssetAsync(driftedPath, driftedCreator, 2048, UploadAssetState.Orphaned);
+		await this._SeedLiveAssetAsync(healthyPath, healthyCreator, 1024, UploadAssetState.Orphaned);
+		await this._MakeOrphanEligibleAsync(driftedPath);
+		await this._MakeOrphanEligibleAsync(healthyPath);
+		await this._SeedBlobFileAsync(driftedPath);
+		await this._SeedBlobFileAsync(healthyPath);
+		await using (var drift = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await drift.Database.ExecuteSqlAsync($"""
+				UPDATE upload_budgets SET committed_bytes = 0
+				WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+					AND scope_key = {driftedCreator.ToString()}
+				""");
+		}
+		var globalBefore = await this._ReadGlobalBudgetAsync();
+
+		var outcome = await this._RunHandlerAsync();
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == healthyPath))
+			.State.Should().Be(UploadAssetState.Deleted, "the healthy row still progresses");
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == driftedPath))
+			.State.Should().Be(UploadAssetState.Orphaned,
+				"the drifted row stays accounted instead of corrupting the numbers");
+		(await this._ReadGlobalBudgetAsync()).Should().Be(globalBefore - 1024,
+			"only the healthy row's bytes left the global pool");
+		(await this._ReadCreatorBudgetAsync(healthyCreator)).Should().Be(0);
+
+		await this._CleanupAsync(driftedPath);
+		await this._CleanupAsync(healthyPath);
+	}
+
+	// #2762 round 2: a drifted row refused with 23514 must leave the scan window
+	// (backoff), otherwise more than one batch of them sits at the head of the
+	// scan forever and the healthy orphans behind them are never reclaimed.
+	[Fact]
+	public async Task ItShouldReclaimAHealthyOrphanBehindMoreDriftedRowsThanOneBatch() {
+		var prefix = $"uploads/spec-reclaimer/drift-queue-{Guid.NewGuid():N}";
+		var healthyPath = $"{prefix}/healthy.png";
+		var driftedCreator = await this._SeedUserAsync();
+		var healthyCreator = await this._SeedUserAsync();
+		const int driftedCount = 205;
+		for (var index = 0; index < driftedCount; index++) {
+			await this._SeedLiveAssetAsync(
+				$"{prefix}/drifted-{index}.png", driftedCreator, 1024, UploadAssetState.Orphaned
+			);
+		}
+		await this._SeedLiveAssetAsync(healthyPath, healthyCreator, 1024, UploadAssetState.Orphaned);
+		await using (var setup = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			// Every drifted row sorts before the healthy one (older horizon) and its
+			// creator's committed bytes are gone: each release is refused with 23514.
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_assets
+				SET updated_at = NOW() - interval '8 days',
+					delete_not_before = NOW() - interval '2 days'
+				WHERE relative_path LIKE {prefix + "/drifted-%"}
+				""");
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_assets
+				SET updated_at = NOW() - interval '8 days',
+					delete_not_before = NOW() - interval '1 day'
+				WHERE relative_path = {healthyPath}
+				""");
+			await setup.Database.ExecuteSqlAsync($"""
+				UPDATE upload_budgets SET committed_bytes = 0
+				WHERE scope_kind = {(int)UploadBudgetScope.CreatorUser}
+					AND scope_key = {driftedCreator.ToString()}
+				""");
+		}
+
+		var logger = new WarningCountingLogger();
+		for (var pass = 0; pass < 3; pass++) {
+			await this._RunHandlerAsync(logger: logger);
+		}
+
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		(await verify.UploadAsset.AsNoTracking().SingleAsync(a => a.RelativePath == healthyPath))
+			.State.Should().Be(UploadAssetState.Deleted,
+				"drifted rows must not starve the healthy orphan queued behind them");
+		(await verify.UploadAsset.AsNoTracking()
+			.CountAsync(a => a.RelativePath.StartsWith(prefix + "/drifted-")
+				&& a.State == UploadAssetState.Orphaned))
+			.Should().Be(driftedCount, "drifted rows stay Orphaned and fully accounted");
+		logger.Warnings.Should().BeLessThan(10,
+			"warnings are aggregated per batch, not one per drifted row");
+
+		await using var cleanup = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await cleanup.Database.ExecuteSqlAsync($"""
+			DELETE FROM upload_assets WHERE relative_path LIKE {prefix + "/%"}
+			""");
+	}
+
+	// #2762 review M3: the budget half of both release statements is the ONE
+	// shared builder, so the lock order cannot drift in one copy.
+	[Fact]
+	public void ItShouldBuildBothReleaseStatementsFromTheSharedBudgetReleaseBuilder() {
+		var committed = UploadOrphanReclaimerHandler.BudgetReleaseCtes(
+			UploadOrphanReclaimerHandler.ReleaseSource.Target,
+			UploadOrphanReclaimerHandler.BudgetColumn.CommittedBytes
+		);
+		var reserved = UploadOrphanReclaimerHandler.BudgetReleaseCtes(
+			UploadOrphanReclaimerHandler.ReleaseSource.Stale,
+			UploadOrphanReclaimerHandler.BudgetColumn.ReservedBytes
+		);
+
+		UploadOrphanReclaimerHandler.OrphanReleaseSql().Should().Contain(committed);
+		UploadOrphanReclaimerHandler.StaleReleaseSql().Should().Contain(reserved);
+		committed.Should().Contain("ORDER BY (b.scope_kind = 10) DESC, b.scope_key");
+		committed.Replace("target", "stale").Replace("committed_bytes", "reserved_bytes")
+			.Should().Be(reserved, "the two statements differ only by source CTE and column");
 	}
 
 	[Fact]
@@ -247,7 +530,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			"the second pass must find nothing eligible and debit nothing further");
 		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		(await verify.AuditLog.AsNoTracking().CountAsync(a =>
-				a.Action == AuditActions.UploadAssetDeleted && a.Details != null
+				a.Action == UploadAuditActions.Upload.Asset.Deleted && a.Details != null
 				&& a.Details.Contains(path)))
 			.Should().Be(1, "one physical deletion, one audit entry");
 
@@ -413,14 +696,17 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	// Fresh context per assertion batch: raw SQL reads/writes must never ride a
 	// shared change tracker, and hard DELETEs bypass the soft-delete interceptor.
 
-	private async Task<JobOutcome> _RunHandlerAsync(IFileStorage? storage = null) {
+	private async Task<JobOutcome> _RunHandlerAsync(
+		IFileStorage? storage = null,
+		ILogger<UploadOrphanReclaimerHandler>? logger = null
+	) {
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		using var scope = this._Fixture.Factory.Services.CreateScope();
 		var handler = new UploadOrphanReclaimerHandler(
 			dbContext,
 			storage ?? scope.ServiceProvider.GetRequiredService<IFileStorage>(),
 			scope.ServiceProvider.GetRequiredService<IAuditLogService>(),
-			NullLogger<UploadOrphanReclaimerHandler>.Instance
+			logger ?? NullLogger<UploadOrphanReclaimerHandler>.Instance
 		);
 		return await handler.HandleAsync(UploadOrphanReclaimerHandlerSpec._FakeContext(handler.JobType), CancellationToken.None);
 	}
@@ -630,7 +916,7 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 	// Deleted asset row must leave without tripping the soft-delete interceptor.
 	private async Task _CleanupAsync(string path) {
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		var auditAction = AuditActions.UploadAssetDeleted;
+		var auditAction = UploadAuditActions.Upload.Asset.Deleted;
 		var auditPattern = $"%{path}%";
 		await dbContext.Database.ExecuteSqlAsync($"""
 			DELETE FROM audit_logs
@@ -670,6 +956,66 @@ public sealed class UploadOrphanReclaimerHandlerSpec : IClassFixture<ApiFixture>
 			CancellationToken cancellationToken = default
 		) {
 			return Task.FromResult(false);
+		}
+	}
+
+	/// <summary>
+	/// Storage double that reports every blob removed, records the paths, and
+	/// runs a hook after each delete (to simulate a concurrent writer).
+	/// </summary>
+	private sealed class RecordingFileStorage(Func<string, Task> afterDelete) : IFileStorage {
+		public List<string> Deleted { get; } = [];
+
+		public string RootPath {
+			get { return Path.Combine(Path.GetTempPath(), "upload-reclaimer-spec-unused"); }
+		}
+
+		public Task<string> SaveAsync(
+			Stream content,
+			string extension,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException("This spec double never saves.");
+		}
+
+		public Task<byte[]?> ReadAsync(
+			string relativePath,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException("This spec double never reads.");
+		}
+
+		public async Task<bool> DeleteAsync(
+			string relativePath,
+			CancellationToken cancellationToken = default
+		) {
+			this.Deleted.Add(relativePath);
+			await afterDelete(relativePath);
+			return true;
+		}
+	}
+
+	private sealed class WarningCountingLogger : ILogger<UploadOrphanReclaimerHandler> {
+		public int Warnings { get; private set; }
+
+		public IDisposable? BeginScope<TState>(TState state) where TState : notnull {
+			return null;
+		}
+
+		public bool IsEnabled(LogLevel logLevel) {
+			return true;
+		}
+
+		public void Log<TState>(
+			LogLevel logLevel,
+			EventId eventId,
+			TState state,
+			Exception? exception,
+			Func<TState, Exception?, string> formatter
+		) {
+			if (logLevel == LogLevel.Warning) {
+				this.Warnings += 1;
+			}
 		}
 	}
 }

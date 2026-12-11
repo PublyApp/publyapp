@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
-
 using PublyApp.Api.Infrastructure.Jobs.Quartz;
 using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
@@ -10,7 +8,6 @@ using PublyApp.Api.Modules.Messaging.Jobs;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.SocialAccounts.Jobs;
-using PublyApp.Api.Modules.SocialAccounts.Services;
 using PublyApp.Api.Modules.Uploads.Jobs;
 
 namespace PublyApp.Api.Infrastructure.Jobs;
@@ -97,22 +94,6 @@ public static class JobsServiceRegistration {
 		// composition guard enumerates EVERY IHostedService rather than one namespace.
 		// 2C-R1 retains it as-is; R2 deletes it.
 		builder.Services.AddHostedService<InvitationEmailOutboxDispatcher>();
-		// Publishing (Epic D/D1, lane wt-644) converges with Epic C (lane wt-641),
-		// which owns the REAL ISocialSessionProvider implementation. Until the lanes
-		// rebase onto each other this branch legitimately carries none, so register a
-		// fail-fast placeholder ONLY when the interface is still unregistered: the
-		// LAST registration wins in Microsoft.Extensions.DependencyInjection, so once
-		// wt-641's AddAppServices registers BlueskySessionAdapter AFTER this block,
-		// its real implementation silently replaces the placeholder — no code change
-		// needed at the convergence rebase. The placeholder must stay RESOLVABLE:
-		// JobHandlerRegistry._ValidateRegistrationConsistency composes every handler
-		// once at startup, so throwing from resolution would brick the whole worker.
-		// Instead it throws on first USE — a publish job that actually runs without
-		// a real seam dies loudly instead of publishing with a fake session.
-		builder.Services.TryAddScoped<ISocialSessionProvider>(_ => {
-			return new UnimplementedSocialSessionAdapter();
-		});
-
 		JobsServiceRegistration._AddEmailJobHandlers(builder);
 		JobsServiceRegistration._AddPublishingJobHandlers(builder);
 

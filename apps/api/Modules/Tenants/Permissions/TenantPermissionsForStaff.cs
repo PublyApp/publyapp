@@ -13,6 +13,7 @@ public class TenantPermissionsForStaff : ISlicePermissions {
 	public Permission DELETE { get; }
 	public Permission SUSPEND { get; }
 	public Permission REACTIVATE { get; }
+	public Permission RESTORE { get; }
 
 	public TenantPermissionsForStaff() {
 		this.LIST = Permission.DeclareStaff(
@@ -62,6 +63,14 @@ public class TenantPermissionsForStaff : ISlicePermissions {
 			"reactivate",
 			en: ("Reactivate a tenant", "Reactivate a tenant"),
 			fr: ("Réactiver un tenant", "Réactiver un tenant")
+		);
+
+		// Own grant, deliberately not implied by DELETE (plan #365, D3).
+		this.RESTORE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"restore",
+			en: ("Restore a tenant", "Restore a soft-deleted tenant"),
+			fr: ("Restaurer un tenant", "Restaurer un tenant supprimé")
 		);
 	}
 }

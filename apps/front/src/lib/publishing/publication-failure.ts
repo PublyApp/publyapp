@@ -12,6 +12,7 @@ const PUBLICATION_FAILURE_CATEGORIES = [
 	'retry_later',
 	'unknown',
 	'needs_review',
+	'unsupported',
 ] as const;
 
 type PublicationFailureCategory =
@@ -21,7 +22,8 @@ export type PublicationFailureAction =
 	| 'reconnect'
 	| 'edit'
 	| 'retry'
-	| 'review';
+	| 'review'
+	| 'none';
 
 export type PublicationFailurePresentation = {
 	tone: 'danger' | 'info' | 'neutral' | 'primary' | 'success' | 'warning';
@@ -63,6 +65,14 @@ const FAILURE_PRESENTATION = {
 		pillKey: 'posts:publication-category-needs-review',
 		messageKey: 'posts:publication-category-message-needs-review',
 		primaryAction: 'review',
+	},
+	// #2739: the network has no integration on this account's route. Retrying cannot
+	// help, so no action is offered; the account itself is fine.
+	unsupported: {
+		tone: 'neutral',
+		pillKey: 'posts:publication-category-unsupported',
+		messageKey: 'posts:publication-category-message-unsupported',
+		primaryAction: 'none',
 	},
 } satisfies Record<PublicationFailureCategory, PublicationFailurePresentation>;
 
@@ -114,6 +124,7 @@ const FAILURE_REASON_MESSAGE_KEYS = new Map([
 	['media_missing', 'posts:publication-reason-media-missing'],
 	['left_aggregator', 'posts:publication-reason-left-aggregator'],
 	['cannot_confirm', 'posts:publication-reason-cannot-confirm'],
+	['provider_not_supported', 'posts:publication-reason-provider-not-supported'],
 ]);
 
 /** The numbers a failure sentence needs (the API sends them as fields, never

@@ -132,6 +132,14 @@ public static class TenantEndpointsForStaff {
 			);
 
 		group.MapPost(
+			Routes.Tenants.ForStaff.Restore,
+			RestoreTenantAsStaff.Handle
+		)
+			.WithName("RestoreTenant")
+			.WithSummary("Restore a soft-deleted tenant")
+			.WithPermission([AppPermissions.Staff.Tenants.RESTORE]);
+
+		group.MapPost(
 			Routes.Tenants.ForStaff.BulkSuspend,
 			BulkSuspendTenantsAsStaff.Handle
 		)
@@ -166,6 +174,18 @@ public static class TenantEndpointsForStaff {
 			.WithSummary("Bulk delete tenants")
 			.WithReqBodyValidation<BulkDeleteTenantsAsStaffBody>()
 			.WithPermission([AppPermissions.Staff.Tenants.DELETE]);
+
+		group.MapPost(
+			Routes.Tenants.ForStaff.BulkRestore,
+			BulkRestoreTenantsAsStaff.Handle
+		)
+			.WithName("BulkRestoreTenants")
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.BulkOperation
+			)
+			.WithSummary("Bulk restore soft-deleted tenants")
+			.WithReqBodyValidation<BulkRestoreTenantsAsStaffBody>()
+			.WithPermission([AppPermissions.Staff.Tenants.RESTORE]);
 
 		return routes;
 	}

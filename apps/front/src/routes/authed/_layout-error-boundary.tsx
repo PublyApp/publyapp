@@ -49,7 +49,7 @@ export const AuthedLayoutErrorBoundary = ({
 		<AppErrorView
 			error={error}
 			kind={resolved.kind}
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('error-500-title')}
 			description={t('error-500-description')}

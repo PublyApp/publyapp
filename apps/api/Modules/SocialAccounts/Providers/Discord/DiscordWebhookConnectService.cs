@@ -106,11 +106,11 @@ public sealed class DiscordWebhookConnectService {
 		};
 		account.DisplayHandle = handle;
 		account.ExternalAccountId = webhook.Id;
-		account.CredentialType = SocialCredentialType.WebhookUrl;
-		account.ProtectedCredentials = protectedCredentials;
-		account.Status = SocialAccountStatus.Active;
-		account.LastError = null;
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.MarkConnected(
+			SocialCredentialType.WebhookUrl,
+			protectedCredentials,
+			DateTime.UtcNow
+		);
 		if (existing is null) {
 			await this._Db.SocialAccount.AddAsync(account, cancellationToken);
 		}

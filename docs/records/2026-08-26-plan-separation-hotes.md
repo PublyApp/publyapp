@@ -1,6 +1,6 @@
 # Implementation Plan — #317: shared C# core + dedicated api / worker / scripts hosts
 
-> **For executing agents:** small-task plan, each task = one pushed commit, reviewable and reversible on its own. Do not merge several tasks into a single block: an architecture migration delivered as one chunk is un-reviewable and irreversible. No sub-agents (`opencode`/`claude`/`codex` blocked, exit 86 — captain 2026-08-23 15:30); work is done sequentially in this lane.
+> **For executing agents:** small-task plan, each task = one pushed commit, reviewable and reversible on its own. Do not merge several tasks into a single block: an architecture migration delivered as one chunk is un-reviewable and irreversible. No sub-agents (external harness CLIs blocked, exit 86 — captain 2026-08-23 15:30); work is done sequentially in this lane.
 
 **Delivery target:** `apps/api` becomes the sole web host, a new project `packages/shared-cs` carries the core (domain, data access, contracts), `apps/worker` becomes the jobs host, `packages/scripts-cs` becomes the operational CLI host — and `APP_ROLE` ceases to be the partitioning mechanism.
 

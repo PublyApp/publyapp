@@ -240,7 +240,7 @@ describe('KpiCard error', () => {
 		expect(within(card).getByText('—')).toBeTruthy();
 		// One small line and a small retry, no page pictogram/title/44px button.
 		expect(within(card).getByText('Could not load the data')).toBeTruthy();
-		expect(card.querySelector('.publy-state-icon-cluster')).toBeNull();
+		expect(card.querySelector('[aria-hidden="true"] svg.size-8')).toBeNull();
 		expect(card.querySelector('h1, h2, h3')).toBeNull();
 		const retry = within(card).getByRole('button', { name: 'Retry' });
 		expect(retry.className).toContain('h-7');

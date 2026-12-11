@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -109,7 +110,7 @@ ReactivateTenantAsStaffSpec
 			.Be(HttpStatusCode.OK);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantReactivated,
+			TenantAuditActions.Tenant.Reactivated,
 			seededTenant.TenantId
 		);
 		auditLog.Should().NotBeNull();

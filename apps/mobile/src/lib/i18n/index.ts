@@ -7,6 +7,7 @@ import {
 	isSupportedLanguage,
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
+import { logger, toLogError } from '@org/shared-ts/lib/logger';
 
 import { readStoredLanguage, writeStoredLanguage } from './language-storage';
 import { resources } from './resources';
@@ -26,7 +27,9 @@ const readInitialLanguage = async (): Promise<SupportedLanguage> => {
 			return stored;
 		}
 	} catch (error) {
-		console.warn('Could not read the saved language', error);
+		logger.warn('Could not read the saved language', {
+			error: toLogError(error),
+		});
 	}
 	return detectDeviceLanguage();
 };
@@ -54,7 +57,9 @@ export const initI18n = async (): Promise<void> => {
 	try {
 		await initWith(await readInitialLanguage());
 	} catch (error) {
-		console.warn('i18n init failed, falling back to French', error);
+		logger.warn('i18n init failed, falling back to French', {
+			error: toLogError(error),
+		});
 		await initWith(DEFAULT_LANGUAGE);
 	}
 };
@@ -68,7 +73,9 @@ export const changeAppLanguage = async (
 		await writeStoredLanguage(language);
 		return true;
 	} catch (error) {
-		console.warn('Could not save the language choice', error);
+		logger.warn('Could not save the language choice', {
+			error: toLogError(error),
+		});
 		return false;
 	}
 };
