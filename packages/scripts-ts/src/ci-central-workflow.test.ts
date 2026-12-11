@@ -2491,7 +2491,8 @@ test('every e2e job step is bound to a lane contract step', async () => {
 			}
 			// #2492's attestation steps are gated by the image build/reuse
 			// outcome, not by the classifier, and are not part of the lane's
-			// transport contract. Their failure still fails the job, so the
+			// transport contract. A first attempt may fail (continue-on-error) and is
+			// retried once (#2826); a failed retry still fails the job, so the
 			// aggregate gate stays red without a lane-evidence entry.
 			if (step.id?.startsWith('attest-')) {
 				continue;
