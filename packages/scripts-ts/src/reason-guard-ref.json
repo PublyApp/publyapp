@@ -49,6 +49,15 @@
 		"See docs/guides/local-ci-gate.md."
 	],
 	"pinned_step_ids": [
+		"ci.yml::api-build::Build API tests (Test configuration)",
+		"ci.yml::api-build::Checkout",
+		"ci.yml::api-build::Collect ci-lane-result",
+		"ci.yml::api-build::Restore API tests",
+		"ci.yml::api-build::Set up .NET",
+		"ci.yml::api-build::Setup Node",
+		"ci.yml::api-build::Stamp API test build with the commit",
+		"ci.yml::api-build::Upload API test build",
+		"ci.yml::api-build::Upload ci-lane-result",
 		"ci.yml::api-contract::Build API and OpenAPI document",
 		"ci.yml::api-contract::Check OpenAPI drift",
 		"ci.yml::api-contract::Check generated client drift",
@@ -65,6 +74,7 @@
 		"ci.yml::api-contract::Verify API shard partition",
 		"ci.yml::api::Checkout",
 		"ci.yml::api::Collect ci-lane-result",
+		"ci.yml::api::Download API test build",
 		"ci.yml::api::Materialize .env.development",
 		"ci.yml::api::Run full API test suite",
 		"ci.yml::api::Set up .NET",
@@ -336,6 +346,42 @@
 		"trivy-weekly.yml::scan::Upload Trivy image scan reports"
 	],
 	"steps": {
+		"ci.yml::api-build::Build API tests (Test configuration)": {
+			"reason_hash": "8af20227ef2f87a1",
+			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore\"]."
+		},
+		"ci.yml::api-build::Checkout": {
+			"reason_hash": "78cf6713208e8581",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"ci.yml::api-build::Collect ci-lane-result": {
+			"reason_hash": "baa09120079054a3",
+			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Restore API tests": {
+			"reason_hash": "cda2bd4511766267",
+			"reason": "No exact local command match for run step \"Restore API tests\"; normalized workflow command(s): [\"dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Set up .NET": {
+			"reason_hash": "0897b0587214b527",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+		},
+		"ci.yml::api-build::Setup Node": {
+			"reason_hash": "aa20c961b008e8f3",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+		},
+		"ci.yml::api-build::Stamp API test build with the commit": {
+			"reason_hash": "87ac6f38710f0e29",
+			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Upload API test build": {
+			"reason_hash": "1d6c91e6e2501bbc",
+			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**\\n\",\"if-no-files-found\":\"error\",\"retention-days\":3,\"overwrite\":true},\"env\":null}."
+		},
+		"ci.yml::api-build::Upload ci-lane-result": {
+			"reason_hash": "e060df42a19ec77e",
+			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-build\",\"path\":\"ci-results/api-build.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
 		"ci.yml::api::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
@@ -343,6 +389,10 @@
 		"ci.yml::api::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api::Download API test build": {
+			"reason_hash": "3cab2644031cd3ac",
+			"reason": "Hosted-only action step \"Download API test build\" uses actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts\"},\"env\":null}."
 		},
 		"ci.yml::api::Materialize .env.development": {
 			"reason_hash": "eb9b245eb69d579d",
