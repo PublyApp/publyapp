@@ -30,7 +30,7 @@ const isAllowed = buildIsAllowed([
 	{ match: '*@users.noreply.github.com', reason: 'pattern' },
 ]);
 
-test('emailOf reads the last <...> or falls back on the text', () => {
+test('emailOf reads the single <...> or falls back on the text', () => {
 	assert.equal(emailOf('x <x@x>'), 'x@x');
 	assert.equal(emailOf('A B <a@b.c> 1700000000 +0000'), 'a@b.c');
 	assert.equal(emailOf('  bare@mail.com '), 'bare@mail.com');
