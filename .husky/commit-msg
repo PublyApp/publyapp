@@ -1,5 +1,8 @@
 #!/usr/bin/env sh
-# Rejects `Co-Authored-By:` trailers (owner rule, issue #2347).
+# Two commit-message gates, both owner rules:
+#   1. rejects `Co-Authored-By:` trailers (issue #2347);
+#   2. rejects an author, committer or `Co-authored-by` e-mail that is not on
+#      packages/scripts-ts/src/commit-identity-allow-list.json (issue #2811).
 #
 # This file is TRACKED and runs from the versioned .husky/ directory wired by
 # packages/scripts-ts/src/install-git-hooks.ts. Git runs commit-msg only for a
@@ -7,13 +10,16 @@
 # a push. CI's pull_request check is the net for `git commit --no-verify`.
 #
 # The matching logic lives in a .ts script. If pnpm/node are not on PATH (an
-# IDE or GUI launched without fnm), fall back to grep so the rule still holds.
-# The script's exits: 0 = clean, 3 = trailer found (its own code), 2 = broken
+# IDE or GUI launched without fnm), the trailer rule falls back to grep so it
+# still holds; the identity rule then warns and leaves the check to CI.
+# The scripts' exits: 0 = clean, 3 = refused (their own code), 2 = broken
 # check; a too-old Node or a failing pnpm also exit 1. Only 3 may refuse a
-# commit — anything else warns and falls through to the grep fallback.
+# commit — anything else warns and falls through.
 
 message_file=$1
-script_path="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../packages/scripts-ts/src/check-no-coauthor-trailer.ts"
+scripts_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../packages/scripts-ts/src"
+script_path="$scripts_dir/check-no-coauthor-trailer.ts"
+identity_script="$scripts_dir/check-commit-identities.ts"
 
 # Same lookup chain as .husky/pre-commit: git runs hooks from IDEs and GUIs
 # where pnpm may not be on PATH.
@@ -32,6 +38,7 @@ find_pnpm() {
 }
 
 pnpm_bin=$(find_pnpm)
+trailer_checked=0
 
 if [ -n "$pnpm_bin" ] && command -v node >/dev/null 2>&1; then
     if [ ! -f "$script_path" ]; then
@@ -40,7 +47,7 @@ if [ -n "$pnpm_bin" ] && command -v node >/dev/null 2>&1; then
         "$pnpm_bin" exec node "$script_path" --message-file "$message_file"
         script_exit=$?
         if [ $script_exit -eq 0 ]; then
-            exit 0
+            trailer_checked=1
         fi
         if [ $script_exit -eq 3 ]; then
             echo "❌ commit rejected: remove the Co-Authored-By line above, then commit again." >&2
@@ -48,15 +55,32 @@ if [ -n "$pnpm_bin" ] && command -v node >/dev/null 2>&1; then
         fi
         # 1 (old Node / pnpm failure), 2 (broken check) or any other surprise:
         # never refuse the commit on a run that may not have checked anything.
-        echo "⚠ the trailer check could not run; falling back to a simple grep" >&2
+        if [ "$trailer_checked" != 1 ]; then
+            echo "⚠ the trailer check could not run; falling back to a simple grep" >&2
+        fi
     fi
+fi
+
+# Identity allow-list (#2811). Same exit contract: only 3 refuses the commit.
+if [ -n "$pnpm_bin" ] && command -v node >/dev/null 2>&1 && [ -f "$identity_script" ]; then
+    "$pnpm_bin" exec node "$identity_script" --message-file "$message_file"
+    identity_exit=$?
+    if [ $identity_exit -eq 3 ]; then
+        echo "❌ commit rejected: the identity above is not on the allow-list." >&2
+        exit 1
+    fi
+    if [ $identity_exit -ne 0 ]; then
+        echo "⚠ the identity check could not run; CI will check it" >&2
+    fi
+else
+    echo "⚠ the identity check could not run (no pnpm/node); CI will check it" >&2
 fi
 
 # No pnpm/node on PATH: grep the non-comment lines, as git ignores them too.
 # Stop at the scissors line (`commit -v` / `commit.verbose=true`): git discards
 # everything below it at cleanup, so must we — a unified-diff context line
 # ` Co-Authored-By:` would otherwise false-positive.
-if awk '/^# -+ >8 -+/{exit} {print}' "$message_file" | grep -v '^[[:space:]]*#' | grep -iqE '^[[:space:]]*co-authored-by:'; then
+if [ "$trailer_checked" != 1 ] && awk '/^# -+ >8 -+/{exit} {print}' "$message_file" | grep -v '^[[:space:]]*#' | grep -iqE '^[[:space:]]*co-authored-by:'; then
     echo "❌ commit rejected: this message contains a Co-Authored-By: trailer." >&2
     echo "   Remove that line, then run: git commit --amend" >&2
     exit 1
