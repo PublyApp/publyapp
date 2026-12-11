@@ -1,7 +1,9 @@
 import { router } from 'react-query-kit';
 import type { PermissionsPayload } from '~/lib/permissions/effective-permissions';
 
-import { tenantScope } from './kit';
+import type { GetScopeAuthDataTenant } from '@org/client-ts/models/index';
+
+import { staff, tenantScope } from './kit';
 
 /**
  * EFFECTIVE permissions of the signed-in user for one tenant
@@ -19,5 +21,21 @@ export const tenantPermissionsApi = router(['tenant', 'permissions'], {
 			})) ?? {},
 		staleTime: Infinity,
 		refetchOnWindowFocus: false,
+	}),
+});
+
+/**
+ * The signed-in STAFF user's EFFECTIVE grants
+ * (`GET /auth/scope-auth-data?scope=staff`), read by the staff jobs and role
+ * pages and warmed by their loaders. Its own family, not a jobs query: a
+ * dead-letter requeue (`invalidateStaffJobsQueries`) must not refetch it. The
+ * permission-CATALOG endpoint (`/staff/permissions/scopes/staff`) lists every
+ * definable key and must never gate UI. Kiota models the union as
+ * `GetScopeAuthDataTenant`.
+ */
+export const staffPermissionsApi = router(['staff', 'permissions'], {
+	effective: staff.query<GetScopeAuthDataTenant>({
+		fetch: (client) =>
+			client.auth.scopeAuthData.get({ queryParameters: { scope: 'staff' } }),
 	}),
 });
