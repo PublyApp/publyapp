@@ -39,10 +39,20 @@ public class PasswordRegisterBodyValidator
 			.MustBeRequiredPassword();
 
 		this.RuleFor(x => x.FirstName)
-			.MustBeRequiredStringWithLength("FirstName", 1, UserValidationRules.FirstNameMaxLength, trim: true);
+			.MustBeRequiredStringWithLength(
+				"FirstName",
+				1,
+				UserValidationRules.FirstNameMaxLength,
+				trim: true
+			);
 
 		this.RuleFor(x => x.LastName)
-			.MustBeRequiredStringWithLength("LastName", 1, UserValidationRules.LastNameMaxLength, trim: true);
+			.MustBeRequiredStringWithLength(
+				"LastName",
+				1,
+				UserValidationRules.LastNameMaxLength,
+				trim: true
+			);
 	}
 }
 

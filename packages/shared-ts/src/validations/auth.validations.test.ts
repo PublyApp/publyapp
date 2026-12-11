@@ -2,8 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '../lib/user-identity-limits';
+import {
 	getEmailFieldSchema,
 	getEmailFieldSchemaWithMessage,
+	getRegisterSchema,
 } from './auth.validations';
 
 const firstIssueMessage = (
@@ -75,5 +80,30 @@ describe('getEmailFieldSchemaWithMessage (translated form rule)', () => {
 
 	test('does not trim surrounding whitespace', () => {
 		expect(firstIssueMessage(schema, ' user@example.com ')).toBe(message);
+	});
+});
+
+describe('getRegisterSchema name bounds', () => {
+	const base = { email: 'a@b.co', password: 'a-long-enough-password-1' };
+	const parse = (firstName: string, lastName: string) =>
+		getRegisterSchema(z as never).safeParse({ ...base, firstName, lastName });
+
+	test('accepts names of exactly the shared limit', () => {
+		expect(
+			parse('a'.repeat(FIRST_NAME_MAX_LENGTH), 'b'.repeat(LAST_NAME_MAX_LENGTH))
+				.success,
+		).toBe(true);
+	});
+
+	test('rejects a first name over the shared limit', () => {
+		expect(parse('a'.repeat(FIRST_NAME_MAX_LENGTH + 1), 'Ok').success).toBe(
+			false,
+		);
+	});
+
+	test('rejects a last name over the shared limit', () => {
+		expect(parse('Ok', 'b'.repeat(LAST_NAME_MAX_LENGTH + 1)).success).toBe(
+			false,
+		);
 	});
 });
