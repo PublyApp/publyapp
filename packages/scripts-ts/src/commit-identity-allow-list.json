@@ -13,6 +13,10 @@
 			"reason": "Dependabot, the author of its own security-update PRs."
 		},
 		{
+			"match": "proof-1852@publyapp.invalid",
+			"reason": "Throwaway worktree fixture of the kept-red proof apps/front/tests/proofs/1852; never pushed."
+		},
+		{
 			"match": "noreply@github.com",
 			"reason": "The GitHub web interface, committer of web edits, squash and merge-queue commits."
 		}

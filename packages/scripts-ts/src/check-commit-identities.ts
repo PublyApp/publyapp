@@ -29,7 +29,7 @@ import type { JsonValue } from './json-value.ts';
 // in CI (any non-zero fails the step); the hook falls back on 2.
 
 /** Port: where the commits to judge come from. */
-export interface CommitIdentitySource {
+export interface ICommitIdentitySource {
 	read(): CommitIdentities[];
 }
 
@@ -37,6 +37,7 @@ const git = (args: string[]): string =>
 	execFileSync('git', args, {
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
+		maxBuffer: 64 * 1024 * 1024,
 	});
 
 /** The `Co-authored-by` identities of a message (`Name <mail>` after the key). */
@@ -46,9 +47,9 @@ const coAuthorsOf = (message: string): string[] =>
 	);
 
 /** Adapter: the commit being made, read in a `commit-msg` hook. */
-export const pendingCommitSource = (
+export const gitPendingCommitAdapter = (
 	messageFile: string,
-): CommitIdentitySource => ({
+): ICommitIdentitySource => ({
 	read: () => [
 		{
 			label: 'the commit being made',
@@ -63,7 +64,9 @@ const FIELD = '\x1f';
 const RECORD = '\x1e';
 
 /** Adapter: the commits of a `base..head` range (merge commits included). */
-export const rangeCommitSource = (range: string): CommitIdentitySource => ({
+export const gitRangeCommitAdapter = (
+	range: string,
+): ICommitIdentitySource => ({
 	read: () =>
 		git(['log', `--format=%H${FIELD}%ae${FIELD}%ce${FIELD}%B${RECORD}`, range])
 			.split(RECORD)
@@ -99,31 +102,69 @@ const loadIsAllowed = (): ((identity: string) => boolean) => {
 	return buildIsAllowed(parseAllowList(document));
 };
 
-/** The fix text: amend and rebase are forbidden on a pushed branch. */
+/** Where the refusal happens: the commit being made, or a PR's commits. */
+export type CheckMode = 'pending' | 'range';
+
+const fixFor = (violations: readonly IdentityViolation[], mode: CheckMode) => {
+	const trailer = violations.some((v) => v.field === 'co-author');
+	const identity = violations.some((v) => v.field !== 'co-author');
+
+	if (mode === 'pending') {
+		return [
+			...(identity
+				? [
+						'   Set a real identity: `git config user.name` / `git config user.email`, then commit again.',
+					]
+				: []),
+			...(trailer
+				? [
+						'   Remove the refused `Co-authored-by:` line from the commit message, then commit again.',
+					]
+				: []),
+		];
+	}
+
+	return [
+		'   Never amend or rebase a pushed branch. Open a new branch from the last good commit, then for each refused commit:',
+		'   `git cherry-pick -n <sha>` and `git commit` with your real identity (git cherry-pick alone keeps the refused author).',
+		...(trailer
+			? [
+					'   For a refused `Co-authored-by:` line, remove that line from the new commit message.',
+				]
+			: []),
+	];
+};
+
+/** The report: one line per refused identity, then how to fix it. */
 export const describeViolations = (
 	violations: readonly IdentityViolation[],
+	mode: CheckMode,
 ): string[] => [
 	'❌ Commit identity refused — not on packages/scripts-ts/src/commit-identity-allow-list.json:',
 	...violations.map(
 		(violation) =>
 			`   ${violation.label} ${violation.field}: ${violation.identity} (e-mail "${emailOf(violation.identity)}")`,
 	),
-	'   Amend is forbidden on pushed branches: open a new branch from the last good commit',
-	'   and cherry-pick the work with your real identity (git cherry-pick -x <sha>).',
-	'   Not yet committed: fix the author with `git config user.name/user.email`, then commit again.',
+	...fixFor(violations, mode),
 ];
 
 /** Judges every commit of a source; one line per refused identity. */
 export const checkSource = (
-	source: CommitIdentitySource,
+	source: ICommitIdentitySource,
 	isAllowed: (identity: string) => boolean,
 ): IdentityViolation[] => findViolations(source.read(), isAllowed);
+
+/** What the command line asks for: the commits to read and the report mode. */
+interface ParsedCheck {
+	source: ICommitIdentitySource;
+	mode: CheckMode;
+}
 
 const USAGE = `usage:
   check-commit-identities.ts --message-file <path>
   check-commit-identities.ts --range <base>..<head>`;
 
-const sourceFromArgs = (argv: string[]): CommitIdentitySource => {
+const sourceFromArgs = (argv: string[]): ParsedCheck => {
 	const [flag, value, ...rest] = argv;
 
 	if (value === undefined || rest.length > 0) {
@@ -131,23 +172,29 @@ const sourceFromArgs = (argv: string[]): CommitIdentitySource => {
 	}
 
 	if (flag === '--message-file') {
-		return pendingCommitSource(value);
+		return { source: gitPendingCommitAdapter(value), mode: 'pending' };
 	}
 
 	if (flag === '--range' && value.includes('..')) {
-		return rangeCommitSource(value);
+		return { source: gitRangeCommitAdapter(value), mode: 'range' };
 	}
 
 	throw new Error(USAGE);
 };
 
 const run = (): void => {
-	const source = sourceFromArgs(process.argv.slice(2));
+	const { source, mode } = sourceFromArgs(process.argv.slice(2));
 	const violations = checkSource(source, loadIsAllowed());
 
 	if (violations.length > 0) {
-		console.error(`\n${describeViolations(violations).join('\n')}\n`);
-		console.error('::error::Commit identity not on the allow-list; see above.');
+		console.error(`\n${describeViolations(violations, mode).join('\n')}\n`);
+
+		if (mode === 'range') {
+			console.error(
+				'::error::Commit identity not on the allow-list; see above.',
+			);
+		}
+
 		process.exit(3);
 	}
 };

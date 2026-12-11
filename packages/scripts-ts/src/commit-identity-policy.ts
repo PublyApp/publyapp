@@ -32,14 +32,21 @@ export interface IdentityViolation {
 }
 
 /**
- * The e-mail of an identity: the text inside the last `<...>` of
+ * The e-mail of an identity: the text inside the single `<...>` of
  * `Name <mail>` (also of a `git var` line), else the trimmed text itself, so a
- * bare e-mail works and a malformed value stays visible in the report.
+ * bare e-mail works and a malformed value stays visible in the report. An
+ * identity with two or more `<...>` is ambiguous and has NO e-mail (`''`), so
+ * it is never allowed: `x <x@x> <noreply@anthropic.com>` cannot hide behind
+ * the second address.
  */
 export const emailOf = (identity: string): string => {
-	const bracketed = /<([^<>]*)>[^<>]*$/.exec(identity);
+	const bracketed = [...identity.matchAll(/<([^<>]*)>/g)];
 
-	return (bracketed?.[1] ?? identity).trim();
+	if (bracketed.length > 1) {
+		return '';
+	}
+
+	return (bracketed[0]?.[1] ?? identity).trim();
 };
 
 const escapeRegex = (text: string): string =>

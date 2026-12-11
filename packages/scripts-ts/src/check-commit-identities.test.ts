@@ -37,6 +37,12 @@ test('emailOf reads the last <...> or falls back on the text', () => {
 	assert.equal(emailOf('nobody <>'), '');
 });
 
+test('an identity with two <...> has no e-mail and is refused', () => {
+	assert.equal(emailOf('x <x@x> <noreply@anthropic.com>'), '');
+	assert.equal(isAllowed('x <x@x> <radandevist@gmail.com>'), false);
+	assert.equal(isAllowed('x <radandevist@gmail.com> <x@x>'), false);
+});
+
 test('matching is case-insensitive and whole-e-mail', () => {
 	assert.equal(isAllowed('Radan <RadanDevist@Gmail.COM>'), true);
 	assert.equal(isAllowed('x <x@radandevist@gmail.com.evil.io>'), false);
@@ -159,8 +165,9 @@ test('--range refuses a commit authored by x@x and prints the fix', () => {
 
 	assert.equal(result.code, 3);
 	assert.match(result.stderr, new RegExp(`${sha.slice(0, 7)} author: x@x`));
-	assert.match(result.stderr, /Amend is forbidden on pushed branches/);
-	assert.match(result.stderr, /cherry-pick/);
+	assert.match(result.stderr, /Never amend or rebase a pushed branch/);
+	assert.match(result.stderr, /git cherry-pick -n <sha>/);
+	assert.doesNotMatch(result.stderr, /cherry-pick -x/);
 });
 
 test('--range refuses a bad committer', () => {
@@ -276,6 +283,8 @@ test('--message-file refuses the author git is about to use', () => {
 
 	assert.equal(result.code, 3);
 	assert.match(result.stderr, /the commit being made author:/);
+	assert.match(result.stderr, /Set a real identity/);
+	assert.doesNotMatch(result.stderr, /pushed branch|::error::/);
 });
 
 test('--message-file refuses a trailer outside the list, ignores comments', () => {
