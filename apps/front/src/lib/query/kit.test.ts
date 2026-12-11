@@ -62,4 +62,20 @@ describe('kit scopes', () => {
 
 		await expect(api.empty.fetcher()).rejects.toThrow('result was empty');
 	});
+
+	test('a mutation runs through its scope client, keyed by its leaf', async () => {
+		const seen: unknown[] = [];
+		const api = router(['tenant', 'demo'], {
+			save: tenantScope.mutation<string, { id: string }>({
+				run: (client, { id }) => {
+					seen.push(client);
+					return Promise.resolve(id);
+				},
+			}),
+		});
+
+		await expect(api.save.mutationFn({ id: '1' })).resolves.toBe('1');
+		expect(seen).toEqual([mocks.tenantScopeClient]);
+		expect(api.save.getKey()).toEqual(['tenant', 'demo', 'save']);
+	});
 });

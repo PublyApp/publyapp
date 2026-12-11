@@ -1,22 +1,24 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { router } from 'react-query-kit';
 import {
-	STAFF_INVITATIONS_QUERY_KEY,
 	staffInvitationsQueryOptions,
 	type StaffInvitationsQueryVariables,
 } from '~/lib/query/staff-invitations';
 import {
-	STAFF_ROLES_QUERY_KEY,
 	staffRolesQueryOptions,
 	type StaffRolesQueryVariables,
 } from '~/lib/query/staff-roles';
 import {
-	STAFF_USERS_QUERY_KEY,
 	staffUsersQueryOptions,
 	type StaffUsersQueryVariables,
 } from '~/lib/query/staff-users';
 
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
+import type {
+	FindStaffInvitationsResult,
+	FindStaffRolesResult,
+	FindStaffUsersResponse,
+} from '@org/client-ts/models/index';
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
 /**
@@ -59,21 +61,46 @@ export const STAFF_TEAM_COUNT_VARIABLES = {
  */
 const STAFF_TEAM_COUNT_STALE_TIME = Infinity;
 
-const STAFF_TEAM_COUNT_QUERY_KEYS = {
-	staff: STAFF_USERS_QUERY_KEY,
-	invitations: STAFF_INVITATIONS_QUERY_KEY,
-	roles: STAFF_ROLES_QUERY_KEY,
+/**
+ * The counter declarations (#2766). Each leaf is named after the list family
+ * it counts (`staff-users`, …) under the `staff` scope, so its key
+ * (`['staff', <family>, variables]`) is the key the page's own list builds for
+ * the same variables: that identity IS the cache sharing, and a list mutation's
+ * `staff/<list>` invalidation reaches the counter. The fetcher is the list's
+ * own, so the counter and the page can never fetch differently.
+ */
+const staffTeamCounts = router('staff', {
+	'staff-users': router.query<FindStaffUsersResponse, StaffUsersQueryVariables>(
+		{
+			fetcher: (variables) => staffUsersQueryOptions.fetcher(variables),
+			staleTime: STAFF_TEAM_COUNT_STALE_TIME,
+		},
+	),
+	'staff-invitations': router.query<
+		FindStaffInvitationsResult,
+		StaffInvitationsQueryVariables
+	>({
+		fetcher: (variables) => staffInvitationsQueryOptions.fetcher(variables),
+		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
+	}),
+	'staff-roles': router.query<FindStaffRolesResult, StaffRolesQueryVariables>({
+		fetcher: (variables) => staffRolesQueryOptions.fetcher(variables),
+		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
+	}),
+});
+
+const STAFF_TEAM_COUNT_LEAVES = {
+	staff: staffTeamCounts['staff-users'],
+	invitations: staffTeamCounts['staff-invitations'],
+	roles: staffTeamCounts['staff-roles'],
 } as const;
 
 /** The canonical counter entry, identical to the key the page list builds for
- * the same variables (`scopedKey('staff', [...QUERY_KEY, variables])`). */
+ * the same variables. */
 export const staffTeamCountQueryKey = (
 	section: keyof typeof STAFF_TEAM_COUNT_VARIABLES,
 ): QueryKey =>
-	scopedKey('staff', [
-		...STAFF_TEAM_COUNT_QUERY_KEYS[section],
-		STAFF_TEAM_COUNT_VARIABLES[section],
-	]);
+	STAFF_TEAM_COUNT_LEAVES[section].getKey(STAFF_TEAM_COUNT_VARIABLES[section]);
 
 /**
  * The API facets the FILTERED collection before cursor, ordering and page size
@@ -100,6 +127,8 @@ const COUNT_NEUTRAL_QUERY_KEYS: ReadonlySet<string> = new Set([
  * last one), and the page observer deliberately carries no `staleTime` — it
  * would hand the counter the default freshness and lose `Infinity`.
  */
+// A placeholder, not a declared query: a disabled observer never fetches nor
+// holds data, but `useQuery` requires a key and it must not be the counter's.
 const STAFF_TEAM_NO_PAGE_QUERY_KEY: QueryKey = ['staff-team', 'no-page'];
 
 const carriesListFilter = (variables: QueryArgumentRecord): boolean =>
@@ -116,22 +145,28 @@ type StaffListQueryOptions<TData, TVariables> = {
 	fetcher: (variables: TVariables) => Promise<TData>;
 };
 
+/** A page list is the whole collection only when it carries no filter/search. */
+const isWholeCollection = (variables: QueryArgumentRecord | undefined) =>
+	variables !== undefined && !carriesListFilter(variables);
+
 /**
  * One section's numbers: read the page's OWN list entry while it is the whole
  * collection (same key and same normal freshness as the page's `use*Query`),
  * otherwise the canonical counter entry (`staleTime: Infinity` only there).
  * A whole-collection page response is copied to the canonical key so the next
  * staff section reads it instead of issuing a second GET.
+ *
+ * The counter's own observer is called by the three sections themselves
+ * (a leaf's hook must be statically known): it arrives here as `counter`.
  */
 const useStaffCounterSection = <TData, TVariables extends QueryArgumentRecord>(
-	section: keyof typeof STAFF_TEAM_COUNT_VARIABLES,
 	options: StaffListQueryOptions<TData, TVariables>,
+	counter: { key: QueryKey; data: TData | undefined },
 	pageVariables: TVariables | undefined,
 	counterVariables: TVariables,
 ): TData | undefined => {
 	const queryClient = useQueryClient();
-	const pageIsWholeCollection =
-		pageVariables !== undefined && !carriesListFilter(pageVariables);
+	const pageIsWholeCollection = isWholeCollection(pageVariables);
 	const pageQuery = useQuery({
 		queryKey:
 			pageVariables === undefined
@@ -140,48 +175,61 @@ const useStaffCounterSection = <TData, TVariables extends QueryArgumentRecord>(
 		queryFn: () => options.fetcher(pageVariables ?? counterVariables),
 		enabled: pageIsWholeCollection,
 	});
-	const counterQuery = useQuery({
-		queryKey: staffTeamCountQueryKey(section),
-		queryFn: () => options.fetcher(counterVariables),
-		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
-		// A filtered page owns no whole-collection response: the counter is the
-		// only correct source, and it stays in cache (fresh) across filter edits.
-		enabled: !pageIsWholeCollection,
-	});
 
 	const pageData = pageQuery.data;
+	const counterKey = counter.key;
 	useEffect(() => {
 		if (pageIsWholeCollection && pageData !== undefined) {
-			queryClient.setQueryData(staffTeamCountQueryKey(section), pageData);
+			queryClient.setQueryData(counterKey, pageData);
 		}
-	}, [queryClient, section, pageIsWholeCollection, pageData]);
+	}, [queryClient, counterKey, pageIsWholeCollection, pageData]);
 
-	return pageIsWholeCollection ? pageData : counterQuery.data;
+	return pageIsWholeCollection ? pageData : counter.data;
 };
 
 /** The three sections' counter data in one call: one hook for the page to
- * mark `// preload-exempt` (secondary side-panel data, never warmed). */
+ * mark `// preload-exempt` (secondary side-panel data, never warmed).
+ * A filtered page owns no whole-collection response: the counter is the only
+ * correct source, and it stays in cache (fresh) across filter edits. */
 export const useStaffTeamCounterData = ({
 	staff,
 	invitations,
 	roles,
-}: StaffTeamOverviewQueries = {}) => ({
-	staffData: useStaffCounterSection(
-		'staff',
-		staffUsersQueryOptions,
-		staff,
-		STAFF_TEAM_COUNT_VARIABLES.staff,
-	),
-	invitationsData: useStaffCounterSection(
-		'invitations',
-		staffInvitationsQueryOptions,
-		invitations,
-		STAFF_TEAM_COUNT_VARIABLES.invitations,
-	),
-	rolesData: useStaffCounterSection(
-		'roles',
-		staffRolesQueryOptions,
-		roles,
-		STAFF_TEAM_COUNT_VARIABLES.roles,
-	),
-});
+}: StaffTeamOverviewQueries = {}) => {
+	const staffCounter = staffTeamCounts['staff-users'].useQuery({
+		variables: STAFF_TEAM_COUNT_VARIABLES.staff,
+		enabled: !isWholeCollection(staff),
+	});
+	const invitationsCounter = staffTeamCounts['staff-invitations'].useQuery({
+		variables: STAFF_TEAM_COUNT_VARIABLES.invitations,
+		enabled: !isWholeCollection(invitations),
+	});
+	const rolesCounter = staffTeamCounts['staff-roles'].useQuery({
+		variables: STAFF_TEAM_COUNT_VARIABLES.roles,
+		enabled: !isWholeCollection(roles),
+	});
+
+	return {
+		staffData: useStaffCounterSection(
+			staffUsersQueryOptions,
+			{ key: staffTeamCountQueryKey('staff'), data: staffCounter.data },
+			staff,
+			STAFF_TEAM_COUNT_VARIABLES.staff,
+		),
+		invitationsData: useStaffCounterSection(
+			staffInvitationsQueryOptions,
+			{
+				key: staffTeamCountQueryKey('invitations'),
+				data: invitationsCounter.data,
+			},
+			invitations,
+			STAFF_TEAM_COUNT_VARIABLES.invitations,
+		),
+		rolesData: useStaffCounterSection(
+			staffRolesQueryOptions,
+			{ key: staffTeamCountQueryKey('roles'), data: rolesCounter.data },
+			roles,
+			STAFF_TEAM_COUNT_VARIABLES.roles,
+		),
+	};
+};

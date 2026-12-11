@@ -3,12 +3,10 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	DeadLetterDetail,
 	DeadLetterListItem,
@@ -23,11 +21,8 @@ import type {
 	UpdateSystemJobDefinitionCronForStaffBody,
 	UpdateSystemJobDefinitionEnabledForStaffBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
 
 /**
  * Query seam for the A5 staff jobs dashboard (#636): the job-queue list, the
@@ -138,40 +133,6 @@ export type StaffSystemJobDefinitionRow = {
 	updatedAt: Date | null;
 };
 
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation/removal key from this. */
-export const STAFF_JOBS_QUERY_KEY = ['staff-jobs'] as const;
-export const STAFF_JOB_QUEUE_QUERY_KEY = [...STAFF_JOBS_QUERY_KEY, 'queue'];
-export const STAFF_DEAD_LETTERS_QUERY_KEY = [
-	...STAFF_JOBS_QUERY_KEY,
-	'dead-letter',
-];
-export const STAFF_SYSTEM_JOBS_QUERY_KEY = [
-	...STAFF_JOBS_QUERY_KEY,
-	'system-jobs',
-];
-
-const STAFF_JOB_QUEUE_DETAILS_QUERY_KEY = [
-	...STAFF_JOB_QUEUE_QUERY_KEY,
-	'detail',
-] as const;
-const STAFF_DEAD_LETTER_DETAILS_QUERY_KEY = [
-	...STAFF_DEAD_LETTERS_QUERY_KEY,
-	'detail',
-] as const;
-const STAFF_SYSTEM_JOB_DEFINITION_DETAILS_QUERY_KEY = [
-	...STAFF_SYSTEM_JOBS_QUERY_KEY,
-	'detail',
-] as const;
-
-/** Invalidates every staff-jobs query (lists + details) after any mutation. */
-export const invalidateStaffJobsQueries = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_JOBS_QUERY_KEY),
-	});
-
 const normalizeString = (
 	value: string | null | undefined,
 ): string | undefined => {
@@ -273,151 +234,71 @@ export const buildFindStaffSystemJobDefinitionsQueryParameters = (
 	isEnabled: normalizeString(variables.isEnabled),
 });
 
-const requireListResult = <T>(result: T | undefined, what: string): T => {
-	if (!result) {
-		throw new Error(`${what} result was empty`);
-	}
-
-	return result;
-};
-
-export const staffJobQueueQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindJobQueueItemsResponse,
-	StaffJobQueueQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_JOB_QUEUE_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.jobs.queue.get({
+/**
+ * The `staff-jobs` family (#2766): `getKey()` (`['staff', 'staff-jobs']`) is
+ * the one prefix every mutation invalidates — lists AND details. The three
+ * list/detail pairs and the four mutations are leaves of it, each reading
+ * through the staff session's client.
+ */
+export const staffJobsApi = router(['staff', 'staff-jobs'], {
+	queue: staff.query<FindJobQueueItemsResponse, StaffJobQueueQueryVariables>({
+		resource: 'staff job queue',
+		fetch: (client, variables) =>
+			client.staff.jobs.queue.get({
 				queryParameters: buildFindStaffJobQueueQueryParameters(variables),
-			});
-
-			return requireListResult(result, 'staff job queue');
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffJobQueueDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	JobQueueItemDetail,
-	StaffJobQueueDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_JOB_QUEUE_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.jobs.queue
-				.byQueueItemId(variables.queueItemId)
-				.get();
-
-			if (!result) {
-				throw new Error('staff job queue item result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffDeadLettersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindDeadLettersResponse,
-	StaffDeadLettersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_DEAD_LETTERS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.jobs.deadLetter.get({
+			}),
+	}),
+	queueDetail: staff.query<
+		JobQueueItemDetail,
+		StaffJobQueueDetailsQueryVariables
+	>({
+		resource: 'staff job queue item',
+		fetch: (client, { queueItemId }) =>
+			client.staff.jobs.queue.byQueueItemId(queueItemId).get(),
+	}),
+	deadLetters: staff.query<
+		FindDeadLettersResponse,
+		StaffDeadLettersQueryVariables
+	>({
+		resource: 'staff dead letters',
+		fetch: (client, variables) =>
+			client.staff.jobs.deadLetter.get({
 				queryParameters: buildFindStaffDeadLettersQueryParameters(variables),
-			});
-
-			return requireListResult(result, 'staff dead letters');
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffDeadLetterDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	DeadLetterDetail,
-	StaffDeadLetterDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_DEAD_LETTER_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const response = await client.staff.jobs.deadLetter
-				.byDeadLetterId(variables.deadLetterId)
-				.get();
-
-			if (!response?.detail) {
-				throw new Error('staff dead letter result was empty');
-			}
-
-			return response.detail;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffSystemJobDefinitionsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindSystemJobDefinitionsResponse,
-	StaffSystemJobDefinitionsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.jobs.systemJobs.get({
+			}),
+	}),
+	deadLetterDetail: staff.query<
+		DeadLetterDetail,
+		StaffDeadLetterDetailsQueryVariables
+	>({
+		resource: 'staff dead letter',
+		fetch: async (client, { deadLetterId }) =>
+			(await client.staff.jobs.deadLetter.byDeadLetterId(deadLetterId).get())
+				?.detail,
+	}),
+	systemJobs: staff.query<
+		FindSystemJobDefinitionsResponse,
+		StaffSystemJobDefinitionsQueryVariables
+	>({
+		resource: 'staff system job definitions',
+		fetch: (client, variables) =>
+			client.staff.jobs.systemJobs.get({
 				queryParameters:
 					buildFindStaffSystemJobDefinitionsQueryParameters(variables),
-			});
-
-			return requireListResult(result, 'staff system job definitions');
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffSystemJobDefinitionDetailsQueryOptions =
-	buildScopedQueryOptions<
-		ApiClient,
+			}),
+	}),
+	systemJobDetail: staff.query<
 		SystemJobDefinitionDetail,
 		StaffSystemJobDefinitionDetailsQueryVariables
-	>(
-		'staff',
-		{
-			queryKeyFn: () => [...STAFF_SYSTEM_JOB_DEFINITION_DETAILS_QUERY_KEY],
-			fetcher: async (client, variables) => {
-				const result = await client.staff.jobs.systemJobs
-					.bySystemJobId(variables.systemJobId)
-					.get();
-
-				if (!result) {
-					throw new Error('staff system job definition result was empty');
-				}
-
-				return result;
-			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const requeueDeadLetterMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	{ jobId?: string | null } | undefined,
-	StaffRequeueDeadLetterInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_DEAD_LETTERS_QUERY_KEY, 'requeue'],
-		mutationFn: (client, variables) => {
+	>({
+		resource: 'staff system job definition',
+		fetch: (client, { systemJobId }) =>
+			client.staff.jobs.systemJobs.bySystemJobId(systemJobId).get(),
+	}),
+	requeueDeadLetter: staff.mutation<
+		{ jobId?: string | null } | undefined,
+		StaffRequeueDeadLetterInput
+	>({
+		run: (client, variables) => {
 			const note = normalizeString(variables.note ?? undefined);
 
 			const body: RequeueDeadLetterForStaffBody = {};
@@ -432,19 +313,12 @@ export const requeueDeadLetterMutationOptions = buildScopedMutationOptions<
 		meta: {
 			successMessage: 'dead-letter-requeue-success',
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const updateSystemJobEnabledMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	SystemJobDefinitionDetail | undefined,
-	StaffUpdateSystemJobEnabledInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'enabled'],
-		mutationFn: (client, variables) => {
+	}),
+	updateSystemJobEnabled: staff.mutation<
+		SystemJobDefinitionDetail | undefined,
+		StaffUpdateSystemJobEnabledInput
+	>({
+		run: (client, variables) => {
 			const body: UpdateSystemJobDefinitionEnabledForStaffBody = {};
 			body.isEnabled = createUntypedBoolean(
 				variables.isEnabled,
@@ -457,19 +331,12 @@ export const updateSystemJobEnabledMutationOptions = buildScopedMutationOptions<
 		meta: {
 			successMessage: 'system-job-toggle-success',
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const updateSystemJobCronMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	SystemJobDefinitionDetail | undefined,
-	StaffUpdateSystemJobCronInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'cron'],
-		mutationFn: (client, variables) => {
+	}),
+	updateSystemJobCron: staff.mutation<
+		SystemJobDefinitionDetail | undefined,
+		StaffUpdateSystemJobCronInput
+	>({
+		run: (client, variables) => {
 			const cronExpression = normalizeString(variables.cronExpression);
 			if (!cronExpression) {
 				throw new Error('cron expression is required');
@@ -488,75 +355,58 @@ export const updateSystemJobCronMutationOptions = buildScopedMutationOptions<
 			successMessage: 'system-job-definition-update-success',
 			validationHandledByForm: true,
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const triggerSystemJobMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	{ jobId?: string | null; scheduledFireAt?: Date | null } | undefined,
-	StaffTriggerSystemJobInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_SYSTEM_JOBS_QUERY_KEY, 'trigger'],
-		mutationFn: (client, variables) =>
+	}),
+	triggerSystemJob: staff.mutation<
+		{ jobId?: string | null; scheduledFireAt?: Date | null } | undefined,
+		StaffTriggerSystemJobInput
+	>({
+		run: (client, variables) =>
 			client.staff.jobs.systemJobs
 				.bySystemJobId(variables.systemJobId)
 				.trigger.post(),
 		meta: {
 			successMessage: 'system-job-trigger-success',
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+	}),
+});
+
+/** Invalidates every staff-jobs query (lists + details) after any mutation. */
+export const invalidateStaffJobsQueries = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) => queryClient.invalidateQueries({ queryKey: staffJobsApi.getKey() });
 
 export const useStaffJobQueueQuery = (variables: StaffJobQueueQueryVariables) =>
-	useQuery({
-		queryKey: staffJobQueueQueryOptions.queryKey(variables),
-		queryFn: () => staffJobQueueQueryOptions.fetcher(variables),
-	});
+	staffJobsApi.queue.useQuery({ variables });
 
 export const useStaffDeadLettersQuery = (
 	variables: StaffDeadLettersQueryVariables,
-) =>
-	useQuery({
-		queryKey: staffDeadLettersQueryOptions.queryKey(variables),
-		queryFn: () => staffDeadLettersQueryOptions.fetcher(variables),
-	});
+) => staffJobsApi.deadLetters.useQuery({ variables });
 
 /** Detail fetch is only meaningful while a row is open — disabled until an id
  * is given so opening the dashboard never fans out one request per row. */
 export const useStaffDeadLetterDetailsQuery = (
 	deadLetterId: string | undefined,
-) => {
-	const variables = { deadLetterId: deadLetterId ?? '' };
-	return useQuery({
-		queryKey: staffDeadLetterDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffDeadLetterDetailsQueryOptions.fetcher(variables),
+) =>
+	staffJobsApi.deadLetterDetail.useQuery({
+		variables: { deadLetterId: deadLetterId ?? '' },
 		enabled: Boolean(deadLetterId),
 	});
-};
 
 export const useStaffSystemJobDefinitionsQuery = (
 	variables: StaffSystemJobDefinitionsQueryVariables,
-) =>
-	useQuery({
-		queryKey: staffSystemJobDefinitionsQueryOptions.queryKey(variables),
-		queryFn: () => staffSystemJobDefinitionsQueryOptions.fetcher(variables),
-	});
+) => staffJobsApi.systemJobs.useQuery({ variables });
 
 export const useStaffRequeueDeadLetterMutation = () =>
-	useMutation(requeueDeadLetterMutationOptions);
+	staffJobsApi.requeueDeadLetter.useMutation();
 
 export const useStaffUpdateSystemJobEnabledMutation = () =>
-	useMutation(updateSystemJobEnabledMutationOptions);
+	staffJobsApi.updateSystemJobEnabled.useMutation();
 
 export const useStaffUpdateSystemJobCronMutation = () =>
-	useMutation(updateSystemJobCronMutationOptions);
+	staffJobsApi.updateSystemJobCron.useMutation();
 
 export const useStaffTriggerSystemJobMutation = () =>
-	useMutation(triggerSystemJobMutationOptions);
+	staffJobsApi.triggerSystemJob.useMutation();
 
 export const toStaffJobQueueRows = (
 	items: JobQueueListItem[] | null | undefined,
