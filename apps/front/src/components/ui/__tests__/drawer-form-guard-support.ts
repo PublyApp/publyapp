@@ -6439,7 +6439,7 @@ const resolveIterableParameterMember = (
  * that passes data props into either component is then no longer an
  * unresolved-edge pairAnchor of an unverifiable receiver.
  */
-export const NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES: ReadonlyArray<{
+const NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES: ReadonlyArray<{
 	file: string;
 	member: string;
 	base?: string;
@@ -7311,7 +7311,7 @@ const fileImportsDrawerModule = (
 	return false;
 };
 
-export const resolveNamespaceImport = (
+const resolveNamespaceImport = (
 	sourceFile: SourceFile,
 	baseName: string,
 ): string | null => {
@@ -9396,7 +9396,7 @@ const compareSelectorSpecificity = (
 // and the e2e spec (`e2e/drawer-form-scroll-geometry.spec.ts`) is the one
 // that closes the conditional side, by actually sampling a viewport inside
 // every `min-width`/`max-width` range app.css declares for the drawer.
-export const isNestedInConditionalAtRule = (rule: Rule): boolean => {
+const isNestedInConditionalAtRule = (rule: Rule): boolean => {
 	let current: AnyNode | undefined = rule.parent as AnyNode | undefined;
 	while (current && current.type !== 'root' && current.type !== 'document') {
 		if (
@@ -9415,7 +9415,7 @@ export const isNestedInConditionalAtRule = (rule: Rule): boolean => {
 // `.publy-drawer-form` rule owns. A conditional rule that sets any of these on
 // the drawer form is a geometry override the source lane cannot resolve (it
 // only applies inside its own viewport condition), so it must be reported.
-export const DRAWER_FORM_GEOMETRY_PROPERTIES = new Set([
+const DRAWER_FORM_GEOMETRY_PROPERTIES = new Set([
 	'display',
 	'flex',
 	'flex-direction',
@@ -9736,7 +9736,3 @@ export const registerDrawerGuardLifecycle = (): void => {
 		}
 	});
 };
-
-// Re-exported here, not on its declaration, so the moved scanner body stays
-// byte-identical to the original for the function-complexity ratchet.
-export { resolveComponentDefinition };
