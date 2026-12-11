@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 
 import { isDirectRun } from './is-direct-run.ts';
@@ -34,6 +37,11 @@ export interface IReleaseImageRegistry {
 /** Port: the branch Dokploy deploys. Returns the commit it wrote. */
 export interface IProductionBranch {
 	publish(compose: string, message: string): string;
+}
+
+/** Port: how a commit reaches a branch of the remote (plain or authenticated). */
+export interface IBranchPush {
+	push(cwd: string, commit: string, branch: string): void;
 }
 
 /** The service: the one place that decides whether a release may ship. */
@@ -85,10 +93,12 @@ const run = (
 	args: readonly string[],
 	cwd: string,
 	input?: string,
+	env?: NodeJS.ProcessEnv,
 ): CommandResult => {
 	const result = spawnSync(command, [...args], {
 		cwd,
 		input,
+		env: env === undefined ? process.env : { ...process.env, ...env },
 		encoding: 'utf8',
 		stdio: 'pipe',
 		maxBuffer: 16 * 1024 * 1024,
@@ -108,8 +118,9 @@ const runOrThrow = (
 	args: readonly string[],
 	cwd: string,
 	input?: string,
+	env?: NodeJS.ProcessEnv,
 ): string => {
-	const result = run(command, args, cwd, input);
+	const result = run(command, args, cwd, input, env);
 	if (result.status !== 0) {
 		throw new Error(
 			`${command} ${args.join(' ')} failed: ${result.stderr.trim()}`,
@@ -173,6 +184,72 @@ export class ImagetoolsRegistryAdapter implements IReleaseImageRegistry {
 	}
 }
 
+/** Adapter: a plain `git push` to `origin` (no force, so non-fast-forward fails). */
+export class GitOriginPushAdapter implements IBranchPush {
+	push(cwd: string, commit: string, branch: string): void {
+		runOrThrow(
+			'git',
+			['push', 'origin', `${commit}:refs/heads/${branch}`],
+			cwd,
+		);
+	}
+}
+
+/** GitHub's published ed25519 host key, pinned so no key is trusted on first use. */
+export const GITHUB_KNOWN_HOSTS =
+	'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n';
+
+/** The ssh command for a key file and a known_hosts file, with host checking on. */
+export const sshCommand = (keyFile: string, knownHosts: string): string =>
+	`ssh -i ${keyFile} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${knownHosts}`;
+
+/**
+ * Adapter: `git push` over SSH with the deploy key, the only credential the
+ * `production` ruleset lets write the branch. The key lives in a 0700 temp
+ * directory for the length of the push and is always removed; it is never
+ * logged (git's error text carries no key material).
+ */
+export class GitSshDeployKeyPushAdapter implements IBranchPush {
+	readonly #privateKey: string;
+	readonly #remote: string;
+
+	constructor(privateKey: string, remote: string) {
+		this.#privateKey = privateKey;
+		this.#remote = remote;
+	}
+
+	push(cwd: string, commit: string, branch: string): void {
+		const dir = mkdtempSync(path.join(os.tmpdir(), 'deploy-key-'));
+		try {
+			const keyFile = path.join(dir, 'key');
+			const knownHosts = path.join(dir, 'known_hosts');
+			writeFileSync(keyFile, `${this.#privateKey.trim()}\n`, { mode: 0o600 });
+			writeFileSync(knownHosts, GITHUB_KNOWN_HOSTS, { mode: 0o600 });
+			runOrThrow(
+				'git',
+				['push', this.#remote, `${commit}:refs/heads/${branch}`],
+				cwd,
+				undefined,
+				{ GIT_SSH_COMMAND: sshCommand(keyFile, knownHosts) },
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+}
+
+const PRODUCTION_REMOTE = 'git@github.com:PublyApp/publyapp.git';
+
+const requireDeployKey = (): string => {
+	const key = process.env.PRODUCTION_DEPLOY_KEY;
+	if (key === undefined || key.trim() === '') {
+		throw new Error(
+			'PRODUCTION_DEPLOY_KEY is not set: the push needs the deploy key.',
+		);
+	}
+	return key;
+};
+
 /**
  * Adapter: the `production` branch of `origin`. It holds one file, the pinned
  * compose file; each release is a new commit on top of the last, so the branch
@@ -182,9 +259,15 @@ export class ImagetoolsRegistryAdapter implements IReleaseImageRegistry {
 export class GitProductionBranchAdapter implements IProductionBranch {
 	readonly #cwd: string;
 	readonly #branch: string;
+	readonly #pusher: IBranchPush;
 
-	constructor(cwd: string, branch = 'production') {
+	constructor(
+		cwd: string,
+		pusher: IBranchPush = new GitOriginPushAdapter(),
+		branch = 'production',
+	) {
 		this.#cwd = cwd;
+		this.#pusher = pusher;
 		this.#branch = branch;
 	}
 
@@ -199,7 +282,7 @@ export class GitProductionBranchAdapter implements IProductionBranch {
 			['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-F', '-'],
 			message,
 		);
-		git(['push', 'origin', `${commit}:refs/heads/${this.#branch}`]);
+		this.#pusher.push(this.#cwd, commit, this.#branch);
 		return commit;
 	}
 
@@ -221,7 +304,10 @@ const main = (): number => {
 		const commit = new ProductionRelease(
 			new GitReleaseSourceAdapter(cwd),
 			new ImagetoolsRegistryAdapter(cwd),
-			new GitProductionBranchAdapter(cwd),
+			new GitProductionBranchAdapter(
+				cwd,
+				new GitSshDeployKeyPushAdapter(requireDeployKey(), PRODUCTION_REMOTE),
+			),
 		).deploy(sha);
 		process.stdout.write(
 			`production now deploys ${sha} (commit ${commit}); Dokploy picks it up from the push.\n`,

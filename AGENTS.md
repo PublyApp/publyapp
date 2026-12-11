@@ -605,7 +605,7 @@ exited after it finishes.
 
 Production follows the `production` branch: after the owner approves the GitHub `production`
 environment, `.github/workflows/deploy-production.yml` pushes `dokploy.yml` from a develop commit,
-pinned to its SHA, and Dokploy deploys the push (#2821). Never hand-edit that branch.
+pinned to its SHA, over SSH with the environment secret `PRODUCTION_DEPLOY_KEY` (a ruleset lets only that deploy key write the branch), and Dokploy deploys the push (#2821). Never hand-edit that branch.
 
 Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deployment/production-deployment-design.md)
 (why it is shaped this way), [`docs/deployment/production-deploy-runbook.md`](docs/deployment/production-deploy-runbook.md)

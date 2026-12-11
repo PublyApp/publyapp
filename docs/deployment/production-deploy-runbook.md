@@ -37,11 +37,33 @@ the deploy log (one `deploy <sha>` commit per release).
 with the full SHA of an older develop commit. Migrations never roll back (expand/contract), so the
 older code runs on the newer schema.
 
-**One-time setup:** create the `production` environment with the owner as required reviewer
-*before* the workflow first runs (GitHub creates an unprotected one otherwise); then, in Dokploy,
-switch the compose service's branch from `develop` to `production` and turn on Auto Deploy. The
-`RELEASE_TAG` variable in Dokploy is no longer read: the pinned file carries the tag. No Dokploy
-credential is stored in GitHub.
+A commit that only changes `dokploy.yml` also publishes images (it is in the `paths` of
+`publish deploy images`), so a compose-only fix reaches the approval too. The approval screen is
+titled `deploy <sha>`: check the SHA before approving.
+
+**One-time setup** (all done by the owner, before the workflow first runs):
+
+- GitHub environment `production`: required reviewer = the owner, deployment branches limited to
+  `develop` (a run from another ref cannot even request the environment).
+- Organization setting "deploy keys" enabled; a write deploy key on the repository; its private
+  key is the **environment** secret `PRODUCTION_DEPLOY_KEY` of `production`.
+- Repository ruleset "production branch (deploy key only)" on `refs/heads/production`: creation,
+  update, deletion and non-fast-forward restricted; the only bypass actor is the deploy key. The
+  run's `GITHUB_TOKEN` (read-only) therefore cannot touch the branch; only an approved run holds
+  the key.
+- In Dokploy, switch the compose service's branch from `develop` to `production` and turn on Auto
+  Deploy. The `RELEASE_TAG` variable in Dokploy is no longer read: the pinned file carries the tag.
+  No Dokploy credential is stored in GitHub.
+
+**Before that Dokploy switch,** compare `dokploy.yml` at the SHA about to ship with the one Dokploy
+last deployed from develop (`git diff <last deployed develop commit> <sha> -- dokploy.yml`): after
+the switch Dokploy reads `dokploy.yml@<sha>`, so any difference changes the production config. The
+first push deploys nothing while Dokploy still follows develop. After merging the feature itself
+an automatic run waits for approval at the merge SHA: do not approve it, dispatch the SHA you want.
+
+**Rotate the deploy key:** generate a new key pair, add its public half as a write deploy key,
+update the `PRODUCTION_DEPLOY_KEY` environment secret, make sure the ruleset bypass is the new key,
+run **deploy production** once to prove the push, then delete the old deploy key.
 
 ## Ratified approach A: one-shot migrate plus application gates
 

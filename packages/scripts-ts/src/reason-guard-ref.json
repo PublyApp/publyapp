@@ -1411,8 +1411,8 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with ref develop and fetch-depth 0, so the deploy script can check a release SHA against origin/develop. It runs only after the owner approves the production environment; nothing in the local gate deploys."
 		},
 		"deploy-production.yml::deploy::Deploy the release": {
-			"reason_hash": "995d7942756eb072",
-			"reason": "Hosted-only run step \"Deploy the release\": node packages/scripts-ts/src/deploy-production.ts pushes the pinned dokploy.yml to the production branch, which Dokploy deploys. It must never run locally; its logic is covered locally by src/deploy-production.test.ts (policy, service with memory adapters, git adapters on throw-away repositories)."
+			"reason_hash": "3cc7f86b695bf8ee",
+			"reason": "Hosted-only run step \"Deploy the release\": node packages/scripts-ts/src/deploy-production.ts pushes the pinned dokploy.yml to the production branch over SSH with the PRODUCTION_DEPLOY_KEY environment secret, and Dokploy deploys the push. It must never run locally; its logic is covered locally by src/deploy-production.test.ts (policy, service with memory adapters, git adapters on throw-away repositories)."
 		},
 		"deploy-production.yml::deploy::Log in to GHCR": {
 			"reason_hash": "ad1fa0834aeb24ba",

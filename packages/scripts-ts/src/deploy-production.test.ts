@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,6 +8,8 @@ import { afterEach, test } from 'vitest';
 
 import {
 	GitProductionBranchAdapter,
+	GitSshDeployKeyPushAdapter,
+	sshCommand,
 	GitReleaseSourceAdapter,
 	ProductionRelease,
 	type IProductionBranch,
@@ -123,7 +125,6 @@ afterEach(() => {
 const git = (cwd: string, args: string[]): string =>
 	execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-/** A clone whose `origin` is a bare repository with one develop commit. */
 /** A bare origin with one develop commit, and a clone of it. */
 interface DevelopFixture {
 	clone: string;
@@ -182,4 +183,30 @@ test('the production branch holds only the pinned file, one commit per release',
 		git(origin, ['log', '-1', '--format=%s', first]),
 		`deploy ${sha}`,
 	);
+});
+
+test('the ssh push writes the branch, then removes the key it wrote', () => {
+	const { clone, origin, sha } = cloneWithDevelop();
+	const keysBefore = readdirSync(os.tmpdir()).filter((n) =>
+		n.startsWith('deploy-key-'),
+	);
+	// A local path remote ignores GIT_SSH_COMMAND, so no network is involved.
+	const branch = new GitProductionBranchAdapter(
+		clone,
+		new GitSshDeployKeyPushAdapter('not-a-real-key', origin),
+	);
+	const commit = branch.publish(pinReleaseTag(COMPOSE, sha), `deploy ${sha}\n`);
+	assert.equal(git(origin, ['rev-parse', 'production']), commit);
+	assert.deepEqual(
+		readdirSync(os.tmpdir()).filter((n) => n.startsWith('deploy-key-')),
+		keysBefore,
+	);
+});
+
+test('the ssh command pins the key, the host key and strict checking', () => {
+	const cmd = sshCommand('/k/key', '/k/known_hosts');
+	assert.match(cmd, /-i \/k\/key /);
+	assert.match(cmd, /IdentitiesOnly=yes/);
+	assert.match(cmd, /StrictHostKeyChecking=yes/);
+	assert.match(cmd, /UserKnownHostsFile=\/k\/known_hosts/);
 });
