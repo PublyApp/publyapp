@@ -14,6 +14,7 @@ import {
 } from './ci-queue-certification.ts';
 import type {
 	QueueCertificationPorts,
+	QueueProof,
 	QueueProofSource,
 	RevisionReader,
 } from './ci-queue-certification.ts';
@@ -24,6 +25,9 @@ import type { JsonObject, JsonValue } from './json-value.ts';
 // #2710 step 3 adapters: `git` and `gh` behind the ports of
 // ci-queue-certification.ts, plus the gate CLI that writes (pull_request) or
 // verifies (merge_group) the proof.
+
+/** Tree of the proof written when the real one cannot be built; matches no commit. */
+const NO_TREE = '0'.repeat(40);
 
 /** The proof file a pull-request gate writes and uploads. */
 export const QUEUE_PROOF_FILE = 'ci-queue-proof.json';
@@ -138,26 +142,34 @@ const readOutputs = (raw: string): JsonObject => {
 	return parsed;
 };
 
+const writeProofFile = (proof: QueueProof): void => {
+	writeFileSync(QUEUE_PROOF_FILE, `${JSON.stringify(proof, null, 2)}\n`);
+};
+
 /**
  * Pull-request side: writes the proof of the tree this gate just checked. The
- * proof only enables a later skip, so a failure here warns and writes nothing
- * instead of failing the pull-request gate.
+ * proof only enables a later skip, so a failure here warns and writes a proof
+ * of no lane (it matches no tree, so it certifies nothing) instead of failing
+ * the pull-request gate; the merge queue then runs every lane.
  */
 export const writeProof = (
 	env: Record<string, string | undefined>,
 	revisions: RevisionReader = gitRevisionReader,
 	now: Date = new Date(),
 ): boolean => {
+	const identity = {
+		runId: Number(env.GITHUB_RUN_ID),
+		runAttempt: Number(env.GITHUB_RUN_ATTEMPT),
+		now,
+	};
 	try {
 		const proof = buildQueueProof({
+			...identity,
 			machineryEntries: revisions.machineryEntries('HEAD'),
 			treeSha: revisions.treeSha('HEAD'),
 			classifierOutputs: readOutputs(env.CI_CLASSIFIER_OUTPUTS ?? '{}'),
-			runId: Number(env.GITHUB_RUN_ID),
-			runAttempt: Number(env.GITHUB_RUN_ATTEMPT),
-			now,
 		});
-		writeFileSync(QUEUE_PROOF_FILE, `${JSON.stringify(proof, null, 2)}\n`);
+		writeProofFile(proof);
 		console.log(
 			`queue certification: wrote ${QUEUE_PROOF_FILE} proving ${proof.lanes.join(', ') || 'no lane'}`,
 		);
@@ -167,6 +179,14 @@ export const writeProof = (
 		const message = error instanceof Error ? error.message : String(error);
 		console.log(
 			`::warning title=Merge queue proof not written::${message}; the merge queue will run every lane for this pull request`,
+		);
+		writeProofFile(
+			buildQueueProof({
+				...identity,
+				machineryEntries: [],
+				treeSha: NO_TREE,
+				classifierOutputs: {},
+			}),
 		);
 
 		return false;

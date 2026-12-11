@@ -1932,12 +1932,11 @@ jobs:
         run: node packages/scripts-ts/src/ci-queue-gate.ts --gate
       - name: Upload merge queue proof
         if: github.event_name == 'pull_request'
-        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: ci-queue-proof.json
-          if-no-files-found: warn
+          if-no-files-found: error
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'
         env:

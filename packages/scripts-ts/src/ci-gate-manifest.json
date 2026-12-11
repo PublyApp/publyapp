@@ -952,9 +952,9 @@
 			"reason": "No exact local command match for run step \"Certify or prove merge queue lanes\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-queue-gate.ts --gate\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::gate::Upload merge queue proof": {
-			"hash": "b04787b7aa8ad85b",
+			"hash": "971050a013543056",
 			"mirror": null,
-			"reason": "Hosted-only action step \"Upload merge queue proof\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-queue-proof.json\",\"if-no-files-found\":\"warn\"},\"env\":null}."
+			"reason": "Hosted-only action step \"Upload merge queue proof\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-queue-proof.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::gate::Upload live PR snapshot": {
 			"hash": "96aaac9515a62a66",

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -297,7 +297,11 @@ test('the pull-request side writes the proof, and a failure only warns', () => {
 		const other = mkdtempSync(path.join(tmpdir(), 'queue-gate-test-'));
 		process.chdir(other);
 		assert.equal(writeProof(prEnv, broken, STARTED), false);
-		assert.equal(existsSync(path.join(other, QUEUE_PROOF_FILE)), false);
+		const empty = JSON.parse(
+			readFileSync(path.join(other, QUEUE_PROOF_FILE), 'utf8'),
+		) as QueueProof;
+		assert.deepEqual(empty.lanes, []);
+		assert.equal(empty.treeSha, '0'.repeat(40));
 		assert.equal(
 			writeProof({ ...prEnv, CI_CLASSIFIER_OUTPUTS: '[' }, revisions),
 			false,
