@@ -9,10 +9,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import {
-	ConfirmDialog,
-	confirmToneForVariant,
-} from '~/components/ui/confirm-dialog';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,

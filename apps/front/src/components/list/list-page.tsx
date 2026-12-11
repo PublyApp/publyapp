@@ -148,20 +148,24 @@ const toFilterPanelGroups = <T,>(
 	filtersValue: ListFiltersValue,
 	page: PanelPage,
 ): ListPanelGroup[] =>
-	filters
-		.filter((filter) => filter.panel)
-		.map((filter) => ({
-			key: filter.key,
-			title: filter.label,
-			entries: filter.choices.map((choice) => ({
-				key: `${filter.key}:${choice.value}`,
-				label: choice.label,
-				icon: choice.icon ?? <FilterGlyph icon={filter.icon} />,
-				count: page.panelCounts[filter.key]?.[choice.value] ?? null,
-				active: filtersValue[filter.key]?.includes(choice.value) ?? false,
-				onClick: () => page.shortcut(filter.key, choice.value),
-			})),
-		}));
+	filters.flatMap((filter) =>
+		filter.panel
+			? [
+					{
+						key: filter.key,
+						title: filter.label,
+						entries: filter.choices.map((choice) => ({
+							key: `${filter.key}:${choice.value}`,
+							label: choice.label,
+							icon: choice.icon ?? <FilterGlyph icon={filter.icon} />,
+							count: page.panelCounts[filter.key]?.[choice.value] ?? null,
+							active: filtersValue[filter.key]?.includes(choice.value) ?? false,
+							onClick: () => page.shortcut(filter.key, choice.value),
+						})),
+					},
+				]
+			: [],
+	);
 
 /** The groups in the page's declared order; unlisted groups go last. */
 const orderPanelGroups = (

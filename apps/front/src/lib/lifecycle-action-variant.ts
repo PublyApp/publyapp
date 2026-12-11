@@ -1,4 +1,4 @@
-import { confirmToneForVariant } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 
 /** The menu variant of each staff lifecycle action, defined once: every
  * confirm dialog derives its tone from it (red only for destructive ones). */

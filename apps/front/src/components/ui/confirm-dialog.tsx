@@ -1,9 +1,9 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { IconX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { useStickyTone } from '~/components/ui/confirm-tone';
 
 /**
  * Centered modals are reserved for confirmation dialogs (handoff 2e):
@@ -29,25 +29,6 @@ export type ConfirmDialogProps = {
 // it out of the dialog: the footer wraps, and each button never exceeds the footer.
 const footerButtonClass =
 	'h-auto min-h-9 max-w-full py-1.5 text-center whitespace-normal';
-
-/** Confirm tone rule (conventions guide): red only for a destructive action.
- * The one place that turns an action's own menu variant into a dialog tone. */
-export const confirmToneForVariant = (
-	variant: string | null | undefined,
-): 'danger' | 'primary' => (variant === 'destructive' ? 'danger' : 'primary');
-
-/** Keeps the last tone while the dialog closes: callers derive the tone from a
- * pending action that is already null by then, which flashed the default red. */
-export const useStickyTone = (
-	isOpen: boolean,
-	tone: 'danger' | 'primary',
-): 'danger' | 'primary' => {
-	const [shownTone, setShownTone] = useState(tone);
-	if (isOpen && shownTone !== tone) {
-		setShownTone(tone);
-	}
-	return isOpen ? tone : shownTone;
-};
 
 export const ConfirmDialog = ({
 	isOpen,

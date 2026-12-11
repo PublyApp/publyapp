@@ -13,10 +13,8 @@ import {
 	BulkActionsMenu,
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
-import {
-	ConfirmDialog,
-	confirmToneForVariant,
-} from '~/components/ui/confirm-dialog';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import {
 	displayLocalMutationFailure,

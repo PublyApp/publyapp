@@ -10,7 +10,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { ConfirmDialog, useStickyTone } from './confirm-dialog';
+import { ConfirmDialog } from './confirm-dialog';
+import { useStickyTone } from './confirm-tone';
 
 const noop = () => undefined;
 
