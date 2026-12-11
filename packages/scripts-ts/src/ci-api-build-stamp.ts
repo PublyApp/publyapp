@@ -75,6 +75,12 @@ if (isDirectRun(import.meta.url)) {
 			if (commit === '') {
 				throw new Error('GITHUB_SHA is not set');
 			}
+			// A failed build leaves no assembly: never stamp it.
+			if (
+				!existsSync(path.join(repoRoot(), API_BUILD_DIRECTORY, TEST_ASSEMBLY))
+			) {
+				throw new Error(`no ${TEST_ASSEMBLY}; the API test build failed`);
+			}
 			mkdirSync(path.join(repoRoot(), API_BUILD_DIRECTORY), {
 				recursive: true,
 			});

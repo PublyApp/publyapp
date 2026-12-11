@@ -2576,6 +2576,20 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			},
 		},
 		{
+			jobId: 'quality-dotnet',
+			stepName: 'Upload API test build',
+			stepId: 'api_test_upload',
+			condition:
+				"always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'",
+			with: {
+				name: 'api-test-build-${{ github.run_id }}',
+				path: 'apps/api/.artifacts/bin\napps/api/.artifacts/obj\napps/api/.artifacts/ci-api-build.json\n',
+				'if-no-files-found': 'error',
+				'retention-days': 1,
+				overwrite: true,
+			},
+		},
+		{
 			jobId: 'front-vitest',
 			stepName: 'Upload Vitest report',
 			stepId: 'report-upload',
