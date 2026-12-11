@@ -9,7 +9,7 @@ const LIFECYCLE_ACTION_VARIANT = {
 	delete: 'destructive',
 } as const satisfies Record<string, 'default' | 'destructive'>;
 
-export const lifecycleActionVariant = (
+const lifecycleActionVariant = (
 	action: string | null,
 ): 'default' | 'destructive' =>
 	action !== null && action in LIFECYCLE_ACTION_VARIANT
