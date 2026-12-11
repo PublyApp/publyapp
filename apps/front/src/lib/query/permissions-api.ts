@@ -1,0 +1,23 @@
+import { router } from 'react-query-kit';
+import type { PermissionsPayload } from '~/lib/permissions/effective-permissions';
+
+import { tenantScope } from './kit';
+
+/**
+ * EFFECTIVE permissions of the signed-in user for one tenant
+ * (`/auth/scope-auth-data?scope=<tenant>`), read by `usePermissions` and
+ * warmed by the post loaders. `variables` is the ACTIVE WORKSPACE tenant id;
+ * callers pass `skipToken` until the picker resolved it. Session-stable:
+ * roles change through admin actions; login/logout clear the whole cache.
+ * Keyed `['tenant','permissions']`, so `getKey()` is this family only.
+ */
+export const tenantPermissionsApi = router(['tenant', 'permissions'], {
+	effective: tenantScope.query<PermissionsPayload, string>({
+		fetch: async (client, tenantId) =>
+			(await client.auth.scopeAuthData.get({
+				queryParameters: { scope: tenantId },
+			})) ?? {},
+		staleTime: Infinity,
+		refetchOnWindowFocus: false,
+	}),
+});

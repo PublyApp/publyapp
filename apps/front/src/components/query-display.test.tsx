@@ -134,9 +134,9 @@ describe('QueryDisplay', () => {
 		render(<QueryDisplay query={errorQuery} />);
 
 		const announcement = screen.getByRole('alert');
-		expect(announcement.className).toContain('publy-state-surface');
+		expect(announcement.getAttribute('aria-live')).toBe('assertive');
 		expect(
-			announcement.querySelector('.publy-state-icon-cluster'),
+			announcement.querySelector('[aria-hidden="true"] svg'),
 		).not.toBeNull();
 	});
 
@@ -462,7 +462,7 @@ describe('QueryDisplay variants', () => {
 		expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 		// No « Retour à l'accueil » link and no 240 px state surface inside the widget.
 		expect(screen.queryByRole('link')).toBeNull();
-		expect(document.querySelector('.publy-state-surface')).toBeNull();
+		expect(document.querySelector('.min-h-60')).toBeNull();
 	});
 
 	test('inline error retry calls refetch', () => {

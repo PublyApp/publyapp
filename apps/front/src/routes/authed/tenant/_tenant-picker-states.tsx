@@ -6,7 +6,7 @@ import {
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 import { useLogout } from '~/lib/hooks/use-logout';
 
 export const TenantPortalLoadingState = () => {
@@ -35,10 +35,10 @@ export const TenantPortalErrorState = ({
 	const { logout, isLoggingOut } = useLogout();
 
 	return (
-		<StateView
+		<ErrorStateSurface
 			scale="inline"
 			tone="danger"
-			icon={<IconAlertCircle aria-hidden="true" />}
+			icon={IconAlertCircle}
 			title={t('failed-to-load-organizations')}
 			testId="tenant-portal-error"
 			actions={
@@ -86,10 +86,11 @@ export const TenantPortalEmptyState = ({
 
 	if (hasDeletedTenants) {
 		return (
-			<StateView
+			<ErrorStateSurface
 				scale="inline"
 				tone="danger"
-				icon={<IconBuildingOff aria-hidden="true" />}
+				role="status"
+				icon={IconBuildingOff}
 				title={t('all-organizations-deleted-title')}
 				description={t('all-organizations-deleted-description')}
 				actions={
@@ -108,10 +109,11 @@ export const TenantPortalEmptyState = ({
 	}
 
 	return (
-		<StateView
+		<ErrorStateSurface
 			scale="inline"
 			tone="neutral"
-			icon={<IconBuildingOff aria-hidden="true" />}
+			role="status"
+			icon={IconBuildingOff}
 			title={t('no-organizations-found')}
 			testId="tenant-portal-empty"
 		/>

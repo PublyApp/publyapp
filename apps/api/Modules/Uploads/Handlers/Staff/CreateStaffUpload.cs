@@ -4,9 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Uploads.Audit;
 
 namespace PublyApp.Api.Modules.Uploads.Handlers.Staff;
 
@@ -60,7 +61,7 @@ public sealed class CreateStaffUpload {
 		var maxBytes = AppEnvironment.Instance.UPLOAD_MAX_BYTES;
 		if (file.Length > maxBytes) {
 			return TypedProblems.PayloadTooLarge(
-				$"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}",
+				$"File exceeds the maximum size of {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}",
 				ResponseKeys.UploadFileTooLarge,
 				extensions: new Dictionary<string, object?> {
 					["maxBytes"] = (long)maxBytes,
@@ -114,7 +115,7 @@ public sealed class CreateStaffUpload {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.UploadCreated,
+					Action: UploadAuditActions.Upload.Created,
 					TargetId: null,
 					Details: new {
 						Path = relativePath,

@@ -19,6 +19,11 @@
    keep in sync with the `bone` class string in @radandevist/radan-ui. */
 @source inline("animate-pulse bg-foreground/10");
 
+/* The shared error and empty blocks (`ErrorState`, `EmptyState`) spell their
+   utilities in node_modules, which Tailwind never scans: point it at the one
+   file. */
+@source "../../node_modules/@radandevist/radan-ui/dist/web/app-state.js";
+
 @custom-variant dark (&:is(.dark *));
 
 /* Geist static font fallbacks (self-hosted, woff2 only).
@@ -1120,12 +1125,6 @@ html.dark {
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.publy-state-icon-cluster {
-			animation: none;
-		}
-	}
-
 	/* ---- Non-authed shell (marketing / auth) ---- */
 
 	/* The non-authed chrome that used to live here (`.app-shell-header*`,
@@ -1912,163 +1911,6 @@ html.dark {
 		@apply text-right;
 		font-size: 13px;
 		font-weight: 500;
-	}
-
-	/* Flat "nothing to show you" family — error views (AppErrorView) and list
-	   states (StateSurface) share this composition: a bare, un-boxed glyph,
-	   type scale, and generous spacing carry the design instead of a card
-	   surface. No background, ring, or shadow on any of these rules
-	   (owner decision R2-2, 2026-07-10). */
-	.publy-state-surface {
-		@apply flex flex-col items-center justify-center gap-4 text-center;
-		/* Never a shrinking flex child of the bounded list-page column
-		   (.publy-page-fill): squeezed down to `min-height`, its centred
-		   content overflows upward and the sticky toolbar paints over the
-		   pictogram (mobile 500/empty states). Keep the natural height; the
-		   page scrolls instead. */
-		flex-shrink: 0;
-		min-height: 15rem;
-		padding: 48px 24px;
-	}
-
-	/* Icon presence comes from size + tone colour + stroke weight only — no
-	   disc, ring, or box backing (owner decision R3-1, 2026-07-10 round 3).
-	   Inline (StateSurface) and page (AppErrorView) render at the same scale
-	   — an empty table and an error page must read as the same family (owner
-	   decision R3-4b, reaffirmed 2026-07-11: empty state matches error scale). */
-	.publy-state-icon-cluster {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		width: 48px;
-		height: 48px;
-		animation: publy-state-rise 360ms var(--publy-motion-ease) both;
-	}
-
-	.publy-state-icon {
-		@apply flex items-center justify-center;
-		width: 100%;
-		height: 100%;
-		color: var(--publy-foreground-muted);
-		transition: color var(--publy-motion-fast) var(--publy-motion-ease);
-	}
-
-	.publy-state-icon[data-tone='danger'] {
-		color: var(--publy-danger);
-	}
-
-	.publy-state-icon[data-tone='primary'] {
-		color: var(--publy-primary);
-	}
-
-	/* ShopKart OS's empty and error/status states (owner decision 04/11): two
-	   faint rings around a −6° tilted tile carrying the icon. Same shape on
-	   every empty list and every error screen, since it lives in the shared
-	   StateView — no page assembles its own. Both presentations position the
-	   tile themselves, so the column gap is zero and margins do the rhythm. */
-	.publy-state-surface[data-presentation] {
-		gap: 0;
-	}
-
-	.publy-state-icon-cluster[data-presentation='empty'] {
-		position: relative;
-		width: 120px;
-		height: 120px;
-	}
-
-	.publy-empty-ring {
-		fill: var(--publy-card);
-		stroke: var(--publy-border);
-		stroke-width: 1;
-		opacity: 0.45;
-	}
-
-	.publy-empty-ring--inner {
-		opacity: 0.9;
-	}
-
-	/* The tile sits at inset (120 − 56) / 2 so the shared overlay guard does
-	   not read a translate pair into it. */
-	.publy-state-icon[data-presentation='empty'] {
-		position: absolute;
-		top: 32px;
-		left: 32px;
-		width: 56px;
-		height: 56px;
-		border: 1px solid var(--publy-border);
-		border-radius: 18px;
-		background: var(--publy-background);
-		box-shadow: var(--effect-raised-control);
-		color: var(--publy-foreground-muted);
-		transform: rotate(-6deg);
-	}
-
-	/* Error/status: 144px rings at 30 % / 60 % opacity and a 64px tinted tile,
-	   both coloured from PublyApp's existing status palette (info → invited,
-	   warning → pending, danger → suspended, neutral → border/card). */
-	.publy-state-icon-cluster[data-presentation='status'] {
-		position: relative;
-		width: 144px;
-		height: 144px;
-	}
-
-	.publy-status-ring {
-		fill: var(--publy-card);
-		stroke: var(--publy-border);
-		stroke-width: 1;
-		opacity: 0.3;
-	}
-
-	.publy-status-ring--inner {
-		opacity: 0.6;
-	}
-
-	.publy-state-icon-cluster[data-presentation='status'][data-tone='info']
-		.publy-status-ring {
-		fill: var(--publy-chip-invited-bg);
-		stroke: var(--publy-chip-invited-border);
-	}
-
-	.publy-state-icon-cluster[data-presentation='status'][data-tone='warning']
-		.publy-status-ring {
-		fill: var(--publy-chip-pending-bg);
-		stroke: var(--publy-chip-pending-border);
-	}
-
-	.publy-state-icon-cluster[data-presentation='status'][data-tone='danger']
-		.publy-status-ring {
-		fill: var(--publy-chip-suspended-bg);
-		stroke: var(--publy-chip-suspended-border);
-	}
-
-	.publy-state-icon[data-presentation='status'] {
-		width: 64px;
-		height: 64px;
-		border: 1px solid var(--publy-border);
-		border-radius: 20px;
-		background: var(--publy-card);
-		box-shadow: var(--effect-raised-control);
-		color: var(--publy-foreground-secondary);
-		transform: rotate(-6deg);
-	}
-
-	.publy-state-icon[data-presentation='status'][data-tone='info'] {
-		border-color: var(--publy-chip-invited-border);
-		background: var(--publy-chip-invited-bg);
-		color: var(--publy-chip-invited-text);
-	}
-
-	.publy-state-icon[data-presentation='status'][data-tone='warning'] {
-		border-color: var(--publy-chip-pending-border);
-		background: var(--publy-chip-pending-bg);
-		color: var(--publy-chip-pending-text);
-	}
-
-	.publy-state-icon[data-presentation='status'][data-tone='danger'] {
-		border-color: var(--publy-chip-suspended-border);
-		background: var(--publy-chip-suspended-bg);
-		color: var(--publy-chip-suspended-text);
 	}
 
 	.publy-pill-tabs {
@@ -3367,25 +3209,6 @@ html[data-theme-changing] * {
 	.publy-data-table tbody tr:last-child [data-slot='table-selection-cell'] {
 		border-bottom: 1px solid var(--publy-row-border);
 	}
-}
-
-/* R3-1/04-11: each ShopKart presentation sizes its own glyph (28px empty,
-   32px status). Tailwind's `size-*` from a call site lives in the utilities
-   layer and would beat a layered `.publy-state-icon svg` rule, so BOTH sizes
-   are pinned un-layered here — un-layered CSS wins over every Tailwind v4
-   layer. One rule per presentation, declared once (F6). */
-.publy-state-icon[data-presentation='empty'] svg {
-	width: 28px;
-	height: 28px;
-	stroke-width: 1.5;
-	transform: rotate(6deg);
-}
-
-.publy-state-icon[data-presentation='status'] svg {
-	width: 32px;
-	height: 32px;
-	stroke-width: 1.75;
-	transform: rotate(6deg);
 }
 
 /* ---- Marketing shell (#1038) ----

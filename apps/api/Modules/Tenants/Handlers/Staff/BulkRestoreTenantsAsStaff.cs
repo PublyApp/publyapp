@@ -9,8 +9,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 
 namespace PublyApp.Api.Modules.Tenants.Handlers.Staff;
@@ -48,7 +48,7 @@ public sealed class BulkRestoreTenantsAsStaff {
 			TenantBulkActionOptions.Create(
 				tenantService.BulkRestoreTenantsForStaffAsync,
 				"Bulk restore completed: {Succeeded} succeeded, {Failed} failed",
-				AuditActions.TenantBulkRestored,
+				TenantAuditActions.Tenant.Bulk.Restored,
 				"Failed to write audit logs for tenant bulk restore by staff user {UserId}",
 				result => new {
 					Count = result.SucceededCount,

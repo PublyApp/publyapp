@@ -135,7 +135,9 @@ public sealed class JobQueueMonitorService : BackgroundService, IDisposable {
 
 		// Gauges pull from the latest sample. Named on the engine meter so every
 		// job-related signal lives under one meter (§7.1/§7.2).
-		this._Meter = new Meter(JobsMetrics.MeterName);
+		// Scoped to this instance so a reader can tell this monitor's gauges from those of
+		// any other live monitor sharing the meter name (e.g. a worker host in parallel).
+		this._Meter = new Meter(JobsMetrics.MeterName, version: null, tags: null, scope: this);
 
 		this._Meter.CreateObservableGauge("jobs.due_depth", this._ObserveDueDepth);
 		this._Meter.CreateObservableGauge("jobs.oldest_due_age_seconds", this._ObserveOldestDueAge);

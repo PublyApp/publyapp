@@ -77,6 +77,26 @@ public sealed class BlueskySessionAdapterSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldNeverFlipARevokedAccountBackToNeedsReconnect() {
+		await using var scope = this._CreateScope();
+		var fake = BlueskySessionAdapterSpec._ResolveFake(scope);
+		fake.NextResult = new BlueskySessionResult.AccountFailure("Credentials were refused by Bluesky.");
+		var accountId = await BlueskySessionAdapterSpec._SeedConnectedAccountAsync(scope);
+		var db = BlueskySessionAdapterSpec._ResolveDb(scope);
+		await db.SocialAccount.Where(a => a.Id == accountId)
+			.ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, SocialAccountStatus.Revoked));
+
+		await BlueskySessionAdapterSpec._ResolveProvider(scope)
+			.OpenSessionAsync(accountId, CancellationToken.None);
+
+		await using var verify = BlueskySessionAdapterSpec._CreateFreshDbContext(scope);
+		var row = await verify.SocialAccount.AsNoTracking().SingleAsync(a => a.Id == accountId);
+		row.Status.Should().Be(SocialAccountStatus.Revoked);
+		row.LastError.Should().BeNull();
+		fake.NextResult = null;
+	}
+
+	[Fact]
 	public async Task ItShouldMapAnUnusableStoredCredentialToAccountFailure() {
 		await using var scope = this._CreateScope();
 		var db = BlueskySessionAdapterSpec._ResolveDb(scope);

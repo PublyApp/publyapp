@@ -89,7 +89,8 @@ public sealed class BlueskySessionAdapter : ISocialSessionProvider {
 
 		if (result is BlueskySessionResult.AccountFailure refused) {
 			// Transparent failure causes (owner product rule): a refused session open
-			// is the account's own problem — flip it to needs-reconnect and persist a
+			// is the account's own problem — flip it to needs-reconnect (never a Revoked
+			// account: the same CanBeFlaggedForReconnect rule as the entity) and persist a
 			// sanitised plain-words cause for the operator surface. Never a raw
 			// provider payload, never the app password. The tracked read entity above
 			// is AsNoTracking, so this targeted set-update cannot collide with it.
@@ -97,7 +98,7 @@ public sealed class BlueskySessionAdapter : ISocialSessionProvider {
 				from a in this._Db.SocialAccount
 				where a.Id == socialAccountId && !a.IsDeleted
 				select a
-			).ExecuteUpdateAsync(setters => setters
+			).Where(SocialAccount.CanBeFlaggedForReconnect).ExecuteUpdateAsync(setters => setters
 				.SetProperty(a => a.Status, SocialAccountStatus.NeedsReconnect)
 				.SetProperty(a => a.LastError, refused.Reason)
 				.SetProperty(a => a.UpdatedAt, DateTime.UtcNow),

@@ -1,8 +1,9 @@
+import type { Icon as TablerIcon } from '@tabler/icons-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { errorToneFromCode } from '~/components/ui/error-tone';
 import type { ErrorTone } from '~/components/ui/error-tone';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 import {
 	classifyError,
 	errorKindFromCode,
@@ -15,7 +16,7 @@ import { ErrorActions } from './error-actions';
 import { ErrorKindState } from './error-kind-state';
 
 type AppErrorViewProps = {
-	icon: ReactNode;
+	icon: TablerIcon;
 	title: string;
 	/** Drives the pictogram tone only (404 neutral, 401/403 warning, else
 	 * danger). It is never rendered: ShopKart OS has no eyebrow line. */
@@ -109,12 +110,11 @@ export const AppErrorView = ({
 					testId={testId ? `${testId}-state` : undefined}
 				/>
 			) : (
-				<StateView
+				<ErrorStateSurface
 					icon={icon}
 					tone={resolvedTone}
 					scale="page"
 					role={role}
-					ariaLive={role === 'alert' ? 'assertive' : 'polite'}
 					title={title}
 					titleRef={titleRef}
 					description={description}

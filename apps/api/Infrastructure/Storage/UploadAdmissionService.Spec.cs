@@ -49,6 +49,18 @@ public sealed class UploadAdmissionServiceSpec : IAsyncLifetime {
 	}
 
 	[Fact]
+	public void ItShouldDescribeAShortfallWithAFlooredFreeAmount() {
+		// Free = 1_999_960 B: floored it reads "1.9 MB", rounded it would read "2 MB".
+		var rejected = new UploadAdmissionResult.Rejected(
+			UploadBudgetScope.CreatorUser, 8_000_040, 5_000_000, 10_000_000
+		);
+
+		rejected.DescribeShortfall().Should().Be(
+			"your personal storage budget has 1.9 MB free, which is less than this file's 5 MB"
+		);
+	}
+
+	[Fact]
 	public async Task ItShouldRejectAReservationOnceTheGlobalBudgetIsSpent() {
 		await this._FillGlobalBudgetToTheBrimAsync();
 

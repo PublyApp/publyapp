@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -45,7 +45,7 @@ public sealed class BulkRemoveTenantUserCompaniesForStaff {
 		return TenantUserCompanyShared.RunAsync(
 			userId,
 			body,
-			AuditActions.TenantUserCompaniesBulkRemoved,
+			UserAuditActions.Tenant.User.Companies.Bulk.Removed,
 			(id, ids, token) =>
 				tenantUserCompanyMembershipService
 					.BulkRemoveTenantUserCompaniesForStaffAsync(new(id, ids), token),

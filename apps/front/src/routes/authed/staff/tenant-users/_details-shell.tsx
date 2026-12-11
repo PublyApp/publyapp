@@ -43,7 +43,7 @@ const renderDetailsError = (
 	if (failureSurface === 'not-found') {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('error-404-code')}
 				title={t('tenant-user-not-found-title')}
 				description={getFailureMessage(failure, {
@@ -60,7 +60,7 @@ const renderDetailsError = (
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-tenant-user')}
 			description={getFailureMessage(failure, {
@@ -108,7 +108,7 @@ export const TenantUserDetailsShell = ({
 	const stateQuery: QueryDisplayQuery = { ...detailsQuery, data: user };
 	const emptyNode = (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-404-code')}
 			title={t('tenant-user-not-found-title')}
 			description={t('tenant-user-payload-empty')}
