@@ -2583,7 +2583,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'",
 			with: {
 				name: 'api-test-build-${{ github.run_id }}',
-				path: 'apps/api/.artifacts/bin\napps/api/.artifacts/obj\napps/api/.artifacts/ci-api-build.json\n',
+				path: 'apps/api/.artifacts/bin/PublyApp.Api.Tests\napps/api/.artifacts/obj\napps/api/.artifacts/ci-api-build.json\n',
 				'if-no-files-found': 'error',
 				'retention-days': 1,
 				overwrite: true,
