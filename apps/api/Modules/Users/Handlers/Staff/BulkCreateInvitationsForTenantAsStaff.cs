@@ -11,8 +11,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -159,6 +159,33 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 	}
 }
 
+internal sealed class BulkTenantInvitationItemContext {
+	public BulkTenantInvitationItemContext(
+		Guid tenantId,
+		Guid actorUserId,
+		HashSet<Guid> validRoleIds,
+		HashSet<string> existingInvitationEmails,
+		HashSet<string> seenEmails
+	) {
+		this.TenantId = tenantId;
+		this.ActorUserId = actorUserId;
+		this.ValidRoleIds = validRoleIds;
+		this.ExistingInvitationEmails = existingInvitationEmails;
+		this.SeenEmails = seenEmails;
+	}
+
+	public Guid TenantId { get; }
+	public Guid ActorUserId { get; }
+	public HashSet<Guid> ValidRoleIds { get; }
+	public HashSet<string> ExistingInvitationEmails { get; }
+	public HashSet<string> SeenEmails { get; }
+}
+
+internal readonly record struct BulkTenantInvitationItemOutcome(
+	BulkCreateTenantInvitationsFailedItem? Failure,
+	(Guid InvitationId, string Email)? Created
+);
+
 public sealed class BulkCreateInvitationsForTenantAsStaff {
 	public static async Task<Results<
 		Ok<BulkCreateTenantInvitationsForTenantAsStaffCreated>,
@@ -206,7 +233,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		}
 
 		var failedItems = new List<BulkCreateTenantInvitationsFailedItem>();
-		var succeededInvitationIds = new List<Guid>();
 
 		var uniqueEmails = invitations
 			.Select(invitation => invitation.Email)
@@ -243,128 +269,31 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			)
 			: [];
 
-		var validRoleIdSet = validRoleIds.ToHashSet();
-		var existingInvitationEmailSet = existingInvitationEmails.ToHashSet(StringComparer.OrdinalIgnoreCase);
-		var seenEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var context = new BulkTenantInvitationItemContext(
+			tenantId: tenantIdGuid,
+			actorUserId: account.UserId,
+			validRoleIds: validRoleIds.ToHashSet(),
+			existingInvitationEmails: existingInvitationEmails.ToHashSet(
+				StringComparer.OrdinalIgnoreCase
+			),
+			seenEmails: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		);
 		var succeededInvitations = new List<(Guid InvitationId, string Email)>();
 		for (var i = 0; i < invitations.Count; i++) {
-			var invitation = invitations[i];
-			var email = invitation.Email;
-			var roleIds = invitation.RoleIds.ToGuidArrayOrEmpty();
-			var invalidRoleIds = roleIds
-				.Distinct()
-				.Where(roleId => !validRoleIdSet.Contains(roleId))
-				.ToList();
-			if (!seenEmails.Add(email)) {
-				failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-					i,
-					email,
-					"Duplicate email in request",
-					ResponseKeys.BadRequest.Value
-				));
-				continue;
-			}
+			var outcome = await BulkCreateInvitationsForTenantAsStaff._CreateItemAsync(
+				context,
+				i,
+				invitations[i],
+				accountService,
+				invitationService,
+				logger,
+				cancellationToken
+			);
 
-			if (invalidRoleIds.Count > 0) {
-				failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-					i,
-					email,
-					$"One or more roleIds are invalid for tenant {tenantIdGuid}",
-					ResponseKeys.NotFound.Value
-				));
-				continue;
-			}
-
-			try {
-				var invitationTarget =
-					await accountService.ResolveTenantInvitationTargetByEmailAsync(
-						email,
-						tenantIdGuid,
-						cancellationToken
-					);
-
-				if (invitationTarget
-					is ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount
-				) {
-					failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-						i,
-						email,
-						"This user already has a Staff account",
-						ResponseKeys.UserHasStaffAccount.Value
-					));
-					continue;
-				}
-
-				if (invitationTarget
-					is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant
-				) {
-					failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-						i,
-						email,
-						"User is already member of tenant",
-						ResponseKeys.UserAlreadyMemberOfTenant.Value
-					));
-					continue;
-				}
-
-				if (existingInvitationEmailSet.Contains(email)) {
-					failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-						i,
-						email,
-						"Pending invitation exists for this tenant",
-						ResponseKeys.PendingInvitationExists.Value
-					));
-					continue;
-				}
-
-				var createArgs = new CreateTenantInvitationArgs(
-					Email: email,
-					TenantId: tenantIdGuid,
-					TenantName: tenant.Name,
-					RoleIds: roleIds,
-					InvitedByUserId: account.UserId
-				);
-
-				var createResult = await invitationService.CreateTenantInvitationAsync(
-					createArgs,
-					cancellationToken
-				);
-				if (createResult
-					is CreateTenantInvitationResult.InvalidRoleAssignment invalidAssignment
-				) {
-					failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-						i,
-						email,
-						invalidAssignment.Reason,
-						invalidAssignment.TranslationKey.Value
-					));
-					continue;
-				}
-				if (createResult is not CreateTenantInvitationResult.Success success) {
-					throw new InvalidOperationException(
-						"Tenant invitation creation returned an unsupported result"
-					);
-				}
-				var createdInvitation = success.Invitation;
-
-				succeededInvitationIds.Add(createdInvitation.GetRequiredId());
-				succeededInvitations.Add((
-					createdInvitation.GetRequiredId(),
-					email
-				));
-			} catch (Exception ex) {
-				logger.LogWarning(
-					ex,
-					"Failed tenant bulk invitation for {Email} at index {Index}",
-					email,
-					i
-				);
-				failedItems.Add(new BulkCreateTenantInvitationsFailedItem(
-					i,
-					email,
-					"Unable to create invitation",
-					ResponseKeys.InternalServerError.Value
-				));
+			if (outcome.Failure is { } failure) {
+				failedItems.Add(failure);
+			} else if (outcome.Created is { } created) {
+				succeededInvitations.Add(created);
 			}
 		}
 
@@ -379,10 +308,157 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		);
 
 		return TypedResults.Ok(new BulkCreateTenantInvitationsForTenantAsStaffCreated {
-			SucceededCount = succeededInvitationIds.Count,
+			SucceededCount = succeededInvitations.Count,
 			FailedCount = failedItems.Count,
 			FailedItems = failedItems,
 		});
+	}
+
+	private static BulkTenantInvitationItemOutcome _Failed(
+		int index,
+		string email,
+		string message,
+		string translationKey
+	) {
+		return new BulkTenantInvitationItemOutcome(
+			new BulkCreateTenantInvitationsFailedItem(index, email, message, translationKey),
+			null
+		);
+	}
+
+	private static async Task<BulkTenantInvitationItemOutcome> _CreateItemAsync(
+		BulkTenantInvitationItemContext context,
+		int index,
+		BulkCreateInvitationsForTenantAsStaffItem item,
+		IAccountService accountService,
+		IInvitationService invitationService,
+		ILogger<BulkCreateInvitationsForTenantAsStaff> logger,
+		CancellationToken cancellationToken
+	) {
+		var email = item.Email;
+		var roleIds = item.RoleIds.ToGuidArrayOrEmpty();
+		if (!context.SeenEmails.Add(email)) {
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				"Duplicate email in request",
+				ResponseKeys.BadRequest.Value
+			);
+		}
+
+		if (roleIds.Distinct().Any(roleId => !context.ValidRoleIds.Contains(roleId))) {
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				$"One or more roleIds are invalid for tenant {context.TenantId}",
+				ResponseKeys.NotFound.Value
+			);
+		}
+
+		try {
+			var blocked = await BulkCreateInvitationsForTenantAsStaff._FindTargetFailureAsync(
+				context,
+				index,
+				email,
+				accountService,
+				cancellationToken
+			);
+			if (blocked is { } blockedOutcome) {
+				return blockedOutcome;
+			}
+
+			var createResult = await invitationService.CreateTenantInvitationAsync(
+				new CreateTenantInvitationArgs(
+					Email: email,
+					TenantId: context.TenantId,
+					RoleIds: roleIds,
+					InvitedByUserId: context.ActorUserId
+				),
+				cancellationToken
+			);
+			if (createResult
+				is CreateTenantInvitationResult.InvalidRoleAssignment invalidAssignment
+			) {
+				return BulkCreateInvitationsForTenantAsStaff._Failed(
+					index,
+					email,
+					invalidAssignment.Reason,
+					invalidAssignment.TranslationKey.Value
+				);
+			}
+			if (createResult is not CreateTenantInvitationResult.Success success) {
+				throw new InvalidOperationException(
+					"Tenant invitation creation returned an unsupported result"
+				);
+			}
+
+			return new BulkTenantInvitationItemOutcome(
+				null,
+				(success.Invitation.GetRequiredId(), email)
+			);
+		} catch (Exception ex) {
+			logger.LogWarning(
+				ex,
+				"Failed tenant bulk invitation for {Email} at index {Index}",
+				email,
+				index
+			);
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				"Unable to create invitation",
+				ResponseKeys.InternalServerError.Value
+			);
+		}
+	}
+
+	/// <summary>
+	/// Returns the failure when the e-mail cannot be invited (staff account, already a member,
+	/// pending invitation), or null when the invitation may be created.
+	/// </summary>
+	private static async Task<BulkTenantInvitationItemOutcome?> _FindTargetFailureAsync(
+		BulkTenantInvitationItemContext context,
+		int index,
+		string email,
+		IAccountService accountService,
+		CancellationToken cancellationToken
+	) {
+		var invitationTarget = await accountService.ResolveTenantInvitationTargetByEmailAsync(
+			email,
+			context.TenantId,
+			cancellationToken
+		);
+
+		if (invitationTarget is ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount) {
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				"This user already has a Staff account",
+				ResponseKeys.UserHasStaffAccount.Value
+			);
+		}
+
+		if (invitationTarget
+			is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant
+		) {
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				"User is already member of tenant",
+				ResponseKeys.UserAlreadyMemberOfTenant.Value
+			);
+		}
+
+		if (context.ExistingInvitationEmails.Contains(email)) {
+			return BulkCreateInvitationsForTenantAsStaff._Failed(
+				index,
+				email,
+				"Pending invitation exists for this tenant",
+				ResponseKeys.PendingInvitationExists.Value
+			);
+		}
+
+		return null;
 	}
 
 	private static async Task _LogCreatedInvitationsAsync(
@@ -400,7 +476,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		await BulkActionAudits.WriteManyBestEffortAsync(
 			auditLogService,
 			actorUserId,
-			AuditActions.InvitationCreated,
+			InvitationAuditActions.Invitation.Created,
 			succeededInvitations.Select(invitation => invitation.InvitationId).ToList(),
 			invitationId => new {
 				Email = emailByInvitationId[invitationId],

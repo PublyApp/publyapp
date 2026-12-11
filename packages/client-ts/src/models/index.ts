@@ -440,6 +440,12 @@ export interface BulkRemoveTenantUsersResult extends AdditionalDataHolder, Parsa
      */
     succeededCount?: number | null;
 }
+export interface BulkRestoreTenantsAsStaffBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The tenantIds property
+     */
+    tenantIds?: UntypedNode | null;
+}
 export interface BulkRevokeStaffInvitationsBody extends AdditionalDataHolder, Parsable {
     /**
      * The invitationIds property
@@ -945,6 +951,15 @@ export function createBulkRemoveTenantUsersFailedItemFromDiscriminatorValue(pars
 // @ts-ignore
 export function createBulkRemoveTenantUsersResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkRemoveTenantUsersResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkRestoreTenantsAsStaffBody}
+ */
+// @ts-ignore
+export function createBulkRestoreTenantsAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkRestoreTenantsAsStaffBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3843,6 +3858,17 @@ export function deserializeIntoBulkRemoveTenantUsersResult(bulkRemoveTenantUsers
 }
 /**
  * The deserialization information for the current model
+ * @param BulkRestoreTenantsAsStaffBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkRestoreTenantsAsStaffBody(bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "tenantIds": n => { bulkRestoreTenantsAsStaffBody.tenantIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param BulkRevokeStaffInvitationsBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5418,7 +5444,10 @@ export function deserializeIntoPublicationListItem(publicationListItem: Partial<
         "destinationCount": n => { publicationListItem.destinationCount = n.getNumberValue(); },
         "externalUrl": n => { publicationListItem.externalUrl = n.getStringValue(); },
         "failureCategory": n => { publicationListItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { publicationListItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { publicationListItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { publicationListItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { publicationListItem.failureSegmentTotal = n.getNumberValue(); },
         "id": n => { publicationListItem.id = n.getGuidValue(); },
         "lastError": n => { publicationListItem.lastError = n.getStringValue(); },
         "postExcerpt": n => { publicationListItem.postExcerpt = n.getStringValue(); },
@@ -5841,7 +5870,10 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
         "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { scheduledPublicationItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { scheduledPublicationItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { scheduledPublicationItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { scheduledPublicationItem.failureSegmentTotal = n.getNumberValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -8467,9 +8499,21 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * The id property
      */
@@ -8922,9 +8966,21 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
@@ -9439,6 +9495,18 @@ export function serializeBulkRemoveTenantUsersResult(writer: SerializationWriter
     writer.writeCollectionOfObjectValues<BulkRemoveTenantUsersFailedItem>("failedItems", bulkRemoveTenantUsersResult.failedItems, serializeBulkRemoveTenantUsersFailedItem);
     writer.writeNumberValue("succeededCount", bulkRemoveTenantUsersResult.succeededCount);
     writer.writeAdditionalData(bulkRemoveTenantUsersResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param BulkRestoreTenantsAsStaffBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkRestoreTenantsAsStaffBody(writer: SerializationWriter, bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkRestoreTenantsAsStaffBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("tenantIds", bulkRestoreTenantsAsStaffBody.tenantIds);
+    writer.writeAdditionalData(bulkRestoreTenantsAsStaffBody.additionalData);
 }
 /**
  * Serializes information the current object
@@ -11128,7 +11196,10 @@ export function serializePublicationListItem(writer: SerializationWriter, public
     writer.writeNumberValue("destinationCount", publicationListItem.destinationCount);
     writer.writeStringValue("externalUrl", publicationListItem.externalUrl);
     writer.writeStringValue("failureCategory", publicationListItem.failureCategory);
+    writer.writeNumberValue("failureImage", publicationListItem.failureImage);
     writer.writeStringValue("failureReason", publicationListItem.failureReason);
+    writer.writeNumberValue("failureSegment", publicationListItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", publicationListItem.failureSegmentTotal);
     writer.writeGuidValue("id", publicationListItem.id);
     writer.writeStringValue("lastError", publicationListItem.lastError);
     writer.writeStringValue("postExcerpt", publicationListItem.postExcerpt);
@@ -11583,7 +11654,10 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
     writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
+    writer.writeNumberValue("failureImage", scheduledPublicationItem.failureImage);
     writer.writeStringValue("failureReason", scheduledPublicationItem.failureReason);
+    writer.writeNumberValue("failureSegment", scheduledPublicationItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", scheduledPublicationItem.failureSegmentTotal);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);

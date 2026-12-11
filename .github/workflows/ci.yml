@@ -1553,7 +1553,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          pnpm --filter front exec playwright install chromium --with-deps
+          node packages/scripts-ts/src/ci-playwright-install.ts
           pnpm --filter front exec playwright test --project=chromium
       - name: Upload Playwright report
         id: report-upload

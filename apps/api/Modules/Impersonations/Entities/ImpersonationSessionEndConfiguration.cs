@@ -5,6 +5,12 @@ namespace PublyApp.Api.Modules.Impersonations.Entities;
 
 public sealed class ImpersonationSessionEndConfiguration : IEntityTypeConfiguration<ImpersonationSessionEnd> {
 	public void Configure(EntityTypeBuilder<ImpersonationSessionEnd> builder) {
+		builder.ToTable("impersonation_session_ends");
+		builder.Property(entity => entity.SessionId).HasColumnName("session_id");
+		builder.Property(entity => entity.EndedAt).HasColumnName("ended_at");
+		builder.Property(entity => entity.Reason).HasColumnName("reason");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+
 		builder.HasKey(entity => entity.SessionId).HasName("pk_impersonation_session_ends");
 		// The id is the impersonation session's own id, never generated here.
 		builder.Property(entity => entity.SessionId).ValueGeneratedNever();

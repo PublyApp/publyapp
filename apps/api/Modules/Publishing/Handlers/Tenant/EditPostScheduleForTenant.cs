@@ -10,9 +10,9 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Posts.Validation;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
@@ -140,16 +140,9 @@ public sealed class EditPostScheduleForTenant {
 			);
 		}
 
-		var pendingBody = postBody?.Value;
-		if (pendingBody is not null
-			&& string.IsNullOrWhiteSpace(pendingBody)) {
-			return TypedProblems.ValidationProblem(
-				"Body must not be empty",
-				ResponseKeys.BadRequest,
-				new Dictionary<string, string[]> {
-					["body"] = ["Body must not be empty."],
-				}
-			);
+		var blankBody = PostValidationRules.FindBlankBody(postBody?.Value);
+		if (blankBody is not null) {
+			return blankBody;
 		}
 
 		// Validates the whole edit (404/409/422 paths unchanged) and stages every
@@ -258,7 +251,7 @@ public sealed class EditPostScheduleForTenant {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: actorUserId,
-					Action: AuditActions.PublicationRescheduled,
+					Action: PublishingAuditActions.Publication.Rescheduled,
 					TargetId: postId,
 					Details: new {
 						TenantId = tenantId,

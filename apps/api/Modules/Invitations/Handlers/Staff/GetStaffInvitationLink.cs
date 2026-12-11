@@ -39,7 +39,7 @@ public sealed class GetStaffInvitationLink {
 		}
 
 		// Only pending invitations can expose a link.
-		if (!invitation.CanBeAccepted()) {
+		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
 			return TypedProblems.BadRequest("Invitation is not pending", ResponseKeys.BadRequest);
 		}
 

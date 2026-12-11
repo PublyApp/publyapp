@@ -14,6 +14,16 @@ namespace PublyApp.Api.Modules.Uploads.Entities;
 /// </summary>
 public sealed class UploadAssetConfiguration : IEntityTypeConfiguration<UploadAsset> {
 	public void Configure(EntityTypeBuilder<UploadAsset> builder) {
+		builder.ToTable("upload_assets");
+		builder.Property(entity => entity.RelativePath).HasColumnName("relative_path");
+		builder.Property(entity => entity.SizeBytes).HasColumnName("size_bytes");
+		builder.Property(entity => entity.ContentType).HasColumnName("content_type");
+		builder.Property(entity => entity.Purpose).HasColumnName("purpose");
+		builder.Property(entity => entity.CreatedByUserId).HasColumnName("created_by_user_id");
+		builder.Property(entity => entity.State).HasColumnName("state");
+		builder.Property(entity => entity.ReferenceCount).HasColumnName("reference_count");
+		builder.Property(entity => entity.DeleteNotBefore).HasColumnName("delete_not_before");
+
 		builder.ToTable(table => {
 			table.HasCheckConstraint(
 				"CK_UploadAssets_State",

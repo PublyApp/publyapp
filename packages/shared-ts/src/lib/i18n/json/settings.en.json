@@ -118,6 +118,7 @@
 	"reconnect": "Reconnect",
 	"disconnect": "Disconnect",
 	"provider-bluesky": "Bluesky",
+	"provider-unknown": "Unknown network",
 	"status-active": "Active",
 	"status-needs-reconnect": "Needs reconnect",
 	"status-revoked": "Disconnected",

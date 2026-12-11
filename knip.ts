@@ -42,8 +42,9 @@ const config: KnipConfig = {
 		'.': {
 			// `just` is a system binary (extractions/setup-just in CI, brew/pkg
 			// locally), not an npm package: ci.yml's
-			// `pnpm exec just test-analyzers` legitimately resolves it from PATH.
-			ignoreBinaries: ['just', 'dockerd'],
+			// `pnpm exec just test-analyzers` legitimately resolves it from PATH. `ldd` (glibc) is a system binary
+			// too, used by packages/scripts-ts/src/ci-playwright-install.ts.
+			ignoreBinaries: ['just', 'dockerd', 'ldd'],
 			// `lint-staged` is invoked by the versioned .husky/pre-commit hook
 			// (`pnpm exec lint-staged`, issue #1852). knip only scanned that
 			// hook while the `husky` package was a dependency (its husky plugin

@@ -17,8 +17,8 @@ import {
 	isCustomized,
 	type DestinationOverrides,
 } from '~/lib/publishing/destination-overrides';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { tenantPermissionsQueryOptions } from '~/lib/query/tenant-permissions';
 import {
 	tenantPostDetailsQueryOptions,
 	useTenantPostDetailsQuery,
@@ -160,8 +160,8 @@ const postEditQueries = ({
 			variables: { tenantId, postId },
 		},
 		permissions: {
-			options: tenantPermissionsQueryOptions,
-			variables: { tenantId },
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },
 	};
@@ -277,7 +277,7 @@ const TenantPostEditPage = () => {
 			}
 			ErrorSlot={
 				<AppErrorView
-					icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+					icon={IconAlertCircle}
 					title={t('common:error-loading-data')}
 					description={getFailureMessage(toApiFailure(detailsQuery.error), {
 						fallback: t('common:an-error-occurred'),

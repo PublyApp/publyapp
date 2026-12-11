@@ -102,94 +102,10 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "tenant_name";
-
-		var sortFieldHandlers =
-	new Dictionary<string, CursorSortFieldHandler<TenantUserCompanyQueryRow>>(
-		StringComparer.OrdinalIgnoreCase
-	) {
-		["tenant_name"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, string, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
-				Account = ua,
-				User = ua.User,
-				Tenant = t,
-				TenantId = ua.TenantId ?? Guid.Empty,
-				Id = ua.TenantId ?? Guid.Empty,
-			})
-			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
-				&& !ua.User.IsDeleted
-				&& !ua.Tenant.IsDeleted),
-		keySelector: ua => ua.Tenant.Name,
-		idSelector: ua => ua.Id,
-		cancellationToken
-	),
-		["status"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, int, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
-				Account = ua,
-				User = ua.User,
-				Tenant = t,
-				TenantId = ua.TenantId ?? Guid.Empty,
-				Id = ua.TenantId ?? Guid.Empty,
-			})
-			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
-				&& !ua.User.IsDeleted
-				&& !ua.Tenant.IsDeleted),
-		keySelector: ua => ua.User.Status == UserStatus.Suspended ? 2 : ua.Account.Status == AccountStatus.Suspended ? 1 : 0,
-		idSelector: ua => ua.Id,
-		cancellationToken
-	),
-		["is_full_access"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, bool, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
-				Account = ua,
-				User = ua.User,
-				Tenant = t,
-				TenantId = ua.TenantId ?? Guid.Empty,
-				Id = ua.TenantId ?? Guid.Empty,
-			})
-			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
-				&& !ua.User.IsDeleted
-				&& !ua.Tenant.IsDeleted),
-		keySelector: ua => this._DbContext.UserAccountRole.Any(uap =>
-			uap.UserAccountId == ua.Account.Id
-			&& !uap.Role.IsDeleted
-			&& uap.Role.IsFullAccess),
-		idSelector: ua => ua.Id,
-		cancellationToken
-	),
-		["created_at"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, DateTime, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Join(this._DbContext.Tenant.AsNoTracking(), ua => ua.TenantId, t => t.Id, (ua, t) => new TenantUserCompanyQueryRow {
-				Account = ua,
-				User = ua.User,
-				Tenant = t,
-				TenantId = ua.TenantId ?? Guid.Empty,
-				Id = ua.TenantId ?? Guid.Empty,
-			})
-			.Where(ua => ua.Account.UserId == userId
-				&& ua.Account.Scope == AccountScope.Tenant
-				&& !ua.Account.IsDeleted
-				&& !ua.User.IsDeleted
-				&& !ua.Tenant.IsDeleted),
-		keySelector: ua => ua.Account.CreatedAt,
-		idSelector: ua => ua.Id,
-		cancellationToken
-	),
-	};
+		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
 		if (
-			!sortFieldHandlers.TryGetValue(
+			!this._BuildSortFieldHandlers(userId, cancellationToken).TryGetValue(
 				effectiveSortId,
 				out CursorSortFieldHandler<TenantUserCompanyQueryRow>? handler
 			)
@@ -199,25 +115,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 			);
 		}
 
-		var baseQuery =
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			join u in this._DbContext.User.AsNoTracking()
-				on ua.UserId equals u.Id
-			join tenant in this._DbContext.Tenant.AsNoTracking()
-				on ua.TenantId equals tenant.Id
-			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& ua.TenantId != null
-				&& !ua.IsDeleted
-				&& !u.IsDeleted
-				&& !tenant.IsDeleted
-			select new TenantUserCompanyQueryRow {
-				Account = ua,
-				User = u,
-				Tenant = tenant,
-				TenantId = ua.TenantId ?? Guid.Empty,
-				Id = ua.TenantId ?? Guid.Empty,
-			};
+		var baseQuery = this._LiveCompaniesQuery(userId);
 
 		// Route-resource existence is independent from cursor validity. Missing
 		// tenant users must remain a 404; bad cursors for existing identities are
@@ -236,31 +134,23 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 			return new FindTenantUserCompaniesResult.NotFound();
 		}
 
-		IQueryable<TenantUserCompanyQueryRow> query = baseQuery;
-		var search = args.Filters?.Search?.Trim();
-		if (!string.IsNullOrEmpty(search)) {
-			var searchPattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			query =
-				from row in query
-				where EF.Functions.ILike(row.Tenant.Name, searchPattern, LikePatternUtils.LikeEscapeChar)
-					|| EF.Functions.ILike(row.Tenant.Code, searchPattern, LikePatternUtils.LikeEscapeChar)
-				select row;
-		}
+		var query = TenantUserCompanyQueryService._ApplySearch(
+			baseQuery,
+			args.Filters?.Search?.Trim()
+		);
 
 		var hasAnyCompany =
 			await baseQuery.AnyAsync(cancellationToken);
 		if (!hasAnyCompany) {
-			if (args.Cursor != Guid.Empty) {
-				return new FindTenantUserCompaniesResult
-					.CursorNotFound(args.Cursor.ToString());
-			}
-
-			return new FindTenantUserCompaniesResult.Success(
-				new CursorPaginatedResult<TenantUserCompanyData> {
-					Data = [],
-					NextCursor = null,
-				}
-			);
+			return args.Cursor != Guid.Empty
+				? new FindTenantUserCompaniesResult
+					.CursorNotFound(args.Cursor.ToString())
+				: new FindTenantUserCompaniesResult.Success(
+					new CursorPaginatedResult<TenantUserCompanyData> {
+						Data = [],
+						NextCursor = null,
+					}
+				);
 		}
 
 		if (args.Cursor != Guid.Empty) {
@@ -272,19 +162,10 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 					.CursorNotFound(args.Cursor.ToString());
 			}
 
-			query = handler.ApplyFilter(
-				query,
-				cursorValue,
-				effectiveSortOrder == SortOrder.Asc
-			);
+			query = handler.ApplyFilter(query, cursorValue, isAsc);
 		}
 
-		var orderedQuery = handler.ApplyOrdering(
-			query,
-			effectiveSortOrder == SortOrder.Asc
-		);
-
-		var results = await orderedQuery
+		var results = await handler.ApplyOrdering(query, isAsc)
 			.Take(effectiveLimit + 1)
 			.ToListAsync(cancellationToken);
 
@@ -297,17 +178,91 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 
 		return new FindTenantUserCompaniesResult.Success(
 			new CursorPaginatedResult<TenantUserCompanyData> {
-				Data = results.Select(row => new TenantUserCompanyData {
-					Account = row.Account,
-					Tenant = row.Tenant,
-					IsFullAccess = this._DbContext.UserAccountRole.Any(uap =>
-						uap.UserAccountId == row.Account.Id
-						&& !uap.Role.IsDeleted
-						&& uap.Role.IsFullAccess),
-					UserStatus = row.User.Status,
-				}).ToList(),
+				Data = results.Select(this._ToCompanyData).ToList(),
 				NextCursor = nextCursor,
 			}
 		);
+	}
+
+	private static IQueryable<TenantUserCompanyQueryRow> _ApplySearch(
+		IQueryable<TenantUserCompanyQueryRow> query,
+		string? search
+	) {
+		if (string.IsNullOrEmpty(search)) {
+			return query;
+		}
+
+		var searchPattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
+		return
+			from row in query
+			where EF.Functions.ILike(row.Tenant.Name, searchPattern, LikePatternUtils.LikeEscapeChar)
+				|| EF.Functions.ILike(row.Tenant.Code, searchPattern, LikePatternUtils.LikeEscapeChar)
+			select row;
+	}
+
+	private TenantUserCompanyData _ToCompanyData(TenantUserCompanyQueryRow row) {
+		return new TenantUserCompanyData {
+			Account = row.Account,
+			Tenant = row.Tenant,
+			IsFullAccess = this._DbContext.UserAccountRole.Any(uap =>
+				uap.UserAccountId == row.Account.Id
+				&& !uap.Role.IsDeleted
+				&& uap.Role.IsFullAccess),
+			UserStatus = row.User.Status,
+		};
+	}
+
+	// The user's live company memberships: one query shared by the list and by every
+	// sort handler's cursor lookup, so both always filter identically.
+	private IQueryable<TenantUserCompanyQueryRow> _LiveCompaniesQuery(Guid userId) {
+		return
+			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			join u in this._DbContext.User.AsNoTracking()
+				on ua.UserId equals u.Id
+			join tenant in this._DbContext.Tenant.AsNoTracking()
+				on ua.TenantId equals tenant.Id
+			where ua.UserId == userId
+				&& !u.IsDeleted
+				&& !tenant.IsDeleted
+			select new TenantUserCompanyQueryRow {
+				Account = ua,
+				User = u,
+				Tenant = tenant,
+				TenantId = ua.TenantId ?? Guid.Empty,
+				Id = ua.TenantId ?? Guid.Empty,
+			};
+	}
+
+	private Dictionary<string, CursorSortFieldHandler<TenantUserCompanyQueryRow>>
+	_BuildSortFieldHandlers(Guid userId, CancellationToken cancellationToken) {
+		return new(StringComparer.OrdinalIgnoreCase) {
+			["tenant_name"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, string, Guid>(
+				cursorLookupQuery: () => this._LiveCompaniesQuery(userId),
+				keySelector: ua => ua.Tenant.Name,
+				idSelector: ua => ua.Id,
+				cancellationToken
+			),
+			["status"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, int, Guid>(
+				cursorLookupQuery: () => this._LiveCompaniesQuery(userId),
+				keySelector: ua => ua.User.Status == UserStatus.Suspended ? 2 : ua.Account.Status == AccountStatus.Suspended ? 1 : 0,
+				idSelector: ua => ua.Id,
+				cancellationToken
+			),
+			["is_full_access"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, bool, Guid>(
+				cursorLookupQuery: () => this._LiveCompaniesQuery(userId),
+				keySelector: ua => this._DbContext.UserAccountRole.Any(uap =>
+					uap.UserAccountId == ua.Account.Id
+					&& !uap.Role.IsDeleted
+					&& uap.Role.IsFullAccess),
+				idSelector: ua => ua.Id,
+				cancellationToken
+			),
+			["created_at"] = CursorSortFieldHandlerFactory.Create<TenantUserCompanyQueryRow, DateTime, Guid>(
+				cursorLookupQuery: () => this._LiveCompaniesQuery(userId),
+				keySelector: ua => ua.Account.CreatedAt,
+				idSelector: ua => ua.Id,
+				cancellationToken
+			),
+		};
 	}
 }

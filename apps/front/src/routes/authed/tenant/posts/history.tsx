@@ -7,13 +7,10 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import { PageHeader } from '~/components/ui/product-page';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import {
-	POSTS_PUBLISH,
-	SOCIAL_ACCOUNTS_PUBLISH,
-	tenantPermissionsQueryOptions,
-	useTenantPermissions,
-} from '~/lib/query/tenant-permissions';
 import {
 	invalidateTenantPublications,
 	tenantPublicationsQueryOptions,
@@ -74,8 +71,8 @@ const postHistoryQueries = ({
 			variables: { ...variables, limit: variables.size, tenantId },
 		},
 		permissions: {
-			options: tenantPermissionsQueryOptions,
-			variables: { tenantId },
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },
 	};
@@ -96,9 +93,11 @@ const TenantPostsHistoryPage = () => {
 		cursor: controller.apiVariables.cursor,
 	});
 	const rows = toTenantPublicationRows(query.data);
-	const { hasPermission } = useTenantPermissions(tenantId);
-	const canPublish =
-		hasPermission(POSTS_PUBLISH) && hasPermission(SOCIAL_ACCOUNTS_PUBLISH);
+	const { can } = usePermissions();
+	const canPublish = can(
+		TENANT_PERMISSION.postsPublish,
+		TENANT_PERMISSION.socialAccountsPublish,
+	);
 	const qc = useQueryClient();
 	const hasInProgress = rows.some(
 		(publication) => publication.status === 'in_progress',

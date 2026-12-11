@@ -5,20 +5,20 @@
  * as a structural invariant at the seam.
  *
  * The e2e spec `tab-refocus-stability.spec.ts` observes the live network over a
- * bounded window and passes when no `/auth/redirect-code` request lands — that
- * proves "not yet", not "never". The real reason refocus is silent is the query
- * config in `RoutedShell`: `refetchOnWindowFocus: false` (plus `staleTime:
- * Infinity`), asserted here directly on the `useQuery` options the shell hands
- * to TanStack Query. No running stack required; this is the seam the e2e was
- * only approximating.
+ * bounded window: it proves "not yet", not "never". The real reason refocus is
+ * silent is the declaration of the surface-session query
+ * (`lib/query/surface-session.ts`): `refetchOnWindowFocus: false` plus
+ * `staleTime: Infinity`, asserted on the declaration AND on the options the
+ * real `RoutedShell` registers in the cache. No running stack.
  *
- * Proof is paired: flip `refetchOnWindowFocus` to `true` in `__root.tsx` and
- * this test goes RED; restore `false` and it goes GREEN.
+ * Proof is paired: flip `refetchOnWindowFocus` to `true` in the declaration or
+ * at the shell's call site and this test goes RED.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { authSurfaceApi } from '~/lib/query/surface-session';
 
 import type { ParsedSessionTokens } from '@org/shared-ts/lib/session/parse';
 
@@ -29,47 +29,10 @@ type MockMatch = {
 	search?: Record<string, unknown>;
 };
 
-const exactStaffMatches: MockMatch[] = [
-	{ routeId: '__root__', pathname: '/' },
-	{ routeId: '/_authed-layout', pathname: '/' },
-	{
-		pathname: '/staff/staff-users',
-		routeId: '/_authed-layout/staff/staff-users',
-	},
-];
-
 const mocks = vi.hoisted(() => ({
-	capturedOptions: undefined as
-		| {
-				refetchOnWindowFocus?: boolean | 'always' | undefined;
-				staleTime?: number | undefined;
-				retry?: boolean | number | undefined;
-		  }
-		| undefined,
-	isHydrated: true,
 	matches: [] as MockMatch[],
 	tokens: { staffToken: 'staff-tok' } satisfies ParsedSessionTokens,
 }));
-
-// Capture the options the shell passes to TanStack Query for the
-// surface-redirect-code query — this is the structural seam.
-vi.mock('@tanstack/react-query', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('@tanstack/react-query')>();
-	return {
-		...actual,
-		useQuery: (options: NonNullable<typeof mocks.capturedOptions>) => {
-			mocks.capturedOptions = options;
-			return {
-				data: 'staff',
-				status: 'success',
-				isLoading: false,
-				isError: false,
-				error: undefined,
-				refetch: vi.fn<() => Promise<void>>(),
-			};
-		},
-	};
-});
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
 	const actual =
@@ -90,11 +53,16 @@ vi.mock('react-i18next', async (importOriginal) => {
 	return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
 });
 
-vi.mock('~/lib/hooks/use-hydrated', () => ({
-	useHydrated: () => mocks.isHydrated,
-}));
+vi.mock('~/lib/hooks/use-hydrated', () => ({ useHydrated: () => true }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
+	createClient: () => ({
+		auth: {
+			redirectCode: {
+				get: () => Promise.resolve({ redirectCode: 'staff' }),
+			},
+		},
+	}),
 	getSessionTokensFromBrowser: () => mocks.tokens,
 }));
 
@@ -116,16 +84,38 @@ vi.mock('~/layouts/authed-layout', () => ({
 import { RoutedShell } from './__root';
 
 afterEach(() => {
-	vi.clearAllMocks();
-	mocks.capturedOptions = undefined;
-	mocks.isHydrated = true;
+	cleanup();
 	mocks.matches = [];
-	mocks.tokens = { staffToken: 'staff-tok' };
 });
 
 describe('surface-redirect-code query refocus invariant (BUG-1, #1059)', () => {
-	test('the shell configures the redirect-code query so a tab refocus never refetches it', async () => {
-		mocks.matches = exactStaffMatches;
+	test('the declaration configures the redirect-code query so a tab refocus never refetches it', () => {
+		const options = authSurfaceApi.surfaceRedirectCode.getOptions('staff');
+
+		// A refocus must NOT re-trigger this query — structural, not observed.
+		expect(options.refetchOnWindowFocus).toBe(false);
+
+		// Session-stable: the surface a token belongs to only changes on
+		// login/logout, so the entry is fresh forever and never goes stale on
+		// refocus either.
+		expect(options.staleTime).toBe(Infinity);
+
+		// A transient 5xx must not blank a settled route via retry churn.
+		expect(options.retry).toBe(false);
+	});
+
+	// Call-site options are spread LAST by kit, so a `refetchOnWindowFocus:
+	// true` at the shell would override the leaf and the declaration test
+	// above would stay green: read what the real shell registered.
+	test('the shell does not override the declaration at its call site', () => {
+		mocks.matches = [
+			{ routeId: '__root__', pathname: '/' },
+			{ routeId: '/_authed-layout', pathname: '/' },
+			{
+				pathname: '/staff/staff-users',
+				routeId: '/_authed-layout/staff/staff-users',
+			},
+		];
 		const queryClient = new QueryClient();
 
 		render(
@@ -136,19 +126,12 @@ describe('surface-redirect-code query refocus invariant (BUG-1, #1059)', () => {
 			</QueryClientProvider>,
 		);
 
-		// The shell only mounts one `useQuery` (the surface-redirect-code
-		// query). Its options are the seam the e2e spec was observing indirectly.
-		expect(mocks.capturedOptions).toBeDefined();
-
-		// A refocus must NOT re-trigger this query — structural, not observed.
-		expect(mocks.capturedOptions?.refetchOnWindowFocus).toBe(false);
-
-		// Session-stable: the surface a token belongs to only changes on
-		// login/logout, so the entry is fresh forever and never goes stale on
-		// refocus either.
-		expect(mocks.capturedOptions?.staleTime).toBe(Infinity);
-
-		// A transient 5xx must not blank a settled route via retry churn.
-		expect(mocks.capturedOptions?.retry).toBe(false);
+		const registered = queryClient.getQueryCache().find({
+			queryKey: authSurfaceApi.surfaceRedirectCode.getKey('staff'),
+			exact: true,
+		})?.observers[0]?.options;
+		expect(registered?.refetchOnWindowFocus).toBe(false);
+		expect(registered?.staleTime).toBe(Infinity);
+		expect(registered?.retry).toBe(false);
 	});
 });

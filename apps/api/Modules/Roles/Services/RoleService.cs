@@ -65,9 +65,7 @@ public class RoleService : IRoleService {
 				Name = p.Name,
 				IsFullAccess = p.IsFullAccess,
 				Permissions = (
-					from pp in p.RolePermissions
-					where !pp.Permission.IsDeleted
-						&& pp.Permission.Scope == PermissionScope.Tenant
+					from pp in p.RolePermissions.AsQueryable().Where(RolePermission.GrantsIn(PermissionScope.Tenant))
 					select pp.PermissionKey
 				).ToList()
 			};
@@ -114,9 +112,7 @@ public class RoleService : IRoleService {
 				Name = p.Name,
 				IsFullAccess = p.IsFullAccess,
 				Permissions = (
-					from pp in p.RolePermissions
-					where !pp.Permission.IsDeleted
-						&& pp.Permission.Scope == PermissionScope.Staff
+					from pp in p.RolePermissions.AsQueryable().Where(RolePermission.GrantsIn(PermissionScope.Staff))
 					select pp.PermissionKey
 				).ToList()
 			};

@@ -5,6 +5,22 @@ namespace PublyApp.Api.Modules.Users.Entities;
 
 public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAccount> {
 	public void Configure(EntityTypeBuilder<UserAccount> builder) {
+		builder.ToTable("user_accounts");
+		// Membership uniqueness per scope is enforced via filtered unique indexes in
+		// AppDbContext (ux_user_accounts_staff_active, ux_user_accounts_tenant_active,
+		// ux_user_accounts_project_active) because PostgreSQL treats NULLs as distinct
+		// under a plain composite unique index, which would let TenantId/ProjectId
+		// NULLs bypass this index entirely.
+		builder.HasIndex(entity => new { entity.UserId, entity.Scope });
+		builder.HasIndex(entity => new { entity.TenantId, entity.Scope });
+		builder.HasIndex(entity => new { entity.ProjectId, entity.Scope });
+		builder.HasIndex(entity => new { entity.UserId, entity.TenantId });
+		builder.Property(entity => entity.UserId).HasColumnName("user_id");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.ProjectId).HasColumnName("project_id");
+		builder.Property(entity => entity.Scope).HasColumnName("scope");
+		builder.Property(entity => entity.Status).HasColumnName("status");
+
 		// Database-level account type constraints
 		builder.ToTable(table => table.HasCheckConstraint(
 			"CK_UserAccount_Staff_Constraints",

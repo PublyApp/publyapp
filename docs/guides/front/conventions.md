@@ -356,6 +356,8 @@ renders, never toasts, and a route needs no `pendingComponent` for it. Spec:
   query belongs to the page that renders it. The fetch carries `meta: { routePreload: true }`,
   and `handleAuthedQueryError` ignores that marker only while no observer is subscribed, so a
   `401` that lands after the click still logs out; a hover with nothing rendered stays silent.
+  A spec entry's `options` is either a legacy `lib/query` factory (`{ queryKey, fetcher }`) or a
+  react-query-kit router leaf (see « Query declarations with react-query-kit »).
 - **Tenant id** — `/tenant/*` has no tenant id in the path; a loader gets it from
   `resolveWorkspaceTenantIdFromCache(queryClient)` (`lib/query/tenants-for-picker.ts`) and warms
   nothing when it is `null`. The workspace picker query is declared by each tenant spec, not
@@ -409,6 +411,69 @@ Do not use a loader as a second fetch path with different keys — reuse the pag
 query-options factories (and, for a key with no named factory, extract one) so the cache dedupes.
 Examples: `src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (the first loader, #851),
 `$roleId.preload.test.tsx` and the other `*.preload.test.tsx` files.
+
+## Security Headers (#2769)
+
+The front owns its response headers; the proxy is not trusted to add them (helmet left with
+Express, and for a while nothing replaced it). `src/server/security-headers.ts` is the one policy,
+applied by the `server.ts` middleware to every response of the production server and the e2e stack
+(SSR, server functions, static files, redirects, thrown errors turned into a 500). `vite dev` does not
+run `server.ts`, so it sends none of them; a COOP/CORP/XFO breakage shows up in e2e, not locally;
+`applyCspHeaders` (`src/server/csp.ts`) adds the CSP next to it. Values match the API's
+`SecurityHeadersExtensions` where they overlap: HSTS (1 year, `includeSubDomains`, never in
+development), `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options:
+DENY`. Front-only choices: `Cross-Origin-Opener-Policy: same-origin` (social connect flows are
+full-page redirects, not popups; a flow that opens a popup must move to `same-origin-allow-popups`
+in the same change) and `Cross-Origin-Resource-Policy: same-site` (not `same-origin`, so the apex
+and `www` hosts can load each other's assets) and a strict `Permissions-Policy` (camera, microphone,
+geolocation, payment, USB, ... denied; a feature that needs one must relax it in the same change). A new header is one entry in that table, with a
+test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
+
+## Query declarations with react-query-kit (#2766)
+
+Every query and mutation is **declared once**, in `src/lib/query`, as a
+[react-query-kit](https://github.com/liaoliao666/react-query-kit) `router` leaf: key and fetcher
+together; pages, loaders and invalidations read that declaration, so nothing spells a key by hand.
+Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
+slice; new code and every touched module use this pattern.
+
+**Declaring.** One router per API family, one leaf per query, through the scope wrappers of
+`lib/query/kit.ts` (`staff`, `tenantScope`, `session`; a scope is added with the slice that first
+needs it), the only place a declaration picks its API client (Strategy). Example:
+`lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
+request needs no API client. Families not yet migrated (`staff-jobs.ts`,
+`staff-team-counters.ts`, the other `staff-*` modules) stay fully hand-written, every key in the
+family, until their slice: a family is never half router, half hand-written.
+
+- The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
+  detail sits under its family's key and one prefix covers line, list and children. The router key
+  is at least scope + family (`['tenant', 'permissions']`): `api.getKey()` is the family prefix.
+  A family is never half router, half hand-written keys.
+- `fetch` returns the payload; an empty response throws, never `undefined` data.
+- Freshness (`staleTime`, `gcTime`, `retry`, `refetchOnWindowFocus`) is declared on the leaf, not
+  in the calling hook, so the page and the loader cannot diverge.
+- A query with no variables is called without variables, never `{}` (`getKey()` and `getKey({})`
+  are different keys). A query that waits for a value takes `variables: value ?? skipToken`, not
+  `enabled` plus a nullable variable. `strictVariables` makes a missing variable a compile error.
+- `select` belongs to the call. Suspense variants are not used: `QueryDisplay` renders every state.
+- No middleware (`use`): it wraps the hook only, `getOptions` / `getFetchOptions` (the loader
+  path) bypass it, so page and loader would diverge. Cross-cutting behaviour goes in `kit.ts`.
+
+**Using it.** Page: `api.leaf.useQuery({ variables, ...options })`. Loader: a spec entry names the
+leaf, `{ options: api.leaf, variables }`; `preloadRouteQueries` reads it through
+`getFetchOptions`, which carries the leaf's `staleTime` / `gcTime`, and the route-loader guard
+reads `api.leaf` as the identity `module#api.leaf` on both sides. Invalidation:
+`queryClient.invalidateQueries({ queryKey: api.getKey() })` for a family, `leaf.getKey(variables)`
+for one entry; never hand-assemble a key array at a call site.
+
+**Lint.** `no-restricted-imports` (`.oxlintrc.json`, `apps/front/src`) rejects outside
+`src/lib/query/**` and tests `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation`,
+`useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`,
+`queryOptions`, `infiniteQueryOptions` from `@tanstack/react-query` and `router` from
+`react-query-kit`; the standalone `create*` hooks of `react-query-kit` are rejected everywhere but
+tests (a router leaf is the one identity the guards understand). A generic consumer of
+externally supplied options is a hook in `lib/query` (`entity-crumb-query.ts`); a helper that
+wraps a key family (`invalidateCurrentUser`) lives there too.
 
 ## Server-Function Boundary
 
@@ -473,7 +538,8 @@ root/summary fallback. Query failures remain persistent. Aborts and mutation
 
 The global owner is `router.tsx`'s `MutationCache`; `QueryCache` remains
 query/auth-only. Direct `useMutation(...)` construction belongs in
-`src/lib/query`. Compound, bulk, export, and upload flows must name exactly one
+`src/lib/query` (enforced by `no-restricted-imports`, see « Query declarations with
+react-query-kit »). Compound, bulk, export, and upload flows must name exactly one
 global or local feedback owner. Use the current `MutationFeedbackMeta` fields:
 `successMessage` for a translated global success, `silentSuccess` for locally
 owned success, `validationHandledByForm` for exhaustively rendered inline
@@ -491,8 +557,8 @@ executable guard is
 Render TanStack Query loading / error / empty / data ladders through the shared
 `QueryDisplay` component (`apps/front/src/components/query-display.tsx`), not a hand-rolled
 `if (isPending) ... if (isError) ... return <div>{data}</div>` ladder. `QueryDisplay` keeps the
-loading, error, and empty states visually consistent (it composes `StateView` /
-`StateSurface`; the page skeletons it renders through `LoadingSlot` are radan-ui `Bone`
+loading, error, and empty states visually consistent (it composes
+`StateSurface`, the adapter over radan-ui's `EmptyState` / `ErrorState`; the page skeletons it renders through `LoadingSlot` are radan-ui `Bone`
 parts), and it is the single place to evolve those states.
 
 The `publy/prefer-query-display` oxlint rule is **enforced at `"error"`**. It catches the two shapes
@@ -644,15 +710,11 @@ Defined once in radan-ui, not copied here: [the radan-ui binding rules](https://
 
 ### Error & empty states
 
-- Error views (4xx/5xx) and empty/no-match list states are **flat**: no card box, no ring, no
-  shadow, no backing disc/tile behind the icon.
-- Both render the **one shared primitive** (`components/ui/state-view.tsx`) at the **same visual
-  scale** — an empty table and a 500 page read as the same family (48px tone-colored glyph,
-  matching title/description/action sizing). Only the heading element (`h1` on a full page vs a
+- Error views (4xx/5xx) and empty/no-match list states render the **one shared adapter**
+  (`components/ui/state-surface.tsx`, over radan-ui's `ErrorState` / `EmptyState`). Only the heading element (`h1` on a full page vs a
   non-`h1` inside a list) and the inline table-body wrapper differ.
-- The icon is a **bigger flat glyph (~48px), tone-colored** (neutral = `--publy-foreground-muted`,
-  danger = `--publy-danger`, primary = `--publy-primary`) — no disc, ring, box, or ghost numeral,
-  and no separator rules between sections.
+- The icon, its rings and its tilted tile are drawn by radan-ui from the `tone` (neutral or danger);
+  callers pass a Tabler icon and never restyle it. No separator rules between sections.
 - Every error state offers an action: a 500 gets **Retry + Go to home**; retry must actually
   refetch (client-side), never `window.location`.
 

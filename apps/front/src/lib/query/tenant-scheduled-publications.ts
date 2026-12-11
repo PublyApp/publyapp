@@ -1,6 +1,10 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import {
+	type FailureDetail,
+	failureDetailOf,
+} from '~/lib/publishing/publication-failure';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -67,6 +71,8 @@ export type ScheduledPublicationRow = {
 	failureCategory: string | null;
 	/** Stable code of the sentence the failure carries, else null (#2653). */
 	failureReason: string | null;
+	/** Numbers the failure sentence needs (failing segment, missing image), else undefined (#2653). */
+	failureDetail?: FailureDetail;
 };
 
 const normalizeString = (
@@ -189,6 +195,7 @@ const toScheduledPublicationRow = (
 		lastError: normalizeNullableString(item.lastError),
 		failureCategory: normalizeNullableString(item.failureCategory),
 		failureReason: normalizeNullableString(item.failureReason),
+		failureDetail: failureDetailOf(item),
 	};
 };
 
