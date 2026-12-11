@@ -24,8 +24,8 @@ type ScopedQueryConfig<TData, TVariables> = Omit<
 	RouterQueryOptions<TData, TVariables>,
 	'fetcher'
 > & {
-	/** Names the failure of an empty response (transparent cause); defaults to a generic one. */
-	emptyMessage?: string;
+	/** Names what came back empty (transparent cause): `<resource> result was empty`. */
+	resource?: string;
 	/** Resolves to the payload; an empty response is a failure (`required`). */
 	fetch: (
 		client: ApiClient,
@@ -36,10 +36,10 @@ type ScopedQueryConfig<TData, TVariables> = Omit<
 /** An empty API response is a failure, never `undefined` data (v5 rejects it). */
 const required = <TData>(
 	result: TData | null | undefined,
-	message = 'API result was empty',
+	resource?: string,
 ): TData => {
 	if (result === null || result === undefined) {
-		throw new Error(message);
+		throw new Error(`${resource ?? 'API'} result was empty`);
 	}
 	return result;
 };
@@ -55,13 +55,13 @@ type ScopedMutationConfig<TData, TVariables> = Omit<
 const scoped = (pickClient: () => ApiClient) => ({
 	query: <TData, TVariables = void>({
 		fetch,
-		emptyMessage,
+		resource,
 		...options
 	}: ScopedQueryConfig<TData, TVariables>) =>
 		router.query<TData, TVariables>({
 			...options,
 			fetcher: async (variables) =>
-				required(await fetch(pickClient(), variables), emptyMessage),
+				required(await fetch(pickClient(), variables), resource),
 		}),
 	mutation: <TData, TVariables = void>({
 		run,
