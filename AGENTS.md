@@ -557,7 +557,7 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 **Quick reference:**
 - After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
-- New permission: declare it in the module's `Permissions/` slice class (registered in `apps/api/Lib/AppPermissions.cs`, seeded by `PermissionSeeder`), enforce with `.WithPermission([...])` on the endpoint
+- New permission: checklist in [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md) ("Adding a Permission")
 
 ## Project Conventions
 

@@ -18,8 +18,8 @@
 **Frontend** (`apps/front`, see [`front/index.md`](front/index.md) and [`front/conventions.md`](front/conventions.md)):
 
 1. Declare the route in the virtual route config `apps/front/src/routes.ts` and create the file under `apps/front/src/routes/`. Files that must not become routes start with `_`. `routeTree.gen.ts` is generated, never edit it.
-2. Declare each query once in `apps/front/src/lib/query/<resource>.ts` as a `react-query-kit` router leaf, through the scope wrappers of `lib/query/kit.ts` (pattern: `permissions-api.ts`; rule: "Query declarations with react-query-kit" in `front/conventions.md`). Modules still built on `buildScopedQueryOptions` move with their slice: do not copy them. Mutations stay on `buildScopedMutationOptions` (`@org/shared-ts/lib/query/create-hooks`, pattern: `staff-roles.ts`) until the kit covers them. Preload in the route loader (the spec names the leaf), render with `QueryDisplay` (see "Route data preload" and "Query State Rendering" in `front/conventions.md`).
-3. Call the API through the generated client (`@org/client-ts/...`, obtained via `getClientManager()` from `~/lib/api-client/client-manager`).
+2. Declare each query once in `apps/front/src/lib/query/<resource>.ts` as a `react-query-kit` router leaf (pattern: `permissions-api.ts`). Scope wrappers (`tenantScope`, `session`), migration of older modules and a missing scope: [`front/conventions.md`](front/conventions.md) ("Query declarations with react-query-kit"). Preload in the route loader and render with `QueryDisplay`: "Route data preload" and "Query State Rendering" in the same guide.
+3. Call the API through the generated client (`@org/client-ts/...`). A kit leaf receives its client as the first argument of `fetch`; only mutations still on `buildScopedMutationOptions` (`@org/shared-ts/lib/query/create-hooks`, pattern: `staff-roles.ts`) take `{ clientAccessor: getClientManager() }` (from `~/lib/api-client/client-manager`).
 4. Add UI strings to the catalogues in `packages/shared-ts/src/lib/i18n/json/` (`common.en.json` / `common.fr.json`, or the namespace that fits). `apps/front/src/i18n/locales/` has no copy to update.
 
 ## Updating the API Contract
@@ -55,11 +55,11 @@ just db-migrate
 
 UX rules, mutation-hook shape and backend contract: [`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md) (read its normative/not-normative split first).
 
-1. **Handler** under `Handlers/<Scope>/` taking an id array, validated with `maxCount: 100` (cap and its frontend twin: [`project-conventions.md`](project-conventions.md#validation)). `apps/api/Lib/Bulk/BulkActionRunner.cs` is the shared handler-side runner (parse ids, run the operation, audit, build the response); see the existing `Handlers/Staff/Bulk*.cs`.
-2. **Service method** that batches: one SELECT, one tracker pass, one `SaveChangesAsync`, not a loop over the per-item method.
-3. **Audit** through `IAuditLogService` (`LogManyAsync`), one row per affected entity.
+1. **Handler** under `Handlers/<Scope>/` taking an id array, built on `apps/api/Lib/Bulk/BulkActionRunner.cs`; see the existing `Handlers/Staff/Bulk*.cs`. Endpoint shape and id cap: [`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md) section 4.
+2. **Service method** that batches (section 5 of the same guide).
+3. **Audit** through `IAuditLogService` (section 6 of the same guide).
 4. **Endpoint** with `.WithPermission(...)`; route constant `BulkDelete`-style (`/bulk-<action>`), see `Routes.Roles.cs`.
-5. **Frontend**: pass a `selection` (`useRowSelection`) to `DataTable` (`apps/front/src/components/table/`); the actions live in a route-local `_<name>-bulk-actions.tsx` using `BulkActionsTrigger` (`apps/front/src/components/ui/bulk-actions-trigger.tsx`). Example: `apps/front/src/routes/authed/staff/roles/_roles-bulk-actions.tsx`.
+5. **Frontend**: pass a `selection` (`useRowSelection`) to `DataTable` (`apps/front/src/components/table/`); the actions live in a route-local `_<name>-bulk-actions.tsx` using `BulkActionsTrigger` (`apps/front/src/components/ui/bulk-actions-trigger.tsx`). Example: `apps/front/src/routes/authed/staff/staff-users/_list-bulk-actions.tsx`.
 6. **i18n**: keys in `response-message.{en,fr}.json` and the relevant `common` namespaces.
 
 ## Adding a Permission

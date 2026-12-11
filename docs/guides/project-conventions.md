@@ -36,7 +36,7 @@ When adding or changing API contracts:
 
 - Backend: FluentValidation validators applied through endpoint extensions (`WithReqBodyValidation`, `WithReqQueryValidation`); see [`validator-conventions.md`](validator-conventions.md).
 - Frontend: Zod schemas with React Hook Form. Shared schemas live in `packages/shared-ts/src/validations/`; Zod helpers in `packages/shared-ts/src/lib/zod/`.
-- Bulk-action endpoints cap input at 100 ids: backend validators use `maxCount: 100`, the frontend mirrors it through `BULK_ACTION_MAX_COUNT` in `packages/shared-ts/src/lib/constants.ts`. Keep both in sync.
+- Bulk-action id cap (backend and frontend twin): [`bulk-action-ux-conventions.md`](bulk-action-ux-conventions.md) section 4.
 
 ## Error Handling
 
