@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     # > host ShutdownTimeout (30 s) so graceful drain wins over SIGKILL (design §3.6, F19).
     stop_grace_period: 45s
-    # Hard memory cap (plain docker compose honours mem_limit); sized from observed RSS (#2808).
+    # RAM cap (plain docker compose honours mem_limit; without memswap_limit the host may swap instead of killing); sized from observed RSS (#2808).
     mem_limit: 512m
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
@@ -130,7 +130,7 @@ services:
     # Above the ~30 s Quartz-drain / graceful-shutdown budget (HostOptions.ShutdownTimeout,
     # design §3.6); Compose's 10 s default would SIGKILL mid-drain (audit F19).
     stop_grace_period: 45s
-    # Hard memory cap (plain docker compose honours mem_limit); sized from observed RSS (#2808).
+    # RAM cap (plain docker compose honours mem_limit; without memswap_limit the host may swap instead of killing); sized from observed RSS (#2808).
     mem_limit: 1g
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
