@@ -120,7 +120,11 @@ test('the runner installs Chromium with its shared libraries and runs four proje
 			.map((line) => JSON.parse(line) as string[]);
 		const install = calls.find((args) => args.includes('install'));
 		assert.ok(install, 'the runner must install Chromium');
-		assert.deepEqual(install.slice(-3), ['install', 'chromium', '--with-deps']);
+		assert.deepEqual(install.slice(-2), ['install', 'chromium']);
+		assert.ok(
+			!calls.some((args) => args.includes('--with-deps')),
+			'apt must not run unconditionally on the hot path (#2800)',
+		);
 		const suite = calls.find(
 			(args) => args.includes('test') && !args.includes('--list'),
 		);

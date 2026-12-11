@@ -15,6 +15,7 @@ import process from 'node:process';
 
 import { execFileGh, ghJson } from './ci-gh-api.ts';
 import type { GhApiRunner } from './ci-gh-api.ts';
+import { installPlaywrightChromium } from './ci-playwright-install.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import type { JsonValue } from './json-value.ts';
 import { isSecondsMap, planWeighted } from './weighted-shard-plan.ts';
@@ -508,12 +509,6 @@ export const PLAYWRIGHT_PROJECTS = [
 	'chromium-hermetic-source',
 	'chromium-hermetic-counter',
 ] as const;
-/** `--with-deps` installs the shared libraries Chromium needs on a bare runner. */
-export const PLAYWRIGHT_INSTALL_ARGS = [
-	'install',
-	'chromium',
-	'--with-deps',
-] as const;
 export const shardTestArgs = (entry: Shard): string[] => [
 	'test',
 	...PLAYWRIGHT_PROJECTS.map((project) => `--project=${project}`),
@@ -542,7 +537,11 @@ export const runShard = () => {
 		`shard ${shard}: ${entry.files.length} files, ${entry.tests} tests`,
 	);
 	if (entry.files.length > 0) {
-		spawnPlaywright([...PLAYWRIGHT_INSTALL_ARGS]);
+		// Browser download + shared libraries without an unconditional apt run (#2800).
+		const installed = installPlaywrightChromium();
+		if (installed !== 0) {
+			process.exit(installed);
+		}
 		spawnPlaywright(shardTestArgs(entry));
 	}
 	if (shard === 1) {

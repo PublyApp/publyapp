@@ -18,8 +18,8 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
 import {
 	staffTenantsQueryOptions,
 	toStaffTenantRows,
@@ -80,7 +80,10 @@ const staffTenantsQueries = ({
 
 	return {
 		// The restore gate reads it: warmed here so the row menu never appears late.
-		permissions: { options: staffJobPermissionsQueryOptions, variables: {} },
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		tenants: {
 			options: staffTenantsQueryOptions,
 			variables: {

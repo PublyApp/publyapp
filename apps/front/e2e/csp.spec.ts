@@ -185,6 +185,69 @@ test.describe('CSP headers', { tag: ['@public', '@713'] }, () => {
 		}
 	});
 
+	test('serves the security headers helmet used to set on every surface (#2769)', async ({
+		request,
+	}) => {
+		for (const surface of SURFACES) {
+			const headers = (await request.get(surface.path)).headers();
+
+			expect(headers['x-content-type-options'], surface.path).toBe('nosniff');
+			expect(headers['referrer-policy'], surface.path).toBe(
+				'strict-origin-when-cross-origin',
+			);
+			expect(headers['cross-origin-opener-policy'], surface.path).toBe(
+				'same-origin',
+			);
+			expect(headers['cross-origin-resource-policy'], surface.path).toBe(
+				'same-site',
+			);
+			expect(headers['x-frame-options'], surface.path).toBe('DENY');
+			expect(headers['origin-agent-cluster'], surface.path).toBe('?1');
+			expect(headers['x-dns-prefetch-control'], surface.path).toBe('off');
+			expect(headers['x-permitted-cross-domain-policies'], surface.path).toBe(
+				'none',
+			);
+			expect(headers['x-powered-by'], surface.path).toBeUndefined();
+			expect(headers['permissions-policy'], surface.path).toContain(
+				'camera=()',
+			);
+			expect(headers['strict-transport-security'], surface.path).toBe(
+				'max-age=31536000; includeSubDomains',
+			);
+		}
+	});
+
+	test('serves the security headers on a built static asset and on a redirect (#2769)', async ({
+		request,
+	}) => {
+		const html = await (await request.get('/')).text();
+		const assetPath = /(?:src|href)="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
+		expect(assetPath, 'a built /assets/*.js URL in the home HTML').toBeTruthy();
+		const asset = await request.get(assetPath ?? '');
+		expect(asset.status()).toBe(200);
+
+		const redirect = await request.get('/staff/staff-users', {
+			maxRedirects: 0,
+		});
+		expect(redirect.status()).toBe(307);
+
+		for (const [label, response] of [
+			['static asset', asset],
+			['redirect', redirect],
+		] as const) {
+			const headers = response.headers();
+
+			expect(headers['x-content-type-options'], label).toBe('nosniff');
+			expect(headers['x-frame-options'], label).toBe('DENY');
+			expect(headers['cross-origin-opener-policy'], label).toBe('same-origin');
+			expect(headers['permissions-policy'], label).toContain('camera=()');
+			expect(headers['strict-transport-security'], label).toBe(
+				'max-age=31536000; includeSubDomains',
+			);
+			expect(headers['x-powered-by'], label).toBeUndefined();
+		}
+	});
+
 	test('mints unique nonce per document request', async ({ request }) => {
 		const first = await assertSurface(request, {
 			path: '/',
