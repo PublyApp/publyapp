@@ -276,6 +276,8 @@ export type QueueProofSource = {
 	/** Whether the run still holds the artifact with this exact name. */
 	hasProofArtifact: (runId: number, artifactName: string) => boolean;
 	downloadProof: (runId: number, artifactName: string) => JsonValue;
+	/** ISO start time of this (merge_group) run attempt. */
+	runStartedAt: (runId: number) => string;
 };
 
 const QUEUE_REF = new RegExp(
@@ -345,7 +347,16 @@ export const collectQueueProofs = (
 export type QueueCertificationPorts = {
 	source: (repository: string) => QueueProofSource;
 	revisions: RevisionReader;
-	now: () => Date;
+};
+
+/** Proof age is measured from the run start, so the classifier and the gate of one run agree. */
+const startOfRun = (source: QueueProofSource, runId: string): Date => {
+	const started = new Date(source.runStartedAt(Number(runId)));
+	if (Number.isNaN(started.getTime())) {
+		throw new Error('the merge_group run start time is not a valid date');
+	}
+
+	return started;
 };
 
 /**
@@ -370,12 +381,14 @@ export const certifyQueueFromEnvironment = (
 		);
 	}
 	try {
+		const source = ports.source(repository);
+
 		return certifyQueueLanes({
 			mergeTreeSha: ports.revisions.treeSha(sha),
 			mergeMachinery: ports.revisions.machineryEntries(sha),
 			baseMachinery: ports.revisions.machineryEntries(baseSha),
-			proofs: collectQueueProofs(ports.source(repository), pullNumber),
-			now: ports.now(),
+			proofs: collectQueueProofs(source, pullNumber),
+			now: startOfRun(source, env.GITHUB_RUN_ID ?? ''),
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

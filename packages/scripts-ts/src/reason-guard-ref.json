@@ -1086,8 +1086,8 @@
 			"reason": "No exact local command match for run step \"Certify or prove merge queue lanes\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-queue-gate.ts --gate\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::gate::Upload merge queue proof": {
-			"reason_hash": "e557f150a7db0815",
-			"reason": "Hosted-only action step \"Upload merge queue proof\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-queue-proof.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+			"reason_hash": "51cf50df4977458f",
+			"reason": "Hosted-only action step \"Upload merge queue proof\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-queue-proof.json\",\"if-no-files-found\":\"warn\"},\"env\":null}."
 		},
 		"ci.yml::gate::Upload live PR snapshot": {
 			"reason_hash": "2f4b7808ebcc9050",
@@ -1186,8 +1186,8 @@
 			"reason": "No exact local command match for run step \"Test CI drift contracts\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-ci-drift.test.ts src/artifact-version-compat.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard subprocess fixtures": {
-			"reason_hash": "71063cd73161e7df",
-			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason_hash": "8e0b6ee39fd6e22d",
+			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/ci-queue-gate.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard suite": {
 			"reason_hash": "841180bda956b1e6",

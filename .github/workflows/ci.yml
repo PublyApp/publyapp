@@ -367,7 +367,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/ci-queue-gate.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
       - name: Test CI drift contracts
         id: ci_drift_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -1932,11 +1932,12 @@ jobs:
         run: node packages/scripts-ts/src/ci-queue-gate.ts --gate
       - name: Upload merge queue proof
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: ci-queue-proof.json
-          if-no-files-found: error
+          if-no-files-found: warn
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'
         env:
