@@ -1,6 +1,12 @@
-import { IconPlayerPause, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+	IconArchiveOff,
+	IconPlayerPause,
+	IconRefresh,
+	IconTrash,
+	type TablerIcon,
+} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -8,102 +14,234 @@ import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	invalidateStaffTenants,
 	type StaffTenantRow,
 	useDeleteStaffTenantMutation,
 	useReactivateStaffTenantMutation,
+	useRestoreStaffTenantMutation,
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
+import {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-export type PendingLifecycleAction = 'suspend' | 'reactivate' | 'delete' | null;
+export type PendingLifecycleAction =
+	| 'suspend'
+	| 'reactivate'
+	| 'delete'
+	| 'restore'
+	| null;
+
+/** The staff permission that gates restoring an archived organisation. */
+export const TENANT_RESTORE_PERMISSION = 'staff.tenants.restore';
 
 const TENANT_STATUS_ACTIVE = 'Active';
 const TENANT_STATUS_SUSPENDED = 'Suspended';
 
-const getConfirmDialogConfig = (
-	action: PendingLifecycleAction,
-	tenantName: string,
-	t: (key: string, options?: Record<string, unknown>) => string,
-) => {
-	switch (action) {
-		case 'suspend':
-			return {
-				title: t('suspend-tenant'),
-				description: t('suspend-tenant-confirm', { name: tenantName }),
-				confirmLabel: t('suspend'),
-			};
-		case 'reactivate':
-			return {
-				title: t('reactivate-tenant'),
-				description: t('reactivate-tenant-confirm', { name: tenantName }),
-				confirmLabel: t('reactivate'),
-			};
-		case 'delete':
-			return {
-				title: t('confirm-delete-tenant-title'),
-				description: t('confirm-delete-tenant-message'),
-				confirmLabel: t('delete'),
-			};
-		default:
-			return { title: '', description: '', confirmLabel: '' };
-	}
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+type LifecycleAction = {
+	/** Whether the row offers this action at all. */
+	eligible: boolean;
+	/** The dropdown entry; rendered inside the menu. */
+	menuItem: ReactNode;
+	/** The confirmation; rendered OUTSIDE the menu so it survives its closing. */
+	dialog: ReactNode;
+};
+
+const menuItems = (action: LifecycleAction) =>
+	action.eligible ? action.menuItem : null;
+
+type LifecycleActionSpec = {
+	tenant: StaffTenantRow;
+	eligible: boolean;
+	label: string;
+	icon: TablerIcon;
+	tone: 'default' | 'destructive';
+	title: string;
+	description: string;
+	/** Shown when the call fails; the global handler is off for this action. */
+	failureMessage?: string;
+	run: () => Promise<void>;
+	isPending: boolean;
+	onSessionExpired: () => void;
 };
 
 /**
- * A tenant row's lifecycle actions: suspend an active tenant, reactivate or
- * delete a suspended one; a Pending tenant has no eligible action and shows
- * an em dash (the same rule as develop's page).
+ * One lifecycle action = one menu entry + one confirmation dialog + one run
+ * (command pattern). The four actions below only differ by their spec, so
+ * each stays tiny and owns its own eligibility.
  */
-export const TenantLifecycleActionsCell = ({
-	tenant,
-	onSessionExpired,
-}: {
-	tenant: StaffTenantRow;
-	onSessionExpired: () => void;
-}) => {
-	const { t } = useTranslation('common');
+const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 	const queryClient = useQueryClient();
-	const [pendingAction, setPendingAction] =
-		useState<PendingLifecycleAction>(null);
-	const suspendTenantMutation = useSuspendStaffTenantMutation();
-	const reactivateTenantMutation = useReactivateStaffTenantMutation();
-	const deleteTenantMutation = useDeleteStaffTenantMutation();
+	const [isOpen, setIsOpen] = useState(false);
+	const Icon = spec.icon;
 
-	const canSuspend = tenant.status === TENANT_STATUS_ACTIVE;
-	const canReactivate = tenant.status === TENANT_STATUS_SUSPENDED;
-	const canDelete = tenant.status === TENANT_STATUS_SUSPENDED;
-	const isActionPending =
-		suspendTenantMutation.isPending ||
-		reactivateTenantMutation.isPending ||
-		deleteTenantMutation.isPending;
-
-	const performAction = async (action: 'suspend' | 'reactivate' | 'delete') => {
+	const perform = async () => {
 		try {
-			if (action === 'suspend') {
-				await suspendTenantMutation.mutateAsync({ tenantId: tenant.id });
-			}
-			if (action === 'reactivate') {
-				await reactivateTenantMutation.mutateAsync({ tenantId: tenant.id });
-			}
-			if (action === 'delete') {
-				await deleteTenantMutation.mutateAsync({ tenantId: tenant.id });
-			}
+			await spec.run();
 		} catch (error) {
-			setPendingAction(null);
+			setIsOpen(false);
 			if (shouldLogoutForFailure(error)) {
-				onSessionExpired();
+				spec.onSessionExpired();
+				return;
+			}
+			if (spec.failureMessage !== undefined) {
+				toastLocalMutationResult.error(
+					getFailureMessage(toApiFailure(error), {
+						fallback: spec.failureMessage,
+					}),
+				);
 			}
 			return;
 		}
 
-		setPendingAction(null);
+		setIsOpen(false);
 		await invalidateStaffTenants(queryClient);
 	};
 
-	if (!canSuspend && !canReactivate && !canDelete) {
+	return {
+		eligible: spec.eligible,
+		menuItem: (
+			<DropdownMenuItem
+				variant={spec.tone}
+				disabled={spec.isPending}
+				onClick={() => setIsOpen(true)}
+			>
+				<Icon />
+				{spec.label}
+			</DropdownMenuItem>
+		),
+		dialog: (
+			<ConfirmDialog
+				isOpen={isOpen}
+				title={spec.title}
+				description={spec.description}
+				confirmLabel={spec.label}
+				isPending={spec.isPending}
+				onConfirm={() => void perform()}
+				onOpenChange={setIsOpen}
+			/>
+		),
+	};
+};
+
+type ActionProps = {
+	tenant: StaffTenantRow;
+	mayRestore: boolean;
+	t: Translate;
+	onSessionExpired: () => void;
+};
+
+const isLive = (tenant: StaffTenantRow) => tenant.deletedAt === null;
+
+const useSuspendAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+	const mutation = useSuspendStaffTenantMutation();
+	return useLifecycleAction({
+		tenant,
+		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_ACTIVE,
+		label: t('suspend'),
+		icon: IconPlayerPause,
+		tone: 'destructive',
+		title: t('suspend-tenant'),
+		description: t('suspend-tenant-confirm', { name: tenant.name }),
+		run: async () => {
+			await mutation.mutateAsync({ tenantId: tenant.id });
+		},
+		isPending: mutation.isPending,
+		onSessionExpired,
+	});
+};
+
+const useReactivateAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+	const mutation = useReactivateStaffTenantMutation();
+	return useLifecycleAction({
+		tenant,
+		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_SUSPENDED,
+		label: t('reactivate'),
+		icon: IconRefresh,
+		tone: 'default',
+		title: t('reactivate-tenant'),
+		description: t('reactivate-tenant-confirm', { name: tenant.name }),
+		run: async () => {
+			await mutation.mutateAsync({ tenantId: tenant.id });
+		},
+		isPending: mutation.isPending,
+		onSessionExpired,
+	});
+};
+
+const useDeleteAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+	const mutation = useDeleteStaffTenantMutation();
+	return useLifecycleAction({
+		tenant,
+		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_SUSPENDED,
+		label: t('delete'),
+		icon: IconTrash,
+		tone: 'destructive',
+		title: t('confirm-delete-tenant-title'),
+		description: t('confirm-delete-tenant-message'),
+		run: async () => {
+			await mutation.mutateAsync({ tenantId: tenant.id });
+		},
+		isPending: mutation.isPending,
+		onSessionExpired,
+	});
+};
+
+const useRestoreAction = ({
+	tenant,
+	mayRestore,
+	t,
+	onSessionExpired,
+}: ActionProps) => {
+	const mutation = useRestoreStaffTenantMutation();
+	return useLifecycleAction({
+		tenant,
+		eligible: !isLive(tenant) && mayRestore,
+		label: t('restore'),
+		icon: IconArchiveOff,
+		tone: 'default',
+		title: t('restore-tenant'),
+		description: t('restore-tenant-confirm', { name: tenant.name }),
+		failureMessage: t('tenant-restore-failure'),
+		run: async () => {
+			await mutation.mutateAsync({ tenantId: tenant.id });
+		},
+		isPending: mutation.isPending,
+		onSessionExpired,
+	});
+};
+
+/**
+ * A tenant row's lifecycle actions: suspend an active tenant, reactivate or
+ * delete a suspended one, restore an archived one (permission-gated); a row
+ * with none shows an em dash. An archived row only offers a restore.
+ */
+export const TenantLifecycleActionsCell = ({
+	tenant,
+	mayRestore,
+	onSessionExpired,
+}: {
+	tenant: StaffTenantRow;
+	/** The caller holds `TENANT_RESTORE_PERMISSION` (read once by the page). */
+	mayRestore: boolean;
+	onSessionExpired: () => void;
+}) => {
+	const { t } = useTranslation('common');
+	const props = { tenant, mayRestore, t, onSessionExpired };
+	const restore = useRestoreAction(props);
+	const reactivate = useReactivateAction(props);
+	const suspend = useSuspendAction(props);
+	const remove = useDeleteAction(props);
+	const actions = [restore, reactivate, suspend, remove];
+
+	if (!actions.some((action) => action.eligible)) {
 		return (
 			<span className="text-muted-foreground">
 				<span aria-hidden="true">—</span>
@@ -112,67 +250,22 @@ export const TenantLifecycleActionsCell = ({
 		);
 	}
 
-	const dialogConfig = getConfirmDialogConfig(pendingAction, tenant.name, t);
-
 	return (
 		<div className="flex flex-col items-center gap-1">
 			<DataTableRowActions
 				ariaLabel={t('actions-for', { name: tenant.name })}
 				testId={`staff-tenants-table-actions-${tenant.id}`}
 			>
-				{canReactivate ? (
-					<DropdownMenuItem
-						disabled={isActionPending}
-						onClick={() => setPendingAction('reactivate')}
-					>
-						<IconRefresh />
-						{t('reactivate')}
-					</DropdownMenuItem>
-				) : null}
-				{canSuspend || canDelete ? (
-					<>
-						{canReactivate ? <DropdownMenuSeparator /> : null}
-						{canSuspend ? (
-							<DropdownMenuItem
-								variant="destructive"
-								disabled={isActionPending}
-								onClick={() => setPendingAction('suspend')}
-							>
-								<IconPlayerPause />
-								{t('suspend')}
-							</DropdownMenuItem>
-						) : null}
-						{canDelete ? (
-							<DropdownMenuItem
-								variant="destructive"
-								disabled={isActionPending}
-								onClick={() => setPendingAction('delete')}
-							>
-								<IconTrash />
-								{t('delete')}
-							</DropdownMenuItem>
-						) : null}
-					</>
-				) : null}
+				{menuItems(restore)}
+				{menuItems(reactivate)}
+				{reactivate.eligible ? <DropdownMenuSeparator /> : null}
+				{menuItems(suspend)}
+				{menuItems(remove)}
 			</DataTableRowActions>
-
-			<ConfirmDialog
-				isOpen={pendingAction !== null}
-				title={dialogConfig.title}
-				description={dialogConfig.description}
-				confirmLabel={dialogConfig.confirmLabel}
-				isPending={isActionPending}
-				onConfirm={() => {
-					if (pendingAction) {
-						void performAction(pendingAction);
-					}
-				}}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) {
-						setPendingAction(null);
-					}
-				}}
-			/>
+			{restore.dialog}
+			{reactivate.dialog}
+			{suspend.dialog}
+			{remove.dialog}
 		</div>
 	);
 };

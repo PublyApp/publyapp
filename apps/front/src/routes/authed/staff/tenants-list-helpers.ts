@@ -8,7 +8,14 @@ import {
 
 // Lifecycle order (mirrors the backend TenantStatus enum): a tenant is
 // created Pending and activates when its first owner accepts the invitation.
-const TENANT_STATUS_FILTERS = ['pending', 'active', 'suspended'] as const;
+// « archived » is not a TenantStatus: the API lists archived (soft-deleted)
+// organisations for `status=archived`, next to any other asked status.
+const TENANT_STATUS_FILTERS = [
+	'pending',
+	'active',
+	'suspended',
+	'archived',
+] as const;
 export type TenantStatusFilter = (typeof TENANT_STATUS_FILTERS)[number];
 
 const TENANT_OCCUPANCY_FILTERS = ['full', 'high', 'available'] as const;

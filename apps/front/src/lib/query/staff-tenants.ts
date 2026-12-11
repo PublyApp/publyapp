@@ -47,6 +47,8 @@ export type StaffTenantsQueryVariables = {
 	sortOrder?: SortOrder;
 	cursor?: string;
 	size?: number;
+	/** Archived (soft-deleted) organisations join the list; sent only when true. */
+	includeDeleted?: boolean;
 };
 
 export type StaffTenantRow = {
@@ -71,6 +73,8 @@ export type StaffTenantRow = {
 	connectedAccountsCount: number;
 	postsThisMonthCount: number;
 	pendingInvitationsCount: number;
+	/** Set only for an archived organisation (restorable by staff). */
+	deletedAt: Date | null;
 };
 
 export type StaffTenantDetailsQueryVariables = {
@@ -232,16 +236,24 @@ export const invalidateAllStaffTenantScopes = (
 
 export const buildFindStaffTenantsQueryParameters = (
 	variables: StaffTenantsQueryVariables,
-) => ({
-	...toListQueryParameters({
-		q: variables.q,
-		sortId: variables.sortId,
-		sortOrder: variables.sortOrder,
-		size: variables.size,
-		pagination: { kind: 'cursor', cursor: variables.cursor },
-	}),
-	status: normalizeString(variables.status),
-});
+) => {
+	const base = {
+		...toListQueryParameters({
+			q: variables.q,
+			sortId: variables.sortId,
+			sortOrder: variables.sortOrder,
+			size: variables.size,
+			pagination: { kind: 'cursor', cursor: variables.cursor },
+		}),
+		status: normalizeString(variables.status),
+	};
+	const parameters: typeof base & { includeDeleted?: boolean } = base;
+	// Sent only when true: the API hides archived organisations by default.
+	if (variables.includeDeleted === true) {
+		parameters.includeDeleted = true;
+	}
+	return parameters;
+};
 
 export const toStaffTenantRows = (
 	items: TenantAsStaffListItem[] | null | undefined,
@@ -278,6 +290,7 @@ export const toStaffTenantRows = (
 			connectedAccountsCount: item.connectedAccountsCount ?? 0,
 			postsThisMonthCount: item.postsThisMonthCount ?? 0,
 			pendingInvitationsCount: item.pendingInvitationsCount ?? 0,
+			deletedAt: normalizeDate(item.deletedAt),
 		});
 	}
 
@@ -747,6 +760,29 @@ export const deleteStaffTenantMutationOptions = buildScopedMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
+/** Restore an archived organisation. Errors are shown by the caller through
+ * `getFailureMessage(toApiFailure(error), …)`, so the global handler stays off. */
+const restoreStaffTenantMutationOptions = buildScopedMutationOptions<
+	ApiClient,
+	ApiResponse | undefined,
+	StaffTenantLifeCycleInput
+>(
+	'staff',
+	{
+		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'restore'],
+		mutationFn: (client, variables) =>
+			client.staff.tenants.byTenantId(variables.tenantId).restore.post(),
+		meta: {
+			successMessage: 'tenant-restored-success',
+			skipGlobalErrorHandler: true,
+		},
+	},
+	{ clientAccessor: getClientManager() },
+);
+
+export const useRestoreStaffTenantMutation = () =>
+	useMutation(restoreStaffTenantMutationOptions);
+
 export const useSuspendStaffTenantMutation = () =>
 	useMutation(suspendStaffTenantMutationOptions);
 
@@ -798,6 +834,23 @@ const bulkReactivateStaffTenantsMutationOptions = buildScopedMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
+const bulkRestoreStaffTenantsMutationOptions = buildScopedMutationOptions<
+	ApiClient,
+	BulkTenantActionResult | undefined,
+	BulkStaffTenantActionInput
+>(
+	'staff',
+	{
+		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'bulk-restore'],
+		mutationFn: (client, variables) =>
+			client.staff.tenants.bulkRestore.post(
+				buildBulkTenantIdsBody(variables.tenantIds),
+			),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	},
+	{ clientAccessor: getClientManager() },
+);
+
 const bulkDeleteStaffTenantsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkTenantActionResult | undefined,
@@ -820,6 +873,9 @@ export const useBulkSuspendStaffTenantsMutation = () =>
 
 export const useBulkReactivateStaffTenantsMutation = () =>
 	useMutation(bulkReactivateStaffTenantsMutationOptions);
+
+export const useBulkRestoreStaffTenantsMutation = () =>
+	useMutation(bulkRestoreStaffTenantsMutationOptions);
 
 export const useBulkDeleteStaffTenantsMutation = () =>
 	useMutation(bulkDeleteStaffTenantsMutationOptions);

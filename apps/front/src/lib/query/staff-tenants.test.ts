@@ -527,6 +527,18 @@ describe('deleteStaffTenantMutationOptions', () => {
 });
 
 describe('buildFindStaffTenantsQueryParameters', () => {
+	test('serializes include_deleted only when true', () => {
+		expect(
+			buildFindStaffTenantsQueryParameters({ includeDeleted: true }),
+		).toHaveProperty('includeDeleted', true);
+		expect(
+			buildFindStaffTenantsQueryParameters({ includeDeleted: false }),
+		).not.toHaveProperty('includeDeleted');
+		expect(buildFindStaffTenantsQueryParameters({})).not.toHaveProperty(
+			'includeDeleted',
+		);
+	});
+
 	test('trims supported values and stringifies page size', () => {
 		expect(
 			buildFindStaffTenantsQueryParameters({
@@ -651,8 +663,19 @@ describe('toStaffTenantRows', () => {
 				connectedAccountsCount: 0,
 				postsThisMonthCount: 0,
 				pendingInvitationsCount: 0,
+				deletedAt: null,
 			},
 		]);
+	});
+
+	test('maps deletedAt for an archived organisation only', () => {
+		const archivedAt = new Date('2026-11-01T10:00:00Z');
+		const rows = toStaffTenantRows([
+			{ id: 'tenant-1', name: 'Live' },
+			{ id: 'tenant-2', name: 'Archived', deletedAt: archivedAt },
+		]);
+
+		expect(rows.map((row) => row.deletedAt)).toEqual([null, archivedAt]);
 	});
 
 	test('maps the list row fields added by #2275', () => {
