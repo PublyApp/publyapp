@@ -94,6 +94,30 @@ const staffRoleUsersQueries = ({
 	};
 };
 
+const isSessionLost = (errors: unknown[]) =>
+	errors.some((error) => error !== null && shouldLogoutForFailure(error));
+
+const buildPageHandlers = ({
+	hasNextPage,
+	hasPreviousPage,
+	setPageIndex,
+}: {
+	hasNextPage: boolean;
+	hasPreviousPage: boolean;
+	setPageIndex: (update: (current: number) => number) => void;
+}) => ({
+	onNextPage: () => {
+		if (hasNextPage) {
+			setPageIndex((current) => current + 1);
+		}
+	},
+	onPreviousPage: () => {
+		if (hasPreviousPage) {
+			setPageIndex((current) => Math.max(current - 1, 0));
+		}
+	},
+});
+
 const StaffRoleUsersPage = () => {
 	const navigate = Route.useNavigate();
 	const { roleId } = Route.useParams();
@@ -173,16 +197,13 @@ const StaffRoleUsersPage = () => {
 
 	const detailError = detailQuery.error;
 	const usersError = usersQuery.error;
-	const sessionLost = [detailError, usersError].some(
-		(error) => error !== null && shouldLogoutForFailure(error),
-	);
-	if (shouldLogout || sessionLost) {
+	if (shouldLogout || isSessionLost([detailError, usersError])) {
 		return <LogoutRedirect />;
 	}
 
 	const notFoundNode = (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('staff-role-not-found')}
 			description={t('staff-role-payload-empty')}
@@ -194,6 +215,11 @@ const StaffRoleUsersPage = () => {
 	const hasPreviousPage = pageIndex > 0;
 	const hasNextPage =
 		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
+	const { onNextPage, onPreviousPage } = buildPageHandlers({
+		hasNextPage,
+		hasPreviousPage,
+		setPageIndex,
+	});
 	return (
 		<QueryDisplay
 			query={detailQuery}
@@ -302,16 +328,8 @@ const StaffRoleUsersPage = () => {
 										setPageIndex(0);
 										controller.onSizeChange(nextSize);
 									}}
-									onNextPage={() => {
-										if (hasNextPage) {
-											setPageIndex((current) => current + 1);
-										}
-									}}
-									onPreviousPage={() => {
-										if (hasPreviousPage) {
-											setPageIndex((current) => Math.max(current - 1, 0));
-										}
-									}}
+									onNextPage={onNextPage}
+									onPreviousPage={onPreviousPage}
 									onOpen={(row) =>
 										void navigate({
 											to: '/staff/staff-users/$userId',

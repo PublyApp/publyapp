@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
@@ -50,7 +50,7 @@ public sealed class BulkRevokeStaffInvitations {
 				// One audit row per succeeded id (bulk-action UX conventions §6);
 				// audit logging is observability, so a failure never fails the response.
 				WriteAuditAsync: BulkActionAudits.PerTarget<BulkStaffInvitationActionResult>(
-					AuditActions.InvitationRevoked,
+					InvitationAuditActions.Invitation.Revoked,
 					(log, exception, _, succeededCount) => log.LogError(
 						exception,
 						"Failed to write audit logs for bulk staff invitation revoke; "

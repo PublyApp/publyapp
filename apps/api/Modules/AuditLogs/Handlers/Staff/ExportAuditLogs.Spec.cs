@@ -8,7 +8,11 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Impersonations.Audit;
+using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Roles.Audit;
+using PublyApp.Api.Modules.SystemNotices.Audit;
 
 using Xunit;
 
@@ -35,9 +39,9 @@ public sealed class ExportAuditLogsSpec
 		get {
 			return new() {
 			",",
-			$"{AuditActions.LoginSucceeded},",
-			$"{AuditActions.LoginSucceeded},,"
-				+ AuditActions.InvitationCreated,
+			$"{AuthAuditActions.Auth.Login.Succeeded},",
+			$"{AuthAuditActions.Auth.Login.Succeeded},,"
+				+ InvitationAuditActions.Invitation.Created,
 		};
 		}
 	}
@@ -97,7 +101,7 @@ public sealed class ExportAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.LoginSucceeded
+			AuthAuditActions.Auth.Login.Succeeded
 		);
 
 		var url = AuditLogTestHelper.GetExportUrl(
@@ -132,7 +136,7 @@ public sealed class ExportAuditLogsSpec
 			.ReadAsStringAsync();
 		content.Should().StartWith("Id,UserName");
 		content.Should().Contain(
-			AuditActions.LoginSucceeded
+			AuthAuditActions.Auth.Login.Succeeded
 		);
 	}
 
@@ -151,7 +155,7 @@ public sealed class ExportAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.InvitationAccepted
+			InvitationAuditActions.Invitation.Accepted
 		);
 
 		var url = AuditLogTestHelper.GetExportUrl(
@@ -177,7 +181,7 @@ public sealed class ExportAuditLogsSpec
 		content.Should().StartWith("[");
 		content.Should().EndWith("]");
 		content.Should().Contain(
-			AuditActions.InvitationAccepted
+			InvitationAuditActions.Invitation.Accepted
 		);
 	}
 
@@ -248,17 +252,17 @@ public sealed class ExportAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.StaffRoleCreated
+			RoleAuditActions.Staff.Role.Created
 		);
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.ImpersonationEnded
+			ImpersonationAuditActions.Impersonation.Ended
 		);
 
 		var url = AuditLogTestHelper.GetExportUrl(
 			"csv",
-			actions: [AuditActions.StaffRoleCreated]
+			actions: [RoleAuditActions.Staff.Role.Created]
 		);
 		var request = new HttpRequestMessage(
 			HttpMethod.Get, url
@@ -273,10 +277,10 @@ public sealed class ExportAuditLogsSpec
 		var content = await response.Content
 			.ReadAsStringAsync();
 		content.Should().Contain(
-			AuditActions.StaffRoleCreated
+			RoleAuditActions.Staff.Role.Created
 		);
 		content.Should().NotContain(
-			AuditActions.ImpersonationEnded
+			ImpersonationAuditActions.Impersonation.Ended
 		);
 	}
 
@@ -291,7 +295,7 @@ public sealed class ExportAuditLogsSpec
 					this._Fixture.Factory,
 					TestConstants.StaffAdminEmail
 				);
-		var seededAction = AuditActions.LoginFailed;
+		var seededAction = AuthAuditActions.Auth.Login.Failed;
 		var actorMarker =
 			$"actor-row-{Guid.NewGuid().ToString()[..8]}";
 		var unknownActorMarker =
@@ -342,7 +346,7 @@ public sealed class ExportAuditLogsSpec
 					this._Fixture.Factory,
 					TestConstants.StaffAdminEmail
 				);
-		var seededAction = AuditActions.LoginSucceeded;
+		var seededAction = AuthAuditActions.Auth.Login.Succeeded;
 		var searchMarker =
 			$"203.0.113.{Random.Shared.Next(1, 254)}";
 		var matchMarker =
@@ -402,7 +406,7 @@ public sealed class ExportAuditLogsSpec
 		// validator (which whitelists against AuditActionsRegistry)
 		// accepts the filter. Per-row uniqueness comes from each
 		// row's Details column.
-		var seededAction = AuditActions.SystemNoticeCreated;
+		var seededAction = SystemNoticeAuditActions.System.Notice.Created;
 		var rowMarker =
 			$"row-marker-{Guid.NewGuid().ToString()[..8]}";
 
@@ -631,7 +635,7 @@ public sealed class ExportAuditLogsSpec
 		// AuditActionsRegistry, so the filter has to be a
 		// real action. Override the export max rows to a
 		// small number so the seeded count exceeds it.
-		var seededAction = AuditActions.SystemNoticeDeleted;
+		var seededAction = SystemNoticeAuditActions.System.Notice.Deleted;
 		for (var i = 0; i < 3; i++) {
 			await AuditLogTestHelper
 				.SeedAuditLogAsync(
@@ -681,22 +685,22 @@ public sealed class ExportAuditLogsSpec
 
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory, userId,
-			AuditActions.LoginSucceeded
+			AuthAuditActions.Auth.Login.Succeeded
 		);
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory, userId,
-			AuditActions.LoginFailed
+			AuthAuditActions.Auth.Login.Failed
 		);
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory, userId,
-			AuditActions.InvitationCreated
+			InvitationAuditActions.Invitation.Created
 		);
 
 		var url = AuditLogTestHelper.GetExportUrl(
 			"csv",
 			actions: [
-				AuditActions.LoginSucceeded,
-				AuditActions.LoginFailed,
+				AuthAuditActions.Auth.Login.Succeeded,
+				AuthAuditActions.Auth.Login.Failed,
 			]
 		);
 		var request = new HttpRequestMessage(
@@ -711,10 +715,10 @@ public sealed class ExportAuditLogsSpec
 
 		var body = await response.Content
 			.ReadAsStringAsync();
-		body.Should().Contain(AuditActions.LoginSucceeded);
-		body.Should().Contain(AuditActions.LoginFailed);
+		body.Should().Contain(AuthAuditActions.Auth.Login.Succeeded);
+		body.Should().Contain(AuthAuditActions.Auth.Login.Failed);
 		body.Should()
-			.NotContain(AuditActions.InvitationCreated);
+			.NotContain(InvitationAuditActions.Invitation.Created);
 	}
 
 	[Fact]

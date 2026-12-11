@@ -22,6 +22,7 @@ import { AppToaster } from '~/components/ui/toaster';
 import { getSessionTokensFromBrowser } from '~/lib/api-client/client-manager';
 import { AuthBrandProvider } from '~/lib/auth/auth-brand-context';
 import { isAuthPath } from '~/lib/auth/auth-paths';
+import { readBrowserCookies } from '~/lib/browser-cookie/browser-cookie';
 import { serializePublicRuntimeEnv } from '~/lib/env';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
@@ -169,10 +170,11 @@ const resolveRootContext = async (
 		}
 	}
 	const namespaces = collectI18nNamespaces(matches);
-	if (typeof document === 'undefined') {
+	const cookies = readBrowserCookies();
+	if (cookies === undefined) {
 		return loadI18nForRequest({ data: { namespaces } });
 	}
-	const cookieLocale = parseCookie(document.cookie)[LOCALE_COOKIE_KEY];
+	const cookieLocale = parseCookie(cookies)[LOCALE_COOKIE_KEY];
 	let locale = FALLBACK_LANGUAGE;
 	if (isSupportedLanguage(cookieLocale)) {
 		locale = cookieLocale;
@@ -213,7 +215,7 @@ const RootErrorBoundaryContent = ({
 			return (
 				<AppErrorView
 					embedded={false}
-					icon={<IconLock aria-hidden="true" className="size-7" />}
+					icon={IconLock}
 					code={t('error-401-code')}
 					title={t('authentication-required')}
 					description={t('sign-in-required-description')}
@@ -236,7 +238,7 @@ const RootErrorBoundaryContent = ({
 		return (
 			<AppErrorView
 				embedded={false}
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('error-401-code')}
 				title={t('session-expired')}
 				description={t('session-no-longer-valid-description')}
@@ -262,7 +264,7 @@ const RootErrorBoundaryContent = ({
 			embedded={false}
 			error={error}
 			kind={resolved.kind}
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			title={t('something-went-wrong')}
 			description={t('unexpected-app-error-description')}
 			onRetry={retry}

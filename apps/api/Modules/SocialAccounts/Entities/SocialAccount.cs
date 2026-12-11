@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -55,6 +56,50 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 	// Populated by the service from SocialAccountProject rows; not mapped to a column.
 	// VisibleIn (Task 6) reads this to decide per-project visibility.
 	public List<SocialAccountProject> Projects { get; set; } = [];
+
+	// Specification: a disconnect the user chose (Revoked) is never downgraded to
+	// NeedsReconnect. Shared by MarkNeedsReconnect and the set-based update that
+	// cannot load the entity (session adapter), so the rule lives in one place.
+	public static Expression<Func<SocialAccount, bool>> CanBeFlaggedForReconnect { get; } =
+		account => account.Status != SocialAccountStatus.Revoked;
+
+	/// <summary>The account is usable: fresh secret, no pending cause, success stamped.</summary>
+	public void MarkConnected(
+		SocialCredentialType credentialType,
+		string protectedCredentials,
+		DateTime utcNow
+	) {
+		this.CredentialType = credentialType;
+		this.ProtectedCredentials = protectedCredentials;
+		this.Status = SocialAccountStatus.Active;
+		this.LastError = null;
+		this.LastSuccessAt = utcNow;
+	}
+
+	/// <summary>Flags the account for reconnection; false (and untouched) when Revoked.</summary>
+	public bool MarkNeedsReconnect(string sanitisedCause) {
+		if (!SocialAccount._CanBeFlaggedForReconnect(this)) {
+			return false;
+		}
+
+		this.Status = SocialAccountStatus.NeedsReconnect;
+		this.LastError = sanitisedCause;
+		return true;
+	}
+
+	/// <summary>User-chosen disconnect: Revoked, secret erased, no pending cause.</summary>
+	public void Revoke() {
+		this.Status = SocialAccountStatus.Revoked;
+		this.ProtectedCredentials = string.Empty;
+		this.LastError = null;
+	}
+
+	public void RecordSuccess(DateTime utcNow) {
+		this.LastSuccessAt = utcNow;
+	}
+
+	private static readonly Func<SocialAccount, bool> _CanBeFlaggedForReconnect =
+		SocialAccount.CanBeFlaggedForReconnect.Compile();
 
 	// Safe before the entity is saved (Id is null pre-insert). Used by the junction
 	// constructor in the VisibleIn test without a persisted row.

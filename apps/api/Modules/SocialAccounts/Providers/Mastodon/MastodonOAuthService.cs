@@ -604,11 +604,11 @@ public sealed class MastodonOAuthService {
 			ProtectedCredentials = protectedCredentials,
 		};
 		account.DisplayHandle = handle;
-		account.CredentialType = SocialCredentialType.OAuth;
-		account.ProtectedCredentials = protectedCredentials;
-		account.Status = SocialAccountStatus.Active;
-		account.LastError = null;
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.MarkConnected(
+			SocialCredentialType.OAuth,
+			protectedCredentials,
+			DateTime.UtcNow
+		);
 		// A reconnect refreshes the limits; an instance that advertises nothing
 		// keeps the last known values (never silently reverts to defaults).
 		if (overrides is not null) {

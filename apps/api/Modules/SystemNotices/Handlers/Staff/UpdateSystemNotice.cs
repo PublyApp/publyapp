@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.SystemNotices.Audit;
 using PublyApp.Api.Modules.SystemNotices.Entities;
 using PublyApp.Api.Modules.SystemNotices.Services;
 using PublyApp.Api.Modules.SystemNotices.Validation;
@@ -174,7 +174,7 @@ public sealed class UpdateSystemNotice {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.SystemNoticeUpdated,
+				Action: SystemNoticeAuditActions.System.Notice.Updated,
 				TargetId: noticeIdGuid,
 				Details: new {
 					Severity = severity?.ToString()

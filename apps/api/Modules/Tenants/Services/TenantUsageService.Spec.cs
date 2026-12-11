@@ -727,6 +727,40 @@ public sealed class TenantUsageServiceSpec
 		return tenant.GetRequiredId();
 	}
 
+	[Fact]
+	public async Task ItShouldNotCountAGloballySuspendedMemberAsActive() {
+		// #2737 — "active user" is the usable-account rule: a member whose user is
+		// globally suspended is still a member (total) but is not active.
+		await using var db = this._Fixture.OpenDb();
+		var tenant = new Tenant {
+			Name = $"usage suspended user {Guid.NewGuid():N}",
+			Code = Guid.NewGuid().ToString("N")[..10],
+			Status = TenantStatus.Active,
+			MaxUsers = 20,
+		};
+		await db.Context.Tenant.AddAsync(tenant);
+		await db.Context.SaveChangesAsync();
+		var tenantId = tenant.GetRequiredId();
+		foreach (var userStatus in new[] { UserStatus.Active, UserStatus.Suspended }) {
+			var user = new User {
+				Email = $"usage-suspended-{Guid.NewGuid():N}@example.com",
+				Password = "unused",
+				Status = userStatus,
+				IsVerified = true,
+			};
+			await db.Context.User.AddAsync(user);
+			await db.Context.SaveChangesAsync();
+			await db.Context.UserAccount.AddAsync(UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId));
+			await db.Context.SaveChangesAsync();
+		}
+
+		var result = await this._NewService(tenantId).GetTenantUsageAsync(tenantId);
+
+		Assert.NotNull(result);
+		result.UsersTotal.Should().Be(2);
+		result.UsersActive.Should().Be(1);
+	}
+
 	private async Task<Guid> _SeedRichTenantAsync() {
 		await using var db = this._Fixture.OpenDb();
 

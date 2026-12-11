@@ -9,7 +9,7 @@
   <!-- Central package version definitions -->
   <ItemGroup>
     <!-- ASP.NET Core packages -->
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <!-- ASP.NET Core 11 depends on Microsoft.OpenApi 3.x ([3.11.0, 4.0.0)); the 2.x line is
          no longer loadable. The 3.x writer emits 3.1.2 for an OpenApi3_1 document. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" />
@@ -17,14 +17,14 @@
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="DotNetEnv" Version="3.2.0" />
     <PackageVersion Include="FluentValidation.AspNetCore" Version="11.3.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
     <!-- Transitive-pinned so every project resolves the same patch level as
          Microsoft.EntityFrameworkCore (keep Relational and Design in lockstep with it):
          Npgsql.EFCore.PostgreSQL otherwise drags Tests back below it (CS1705). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Quartz" Version="4.6.0" />
     <!-- Image decode/resize/re-encode for Bluesky blob derivatives (#2170); MIT, native Skia -->
     <PackageVersion Include="SkiaSharp" Version="4.153.1" />
@@ -67,7 +67,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageVersion Include="xunit" Version="2.9.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="FluentAssertions" Version="6.12.1" />
     <PackageVersion Include="Testcontainers" Version="4.13.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.13.0" />
@@ -76,7 +76,7 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing.XUnit" Version="1.1.2" />
     <PackageVersion Include="Moq" Version="4.20.72" />
 
-    <!-- Analyzer packages. Roslyn 5.9.0 is what Microsoft.EntityFrameworkCore.Design 11.0.0
+    <!-- Analyzer packages. Roslyn 5.9.0 is what Microsoft.EntityFrameworkCore.Design 11.0.1
          depends on; keeping 5.0.0 makes central transitive pinning downgrade
          Workspaces.Common and NuGet fails the API restore with NU1107. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
@@ -94,8 +94,8 @@
        with the 11.0.x pins above; drop the pin once Resend depends on a patched WebUtilities itself.
        (The former MessagePack pin was dropped: Aspire.Hosting 13.6.5 requires >= 2.5.307.) -->
   <ItemGroup Label="TransitiveSecurityPins">
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />
   </ItemGroup>
 </Project>
