@@ -91,6 +91,7 @@ public sealed class GetScopeAuthData {
 
 		if (query.IsStaffScope()) {
 			return await GetScopeAuthData._GetStaffAuthDataAsync(
+				authContext,
 				userId,
 				query,
 				logger,
@@ -101,10 +102,33 @@ public sealed class GetScopeAuthData {
 			);
 		}
 
+		return await GetScopeAuthData._HandleTenantScopeAsync(
+			authContext, logger, query, tenantService, accountService, roleService, permissionService, userId, cancellationToken
+		);
+	}
+
+	private static async Task<
+		Results<
+			Ok<GetScopeAuthDataStaff>,
+			Ok<GetScopeAuthDataTenant>,
+			AppForbiddenHttpResult
+		>
+	> _HandleTenantScopeAsync(
+		IRequestAuthContext authContext,
+		ILogger<GetScopeAuthData> logger,
+		GetScopeAuthDataQuery query,
+		ITenantService tenantService,
+		IAccountService accountService,
+		IRoleService roleService,
+		IPermissionService permissionService,
+		Guid userId,
+		CancellationToken cancellationToken
+	) {
 		var tenantId = query.GetTenantScopeId();
 
-		if (tenantId == Guid.Empty) {
-			// Invalid tenant ID format - give generic 403 (don't reveal if tenant exists)
+		// Invalid tenant ID format, or an impersonation session asking for another tenant than its
+		// own: give the same generic 403 as non-membership (don't reveal if the tenant exists).
+		if (tenantId == Guid.Empty || !authContext.MayActOnTenant(tenantId)) {
 			return TypedProblems.Forbidden(
 				"User does not have access to this tenant",
 				ResponseKeys.Forbidden
@@ -205,6 +229,7 @@ public sealed class GetScopeAuthData {
 			AppForbiddenHttpResult
 		>
 	> _GetStaffAuthDataAsync(
+		IRequestAuthContext authContext,
 		Guid userId,
 		GetScopeAuthDataQuery query,
 		ILogger<GetScopeAuthData> logger,
@@ -214,7 +239,9 @@ public sealed class GetScopeAuthData {
 		CancellationToken cancellationToken
 	) {
 		// Staff scope reuses this payload shape with a reserved scope identifier.
-		var isUserStaffUser = await accountService.IsUserStaffUserAsync(userId, cancellationToken);
+		// An impersonation session is for one tenant and never gets it.
+		var isUserStaffUser = authContext.MayActOnStaffSurface()
+			&& await accountService.IsUserStaffUserAsync(userId, cancellationToken);
 
 		if (!isUserStaffUser) {
 			if (logger.IsEnabled(LogLevel.Warning)) {

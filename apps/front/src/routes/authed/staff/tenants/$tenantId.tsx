@@ -77,18 +77,165 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 });
 
-const StaffTenantDetailsPage = () => {
-	const { tenantId } = Route.useParams();
-	const navigate = Route.useNavigate();
-	const { t, i18n } = useTranslation('common');
-	const queryClient = useQueryClient();
-	const [pendingAction, setPendingAction] =
-		useState<PendingLifecycleAction>(null);
-	const [shouldLogout, setShouldLogout] = useState(false);
+type TenantDetails = NonNullable<ReturnType<typeof toStaffTenantDetails>>;
 
+/** The suspend / reactivate / delete confirmations of the tenant page. */
+const useTenantLifecycle = ({
+	tenant,
+	pendingAction,
+	setPendingAction,
+	onSessionExpired,
+}: {
+	tenant: TenantDetails;
+	pendingAction: PendingLifecycleAction;
+	setPendingAction: (action: PendingLifecycleAction) => void;
+	onSessionExpired: () => void;
+}) => {
+	const navigate = Route.useNavigate();
+	const queryClient = useQueryClient();
 	const suspendMutation = useSuspendStaffTenantMutation();
 	const reactivateMutation = useReactivateStaffTenantMutation();
 	const deleteMutation = useDeleteStaffTenantMutation();
+
+	const settleFailure = (error: unknown) => {
+		setPendingAction(null);
+		if (shouldLogoutForFailure(error)) {
+			onSessionExpired();
+		}
+	};
+
+	const handleLifecycleConfirm = async () => {
+		if (pendingAction !== 'suspend' && pendingAction !== 'reactivate') {
+			return;
+		}
+		const mutation =
+			pendingAction === 'suspend' ? suspendMutation : reactivateMutation;
+
+		try {
+			await mutation.mutateAsync({ tenantId: tenant.id });
+		} catch (error) {
+			settleFailure(error);
+			return;
+		}
+
+		setPendingAction(null);
+		await invalidateStaffTenants(queryClient);
+	};
+
+	const handleDeleteConfirm = async () => {
+		try {
+			await deleteMutation.mutateAsync({ tenantId: tenant.id });
+		} catch (error) {
+			settleFailure(error);
+			return;
+		}
+
+		setPendingAction(null);
+		queryClient.removeQueries({
+			queryKey: ['staff', ...STAFF_TENANT_DETAILS_QUERY_KEY],
+		});
+		void invalidateStaffTenants(queryClient);
+		await navigate({ to: '/staff/tenants' });
+	};
+
+	return {
+		handleLifecycleConfirm,
+		handleDeleteConfirm,
+		isLifecyclePending:
+			suspendMutation.isPending || reactivateMutation.isPending,
+		isDeletePending: deleteMutation.isPending,
+	};
+};
+
+const TenantDetailsLoaded = ({
+	tenant,
+	ownersQuery,
+	onSessionExpired,
+}: {
+	tenant: TenantDetails;
+	ownersQuery: ReturnType<typeof useStaffTenantUsersQuery>;
+	onSessionExpired: () => void;
+}) => {
+	const { t, i18n } = useTranslation('common');
+	const [pendingAction, setPendingAction] =
+		useState<PendingLifecycleAction>(null);
+	const lifecycle = useTenantLifecycle({
+		tenant,
+		pendingAction,
+		setPendingAction,
+		onSessionExpired,
+	});
+
+	const isActive = tenant.status === TENANT_STATUS_ACTIVE;
+	const isSuspended = tenant.status === TENANT_STATUS_SUSPENDED;
+	const isLifecycleUnavailable = !isActive && !isSuspended;
+	const lifecycleTitle = resolveLifecycleTitle({ isActive, isSuspended, t });
+	const lifecycleDescription = resolveLifecycleDescription({
+		isActive,
+		isSuspended,
+		tenantName: tenant.name,
+		t,
+	});
+	const lifecycleConfirmLabel = isActive ? t('suspend') : t('reactivate');
+
+	return (
+		<TenantDetailsPageShell
+			tenant={tenant}
+			activeSection="basics"
+			testId="staff-tenant-details-page"
+		>
+			<TenantDetailsStatRow tenant={tenant} query={ownersQuery} t={t} />
+
+			<DetailGrid>
+				<DetailMain>
+					<OrganizationCard tenant={tenant} locale={i18n.language} t={t} />
+					<UsersPreviewCard tenant={tenant} t={t} />
+				</DetailMain>
+				<DetailAside>
+					<OwnersCard tenant={tenant} query={ownersQuery} t={t} />
+					<TenantDangerZone
+						lifecycleTitle={lifecycleTitle}
+						lifecycleDescription={lifecycleDescription}
+						lifecycleConfirmLabel={lifecycleConfirmLabel}
+						isLifecycleUnavailable={isLifecycleUnavailable}
+						canDelete={isSuspended}
+						isDeletePending={lifecycle.isDeletePending}
+						onLifecycleClick={() =>
+							setPendingAction(isActive ? 'suspend' : 'reactivate')
+						}
+						onDeleteClick={() => setPendingAction('delete')}
+						t={t}
+					/>
+				</DetailAside>
+			</DetailGrid>
+
+			<ConfirmDialog
+				isOpen={pendingAction === 'suspend' || pendingAction === 'reactivate'}
+				title={lifecycleTitle}
+				description={lifecycleDescription}
+				confirmLabel={lifecycleConfirmLabel}
+				tone={lifecycleConfirmTone(pendingAction)}
+				isPending={lifecycle.isLifecyclePending}
+				onConfirm={() => void lifecycle.handleLifecycleConfirm()}
+				onOpenChange={(isOpen) => isOpen || setPendingAction(null)}
+			/>
+			<ConfirmDialog
+				isOpen={pendingAction === 'delete'}
+				title={t('confirm-delete-tenant-title')}
+				description={t('confirm-delete-tenant-message')}
+				confirmLabel={t('delete')}
+				isPending={lifecycle.isDeletePending}
+				onConfirm={() => void lifecycle.handleDeleteConfirm()}
+				onOpenChange={(isOpen) => isOpen || setPendingAction(null)}
+			/>
+		</TenantDetailsPageShell>
+	);
+};
+
+const StaffTenantDetailsPage = () => {
+	const { tenantId } = Route.useParams();
+	const { t } = useTranslation('common');
+	const [shouldLogout, setShouldLogout] = useState(false);
 
 	const queries = tenantDetailsQueries({ tenantId });
 	const query = useStaffTenantDetailsQuery(queries.details.variables, {
@@ -111,7 +258,7 @@ const StaffTenantDetailsPage = () => {
 
 	const renderTenantMissingSlot = (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-response-incomplete')}
@@ -136,140 +283,12 @@ const StaffTenantDetailsPage = () => {
 				if (!tenant) {
 					return renderTenantMissingSlot;
 				}
-
-				const isActive = tenant.status === TENANT_STATUS_ACTIVE;
-				const isSuspended = tenant.status === TENANT_STATUS_SUSPENDED;
-				const canSuspend = isActive;
-				const canReactivate = isSuspended;
-				const canDelete = isSuspended;
-				const isLifecycleUnavailable = !canSuspend && !canReactivate;
-				const isLifecyclePending =
-					suspendMutation.isPending || reactivateMutation.isPending;
-
-				const invalidateTenantQueries = async () => {
-					await invalidateStaffTenants(queryClient);
-				};
-
-				const handleLifecycleConfirm = async () => {
-					if (pendingAction !== 'suspend' && pendingAction !== 'reactivate') {
-						return;
-					}
-
-					const action = pendingAction;
-
-					try {
-						if (action === 'suspend') {
-							await suspendMutation.mutateAsync({ tenantId: tenant.id });
-						} else {
-							await reactivateMutation.mutateAsync({ tenantId: tenant.id });
-						}
-					} catch (error) {
-						setPendingAction(null);
-						if (shouldLogoutForFailure(error)) {
-							setShouldLogout(true);
-						}
-						return;
-					}
-
-					setPendingAction(null);
-					await invalidateTenantQueries();
-				};
-
-				const handleDeleteConfirm = async () => {
-					try {
-						await deleteMutation.mutateAsync({ tenantId: tenant.id });
-					} catch (error) {
-						setPendingAction(null);
-						setShouldLogout(shouldLogoutForFailure(error));
-						return;
-					}
-
-					setPendingAction(null);
-					queryClient.removeQueries({
-						queryKey: ['staff', ...STAFF_TENANT_DETAILS_QUERY_KEY],
-					});
-					void invalidateStaffTenants(queryClient);
-					await navigate({ to: '/staff/tenants' });
-				};
-
-				const lifecycleTitle = resolveLifecycleTitle({
-					isActive,
-					isSuspended,
-					t,
-				});
-				const lifecycleDescription = resolveLifecycleDescription({
-					isActive,
-					isSuspended,
-					tenantName: tenant.name,
-					t,
-				});
-				const lifecycleConfirmLabel = isActive ? t('suspend') : t('reactivate');
-
 				return (
-					<TenantDetailsPageShell
+					<TenantDetailsLoaded
 						tenant={tenant}
-						activeSection="basics"
-						testId="staff-tenant-details-page"
-					>
-						<TenantDetailsStatRow tenant={tenant} query={ownersQuery} t={t} />
-
-						<DetailGrid>
-							<DetailMain>
-								<OrganizationCard
-									tenant={tenant}
-									locale={i18n.language}
-									t={t}
-								/>
-								<UsersPreviewCard tenant={tenant} t={t} />
-							</DetailMain>
-							<DetailAside>
-								<OwnersCard tenant={tenant} query={ownersQuery} t={t} />
-								<TenantDangerZone
-									lifecycleTitle={lifecycleTitle}
-									lifecycleDescription={lifecycleDescription}
-									lifecycleConfirmLabel={lifecycleConfirmLabel}
-									isLifecycleUnavailable={isLifecycleUnavailable}
-									canDelete={canDelete}
-									isDeletePending={deleteMutation.isPending}
-									onLifecycleClick={() =>
-										setPendingAction(isActive ? 'suspend' : 'reactivate')
-									}
-									onDeleteClick={() => setPendingAction('delete')}
-									t={t}
-								/>
-							</DetailAside>
-						</DetailGrid>
-
-						<ConfirmDialog
-							isOpen={
-								pendingAction === 'suspend' || pendingAction === 'reactivate'
-							}
-							title={lifecycleTitle}
-							description={lifecycleDescription}
-							confirmLabel={lifecycleConfirmLabel}
-							tone={lifecycleConfirmTone(pendingAction)}
-							isPending={isLifecyclePending}
-							onConfirm={() => void handleLifecycleConfirm()}
-							onOpenChange={(isOpen) => {
-								if (!isOpen) {
-									setPendingAction(null);
-								}
-							}}
-						/>
-						<ConfirmDialog
-							isOpen={pendingAction === 'delete'}
-							title={t('confirm-delete-tenant-title')}
-							description={t('confirm-delete-tenant-message')}
-							confirmLabel={t('delete')}
-							isPending={deleteMutation.isPending}
-							onConfirm={() => void handleDeleteConfirm()}
-							onOpenChange={(isOpen) => {
-								if (!isOpen) {
-									setPendingAction(null);
-								}
-							}}
-						/>
-					</TenantDetailsPageShell>
+						ownersQuery={ownersQuery}
+						onSessionExpired={() => setShouldLogout(true)}
+					/>
 				);
 			}}
 		</QueryDisplay>

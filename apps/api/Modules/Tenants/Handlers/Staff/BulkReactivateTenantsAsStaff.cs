@@ -9,8 +9,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 
 namespace PublyApp.Api.Modules.Tenants.Handlers.Staff;
@@ -48,7 +48,7 @@ public sealed class BulkReactivateTenantsAsStaff {
 			TenantBulkActionOptions.Create(
 				tenantService.BulkReactivateAsync,
 				"Bulk reactivate completed: {Succeeded} succeeded, {Failed} failed",
-				AuditActions.TenantBulkReactivated,
+				TenantAuditActions.Tenant.Bulk.Reactivated,
 				"Failed to write audit logs for tenant bulk reactivate by staff user {UserId}",
 				result => new {
 					Count = result.SucceededCount,

@@ -5,7 +5,7 @@ using FluentAssertions;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -61,7 +61,7 @@ public sealed class RestoreTenantAsStaffSpec
 
 		var logs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
-			AuditActions.TenantRestored,
+			TenantAuditActions.Tenant.Restored,
 			actorUserId,
 			startedAt
 		);

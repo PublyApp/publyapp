@@ -10,7 +10,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
 
 using Xunit;
@@ -80,7 +80,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 			var audit = await verify.AuditLog
 				.Where(a => a.TargetId == Guid.Parse(definitionId))
 				.SingleOrDefaultAsync(a =>
-					a.Action == AuditActions.JobSystemJobTriggered
+					a.Action == JobAuditActions.Job.SystemJob.Triggered
 				);
 			audit.Should().NotBeNull("the trigger is audit-logged");
 		} finally {
@@ -116,7 +116,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 			(await verify.SystemJobOccurrence.AnyAsync(o => o.JobKey == jobKey))
 				.Should().BeFalse();
 			(await verify.AuditLog.AnyAsync(a =>
-				a.Action == AuditActions.JobSystemJobTriggered
+				a.Action == JobAuditActions.Job.SystemJob.Triggered
 				&& a.TargetId == Guid.Parse(definitionId)
 			)).Should().BeFalse();
 		} finally {
@@ -189,7 +189,7 @@ public sealed class TriggerSystemJobDefinitionForStaffSpec : IClassFixture<ApiFi
 			(await verify.SystemJobOccurrence.AnyAsync(o => o.JobKey == jobKey))
 				.Should().BeFalse();
 			(await verify.AuditLog.AnyAsync(a =>
-				a.Action == AuditActions.JobSystemJobTriggered
+				a.Action == JobAuditActions.Job.SystemJob.Triggered
 				&& a.TargetId == Guid.Parse(definitionId)
 			)).Should().BeFalse();
 		} finally {

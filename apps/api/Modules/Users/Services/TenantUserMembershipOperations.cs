@@ -165,9 +165,7 @@ internal static class TenantUserMembershipOperations {
 						account.GetRequiredId(),
 						cancellationToken
 					)
-					&& account.Status != AccountStatus.Suspended
-					&& !user.IsDeleted
-					&& user.Status != UserStatus.Suspended;
+					&& account.IsUsableFor(user);
 
 				if (isActiveAdmin) {
 					if (activeAdminCount <= 1) {

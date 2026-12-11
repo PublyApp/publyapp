@@ -25,11 +25,8 @@
 		".agent/**",
 		".agents/**",
 		".claude/**",
-		".codex/**",
 		".continue/**",
 		".cursor/**",
-		".gemini/**",
-		".opencode/**",
 		".pi/**",
 		".roo/**",
 		".windsurf/**"
@@ -122,9 +119,177 @@
 			}
 		},
 		{
+			"files": ["apps/front/src/**", "apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-globals": [
+					"error",
+					{
+						"name": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"name": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					}
+				],
+				"no-restricted-properties": [
+					"error",
+					{
+						"object": "window",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "window",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "globalThis",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "globalThis",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "self",
+						"property": "localStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "self",
+						"property": "sessionStorage",
+						"message": "Use browserStorage (lib/browser-storage); only its adapter touches the platform storage API."
+					},
+					{
+						"object": "document",
+						"property": "cookie",
+						"message": "Read cookies through readBrowserCookies (lib/browser-cookie)."
+					}
+				]
+			}
+		},
+		{
+			"files": ["apps/mobile/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "expo-secure-store",
+								"message": "Use secureStorage (lib/secure-storage); only ExpoSecureStoreAdapter imports expo-secure-store."
+							}
+						]
+					}
+				],
+				"no-console": "error"
+			}
+		},
+		{
+			"files": [
+				"apps/front/src/lib/browser-storage/adapters/**",
+				"apps/front/src/lib/browser-cookie/browser-cookie.ts",
+				"apps/mobile/src/lib/secure-storage/expo-secure-store-adapter.ts",
+				"apps/front/src/__tests__/**",
+				"apps/front/src/**/*.test.ts",
+				"apps/front/src/**/*.test.tsx",
+				"apps/mobile/src/**/*.test.ts",
+				"apps/mobile/src/**/*.test.tsx"
+			],
+			"rules": {
+				"no-restricted-globals": "off",
+				"no-restricted-properties": "off",
+				"no-restricted-imports": "off"
+			}
+		},
+		{
 			"files": ["apps/front/src/**"],
 			"rules": {
 				"complexity": ["error", { "max": 60 }]
+			}
+		},
+		{
+			"files": ["apps/front/src/**"],
+			"excludeFiles": [
+				"apps/front/src/lib/query/**",
+				"apps/front/src/**/*.test.{ts,tsx}",
+				"apps/front/src/test-helpers/**",
+				"apps/front/src/routes/__root.tsx",
+				"apps/front/src/routes/authed/staff/_staff-list-team.tsx",
+				"apps/front/src/routes/authed/staff/jobs/_permissions.ts",
+				"apps/front/src/routes/authed/staff/jobs/dead-letter.tsx",
+				"apps/front/src/routes/authed/staff/roles/$roleId/_assign-permission.ts",
+				"apps/front/src/lib/navigation/entity-crumb.tsx"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@tanstack/react-query",
+								"importNames": [
+									"useQuery",
+									"useSuspenseQuery",
+									"useInfiniteQuery",
+									"useSuspenseInfiniteQuery",
+									"useQueries",
+									"useSuspenseQueries",
+									"usePrefetchQuery",
+									"usePrefetchInfiniteQuery",
+									"useMutation",
+									"queryOptions",
+									"infiniteQueryOptions"
+								],
+								"message": "Declare queries and mutations once in apps/front/src/lib/query as react-query-kit router leaves and import that declaration (#2766)."
+							},
+							{
+								"name": "react-query-kit",
+								"importNames": ["router"],
+								"message": "Only apps/front/src/lib/query declares routers; consume the exported router leaf (#2766)."
+							},
+							{
+								"name": "react-query-kit",
+								"importNames": [
+									"createQuery",
+									"createSuspenseQuery",
+									"createInfiniteQuery",
+									"createSuspenseInfiniteQuery",
+									"createMutation"
+								],
+								"message": "Declare a router leaf (router.query via lib/query/kit.ts), not a standalone create* hook: one key family, one identity (#2766)."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["apps/front/src/lib/query/**"],
+			"excludeFiles": ["apps/front/src/**/*.test.{ts,tsx}"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "react-query-kit",
+								"importNames": [
+									"createQuery",
+									"createSuspenseQuery",
+									"createInfiniteQuery",
+									"createSuspenseInfiniteQuery",
+									"createMutation"
+								],
+								"message": "Declare a router leaf (router.query via lib/query/kit.ts), not a standalone create* hook: one key family, one identity (#2766)."
+							}
+						]
+					}
+				]
 			}
 		},
 		{

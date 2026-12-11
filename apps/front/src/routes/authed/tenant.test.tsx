@@ -98,6 +98,14 @@ vi.mock('@tanstack/react-query', () => ({
 	}),
 }));
 
+// The mocked `useQuery` above feeds every query the same non-permissions
+// state, so the real facade would see a "ready" payload with no `can`. Rail
+// filtering is out of scope here (covered in route-metadata.test.tsx): a
+// pending facade keeps the full rail, as before the permissions gate.
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'pending', can: () => false }),
+}));
+
 vi.mock('~/lib/hooks/use-hydrated', () => ({
 	useHydrated: () => true,
 }));

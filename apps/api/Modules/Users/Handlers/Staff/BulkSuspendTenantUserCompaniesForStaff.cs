@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -29,7 +29,7 @@ public sealed class BulkSuspendTenantUserCompaniesForStaff {
 		return TenantUserCompanyShared.RunAsync(
 			userId,
 			body,
-			AuditActions.TenantUserCompaniesBulkSuspended,
+			UserAuditActions.Tenant.User.Companies.Bulk.Suspended,
 			(id, ids, token) =>
 				tenantUserCompanyMembershipService
 					.BulkSuspendTenantUserCompaniesForStaffAsync(new(id, ids), token),

@@ -162,8 +162,7 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 			return BulkStaffInvitationActionFailureReasons.AlreadyAccepted;
 		}
 
-		invitation.Status = InvitationStatus.Revoked;
-		invitation.RevokedAt = now;
+		invitation.Revoke(now);
 		if (this._Logger.IsEnabled(LogLevel.Information)) {
 			this._Logger.LogInformation("Revoked invitation {InvitationId}", invitationId);
 		}
@@ -227,8 +226,7 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 			return new RevokeInvitationForStaffResult.AlreadyAccepted();
 		}
 
-		invitation.Status = InvitationStatus.Revoked;
-		invitation.RevokedAt = DateTime.UtcNow;
+		invitation.Revoke(DateTime.UtcNow);
 
 		// Synchronous outbox cancellation retired (design §5.4): the email job's send-time
 		// locked eligibility recheck is now the authoritative gate — a revoked
