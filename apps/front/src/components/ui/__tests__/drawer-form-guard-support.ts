@@ -7189,7 +7189,7 @@ const resolvePropertyAccessValue = (
  * same machinery as the wrapper check, so there is no spelling the wrapper
  * check accepts that discovery can miss.
  */
-export const resolveDrawerTagName = (
+const resolveDrawerTagName = (
 	tagNameNode: Node,
 	project: Project,
 	reassignedNamesByFile: Map<string, Set<string>>,
