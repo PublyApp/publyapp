@@ -322,19 +322,20 @@ test('the commit-msg hook refuses a foreign author and tolerates a broken run', 
 	);
 	const file = messageFile(repo, 'fix: subject\n');
 	const runHook = (identity: Identity, stubExit?: string): RunResult => {
+		const env: NodeJS.ProcessEnv = {
+			...process.env,
+			...identityEnv(identity),
+			HOME: home,
+		};
+
+		if (stubExit !== undefined) {
+			env.HOOK_STUB_EXIT = stubExit;
+		}
+
 		const result = spawnSync(
 			'sh',
 			[path.join(repoRoot(), '.husky/commit-msg'), file],
-			{
-				encoding: 'utf8',
-				cwd: repo,
-				env: {
-					...process.env,
-					...identityEnv(identity),
-					HOME: home,
-					...(stubExit === undefined ? {} : { HOOK_STUB_EXIT: stubExit }),
-				},
-			},
+			{ encoding: 'utf8', cwd: repo, env },
 		);
 
 		return {
