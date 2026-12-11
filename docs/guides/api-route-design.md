@@ -152,7 +152,7 @@ public static partial class Routes {
 List-page multi-select bulk actions (revoke, suspend, reactivate, delete, remove,
 etc.) follow a fixed shape:
 
-- Route: `POST /staff/<resource>/bulk-<action>` (kebab-case in `RoutePath.cs`)
+- Route: `POST /staff/<resource>/bulk-<action>` (kebab-case, constants in `apps/api/Lib/Routes/Routes.cs` and the module `Routes.<Domain>.cs` files)
 - Body: `{ <entity>Ids: ["...", "..."] }`
 - Response: partial-success contract — `{ succeededCount, failedCount, failedItems: [{ id, reason }] }`
 
