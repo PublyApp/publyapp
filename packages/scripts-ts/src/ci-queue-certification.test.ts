@@ -235,6 +235,7 @@ const prRun = (overrides: Partial<WorkflowRun> = {}): WorkflowRun => ({
 	event: 'pull_request',
 	conclusion: 'success',
 	run_attempt: 1,
+	pull_request_base_refs: ['develop'],
 	...overrides,
 });
 
@@ -337,6 +338,20 @@ test('the proof is the one of the run real final attempt, never a forged higher 
 		),
 		[],
 	);
+});
+
+test('a run whose pull request does not target develop proves nothing', () => {
+	const proofs = { 'ci-queue-proof-10-1': proofFor() };
+	for (const pull_request_base_refs of [[], ['x'], ['develop', 'x']]) {
+		assert.deepEqual(
+			collectQueueProofs(
+				source([prRun({ pull_request_base_refs })], proofs),
+				1,
+			),
+			[],
+			JSON.stringify(pull_request_base_refs),
+		);
+	}
 });
 
 test('a run without an artifact proves nothing and is not an error', () => {

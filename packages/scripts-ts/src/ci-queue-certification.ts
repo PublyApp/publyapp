@@ -55,7 +55,7 @@ export const LANE_POLICY: Record<
 	},
 	front: {
 		certifiable: true,
-		why: 'build, guards, typecheck and the 4 vitest shards run the same commands on both events',
+		why: 'build, guards, typecheck and the 4 vitest shards run the same commands on both events (test:preuves picks its diff base by event, but declares the same proofs for an identical tree)',
 	},
 	docs: {
 		certifiable: true,
@@ -63,7 +63,7 @@ export const LANE_POLICY: Record<
 	},
 	react: {
 		certifiable: true,
-		why: 'React Doctor scans the files changed since the base; with an identical tree the queue scope is a subset of the pull-request scope',
+		why: 'React Doctor scans the files changed since the base; with an identical tree the queue scope is a subset of the pull-request scope (known blind spot: a develop that moved a file the pull request restored)',
 	},
 };
 
@@ -296,7 +296,9 @@ const proofRuns = (runs: readonly WorkflowRun[], headSha: string) =>
 				run.head_sha === headSha &&
 				run.path === CERTIFYING_WORKFLOW_PATH &&
 				run.event === 'pull_request' &&
-				run.conclusion === 'success',
+				run.conclusion === 'success' &&
+				run.pull_request_base_refs.length > 0 &&
+				run.pull_request_base_refs.every((ref) => ref === 'develop'),
 		)
 		.sort((left, right) => right.id - left.id)
 		.slice(0, MAX_PROOF_RUNS);
