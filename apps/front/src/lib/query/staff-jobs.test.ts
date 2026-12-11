@@ -231,6 +231,24 @@ describe('detail fetchers', () => {
 	});
 });
 
+describe('empty responses keep their specific cause', () => {
+	test('dead-letter detail without a detail names the dead letter', async () => {
+		const get = vi
+			.fn<ReturnType<StaffJobs['deadLetter']['byDeadLetterId']>['get']>()
+			.mockResolvedValue({});
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { jobs: { deadLetter: { byDeadLetterId } } },
+		});
+
+		await expect(
+			staffJobsApi.deadLetterDetail.fetcher({ deadLetterId: 'dl-1' }),
+		).rejects.toThrow('staff dead letter result was empty');
+	});
+});
+
 describe('mutations', () => {
 	test('requeue posts the optional note as an untyped string body', async () => {
 		const post = vi

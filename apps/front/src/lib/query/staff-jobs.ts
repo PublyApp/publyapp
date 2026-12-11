@@ -242,6 +242,7 @@ export const buildFindStaffSystemJobDefinitionsQueryParameters = (
  */
 export const staffJobsApi = router(['staff', 'staff-jobs'], {
 	queue: staff.query<FindJobQueueItemsResponse, StaffJobQueueQueryVariables>({
+		emptyMessage: 'staff job queue result was empty',
 		fetch: (client, variables) =>
 			client.staff.jobs.queue.get({
 				queryParameters: buildFindStaffJobQueueQueryParameters(variables),
@@ -251,6 +252,7 @@ export const staffJobsApi = router(['staff', 'staff-jobs'], {
 		JobQueueItemDetail,
 		StaffJobQueueDetailsQueryVariables
 	>({
+		emptyMessage: 'staff job queue item result was empty',
 		fetch: (client, { queueItemId }) =>
 			client.staff.jobs.queue.byQueueItemId(queueItemId).get(),
 	}),
@@ -258,6 +260,7 @@ export const staffJobsApi = router(['staff', 'staff-jobs'], {
 		FindDeadLettersResponse,
 		StaffDeadLettersQueryVariables
 	>({
+		emptyMessage: 'staff dead letters result was empty',
 		fetch: (client, variables) =>
 			client.staff.jobs.deadLetter.get({
 				queryParameters: buildFindStaffDeadLettersQueryParameters(variables),
@@ -267,6 +270,7 @@ export const staffJobsApi = router(['staff', 'staff-jobs'], {
 		DeadLetterDetail,
 		StaffDeadLetterDetailsQueryVariables
 	>({
+		emptyMessage: 'staff dead letter result was empty',
 		fetch: async (client, { deadLetterId }) =>
 			(await client.staff.jobs.deadLetter.byDeadLetterId(deadLetterId).get())
 				?.detail,
@@ -275,6 +279,7 @@ export const staffJobsApi = router(['staff', 'staff-jobs'], {
 		FindSystemJobDefinitionsResponse,
 		StaffSystemJobDefinitionsQueryVariables
 	>({
+		emptyMessage: 'staff system job definitions result was empty',
 		fetch: (client, variables) =>
 			client.staff.jobs.systemJobs.get({
 				queryParameters:
@@ -285,6 +290,7 @@ export const staffJobsApi = router(['staff', 'staff-jobs'], {
 		SystemJobDefinitionDetail,
 		StaffSystemJobDefinitionDetailsQueryVariables
 	>({
+		emptyMessage: 'staff system job definition result was empty',
 		fetch: (client, { systemJobId }) =>
 			client.staff.jobs.systemJobs.bySystemJobId(systemJobId).get(),
 	}),
