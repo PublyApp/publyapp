@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 
 namespace PublyApp.Api.Modules.Tenants.Handlers.Staff;
@@ -27,7 +27,7 @@ public sealed class RestoreTenantAsStaff {
 			tenantId,
 			new TenantLifecycleActionOptions(
 				"restore",
-				AuditActions.TenantRestored,
+				TenantAuditActions.Tenant.Restored,
 				"Tenant restored successfully",
 				ResponseKeys.TenantRestoredSuccess,
 				async (id, ct) => await tenantService.RestoreTenantByIdForStaffAsync(id, ct) switch {

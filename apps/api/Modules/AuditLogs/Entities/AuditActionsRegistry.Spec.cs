@@ -1,6 +1,11 @@
 
 using FluentAssertions;
 
+using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Jobs.Audit;
+using PublyApp.Api.Modules.Tenants.Audit;
+
 using Xunit;
 
 namespace PublyApp.Api.Modules.AuditLogs.Entities;
@@ -10,9 +15,9 @@ public sealed class AuditActionsRegistrySpec {
 	public void ItShouldExposeAllAuditActionConstantsSortedAlphabetically() {
 		var all = AuditActionsRegistry.All;
 
-		all.Should().Contain(AuditActions.LoginSucceeded);
-		all.Should().Contain(AuditActions.LoginFailed);
-		all.Should().Contain(AuditActions.InvitationCreated);
+		all.Should().Contain(AuthAuditActions.Auth.Login.Succeeded);
+		all.Should().Contain(AuthAuditActions.Auth.Login.Failed);
+		all.Should().Contain(InvitationAuditActions.Invitation.Created);
 		all.Should().BeInAscendingOrder();
 		all.Should().OnlyHaveUniqueItems();
 	}
@@ -37,8 +42,8 @@ public sealed class AuditActionsRegistrySpec {
 	// #1485: tenant restore (plan #365, D3) adds the single and bulk restore keys.
 	[Fact]
 	public void ItShouldExposeTheTenantRestoreAuditActions() {
-		AuditActions.TenantRestored.Should().Be("tenant.restored");
-		AuditActions.TenantBulkRestored.Should().Be("tenant.bulk.restored");
+		TenantAuditActions.Tenant.Restored.Should().Be("tenant.restored");
+		TenantAuditActions.Tenant.Bulk.Restored.Should().Be("tenant.bulk.restored");
 		AuditActionsRegistry.All.Should().Contain("tenant.restored");
 		AuditActionsRegistry.All.Should().Contain("tenant.bulk.restored");
 	}
@@ -48,10 +53,10 @@ public sealed class AuditActionsRegistrySpec {
 	// Task 1 step 1 of the A5 plan.
 	[Fact]
 	public void ItShouldExposeTheJobsA5AuditActions() {
-		AuditActionsRegistry.All.Should().Contain(AuditActions.JobDeadLetterRequeued);
-		AuditActionsRegistry.All.Should().Contain(AuditActions.JobSystemJobEnabled);
-		AuditActionsRegistry.All.Should().Contain(AuditActions.JobSystemJobDisabled);
-		AuditActionsRegistry.All.Should().Contain(AuditActions.JobSystemJobCronUpdated);
-		AuditActionsRegistry.All.Should().Contain(AuditActions.JobSystemJobTriggered);
+		AuditActionsRegistry.All.Should().Contain(JobAuditActions.Job.DeadLetter.Requeued);
+		AuditActionsRegistry.All.Should().Contain(JobAuditActions.Job.SystemJob.Enabled);
+		AuditActionsRegistry.All.Should().Contain(JobAuditActions.Job.SystemJob.Disabled);
+		AuditActionsRegistry.All.Should().Contain(JobAuditActions.Job.SystemJob.CronUpdated);
+		AuditActionsRegistry.All.Should().Contain(JobAuditActions.Job.SystemJob.Triggered);
 	}
 }

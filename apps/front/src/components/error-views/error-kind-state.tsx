@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorToneFromKind } from '~/components/ui/error-tone';
 import type { ErrorTone } from '~/components/ui/error-tone';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 import type { ErrorKind } from '~/lib/error-kind';
 import { classifyError } from '~/lib/error-kind';
 import { useOnline } from '~/lib/hooks/use-online';
@@ -24,7 +24,7 @@ import { BackHomeButton, RetryButton } from './error-actions';
  * translated title/sentence, and which action pair belongs on the screen.
  */
 type ErrorKindPresentation = {
-	icon: ReactNode;
+	icon: TablerIcon;
 	tone: ErrorTone;
 	role: 'alert' | 'status';
 	title: string;
@@ -33,8 +33,6 @@ type ErrorKindPresentation = {
 	actions: 'pair' | 'back' | 'none';
 };
 
-const iconOf = (Icon: TablerIcon) => <Icon aria-hidden="true" />;
-
 const presentationOf = (
 	kind: ErrorKind,
 	t: (key: string) => string,
@@ -42,7 +40,7 @@ const presentationOf = (
 	switch (kind) {
 		case 'offline':
 			return {
-				icon: iconOf(IconWifiOff),
+				icon: IconWifiOff,
 				tone: errorToneFromKind(kind),
 				role: 'status',
 				title: t('offline-title'),
@@ -51,7 +49,7 @@ const presentationOf = (
 			};
 		case 'not_found':
 			return {
-				icon: iconOf(IconZoomQuestion),
+				icon: IconZoomQuestion,
 				tone: errorToneFromKind(kind),
 				role: 'alert',
 				title: t('page-not-found'),
@@ -60,7 +58,7 @@ const presentationOf = (
 			};
 		case 'forbidden':
 			return {
-				icon: iconOf(IconLock),
+				icon: IconLock,
 				tone: errorToneFromKind(kind),
 				role: 'alert',
 				title: t('no-access-title'),
@@ -69,7 +67,7 @@ const presentationOf = (
 			};
 		case 'server':
 			return {
-				icon: iconOf(IconServerOff),
+				icon: IconServerOff,
 				tone: errorToneFromKind(kind),
 				role: 'alert',
 				title: t('error-500-title'),
@@ -78,7 +76,7 @@ const presentationOf = (
 			};
 		case 'unknown':
 			return {
-				icon: iconOf(IconAlertTriangle),
+				icon: IconAlertTriangle,
 				tone: errorToneFromKind(kind),
 				role: 'alert',
 				title: t('query-display-error-default'),
@@ -177,12 +175,11 @@ export const ErrorKindState = ({
 	}
 
 	return (
-		<StateView
+		<ErrorStateSurface
 			icon={presentation.icon}
 			tone={presentation.tone}
 			scale={scale}
 			role={presentation.role}
-			ariaLive={presentation.role === 'alert' ? 'assertive' : 'polite'}
 			title={title ?? presentation.title}
 			titleRef={titleRef}
 			description={description ?? presentation.description}

@@ -29,6 +29,10 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session> {
 			.HasDefaultValueSql("uuidv7()");
 
 		builder
+			.Property(session => session.ImpersonatedTenantId)
+			.HasColumnName("impersonated_tenant_id");
+
+		builder
 			.HasOne(session => session.User)
 			.WithMany(user => user.Sessions)
 			.HasForeignKey(session => session.UserId)

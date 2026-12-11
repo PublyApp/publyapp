@@ -655,10 +655,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// organisations concerned, and the ones expiring within seven days.
 		var expiringBoundary = now.AddDays(7);
 		var pendingInvitationRows = await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& baseQuery.Any(tenant => tenant.Id == invitation.TenantId)
@@ -787,10 +785,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken);
 
 		var invitationCounts = (await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& tenantIds.Contains(invitation.TenantId.Value)
@@ -1077,35 +1073,31 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		Guid? defaultRoleId
 	) {
 		var invitationTokens = new List<(string Email, string Token)>();
-		var expiresAt = DateTime.UtcNow.AddDays(7);
+		var now = DateTime.UtcNow;
 		var memberRoleIds = defaultRoleId is { } roleId
 			? new List<Guid> { roleId }
 			: new List<Guid>();
 
 		foreach (var (email, isOwner) in args.InitialUsers) {
-			var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
-			var invitation = Invitation.CreateTenantInvitationWithRoles(
+			var invitation = Invitation.IssueForTenant(
 				email,
 				tenantId,
 				isOwner ? new List<Guid> { fullAccessRoleId } : new List<Guid>(memberRoleIds),
 				args.InvitedByUserId,
-				expiresAt,
-				token
+				now
 			);
 
-			invitation.ValidateInvitationType();
 			this._DbContext.Invitation.Add(invitation);
 
 			// Durable delivery record in the same transaction as the
 			// invitation and the tenant itself (round-5 API F3).
 			var initialUserOutboxRow = InvitationEmailOutbox.CreateTenantInvitation(
-				email, args.Name, token
+				email, args.Name, invitation.Token
 			);
 			initialUserOutboxRow.Invitation = invitation;
 			this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
 
-			invitationTokens.Add((email, token));
+			invitationTokens.Add((email, invitation.Token));
 		}
 
 		return invitationTokens;
@@ -1154,11 +1146,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		// Atomic update with WHERE clause checking current state (race condition safe)
 		var rowsAffected = await this._DbContext.Tenant
-			.Where(t =>
-				t.Id == tenantId &&
-				!t.IsDeleted &&
-				t.Status != TenantStatus.Suspended &&
-				t.Status == TenantStatus.Active)
+			.Where(Tenant.IsUsable)
+			.Where(t => t.Id == tenantId)
 			.ExecuteUpdateAsync(
 				setters => setters
 					.SetProperty(t => t.Status, TenantStatus.Suspended)

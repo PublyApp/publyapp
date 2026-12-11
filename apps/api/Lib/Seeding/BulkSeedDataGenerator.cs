@@ -235,7 +235,7 @@ public class BulkSeedDataGenerator {
 	private void _GenerateTenantUserAccounts() {
 		this._TenantUserAccounts = [];
 
-		var activeTenants = this._Tenants.Where(t => !t.IsDeleted && t.Status == TenantStatus.Active).ToList();
+		var activeTenants = this._Tenants.Where(Tenant.IsUsable.Compile()).ToList();
 		var tenantIds = activeTenants.Select(t => t.GetRequiredId()).ToList();
 
 		// Power users: 10-50 tenant memberships each
@@ -331,7 +331,7 @@ public class BulkSeedDataGenerator {
 	private void _GenerateProjects() {
 		this._Projects = new List<Project>();
 
-		var activeTenants = this._Tenants.Where(t => !t.IsDeleted && t.Status == TenantStatus.Active).ToList();
+		var activeTenants = this._Tenants.Where(Tenant.IsUsable.Compile()).ToList();
 
 		foreach (var tenant in activeTenants) {
 			var projectCount = this._Faker.Random.Int(3, this._ProjectsPerTenant);

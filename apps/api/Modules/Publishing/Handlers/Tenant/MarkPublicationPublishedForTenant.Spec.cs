@@ -10,6 +10,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -84,7 +85,7 @@ public sealed class MarkPublicationPublishedForTenantSpec : IClassFixture<ApiFix
 		audit.Should().ContainSingle(
 			"exactly one confirmation, one audit entry"
 		);
-		audit[0].Action.Should().Be(AuditActions.PublicationMarkedPublished);
+		audit[0].Action.Should().Be(PublishingAuditActions.Publication.MarkedPublished);
 		audit[0].UserId.Should().Be(acmeAdminId);
 		audit[0].TargetId.Should().Be(publicationId);
 	}
@@ -438,7 +439,7 @@ public sealed class MarkPublicationPublishedForTenantSpec : IClassFixture<ApiFix
 		await using var db = this._Fixture.OpenDb();
 		return await db.Context.AuditLog
 			.AsNoTracking()
-			.Where(entry => entry.Action == AuditActions.PublicationMarkedPublished
+			.Where(entry => entry.Action == PublishingAuditActions.Publication.MarkedPublished
 				&& entry.TargetId == publicationId)
 			.ToListAsync();
 	}

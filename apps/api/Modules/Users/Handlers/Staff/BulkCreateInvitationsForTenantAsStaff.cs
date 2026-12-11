@@ -11,8 +11,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -162,14 +162,12 @@ public sealed class BulkCreateInvitationsForTenantAsStaffBodyValidator
 internal sealed class BulkTenantInvitationItemContext {
 	public BulkTenantInvitationItemContext(
 		Guid tenantId,
-		string tenantName,
 		Guid actorUserId,
 		HashSet<Guid> validRoleIds,
 		HashSet<string> existingInvitationEmails,
 		HashSet<string> seenEmails
 	) {
 		this.TenantId = tenantId;
-		this.TenantName = tenantName;
 		this.ActorUserId = actorUserId;
 		this.ValidRoleIds = validRoleIds;
 		this.ExistingInvitationEmails = existingInvitationEmails;
@@ -177,7 +175,6 @@ internal sealed class BulkTenantInvitationItemContext {
 	}
 
 	public Guid TenantId { get; }
-	public string TenantName { get; }
 	public Guid ActorUserId { get; }
 	public HashSet<Guid> ValidRoleIds { get; }
 	public HashSet<string> ExistingInvitationEmails { get; }
@@ -274,7 +271,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 
 		var context = new BulkTenantInvitationItemContext(
 			tenantId: tenantIdGuid,
-			tenantName: tenant.Name,
 			actorUserId: account.UserId,
 			validRoleIds: validRoleIds.ToHashSet(),
 			existingInvitationEmails: existingInvitationEmails.ToHashSet(
@@ -375,7 +371,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				new CreateTenantInvitationArgs(
 					Email: email,
 					TenantId: context.TenantId,
-					TenantName: context.TenantName,
 					RoleIds: roleIds,
 					InvitedByUserId: context.ActorUserId
 				),
@@ -481,7 +476,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		await BulkActionAudits.WriteManyBestEffortAsync(
 			auditLogService,
 			actorUserId,
-			AuditActions.InvitationCreated,
+			InvitationAuditActions.Invitation.Created,
 			succeededInvitations.Select(invitation => invitation.InvitationId).ToList(),
 			invitationId => new {
 				Email = emailByInvitationId[invitationId],
