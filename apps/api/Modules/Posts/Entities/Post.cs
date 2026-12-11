@@ -21,8 +21,10 @@ public class Post : BaseAttributes, ITenantEntity {
 
 	public required string Body { get; set; }
 
-	// Publishing/scheduling lifecycle. Removing a post uses soft-delete audit
-	// fields, not a terminal status; scheduling/publishing flows ship later.
+	// LEGACY, never read: the post status is DERIVED from its publications
+	// (PostStatusDerivation, Epic D §2) and never served from this column. Still
+	// written as Draft only because the column is NOT NULL; dropped in a follow-up
+	// (expand/contract). Removing a post uses soft-delete audit fields.
 	public PostStatus Status { get; set; } = PostStatus.Draft;
 
 	public required Guid CreatedByUserId { get; set; }
@@ -35,9 +37,9 @@ public class Post : BaseAttributes, ITenantEntity {
 }
 
 /// <summary>
-/// Post lifecycle. Draft is the only state this packet writes; Scheduled and
-/// Published exist so the model can carry the later publishing waves without a
-/// second enum migration.
+/// LEGACY stored value, always Draft and never read: the served status is
+/// <c>DerivedPostStatus</c> (from the post's publications). Kept only until the
+/// <c>posts.status</c> column is dropped.
 /// </summary>
 public enum PostStatus {
 	Draft = 10,
