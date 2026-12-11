@@ -14,6 +14,35 @@ unhealthy container remains running rather than being rescheduled.
 > GHCR credential a token with **org-level `read:packages`** scope — the org `api` and `migrate`
 > packages are private.
 
+## Shipping a release: the production branch (#2821)
+
+Production follows a `production` branch, not `develop`. That branch holds one file, `dokploy.yml`,
+taken from a develop commit with every `${RELEASE_TAG}` replaced by that commit's SHA. The
+compose file and the images therefore always come from the same commit, and the branch history is
+the deploy log (one `deploy <sha>` commit per release).
+
+1. A merge to `develop` runs `publish deploy images`, which publishes `api`, `migrate` and `front`
+   tagged with the commit SHA.
+2. When that run succeeds, `.github/workflows/deploy-production.yml` starts and waits on the
+   GitHub `production` environment, whose required reviewer is the owner. GitHub notifies the
+   owner; **Approve and deploy** is the release decision. A newer image run replaces a run still
+   waiting, so an approval always ships the latest develop.
+3. On approval, `packages/scripts-ts/src/deploy-production.ts` refuses a SHA that is not on
+   `develop` or that lacks one of the three images (a commit that only touches docs publishes
+   none), then pushes the pinned `dokploy.yml` to `production`.
+4. Dokploy follows `production` with **Auto Deploy** on, so the push starts the deploy. The
+   deployment checklist below still applies from "During deployment".
+
+**Rollback:** run **deploy production** by hand (Actions → deploy production → Run workflow)
+with the full SHA of an older develop commit. Migrations never roll back (expand/contract), so the
+older code runs on the newer schema.
+
+**One-time setup:** create the `production` environment with the owner as required reviewer
+*before* the workflow first runs (GitHub creates an unprotected one otherwise); then, in Dokploy,
+switch the compose service's branch from `develop` to `production` and turn on Auto Deploy. The
+`RELEASE_TAG` variable in Dokploy is no longer read: the pinned file carries the tag. No Dokploy
+credential is stored in GitHub.
+
 ## Ratified approach A: one-shot migrate plus application gates
 
 Every release uses one immutable `RELEASE_TAG`. It tags **three** published images — `api`,
@@ -62,7 +91,8 @@ Before triggering the stack deployment:
 
 - Confirm the release workflow published all three images (`api`, `migrate`, `front`) with the
   same immutable tag. The worker reuses the `api` image, so there is no fourth image to check.
-- Set `RELEASE_TAG` and the complete environment/secret set in Dokploy. API and migrator
+- Set the complete environment/secret set in Dokploy (the release tag comes from the
+  `production` branch, see above). API and migrator
   share the single database credential; API and worker pool caps remain 50 and 30.
 - Confirm `TRUSTED_PROXY_CIDRS` is set and is **Traefik's exact address as `/32`** (or `/128` for
   IPv6) — not a network CIDR. `docker inspect` reports a container address with the network prefix

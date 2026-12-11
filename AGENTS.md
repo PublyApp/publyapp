@@ -603,6 +603,10 @@ declared services: the long-running `publyapp-api`, `publyapp-worker` (the **sam
 `APP_ROLE=worker`), and `publyapp-front`, plus the one-shot `publyapp-migrate`, which remains
 exited after it finishes.
 
+Production follows the `production` branch: after the owner approves the GitHub `production`
+environment, `.github/workflows/deploy-production.yml` pushes `dokploy.yml` from a develop commit,
+pinned to its SHA, and Dokploy deploys the push (#2821). Never hand-edit that branch.
+
 Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deployment/production-deployment-design.md)
 (why it is shaped this way), [`docs/deployment/production-deploy-runbook.md`](docs/deployment/production-deploy-runbook.md)
 (migration gating + release checklist), [`docs/deployment/first-deploy-runbook.md`](docs/deployment/first-deploy-runbook.md)

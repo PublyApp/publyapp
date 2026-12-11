@@ -336,6 +336,10 @@
 		"deploy-images.yml::publish::Resolve immutable release tag",
 		"deploy-images.yml::publish::Resolve lowercase image namespace",
 		"deploy-images.yml::publish::Set up Docker Buildx",
+		"deploy-production.yml::deploy::Checkout",
+		"deploy-production.yml::deploy::Deploy the release",
+		"deploy-production.yml::deploy::Log in to GHCR",
+		"deploy-production.yml::deploy::Setup Node",
 		"trivy-weekly.yml::scan::Build the runtime images locally",
 		"trivy-weekly.yml::scan::Checkout",
 		"trivy-weekly.yml::scan::Scan api image with Trivy",
@@ -1401,6 +1405,22 @@
 		"ci.yml::quality-js::Upload ci-lane-result": {
 			"reason_hash": "197b5986fcd3d3e3",
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-quality-js\",\"path\":\"ci-results/quality-js.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
+		"deploy-production.yml::deploy::Checkout": {
+			"reason_hash": "39c6dfbebf7ebe44",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with ref develop and fetch-depth 0, so the deploy script can check a release SHA against origin/develop. It runs only after the owner approves the production environment; nothing in the local gate deploys."
+		},
+		"deploy-production.yml::deploy::Deploy the release": {
+			"reason_hash": "995d7942756eb072",
+			"reason": "Hosted-only run step \"Deploy the release\": node packages/scripts-ts/src/deploy-production.ts pushes the pinned dokploy.yml to the production branch, which Dokploy deploys. It must never run locally; its logic is covered locally by src/deploy-production.test.ts (policy, service with memory adapters, git adapters on throw-away repositories)."
+		},
+		"deploy-production.yml::deploy::Log in to GHCR": {
+			"reason_hash": "ad1fa0834aeb24ba",
+			"reason": "Hosted-only action step \"Log in to GHCR\" uses docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 with the run token, so the deploy script can read the private release images; same fields as deploy-images.yml. Registry credentials are never part of the local gate."
+		},
+		"deploy-production.yml::deploy::Setup Node": {
+			"reason_hash": "12ae55359f493a0e",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate already runs the TypeScript scripts with. It only prepares the runner for the deploy script."
 		},
 		"deploy-images.yml::publish::Build and push API migrate image": {
 			"reason_hash": "c249d91795fa9273",
