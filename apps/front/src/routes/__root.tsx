@@ -27,11 +27,8 @@ import { serializePublicRuntimeEnv } from '~/lib/env';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
 import { useOnline } from '~/lib/hooks/use-online';
-import {
-	rememberResources,
-	withLastKnownResources,
-} from '~/lib/i18n/last-known-resources';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import { seedI18nInstance } from '~/lib/i18n/seed-i18n-instance';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	hasExactAuthedRouteMatch,
@@ -133,10 +130,7 @@ const loadClientRootContext = (
 	}
 	const pending = getClientLoadingInstance(locale).then(async (instance) => ({
 		locale,
-		...withLastKnownResources(
-			locale,
-			await loadI18nContext(instance, locale, namespaces),
-		),
+		...(await loadI18nContext(instance, locale, namespaces)),
 	}));
 	clientRootContextByKey.set(key, pending);
 	void pending.then((context) => {
@@ -683,8 +677,13 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 	const isLogin = router.state.location.pathname === '/login';
 	const t = i18n.getFixedT(locale, 'common');
 
+	// Hydration restores the route context without re-running `beforeLoad`, so the
+	// server-rendered catalogues never reach the browser loading instance. Seed it once, or
+	// offline the first client navigation finds no `common` and renders raw keys (#2763).
 	React.useEffect(() => {
-		rememberResources(locale, resources);
+		void getClientLoadingInstance(locale).then((instance) => {
+			seedI18nInstance(instance, locale, resources);
+		});
 	}, [locale, resources]);
 
 	React.useEffect(() => {
