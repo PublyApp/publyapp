@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS sources
 
 WORKDIR /src
 
@@ -24,7 +24,7 @@ COPY packages/shared-ts/src/lib/role-style/tenant-role-icons.json ./packages/sha
 
 # Build-time configuration for the `dotnet ef migrations bundle` step in the `migrations`
 # stage below, which boots the app and calls AppEnvironment.Initialize() — the only stage
-# that needs it (the `migrations` stage inherits it via FROM build; the published image
+# that needs it (the `migrations` stage inherits it via FROM sources; the published image
 # never does; OpenAPI generation and translation-key generation read no runtime config).
 ENV ASPNETCORE_ENVIRONMENT=Production \
 	DOTNET_ENVIRONMENT=Production \
@@ -49,6 +49,10 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 	PASSWORD_RESET_TOKEN_LENGTH="25" \
 	INVITATION_TOKEN_LENGTH="25"
 
+# `build` (publish) and `migrations` (EF bundle) both start from `sources`, so BuildKit
+# runs them in parallel instead of compiling the bundle after the publish.
+FROM sources AS build
+
 # RID-specific, framework-dependent publish: the aspnet base carries the runtime, and a
 # RID-less publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
 RUN cd apps/api \
@@ -64,10 +68,10 @@ RUN cd apps/api \
 # in the build stage, and copied into those stages with its owner already set.
 RUN mkdir -p /writable-artifacts/storage /writable-artifacts/logs
 
-FROM build AS migrations
+FROM sources AS migrations
 WORKDIR /src/apps/api
 
-# Build-time configuration is inherited from `build` (single ENV block above).
+# Build-time configuration is inherited from `sources` (single ENV block above).
 RUN dotnet tool run dotnet-ef migrations bundle --configuration Release --verbose --output /publish/efbundle
 
 # Chiseled ASP.NET runtime: no shell, no package manager, no curl/wget, no ICU/tzdata in
