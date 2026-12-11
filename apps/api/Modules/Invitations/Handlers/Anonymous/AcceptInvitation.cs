@@ -19,6 +19,7 @@ using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Users.Services;
+using PublyApp.Api.Modules.Users.Validation;
 
 using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
@@ -46,10 +47,16 @@ public class AcceptInvitationBodyValidator
 			x => !x.UseExistingAccount.GetValueAsBoolean(),
 			() => {
 				this.RuleFor(x => x.FirstName)
-					.MustBeRequiredString("FirstName");
+					.MustBeRequiredString(
+						"FirstName",
+						UserValidationRules.FirstNameMaxLength
+					);
 
 				this.RuleFor(x => x.LastName)
-					.MustBeRequiredString("LastName");
+					.MustBeRequiredString(
+						"LastName",
+						UserValidationRules.LastNameMaxLength
+					);
 
 				this.RuleFor(x => x.Password)
 					.MustBeRequiredPassword();

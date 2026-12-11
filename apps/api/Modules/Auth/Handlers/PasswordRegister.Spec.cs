@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Modules.Users.Validation;
 
 using Xunit;
 
@@ -99,7 +100,7 @@ public sealed class PasswordRegisterSpec
 	ItShouldReturnUnprocessableEntityWhenNameFieldExceedsMaxLength(
 		string field
 	) {
-		var tooLong = new string('a', 101);
+		var tooLong = new string('a', UserValidationRules.FirstNameMaxLength + 1);
 		var body = PasswordRegisterSpec._BuildRegisterBody(
 			$"register-{Guid.NewGuid():N}@example.com",
 			field,

@@ -129,13 +129,39 @@ public static class JsonElementRules {
 	}
 
 	/// <summary>
+	/// Raw (untrimmed) length bound on the string read from a field, reported with the
+	/// stable <see cref="ValidationErrorCodes.MaxLength"/> code. No bound or no string
+	/// value: always valid.
+	/// </summary>
+	private static IRuleBuilderOptions<T, TProperty>
+		_MustBeAtMostLength<T, TProperty>(
+			this IRuleBuilder<T, TProperty> ruleBuilder,
+			Func<TProperty, string?> readString,
+			string fieldName,
+			int? maxLength
+	) {
+		return ruleBuilder
+			.MustRespectLimit(
+				e => maxLength is null
+					|| (readString(e)?.Length ?? 0) <= maxLength.Value,
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength ?? int.MaxValue
+			)
+			.WithMessage(
+				$"{fieldName} must be at most {maxLength} characters long"
+			);
+	}
+
+	/// <summary>
 	/// Validates a required JsonElement string field:
 	/// NotEmpty → must be string → non-empty string value.
 	/// </summary>
 	public static IRuleBuilderOptions<T, JsonElement>
 		MustBeRequiredString<T>(
 			this IRuleBuilder<T, JsonElement> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.NotEmpty()
@@ -152,7 +178,8 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must not be empty"
 			)
-			.WithErrorCode(ValidationErrorCodes.Required);
+			.WithErrorCode(ValidationErrorCodes.Required)
+			._MustBeAtMostLength(e => e.ValueKind == JsonValueKind.String ? e.GetString() : null, fieldName, maxLength);
 	}
 
 	/// <summary>
@@ -188,7 +215,8 @@ public static class JsonElementRules {
 	public static IRuleBuilderOptions<T, JsonElement?>
 		MustBeNullableNonEmptyString<T>(
 			this IRuleBuilder<T, JsonElement?> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.Must(e => {
@@ -208,7 +236,8 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a non-empty "
 				+ "string or null"
-			);
+			)
+			._MustBeAtMostLength(e => e?.ValueKind == JsonValueKind.String ? e.Value.GetString() : null, fieldName, maxLength);
 	}
 
 	/// <summary>
@@ -218,7 +247,8 @@ public static class JsonElementRules {
 	public static IRuleBuilderOptions<T, JsonElement?>
 		MustBeNullableUrl<T>(
 			this IRuleBuilder<T, JsonElement?> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.Must(e => {
@@ -246,7 +276,8 @@ public static class JsonElementRules {
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid URL"
-			);
+			)
+			._MustBeAtMostLength(e => e?.ValueKind == JsonValueKind.String ? e.Value.GetString() : null, fieldName, maxLength);
 	}
 
 	/// <summary>
