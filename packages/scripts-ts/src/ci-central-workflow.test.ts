@@ -1078,7 +1078,7 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 130 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 135 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
@@ -1100,12 +1100,12 @@ test('central workflow rejects six mutations for every one of its 130 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 130);
+	assert.equal(classifierTrueSteps.length, 135);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		130,
+		135,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -1182,8 +1182,8 @@ test('central workflow rejects six mutations for every one of its 130 classifier
 				rejected += 1;
 			}
 		}
-		assert.equal(mutatedWorkflows.size, 780);
-		assert.equal(rejected, 780);
+		assert.equal(mutatedWorkflows.size, 810);
+		assert.equal(rejected, 810);
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
