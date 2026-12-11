@@ -249,6 +249,26 @@ test('the shared planner selects both e2e and api, since both sharders import it
 	assert.equal(result.outputs.api, 'true');
 });
 
+test.each([
+	'.config/dotnet-tools.json',
+	'.gitattributes',
+	'packages/scripts-ts/src/ci-api-build-stamp.ts',
+	'packages/scripts-ts/src/ci-api-build-stamp.test.ts',
+	'apps/api/Tests/PublyApp.Api.Tests.csproj',
+	'Directory.Packages.props',
+	'justfile',
+])('a change to %s that runs the api shards also runs quality', (file) => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2806/merge',
+		files: [file],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.api, 'true');
+	assert.equal(result.outputs.quality, 'true');
+});
+
 test('e2e pattern includes flat ci-e2e runtime files without nearby false positives', () => {
 	for (const file of [
 		'packages/scripts-ts/src/ci-e2e-cleanup.ts',

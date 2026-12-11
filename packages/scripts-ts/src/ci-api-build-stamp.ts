@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -17,6 +17,9 @@ import { repoRoot } from './repo-root.ts';
 /** Where the artifact is unpacked, relative to the repository root. */
 export const API_BUILD_DIRECTORY = 'apps/api/.artifacts';
 export const STAMP_FILE = 'ci-api-build.json';
+// The target framework is part of the path: a .NET version bump must update it
+// (and shows up in the version-migration grep for `net11.0`); until then the
+// shards fail closed on a missing assembly.
 export const TEST_ASSEMBLY =
 	'bin/PublyApp.Api.Tests/Test/net11.0/PublyApp.Api.Tests.dll';
 
@@ -53,6 +56,9 @@ export const stampProblem = (
 const stampPath = (root: string): string =>
 	path.join(root, API_BUILD_DIRECTORY, STAMP_FILE);
 
+const assemblyExists = (root: string): boolean =>
+	existsSync(path.join(root, API_BUILD_DIRECTORY, TEST_ASSEMBLY));
+
 /** Throws when the downloaded output is not a build of `commit`. */
 export const verifyApiBuild = (
 	commit: string | undefined = process.env['GITHUB_SHA'],
@@ -62,7 +68,7 @@ export const verifyApiBuild = (
 	const problem = stampProblem(
 		existsSync(file) ? readFileSync(file, 'utf8') : undefined,
 		commit,
-		existsSync(path.join(root, API_BUILD_DIRECTORY, TEST_ASSEMBLY)),
+		assemblyExists(root),
 	);
 	if (problem !== null) {
 		throw new Error(`::error::${problem}`);
@@ -77,14 +83,9 @@ if (isDirectRun(import.meta.url)) {
 				throw new Error('GITHUB_SHA is not set');
 			}
 			// A failed build leaves no assembly: never stamp it.
-			if (
-				!existsSync(path.join(repoRoot(), API_BUILD_DIRECTORY, TEST_ASSEMBLY))
-			) {
+			if (!assemblyExists(repoRoot())) {
 				throw new Error(`no ${TEST_ASSEMBLY}; the API test build failed`);
 			}
-			mkdirSync(path.join(repoRoot(), API_BUILD_DIRECTORY), {
-				recursive: true,
-			});
 			writeFileSync(stampPath(repoRoot()), stampContent(commit));
 		} else if (process.argv[2] === 'verify') {
 			verifyApiBuild();

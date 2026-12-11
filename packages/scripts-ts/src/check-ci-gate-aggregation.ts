@@ -72,6 +72,7 @@ export const EXPECTED_UPSTREAM_JOB_KEYS = [
 	'api/6',
 	'api/7',
 	'api/8',
+	'api-build',
 	'api-contract',
 	'front-vitest/1',
 	'front-vitest/2',
@@ -161,6 +162,7 @@ export const CENTRAL_PARENT_KEYS = [
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-build',
 	'api-contract',
 	'front-vitest',
 	'e2e-build',
@@ -316,9 +318,6 @@ const baseJobLaneContracts = {
 			'quality',
 			[
 				'quality-dotnet.dotnet_restore',
-				'quality-dotnet.api_test_build',
-				'quality-dotnet.api_test_stamp',
-				'quality-dotnet.api_test_upload',
 				'quality-dotnet.dotnet_build',
 				'quality-dotnet.nuget_audit',
 				'quality-dotnet.nuget_fixtures',
@@ -507,6 +506,22 @@ const baseJobLaneContracts = {
 				'audit-production.fixtures',
 			],
 			'quality',
+		),
+	],
+	'api-build': [
+		contract(
+			'api-build',
+			'api',
+			[
+				'api-build.checkout',
+				'api-build.setup_dotnet',
+				'api-build.setup_node',
+				'api-build.dotnet_restore',
+				'api-build.api_test_build',
+				'api-build.api_test_stamp',
+				'api-build.api_test_upload',
+			],
+			'api',
 		),
 	],
 	'api-contract': [
@@ -870,11 +885,11 @@ export const expectedUpstreamJobKeys = (
 	});
 };
 
-// 14 central jobs with a fixed contract (the API contract job and the twelve
-// others) + four api shards + four front-vitest shards + six full-e2e shards
-// (the smoke lane is one of the fourteen).
+// 15 central jobs with a fixed contract (the API build job, the API contract
+// job and the thirteen others) + the api shards + four front-vitest shards +
+// six full-e2e shards (the smoke lane is one of the fifteen).
 const expectedJobLaneContractCount =
-	14 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
+	15 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }

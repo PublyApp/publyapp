@@ -261,30 +261,6 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         run: dotnet restore PublyApp.slnx
-      - name: Build API tests (Test configuration)
-        id: api_test_build
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
-        continue-on-error: true
-        run: dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore
-      - name: Stamp API test build with the commit
-        id: api_test_stamp
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
-        continue-on-error: true
-        run: node packages/scripts-ts/src/ci-api-build-stamp.ts write
-      - name: Upload API test build
-        id: api_test_upload
-        if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: api-test-build-${{ github.run_id }}
-          path: |
-            apps/api/.artifacts/bin/PublyApp.Api.Tests
-            apps/api/.artifacts/obj
-            apps/api/.artifacts/ci-api-build.json
-          if-no-files-found: error
-          retention-days: 1
-          overwrite: true
       - name: Build .NET solution
         id: dotnet_build
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -312,10 +288,10 @@ jobs:
           CI_WORKFLOW_PATH: '.github/workflows/ci.yml'
           CI_WORKFLOW_REF: '${{ github.workflow_ref }}'
           CI_WORKFLOW_EVENT: '${{ github.event_name }}'
-          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.api_test_build","quality-dotnet.api_test_stamp","quality-dotnet.api_test_upload","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers"]}'
+          CI_LANE_SPECS: '{"setup":["quality-dotnet.checkout","quality-dotnet.install_pnpm","quality-dotnet.setup_node","quality-dotnet.setup_dotnet","quality-dotnet.setup_just","quality-dotnet.install_workspace","quality-dotnet.trusted_postinstall","quality-dotnet.prepare_hooks"],"quality":["quality-dotnet.dotnet_restore","quality-dotnet.dotnet_build","quality-dotnet.nuget_audit","quality-dotnet.nuget_fixtures","quality-dotnet.analyzers"]}'
           CI_CLASSIFIER_OUTPUTS: '{"quality":"${{ needs.classify.outputs.quality }}"}'
           CI_LANE_MODES: '{"setup":"relevant"}'
-          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.api_test_build":{"outcome":"${{ steps.api_test_build.outcome }}"},"quality-dotnet.api_test_stamp":{"outcome":"${{ steps.api_test_stamp.outcome }}"},"quality-dotnet.api_test_upload":{"outcome":"${{ steps.api_test_upload.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"}}'
+          CI_STEP_RESULTS: '{"quality-dotnet.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"quality-dotnet.install_pnpm":{"outcome":"${{ steps.install_pnpm.outcome }}"},"quality-dotnet.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"quality-dotnet.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"quality-dotnet.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"quality-dotnet.install_workspace":{"outcome":"${{ steps.install_workspace.outcome }}"},"quality-dotnet.trusted_postinstall":{"outcome":"${{ steps.trusted_postinstall.outcome }}"},"quality-dotnet.prepare_hooks":{"outcome":"${{ steps.prepare_hooks.outcome }}"},"quality-dotnet.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"quality-dotnet.dotnet_build":{"outcome":"${{ steps.dotnet_build.outcome }}"},"quality-dotnet.nuget_audit":{"outcome":"${{ steps.nuget_audit.outcome }}"},"quality-dotnet.nuget_fixtures":{"outcome":"${{ steps.nuget_fixtures.outcome }}"},"quality-dotnet.analyzers":{"outcome":"${{ steps.analyzers.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1041,7 +1017,7 @@ jobs:
 
   api:
     name: API test suite (${{ matrix.shard }}/8)
-    needs: [classify, quality-dotnet]
+    needs: [classify, api-build]
     if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1123,6 +1099,89 @@ jobs:
         with:
           name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-${{ matrix.shard }}
           path: ci-results/api-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  api-build:
+    name: API test build
+    needs: classify
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up .NET
+        id: setup_dotnet
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '11.0.100'
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            .config/dotnet-tools.json
+      - name: Setup Node
+        id: setup_node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Restore API tests
+        id: dotnet_restore
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj
+      - name: Build API tests (Test configuration)
+        id: api_test_build
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore
+      - name: Stamp API test build with the commit
+        id: api_test_stamp
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: node packages/scripts-ts/src/ci-api-build-stamp.ts write
+      - name: Upload API test build
+        id: api_test_upload
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-test-build-${{ github.run_id }}
+          path: |
+            apps/api/.artifacts/bin/PublyApp.Api.Tests
+            apps/api/.artifacts/obj
+            apps/api/.artifacts/ci-api-build.json
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+      - name: Collect ci-lane-result
+        if: always()
+        env:
+          CI_JOB_KEY: api-build
+          CI_WORKFLOW_PATH: .github/workflows/ci.yml
+          CI_WORKFLOW_REF: ${{ github.workflow_ref }}
+          CI_WORKFLOW_EVENT: ${{ github.event_name }}
+          CI_LANE_SPECS: '{"api":["api-build.checkout","api-build.setup_dotnet","api-build.setup_node","api-build.dotnet_restore","api-build.api_test_build","api-build.api_test_stamp","api-build.api_test_upload"]}'
+          CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
+          CI_STEP_RESULTS: '{"api-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api-build.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api-build.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"api-build.api_test_build":{"outcome":"${{ steps.api_test_build.outcome }}"},"api-build.api_test_stamp":{"outcome":"${{ steps.api_test_stamp.outcome }}"},"api-build.api_test_upload":{"outcome":"${{ steps.api_test_upload.outcome }}"}}'
+        run: node packages/scripts-ts/src/ci-lane-result.ts
+      - name: Upload ci-lane-result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-build
+          path: ci-results/api-build.json
           if-no-files-found: error
 
   api-contract:
@@ -1854,6 +1913,7 @@ jobs:
         audit-development,
         audit-production,
         api,
+        api-build,
         api-contract,
         front-vitest,
         e2e-build,
@@ -1948,7 +2008,7 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_ARTIFACT_DIRECTORY: ci-results
-          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
+          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-build":"${{ needs.api-build.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
         run: node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'

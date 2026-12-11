@@ -49,6 +49,15 @@
 		"See docs/guides/local-ci-gate.md."
 	],
 	"pinned_step_ids": [
+		"ci.yml::api-build::Build API tests (Test configuration)",
+		"ci.yml::api-build::Checkout",
+		"ci.yml::api-build::Collect ci-lane-result",
+		"ci.yml::api-build::Restore API tests",
+		"ci.yml::api-build::Set up .NET",
+		"ci.yml::api-build::Setup Node",
+		"ci.yml::api-build::Stamp API test build with the commit",
+		"ci.yml::api-build::Upload API test build",
+		"ci.yml::api-build::Upload ci-lane-result",
 		"ci.yml::api-contract::Build API and OpenAPI document",
 		"ci.yml::api-contract::Check OpenAPI drift",
 		"ci.yml::api-contract::Check generated client drift",
@@ -285,7 +294,6 @@
 		"ci.yml::guards::Verify API path-filter coverage",
 		"ci.yml::quality-dotnet::Audit .NET packages",
 		"ci.yml::quality-dotnet::Build .NET solution",
-		"ci.yml::quality-dotnet::Build API tests (Test configuration)",
 		"ci.yml::quality-dotnet::Checkout",
 		"ci.yml::quality-dotnet::Collect ci-lane-result",
 		"ci.yml::quality-dotnet::Install Git hooks",
@@ -297,9 +305,7 @@
 		"ci.yml::quality-dotnet::Setup .NET",
 		"ci.yml::quality-dotnet::Setup Node",
 		"ci.yml::quality-dotnet::Setup just",
-		"ci.yml::quality-dotnet::Stamp API test build with the commit",
 		"ci.yml::quality-dotnet::Test .NET audit fixtures",
-		"ci.yml::quality-dotnet::Upload API test build",
 		"ci.yml::quality-dotnet::Upload ci-lane-result",
 		"ci.yml::quality-js::Assert exact pins",
 		"ci.yml::quality-js::Check complexity bounds",
@@ -339,6 +345,42 @@
 		"trivy-weekly.yml::scan::Upload Trivy image scan reports"
 	],
 	"steps": {
+		"ci.yml::api-build::Build API tests (Test configuration)": {
+			"reason_hash": "8af20227ef2f87a1",
+			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore\"]."
+		},
+		"ci.yml::api-build::Checkout": {
+			"reason_hash": "78cf6713208e8581",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"ci.yml::api-build::Collect ci-lane-result": {
+			"reason_hash": "baa09120079054a3",
+			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Restore API tests": {
+			"reason_hash": "cda2bd4511766267",
+			"reason": "No exact local command match for run step \"Restore API tests\"; normalized workflow command(s): [\"dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Set up .NET": {
+			"reason_hash": "0897b0587214b527",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+		},
+		"ci.yml::api-build::Setup Node": {
+			"reason_hash": "aa20c961b008e8f3",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+		},
+		"ci.yml::api-build::Stamp API test build with the commit": {
+			"reason_hash": "87ac6f38710f0e29",
+			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Upload API test build": {
+			"reason_hash": "dd264e1727a8b024",
+			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n\",\"if-no-files-found\":\"error\",\"retention-days\":1,\"overwrite\":true},\"env\":null}."
+		},
+		"ci.yml::api-build::Upload ci-lane-result": {
+			"reason_hash": "5f3e912576596388",
+			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
 		"ci.yml::api::Checkout": {
 			"reason_hash": "78cf6713208e8581",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
@@ -1223,10 +1265,6 @@
 			"reason_hash": "3ecfe7a4c196abe0",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build PublyApp.slnx --no-restore\"]."
 		},
-		"ci.yml::quality-dotnet::Build API tests (Test configuration)": {
-			"reason_hash": "8af20227ef2f87a1",
-			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore\"]."
-		},
 		"ci.yml::quality-dotnet::Checkout": {
 			"reason_hash": "51be5bfa577c7732",
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
@@ -1271,17 +1309,9 @@
 			"reason_hash": "0e1ce78931766276",
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
-		"ci.yml::quality-dotnet::Stamp API test build with the commit": {
-			"reason_hash": "87ac6f38710f0e29",
-			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
-		},
 		"ci.yml::quality-dotnet::Test .NET audit fixtures": {
 			"reason_hash": "f1ca31bf3738f4af",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/nuget-audit.test.ts\"]."
-		},
-		"ci.yml::quality-dotnet::Upload API test build": {
-			"reason_hash": "dd264e1727a8b024",
-			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n\",\"if-no-files-found\":\"error\",\"retention-days\":1,\"overwrite\":true},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Upload ci-lane-result": {
 			"reason_hash": "eaabd116e7536230",
