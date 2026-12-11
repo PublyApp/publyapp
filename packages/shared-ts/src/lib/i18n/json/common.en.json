@@ -2010,6 +2010,8 @@
 	"mobile-status-draft": "Draft",
 	"mobile-status-scheduled": "Scheduled",
 	"mobile-status-published": "Published",
+	"mobile-status-partial": "Partially published",
+	"mobile-status-failed": "Failed",
 	"mobile-language-save-failed": "Could not save your language choice. It will reset when you restart the app.",
 	"mobile-error-forbidden": "You don't have access to this.",
 	"mobile-error-invalid-input": "The information entered is not valid.",

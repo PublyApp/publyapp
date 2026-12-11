@@ -3,15 +3,6 @@ using PublyApp.Api.Modules.Posts.Entities;
 namespace PublyApp.Api.Modules.Posts.Services;
 
 public static class PostWire {
-	public static string FormatStatus(PostStatus status) {
-		return status switch {
-			PostStatus.Draft => "draft",
-			PostStatus.Scheduled => "scheduled",
-			PostStatus.Published => "published",
-			_ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unhandled PostStatus"),
-		};
-	}
-
 	/// <summary>
 	/// Projects the live attached asset into the read-model image shape; null
 	/// when the post has no image. URL follows the anonymously-served
@@ -40,21 +31,5 @@ public static class PostWire {
 			.Select(asset => PostWire.FormatImage(asset))
 			.OfType<PostImageReadModel>()
 			.ToList();
-	}
-
-	public static PostStatus? TryParseStatus(string? raw) {
-		if (string.IsNullOrWhiteSpace(raw)) {
-			return null;
-		}
-		if (string.Equals(raw, "draft", StringComparison.OrdinalIgnoreCase)) {
-			return PostStatus.Draft;
-		}
-		if (string.Equals(raw, "scheduled", StringComparison.OrdinalIgnoreCase)) {
-			return PostStatus.Scheduled;
-		}
-		if (string.Equals(raw, "published", StringComparison.OrdinalIgnoreCase)) {
-			return PostStatus.Published;
-		}
-		return null;
 	}
 }
