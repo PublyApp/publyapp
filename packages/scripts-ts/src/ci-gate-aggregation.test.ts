@@ -46,6 +46,7 @@ test('requires the exact 33 upstream artifact keys', () => {
 		'api/6',
 		'api/7',
 		'api/8',
+		'api-build',
 		'api-contract',
 		'front-vitest/1',
 		'front-vitest/2',

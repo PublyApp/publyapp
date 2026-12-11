@@ -22,13 +22,12 @@ import { planWeighted } from './weighted-shard-plan.ts';
 // stdout. The shard job runs that filter and fails unless the executed total
 // equals the assigned count.
 
-/** A new class weighs one second per test; a shard also pays 60 s of fixed setup. */
+/** A new class weighs one second per test; a shard also pays ~45 s of fixed setup. */
 export const DEFAULT_SECONDS_PER_UNKNOWN_TEST = 1;
-// Run 48702934607 (8 shards): job setup ~20 s, restore 10-17 s, Postgres start 8-11 s,
-// template build ~10 s, and 89-124 s of build + listing. The build now happens once in
-// CI quality (.NET) (#2710), leaving ~50-58 s plus the listing and artifact download:
-// 60 s, to be re-measured from the first CI run of the build-once lanes.
-export const MEASURED_FIXED_SECONDS = 60;
+// Measured on CI run 48711358338 (build-once lanes, #2710): from job start to the first
+// executed test a shard spent 40 s (shard 3: setup + .NET + download 27 s, restore,
+// listing and template 12 s) to 55 s (shard 1).
+export const MEASURED_FIXED_SECONDS = 45;
 
 const LISTING_HEADER = 'The following Tests are available:';
 const CLASS_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/;

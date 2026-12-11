@@ -374,12 +374,12 @@
 			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-build::Upload API test build": {
-			"reason_hash": "dd264e1727a8b024",
-			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n\",\"if-no-files-found\":\"error\",\"retention-days\":1,\"overwrite\":true},\"env\":null}."
+			"reason_hash": "1d6c91e6e2501bbc",
+			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**\\n\",\"if-no-files-found\":\"error\",\"retention-days\":3,\"overwrite\":true},\"env\":null}."
 		},
 		"ci.yml::api-build::Upload ci-lane-result": {
-			"reason_hash": "5f3e912576596388",
-			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+			"reason_hash": "e060df42a19ec77e",
+			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-build\",\"path\":\"ci-results/api-build.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::api::Checkout": {
 			"reason_hash": "78cf6713208e8581",

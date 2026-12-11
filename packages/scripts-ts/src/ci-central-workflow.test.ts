@@ -881,8 +881,8 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		);
 
 		const contractRemovedFromGate = original.replace(
-			'        api,\n        api-contract,\n        front-vitest,',
-			'        api,\n        front-vitest,',
+			'        api-contract,\n        front-vitest,',
+			'        front-vitest,',
 		);
 		assert.notEqual(contractRemovedFromGate, original);
 		await writeFile(workflowFile, contractRemovedFromGate);
@@ -891,6 +891,19 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 				/gate\.needs|central upstream graph/i.test(finding),
 			),
 			'the API contract job must be a required input of the final gate',
+		);
+
+		const buildRemovedFromGate = original.replace(
+			'        api-build,\n        api-contract,',
+			'        api-contract,',
+		);
+		assert.notEqual(buildRemovedFromGate, original);
+		await writeFile(workflowFile, buildRemovedFromGate);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/gate\.needs|central upstream graph/i.test(finding),
+			),
+			'the API build job must be a required input of the final gate',
 		);
 
 		const relevanceSwap = original.replace(

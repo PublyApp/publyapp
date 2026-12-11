@@ -5,11 +5,11 @@ import process from 'node:process';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
-// Proof that the prebuilt API `Test` output a CI shard downloaded is the one built
-// from the commit the shard is running (#2710). The build job writes the stamp next
-// to the output it uploads; every shard verifies it before it lists or runs a test,
-// and fails closed: a missing stamp, a missing test assembly or another commit stops
-// the shard instead of running tests against a stale build.
+// Guard for the prebuilt API `Test` output a CI shard downloads (#2710). The artifact
+// is named after the run id, so a shard can only read its own run's build; the stamp
+// proves the write step ran after a successful build of this commit. Every shard
+// verifies it before it lists or runs a test and fails closed: a missing stamp, a
+// missing test assembly or another commit stops the shard.
 //
 //   node packages/scripts-ts/src/ci-api-build-stamp.ts write   (build job)
 //   node packages/scripts-ts/src/ci-api-build-stamp.ts verify  (each shard)
