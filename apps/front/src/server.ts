@@ -19,6 +19,7 @@ import {
 import { getPublicEnv, getServerEnv, isDevelopmentRuntime } from './lib/env';
 import { negotiateLocale } from './lib/i18n/server';
 import { applyCspHeaders } from './server/csp';
+import { secureNext } from './server/security-headers';
 import { seo } from './utils/seo';
 
 type StreamHandlerContext = Parameters<typeof defaultStreamHandler>[0];
@@ -223,6 +224,16 @@ export const resolveOrigin = (request: Request): string => {
 	const requestUrl = new URL(request.url);
 	return requestUrl.origin;
 };
+
+/** Applied by the `server.ts` middleware, so SSR, server functions, static files and thrown errors all carry the security headers. */
+export const secureResponse = (
+	next: () => Promise<Response> | Response,
+): Promise<Response> =>
+	secureNext(next, isDevelopmentRuntime(), (error) => {
+		logger.error('front request handler threw', {
+			error: error instanceof Error ? error.message : String(error),
+		});
+	});
 
 export default {
 	fetch: createStartHandler(
