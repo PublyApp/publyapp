@@ -11,6 +11,6 @@ public static class UserAccountQueries {
 	public static IQueryable<UserAccount> WhereUsableTenantMembership(this IQueryable<UserAccount> source) {
 		return source
 			.Where(UserAccount.IsLiveTenantMembership)
-			.Where(UserAccount.IsUsableTenantMembershipRest);
+			.Where(UserAccount.IsUsable);
 	}
 }

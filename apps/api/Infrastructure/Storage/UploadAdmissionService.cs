@@ -5,6 +5,7 @@ using Npgsql;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Uploads.Entities;
 
 namespace PublyApp.Api.Infrastructure.Storage;
@@ -57,23 +58,10 @@ public abstract record UploadAdmissionResult {
 					"rejected", this.ExhaustedScope, "Unhandled UploadBudgetScope"
 				),
 			};
-			var humanAvailable = Rejected._FormatBytes(Math.Max(0, this.AvailableBytes));
-			var humanRequested = Rejected._FormatBytes(this.RequestedBytes);
+			var humanAvailable = ByteSizeFormatter.Format(this.AvailableBytes, ByteRounding.Floor);
+			var humanRequested = ByteSizeFormatter.Format(this.RequestedBytes);
 			return $"{scopeName} has {humanAvailable} free, "
 				+ $"which is less than this file's {humanRequested}";
-		}
-
-		private static string _FormatBytes(long bytes) {
-			if (bytes >= 1_000_000_000) {
-				return $"{bytes / 1_000_000_000.0:0.#} GB";
-			}
-			if (bytes >= 1_000_000) {
-				return $"{bytes / 1_000_000.0:0.#} MB";
-			}
-			if (bytes >= 1_000) {
-				return $"{bytes / 1_000.0:0.#} kB";
-			}
-			return $"{bytes} B";
 		}
 	}
 }
@@ -284,9 +272,8 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 
 	// Safety-net retry tuning (40001/40P01). Admissions normally queue on row
 	// locks under READ COMMITTED and never abort; this retry only absorbs a
-	// serialization failure or a deadlock victim (for example against the
-	// orphaned committed-bytes release of the reclaimer, which does not follow
-	// the admission lock order yet, #2731). Attempts stay
+	// serialization failure or a deadlock victim. Both reclaimer releases follow
+	// the admission lock order (#2727, #2731). Attempts stay
 	// generous and the randomised exponential backoff stops losers retrying in
 	// lockstep. History: with the former SERIALIZABLE isolation, CI run
 	// 32936347299 exhausted 8 attempts on the 2-core runner (#1467), hence 12.
@@ -305,10 +292,9 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 	// aborted with 40001 and burned a retry; a burst wider than the retry budget
 	// then failed spuriously. Admissions (and their commit/fail paths) always lock
 	// the global row, then the creator row, so queued admissions cannot deadlock
-	// each other. The reclaimer's stale-reservation release follows this order
-	// (global, then creators by key, #2727). Its orphaned committed-bytes release
-	// does NOT yet (one multi-row statement); a 40P01 against it is absorbed by
-	// the safety-net retry below. Tracked in #2731.
+	// each other. The reclaimer's stale-reservation release (#2727) and its
+	// orphaned committed-bytes release (#2731) follow this order too (global, then
+	// creators by key); the safety-net retry below only absorbs a stray 40P01.
 	private const System.Data.IsolationLevel _AdmissionIsolation =
 		System.Data.IsolationLevel.ReadCommitted;
 
@@ -332,8 +318,7 @@ public sealed class UploadAdmissionService(AppDbContext dbContext) : IUploadAdmi
 
 		// Safety net: the READ COMMITTED admission queues on row locks, so 40001
 		// should no longer occur and 40P01 only on a cycle with a writer that does
-		// not follow the admission lock order (the reclaimer's orphaned
-		// committed-bytes release, #2731). Should
+		// not follow the admission lock order (none known today). Should
 		// either abort an attempt anyway, the loser must RETRY with fresh state,
 		// never surface the failure to the caller
 		// (a serialization failure is a scheduling event, not an admission

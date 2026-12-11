@@ -790,6 +790,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantAlreadySuspended = new("tenant-already-suspended");
 
 	/// <summary>
+	/// Cannot restore: another organization already uses this code
+	/// </summary>
+	public static readonly TranslationKey TenantCodeConflictCannotRestore = new("tenant-code-conflict-cannot-restore");
+
+	/// <summary>
 	/// Organization deleted successfully
 	/// </summary>
 	public static readonly TranslationKey TenantDeletedSuccess = new("tenant-deleted-success");
@@ -810,6 +815,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantNotActiveCannotSuspend = new("tenant-not-active-cannot-suspend");
 
 	/// <summary>
+	/// Only deleted organizations can be restored
+	/// </summary>
+	public static readonly TranslationKey TenantNotDeletedCannotRestore = new("tenant-not-deleted-cannot-restore");
+
+	/// <summary>
 	/// Organization not found
 	/// </summary>
 	public static readonly TranslationKey TenantNotFound = new("tenant-not-found");
@@ -828,6 +838,11 @@ public static partial class ResponseKeys {
 	/// Organization reactivated successfully
 	/// </summary>
 	public static readonly TranslationKey TenantReactivatedSuccess = new("tenant-reactivated-success");
+
+	/// <summary>
+	/// Organization restored successfully
+	/// </summary>
+	public static readonly TranslationKey TenantRestoredSuccess = new("tenant-restored-success");
 
 	/// <summary>
 	/// The default organization role cannot be deleted

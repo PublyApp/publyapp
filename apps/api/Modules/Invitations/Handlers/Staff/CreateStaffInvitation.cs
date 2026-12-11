@@ -149,9 +149,8 @@ public sealed class CreateStaffInvitation {
 			cancellationToken
 		);
 
-		// Invitation creation persisted a durable email outbox row in the same
-		// transaction (round-5 API F3); InvitationEmailOutboxDispatcher delivers it
-		// out-of-band, so there is nothing to schedule here.
+		// The invitation and its email job were written in one transaction; the job
+		// queue delivers the email, so there is nothing to schedule here.
 
 		// Audit log
 		await auditLogService.LogAsync(

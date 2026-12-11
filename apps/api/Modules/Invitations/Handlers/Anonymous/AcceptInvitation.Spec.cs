@@ -335,6 +335,34 @@ public sealed class AcceptInvitationSpec
 		signIn.Details.Should().BeNull();
 	}
 
+	[Theory]
+	[InlineData("Pa#ss&w%rd+ 12 #tail!")]
+	[InlineData("ChangeMe123!@3#Extra")]
+	[InlineData("a b#c&d=e%20f+g?h/i\\j")]
+	public async Task
+	ItShouldKeepTheFullPasswordWhenItContainsSpecialCharacters(string password) {
+		var seeded =
+			await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
+
+		using var acceptResponse = await this._Http.PostAsJsonAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(seeded.Token),
+			new { firstName = "Special", lastName = "Chars", password }
+		);
+		acceptResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		// The full password logs in...
+		var token = await this._AuthClient.LoginAsync(seeded.Email, password);
+		token.Should().NotBeNullOrEmpty();
+
+		// ...and a prefix cut at any special character does not.
+		var cut = password[..password.IndexOfAny(['#', '&', '%', '+', ' ', '=', '?'])];
+		using var cutLogin = await this._Http.PostAsJsonAsync(
+			Routes.Auth.Login,
+			new { email = seeded.Email, password = cut }
+		);
+		cutLogin.IsSuccessStatusCode.Should().BeFalse();
+	}
+
 	private sealed record InvitationAcceptedResponse {
 		public Guid UserId { get; init; }
 		public Guid? TenantId { get; init; }
