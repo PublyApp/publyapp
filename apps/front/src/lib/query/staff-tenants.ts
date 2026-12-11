@@ -762,7 +762,7 @@ export const deleteStaffTenantMutationOptions = buildScopedMutationOptions<
 
 /** Restore an archived organisation. Errors are shown by the caller through
  * `getFailureMessage(toApiFailure(error), …)`, so the global handler stays off. */
-export const restoreStaffTenantMutationOptions = buildScopedMutationOptions<
+const restoreStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffTenantLifeCycleInput
