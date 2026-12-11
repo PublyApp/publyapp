@@ -5,6 +5,7 @@ import {
 	FIRST_NAME_MAX_LENGTH,
 	LAST_NAME_MAX_LENGTH,
 } from '../lib/user-identity-limits';
+import { createZodI18n } from '../lib/zod/zod-i18n';
 import {
 	getEmailFieldSchema,
 	getEmailFieldSchemaWithMessage,
@@ -86,7 +87,9 @@ describe('getEmailFieldSchemaWithMessage (translated form rule)', () => {
 describe('getRegisterSchema name bounds', () => {
 	const base = { email: 'a@b.co', password: 'a-long-enough-password-1' };
 	const parse = (firstName: string, lastName: string) =>
-		getRegisterSchema(z as never).safeParse({ ...base, firstName, lastName });
+		getRegisterSchema(
+			createZodI18n({ i18n: { getFixedT: () => (key: string) => key } }),
+		).safeParse({ ...base, firstName, lastName });
 
 	test('accepts names of exactly the shared limit', () => {
 		expect(
