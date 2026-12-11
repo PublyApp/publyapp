@@ -6492,6 +6492,7 @@ export function deserializeIntoTenantAsStaffListItem(tenantAsStaffListItem: Part
         "connectedAccountsCount": n => { tenantAsStaffListItem.connectedAccountsCount = n.getNumberValue(); },
         "createdAt": n => { tenantAsStaffListItem.createdAt = n.getDateValue(); },
         "defaultLocale": n => { tenantAsStaffListItem.defaultLocale = n.getStringValue(); },
+        "deletedAt": n => { tenantAsStaffListItem.deletedAt = n.getDateValue(); },
         "id": n => { tenantAsStaffListItem.id = n.getGuidValue(); },
         "isLinkedToUser": n => { tenantAsStaffListItem.isLinkedToUser = n.getBooleanValue(); },
         "lastActivityAt": n => { tenantAsStaffListItem.lastActivityAt = n.getDateValue(); },
@@ -6695,6 +6696,7 @@ export function deserializeIntoTenantSettingsGeneralResult(tenantSettingsGeneral
 export function deserializeIntoTenantStatusPanelCountsResponse(tenantStatusPanelCountsResponse: Partial<TenantStatusPanelCountsResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "active": n => { tenantStatusPanelCountsResponse.active = n.getNumberValue(); },
+        "archived": n => { tenantStatusPanelCountsResponse.archived = n.getNumberValue(); },
         "pending": n => { tenantStatusPanelCountsResponse.pending = n.getNumberValue(); },
         "suspended": n => { tenantStatusPanelCountsResponse.suspended = n.getNumberValue(); },
     }
@@ -12316,6 +12318,7 @@ export function serializeTenantAsStaffListItem(writer: SerializationWriter, tena
     writer.writeNumberValue("connectedAccountsCount", tenantAsStaffListItem.connectedAccountsCount);
     writer.writeDateValue("createdAt", tenantAsStaffListItem.createdAt);
     writer.writeStringValue("defaultLocale", tenantAsStaffListItem.defaultLocale);
+    writer.writeDateValue("deletedAt", tenantAsStaffListItem.deletedAt);
     writer.writeGuidValue("id", tenantAsStaffListItem.id);
     writer.writeBooleanValue("isLinkedToUser", tenantAsStaffListItem.isLinkedToUser);
     writer.writeDateValue("lastActivityAt", tenantAsStaffListItem.lastActivityAt);
@@ -12531,6 +12534,7 @@ export function serializeTenantSettingsGeneralResult(writer: SerializationWriter
 export function serializeTenantStatusPanelCountsResponse(writer: SerializationWriter, tenantStatusPanelCountsResponse: Partial<TenantStatusPanelCountsResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantStatusPanelCountsResponse || isSerializingDerivedType) { return; }
     writer.writeNumberValue("active", tenantStatusPanelCountsResponse.active);
+    writer.writeNumberValue("archived", tenantStatusPanelCountsResponse.archived);
     writer.writeNumberValue("pending", tenantStatusPanelCountsResponse.pending);
     writer.writeNumberValue("suspended", tenantStatusPanelCountsResponse.suspended);
     writer.writeAdditionalData(tenantStatusPanelCountsResponse.additionalData);
@@ -13872,6 +13876,10 @@ export interface TenantAsStaffListItem extends AdditionalDataHolder, Parsable {
      */
     defaultLocale?: string | null;
     /**
+     * The deletedAt property
+     */
+    deletedAt?: Date | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -14231,6 +14239,10 @@ export interface TenantStatusPanelCountsResponse extends AdditionalDataHolder, P
      * The active property
      */
     active?: number | null;
+    /**
+     * The archived property
+     */
+    archived?: number | null;
     /**
      * The pending property
      */
