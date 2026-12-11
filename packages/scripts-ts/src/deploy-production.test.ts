@@ -124,7 +124,14 @@ const git = (cwd: string, args: string[]): string =>
 	execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 /** A clone whose `origin` is a bare repository with one develop commit. */
-const cloneWithDevelop = (): { clone: string; origin: string; sha: string } => {
+/** A bare origin with one develop commit, and a clone of it. */
+interface DevelopFixture {
+	clone: string;
+	origin: string;
+	sha: string;
+}
+
+const cloneWithDevelop = (): DevelopFixture => {
 	const root = mkdtempSync(path.join(os.tmpdir(), 'deploy-production-'));
 	scratch.push(root);
 	const origin = path.join(root, 'origin.git');
@@ -171,5 +178,8 @@ test('the production branch holds only the pinned file, one commit per release',
 		git(origin, ['show', `${second}:dokploy.yml`]),
 		pinReleaseTag(COMPOSE, SHA).trim(),
 	);
-	assert.equal(git(origin, ['log', '-1', '--format=%s', first]), `deploy ${sha}`);
+	assert.equal(
+		git(origin, ['log', '-1', '--format=%s', first]),
+		`deploy ${sha}`,
+	);
 });
