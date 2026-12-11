@@ -120,6 +120,7 @@ test('classifier --lanes CLI skips every lane for a certified develop push', () 
 				path: '.github/workflows/ci.yml',
 				event: 'merge_group',
 				conclusion: 'success',
+				run_attempt: 1,
 			},
 		],
 	});

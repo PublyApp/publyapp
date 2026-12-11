@@ -431,11 +431,11 @@ test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
 
 ## Query declarations with react-query-kit (#2766)
 
-Every query and mutation is **declared once**, in `src/lib/query`, as a
+Every query is **declared once**, in `src/lib/query`, as a
 [react-query-kit](https://github.com/liaoliao666/react-query-kit) `router` leaf: key and fetcher
 together; pages, loaders and invalidations read that declaration, so nothing spells a key by hand.
 Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
-slice; new code and every touched module use this pattern.
+slice; new code and every touched module use this pattern. Mutations are not kit leaves yet: they stay on `buildScopedMutationOptions`.
 
 **Declaring.** One router per API family, one leaf per query, through the scope wrappers of
 `lib/query/kit.ts` (`staff`, `tenantScope`, `session`; a scope is added with the slice that first
