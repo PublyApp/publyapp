@@ -9,7 +9,17 @@ import { defineConfig } from 'vitest/config';
 // starved a worker long enough to blow past even a generous per-test
 // timeout budget (see W6-FLAKE). Capping to half the cores leaves real
 // headroom instead of assuming this process owns the whole machine.
-const maxWorkers = Math.max(2, Math.floor(cpus().length / 2));
+const localWorkers = Math.max(2, Math.floor(cpus().length / 2));
+
+// CI runners have 4 vCPUs and run nothing else beside the shard, so half the
+// machine sat idle with 2 workers. 3 workers use most of it while keeping a
+// core for Vitest's own process and the OS; vitest.setup.ts already raises
+// asyncUtilTimeout to 25 s for contention flakes, which covers the extra
+// load. Local runs keep the half-the-cores default above.
+const CI_MIN_WORKERS = 3;
+const maxWorkers = process.env.CI
+	? Math.max(localWorkers, CI_MIN_WORKERS)
+	: localWorkers;
 
 // W6-FLAKE #827: the two tree-walking design-guard suites re-parse the whole
 // src tree on every assertion round. Running them CONCURRENTLY with the

@@ -22,14 +22,14 @@
  *    passes under the mutation instead of staying red.
  *
  * The other independent drawer ENOENT catches are the recursive
- * `readDirectoryEntries` catch at drawer-form.test.tsx:5117 and the
- * `refreshFromFileSystemSync` catch at drawer-form.test.tsx:5302. They are
+ * `readDirectoryEntries` catch at drawer-form-guard-support.ts:4907 and the
+ * `refreshFromFileSystemSync` catch at drawer-form-guard-support.ts:5092. They are
  * covered by ordinary green regression tests named:
  * `skips a fixture directory deleted before recursive readdir (#1484)` and
  * `ignores an already-tracked fixture deleted before
  * refreshFromFileSystemSync (#1484)`. The two scanDrawerSurfaces race
  * windows are covered by the companion drawer kept-red proof. No other
- * ENOENT catch was found in drawer-form.test.tsx.
+ * ENOENT catch was found in drawer-form-guard-support.ts.
  *
  * Replay:
  *   cd apps/front && pnpm exec vitest run --config vitest.proofs.config.ts \
