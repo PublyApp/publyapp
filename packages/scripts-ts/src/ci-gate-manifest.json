@@ -16,15 +16,65 @@
 		"See docs/guides/local-ci-gate.md."
 	],
 	"steps": {
+		"ci.yml::api-build::Build API tests (Test configuration)": {
+			"hash": "8881ec31dd915fd7",
+			"mirror": "just ci-quality-dotnet",
+			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore\"]."
+		},
+		"ci.yml::api-build::Checkout": {
+			"hash": "11ee605b2ca0dfd4",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"ci.yml::api-build::Collect ci-lane-result": {
+			"hash": "252345ece978262e",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Restore API tests": {
+			"hash": "266c639633c76e48",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Restore API tests\"; normalized workflow command(s): [\"dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Set up .NET": {
+			"hash": "2a323fbc94bf9bc1",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+		},
+		"ci.yml::api-build::Setup Node": {
+			"hash": "27fc627190540df5",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+		},
+		"ci.yml::api-build::Stamp API test build with the commit": {
+			"hash": "12c6038757a2d376",
+			"mirror": null,
+			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api-build::Upload API test build": {
+			"hash": "96c774ccd9f190fd",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**\\n\",\"if-no-files-found\":\"error\",\"retention-days\":3,\"overwrite\":true},\"env\":null}."
+		},
+		"ci.yml::api-build::Upload ci-lane-result": {
+			"hash": "87ad5a9ee7dc95f6",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-build\",\"path\":\"ci-results/api-build.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
 		"ci.yml::api::Checkout": {
 			"hash": "11ee605b2ca0dfd4",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::api::Collect ci-lane-result": {
-			"hash": "7c0e113b7e681cfa",
+			"hash": "0165d9f704ae583e",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::api::Download API test build": {
+			"hash": "45b1ae7a03d269e0",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Download API test build\" uses actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts\"},\"env\":null}."
 		},
 		"ci.yml::api::Materialize .env.development": {
 			"hash": "ed8c72b7d49605b1",
@@ -32,7 +82,7 @@
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Run full API test suite": {
-			"hash": "7029eabc03fee19f",
+			"hash": "949b6caa651754af",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run full API test suite\"; normalized workflow command(s): [\"just test-api-shard ${{ matrix.shard }} 8\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -902,7 +952,7 @@
 			"reason": "Hosted-only action step \"Upload Vitest report\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && (steps.vitest.outcome == 'failure' || steps.vitest.outcome == 'cancelled')\",\"with\":{\"name\":\"front-ci-vitest-report-${{ matrix.shard }}-of-4\",\"path\":\"apps/front/test-results\",\"if-no-files-found\":\"ignore\"},\"env\":null}."
 		},
 		"ci.yml::gate::Aggregate upstream artifacts": {
-			"hash": "67b76184d9affe40",
+			"hash": "f2279ae22324b12b",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Aggregate upstream artifacts\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
