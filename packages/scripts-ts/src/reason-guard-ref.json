@@ -252,6 +252,7 @@
 		"ci.yml::front-vitest::Upload Vitest report",
 		"ci.yml::front-vitest::Upload ci-lane-result",
 		"ci.yml::gate::Aggregate upstream artifacts",
+		"ci.yml::gate::Certify or prove merge queue lanes",
 		"ci.yml::gate::Checkout",
 		"ci.yml::gate::Download exact upstream result artifacts",
 		"ci.yml::gate::Install pnpm",
@@ -262,6 +263,7 @@
 		"ci.yml::gate::Run central structural self-check",
 		"ci.yml::gate::Setup Node",
 		"ci.yml::gate::Upload live PR snapshot",
+		"ci.yml::gate::Upload merge queue proof",
 		"ci.yml::gate::Verify develop push certification",
 		"ci.yml::gate::Verify linked issue relationship",
 		"ci.yml::gate::Write live PR snapshot",
@@ -551,8 +553,8 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::classify::Checkout classifier from the base commit": {
-			"reason_hash": "ba5701f048468af7",
-			"reason": "Hosted-only action step \"Checkout classifier from the base commit\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"ref\":\"${{ github.event.pull_request.base.sha || github.sha }}\",\"path\":\"base-ref\",\"sparse-checkout\":\"packages/scripts-ts/src/ci-changed-paths.ts\\npackages/scripts-ts/src/ci-develop-push-certification.ts\\npackages/scripts-ts/src/ci-gh-api.ts\\npackages/scripts-ts/src/ci-lane-outputs.ts\\npackages/scripts-ts/src/is-direct-run.ts\\npackages/scripts-ts/src/json-value.ts\\n\",\"sparse-checkout-cone-mode\":false},\"env\":null}."
+			"reason_hash": "e6a40d4ea7dfd033",
+			"reason": "Hosted-only action step \"Checkout classifier from the base commit\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"ref\":\"${{ github.event.pull_request.base.sha || github.sha }}\",\"path\":\"base-ref\",\"sparse-checkout\":\"packages/scripts-ts/src/ci-changed-paths.ts\\npackages/scripts-ts/src/ci-develop-push-certification.ts\\npackages/scripts-ts/src/ci-gh-api.ts\\npackages/scripts-ts/src/ci-lane-outputs.ts\\npackages/scripts-ts/src/ci-queue-certification.ts\\npackages/scripts-ts/src/ci-queue-gate.ts\\npackages/scripts-ts/src/is-direct-run.ts\\npackages/scripts-ts/src/json-value.ts\\n\",\"sparse-checkout-cone-mode\":false},\"env\":null}."
 		},
 		"ci.yml::classify::Classify changed paths once": {
 			"reason_hash": "c3fdf602fb0eec37",
@@ -1134,6 +1136,14 @@
 			"reason_hash": "0e1ce78931766276",
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
+		"ci.yml::gate::Certify or prove merge queue lanes": {
+			"reason_hash": "1998b6195cfc9811",
+			"reason": "No exact local command match for run step \"Certify or prove merge queue lanes\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-queue-gate.ts --gate\"]. The recursive just call graph was checked without inferring a broader local boundary."
+		},
+		"ci.yml::gate::Upload merge queue proof": {
+			"reason_hash": "e557f150a7db0815",
+			"reason": "Hosted-only action step \"Upload merge queue proof\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-queue-proof.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
+		},
 		"ci.yml::gate::Upload live PR snapshot": {
 			"reason_hash": "2f4b7808ebcc9050",
 			"reason": "Hosted-only action step \"Upload live PR snapshot\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"github.event_name == 'pull_request'\",\"with\":{\"name\":\"ci-pr-snapshot-${{ github.run_id }}-${{ github.run_attempt }}\",\"path\":\"ci-results/ci-pr-snapshot.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
@@ -1235,8 +1245,8 @@
 			"reason": "No exact local command match for run step \"Test CI drift contracts\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-ci-drift.test.ts src/artifact-version-compat.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard subprocess fixtures": {
-			"reason_hash": "2a9988456c44994f",
-			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason_hash": "8e0b6ee39fd6e22d",
+			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/ci-queue-gate.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard suite": {
 			"reason_hash": "841180bda956b1e6",

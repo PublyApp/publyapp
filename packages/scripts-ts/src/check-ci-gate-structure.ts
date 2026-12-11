@@ -2721,6 +2721,16 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		},
 		{
 			jobId: 'gate',
+			stepName: 'Upload merge queue proof',
+			condition: "github.event_name == 'pull_request'",
+			with: {
+				name: 'ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}',
+				path: 'ci-queue-proof.json',
+				'if-no-files-found': 'error',
+			},
+		},
+		{
+			jobId: 'gate',
 			stepName: 'Upload live PR snapshot',
 			condition: "github.event_name == 'pull_request'",
 			with: {

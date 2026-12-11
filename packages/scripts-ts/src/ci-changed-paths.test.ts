@@ -809,3 +809,26 @@ test('API selection: an unparseable diff record throws instead of guessing', () 
 		assert.throws(() => parseNameStatus(output), /Unparseable/);
 	}
 });
+
+test('the classifier skips certified lanes on merge_group only, never an always-run lane', () => {
+	const queueCertification = {
+		certifiedLanes: ['api', 'front', 'e2e', 'docs'] as const,
+		reason: 'proof',
+	};
+	const lanes = (eventName: string) =>
+		classifyLanes({
+			eventName,
+			ref: 'refs/heads/gh-readonly-queue/develop/pr-1-'.padEnd(63, 'a'),
+			files: [],
+			changedFilesTotal: undefined,
+			queueCertification,
+		}).outputs;
+
+	const queue = lanes('merge_group');
+	assert.equal(queue.front, 'false');
+	assert.equal(queue.docs, 'false');
+	for (const lane of ['quality', 'api', 'e2e', 'react'] as const) {
+		assert.equal(queue[lane], 'true', lane);
+	}
+	assert.equal(lanes('pull_request').api, 'true');
+});

@@ -247,6 +247,7 @@ const source = (
 	pullRequestHeadSha: () => HEAD,
 	pullRequestRuns: () => ({ runs, total_count: runs.length }),
 	hasProofArtifact: (_runId, name) => proofs[name] !== undefined,
+	runStartedAt: () => NOW.toISOString(),
 	downloadProof: (_runId, name) =>
 		JSON.parse(JSON.stringify(proofs[name])) as JsonValue,
 	...overrides,
@@ -369,7 +370,6 @@ const env = {
 const ports = () => ({
 	source: () => source([prRun()], { 'ci-queue-proof-10-1': proofFor() }),
 	revisions: { treeSha: () => TREE_SHA, machineryEntries: () => MACHINERY },
-	now: () => NOW,
 });
 
 test('the environment entry certifies from a green proof', () => {
