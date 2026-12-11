@@ -224,7 +224,7 @@ changes, per the aggregate-gate contract).
 ### API suite sharding (#1947, duration-balanced in #2615)
 
 The `api` job is an 8-way matrix (`api/1`..`api/8`, same shape as `front-vitest`). Each
-shard builds only the `Test` configuration and runs `just test-api-shard <shard> 8` (the way
+shard downloads the `Test` build made once by the `api-build` job and runs `just test-api-shard <shard> 8` (the way
 to reproduce one CI shard locally; Unix only). A separate `api-contract` job owns the Debug
 build, the `openapi.json` / `client-ts` drift checks, and the shard-partition proof once for
 the whole run, instead of repeating them in all eight shards:

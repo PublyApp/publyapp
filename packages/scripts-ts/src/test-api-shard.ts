@@ -16,8 +16,8 @@ import { repoRoot } from './repo-root.ts';
 //
 //   node packages/scripts-ts/src/test-api-shard.ts <shard> <total>
 //
-// With `API_TEST_PREBUILT=1` (the CI shards) the output built once by CI quality
-// (.NET) is downloaded instead of compiled: the stamp is verified, the suite is
+// With `API_TEST_PREBUILT=1` (the CI shards) the output built once by the `api-build`
+// job is downloaded instead of compiled: the stamp is verified, the suite is
 // listed with `--no-build`, and a missing or foreign build fails the shard.
 //
 // Formerly the shebang body of `just test-api-shard`: `just` recipes are shell
