@@ -24,18 +24,18 @@ on:
 
 permissions: {}
 
-# One release waits for approval at a time: a newer image run replaces the one
-# still waiting, so an approval always ships the latest develop.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: true
-
 jobs:
   deploy:
     name: Put the release on the production branch
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: production
+    # One release waits for approval at a time: a newer release replaces the one
+    # still waiting, so an approval always ships the latest develop. Job-level, so
+    # a skipped run (failed or cancelled image build) never cancels the one waiting.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: read
