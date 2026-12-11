@@ -133,7 +133,7 @@ test('any re-check mismatch fails the gate', () => {
 	assert.equal(
 		verifyQueue(
 			env,
-			portsWith(() => proofOf({ machinery: 'x'.repeat(64) })),
+			portsWith(() => proofOf({ machinery: 'f'.repeat(64) })),
 		),
 		false,
 	);
