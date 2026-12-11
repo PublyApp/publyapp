@@ -2011,7 +2011,7 @@
 	"mobile-status-scheduled": "Planifiée",
 	"mobile-status-published": "Publiée",
 	"mobile-status-partial": "Partiellement publiée",
-	"mobile-status-failed": "Échec",
+	"mobile-status-failed": "Échouée",
 	"mobile-language-save-failed": "Impossible d'enregistrer votre choix de langue. Il sera perdu au redémarrage de l'application.",
 	"mobile-error-forbidden": "Vous n'avez pas accès à cette ressource.",
 	"mobile-error-invalid-input": "Les informations saisies ne sont pas valides.",
