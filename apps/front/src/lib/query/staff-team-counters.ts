@@ -127,7 +127,8 @@ const COUNT_NEUTRAL_QUERY_KEYS: ReadonlySet<string> = new Set([
  * last one), and the page observer deliberately carries no `staleTime` — it
  * would hand the counter the default freshness and lose `Infinity`.
  */
-// Not a data key: the page observer must differ from every counter leaf key (see above), so no declaration can supply it.
+// A placeholder, not a declared query: a disabled observer never fetches nor
+// holds data, but `useQuery` requires a key and it must not be the counter's.
 const STAFF_TEAM_NO_PAGE_QUERY_KEY: QueryKey = ['staff-team', 'no-page'];
 
 const carriesListFilter = (variables: QueryArgumentRecord): boolean =>

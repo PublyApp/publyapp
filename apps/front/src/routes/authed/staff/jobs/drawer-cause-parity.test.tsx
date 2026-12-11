@@ -55,6 +55,8 @@ import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 const NO_DETAIL = { data: null, isPending: false, isError: false } as const;
 
 const mocks = vi.hoisted(() => ({
+	// Spy on the real hook's input: the page must hand it the inspected row's id.
+	detailHook: vi.fn<(deadLetterId: string | undefined) => void>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<
@@ -106,16 +108,15 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
 		useStaffSystemJobDefinitionsQuery: () =>
 			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
-		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) =>
-			mocks.useQuery({
-				queryKey: [
-					'staff',
-					'staff-jobs',
-					'deadLetterDetail',
-					{ deadLetterId: deadLetterId ?? '' },
-				],
-				enabled: Boolean(deadLetterId),
-			}),
+		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) => {
+			mocks.detailHook(deadLetterId);
+			return mocks.useQuery({
+				queryKey: actual.staffJobsApi.deadLetterDetail.getKey({
+					deadLetterId: deadLetterId ?? '',
+				}),
+				enabled: false,
+			});
+		},
 		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
 		toStaffDeadLetterRows: vi.fn<
 			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
@@ -695,21 +696,8 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
 
-		// The detail fetch is the enabled query; the page's overview also
-		// calls useQuery, so select the enabled call instead of assuming an
-		// exact call count (the old page had no overview queries).
-		const useQueryArgs = mocks.useQuery.mock.calls
-			.map((call) => call[0] as { queryKey: unknown[]; enabled: boolean })
-			.find((args) => args.enabled === true);
-		expect(useQueryArgs).toBeTruthy();
-		if (!useQueryArgs) {
-			throw new Error('detail query was not enabled');
-		}
-		expect(useQueryArgs.queryKey).toEqual([
-			'staff',
-			'staff-jobs',
-			'deadLetterDetail',
-			{ deadLetterId: 'dl-1' },
-		]);
+		// The page hands the detail hook the inspected row's id (the hook itself
+		// is pinned against a real QueryClient in staff-jobs-detail-hook.test.tsx).
+		expect(mocks.detailHook).toHaveBeenCalledWith('dl-1');
 	});
 });

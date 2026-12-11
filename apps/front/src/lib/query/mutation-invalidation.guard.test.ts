@@ -253,12 +253,18 @@ const REGISTRY = {
 				'invalidateStaffJobsQueries',
 				invalidated,
 				[
-					['queue list family root', staffJobsApi.queue.getKey({})],
 					[
-						'dead-letters list family root',
+						'queue list entry (under the staff-jobs root)',
+						staffJobsApi.queue.getKey({}),
+					],
+					[
+						'dead-letters list entry (under the staff-jobs root)',
 						staffJobsApi.deadLetters.getKey({}),
 					],
-					['system-jobs list family root', staffJobsApi.systemJobs.getKey({})],
+					[
+						'system-jobs list entry (under the staff-jobs root)',
+						staffJobsApi.systemJobs.getKey({}),
+					],
 				],
 			);
 			// LINE: each detail factory's REAL key, proven to be nested under the
