@@ -1,5 +1,7 @@
 using FluentAssertions;
 
+using PublyApp.Api.Modules.Users.Services;
+
 using Xunit;
 
 namespace PublyApp.Api.Modules.Users.Entities;

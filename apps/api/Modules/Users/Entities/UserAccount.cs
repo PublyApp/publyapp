@@ -55,7 +55,7 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 	/// not soft-deleted, not suspended, user neither deleted nor suspended.
 	/// Compose it with the scope filter at the call site
 	/// (<see cref="IsLiveTenantMembership"/>, or see
-	/// <see cref="UserAccountQueries.WhereUsableTenantMembership"/>).
+	/// <see cref="PublyApp.Api.Modules.Users.Services.UserAccountQueries.WhereUsableTenantMembership"/>).
 	/// </summary>
 	public static Expression<Func<UserAccount, bool>> IsUsable { get; } =
 		ua => !ua.IsDeleted
@@ -273,17 +273,4 @@ public enum TenantUserStatus {
 	Active = 0,
 	Suspended = 1,
 	GloballySuspended = 2,
-}
-
-public static class UserAccountQueries {
-	/// <summary>
-	/// The single rule for "this user may act in a tenant": a live tenant
-	/// membership whose account and user are both usable. Shared by the
-	/// per-request tenant check and the impersonation target selection.
-	/// </summary>
-	public static IQueryable<UserAccount> WhereUsableTenantMembership(this IQueryable<UserAccount> source) {
-		return source
-			.Where(UserAccount.IsLiveTenantMembership)
-			.Where(UserAccount.IsUsable);
-	}
 }

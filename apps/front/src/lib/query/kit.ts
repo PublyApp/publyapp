@@ -47,6 +47,9 @@ const scoped = (pickClient: () => ApiClient) => ({
 		}),
 });
 
+/** The staff session's client (`/staff/*`, the staff `scope-auth-data`). */
+export const staff = scoped(() => getClientManager().getOrCreateStaffClient());
+
 /** The tenant-scope client (workspace picker, tenant permissions). */
 export const tenantScope = scoped(() =>
 	getClientManager().getOrCreateTenantScopeClient(),

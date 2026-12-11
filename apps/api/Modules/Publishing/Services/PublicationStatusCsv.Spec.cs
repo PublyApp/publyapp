@@ -2,6 +2,7 @@ using FluentAssertions;
 
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Handlers.Tenant;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 using Xunit;
 
