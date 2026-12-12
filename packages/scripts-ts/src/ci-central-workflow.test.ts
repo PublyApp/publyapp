@@ -1078,7 +1078,7 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 130 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 135 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
@@ -1100,12 +1100,12 @@ test('central workflow rejects six mutations for every one of its 130 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 130);
+	assert.equal(classifierTrueSteps.length, 135);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		130,
+		135,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -1182,8 +1182,8 @@ test('central workflow rejects six mutations for every one of its 130 classifier
 				rejected += 1;
 			}
 		}
-		assert.equal(mutatedWorkflows.size, 780);
-		assert.equal(rejected, 780);
+		assert.equal(mutatedWorkflows.size, 810);
+		assert.equal(rejected, 810);
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
@@ -2309,7 +2309,7 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 281 entries', async () => {
+test('central manifest derives honest evidence for every one of its 286 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
 			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
@@ -2322,7 +2322,7 @@ test('central manifest derives honest evidence for every one of its 281 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 281);
+	assert.equal(central.length, 286);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
 			cwd: repoRoot(),
@@ -2348,7 +2348,7 @@ test('central manifest derives honest evidence for every one of its 281 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 281);
+	assert.equal(decisions.size, 286);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,
@@ -2491,7 +2491,8 @@ test('every e2e job step is bound to a lane contract step', async () => {
 			}
 			// #2492's attestation steps are gated by the image build/reuse
 			// outcome, not by the classifier, and are not part of the lane's
-			// transport contract. Their failure still fails the job, so the
+			// transport contract. A first attempt may fail (continue-on-error) and is
+			// retried once (#2826); a failed retry still fails the job, so the
 			// aggregate gate stays red without a lane-evidence entry.
 			if (step.id?.startsWith('attest-')) {
 				continue;
