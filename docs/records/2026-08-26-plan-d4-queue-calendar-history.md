@@ -11,7 +11,7 @@
 ## Global constraints (blocking)
 
 - Analyzers PUBLY0001–0008 are errors: `is null`/`is not null` pattern matching; never `?? throw`; never `!`; never `ToLower()` dispatch; wire DTOs carry no `Dto` suffix; handlers cache repeated body-getter results; services depend only on DbContext + infrastructure seams (`IPublicationStatusTransitionService` is an infrastructure seam, not a service-service dependency — same stance as the D3 plan). Max 100 char lines; braces always on control flow.
-- No disable/suppression comments, no `[Fact(Skip)]`, no ruleset/guard loosening, no sub-agents/workers (`opencode`/`claude`/`codex` blocked at exit 86 — captain 2026-08-23 15:30). The Go subscription is reserved for reviews.
+- No disable/suppression comments, no `[Fact(Skip)]`, no ruleset/guard loosening, no sub-agents/workers (external harness CLIs blocked at exit 86 — captain 2026-08-23 15:30). The Go subscription is reserved for reviews.
 - **Zero new migrations** in D4. All required tables/indexes exist on develop:
   - `publications` table + `ux_publications_post_account` (partial), `ix_publications_status_scheduled_at`, `ix_publications_tenant_scheduled_at_id` — `apps/api/Migrations/20260825143511_AddPublications.cs` (D1 PR #1433, on develop). Index lines verified at develop tip `26896f251`: `.Designer.cs:1320` (`b.HasIndex("Status", "ScheduledAtUtc")`) and `.Designer.cs:1323` (`b.HasIndex("TenantId", "ScheduledAtUtc", "Id")`).
   - `social_accounts` + `social_account_projects` — C2 PR #1439, on develop.

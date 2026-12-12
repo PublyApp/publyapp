@@ -11,13 +11,15 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Users.Services;
+using PublyApp.Api.Modules.Users.Validation;
 
 using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
@@ -45,10 +47,16 @@ public class AcceptInvitationBodyValidator
 			x => !x.UseExistingAccount.GetValueAsBoolean(),
 			() => {
 				this.RuleFor(x => x.FirstName)
-					.MustBeRequiredString("FirstName");
+					.MustBeRequiredString(
+						"FirstName",
+						UserValidationRules.FirstNameMaxLength
+					);
 
 				this.RuleFor(x => x.LastName)
-					.MustBeRequiredString("LastName");
+					.MustBeRequiredString(
+						"LastName",
+						UserValidationRules.LastNameMaxLength
+					);
 
 				this.RuleFor(x => x.Password)
 					.MustBeRequiredPassword();
@@ -186,7 +194,7 @@ public sealed class AcceptInvitation {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: existingUser.GetRequiredId(),
-				Action: AuditActions.TenantInvitationAccepted,
+				Action: InvitationAuditActions.Tenant.Invitation.Accepted,
 				TargetId: invitation.GetRequiredId(),
 				Details: new {
 					Email = invitation.Email,
@@ -362,8 +370,8 @@ public sealed class AcceptInvitation {
 			new CreateAuditLogArgs(
 				UserId: user.GetRequiredId(),
 				Action: isStaff
-					? AuditActions.InvitationAccepted
-					: AuditActions.TenantInvitationAccepted,
+					? InvitationAuditActions.Invitation.Accepted
+					: InvitationAuditActions.Tenant.Invitation.Accepted,
 				TargetId: invitation.GetRequiredId(),
 				Details: new {
 					Email = invitation.Email,
@@ -381,7 +389,7 @@ public sealed class AcceptInvitation {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: user.GetRequiredId(),
-				Action: AuditActions.LoginSucceeded
+				Action: AuthAuditActions.Auth.Login.Succeeded
 			),
 			cancellationToken
 		);

@@ -106,6 +106,9 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffJobQueueQuery: () => mocks.useQuery(),
+		useStaffSystemJobDefinitionsQuery: () => mocks.useQuery(),
+		useStaffDeadLetterDetailsQuery: () => mocks.useQuery(),
 		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
 		toStaffDeadLetterRows: vi.fn<
 			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
@@ -123,15 +126,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 				>(),
 			isPending: false,
 		})),
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 

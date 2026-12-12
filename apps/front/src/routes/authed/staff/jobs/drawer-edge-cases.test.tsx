@@ -34,6 +34,8 @@ import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 const NO_DETAIL = { data: null, isPending: false, isError: false } as const;
 
 const mocks = vi.hoisted(() => ({
+	// Spy on the real hook's input: the page must hand it the inspected row's id.
+	detailHook: vi.fn<(deadLetterId: string | undefined) => void>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<
@@ -112,6 +114,19 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffJobQueueQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffSystemJobDefinitionsQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) => {
+			mocks.detailHook(deadLetterId);
+			return mocks.useQuery({
+				queryKey: actual.staffJobsApi.deadLetterDetail.getKey({
+					deadLetterId: deadLetterId ?? '',
+				}),
+				enabled: false,
+			});
+		},
 		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
 		toStaffDeadLetterRows: vi.fn<
 			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
@@ -129,15 +144,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 				>(),
 			isPending: false,
 		})),
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 

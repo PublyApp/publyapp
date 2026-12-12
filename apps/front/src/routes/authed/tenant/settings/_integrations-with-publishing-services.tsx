@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import { AggregatorsCard } from './_aggregators-card';
@@ -9,7 +10,9 @@ import { AggregatorsCard } from './_aggregators-card';
 export const withPublishingServicesCard = (Page: ComponentType) => {
 	const PageWithPublishingServices = () => {
 		// preload-exempt: session-stable permission gate mounted by the app shell, fetched once per workspace tenant
-		const canManage = useCanManageSocialAccounts();
+		const canManage = usePermissions().can(
+			TENANT_PERMISSION.socialAccountsManage,
+		);
 		const tenantId = useResolvedWorkspaceTenantId();
 
 		return (

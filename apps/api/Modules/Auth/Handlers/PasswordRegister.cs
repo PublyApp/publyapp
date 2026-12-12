@@ -12,6 +12,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
+using PublyApp.Api.Modules.Users.Validation;
 
 namespace PublyApp.Api.Modules.Auth.Handlers;
 
@@ -38,10 +39,20 @@ public class PasswordRegisterBodyValidator
 			.MustBeRequiredPassword();
 
 		this.RuleFor(x => x.FirstName)
-			.MustBeRequiredStringWithLength("FirstName", 1, 100, trim: true);
+			.MustBeRequiredStringWithLength(
+				"FirstName",
+				1,
+				UserValidationRules.FirstNameMaxLength,
+				trim: true
+			);
 
 		this.RuleFor(x => x.LastName)
-			.MustBeRequiredStringWithLength("LastName", 1, 100, trim: true);
+			.MustBeRequiredStringWithLength(
+				"LastName",
+				1,
+				UserValidationRules.LastNameMaxLength,
+				trim: true
+			);
 	}
 }
 

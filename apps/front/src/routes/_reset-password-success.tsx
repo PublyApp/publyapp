@@ -2,7 +2,7 @@ import { IconArrowRight, IconCircleCheck } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '~/components/ui/button.variants';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 
 import { queryParamKey, queryParamValue } from '@org/shared-ts/lib/constants';
 
@@ -11,10 +11,11 @@ export const ResetPasswordSuccess = () => {
 
 	return (
 		<div data-testid="reset-password-success">
-			<StateView
+			<ErrorStateSurface
 				scale="page"
 				tone="info"
-				icon={<IconCircleCheck aria-hidden="true" />}
+				role="status"
+				icon={IconCircleCheck}
 				title={t('password-reset-title')}
 				description={t('password-reset-success-description')}
 				actions={

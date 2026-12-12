@@ -99,7 +99,7 @@ failures. As always, derive error text via `getFailureMessage(toApiFailure(error
 
 ## 4. Backend: Endpoint Shape
 
-- Route: `POST /staff/<resource>/bulk-<action>` (kebab-case, see `RoutePath.cs`).
+- Route: `POST /staff/<resource>/bulk-<action>` (kebab-case, constants in `apps/api/Lib/Routes/Routes.cs` and the module `Routes.<Domain>.cs` files).
 - Body: `{ <entity>Ids: ["...", "..."] }`.
 - Validator: `minCount: 1` (empty array → `422`) and `maxCount: 100` (matches
   `BULK_ACTION_MAX_COUNT`). Add a comment on both sides referencing the other so the next

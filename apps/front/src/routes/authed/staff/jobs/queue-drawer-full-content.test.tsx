@@ -96,6 +96,21 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffSystemJobDefinitionsQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
+		useStaffDeadLettersQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
+		useStaffDeadLetterDetailsQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
 		toStaffJobQueueRows: vi.fn<
 			(
 				items: StaffJobQueueRowType[] | null | undefined,

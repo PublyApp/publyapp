@@ -30,6 +30,8 @@ const STATUS_LABEL_KEY = {
 	draft: 'mobile-status-draft',
 	scheduled: 'mobile-status-scheduled',
 	published: 'mobile-status-published',
+	partial: 'mobile-status-partial',
+	failed: 'mobile-status-failed',
 } as const satisfies Record<PostStatus, string>;
 
 const STATUS_CLASS = {
@@ -39,6 +41,11 @@ const STATUS_CLASS = {
 	},
 	scheduled: { pill: 'bg-chip-pending-bg', text: 'text-chip-pending-text' },
 	published: { pill: 'bg-chip-active-bg', text: 'text-chip-active-text' },
+	partial: { pill: 'bg-chip-pending-bg', text: 'text-chip-pending-text' },
+	failed: {
+		pill: 'bg-card border border-destructive',
+		text: 'text-destructive',
+	},
 } satisfies Record<PostStatus, { pill: string; text: string }>;
 
 const formatDate = (isoDate: string, language: string): string => {

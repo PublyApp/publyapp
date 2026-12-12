@@ -1,6 +1,10 @@
 import type { z } from 'zod';
 
 import type { AppLocale } from '../lib/i18n/resources';
+import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '../lib/user-identity-limits';
 import type { ZodI18n } from '../lib/zod/zod-i18n';
 
 /** The plain zod namespace; `ZodI18n` is a superset, so both server and
@@ -71,8 +75,8 @@ export const getSendEmailUpdateEmailSchema = (z: ZodI18n) => {
 
 export const getRegisterSchema = (z: ZodI18n) => {
 	return getLoginSchema(z).extend({
-		firstName: z.string().trim().min(1).max(100),
-		lastName: z.string().trim().min(1).max(100),
+		firstName: z.string().trim().min(1).max(FIRST_NAME_MAX_LENGTH),
+		lastName: z.string().trim().min(1).max(LAST_NAME_MAX_LENGTH),
 	});
 };
 

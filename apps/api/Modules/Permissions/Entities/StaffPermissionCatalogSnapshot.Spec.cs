@@ -52,6 +52,7 @@ public sealed class StaffPermissionCatalogSnapshotSpec {
 		TenantPermissionsForStaff|tenants|staff.tenants.get|View a tenant|View a tenant|Voir un tenant|Voir un tenant
 		TenantPermissionsForStaff|tenants|staff.tenants.list|List tenants|List all tenants|Liste les tenants|Liste tous les tenants
 		TenantPermissionsForStaff|tenants|staff.tenants.reactivate|Reactivate a tenant|Reactivate a tenant|Réactiver un tenant|Réactiver un tenant
+		TenantPermissionsForStaff|tenants|staff.tenants.restore|Restore a tenant|Restore a soft-deleted tenant|Restaurer un tenant|Restaurer un tenant supprimé
 		TenantPermissionsForStaff|tenants|staff.tenants.suspend|Suspend a tenant|Suspend a tenant|Suspendre un tenant|Suspendre un tenant
 		TenantPermissionsForStaff|tenants|staff.tenants.update|Update a tenant|Update a tenant|Mettre à jour un tenant|Mettre à jour un tenant
 		UploadPermissionsForStaff|uploads|staff.uploads.create|Upload file|Upload an image file and receive a served URL|Téléverser un fichier|Téléverser une image et obtenir une URL
@@ -91,7 +92,7 @@ public sealed class StaffPermissionCatalogSnapshotSpec {
 			.Should()
 			.BeEquivalentTo(declaredSlices);
 		catalog.Should()
-			.HaveCount(58);
+			.HaveCount(59);
 
 		PermissionCatalogSnapshot.Render(catalog)
 			.Should()

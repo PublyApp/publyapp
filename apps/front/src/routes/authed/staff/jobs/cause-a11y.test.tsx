@@ -49,10 +49,12 @@ type ListQueryResult<Row> = {
 type DetailQueryResult = Record<string, unknown>;
 
 const mocks = vi.hoisted(() => ({
+	// Spy on the real hook's input: the page must hand it the inspected row's id.
+	detailHook: vi.fn<(deadLetterId: string | undefined) => void>(),
 	navigate: vi.fn<(options: { to: string }) => void>(),
 	useStaffDeadLettersQuery:
 		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
-	// The detail hook is local to dead-letter.tsx (not exported): `useQuery` is the only real seam.
+	// The detail hook (`useStaffDeadLetterDetailsQuery`) lives in lib/query/staff-jobs.ts: `useQuery` is the real seam.
 	useQuery: vi.fn<(...args: unknown[]) => DetailQueryResult>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
@@ -95,6 +97,19 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffJobQueueQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffSystemJobDefinitionsQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) => {
+			mocks.detailHook(deadLetterId);
+			return mocks.useQuery({
+				queryKey: actual.staffJobsApi.deadLetterDetail.getKey({
+					deadLetterId: deadLetterId ?? '',
+				}),
+				enabled: false,
+			});
+		},
 		invalidateStaffJobsQueries:
 			vi.fn<StaffJobsModule['invalidateStaffJobsQueries']>(),
 		toStaffDeadLetterRows: vi.fn<
@@ -109,15 +124,6 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 

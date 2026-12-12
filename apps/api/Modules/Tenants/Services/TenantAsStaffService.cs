@@ -1,4 +1,8 @@
+using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Messaging.Email;
@@ -44,6 +48,8 @@ public class TenantAsStaffListItem {
 	// Set only when the request names a user: whether that user already has a
 	// live membership in this tenant. Null when no user was named.
 	public bool? IsLinkedToUser { get; init; }
+	// Set only for an archived (soft-deleted) row, which the staff list shows on request.
+	public DateTime? DeletedAt { get; init; }
 }
 
 public record CreateTenantWithInitialUsersResult {
@@ -80,7 +86,15 @@ public abstract record ReactivateTenantResult {
 	public sealed record NotSuspended : ReactivateTenantResult;
 }
 
-// Result type shared by the three bulk lifecycle actions; service-facing only,
+public abstract record RestoreTenantResult {
+	public sealed record Success(Tenant Tenant) : RestoreTenantResult;
+	public sealed record NotFound : RestoreTenantResult;
+	public sealed record NotDeleted : RestoreTenantResult;
+	// A live tenant already owns this code (unique index is on live rows only).
+	public sealed record CodeConflict : RestoreTenantResult;
+}
+
+// Result type shared by the bulk lifecycle actions; service-facing only,
 // the HTTP wire contract is the handler-layer BulkTenantActionResult.
 public sealed record BulkTenantActionFailedItem(Guid TenantId, string Error);
 public record BulkTenantActionResult(
@@ -137,8 +151,19 @@ public record UpdateTenantAsStaffArgs(
 public record FindTenantsAsStaffFilters(
 	string? Search,
 	IReadOnlySet<TenantStatus>? Status,
-	Guid? LinkedUserId = null
+	Guid? LinkedUserId = null,
+	TenantArchiveScope ArchiveScope = TenantArchiveScope.Live
 );
+
+/// <summary>
+/// Which lifecycle the staff list shows: live rows only (default), live and
+/// archived rows together, or archived rows (plus the asked live statuses).
+/// </summary>
+public enum TenantArchiveScope {
+	Live,
+	WithArchived,
+	Archived,
+}
 
 public record FindTenantsAsStaffArgs(
 	Guid Cursor,
@@ -192,7 +217,8 @@ public sealed record TenantListCounts(
 public sealed record TenantStatusPanelCounts(
 	int Active,
 	int Pending,
-	int Suspended
+	int Suspended,
+	int Archived
 );
 
 public sealed record TenantSeatsPanelCounts(
@@ -281,7 +307,19 @@ public interface ITenantAsStaffService {
 		CancellationToken cancellationToken = default
 	);
 
+	// Restore a soft-deleted tenant; status stays as it was when deleted
+	// (Suspended), so reactivation remains a separate conscious step (#365 D3)
+	Task<RestoreTenantResult> RestoreTenantByIdForStaffAsync(
+		Guid tenantId,
+		CancellationToken cancellationToken = default
+	);
+
 	// Bulk operations
+	Task<BulkTenantActionResult> BulkRestoreTenantsForStaffAsync(
+		IReadOnlyList<Guid> tenantIds,
+		CancellationToken cancellationToken = default
+	);
+
 	Task<BulkTenantActionResult> BulkSuspendAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
@@ -364,8 +402,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;
 
-		// Cursor sort field handlers work on Tenant entities only.
-		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(cancellationToken);
+		var statusFilter = args.Filters?.Status;
+		var archiveScope = args.Filters?.ArchiveScope ?? TenantArchiveScope.Live;
+		var sortFieldHandlers = this._CreateTenantSortFieldHandlers(
+			TenantAsStaffService._LifecycleLookupPredicate(archiveScope),
+			cancellationToken
+		);
 
 		// Validate sortId via TryGetValue
 		if (
@@ -377,37 +419,39 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			return new FindTenantsAsStaffServiceResult.InvalidSortId(effectiveSortId);
 		}
 
-		// Build base query on Tenant entity only (no joins for pagination)
-		IQueryable<Tenant> baseQuery = this._DbContext.Tenant
-			.AsNoTracking()
-			.Where(t => !t.IsDeleted && t.Id.HasValue);
+		// The rows: the lifecycle predicate is picked at build time (two query
+		// shapes), so the default live-only path keeps its partial indexes.
+		var search = args.Filters?.Search;
+		IQueryable<Tenant> baseQuery = TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant
+				.AsNoTracking()
+				.Where(TenantAsStaffService.ListPredicate(archiveScope, statusFilter))
+				.Where(t => t.Id.HasValue),
+			search
+		);
 
-		// Apply search filter
-		if (args.Filters?.Search is { } search) {
-			// Search semantics:
-			// - Name: substring match (ILIKE %q%) backed by pg_trgm index on tenants.name.
-			// - Code: prefix match only (StartsWith) so we can rely on the existing btree index
-			//   and avoid adding a second (GIN) index on the same column as the unique index.
-			var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			var codePrefix = search.ToLowerInvariant();
-			baseQuery = baseQuery.Where(t =>
-				EF.Functions.ILike(t.Name, pattern, LikePatternUtils.LikeEscapeChar) ||
-				t.Code.StartsWith(codePrefix)
-			);
+		// Counters describe live organisations only (archived ones are counted
+		// apart): the panel counters respect the search only, the stat cards
+		// also the live status filter.
+		IQueryable<Tenant> searchQuery = TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant.AsNoTracking().Where(t => !t.IsDeleted && t.Id.HasValue),
+			search
+		);
+		var facetQuery = searchQuery;
+		if (statusFilter is { Count: > 0 }) {
+			facetQuery = facetQuery.Where(t => statusFilter.Contains(t.Status));
 		}
-
-		// The panel counters respect the search only; the status filter then
-		// narrows the rows, the stat cards and the pagination.
-		IQueryable<Tenant> searchQuery = baseQuery;
-		if (args.Filters?.Status is { } statuses && statuses.Count > 0) {
-			baseQuery = baseQuery.Where(t => statuses.Contains(t.Status));
-		}
+		var archivedCount = await TenantAsStaffService._ApplySearch(
+			this._DbContext.Tenant.AsNoTracking().Where(t => t.IsDeleted && t.Id.HasValue),
+			search
+		).CountAsync(cancellationToken);
 
 		var now = DateTime.UtcNow;
 		var (counts, panelCounts) = await this._FindTenantListCountsAsync(
-			baseQuery,
+			facetQuery,
 			searchQuery,
-			args.Filters?.Status is { Count: > 0 },
+			statusFilter is { Count: > 0 },
+			archivedCount,
 			now,
 			cancellationToken
 		);
@@ -459,7 +503,58 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		);
 	}
 
+	private static IQueryable<Tenant> _ApplySearch(IQueryable<Tenant> query, string? search) {
+		if (search is null) {
+			return query;
+		}
+
+		// Search semantics:
+		// - Name: substring match (ILIKE %q%) backed by pg_trgm index on tenants.name.
+		// - Code: prefix match only (StartsWith) so we can rely on the existing btree index
+		//   and avoid adding a second (GIN) index on the same column as the unique index.
+		var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
+		var codePrefix = search.ToLowerInvariant();
+		return query.Where(t =>
+			EF.Functions.ILike(t.Name, pattern, LikePatternUtils.LikeEscapeChar) ||
+			t.Code.StartsWith(codePrefix)
+		);
+	}
+
+	// One predicate per scope, chosen when the query is built: the default
+	// live-only shape is a plain `NOT is_deleted`, which the partial indexes
+	// can serve (a captured flag would become a parameter and hide it).
+	internal static Expression<Func<Tenant, bool>> ListPredicate(
+		TenantArchiveScope scope,
+		IReadOnlySet<TenantStatus>? statuses
+	) {
+		var hasStatuses = statuses is { Count: > 0 };
+		var live = statuses ?? new HashSet<TenantStatus>();
+		return (scope, hasStatuses) switch {
+			(TenantArchiveScope.Archived, false) => t => t.IsDeleted,
+			(TenantArchiveScope.Archived, true) => t =>
+				t.IsDeleted || (!t.IsDeleted && live.Contains(t.Status)),
+			(TenantArchiveScope.WithArchived, false) => t => true,
+			(TenantArchiveScope.WithArchived, true) => t => live.Contains(t.Status),
+			(_, false) => t => !t.IsDeleted,
+			_ => t => !t.IsDeleted && live.Contains(t.Status),
+		};
+	}
+
+	// Cursor lookups only locate a row by id: they must reach every row the
+	// list can contain, whatever the status filter.
+	private static Expression<Func<Tenant, bool>> _LifecycleLookupPredicate(
+		TenantArchiveScope scope
+	) {
+		return scope switch {
+			TenantArchiveScope.Live => t => !t.IsDeleted,
+			TenantArchiveScope.WithArchived => t => true,
+			TenantArchiveScope.Archived => t => true,
+			_ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null),
+		};
+	}
+
 	private Dictionary<string, CursorSortFieldHandler<Tenant>> _CreateTenantSortFieldHandlers(
+		Expression<Func<Tenant, bool>> visibleTenant,
 		CancellationToken cancellationToken
 	) {
 		return new Dictionary<string, CursorSortFieldHandler<Tenant>>(
@@ -468,7 +563,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["created_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.CreatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -476,7 +571,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["updated_at"] = CursorSortFieldHandlerFactory.Create<Tenant, DateTime, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.UpdatedAt,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -484,7 +579,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["name"] = CursorSortFieldHandlerFactory.Create<Tenant, string, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Name,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -492,7 +587,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			["status"] = CursorSortFieldHandlerFactory.Create<Tenant, TenantStatus, Guid?>(
 				cursorLookupQuery: () => this._DbContext.Tenant
 					.AsNoTracking()
-					.Where(t => !t.IsDeleted),
+					.Where(visibleTenant),
 				keySelector: t => t.Status,
 				idSelector: t => t.Id,
 				cancellationToken
@@ -506,6 +601,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		IQueryable<Tenant> baseQuery,
 		IQueryable<Tenant> searchQuery,
 		bool hasStatusFilter,
+		int archivedCount,
 		DateTime now,
 		CancellationToken cancellationToken
 	) {
@@ -543,7 +639,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			Status: new TenantStatusPanelCounts(
 				panelFacets.Active,
 				panelFacets.Pending,
-				panelFacets.Suspended
+				panelFacets.Suspended,
+				archivedCount
 			),
 			Seats: new TenantSeatsPanelCounts(
 				panelFacets.Full,
@@ -558,10 +655,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// organisations concerned, and the ones expiring within seven days.
 		var expiringBoundary = now.AddDays(7);
 		var pendingInvitationRows = await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& baseQuery.Any(tenant => tenant.Id == invitation.TenantId)
@@ -690,10 +785,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		).ToDictionaryAsync(row => row.TenantId, row => row.Count, cancellationToken);
 
 		var invitationCounts = (await (
-			from invitation in this._DbContext.Invitation.AsNoTracking()
+			from invitation in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where invitation.Scope == InvitationScope.Tenant
-				&& invitation.Status == InvitationStatus.Pending
-				&& invitation.ExpiresAt > now
 				&& !invitation.IsDeleted
 				&& invitation.TenantId != null
 				&& tenantIds.Contains(invitation.TenantId.Value)
@@ -740,6 +833,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				PostsThisMonthCount = metrics.Posts.GetValueOrDefault(tenantId, 0),
 				PendingInvitationsCount = metrics.Invitations.GetValueOrDefault(tenantId, 0),
 				IsLinkedToUser = linkedTenantIds?.Contains(tenantId),
+				DeletedAt = t.IsDeleted ? t.DeletedAt : null,
 			};
 		}).ToList();
 	}
@@ -979,35 +1073,31 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		Guid? defaultRoleId
 	) {
 		var invitationTokens = new List<(string Email, string Token)>();
-		var expiresAt = DateTime.UtcNow.AddDays(7);
+		var now = DateTime.UtcNow;
 		var memberRoleIds = defaultRoleId is { } roleId
 			? new List<Guid> { roleId }
 			: new List<Guid>();
 
 		foreach (var (email, isOwner) in args.InitialUsers) {
-			var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
-			var invitation = Invitation.CreateTenantInvitationWithRoles(
+			var invitation = Invitation.IssueForTenant(
 				email,
 				tenantId,
 				isOwner ? new List<Guid> { fullAccessRoleId } : new List<Guid>(memberRoleIds),
 				args.InvitedByUserId,
-				expiresAt,
-				token
+				now
 			);
 
-			invitation.ValidateInvitationType();
 			this._DbContext.Invitation.Add(invitation);
 
 			// Durable delivery record in the same transaction as the
 			// invitation and the tenant itself (round-5 API F3).
 			var initialUserOutboxRow = InvitationEmailOutbox.CreateTenantInvitation(
-				email, args.Name, token
+				email, args.Name, invitation.Token
 			);
 			initialUserOutboxRow.Invitation = invitation;
 			this._DbContext.InvitationEmailOutbox.Add(initialUserOutboxRow);
 
-			invitationTokens.Add((email, token));
+			invitationTokens.Add((email, invitation.Token));
 		}
 
 		return invitationTokens;
@@ -1056,11 +1146,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		// Atomic update with WHERE clause checking current state (race condition safe)
 		var rowsAffected = await this._DbContext.Tenant
-			.Where(t =>
-				t.Id == tenantId &&
-				!t.IsDeleted &&
-				t.Status != TenantStatus.Suspended &&
-				t.Status == TenantStatus.Active)
+			.Where(Tenant.IsUsable)
+			.Where(t => t.Id == tenantId)
 			.ExecuteUpdateAsync(
 				setters => setters
 					.SetProperty(t => t.Status, TenantStatus.Suspended)
@@ -1374,12 +1461,80 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return new DeleteTenantResult.Success(tenant);
 	}
 
+	public async Task<RestoreTenantResult> RestoreTenantByIdForStaffAsync(
+		Guid tenantId,
+		CancellationToken cancellationToken = default
+	) {
+		// Atomic conditional update (race-condition safe): of two concurrent
+		// restores exactly one matches the IsDeleted guard.
+		var now = DateTime.UtcNow;
+		int rowsAffected;
+		try {
+			rowsAffected = await this._DbContext.Tenant
+				.IgnoreQueryFilters()
+				.Where(t => t.Id == tenantId && t.IsDeleted)
+				.ExecuteUpdateAsync(
+					setters => setters
+						.SetProperty(t => t.IsDeleted, false)
+						.SetProperty(t => t.DeletedAt, (DateTime?)null)
+						.SetProperty(t => t.UpdatedAt, now),
+					cancellationToken
+				);
+		} catch (Exception ex) when (TenantAsStaffService._IsUniqueViolation(ex)) {
+			return new RestoreTenantResult.CodeConflict();
+		}
+
+		// Re-read either way: the success path needs the row for the audit
+		// details, the zero-row path needs it to tell NotFound from NotDeleted.
+		var tenant = await this._DbContext.Tenant
+			.IgnoreQueryFilters()
+			.AsNoTracking()
+			.FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+
+		if (tenant is null) {
+			return new RestoreTenantResult.NotFound();
+		}
+
+		return rowsAffected == 0
+			? new RestoreTenantResult.NotDeleted()
+			: new RestoreTenantResult.Success(tenant);
+	}
+
+	public async Task<BulkTenantActionResult> BulkRestoreTenantsForStaffAsync(
+		IReadOnlyList<Guid> tenantIds,
+		CancellationToken cancellationToken = default
+	) {
+		var conflictIds = new HashSet<Guid>();
+		var result = await TenantAsStaffService._BulkLifecycleAsync(
+			tenantIds,
+			findStates: this._FindBulkTenantDeletedFlagsAsync,
+			candidateError: TenantAsStaffService._RequireDeleted,
+			missedError: "Tenant is not deleted",
+			updateRows: (ids, ct) => this._BulkRestoreTenantRowsAsync(ids, conflictIds, ct),
+			cancellationToken: cancellationToken
+		);
+		if (conflictIds.Count == 0) {
+			return result;
+		}
+
+		// Tenants whose code a live tenant now owns are reported as such
+		// instead of the generic "not deleted" missed-row message.
+		var failedItems = result.FailedItems
+			.Select(item => conflictIds.Contains(item.TenantId)
+				? item with { Error = TenantAsStaffService.CodeConflictError }
+				: item)
+			.ToList();
+
+		return result with { FailedItems = failedItems };
+	}
+
 	public Task<BulkTenantActionResult> BulkSuspendAsync(
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		return this._BulkLifecycleAsync(
+		return TenantAsStaffService._BulkLifecycleAsync(
 			tenantIds,
+			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._SuspendStatusError,
 			missedError: "Already suspended",
 			updateRows: this._BulkSuspendTenantRowsAsync,
@@ -1391,8 +1546,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		return this._BulkLifecycleAsync(
+		return TenantAsStaffService._BulkLifecycleAsync(
 			tenantIds,
+			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._RequireSuspendedStatus,
 			missedError: "Tenant is not suspended",
 			updateRows: this._BulkReactivateTenantRowsAsync,
@@ -1404,8 +1560,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		IReadOnlyList<Guid> tenantIds,
 		CancellationToken cancellationToken = default
 	) {
-		return this._BulkLifecycleAsync(
+		return TenantAsStaffService._BulkLifecycleAsync(
 			tenantIds,
+			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._RequireSuspendedStatus,
 			missedError: "Tenant is not suspended",
 			updateRows: this._BulkDeleteTenantRowsAsync,
@@ -1423,15 +1580,33 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			: "Tenant is not active";
 	}
 
+	internal const string CodeConflictError = "Tenant code is already used by another tenant";
+
+	private static bool _IsUniqueViolation(Exception exception) {
+		return exception switch {
+			PostgresException pg => PostgresErrors.IsUniqueViolation(pg),
+			DbUpdateException db => PostgresErrors.IsUniqueViolation(db),
+			_ => false,
+		};
+	}
+
+	private static string? _RequireDeleted(bool isDeleted) {
+		return isDeleted ? null : "Tenant is not deleted";
+	}
+
 	private static string? _RequireSuspendedStatus(TenantStatus status) {
 		return status == TenantStatus.Suspended
 			? null
 			: "Tenant is not suspended";
 	}
 
-	private async Task<BulkTenantActionResult> _BulkLifecycleAsync(
+	// Template method over the per-tenant state the partition reads: live
+	// status for suspend/reactivate/delete, the deleted flag for restore.
+	private static async Task<BulkTenantActionResult> _BulkLifecycleAsync<TState>(
 		IReadOnlyList<Guid> tenantIds,
-		Func<TenantStatus, string?> candidateError,
+		Func<IReadOnlyCollection<Guid>, CancellationToken, Task<Dictionary<Guid, TState>>>
+			findStates,
+		Func<TState, string?> candidateError,
 		string missedError,
 		Func<IReadOnlyCollection<Guid>, CancellationToken, Task<List<Guid>>>
 			updateRows,
@@ -1442,7 +1617,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			return new BulkTenantActionResult(0, 0, [], []);
 		}
 
-		var tenantStatuses = await this._FindBulkTenantStatusesAsync(
+		var tenantStatuses = await findStates(
 			requestedIds,
 			cancellationToken
 		);
@@ -1472,6 +1647,52 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			FailedItems: failedItems,
 			SucceededIds: succeededIds
 		);
+	}
+
+	// One statement for the whole batch; if a code conflict aborts it, retry
+	// row by row so only the conflicting tenants fail (reported per item).
+	private async Task<List<Guid>> _BulkRestoreTenantRowsAsync(
+		IReadOnlyCollection<Guid> tenantIds,
+		ISet<Guid> conflictIds,
+		CancellationToken cancellationToken
+	) {
+		if (tenantIds.Count == 0) {
+			return [];
+		}
+
+		try {
+			return await this._RestoreRowsAsync(tenantIds.ToArray(), cancellationToken);
+		} catch (Exception ex) when (TenantAsStaffService._IsUniqueViolation(ex)) {
+			var restored = new List<Guid>();
+			foreach (var id in tenantIds) {
+				try {
+					restored.AddRange(
+						await this._RestoreRowsAsync([id], cancellationToken)
+					);
+				} catch (Exception rowEx) when (TenantAsStaffService._IsUniqueViolation(rowEx)) {
+					_ = conflictIds.Add(id);
+				}
+			}
+
+			return restored;
+		}
+	}
+
+	private async Task<List<Guid>> _RestoreRowsAsync(
+		Guid[] tenantIdArray,
+		CancellationToken cancellationToken
+	) {
+		var now = DateTime.UtcNow;
+
+		return await this._DbContext.Database.SqlQuery<Guid>(
+			$"""
+			UPDATE tenants
+			SET is_deleted = FALSE, deleted_at = NULL, updated_at = {now}
+			WHERE id = ANY ({tenantIdArray})
+				AND is_deleted
+			RETURNING id AS "Value"
+			"""
+		).ToListAsync(cancellationToken);
 	}
 
 	private async Task<List<Guid>> _BulkSuspendTenantRowsAsync(
@@ -1546,6 +1767,26 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			RETURNING id AS "Value"
 			"""
 		).ToListAsync(cancellationToken);
+	}
+
+	private async Task<Dictionary<Guid, bool>> _FindBulkTenantDeletedFlagsAsync(
+		IReadOnlyCollection<Guid> tenantIds,
+		CancellationToken cancellationToken
+	) {
+		var tenantFlags = await (
+			from tenant in this._DbContext.Tenant.IgnoreQueryFilters().AsNoTracking()
+			where tenant.Id.HasValue
+				&& tenantIds.Contains(tenant.Id.Value)
+			select new {
+				Id = tenant.Id.GetValueOrDefault(),
+				tenant.IsDeleted
+			}
+		).ToListAsync(cancellationToken);
+
+		return tenantFlags.ToDictionary(
+			tenant => tenant.Id,
+			tenant => tenant.IsDeleted
+		);
 	}
 
 	private async Task<Dictionary<Guid, TenantStatus>> _FindBulkTenantStatusesAsync(

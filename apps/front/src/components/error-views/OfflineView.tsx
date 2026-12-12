@@ -21,7 +21,7 @@ export const OfflineView = ({
 		<AppErrorView
 			kind="offline"
 			embedded={embedded}
-			icon={<IconWifiOff aria-hidden="true" className="size-7" />}
+			icon={IconWifiOff}
 			title={t('offline-title')}
 			description={t('offline-description')}
 			onRetry={reset}

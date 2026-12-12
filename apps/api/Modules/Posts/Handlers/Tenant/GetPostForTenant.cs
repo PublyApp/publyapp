@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Posts.Services;
 
 namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;
@@ -59,11 +58,15 @@ public sealed class GetPostForTenant {
 			? await postService.GetPublishedSegmentCountAsync(postIdGuid, cancellationToken)
 			: 0;
 
+		var statuses = await postService.FindDerivedStatusesAsync(
+			[postIdGuid], cancellationToken
+		);
+
 		return TypedResults.Ok(new PostDetail {
 			Id = post.GetRequiredId(),
 			TenantId = post.TenantId,
 			ProjectId = post.ProjectId,
-			Status = PostWire.FormatStatus(post.Status),
+			Status = statuses[postIdGuid],
 			Body = post.Body,
 			CreatedByUserId = post.CreatedByUserId,
 			CreatedAt = post.CreatedAt,

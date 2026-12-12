@@ -32,6 +32,11 @@ public static partial class Routes {
 				return $"/{tenantId}/reactivate";
 			}
 
+			public const string Restore = "/{tenantId}/restore";
+			public static string RestoreFn(string tenantId) {
+				return $"/{tenantId}/restore";
+			}
+
 			public const string Update = "/{tenantId}";
 			public static string UpdateFn(string tenantId) {
 				return $"/{tenantId}";
@@ -45,6 +50,7 @@ public static partial class Routes {
 			public const string BulkSuspend = "/bulk-suspend";
 			public const string BulkReactivate = "/bulk-reactivate";
 			public const string BulkDelete = "/bulk-delete";
+			public const string BulkRestore = "/bulk-restore";
 
 			// Per-tenant usage metrics read by staff (#168).
 			public const string Usage = "/{tenantId}/usage";

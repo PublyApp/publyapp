@@ -1,4 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../secure-storage/secure-storage-instance';
+import type { ISecureStorage } from '../secure-storage/secure-storage.types';
 
 const SESSION_TOKEN_KEY = 'publy.session-token';
 const TENANT_ID_KEY = 'publy.tenant-id';
@@ -8,23 +9,31 @@ export type StoredSession = {
 	tenantId: string | null;
 };
 
-export const readStoredSession = async (): Promise<StoredSession> => {
+export const readStoredSession = async (
+	storage: ISecureStorage = secureStorage,
+): Promise<StoredSession> => {
 	const [sessionToken, tenantId] = await Promise.all([
-		SecureStore.getItemAsync(SESSION_TOKEN_KEY),
-		SecureStore.getItemAsync(TENANT_ID_KEY),
+		storage.get(SESSION_TOKEN_KEY),
+		storage.get(TENANT_ID_KEY),
 	]);
 	return { sessionToken, tenantId };
 };
 
-export const writeSessionToken = (sessionToken: string): Promise<void> =>
-	SecureStore.setItemAsync(SESSION_TOKEN_KEY, sessionToken);
+export const writeSessionToken = (
+	sessionToken: string,
+	storage: ISecureStorage = secureStorage,
+): Promise<void> => storage.set(SESSION_TOKEN_KEY, sessionToken);
 
-export const writeTenantId = (tenantId: string): Promise<void> =>
-	SecureStore.setItemAsync(TENANT_ID_KEY, tenantId);
+export const writeTenantId = (
+	tenantId: string,
+	storage: ISecureStorage = secureStorage,
+): Promise<void> => storage.set(TENANT_ID_KEY, tenantId);
 
-export const clearStoredSession = async (): Promise<void> => {
+export const clearStoredSession = async (
+	storage: ISecureStorage = secureStorage,
+): Promise<void> => {
 	await Promise.all([
-		SecureStore.deleteItemAsync(SESSION_TOKEN_KEY),
-		SecureStore.deleteItemAsync(TENANT_ID_KEY),
+		storage.remove(SESSION_TOKEN_KEY),
+		storage.remove(TENANT_ID_KEY),
 	]);
 };

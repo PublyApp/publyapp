@@ -55,6 +55,16 @@ const QUERY_CLIENT_WARMING_METHODS = new Set([
 	'fetchQuery',
 ]);
 
+// react-query-kit routers (#2766): `staffPermissionsApi.effective.useQuery()` on a
+// page and `options: staffPermissionsApi.effective` in a loader spec name the same
+// leaf, identity `factory <module>#staffPermissionsApi.effective`.
+const KIT_LEAF_HOOKS = new Set([
+	'useQuery',
+	'useSuspenseQuery',
+	'useInfiniteQuery',
+	'useSuspenseInfiniteQuery',
+]);
+
 // The query hooks a page's own components are scanned for directly.
 const DIRECT_QUERY_HOOKS = new Set([
 	'useQuery',
@@ -889,6 +899,117 @@ const declarationNode = (
 ): ts.Node | undefined =>
 	ts.isVariableDeclaration(declaration) ? declaration.initializer : declaration;
 
+/** `root.a.b` as `{ root, path: 'a.b' }`; undefined for any other shape. */
+const memberChain = (
+	node: ts.Expression,
+): { root: string; path: string } | undefined => {
+	const segments: string[] = [];
+	let current = node;
+	while (ts.isPropertyAccessExpression(current)) {
+		segments.unshift(current.name.text);
+		current = current.expression;
+	}
+	if (!ts.isIdentifier(current) || segments.length === 0) {
+		return undefined;
+	}
+	return { root: current.text, path: segments.join('.') };
+};
+
+type NamedCall = { node: ts.Node; name: string; leaf?: string };
+
+/** `<root>.<leaf>.useQuery(...)` — a react-query-kit router leaf hook. */
+const kitLeafCall = (
+	node: ts.CallExpression,
+): (NamedCall & { leaf: string }) | undefined => {
+	if (
+		!ts.isPropertyAccessExpression(node.expression) ||
+		!KIT_LEAF_HOOKS.has(node.expression.name.text)
+	) {
+		return undefined;
+	}
+	const chain = memberChain(node.expression.expression);
+	return chain && { node, name: chain.root, leaf: chain.path };
+};
+
+type ReachContext = {
+	moduleFile: ParsedFile;
+	declaration: ts.VariableDeclaration | ts.FunctionDeclaration;
+	modulePath: string;
+	depth: number;
+	visited: Set<string>;
+};
+
+/** A hook of `lib/**` reading a router leaf: that leaf is the identity. */
+const leafIdentity = (
+	leafCall: { name: string; leaf: string },
+	{ moduleFile, modulePath }: ReachContext,
+): QueryKeyIdentity => {
+	const binding = moduleFile.bindings.get(leafCall.name);
+	return {
+		kind: 'factory',
+		module: binding?.module ?? modulePath,
+		name: `${binding?.exportedName ?? leafCall.name}.${leafCall.leaf}`,
+	};
+};
+
+/** The nested reach a non-query callee starts, if any: an imported `lib/**`
+ * binding, or a same-module local declaration not visited yet. */
+const startNestedReach = (
+	callee: string,
+	context: ReachContext,
+): Promise<ReachResult> | undefined => {
+	const { moduleFile, declaration, modulePath, depth, visited } = context;
+	const binding = moduleFile.bindings.get(callee);
+	if (binding) {
+		if (!isLibModule(binding.module) || binding.exportedName === 'default') {
+			return undefined;
+		}
+		return reachBinding(moduleFile, binding, depth + 1, visited);
+	}
+	const local = findLocalLoaderDeclaration(moduleFile.sourceFile, callee);
+	const key = `${moduleFile.absolutePath}#${callee}`;
+	if (!local || local === declaration || visited.has(key)) {
+		return undefined;
+	}
+	visited.add(key);
+	return reachQueries(moduleFile, local, modulePath, depth + 1, visited);
+};
+
+/** What one call node contributes: an identity or problem now, or a pending
+ * nested reach. */
+const reachCall = (
+	node: ts.CallExpression,
+	context: ReachContext,
+	result: ReachResult,
+): Promise<ReachResult> | undefined => {
+	const leafCall = kitLeafCall(node);
+	if (leafCall) {
+		result.identities.push(leafIdentity(leafCall, context));
+		return undefined;
+	}
+	if (!ts.isIdentifier(node.expression)) {
+		return undefined;
+	}
+	const callee = node.expression.text;
+	if (!DIRECT_QUERY_HOOKS.has(callee)) {
+		if (context.depth >= MAX_REACH_DEPTH) {
+			return undefined;
+		}
+		return startNestedReach(callee, context);
+	}
+	const resolved = identityOfQueryCall(
+		node,
+		context.moduleFile,
+		context.modulePath,
+	);
+	if (resolved.identity) {
+		result.identities.push(resolved.identity);
+	} else if (resolved.problem) {
+		result.errors.push(resolved.problem);
+	}
+	return undefined;
+};
+
 /** Every `useQuery` / `useInfiniteQuery` call reachable from an exported
  * declaration of a module — through same-module local calls and imported
  * `lib/**` bindings (depth-bounded, cycle-safe). */
@@ -904,41 +1025,21 @@ const reachQueries = async (
 	if (!root) {
 		return result;
 	}
+	const context: ReachContext = {
+		moduleFile,
+		declaration,
+		modulePath,
+		depth,
+		visited,
+	};
 	const pending: Promise<ReachResult>[] = [];
 
 	const visit = (node: ts.Node): void => {
-		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-			const callee = node.expression.text;
-			if (DIRECT_QUERY_HOOKS.has(callee)) {
-				const resolved = identityOfQueryCall(node, moduleFile, modulePath);
-				if (resolved.identity) {
-					result.identities.push(resolved.identity);
-				} else if (resolved.problem) {
-					result.errors.push(resolved.problem);
-				}
-			} else if (depth < MAX_REACH_DEPTH) {
-				const binding = moduleFile.bindings.get(callee);
-				if (binding) {
-					if (
-						isLibModule(binding.module) &&
-						binding.exportedName !== 'default'
-					) {
-						pending.push(reachBinding(moduleFile, binding, depth + 1, visited));
-					}
-				} else {
-					const local = findLocalLoaderDeclaration(
-						moduleFile.sourceFile,
-						callee,
-					);
-					const key = `${moduleFile.absolutePath}#${callee}`;
-					if (local && local !== declaration && !visited.has(key)) {
-						visited.add(key);
-						pending.push(
-							reachQueries(moduleFile, local, modulePath, depth + 1, visited),
-						);
-					}
-				}
-			}
+		const nested = ts.isCallExpression(node)
+			? reachCall(node, context, result)
+			: undefined;
+		if (nested) {
+			pending.push(nested);
 		}
 		ts.forEachChild(node, visit);
 	};
@@ -1157,13 +1258,15 @@ interface PageKey {
 	where: string;
 }
 
-/** Every call `name(...)` and JSX tag `<Name ...>` of a file, in source order. */
-const collectNamedCalls = (
-	sourceFile: ts.SourceFile,
-): { node: ts.Node; name: string }[] => {
-	const calls: { node: ts.Node; name: string }[] = [];
+/** Every call `name(...)`, router-leaf hook call and JSX tag `<Name ...>` of a
+ * file, in source order. */
+const collectNamedCalls = (sourceFile: ts.SourceFile): NamedCall[] => {
+	const calls: NamedCall[] = [];
 	const visit = (node: ts.Node): void => {
-		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+		const leafCall = ts.isCallExpression(node) ? kitLeafCall(node) : undefined;
+		if (leafCall) {
+			calls.push(leafCall);
+		} else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
 			calls.push({ node, name: node.expression.text });
 		} else if (
 			(ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
@@ -1201,7 +1304,7 @@ const followableLibBinding = (
  * `<Foo />`) contributes; empty when it is exempt or reaches no query. */
 const keysOfPageCall = async (
 	file: ParsedFile,
-	call: { node: ts.Node; name: string },
+	call: NamedCall,
 	skipLibCalls: ReadonlyMap<string, ReadonlySet<string>>,
 	pinnedModules: ReadonlySet<string>,
 	state: ExemptionState,
@@ -1223,6 +1326,18 @@ const keysOfPageCall = async (
 	const binding = followableLibBinding(file, name, skipLibCalls, pinnedModules);
 	if (!binding) {
 		return none;
+	}
+	if (call.leaf !== undefined) {
+		// A router leaf names its own identity: nothing to reach through.
+		if (isExempt(file, node, state)) {
+			return none;
+		}
+		const identity: QueryKeyIdentity = {
+			kind: 'factory',
+			module: binding.module,
+			name: `${binding.exportedName}.${call.leaf}`,
+		};
+		return { keys: [{ identity, where }], errors: [] };
 	}
 	const reached = await reachFromPage(file, binding);
 	if (reached.identities.length === 0 && reached.errors.length === 0) {
@@ -1384,22 +1499,29 @@ const collectSpecEntry = (
 	} else if (property && ts.isShorthandPropertyAssignment(property)) {
 		initializer = property.name;
 	}
-	if (!initializer || !ts.isIdentifier(initializer)) {
+	const chain =
+		initializer && ts.isIdentifier(initializer)
+			? { root: initializer.text, path: undefined }
+			: initializer && memberChain(initializer);
+	if (!chain) {
 		result.errors.push(
-			`${specLocation(context, node)}: spec entry \`options\` must be a bare lib/query factory identifier — the guard cannot resolve it`,
+			`${specLocation(context, node)}: spec entry \`options\` must be a bare lib/query factory identifier or a router leaf (\`api.leaf\`) — the guard cannot resolve it`,
 		);
 		return;
 	}
-	const binding = specFile.bindings.get(initializer.text);
+	const binding = specFile.bindings.get(chain.root);
 	if (binding && isLibModule(binding.module)) {
 		result.identities.push({
 			kind: 'factory',
 			module: binding.module,
-			name: binding.exportedName,
+			name:
+				chain.path === undefined
+					? binding.exportedName
+					: `${binding.exportedName}.${chain.path}`,
 		});
 	} else {
 		result.errors.push(
-			`${specLocation(context, node)}: spec entry \`options: ${initializer.text}\` is not imported from a lib/** module — a loader may only warm query-options factories`,
+			`${specLocation(context, node)}: spec entry \`options: ${chain.root}\` is not imported from a lib/** module — a loader may only warm query-options factories`,
 		);
 	}
 };
