@@ -120,6 +120,7 @@ test('classifier --lanes CLI skips every lane for a certified develop push', () 
 				path: '.github/workflows/ci.yml',
 				event: 'merge_group',
 				conclusion: 'success',
+				run_attempt: 1,
 			},
 		],
 	});
@@ -247,6 +248,26 @@ test('the shared planner selects both e2e and api, since both sharders import it
 
 	assert.equal(result.outputs.e2e, 'true');
 	assert.equal(result.outputs.api, 'true');
+});
+
+test.each([
+	'.config/dotnet-tools.json',
+	'.gitattributes',
+	'packages/scripts-ts/src/ci-api-build-stamp.ts',
+	'packages/scripts-ts/src/ci-api-build-stamp.test.ts',
+	'apps/api/Tests/PublyApp.Api.Tests.csproj',
+	'Directory.Packages.props',
+	'justfile',
+])('a change to %s that runs the api shards also runs quality', (file) => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2806/merge',
+		files: [file],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.api, 'true');
+	assert.equal(result.outputs.quality, 'true');
 });
 
 test('e2e pattern includes flat ci-e2e runtime files without nearby false positives', () => {
@@ -787,4 +808,27 @@ test('API selection: an unparseable diff record throws instead of guessing', () 
 	for (const output of ['M\0', 'R100\0only-one-path\0']) {
 		assert.throws(() => parseNameStatus(output), /Unparseable/);
 	}
+});
+
+test('the classifier skips certified lanes on merge_group only, never an always-run lane', () => {
+	const queueCertification = {
+		certifiedLanes: ['api', 'front', 'e2e', 'docs'] as const,
+		reason: 'proof',
+	};
+	const lanes = (eventName: string) =>
+		classifyLanes({
+			eventName,
+			ref: 'refs/heads/gh-readonly-queue/develop/pr-1-'.padEnd(63, 'a'),
+			files: [],
+			changedFilesTotal: undefined,
+			queueCertification,
+		}).outputs;
+
+	const queue = lanes('merge_group');
+	assert.equal(queue.front, 'false');
+	assert.equal(queue.docs, 'false');
+	for (const lane of ['quality', 'api', 'e2e', 'react'] as const) {
+		assert.equal(queue[lane], 'true', lane);
+	}
+	assert.equal(lanes('pull_request').api, 'true');
 });

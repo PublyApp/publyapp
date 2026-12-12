@@ -98,6 +98,18 @@ vi.mock('@tanstack/react-query', () => ({
 	}),
 }));
 
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: {
+			useQuery: () => ({
+				data: 'tenant' as string | null,
+				error: undefined,
+				status: 'success' as const,
+			}),
+		},
+	},
+}));
+
 // The mocked `useQuery` above feeds every query the same non-permissions
 // state, so the real facade would see a "ready" payload with no `can`. Rail
 // filtering is out of scope here (covered in route-metadata.test.tsx): a

@@ -86,6 +86,10 @@ export interface TenantsRequestBuilder extends BaseRequestBuilder<TenantsRequest
  */
 export interface TenantsRequestBuilderGetQueryParameters {
     cursor?: string;
+    /**
+     * Archived (soft-deleted) organisations are hidden unless this is true.They are not filtered out by an index: the partial indexes exclude deletedrows, which is acceptable at archive volumes (plan #365, phase B).
+     */
+    includeDeleted?: boolean;
     limit?: string;
     /**
      * When set, each row reports whether this user already has a live tenantmembership in it (`isLinkedToUser`); rows are not filtered.
@@ -99,11 +103,12 @@ export interface TenantsRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,limit*,linked_user_id*,q*,sort_id*,sort_order*,status*}";
+export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,include_deleted*,limit*,linked_user_id*,q*,sort_id*,sort_order*,status*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
 const TenantsRequestBuilderGetQueryParametersMapper: Record<string, string> = {
+    "includeDeleted": "include_deleted",
     "linkedUserId": "linked_user_id",
     "sortId": "sort_id",
     "sortOrder": "sort_order",

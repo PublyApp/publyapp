@@ -1,4 +1,3 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,25 +13,17 @@ import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	invalidateStaffJobsQueries,
-	staffDeadLetterDetailsQueryOptions,
-	staffDeadLettersQueryOptions,
-	staffJobPermissionsQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
 	toStaffDeadLetterRows,
+	useStaffDeadLetterDetailsQuery,
 	useStaffDeadLettersQuery,
-	useStaffRequeueDeadLetterMutation,
 	type StaffDeadLetterRow,
+	staffJobsApi,
 } from '~/lib/query/staff-jobs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { DeadLetterDrawer } from './_dead-letter-drawer';
@@ -45,7 +36,11 @@ import {
 	deadLetterTotals,
 	exportJobRows,
 } from './_jobs-list-config';
-import { buildJobFamilyCounts, useJobsOverview } from './_jobs-overview';
+import {
+	buildJobFamilyCounts,
+	useJobsOverview,
+	type JobsOverview,
+} from './_jobs-overview';
 import {
 	buildJobsPanelGroups,
 	jobsSectionPath,
@@ -61,6 +56,7 @@ import {
 	type StaffJobsListSearchParams,
 } from './_list-search-params';
 import { useStaffJobPermissions } from './_permissions';
+import { useDeadLetterRequeue } from './_use-dead-letter-requeue';
 
 const DEFAULT_SORT = { id: 'failed_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
@@ -79,7 +75,7 @@ const deadLetterQueries = ({
 	search: StaffJobsListSearchParams;
 }) => ({
 	deadLetters: {
-		options: staffDeadLettersQueryOptions,
+		options: staffJobsApi.deadLetters,
 		variables: {
 			q: search.q,
 			externalStateStatus: search.externalStateStatus,
@@ -89,35 +85,73 @@ const deadLetterQueries = ({
 		},
 	},
 	overviewDeadLetters: {
-		options: staffDeadLettersQueryOptions,
+		options: staffJobsApi.deadLetters,
 		variables: { size: 1 },
 	},
 	queue: {
-		options: staffJobQueueQueryOptions,
+		options: staffJobsApi.queue,
 		variables: { size: 1 },
 	},
 	systemJobs: {
-		options: staffSystemJobDefinitionsQueryOptions,
+		options: staffJobsApi.systemJobs,
 		variables: { size: 1 },
 	},
 	permissions: {
-		options: staffJobPermissionsQueryOptions,
-		variables: {},
+		options: staffPermissionsApi.effective,
+		variables: undefined,
 	},
 });
+
+const buildDeadLetterFilterCounts = (
+	globalCounts: JobsOverview['deadLetterCounts'],
+) => ({
+	state: {
+		open: globalCounts?.open ?? null,
+		triaged: globalCounts?.triaged ?? null,
+		requeued: globalCounts?.requeued ?? null,
+	},
+	family: buildJobFamilyCounts(
+		globalCounts?.byJobType?.map((row) => ({
+			key: row.jobType,
+			count: row.count ?? 0,
+		})),
+	),
+});
+
+const useDeadLetterFilters = (
+	search: StaffJobsListSearchParams,
+	onSearchChange: ReturnType<typeof useTableSearchNavigate>,
+) => {
+	const filtersValue: ListFiltersValue = {
+		state: splitFilter(search.state),
+		family: splitFilter(search.family),
+	};
+
+	const setFilters = (next: ListFiltersValue): void => {
+		onSearchChange({
+			state: (next.state ?? []).join(',') || undefined,
+			family: (next.family ?? []).join(',') || undefined,
+			cursor: undefined,
+		});
+	};
+
+	const onShortcut = (key: string, value: string): void => {
+		const next: ListFiltersValue = { state: [], family: [] };
+		if (!(filtersValue[key] ?? []).includes(value)) {
+			next[key] = [value];
+		}
+		setFilters(next);
+	};
+
+	return { filtersValue, setFilters, onShortcut };
+};
 
 const StaffJobsDeadLetterPage = () => {
 	const { t, i18n } = useTranslation(['staff-jobs', 'common']);
 	const locale = i18n?.language ?? 'en';
-	const queryClient = useQueryClient();
 	const permissions = useStaffJobPermissions();
-	const [shouldLogout, setShouldLogout] = useState(false);
+	const requeue = useDeadLetterRequeue({ permissions, t });
 	const [inspected, setInspected] = useState<StaffDeadLetterRow | null>(null);
-	const [requeueTarget, setRequeueTarget] = useState<StaffDeadLetterRow | null>(
-		null,
-	);
-	const [requeueNote, setRequeueNote] = useState('');
-	const [requeueError, setRequeueError] = useState<string | null>(null);
 
 	const search = parseStaffJobsListSearchParams(
 		Route.useSearch() as StaffJobsListSearchParamInput,
@@ -147,84 +181,18 @@ const StaffJobsDeadLetterPage = () => {
 	const rows = toStaffDeadLetterRows(query.data?.data);
 	const overview = useJobsOverview();
 	const counts = query.data?.counts;
-	const globalCounts = overview.deadLetterCounts;
-	const filterCounts = {
-		state: {
-			open: globalCounts?.open ?? null,
-			triaged: globalCounts?.triaged ?? null,
-			requeued: globalCounts?.requeued ?? null,
-		},
-		family: buildJobFamilyCounts(
-			globalCounts?.byJobType?.map((row) => ({
-				key: row.jobType,
-				count: row.count ?? 0,
-			})),
-		),
-	};
+	const filterCounts = buildDeadLetterFilterCounts(overview.deadLetterCounts);
 
-	const detailQuery = useStaffDeadLetterDetailQuery(inspected?.id);
-	const requeueMutation = useStaffRequeueDeadLetterMutation();
-
-	const filtersValue: ListFiltersValue = {
-		state: splitFilter(search.state),
-		family: splitFilter(search.family),
-	};
+	// preload-exempt: enabled only while a row drawer is open
+	const detailQuery = useStaffDeadLetterDetailsQuery(inspected?.id);
+	const { filtersValue, setFilters, onShortcut } = useDeadLetterFilters(
+		search,
+		onSearchChange,
+	);
 	const columns = deadLetterColumns(t, locale);
-
-	const setFilters = (next: ListFiltersValue): void => {
-		onSearchChange({
-			state: (next.state ?? []).join(',') || undefined,
-			family: (next.family ?? []).join(',') || undefined,
-			cursor: undefined,
-		});
-	};
-
-	const onShortcut = (key: string, value: string): void => {
-		const next: ListFiltersValue = { state: [], family: [] };
-		if (!(filtersValue[key] ?? []).includes(value)) {
-			next[key] = [value];
-		}
-		setFilters(next);
-	};
 
 	const onSection = (section: JobsSection): void => {
 		void navigate({ to: jobsSectionPath(section) });
-	};
-
-	const closeRequeueDialog = (): void => {
-		setRequeueTarget(null);
-		setRequeueNote('');
-		setRequeueError(null);
-	};
-
-	const confirmRequeue = async (): Promise<void> => {
-		// An in-flight permission request (or a failed one) leaves the real
-		// grant unknown: a click must not silently vanish.
-		if (!requeueTarget || !permissions.canRequeue) {
-			closeRequeueDialog();
-			return;
-		}
-
-		try {
-			await requeueMutation.mutateAsync({
-				deadLetterId: requeueTarget.id,
-				note: requeueNote,
-			});
-		} catch (error) {
-			setRequeueError(
-				getFailureMessage(toApiFailure(error), {
-					fallback: t('common:an-error-occurred'),
-				}),
-			);
-			if (shouldLogoutForFailure(error)) {
-				closeRequeueDialog();
-				setShouldLogout(true);
-			}
-			return;
-		}
-
-		void invalidateStaffJobsQueries(queryClient);
-		closeRequeueDialog();
 	};
 
 	// `totalCount`/`counts` describe the whole filtered collection (#2301).
@@ -235,7 +203,7 @@ const StaffJobsDeadLetterPage = () => {
 		return <LogoutRedirect />;
 	}
 
-	if (shouldLogout) {
+	if (requeue.shouldLogout) {
 		return <LogoutRedirect />;
 	}
 
@@ -294,7 +262,7 @@ const StaffJobsDeadLetterPage = () => {
 					row={row}
 					t={t}
 					onInspect={setInspected}
-					onRequeue={setRequeueTarget}
+					onRequeue={requeue.setTarget}
 					permissionsPending={permissions.isPending}
 					permissionsDenied={permissionsDenied}
 					explanation={
@@ -328,17 +296,13 @@ const StaffJobsDeadLetterPage = () => {
 			after={
 				<>
 					<DeadLetterRequeueDialog
-						target={requeueTarget}
-						note={requeueNote}
-						error={requeueError}
-						isPending={requeueMutation.isPending}
-						onNoteChange={setRequeueNote}
-						onConfirm={() => void confirmRequeue()}
-						onOpenChange={(open) => {
-							if (!open) {
-								closeRequeueDialog();
-							}
-						}}
+						target={requeue.target}
+						note={requeue.note}
+						error={requeue.error}
+						isPending={requeue.isPending}
+						onNoteChange={requeue.setNote}
+						onConfirm={() => void requeue.confirm()}
+						onOpenChange={requeue.onOpenChange}
 						t={t}
 					/>
 					<DeadLetterDrawer
@@ -352,22 +316,6 @@ const StaffJobsDeadLetterPage = () => {
 			}
 		/>
 	);
-};
-
-/** Detail fetch is only meaningful while a row is open — keep it disabled
- * otherwise so opening the dashboard never fans out one request per row. */
-const useStaffDeadLetterDetailQuery = (deadLetterId: string | undefined) => {
-	// preload-exempt: enabled only while a row drawer is open
-	return useQuery({
-		queryKey: staffDeadLetterDetailsQueryOptions.queryKey({
-			deadLetterId: deadLetterId ?? '',
-		}),
-		queryFn: () =>
-			staffDeadLetterDetailsQueryOptions.fetcher({
-				deadLetterId: deadLetterId ?? '',
-			}),
-		enabled: Boolean(deadLetterId),
-	});
 };
 
 export const Route = createFileRoute('/_authed-layout/staff/jobs/dead-letter')({

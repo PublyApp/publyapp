@@ -117,6 +117,8 @@ public sealed partial class PublicationArchitectureSpec {
 		// #2176 (cov-tests): the mark-published endpoint spec seeds needs-review AND
 		// non-review rows so every refusal path proves the row keeps its status.
 		"Modules/Publishing/Handlers/Tenant/MarkPublicationPublishedForTenant.Spec.cs",
+		// #2778: the derived post status spec seeds publications of every status.
+		"Modules/Posts/Handlers/Tenant/PostDerivedStatus.Spec.cs",
 	};
 
 	// The ONE legitimate production BIRTH site: PublicationService creates

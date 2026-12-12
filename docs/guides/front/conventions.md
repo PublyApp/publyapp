@@ -431,16 +431,19 @@ test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
 
 ## Query declarations with react-query-kit (#2766)
 
-Every query and mutation is **declared once**, in `src/lib/query`, as a
+Every query is **declared once**, in `src/lib/query`, as a
 [react-query-kit](https://github.com/liaoliao666/react-query-kit) `router` leaf: key and fetcher
 together; pages, loaders and invalidations read that declaration, so nothing spells a key by hand.
 Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
-slice; new code and every touched module use this pattern.
+slice; new code and every touched module use this pattern. Mutations are not kit leaves yet: they stay on `buildScopedMutationOptions`.
 
 **Declaring.** One router per API family, one leaf per query, through the scope wrappers of
-`lib/query/kit.ts` (`tenantScope`, `session`; a scope is added with the slice that first needs
-it), the only place a declaration picks its API client (Strategy). Example:
-`lib/query/permissions-api.ts`.
+`lib/query/kit.ts` (`staff`, `tenantScope`, `session`; a scope is added with the slice that first
+needs it), the only place a declaration picks its API client (Strategy). Example:
+`lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
+request needs no API client. Families not yet migrated (`staff-jobs.ts`,
+`staff-team-counters.ts`, the other `staff-*` modules) stay fully hand-written, every key in the
+family, until their slice: a family is never half router, half hand-written.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
   detail sits under its family's key and one prefix covers line, list and children. The router key
@@ -468,8 +471,9 @@ for one entry; never hand-assemble a key array at a call site.
 `useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`,
 `queryOptions`, `infiniteQueryOptions` from `@tanstack/react-query` and `router` from
 `react-query-kit`; the standalone `create*` hooks of `react-query-kit` are rejected everywhere but
-tests (a router leaf is the one identity the guards understand). Files not yet moved are listed
-in the rule's `excludeFiles` and leave it as their slice lands.
+tests (a router leaf is the one identity the guards understand). A generic consumer of
+externally supplied options is a hook in `lib/query` (`entity-crumb-query.ts`); a helper that
+wraps a key family (`invalidateCurrentUser`) lives there too.
 
 ## Server-Function Boundary
 

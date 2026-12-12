@@ -12,7 +12,6 @@ using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Posts.Audit;
-using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Posts.Services;
 using PublyApp.Api.Modules.Posts.Validation;
 using PublyApp.Api.Modules.Uploads.Services;
@@ -208,7 +207,7 @@ public sealed class UpdatePostForTenant {
 		return result switch {
 			UpdatePostResult.Success success => await UpdatePostForTenant._CompleteAsync(
 				success, projectId, postBody, account.UserId, tenantId, postIdGuid,
-				uploadReferences, auditLogService, cancellationToken
+				postService, uploadReferences, auditLogService, cancellationToken
 			),
 			UpdatePostResult.NotFound => TypedProblems.NotFound(
 				"Post not found",
@@ -261,6 +260,7 @@ public sealed class UpdatePostForTenant {
 		Guid userId,
 		Guid tenantId,
 		Guid postIdGuid,
+		IPostService postService,
 		IUploadAssetReferenceService uploadReferences,
 		IAuditLogService auditLogService,
 		CancellationToken cancellationToken
@@ -285,11 +285,15 @@ public sealed class UpdatePostForTenant {
 			cancellationToken
 		);
 
+		var statuses = await postService.FindDerivedStatusesAsync(
+			[postIdGuid], cancellationToken
+		);
+
 		return TypedResults.Ok(new PostUpdated {
 			Id = updatedPost.GetRequiredId(),
 			TenantId = updatedPost.TenantId,
 			ProjectId = updatedPost.ProjectId,
-			Status = PostWire.FormatStatus(updatedPost.Status),
+			Status = statuses[postIdGuid],
 			Body = updatedPost.Body,
 			CreatedByUserId = updatedPost.CreatedByUserId,
 			CreatedAt = updatedPost.CreatedAt,

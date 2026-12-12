@@ -1,4 +1,8 @@
-import { type RouterQueryOptions, router } from 'react-query-kit';
+import {
+	type RouterMutationOptions,
+	type RouterQueryOptions,
+	router,
+} from 'react-query-kit';
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -20,6 +24,8 @@ type ScopedQueryConfig<TData, TVariables> = Omit<
 	RouterQueryOptions<TData, TVariables>,
 	'fetcher'
 > & {
+	/** Names what came back empty (transparent cause): `<resource> result was empty`. */
+	resource?: string;
 	/** Resolves to the payload; an empty response is a failure (`required`). */
 	fetch: (
 		client: ApiClient,
@@ -28,24 +34,47 @@ type ScopedQueryConfig<TData, TVariables> = Omit<
 };
 
 /** An empty API response is a failure, never `undefined` data (v5 rejects it). */
-const required = <TData>(result: TData | null | undefined): TData => {
+const required = <TData>(
+	result: TData | null | undefined,
+	resource?: string,
+): TData => {
 	if (result === null || result === undefined) {
-		throw new Error('API result was empty');
+		throw new Error(`${resource ?? 'API'} result was empty`);
 	}
 	return result;
+};
+
+type ScopedMutationConfig<TData, TVariables> = Omit<
+	RouterMutationOptions<TData, TVariables>,
+	'mutationFn'
+> & {
+	/** The call a mutation makes; unlike a read, its result may be empty. */
+	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
 };
 
 const scoped = (pickClient: () => ApiClient) => ({
 	query: <TData, TVariables = void>({
 		fetch,
+		resource,
 		...options
 	}: ScopedQueryConfig<TData, TVariables>) =>
 		router.query<TData, TVariables>({
 			...options,
 			fetcher: async (variables) =>
-				required(await fetch(pickClient(), variables)),
+				required(await fetch(pickClient(), variables), resource),
+		}),
+	mutation: <TData, TVariables = void>({
+		run,
+		...options
+	}: ScopedMutationConfig<TData, TVariables>) =>
+		router.mutation<TData, TVariables>({
+			...options,
+			mutationFn: (variables: TVariables) => run(pickClient(), variables),
 		}),
 });
+
+/** The staff session's client (`/staff/*`, the staff `scope-auth-data`). */
+export const staff = scoped(() => getClientManager().getOrCreateStaffClient());
 
 /** The tenant-scope client (workspace picker, tenant permissions). */
 export const tenantScope = scoped(() =>

@@ -1,11 +1,11 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS sources
 
 WORKDIR /src
 
 # Cache order: everything the restore reads (project metadata, central package versions,
 # the tool manifest and each per-project Directory.Build.props that chooses the .artifacts
 # output root) is copied first, sources second. Editing a .cs file then invalidates only
-# the source copy and the publish, not the tool/package restore.
+# the source copy, the compile and the publish, not the tool/package restore.
 COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY .config ./.config
 COPY apps/api/Directory.Build.props apps/api/PublyApp.Api.csproj ./apps/api/
@@ -13,7 +13,7 @@ COPY packages/lint-cs/Directory.Build.props packages/lint-cs/PublyApp.Analyzers.
 COPY packages/scripts-cs/Directory.Build.props packages/scripts-cs/PublyApp.Scripts.csproj ./packages/scripts-cs/
 
 RUN dotnet tool restore
-# Restore the exact graph/RID the publish below uses; `dotnet publish --no-restore` reuses it.
+# Restore the exact graph/RID the compile below uses; `dotnet build --no-restore` reuses it.
 RUN dotnet restore apps/api/PublyApp.Api.csproj -p:Configuration=Release -p:SelfContained=false --runtime linux-x64
 
 COPY apps/api ./apps/api
@@ -24,7 +24,7 @@ COPY packages/shared-ts/src/lib/role-style/tenant-role-icons.json ./packages/sha
 
 # Build-time configuration for the `dotnet ef migrations bundle` step in the `migrations`
 # stage below, which boots the app and calls AppEnvironment.Initialize() — the only stage
-# that needs it (the `migrations` stage inherits it via FROM build; the published image
+# that needs it (the `migrations` stage inherits it via FROM compiled, built FROM sources; the published image
 # never does; OpenAPI generation and translation-key generation read no runtime config).
 ENV ASPNETCORE_ENVIRONMENT=Production \
 	DOTNET_ENVIRONMENT=Production \
@@ -49,13 +49,26 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 	PASSWORD_RESET_TOKEN_LENGTH="25" \
 	INVITATION_TOKEN_LENGTH="25"
 
-# RID-specific, framework-dependent publish: the aspnet base carries the runtime, and a
-# RID-less publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
+# `build` (publish) and `migrations` (EF bundle) both start from `compiled` with --no-build,
+# so EF no longer runs its own pre-build of the project (3 compiles down to 2). The bundle's
+# generated project still compiles PublyApp.Api once more; that one is not shared yet.
+# RID-specific, framework-dependent: the aspnet base carries the runtime, and a RID-less
+# publish ships every platform's native assets (~450 MB, mostly Windows .pdb).
+FROM sources AS compiled
+RUN cd apps/api \
+	&& dotnet build -c Release \
+		--runtime linux-x64 \
+		--self-contained false \
+		--no-restore \
+		-p:DebugType=None \
+		-p:DebugSymbols=false
+
+FROM compiled AS build
 RUN cd apps/api \
 	&& dotnet publish -c Release -o /publish \
 		--runtime linux-x64 \
 		--self-contained false \
-		--no-restore \
+		--no-build \
 		-p:DebugType=None \
 		-p:DebugSymbols=false
 
@@ -64,11 +77,11 @@ RUN cd apps/api \
 # in the build stage, and copied into those stages with its owner already set.
 RUN mkdir -p /writable-artifacts/storage /writable-artifacts/logs
 
-FROM build AS migrations
+FROM compiled AS migrations
 WORKDIR /src/apps/api
 
-# Build-time configuration is inherited from `build` (single ENV block above).
-RUN dotnet tool run dotnet-ef migrations bundle --configuration Release --verbose --output /publish/efbundle
+# Build-time configuration is inherited from `sources` through `compiled` (single ENV block above).
+RUN dotnet tool run dotnet-ef migrations bundle --no-build --runtime linux-x64 --configuration Release --verbose --output /publish/efbundle
 
 # Chiseled ASP.NET runtime: no shell, no package manager, no curl/wget, no ICU/tzdata in
 # the plain variant. `-extra` is required, not optional: the app resolves IANA time zones

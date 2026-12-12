@@ -55,9 +55,9 @@ const QUERY_CLIENT_WARMING_METHODS = new Set([
 	'fetchQuery',
 ]);
 
-// react-query-kit routers (#2766): `staffJobsApi.permissions.useQuery()` on a
-// page and `options: staffJobsApi.permissions` in a loader spec name the same
-// leaf, identity `factory <module>#staffJobsApi.permissions`.
+// react-query-kit routers (#2766): `staffPermissionsApi.effective.useQuery()` on a
+// page and `options: staffPermissionsApi.effective` in a loader spec name the same
+// leaf, identity `factory <module>#staffPermissionsApi.effective`.
 const KIT_LEAF_HOOKS = new Set([
 	'useQuery',
 	'useSuspenseQuery',

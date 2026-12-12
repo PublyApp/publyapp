@@ -24,12 +24,10 @@ import {
 import { DetailRow } from '~/components/ui/product-page';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffDeadLettersQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
 	toStaffJobQueueRows,
 	useStaffJobQueueQuery,
 	type StaffJobQueueRow,
+	staffJobsApi,
 } from '~/lib/query/staff-jobs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { formatDateTime } from '~/utils/format-time';
@@ -74,7 +72,7 @@ const staffJobQueueQueries = ({
 	search: StaffJobsListSearchParams;
 }) => ({
 	queue: {
-		options: staffJobQueueQueryOptions,
+		options: staffJobsApi.queue,
 		variables: {
 			q: search.q,
 			status: search.status,
@@ -84,15 +82,15 @@ const staffJobQueueQueries = ({
 		},
 	},
 	queueOverview: {
-		options: staffJobQueueQueryOptions,
+		options: staffJobsApi.queue,
 		variables: { size: 1 },
 	},
 	deadLetters: {
-		options: staffDeadLettersQueryOptions,
+		options: staffJobsApi.deadLetters,
 		variables: { size: 1 },
 	},
 	systemJobs: {
-		options: staffSystemJobDefinitionsQueryOptions,
+		options: staffJobsApi.systemJobs,
 		variables: { size: 1 },
 	},
 });

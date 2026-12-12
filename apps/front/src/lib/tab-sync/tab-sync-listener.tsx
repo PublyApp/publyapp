@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
-import { currentUserApi } from '~/lib/query/auth';
+import { invalidateCurrentUser } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
 	useUiStore,
@@ -67,9 +67,7 @@ export const TabSyncListener = () => {
 			// re-resolves to signed-out instead of lying until the next user
 			// action 401s (review-r3-users-auth.md F14).
 			if (!isAuthedSurface(pathname)) {
-				void queryClient.invalidateQueries({
-					queryKey: currentUserApi.getKey(),
-				});
+				void invalidateCurrentUser(queryClient);
 				return;
 			}
 			// Navigate first, clear after — the exact ordering `useLogout`
