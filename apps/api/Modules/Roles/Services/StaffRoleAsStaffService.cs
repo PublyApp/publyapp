@@ -6,7 +6,6 @@ using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -645,13 +644,12 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			.ToList();
 
 		// Check for existing pending invitations
-		var existingInvitations = await (
-			from i in this._DbContext.Invitation
-			where missingEmails.Contains(i.Email)
-				&& i.Scope == InvitationScope.Staff
-				&& i.Status == InvitationStatus.Pending
-			select i.Email.ToLowerInvariant()
-		).ToListAsync(cancellationToken);
+		var now = DateTime.UtcNow;
+		var existingInvitations = await this._DbContext.Invitation
+			.Where(Invitation.IsOpen(now))
+			.Where(i => missingEmails.Contains(i.Email) && i.Scope == InvitationScope.Staff)
+			.Select(i => i.Email.ToLowerInvariant())
+			.ToListAsync(cancellationToken);
 
 		// Filter out emails with pending invitations
 		var emailsNeedingInvitations = missingEmails
@@ -662,21 +660,15 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		var newInvitations = new List<Invitation>();
 
 		foreach (var email in emailsNeedingInvitations) {
-			// Generate token using CryptoUtils
-			var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-			var expiresAt = DateTime.UtcNow.AddDays(7);
-
-			var invitation = Invitation.CreateStaffInvitationWithRoles(
+			var invitation = Invitation.IssueForStaff(
 				email,
 				new List<Guid> { roleId },
 				invitedByUserId,
-				expiresAt,
-				token
+				now
 			);
 
-			invitation.ValidateInvitationType();
 			newInvitations.Add(invitation);
-			invitationTokens.Add((email, token));
+			invitationTokens.Add((email, invitation.Token));
 
 			// Durable delivery record written in the same SaveChanges/transaction
 			// as the invitation, delivered out-of-band by
@@ -685,7 +677,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			// request or process restart silently lost the invitation email
 			// while the role-creation response still claimed it was sent
 			// (round-6 API F4).
-			var outboxRow = InvitationEmailOutbox.CreateStaffInvitation(email, token);
+			var outboxRow = InvitationEmailOutbox.CreateStaffInvitation(email, invitation.Token);
 			outboxRow.Invitation = invitation;
 			await this._DbContext.InvitationEmailOutbox.AddAsync(outboxRow, cancellationToken);
 		}

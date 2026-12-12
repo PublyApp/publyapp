@@ -11,7 +11,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
 
 using Xunit;
@@ -91,7 +91,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 
 			// Audit trail records the real actor against the DLQ row.
 			var audit = await verify.AuditLog
-				.Where(a => a.Action == AuditActions.JobDeadLetterRequeued)
+				.Where(a => a.Action == JobAuditActions.Job.DeadLetter.Requeued)
 				.Where(a => a.TargetId == Guid.Parse(deadLetterId))
 				.SingleOrDefaultAsync();
 			audit.Should().NotBeNull("the requeue is audit-logged");
@@ -198,7 +198,7 @@ public sealed class RequeueDeadLetterForStaffSpec : IClassFixture<ApiFixture> {
 					&& e.Event == JobDeadLetterEvents.Requeued
 			)).Should().BeFalse();
 			(await verify.AuditLog.AnyAsync(
-				a => a.Action == AuditActions.JobDeadLetterRequeued
+				a => a.Action == JobAuditActions.Job.DeadLetter.Requeued
 					&& a.TargetId == Guid.Parse(deadLetterId)
 			)).Should().BeFalse();
 		} finally {

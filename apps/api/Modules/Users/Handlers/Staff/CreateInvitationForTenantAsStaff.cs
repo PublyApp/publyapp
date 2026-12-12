@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -192,13 +192,11 @@ public sealed class CreateInvitationForTenantAsStaff {
 		// Get the staff user ID who is inviting
 		var account = authContext.GetRequiredStaffAccount();
 
-		// Create the invitation. Persists a durable email outbox row in the same
-		// transaction as the invitation (round-5 API F3); InvitationEmailOutboxDispatcher
-		// delivers it out-of-band, so there is nothing to schedule here.
+		// Create the invitation. The invitation and its email job are written in one
+		// transaction; the job queue delivers the email, so there is nothing to schedule here.
 		var createArgs = new CreateTenantInvitationArgs(
 			Email: email,
 			TenantId: tenantIdGuid,
-			TenantName: tenant.Name,
 			RoleIds: roleIds,
 			InvitedByUserId: account.UserId
 		);
@@ -228,7 +226,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.InvitationCreated,
+				Action: InvitationAuditActions.Invitation.Created,
 				TargetId: createdInvitation.GetRequiredId(),
 				Details: new {
 					Email = email,

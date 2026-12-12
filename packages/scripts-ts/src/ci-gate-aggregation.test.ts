@@ -18,15 +18,15 @@ import {
 import { createCiLaneResult } from './ci-lane-result.ts';
 import { repoRoot } from './repo-root.ts';
 
-// Proves the central gate's artifact aggregation fails closed: all 32 expected
+// Proves the central gate's artifact aggregation fails closed: all 33 expected
 // lane artifacts must exist, carry the exact run identity and step set, match
 // classifier relevance, and report successful required work. It also checks
 // that ci.yml invokes this aggregator from the sole final-gate topology.
 
 const workflowsDirectory = path.join(repoRoot(), '.github/workflows');
 
-test('requires the exact 32 upstream artifact keys', () => {
-	assert.equal(EXPECTED_UPSTREAM_JOB_KEYS.length, 32);
+test('requires the exact 33 upstream artifact keys', () => {
+	assert.equal(EXPECTED_UPSTREAM_JOB_KEYS.length, 33);
 	assert.deepEqual(EXPECTED_UPSTREAM_JOB_KEYS, [
 		'classify',
 		'quality-js',
@@ -46,6 +46,7 @@ test('requires the exact 32 upstream artifact keys', () => {
 		'api/6',
 		'api/7',
 		'api/8',
+		'api-build',
 		'api-contract',
 		'front-vitest/1',
 		'front-vitest/2',
@@ -79,7 +80,7 @@ test('a C#-only pull_request expects no front or off-event e2e artifact', () => 
 		'pull_request',
 	);
 
-	assert.equal(keys.length, 19);
+	assert.equal(keys.length, 20);
 	for (const skipped of [
 		'front-build',
 		'front-guards',

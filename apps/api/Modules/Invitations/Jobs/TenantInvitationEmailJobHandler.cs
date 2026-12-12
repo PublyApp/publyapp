@@ -55,10 +55,7 @@ public sealed class TenantInvitationEmailJobHandler
 			);
 		}
 
-		if (invitation.IsDeleted
-			|| invitation.IsRevoked()
-			|| invitation.IsAccepted()
-			|| invitation.IsExpired(DateTime.UtcNow)) {
+		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
 			return new EmailJobPreparation.Ineligible(
 				"invitation_ineligible", invitation.Email, payload.InvitationId, null
 			);

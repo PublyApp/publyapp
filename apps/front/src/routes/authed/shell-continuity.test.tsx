@@ -41,7 +41,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
 	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
+	// The entity crumb (`lib/query/entity-crumb-query`) still reads through it.
 	useQuery: () => mocks.sessionQueryState,
+}));
+
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: { useQuery: () => mocks.sessionQueryState },
+	},
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -142,6 +149,14 @@ vi.mock('react-i18next', async (importOriginal) => {
 		useTranslation: () => ({ t: (key: string) => key }),
 	};
 });
+
+// The mocked `useQuery` above feeds every query the same non-permissions
+// state, so the real facade would see a "ready" payload with no `can`. Rail
+// filtering is out of scope here (covered in route-metadata.test.tsx): a
+// pending facade keeps the full rail, as before the permissions gate.
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'pending', can: () => false }),
+}));
 
 vi.mock('~/lib/hooks/use-hydrated', () => ({
 	useHydrated: () => mocks.isHydrated,

@@ -401,13 +401,12 @@ public sealed class SocialAccountService {
 		if (existing is not null) {
 			// Same DID reconnecting after disconnect/needs-reconnect: replace the
 			// secret and reactivate. The blob is write-only from here on.
-			existing.ProtectedCredentials = this._Protector.Protect(
-				appPassword, SocialProvider.Bluesky
-			);
 			existing.DisplayHandle = handle;
-			existing.Status = SocialAccountStatus.Active;
-			existing.LastError = null;
-			existing.LastSuccessAt = DateTime.UtcNow;
+			existing.MarkConnected(
+				SocialCredentialType.AppPassword,
+				this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+				DateTime.UtcNow
+			);
 			await this._Db.SaveChangesAsync(cancellationToken);
 			return new ConnectSocialAccountResult.Connected(existing, false);
 		}
@@ -417,13 +416,13 @@ public sealed class SocialAccountService {
 			Provider = SocialProvider.Bluesky,
 			ExternalAccountId = did,
 			DisplayHandle = handle,
-			CredentialType = SocialCredentialType.AppPassword,
-			ProtectedCredentials = this._Protector.Protect(
-				appPassword, SocialProvider.Bluesky
-			),
-			Status = SocialAccountStatus.Active,
-			LastSuccessAt = DateTime.UtcNow,
+			ProtectedCredentials = string.Empty,
 		};
+		account.MarkConnected(
+			SocialCredentialType.AppPassword,
+			this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+			DateTime.UtcNow
+		);
 		await this._Db.SocialAccount.AddAsync(account, cancellationToken);
 		await this._Db.SaveChangesAsync(cancellationToken);
 
@@ -473,13 +472,12 @@ public sealed class SocialAccountService {
 		}
 
 		var success = (BlueskySessionResult.Success)opened;
-		account.ProtectedCredentials = this._Protector.Protect(
-			appPassword, SocialProvider.Bluesky
-		);
 		account.DisplayHandle = success.Identity.Handle;
-		account.Status = SocialAccountStatus.Active;
-		account.LastError = null;
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.MarkConnected(
+			SocialCredentialType.AppPassword,
+			this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+			DateTime.UtcNow
+		);
 		await this._Db.SaveChangesAsync(cancellationToken);
 
 		return new ReconnectSocialAccountResult.Reconnected(account);
@@ -502,9 +500,7 @@ public sealed class SocialAccountService {
 		}
 
 		// Revoked + secret erased (spec §3); history stays (soft delete untouched).
-		account.Status = SocialAccountStatus.Revoked;
-		account.ProtectedCredentials = string.Empty;
-		account.LastError = null;
+		account.Revoke();
 		await this._Db.SaveChangesAsync(cancellationToken);
 
 		return new DisconnectSocialAccountResult.Disconnected(account);

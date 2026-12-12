@@ -5,7 +5,8 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Entities;
-using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Impersonations.Audit;
+using PublyApp.Api.Modules.Users.Services;
 namespace PublyApp.Api.Modules.Impersonations.Services;
 
 public record CreateImpersonationSessionArgs(
@@ -168,7 +169,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: args.EndedByStaffUserId,
-			action: AuditActions.ImpersonationEnded,
+			action: ImpersonationAuditActions.Impersonation.Ended,
 			targetId: args.SessionId,
 			details: new {
 				ImpersonatedUserId = session.UserId,
@@ -191,7 +192,7 @@ public class ImpersonationService : IImpersonationService {
 		var httpContext = this._HttpContextAccessor.HttpContext;
 		var auditLog = AuditLog.CreateEntry(
 			userId: staffUserId,
-			action: AuditActions.ImpersonationStarted,
+			action: ImpersonationAuditActions.Impersonation.Started,
 			targetId: tenantId,
 			details: new {
 				Reason = reason,

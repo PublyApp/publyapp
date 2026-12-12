@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 
 /** The assign drawer needs BOTH permissions: `roles.update_for_staff` to call
  * the assign endpoint and `users.list_for_staff` to list the candidates, so the
@@ -13,10 +12,7 @@ const ASSIGN_PERMISSIONS = [
 ] as const;
 
 export const useCanAssignStaffRoleMembers = (): boolean => {
-	const query = useQuery({
-		queryKey: staffJobPermissionsQueryOptions.queryKey({}),
-		queryFn: () => staffJobPermissionsQueryOptions.fetcher({}),
-	});
+	const query = staffPermissionsApi.effective.useQuery();
 
 	const data = query.data;
 	if (data?.code !== 'staff') {

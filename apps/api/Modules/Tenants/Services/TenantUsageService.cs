@@ -5,6 +5,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Tenants.Services;
 
@@ -134,17 +135,16 @@ public class TenantUsageService : ITenantUsageService {
 
 	/// <summary>
 	/// Returns the raw <c>UsersActive</c> query so tests can instrument it
-	/// directly. Mirrors <see cref="UsersTotalQuery"/> plus an Active status
-	/// filter.
+	/// directly. Mirrors <see cref="UsersTotalQuery"/> restricted to the usable
+	/// rule (<see cref="UserAccount.IsUsable"/>): a suspended account or a
+	/// globally suspended user is not an active user.
 	/// </summary>
 	protected internal IQueryable<UserAccount> UsersActiveQuery(
 		Guid tenantId
 	) {
 		return (
-			from ua in this._DbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
+			from ua in this._DbContext.UserAccount.AsNoTracking().WhereUsableTenantMembership()
 			where ua.TenantId == tenantId
-				&& !ua.User.IsDeleted
-				&& ua.Status == AccountStatus.Active
 			select ua
 		);
 	}

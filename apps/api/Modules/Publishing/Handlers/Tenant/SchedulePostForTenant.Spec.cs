@@ -572,6 +572,10 @@ public sealed class RecordingPublishProvider : ISocialPublishService {
 		CallCount.Current = 0;
 	}
 
+	public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+		return true;
+	}
+
 	public Task<PublishResult> PublishAsync(
 		PublishRequest request,
 		CancellationToken cancellationToken

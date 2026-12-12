@@ -18,9 +18,9 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -364,7 +364,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		await using var db = this._Fixture.OpenDb();
 		var auditLog = await (
 			from log in db.Context.AuditLog
-			where log.Action == AuditActions.TenantUserExported
+			where log.Action == UserAuditActions.Tenant.User.Exported
 				&& log.UserId == uploaderUserId
 				&& log.TargetId == tenantId
 				&& log.CreatedAt >= startedAt

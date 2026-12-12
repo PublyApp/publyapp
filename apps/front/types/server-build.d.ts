@@ -28,4 +28,10 @@ declare const handler: ServerBuildHandler;
 
 export function validateRuntimeEnv(): void;
 
+export function redirectToCanonicalHost(request: Request): Response | undefined;
+
+export function secureResponse(
+	next: () => Promise<Response> | Response,
+): Promise<Response>;
+
 export default handler;

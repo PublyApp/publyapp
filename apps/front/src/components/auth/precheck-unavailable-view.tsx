@@ -2,7 +2,7 @@ import { IconAlertCircle } from '@tabler/icons-react';
 import { useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 
 /**
  * Shared by every anonymous token precheck (accept-invitation, verify-email,
@@ -21,8 +21,8 @@ export const PrecheckUnavailableView = ({
 
 	return (
 		<div data-testid={testId}>
-			<StateView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			<ErrorStateSurface
+				icon={IconAlertCircle}
 				tone="danger"
 				scale="page"
 				title={t('auth-precheck-unavailable-title')}

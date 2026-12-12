@@ -153,7 +153,8 @@ public sealed class ImageDerivativeSpec {
 
 		var outcome = ImageDerivative.Fit(noisy, "image/jpeg", 800, 800, 300);
 
-		outcome.Should().BeOfType<ImageDerivative.CannotFit>();
+		outcome.Should().BeOfType<ImageDerivative.CannotFit>().Subject.Reason
+			.Should().Be("it could not be compressed below 300 B");
 	}
 
 	[Fact]

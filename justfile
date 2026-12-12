@@ -525,6 +525,7 @@ ci-quality: ci-format ci-quality-dotnet test-analyzers
 ci-quality-dotnet:
   dotnet restore PublyApp.slnx
   dotnet build PublyApp.slnx --no-restore
+  dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore
 
 # openapi.json + client-ts determinism, then the OpenAPI contract spec
 ci-spec-drift:

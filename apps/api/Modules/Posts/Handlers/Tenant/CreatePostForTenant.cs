@@ -10,11 +10,11 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
-using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Services;
 using PublyApp.Api.Modules.Posts.Validation;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;
 
@@ -135,12 +135,12 @@ public sealed class CreatePostForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PostCreated,
+				Action: PostAuditActions.Post.Created,
 				TargetId: post.GetRequiredId(),
 				Details: new {
 					TenantId = tenantId,
 					ProjectId = projectId,
-					Status = PostWire.FormatStatus(PostStatus.Draft),
+					Status = PostStatusDerivation.FormatPostStatus(DerivedPostStatus.Draft),
 				}
 			),
 			cancellationToken
@@ -152,7 +152,7 @@ public sealed class CreatePostForTenant {
 				Id = post.GetRequiredId(),
 				TenantId = post.TenantId,
 				ProjectId = post.ProjectId,
-				Status = PostWire.FormatStatus(PostStatus.Draft),
+				Status = PostStatusDerivation.FormatPostStatus(DerivedPostStatus.Draft),
 				Body = post.Body,
 				CreatedByUserId = post.CreatedByUserId,
 				CreatedAt = post.CreatedAt,

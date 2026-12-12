@@ -1,4 +1,5 @@
 using PublyApp.Api.Infrastructure.Storage;
+using PublyApp.Api.Lib.Utils;
 
 using SkiaSharp;
 
@@ -45,8 +46,7 @@ internal static class ImageDerivative {
 	) {
 		// Stored before attaches refused APNG: the first frame would publish as a
 		// still, so refuse it here the same way the attach does.
-		if (string.Equals(contentType, "image/png", StringComparison.Ordinal)
-			&& ImageAnimation.IsAnimatedPng(new MemoryStream(source, writable: false))) {
+		if (ImageDerivative._IsAnimatedPng(source, contentType)) {
 			return new CannotFit("it is an animated image, which cannot be published");
 		}
 
@@ -83,21 +83,45 @@ internal static class ImageDerivative {
 			? ImageDerivative._ApplyOrigin(decoded, codec.EncodedOrigin)
 			: null;
 		var oriented = rotated ?? decoded;
-		var asJpeg = string.Equals(contentType, "image/jpeg", StringComparison.Ordinal);
-		var longest = Math.Max(oriented.Width, oriented.Height);
 
-		// A PNG that only needs its rotation stays a lossless PNG (some targets,
-		// Pixelfed for one, accept only JPEG and PNG); it falls to the WebP steps
-		// below only when the PNG itself is over the cap.
-		if (fitsAsIs && string.Equals(contentType, "image/png", StringComparison.Ordinal)) {
-			using var png = oriented.Encode(SKEncodedImageFormat.Png, 100);
-			if (png is not null && png.Size <= maxBytes) {
-				return new Fitted(png.ToArray(), "image/png", oriented.Width, oriented.Height);
-			}
+		return ImageDerivative._TryKeepPng(oriented, contentType, fitsAsIs, maxBytes)
+			?? ImageDerivative._SearchSteps(oriented, contentType, fitsAsIs, maxBytes);
+	}
+
+	private static bool _IsAnimatedPng(byte[] source, string contentType) {
+		return string.Equals(contentType, "image/png", StringComparison.Ordinal)
+			&& ImageAnimation.IsAnimatedPng(new MemoryStream(source, writable: false));
+	}
+
+	// A PNG that only needs its rotation stays a lossless PNG (some targets,
+	// Pixelfed for one, accept only JPEG and PNG); it falls to the WebP steps
+	// only when the PNG itself is over the cap.
+	private static Fitted? _TryKeepPng(
+		SKBitmap oriented,
+		string contentType,
+		bool fitsAsIs,
+		long maxBytes
+	) {
+		if (!fitsAsIs || !string.Equals(contentType, "image/png", StringComparison.Ordinal)) {
+			return null;
 		}
 
+		using var png = oriented.Encode(SKEncodedImageFormat.Png, 100);
+		return png is not null && png.Size <= maxBytes
+			? new Fitted(png.ToArray(), "image/png", oriented.Width, oriented.Height)
+			: null;
+	}
+
+	private static Outcome _SearchSteps(
+		SKBitmap oriented,
+		string contentType,
+		bool fitsAsIs,
+		long maxBytes
+	) {
+		var asJpeg = string.Equals(contentType, "image/jpeg", StringComparison.Ordinal);
 		var format = asJpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Webp;
 		var outputType = asJpeg ? "image/jpeg" : "image/webp";
+		var longest = Math.Max(oriented.Width, oriented.Height);
 		// Trade-off: JPEG rotation here is a re-encode, not a lossless transform.
 		// A source under the cap starts at near-lossless quality and only steps
 		// down if the result no longer fits.
@@ -111,27 +135,41 @@ internal static class ImageDerivative {
 			: ImageDerivative._LongestEdgeSteps;
 
 		foreach (var edge in edges) {
-			var target = Math.Min(edge, longest);
-			using var resized = target < longest
-				? ImageDerivative._ScaleToLongestEdge(oriented, target)
-				: null;
-			var scaled = resized ?? oriented;
-
-			foreach (var quality in qualities) {
-				using var data = scaled.Encode(format, quality);
-				if (data is null) {
-					continue;
-				}
-
-				if (data.Size <= maxBytes) {
-					return new Fitted(data.ToArray(), outputType, scaled.Width, scaled.Height);
-				}
+			var fitted = ImageDerivative._TryEdge(
+				oriented, Math.Min(edge, longest), longest, format, outputType, qualities, maxBytes
+			);
+			if (fitted is not null) {
+				return fitted;
 			}
 		}
 
 		return new CannotFit(
-			$"it could not be compressed below {maxBytes} bytes"
+			$"it could not be compressed below {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}"
 		);
+	}
+
+	private static Fitted? _TryEdge(
+		SKBitmap oriented,
+		int target,
+		int longest,
+		SKEncodedImageFormat format,
+		string outputType,
+		int[] qualities,
+		long maxBytes
+	) {
+		using var resized = target < longest
+			? ImageDerivative._ScaleToLongestEdge(oriented, target)
+			: null;
+		var scaled = resized ?? oriented;
+
+		foreach (var quality in qualities) {
+			using var data = scaled.Encode(format, quality);
+			if (data is not null && data.Size <= maxBytes) {
+				return new Fitted(data.ToArray(), outputType, scaled.Width, scaled.Height);
+			}
+		}
+
+		return null;
 	}
 
 	private static SKBitmap? _ScaleToLongestEdge(SKBitmap source, int longestEdge) {

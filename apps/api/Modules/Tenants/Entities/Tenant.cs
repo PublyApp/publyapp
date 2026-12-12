@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -14,6 +15,12 @@ public class Tenant : BaseAttributes, INoTenantEntity {
 	}
 
 	public required string Name { get; set; }
+
+	/// <summary>
+	/// Specification of a tenant that may be used today: not soft-deleted and Active.
+	/// </summary>
+	public static Expression<Func<Tenant, bool>> IsUsable { get; } =
+		t => !t.IsDeleted && t.Status == TenantStatus.Active;
 
 	public string? LogoUrl { get; set; }
 

@@ -48,6 +48,8 @@ jobs:
             packages/scripts-ts/src/ci-develop-push-certification.ts
             packages/scripts-ts/src/ci-gh-api.ts
             packages/scripts-ts/src/ci-lane-outputs.ts
+            packages/scripts-ts/src/ci-queue-certification.ts
+            packages/scripts-ts/src/ci-queue-gate.ts
             packages/scripts-ts/src/is-direct-run.ts
             packages/scripts-ts/src/json-value.ts
           sparse-checkout-cone-mode: false
@@ -63,6 +65,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: node packages/scripts-ts/src/ci-classify.ts
       - name: Collect ci-lane-result
         if: always()
@@ -364,7 +367,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/ci-queue-gate.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts
       - name: Test CI drift contracts
         id: ci_drift_tests
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -1017,7 +1020,7 @@ jobs:
 
   api:
     name: API test suite (${{ matrix.shard }}/8)
-    needs: classify
+    needs: [classify, api-build]
     if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1049,6 +1052,14 @@ jobs:
       - name: Setup just
         id: setup_just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - name: Download API test build
+        id: download_build
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-test-build-${{ github.run_id }}
+          path: apps/api/.artifacts
       - name: Materialize .env.development
         id: materialize_env
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
@@ -1060,6 +1071,8 @@ jobs:
         id: suite
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
         continue-on-error: true
+        env:
+          API_TEST_PREBUILT: '1'
         run: just test-api-shard ${{ matrix.shard }} 8
       - name: Upload API test results
         id: test-results
@@ -1079,9 +1092,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_WORKFLOW_EVENT: ${{ github.event_name }}
-          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.setup_node","api.setup_just","api.materialize_env","api.suite","api.test_results"]}'
+          CI_LANE_SPECS: '{"api":["api.checkout","api.setup_dotnet","api.setup_node","api.setup_just","api.download_build","api.materialize_env","api.suite","api.test_results"]}'
           CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
-          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"}}'
+          CI_STEP_RESULTS: '{"api.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api.setup_just":{"outcome":"${{ steps.setup_just.outcome }}"},"api.download_build":{"outcome":"${{ steps.download_build.outcome }}"},"api.materialize_env":{"outcome":"${{ steps.materialize_env.outcome }}"},"api.suite":{"outcome":"${{ steps.suite.outcome }}"},"api.test_results":{"outcome":"${{ steps.test-results.outcome }}"}}'
         run: node packages/scripts-ts/src/ci-lane-result.ts
       - name: Upload ci-lane-result
         if: always()
@@ -1089,6 +1102,89 @@ jobs:
         with:
           name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-${{ matrix.shard }}
           path: ci-results/api-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  api-build:
+    name: API test build
+    needs: classify
+    if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up .NET
+        id: setup_dotnet
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '11.0.100'
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            .config/dotnet-tools.json
+      - name: Setup Node
+        id: setup_node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Restore API tests
+        id: dotnet_restore
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj
+      - name: Build API tests (Test configuration)
+        id: api_test_build
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore
+      - name: Stamp API test build with the commit
+        id: api_test_stamp
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        run: node packages/scripts-ts/src/ci-api-build-stamp.ts write
+      - name: Upload API test build
+        id: api_test_upload
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-test-build-${{ github.run_id }}
+          path: |
+            apps/api/.artifacts/bin/PublyApp.Api.Tests
+            apps/api/.artifacts/obj
+            apps/api/.artifacts/ci-api-build.json
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**
+            !apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+      - name: Collect ci-lane-result
+        if: always()
+        env:
+          CI_JOB_KEY: api-build
+          CI_WORKFLOW_PATH: .github/workflows/ci.yml
+          CI_WORKFLOW_REF: ${{ github.workflow_ref }}
+          CI_WORKFLOW_EVENT: ${{ github.event_name }}
+          CI_LANE_SPECS: '{"api":["api-build.checkout","api-build.setup_dotnet","api-build.setup_node","api-build.dotnet_restore","api-build.api_test_build","api-build.api_test_stamp","api-build.api_test_upload"]}'
+          CI_CLASSIFIER_OUTPUTS: '{"api":"${{ needs.classify.outputs.api }}"}'
+          CI_STEP_RESULTS: '{"api-build.checkout":{"outcome":"${{ steps.checkout.outcome }}"},"api-build.setup_dotnet":{"outcome":"${{ steps.setup_dotnet.outcome }}"},"api-build.setup_node":{"outcome":"${{ steps.setup_node.outcome }}"},"api-build.dotnet_restore":{"outcome":"${{ steps.dotnet_restore.outcome }}"},"api-build.api_test_build":{"outcome":"${{ steps.api_test_build.outcome }}"},"api-build.api_test_stamp":{"outcome":"${{ steps.api_test_stamp.outcome }}"},"api-build.api_test_upload":{"outcome":"${{ steps.api_test_upload.outcome }}"}}'
+        run: node packages/scripts-ts/src/ci-lane-result.ts
+      - name: Upload ci-lane-result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-build
+          path: ci-results/api-build.json
           if-no-files-found: error
 
   api-contract:
@@ -1391,6 +1487,7 @@ jobs:
       - name: Attest migrate image
         id: attest-migrate
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'
+        continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image-root.outputs.root }}-migrate
@@ -1398,6 +1495,7 @@ jobs:
       - name: Attest api image
         id: attest-api
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'
+        continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image-root.outputs.root }}-api
@@ -1405,6 +1503,7 @@ jobs:
       - name: Attest request-counter image
         id: attest-request-counter
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'
+        continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image-root.outputs.root }}-request-counter
@@ -1412,6 +1511,39 @@ jobs:
       - name: Attest front image
         id: attest-front
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image-root.outputs.root }}-front
+          subject-digest: ${{ fromJSON(steps.images.outputs.digests).front }}
+      - name: Wait before attestation retry
+        id: attest-wait
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && (steps.attest-migrate.outcome == 'failure' || steps.attest-api.outcome == 'failure' || steps.attest-request-counter.outcome == 'failure' || steps.attest-front.outcome == 'failure')
+        run: sleep 30
+      - name: Retry attest migrate image
+        id: attest-migrate-retry
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-migrate.outcome == 'failure'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image-root.outputs.root }}-migrate
+          subject-digest: ${{ fromJSON(steps.images.outputs.digests).migrate }}
+      - name: Retry attest api image
+        id: attest-api-retry
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-api.outcome == 'failure'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image-root.outputs.root }}-api
+          subject-digest: ${{ fromJSON(steps.images.outputs.digests).api }}
+      - name: Retry attest request-counter image
+        id: attest-request-counter-retry
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-request-counter.outcome == 'failure'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image-root.outputs.root }}-request-counter
+          subject-digest: ${{ fromJSON(steps.images.outputs.digests)['request-counter'] }}
+      - name: Retry attest front image
+        id: attest-front-retry
+        if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-front.outcome == 'failure'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image-root.outputs.root }}-front
@@ -1553,7 +1685,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          pnpm --filter front exec playwright install chromium --with-deps
+          node packages/scripts-ts/src/ci-playwright-install.ts
           pnpm --filter front exec playwright test --project=chromium
       - name: Upload Playwright report
         id: report-upload
@@ -1820,6 +1952,7 @@ jobs:
         audit-development,
         audit-production,
         api,
+        api-build,
         api-contract,
         front-vitest,
         e2e-build,
@@ -1892,6 +2025,14 @@ jobs:
           base=$(git merge-base "origin/$PR_BASE_REF" "$PR_HEAD_SHA")
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
           node packages/scripts-ts/src/check-no-coauthor-trailer.ts --range "$base..$PR_HEAD_SHA" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr-body.txt"
+      - name: Reject commit identities off the allow-list
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=$(git merge-base "origin/$PR_BASE_REF" "$PR_HEAD_SHA")
+          node packages/scripts-ts/src/check-commit-identities.ts --range "$base..$PR_HEAD_SHA"
       - name: Run central structural self-check
         run: node packages/scripts-ts/src/check-ci-gate-structure.ts
       - name: Verify develop push certification
@@ -1914,8 +2055,26 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           CI_WORKFLOW_REF: ${{ github.workflow_ref }}
           CI_ARTIFACT_DIRECTORY: ci-results
-          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
+          CI_CENTRAL_RESULTS: '{"quality-js":"${{ needs.quality-js.result }}","quality-dotnet":"${{ needs.quality-dotnet.result }}","guards":"${{ needs.guards.result }}","docs-react":"${{ needs.docs-react.result }}","front-build":"${{ needs.front-build.result }}","front-guards":"${{ needs.front-guards.result }}","front-quality":"${{ needs.front-quality.result }}","audit-development":"${{ needs.audit-development.result }}","audit-production":"${{ needs.audit-production.result }}","api":"${{ needs.api.result }}","api-build":"${{ needs.api-build.result }}","api-contract":"${{ needs.api-contract.result }}","front-vitest":"${{ needs.front-vitest.result }}","e2e-build":"${{ needs.e2e-build.result }}","e2e-smoke":"${{ needs.e2e-smoke.result }}","e2e-test":"${{ needs.e2e-test.result }}","e2e-cleanup":"${{ needs.e2e-cleanup.result }}"}'
         run: node packages/scripts-ts/src/check-ci-gate-aggregation.ts ci-results
+      - name: Certify or prove merge queue lanes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: node packages/scripts-ts/src/ci-queue-gate.ts --gate
+      - name: Upload merge queue proof
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-queue-proof.json
+          if-no-files-found: error
       - name: Write live PR snapshot
         if: github.event_name == 'pull_request'
         env:

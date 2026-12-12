@@ -51,15 +51,28 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 			&& !ua.IsDeleted;
 
 	/// <summary>
-	/// Specification of a tenant membership that may act today: live
-	/// (<see cref="IsLiveTenantMembership"/>), account not suspended, user
-	/// neither deleted nor suspended. Apply it with
-	/// <see cref="UserAccountQueries.WhereUsableTenantMembership"/>.
+	/// Specification of an account that may act today, whatever its scope:
+	/// not soft-deleted, not suspended, user neither deleted nor suspended.
+	/// Compose it with the scope filter at the call site
+	/// (<see cref="IsLiveTenantMembership"/>, or see
+	/// <see cref="PublyApp.Api.Modules.Users.Services.UserAccountQueries.WhereUsableTenantMembership"/>).
 	/// </summary>
-	public static Expression<Func<UserAccount, bool>> IsUsableTenantMembershipRest { get; } =
-		ua => ua.Status != AccountStatus.Suspended
+	public static Expression<Func<UserAccount, bool>> IsUsable { get; } =
+		ua => !ua.IsDeleted
+			&& ua.Status != AccountStatus.Suspended
 			&& !ua.User.IsDeleted
 			&& ua.User.Status != UserStatus.Suspended;
+
+	/// <summary>
+	/// In-memory form of <see cref="IsUsable"/> for an account whose user is
+	/// loaded apart from the navigation. Keep both in step (a spec pins them).
+	/// </summary>
+	public bool IsUsableFor(User user) {
+		return !this.IsDeleted
+			&& this.Status != AccountStatus.Suspended
+			&& !user.IsDeleted
+			&& user.Status != UserStatus.Suspended;
+	}
 
 	// Query form: UserAccount.IsLiveTenantMembership.
 	public bool IsTenantAccount {
@@ -260,17 +273,4 @@ public enum TenantUserStatus {
 	Active = 0,
 	Suspended = 1,
 	GloballySuspended = 2,
-}
-
-public static class UserAccountQueries {
-	/// <summary>
-	/// The single rule for "this user may act in a tenant": a live tenant
-	/// membership whose account and user are both usable. Shared by the
-	/// per-request tenant check and the impersonation target selection.
-	/// </summary>
-	public static IQueryable<UserAccount> WhereUsableTenantMembership(this IQueryable<UserAccount> source) {
-		return source
-			.Where(UserAccount.IsLiveTenantMembership)
-			.Where(UserAccount.IsUsableTenantMembershipRest);
-	}
 }

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Modules.Permissions.Lib;
 using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Permissions.Entities;
@@ -39,21 +40,21 @@ public record Permission : INoTenantEntity {
 		}
 
 		if (scope == PermissionScope.Tenant
-			&& !key.StartsWith(ScopeKeyPrefix.Tenant, StringComparison.Ordinal)) {
+			&& !key.StartsWith(PermissionScopeKeyPrefix.Tenant, StringComparison.Ordinal)) {
 			throw new ArgumentException(
-				"Tenant permission key must start with " + ScopeKeyPrefix.Tenant,
+				"Tenant permission key must start with " + PermissionScopeKeyPrefix.Tenant,
 				nameof(key)
 			);
 		} else if (scope == PermissionScope.Staff
-			&& !key.StartsWith(ScopeKeyPrefix.Staff, StringComparison.Ordinal)) {
+			&& !key.StartsWith(PermissionScopeKeyPrefix.Staff, StringComparison.Ordinal)) {
 			throw new ArgumentException(
-				"Staff permission key must start with " + ScopeKeyPrefix.Staff,
+				"Staff permission key must start with " + PermissionScopeKeyPrefix.Staff,
 				nameof(key)
 			);
 		} else if (scope == PermissionScope.Project
-			&& !key.StartsWith(ScopeKeyPrefix.Project, StringComparison.Ordinal)) {
+			&& !key.StartsWith(PermissionScopeKeyPrefix.Project, StringComparison.Ordinal)) {
 			throw new ArgumentException(
-				"Project permission key must start with " + ScopeKeyPrefix.Project,
+				"Project permission key must start with " + PermissionScopeKeyPrefix.Project,
 				nameof(key)
 			);
 		}
@@ -71,7 +72,7 @@ public record Permission : INoTenantEntity {
 		Dictionary<string, PermissionTranslation>? translations = null
 	) {
 		return new Permission(
-			string.Join(Permission.KeySeparator, new string[] { ScopeKeyPrefix.Tenant, key.ToLowerInvariant() }),
+			string.Join(Permission.KeySeparator, new string[] { PermissionScopeKeyPrefix.Tenant, key.ToLowerInvariant() }),
 			PermissionScope.Tenant
 		) {
 			Translations = translations ?? new()
@@ -83,7 +84,7 @@ public record Permission : INoTenantEntity {
 		Dictionary<string, PermissionTranslation>? translations = null
 	) {
 		return new Permission(
-			string.Join(Permission.KeySeparator, new string[] { ScopeKeyPrefix.Staff, key.ToLowerInvariant() }),
+			string.Join(Permission.KeySeparator, new string[] { PermissionScopeKeyPrefix.Staff, key.ToLowerInvariant() }),
 			PermissionScope.Staff
 		) {
 			Translations = translations ?? new()
@@ -95,7 +96,7 @@ public record Permission : INoTenantEntity {
 		Dictionary<string, PermissionTranslation>? translations = null
 	) {
 		return new Permission(
-			string.Join(Permission.KeySeparator, new string[] { ScopeKeyPrefix.Project, key.ToLowerInvariant() }),
+			string.Join(Permission.KeySeparator, new string[] { PermissionScopeKeyPrefix.Project, key.ToLowerInvariant() }),
 			PermissionScope.Project
 		) {
 			Translations = translations ?? new()
@@ -175,12 +176,6 @@ public record Permission : INoTenantEntity {
 		};
 	}
 
-	public static class ScopeKeyPrefix {
-		public static readonly string Staff = "staff";
-		public static readonly string Tenant = "tenant";
-		public static readonly string Project = "project";
-	}
-
 	public static readonly string KeySeparator = ".";
 
 	/// <summary>
@@ -219,17 +214,6 @@ public record Permission : INoTenantEntity {
 			Translations = translations
 		};
 	}
-}
-
-/// <summary>
-/// Represents translated name and description for a permission.
-/// </summary>
-public record PermissionTranslation {
-	[JsonPropertyName("name")]
-	public required string Name { get; init; }
-
-	[JsonPropertyName("description")]
-	public string? Description { get; init; }
 }
 
 public enum PermissionScope {

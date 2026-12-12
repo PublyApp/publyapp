@@ -11,7 +11,7 @@ export const View404 = ({ embedded }: { embedded?: boolean } = {}) => {
 	return (
 		<AppErrorView
 			kind="not_found"
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('page-not-found')}
 			description={t('not-found-sentence')}

@@ -224,7 +224,7 @@ changes, per the aggregate-gate contract).
 ### API suite sharding (#1947, duration-balanced in #2615)
 
 The `api` job is an 8-way matrix (`api/1`..`api/8`, same shape as `front-vitest`). Each
-shard builds only the `Test` configuration and runs `just test-api-shard <shard> 8` (the way
+shard downloads the `Test` build made once by the `api-build` job and runs `just test-api-shard <shard> 8` (the way
 to reproduce one CI shard locally; Unix only). A separate `api-contract` job owns the Debug
 build, the `openapi.json` / `client-ts` drift checks, and the shard-partition proof once for
 the whole run, instead of repeating them in all eight shards:
@@ -237,6 +237,20 @@ the whole run, instead of repeating them in all eight shards:
 - The shards therefore never compile `Debug` and never install pnpm or workspace
   dependencies: their remaining tools are node (already on the runner), `just` and the .NET
   SDK, which is all `test-api-shard.ts` reads.
+- The `Test` build happens once, in the small `api-build` job (checkout, .NET, restore and
+  build of the Tests project only), which the shards `need` instead of the whole CI quality
+  (.NET) job, so they start as soon as the build and the upload are done. It uploads
+  `apps/api/.artifacts` (test bin + obj, without the `runtimes/` folders a Linux x64 runner
+  cannot load) as `api-test-build-<run_id>` with a `ci-api-build.json` stamp holding the
+  commit; retention is 3 days. Each shard downloads it and runs with `API_TEST_PREBUILT=1`:
+  `ci-api-build-stamp.ts verify` fails the shard when the stamp or
+  the test assembly is missing, and discovery and `dotnet test` run with `--no-build`. The
+  artifact name carries the run id, so a shard can only ever read the build of its own run;
+  the stamp proves the write step ran after a successful build of that run's commit, it does
+  not choose between builds. If a shard is re-run more than 3 days later the artifact has
+  expired and it fails closed: use "Re-run all jobs". Locally the variable is unset, so
+  `just test-api-shard` still builds if stale. `just ci-quality-dotnet` builds the same
+  `Test` project.
 - `packages/scripts-ts/src/shard-api-tests.ts <shard> <total>` discovers the real suite
   once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** with the
   shared heaviest-first planner (`weighted-shard-plan.ts`, also used by the e2e shards),
