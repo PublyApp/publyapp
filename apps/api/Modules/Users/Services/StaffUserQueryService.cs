@@ -137,7 +137,7 @@ public class StaffUserQueryService : IStaffUserQueryService {
 	) {
 		// Staff discovery intentionally includes suspended users so admins can
 		// search, audit, and reactivate them from the same list.
-		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? AppEnvironment.DEFAULT_PAGE_LIMIT;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = (args.SortOrder ?? SortOrder.Desc) == SortOrder.Asc;
 

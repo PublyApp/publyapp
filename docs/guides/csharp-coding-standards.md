@@ -722,7 +722,7 @@ public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 ```
 
 - Inject `AppEnvironment` itself; do not create a settings record per need.
-- A fixed value (a page-size default, a limit) is a `const`, not a property and not an environment read: `AppEnvironment.PAGINATION_DEFAULT_LIMIT`.
+- A fixed value (a page-size default, a limit) is a `const`, not a property and not an environment read: `AppEnvironment.DEFAULT_PAGE_LIMIT`.
 - `AppEnvironment.Instance` is for startup (`Program.cs`, `ServiceRegistration`) and OpenAPI generation only. Do not add new reads elsewhere; existing call sites move to injection module by module (issue #2743).
 - Specs pass their own instance (`AppEnvironment.Instance` once the test environment is initialized by the fixtures).
 
@@ -734,7 +734,7 @@ public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 | **App Settings**  | `APP_NAME`, `SESSION_TOKEN_HEADER_KEY`, `TENANT_ID_HEADER_KEY`, `DEFAULT_EMAIL_SENDER_EMAIL`, `DEFAULT_EMAIL_SENDER_NAME`                                                                                             |
 | **Token Config**  | `SESSION_EXPIRY_DAYS`, `EMAIL_VERIFY_TOKEN_VALIDITY_DURATION`, `PASSWORD_RESET_TOKEN_VALIDITY_DURATION`, `PASSWORD_MIN_LENGTH`, `EMAIL_VERIFY_TOKEN_LENGTH`, `PASSWORD_RESET_TOKEN_LENGTH`, `INVITATION_TOKEN_LENGTH` |
 | **Feature Flags** | `DI_MANIFEST_ENABLED`                                                                                                                                                                                                 |
-| **Constants**     | `MAX_ROLES_PER_USER`, `PAGINATION_DEFAULT_LIMIT`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
+| **Constants**     | `MAX_ROLES_PER_USER`, `DEFAULT_PAGE_LIMIT`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
 | **Computed**      | `IsDevelopment`, `IsProduction`, `EnvironmentName`                                                                                                                                                                    |
 
 **Environment files:**
