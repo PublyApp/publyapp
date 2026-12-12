@@ -200,8 +200,7 @@ public class AppEnvironment {
 #pragma warning disable CA1822
 	public const int DEFAULT_PAGE_LIMIT = 100;
 
-	// Bridge for call sites inside functions above the complexity cap, which
-	// cannot be touched in this PR; they move to DEFAULT_PAGE_LIMIT when split.
+	// Bridge for five callers above the function cap; removed by #2830.
 	public int PAGINATION_DEFAULT_LIMIT {
 		get {
 			return AppEnvironment.DEFAULT_PAGE_LIMIT;
