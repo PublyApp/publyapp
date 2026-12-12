@@ -57,7 +57,7 @@ const DRAWER_VIEWPORTS = [
 	// `min-width`-gated rule wins inside its viewport depends on the real
 	// viewport, not the source. Round 24 closes the conditional side BY
 	// CONSTRUCTION at the source lane (see `findConditionalDrawerFormGeometryRules`
-	// in drawer-form.test.tsx: a conditional rule that changes the drawer
+	// in drawer-form-css.test.tsx: a conditional rule that changes the drawer
 	// form's geometry is a violation regardless of which widths this lane
 	// samples), so this spec verifies the real computed geometry rather than
 	// chasing ever-more breakpoints. The 1024px sample sits above every

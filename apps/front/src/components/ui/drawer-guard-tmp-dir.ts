@@ -1,4 +1,4 @@
-// Test-only support for drawer-form.test.tsx (fix/990).
+// Test-only support for the drawer-form guard tests (fix/990).
 //
 // Creates the guard's per-run fixture temp directory and registers its
 // cleanup on every termination path: a synchronous 'exit' handler (crashes,
