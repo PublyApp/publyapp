@@ -198,11 +198,7 @@ public class AppEnvironment {
 
 	// ========== Constants (hardcoded, not from environment) ==========
 #pragma warning disable CA1822
-	public int PAGINATION_DEFAULT_LIMIT {
-		get {
-			return 100;
-		}
-	}
+	public const int PAGINATION_DEFAULT_LIMIT = 100;
 
 	// Must stay in sync with the largest front-end page size —
 	// PAGE_SIZE_OPTIONS / MAX_TABLE_SIZE in

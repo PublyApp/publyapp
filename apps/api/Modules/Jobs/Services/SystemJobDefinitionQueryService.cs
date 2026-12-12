@@ -169,7 +169,7 @@ public class SystemJobDefinitionQueryService(
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var query =
 			from definition in dbContext.SystemJobDefinition.AsNoTracking()

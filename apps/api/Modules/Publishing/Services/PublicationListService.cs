@@ -98,7 +98,7 @@ public sealed class PublicationListService : IPublicationListService {
 	) {
 		this._Db.RequireTenantScope();
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var query = this._Db.Publication
 			.AsNoTracking()

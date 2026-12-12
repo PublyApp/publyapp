@@ -142,6 +142,11 @@ public static class ServiceRegistration {
 
 		builder.Services.AddSingleton<IDatabaseMigrationReadiness, DatabaseMigrationReadiness>();
 		builder.Services.AddSingleton<HealthCheckLogGate>();
+
+		// The validated configuration is injected, not read through the static
+		// Instance. Factory form: OpenAPI generation registers services before
+		// AppEnvironment.Initialize() runs, and Instance throws until then.
+		builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 		builder.Services.AddHealthChecks()
 			.AddCheck<DatabaseMigrationHealthCheck>(
 				HealthCheckMessages.DatabaseMigrationRegistrationName,

@@ -102,7 +102,7 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;

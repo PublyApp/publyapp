@@ -702,7 +702,7 @@ so the configured logging pipeline is guaranteed to be active.
 
 ## AppEnvironment (Configuration)
 
-All application configuration is loaded from environment variables via `AppEnvironment`. This class is initialized once at startup and provides static access throughout the application.
+All application configuration is loaded from environment variables via `AppEnvironment`. This class is initialized once at startup and injected as a singleton wherever configuration is needed.
 
 **Initialization (in Program.cs):**
 
@@ -710,17 +710,21 @@ All application configuration is loaded from environment variables via `AppEnvir
 AppEnvironment.Initialize(); // Must be called before anything else
 ```
 
-**Usage anywhere in the codebase:**
+**Consuming a setting: inject `AppEnvironment`.**
 
 ```csharp
-// Direct static access - no DI required
-var env = AppEnvironment.Instance;
-var frontUrl = env.FRONT_URL;
-var tokenLength = env.INVITATION_TOKEN_LENGTH;
+// Lib/ServiceRegistration.cs: singleton, factory form (OpenAPI generation registers
+// services before Initialize() runs, and Instance throws until then).
+builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 
-// Or inline
-var headerKey = AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY;
+// Consumer: constructor injection.
+public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 ```
+
+- Inject `AppEnvironment` itself; do not create a settings record per need.
+- A fixed value (a page-size default, a limit) is a `const`, not a property and not an environment read: `AppEnvironment.PAGINATION_DEFAULT_LIMIT`.
+- `AppEnvironment.Instance` is for startup (`Program.cs`, `ServiceRegistration`) and OpenAPI generation only. Do not add new reads elsewhere; existing call sites move to injection module by module (issue #2743).
+- Specs pass their own instance (`AppEnvironment.Instance` once the test environment is initialized by the fixtures).
 
 **Available properties:**
 
@@ -739,12 +743,11 @@ var headerKey = AppEnvironment.Instance.SESSION_TOKEN_HEADER_KEY;
 - Development: `.env.development` — gitignored; copy it from `.env.example` locally
 - Deployed environments: configuration is injected by the active PaaS configuration/secrets service (Dokploy today), never loaded by the application from `.env.production`; a local ignored file may exist only as a manually imported personal reference
 
-**Why static access instead of DI?**
+**Why inject instead of the static `Instance`?**
 
-- Configuration is immutable after startup
-- Needed in static methods, extension methods, and places without DI
-- Avoids `IOptions<T>` boilerplate throughout the codebase
-- Validated once at startup with fail-fast behavior
+- A consumer states its configuration dependency in its constructor (SOLID D), and a spec can pass another instance
+- The design-patterns rule forbids a static `Instance`: the DI container owns the singleton lifetime
+- Configuration stays immutable after startup, validated once with fail-fast behavior
 
 ## Service Dependencies
 

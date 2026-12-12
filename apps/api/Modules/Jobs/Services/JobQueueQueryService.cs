@@ -112,7 +112,7 @@ public class JobQueueQueryService(AppDbContext dbContext) : IJobQueueQueryServic
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var statuses = JobQueryFilters.ParseStatusCsv(
 			args.StatusCsv, JobQueueQueryService._StatusCsvValues, out var hasValidStatuses

@@ -397,7 +397,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		FindTenantsAsStaffArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;

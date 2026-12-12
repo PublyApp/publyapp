@@ -137,91 +137,12 @@ public class StaffUserQueryService : IStaffUserQueryService {
 	) {
 		// Staff discovery intentionally includes suspended users so admins can
 		// search, audit, and reactivate them from the same list.
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortId = args.SortId ?? "created_at";
-		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
-		var isAsc = effectiveSortOrder == SortOrder.Asc;
-
-		var sortFieldHandlers = new Dictionary<string, CursorSortFieldHandler<UserAccount>>(
-	StringComparer.OrdinalIgnoreCase
-) {
-			["created_at"] = CursorSortFieldHandlerFactory.Create<UserAccount, DateTime, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.CreatedAt,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["updated_at"] = CursorSortFieldHandlerFactory.Create<UserAccount, DateTime, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.UpdatedAt,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["email"] = CursorSortFieldHandlerFactory.Create<UserAccount, string, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.Email,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["first_name"] = CursorSortFieldHandlerFactory.Create<UserAccount, string, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.FirstName ?? string.Empty,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["last_name"] = CursorSortFieldHandlerFactory.Create<UserAccount, string, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.LastName ?? string.Empty,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["status"] = CursorSortFieldHandlerFactory.Create<UserAccount, UserStatus, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => ua.User.Status,
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-			["is_full_access"] = CursorSortFieldHandlerFactory.Create<UserAccount, bool, Guid>(
-		cursorLookupQuery: () => this._DbContext.UserAccount
-			.AsNoTracking()
-			.Where(ua => ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted),
-		keySelector: ua => this._DbContext.UserAccountRole.Any(uap =>
-			uap.UserAccountId == ua.Id
-			&& !uap.Role.IsDeleted
-			&& uap.Role.IsFullAccess),
-		idSelector: ua => ua.UserId,
-		cancellationToken
-	),
-		};
+		var isAsc = (args.SortOrder ?? SortOrder.Desc) == SortOrder.Asc;
 
 		if (
-			!sortFieldHandlers.TryGetValue(
+			!this._BuildSortHandlers(cancellationToken).TryGetValue(
 				effectiveSortId,
 				out CursorSortFieldHandler<UserAccount>? handler
 			)
@@ -231,64 +152,13 @@ public class StaffUserQueryService : IStaffUserQueryService {
 			);
 		}
 
-		var baseQuery =
-			from ua in this._DbContext.UserAccount.AsNoTracking()
-			where ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select ua;
-
-		IQueryable<UserAccount> query = baseQuery;
-
-		if (args.Filters?.Search is { } search) {
-			var trimmed = search.Trim();
-			if (trimmed.Length > 0) {
-				// Search is intentionally substring-based so staff can quickly find
-				// records by partial email or name fragments.
-				var pattern = $"%{LikePatternUtils.EscapeLikePattern(trimmed)}%";
-				query =
-					from ua in query
-					where (ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar))
-						|| (ua.User.LastName != null && EF.Functions.ILike(ua.User.LastName, pattern, LikePatternUtils.LikeEscapeChar))
-						|| EF.Functions.ILike(ua.User.Email, pattern, LikePatternUtils.LikeEscapeChar)
-					select ua;
-			}
-		}
-
-		if (args.Filters?.Status is { Count: > 0 } statuses) {
-			query =
-				from ua in query
-				where statuses.Contains(ua.User.Status)
-				select ua;
-		}
-
-		if (args.Filters?.ExcludeRoleId is { } excludeRoleId) {
-			// By id, in the query: composes with search, status, cursor and page size.
-			query =
-				from ua in query
-				where !this._DbContext.UserAccountRole.Any(
-					uar => uar.UserAccountId == ua.Id && uar.RoleId == excludeRoleId
-				)
-				select ua;
-		}
+		var query = this._ApplyFilters(this._StaffAccounts(), args.Filters);
 
 		// The access-level facet ignores its own filter (like the role facet), so
 		// both choices keep their whole-collection counts while one is selected.
-		var accessFacetQuery = query;
-		var fullAccessRows = await (
-			from ua in accessFacetQuery
-			group ua by this._DbContext.UserAccountRole.Any(uap =>
-				uap.UserAccountId == ua.Id
-				&& !uap.Role.IsDeleted
-				&& uap.Role.IsFullAccess) into g
-			select new { IsFullAccess = g.Key, Count = g.Count() }
-		).ToListAsync(cancellationToken);
-		var fullAccess = fullAccessRows
-			.Where(row => row.IsFullAccess)
-			.Sum(row => row.Count);
-		var standardAccess = fullAccessRows
-			.Where(row => !row.IsFullAccess)
-			.Sum(row => row.Count);
+		var (fullAccess, standardAccess) = await this._CountByAccessLevelAsync(
+			query, cancellationToken
+		);
 
 		if (args.Filters?.FullAccess is { } wantsFullAccess) {
 			query =
@@ -300,72 +170,9 @@ public class StaffUserQueryService : IStaffUserQueryService {
 				select ua;
 		}
 
-		// Facets cover the whole filtered collection (cursor and page size are
-		// pagination only, never a filter).
-		var facetRows = await (
-			from ua in query
-			group ua by ua.User.Status into g
-			select new { Status = g.Key, Count = g.Count() }
-		).ToListAsync(cancellationToken);
-
-		var total = 0;
-		var active = 0;
-		var suspended = 0;
-		foreach (var facet in facetRows) {
-			total += facet.Count;
-			if (facet.Status == UserStatus.Active) {
-				active += facet.Count;
-			} else if (facet.Status == UserStatus.Suspended) {
-				suspended += facet.Count;
-			}
-		}
-
-		// « Connectés aujourd'hui » is the members whose durable last sign-in
-		// (users.last_sign_in_at, stamped at login, impersonation excluded) falls
-		// since midnight UTC: a member who signed in and logged out still counts.
-		// The open-session figure is the still-valid session rows.
 		var now = DateTime.UtcNow;
-		var todayStart = now.Date;
-		var filteredUserIds = query.Select(ua => ua.UserId);
-		var openSessions = await (
-			from session in this._DbContext.Session.AsNoTracking()
-			where session.ExpiresAt > now
-				&& filteredUserIds.Contains(session.UserId)
-			select session
-		).CountAsync(cancellationToken);
-		var connectedToday = await query.CountAsync(
-			ua => ua.User.LastSignInAt != null && ua.User.LastSignInAt >= todayStart,
-			cancellationToken
-		);
-
-		// Members per role over the same filtered collection (a member holding
-		// several roles counts once in each).
-		var filteredAccountIds = query.Select(ua => ua.Id);
-		var roleCountRows = await (
-			from accountRole in this._DbContext.UserAccountRole.AsNoTracking()
-			join role in this._DbContext.Role.AsNoTracking()
-				on (Guid?)accountRole.RoleId equals role.Id
-			where !role.IsDeleted
-				&& filteredAccountIds.Contains((Guid?)accountRole.UserAccountId)
-			group role by new { role.Id, role.Name } into g
-			select new { g.Key.Id, g.Key.Name, Count = g.Count() }
-		).ToListAsync(cancellationToken);
-		var roleCounts = roleCountRows
-			.Where(row => row.Id is not null)
-			.Select(row => new StaffRoleCount(row.Id ?? Guid.Empty, row.Name, row.Count))
-			.OrderByDescending(row => row.Count)
-			.ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
-			.ToList();
-
-		var counts = new StaffUserCounts(
-			Total: total,
-			Active: active,
-			Suspended: suspended,
-			FullAccess: fullAccess,
-			StandardAccess: standardAccess,
-			ConnectedToday: connectedToday,
-			OpenSessions: openSessions,
-			RoleCounts: roleCounts
+		var counts = await this._BuildCountsAsync(
+			query, fullAccess, standardAccess, now, cancellationToken
 		);
 
 		if (args.Cursor != Guid.Empty) {
@@ -379,8 +186,195 @@ public class StaffUserQueryService : IStaffUserQueryService {
 			query = handler.ApplyFilter(query, cursorValue, isAsc);
 		}
 
-		var orderedQuery = handler.ApplyOrdering(query, isAsc);
-		var results = await (
+		var results = await this._LoadPageAsync(
+			handler.ApplyOrdering(query, isAsc), effectiveLimit, cancellationToken
+		);
+
+		string? nextCursor = null;
+		if (results.Count > effectiveLimit) {
+			// Fetch one extra row so we can emit the next cursor without a separate count query.
+			results.RemoveAt(results.Count - 1);
+			nextCursor = results.Last().User.GetRequiredId().ToString();
+		}
+
+		await this._EnrichPageAsync(results, now, cancellationToken);
+
+		return new FindStaffUsersResult.Success(
+			new CursorPaginatedResult<StaffUserData> {
+				Data = results,
+				NextCursor = nextCursor,
+			},
+			counts
+		);
+	}
+
+	private IQueryable<UserAccount> _StaffAccounts() {
+		return
+			from ua in this._DbContext.UserAccount.AsNoTracking()
+			where ua.Scope == AccountScope.Staff
+				&& !ua.IsDeleted
+				&& !ua.User.IsDeleted
+			select ua;
+	}
+
+	private Dictionary<string, CursorSortFieldHandler<UserAccount>> _BuildSortHandlers(
+		CancellationToken cancellationToken
+	) {
+		CursorSortFieldHandler<UserAccount> Sort<TKey>(
+			System.Linq.Expressions.Expression<Func<UserAccount, TKey>> keySelector
+		) where TKey : notnull {
+			return CursorSortFieldHandlerFactory.Create<UserAccount, TKey, Guid>(
+				cursorLookupQuery: this._StaffAccounts,
+				keySelector: keySelector,
+				idSelector: ua => ua.UserId,
+				cancellationToken
+			);
+		}
+
+		return new Dictionary<string, CursorSortFieldHandler<UserAccount>>(
+			StringComparer.OrdinalIgnoreCase
+		) {
+			["created_at"] = Sort(ua => ua.User.CreatedAt),
+			["updated_at"] = Sort(ua => ua.User.UpdatedAt),
+			["email"] = Sort(ua => ua.User.Email),
+			["first_name"] = Sort(ua => ua.User.FirstName ?? string.Empty),
+			["last_name"] = Sort(ua => ua.User.LastName ?? string.Empty),
+			["status"] = Sort(ua => ua.User.Status),
+			["is_full_access"] = Sort(ua => this._DbContext.UserAccountRole.Any(uap =>
+				uap.UserAccountId == ua.Id
+				&& !uap.Role.IsDeleted
+				&& uap.Role.IsFullAccess)),
+		};
+	}
+
+	private IQueryable<UserAccount> _ApplyFilters(
+		IQueryable<UserAccount> query,
+		FindStaffUsersFilters? filters
+	) {
+		if (filters?.Search?.Trim() is { Length: > 0 } trimmed) {
+			// Search is intentionally substring-based so staff can quickly find
+			// records by partial email or name fragments.
+			var pattern = $"%{LikePatternUtils.EscapeLikePattern(trimmed)}%";
+			query =
+				from ua in query
+				where (ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar))
+					|| (ua.User.LastName != null && EF.Functions.ILike(ua.User.LastName, pattern, LikePatternUtils.LikeEscapeChar))
+					|| EF.Functions.ILike(ua.User.Email, pattern, LikePatternUtils.LikeEscapeChar)
+				select ua;
+		}
+
+		if (filters?.Status is { Count: > 0 } statuses) {
+			query =
+				from ua in query
+				where statuses.Contains(ua.User.Status)
+				select ua;
+		}
+
+		if (filters?.ExcludeRoleId is { } excludeRoleId) {
+			// By id, in the query: composes with search, status, cursor and page size.
+			query =
+				from ua in query
+				where !this._DbContext.UserAccountRole.Any(
+					uar => uar.UserAccountId == ua.Id && uar.RoleId == excludeRoleId
+				)
+				select ua;
+		}
+
+		return query;
+	}
+
+	private async Task<(int FullAccess, int StandardAccess)> _CountByAccessLevelAsync(
+		IQueryable<UserAccount> query,
+		CancellationToken cancellationToken
+	) {
+		var rows = await (
+			from ua in query
+			group ua by this._DbContext.UserAccountRole.Any(uap =>
+				uap.UserAccountId == ua.Id
+				&& !uap.Role.IsDeleted
+				&& uap.Role.IsFullAccess) into g
+			select new { IsFullAccess = g.Key, Count = g.Count() }
+		).ToListAsync(cancellationToken);
+		return (
+			rows.Where(row => row.IsFullAccess).Sum(row => row.Count),
+			rows.Where(row => !row.IsFullAccess).Sum(row => row.Count)
+		);
+	}
+
+	private async Task<StaffUserCounts> _BuildCountsAsync(
+		IQueryable<UserAccount> query,
+		int fullAccess,
+		int standardAccess,
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
+		// Facets cover the whole filtered collection (cursor and page size are
+		// pagination only, never a filter).
+		var facetRows = await (
+			from ua in query
+			group ua by ua.User.Status into g
+			select new { Status = g.Key, Count = g.Count() }
+		).ToListAsync(cancellationToken);
+
+		// « Connectés aujourd'hui » is the members whose durable last sign-in
+		// (users.last_sign_in_at, stamped at login, impersonation excluded) falls
+		// since midnight UTC: a member who signed in and logged out still counts.
+		// The open-session figure is the still-valid session rows.
+		var todayStart = now.Date;
+		var filteredUserIds = query.Select(ua => ua.UserId);
+		var openSessions = await (
+			from session in this._DbContext.Session.AsNoTracking()
+			where session.ExpiresAt > now
+				&& filteredUserIds.Contains(session.UserId)
+			select session
+		).CountAsync(cancellationToken);
+		var connectedToday = await query.CountAsync(
+			ua => ua.User.LastSignInAt != null && ua.User.LastSignInAt >= todayStart,
+			cancellationToken
+		);
+
+		return new StaffUserCounts(
+			Total: facetRows.Sum(facet => facet.Count),
+			Active: facetRows.Where(facet => facet.Status == UserStatus.Active).Sum(facet => facet.Count),
+			Suspended: facetRows.Where(facet => facet.Status == UserStatus.Suspended).Sum(facet => facet.Count),
+			FullAccess: fullAccess,
+			StandardAccess: standardAccess,
+			ConnectedToday: connectedToday,
+			OpenSessions: openSessions,
+			RoleCounts: await this._CountMembersPerRoleAsync(query, cancellationToken)
+		);
+	}
+
+	// Members per role over the same filtered collection (a member holding
+	// several roles counts once in each).
+	private async Task<List<StaffRoleCount>> _CountMembersPerRoleAsync(
+		IQueryable<UserAccount> query,
+		CancellationToken cancellationToken
+	) {
+		var filteredAccountIds = query.Select(ua => ua.Id);
+		var roleCountRows = await (
+			from accountRole in this._DbContext.UserAccountRole.AsNoTracking()
+			join role in this._DbContext.Role.AsNoTracking()
+				on (Guid?)accountRole.RoleId equals role.Id
+			where !role.IsDeleted
+				&& filteredAccountIds.Contains((Guid?)accountRole.UserAccountId)
+			group role by new { role.Id, role.Name } into g
+			select new { g.Key.Id, g.Key.Name, Count = g.Count() }
+		).ToListAsync(cancellationToken);
+		return roleCountRows
+			.Where(row => row.Id is not null)
+			.Select(row => new StaffRoleCount(row.Id ?? Guid.Empty, row.Name, row.Count))
+			.OrderByDescending(row => row.Count)
+			.ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+			.ToList();
+	}
+
+	private Task<List<StaffUserData>> _LoadPageAsync(
+		IQueryable<UserAccount> orderedQuery,
+		int effectiveLimit,
+		CancellationToken cancellationToken
+	) {
+		return (
 			from ua in orderedQuery
 			select new StaffUserData {
 				User = ua.User,
@@ -392,18 +386,47 @@ public class StaffUserQueryService : IStaffUserQueryService {
 		)
 			.Take(effectiveLimit + 1)
 			.ToListAsync(cancellationToken);
+	}
 
-		string? nextCursor = null;
-		if (results.Count > effectiveLimit) {
-			// Fetch one extra row so we can emit the next cursor without a separate count query.
-			results.RemoveAt(results.Count - 1);
-			nextCursor = results.Last().User.GetRequiredId().ToString();
-		}
-
-		// One batched role query for the whole page, never one per row.
+	// Batched lookups for the whole page, never one query per row.
+	private async Task _EnrichPageAsync(
+		List<StaffUserData> results,
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
 		var pageUserIds = results
 			.Select(staffUser => staffUser.User.GetRequiredId())
 			.ToList();
+		var roleNamesByUser = await this._LoadRoleNamesByUserAsync(pageUserIds, cancellationToken);
+		var sessionsByUser = await this._LoadOpenSessionsByUserAsync(pageUserIds, now, cancellationToken);
+		var inviterByEmail = await this._LoadInviterNamesByEmailAsync(
+			results.Select(staffUser => staffUser.User.Email).ToList(),
+			cancellationToken
+		);
+
+		foreach (var staffUser in results) {
+			var userId = staffUser.User.GetRequiredId();
+			if (roleNamesByUser.TryGetValue(userId, out var names)) {
+				names.Sort(StringComparer.OrdinalIgnoreCase);
+				staffUser.Roles = names;
+			}
+
+			// Durable column, stamped at sign-in: survives logout and session cleanup.
+			staffUser.LastSignInAt = staffUser.User.LastSignInAt;
+			if (sessionsByUser.TryGetValue(userId, out var open)) {
+				staffUser.OpenSessions = open;
+			}
+
+			if (inviterByEmail.TryGetValue(staffUser.User.Email, out var inviterName)) {
+				staffUser.InvitedByName = inviterName;
+			}
+		}
+	}
+
+	private async Task<Dictionary<Guid, List<string>>> _LoadRoleNamesByUserAsync(
+		List<Guid> pageUserIds,
+		CancellationToken cancellationToken
+	) {
 		var roleRows = await (
 			from accountRole in this._DbContext.UserAccountRole.AsNoTracking()
 			join account in this._DbContext.UserAccount.AsNoTracking()
@@ -419,26 +442,19 @@ public class StaffUserQueryService : IStaffUserQueryService {
 			}
 		).ToListAsync(cancellationToken);
 
-		var roleNamesByUser = new Dictionary<Guid, List<string>>();
-		foreach (var row in roleRows) {
-			if (!roleNamesByUser.TryGetValue(row.UserId, out var names)) {
-				names = [];
-				roleNamesByUser[row.UserId] = names;
-			}
-			names.Add(row.Name);
-		}
+		return roleRows
+			.GroupBy(row => row.UserId)
+			.ToDictionary(
+				group => group.Key,
+				group => group.Select(row => row.Name).ToList()
+			);
+	}
 
-		foreach (var staffUser in results) {
-			if (roleNamesByUser.TryGetValue(
-				staffUser.User.GetRequiredId(),
-				out var names
-			)) {
-				names.Sort(StringComparer.OrdinalIgnoreCase);
-				staffUser.Roles = names;
-			}
-		}
-
-		// One batched session query for the page: open sessions.
+	private async Task<Dictionary<Guid, int>> _LoadOpenSessionsByUserAsync(
+		List<Guid> pageUserIds,
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
 		var sessionRows = await (
 			from session in this._DbContext.Session.AsNoTracking()
 			where pageUserIds.Contains(session.UserId)
@@ -448,12 +464,16 @@ public class StaffUserQueryService : IStaffUserQueryService {
 				Open = g.Count(session => session.ExpiresAt > now),
 			}
 		).ToListAsync(cancellationToken);
-		var sessionsByUser = sessionRows.ToDictionary(row => row.UserId);
+		return sessionRows.ToDictionary(row => row.UserId, row => row.Open);
+	}
 
-		// One batched query for the inviter: the latest accepted staff invitation
-		// sent to the member's e-mail (users.email and invitations.email are both
-		// stored lower-cased).
-		var pageEmails = results.Select(staffUser => staffUser.User.Email).ToList();
+	// The latest accepted staff invitation sent to the member's e-mail
+	// (users.email and invitations.email are both stored lower-cased).
+	// A blank inviter name is omitted, so the caller keeps InvitedByName null.
+	private async Task<Dictionary<string, string>> _LoadInviterNamesByEmailAsync(
+		List<string> pageEmails,
+		CancellationToken cancellationToken
+	) {
 		var inviterRows = await (
 			from invitation in this._DbContext.Invitation.AsNoTracking()
 			join inviter in this._DbContext.User.AsNoTracking()
@@ -469,34 +489,17 @@ public class StaffUserQueryService : IStaffUserQueryService {
 				inviter.LastName,
 			}
 		).ToListAsync(cancellationToken);
-		var inviterByEmail = inviterRows
+
+		return inviterRows
 			.GroupBy(row => row.Email)
-			.ToDictionary(
-				group => group.Key,
-				group => group
-					.OrderByDescending(row => row.AcceptedAt ?? row.CreatedAt)
-					.First()
-			);
-
-		foreach (var staffUser in results) {
-			// Durable column, stamped at sign-in: survives logout and session cleanup.
-			staffUser.LastSignInAt = staffUser.User.LastSignInAt;
-			if (sessionsByUser.TryGetValue(staffUser.User.GetRequiredId(), out var sessions)) {
-				staffUser.OpenSessions = sessions.Open;
-			}
-
-			if (inviterByEmail.TryGetValue(staffUser.User.Email, out var inviterRow)) {
-				var name = $"{inviterRow.FirstName} {inviterRow.LastName}".Trim();
-				staffUser.InvitedByName = name.Length > 0 ? name : null;
-			}
-		}
-
-		return new FindStaffUsersResult.Success(
-			new CursorPaginatedResult<StaffUserData> {
-				Data = results,
-				NextCursor = nextCursor,
-			},
-			counts
-		);
+			.Select(group => group
+				.OrderByDescending(row => row.AcceptedAt ?? row.CreatedAt)
+				.First())
+			.Select(row => (
+				row.Email,
+				Name: $"{row.FirstName} {row.LastName}".Trim()
+			))
+			.Where(item => item.Name.Length > 0)
+			.ToDictionary(item => item.Email, item => item.Name);
 	}
 }

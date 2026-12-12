@@ -135,7 +135,7 @@ public sealed class StaffRoleQueryAsStaffService : IStaffRoleQueryAsStaffService
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit =
-			args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
 		var search = args.Search;

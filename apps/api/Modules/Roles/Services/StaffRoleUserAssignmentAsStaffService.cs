@@ -162,7 +162,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 	) {
 		var effectivePage = args.Page ?? 1;
 		var effectiveLimit =
-			args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var search = args.Search;

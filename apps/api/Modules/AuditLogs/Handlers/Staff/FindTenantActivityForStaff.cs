@@ -89,8 +89,7 @@ public sealed class FindTenantActivityForStaff {
 				TenantId: tenantIdGuid,
 				Cursor: cursorGuid,
 				Limit: query.GetLimit()
-					?? AppEnvironment.Instance
-						.PAGINATION_DEFAULT_LIMIT,
+					?? AppEnvironment.PAGINATION_DEFAULT_LIMIT,
 				SortId: query.GetSortId() ?? "created_at",
 				SortOrder: query.GetSortOrder()
 			),
