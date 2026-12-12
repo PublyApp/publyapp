@@ -315,8 +315,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 			dbContext,
 			new InvitationEmailOutboxSignal(),
 			new UploadAssetReferenceService(dbContext),
-			NullLogger<TenantAsStaffService>.Instance,
-			TestSettings.Pagination
+			NullLogger<TenantAsStaffService>.Instance
 		);
 
 		return new ServiceSetup(dbContext, service, interceptor);

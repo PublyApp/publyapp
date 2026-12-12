@@ -1,6 +1,5 @@
 using FluentAssertions;
 
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 
@@ -16,7 +15,7 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldPageWithTheInjectedDefaultLimitWhenNoLimitIsGiven() {
+	public async Task ItShouldReturnTheWholeMatchingPageWhenNoLimitIsGiven() {
 		var marker = $"pagesize-{Guid.NewGuid():N}";
 		for (var index = 0; index < 3; index++) {
 			await StaffUserTestHelper.SeedStaffUserAsync(
@@ -25,10 +24,7 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 		}
 
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		var service = new StaffUserQueryService(
-			dbContext,
-			new PaginationSettings(DefaultLimit: 2)
-		);
+		var service = new StaffUserQueryService(dbContext);
 
 		var result = await service.FindStaffUsersAsync(new FindStaffUsersArgs(
 			Cursor: Guid.Empty,
@@ -40,7 +36,7 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 
 		var page = result.Should().BeOfType<FindStaffUsersResult.Success>()
 			.Subject.Data;
-		page.Data.Should().HaveCount(2);
-		page.NextCursor.Should().NotBeNull();
+		page.Data.Should().HaveCount(3);
+		page.NextCursor.Should().BeNull();
 	}
 }

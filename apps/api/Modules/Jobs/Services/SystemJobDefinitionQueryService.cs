@@ -4,7 +4,6 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 
@@ -161,8 +160,7 @@ public interface ISystemJobDefinitionQueryService {
 [Service(ServiceLifetime.Scoped)]
 public class SystemJobDefinitionQueryService(
 	AppDbContext dbContext,
-	IEnqueueSystemJobBoundary enqueueBoundary,
-	PaginationSettings pagination
+	IEnqueueSystemJobBoundary enqueueBoundary
 ) : ISystemJobDefinitionQueryService {
 	private const int _RecentOccurrenceCount = 10;
 
@@ -171,7 +169,7 @@ public class SystemJobDefinitionQueryService(
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? pagination.DefaultLimit;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var query =
 			from definition in dbContext.SystemJobDefinition.AsNoTracking()

@@ -48,8 +48,7 @@ public sealed class TenantAsStaffServiceSpec
 			serviceDbContext,
 			new InvitationEmailOutboxSignal(),
 			new UploadAssetReferenceService(serviceDbContext),
-			NullLogger<TenantAsStaffService>.Instance,
-			TestSettings.Pagination
+			NullLogger<TenantAsStaffService>.Instance
 		);
 
 		var result = await service.UpdateTenantAsync(
@@ -242,8 +241,7 @@ public sealed class TenantAsStaffServiceSpec
 			serviceDbContext,
 			fakeOutboxSignal,
 			new UploadAssetReferenceService(serviceDbContext),
-			NullLogger<TenantAsStaffService>.Instance,
-			TestSettings.Pagination
+			NullLogger<TenantAsStaffService>.Instance
 		);
 
 		var result = await service.CreateTenantWithInitialUsersAsync(

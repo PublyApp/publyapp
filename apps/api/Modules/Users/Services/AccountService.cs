@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -101,10 +101,7 @@ public interface IAccountService {
 public class AccountService : IAccountService {
 	private readonly AppDbContext _DbContext;
 
-	private readonly PaginationSettings _Pagination;
-
-	public AccountService(AppDbContext dbContext, PaginationSettings pagination) {
-		this._Pagination = pagination;
+	public AccountService(AppDbContext dbContext) {
 		this._DbContext = dbContext;
 	}
 
@@ -424,7 +421,7 @@ public class AccountService : IAccountService {
 		int? limit = null,
 		CancellationToken cancellationToken = default
 	) {
-		var effectiveLimit = limit ?? this._Pagination.DefaultLimit;
+		var effectiveLimit = limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var query =
 			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()

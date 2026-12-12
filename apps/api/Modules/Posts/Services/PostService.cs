@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
@@ -167,14 +166,10 @@ public class PostService : IPostService {
 	private readonly AppDbContext _DbContext;
 	private readonly ILogger<PostService> _Logger;
 
-	private readonly PaginationSettings _Pagination;
-
 	public PostService(
 		AppDbContext dbContext,
-		ILogger<PostService> logger,
-		PaginationSettings pagination
+		ILogger<PostService> logger
 	) {
-		this._Pagination = pagination;
 		this._DbContext = dbContext;
 		this._Logger = logger;
 	}
@@ -227,7 +222,7 @@ public class PostService : IPostService {
 		this._DbContext.RequireTenantScope();
 		var cursor = args.Cursor;
 		var effectiveLimit = args.Limit
-			?? this._Pagination.DefaultLimit;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 

@@ -702,7 +702,7 @@ so the configured logging pipeline is guaranteed to be active.
 
 ## AppEnvironment (Configuration)
 
-All application configuration is read and validated from environment variables by `AppEnvironment`, once, at startup. `AppEnvironment` is the single reader; it is not a service locator.
+All application configuration is loaded from environment variables via `AppEnvironment`. This class is initialized once at startup and injected as a singleton wherever configuration is needed.
 
 **Initialization (in Program.cs):**
 
@@ -710,29 +710,23 @@ All application configuration is read and validated from environment variables b
 AppEnvironment.Initialize(); // Must be called before anything else
 ```
 
-**Consuming a setting: inject a typed settings record (one small record per need).**
+**Consuming a setting: inject `AppEnvironment`.**
 
 ```csharp
-// Lib/Settings/PaginationSettings.cs
-public sealed record PaginationSettings(int DefaultLimit) {
-	public static PaginationSettings FromEnvironment(AppEnvironment environment) {
-		return new PaginationSettings(environment.PAGINATION_DEFAULT_LIMIT);
-	}
-}
+// Lib/ServiceRegistration.cs: singleton, factory form (OpenAPI generation registers
+// services before Initialize() runs, and Instance throws until then).
+builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 
-// Lib/ServiceRegistration.cs: a factory singleton, so the environment is read
-// on first resolution (OpenAPI generation registers services with none initialized).
-builder.Services.AddSingleton(_ => PaginationSettings.FromEnvironment(AppEnvironment.Instance));
-
-// Consumer: constructor injection, never AppEnvironment.Instance.
-public MyService(AppDbContext dbContext, PaginationSettings pagination) { ... }
+// Consumer: constructor injection.
+public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 ```
 
-- Add a new `*Settings` record (and its `FromEnvironment`) for each new need; do not widen an existing one with unrelated values.
-- **Do not add new `AppEnvironment.Instance` reads.** The static `Instance` is allowed only in `Program.cs`, `ServiceRegistration` and the `FromEnvironment` factories, plus code not yet migrated (tracked in issue #2743, module by module).
-- Specs build the record directly (`new PaginationSettings(DefaultLimit: 2)`) or use `TestSettings.Pagination`; no process-wide state.
+- Inject `AppEnvironment` itself; do not create a settings record per need.
+- A fixed value (a page-size default, a limit) is a `const`, not a property and not an environment read: `AppEnvironment.PAGINATION_DEFAULT_LIMIT`.
+- `AppEnvironment.Instance` is for startup (`Program.cs`, `ServiceRegistration`) and OpenAPI generation only. Do not add new reads elsewhere; existing call sites move to injection module by module (issue #2743).
+- Specs pass their own instance (`AppEnvironment.Instance` once the test environment is initialized by the fixtures).
 
-**Available properties (read through `FromEnvironment` factories, not at call sites):**
+**Available properties:**
 
 | Category          | Properties                                                                                                                                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -740,7 +734,7 @@ public MyService(AppDbContext dbContext, PaginationSettings pagination) { ... }
 | **App Settings**  | `APP_NAME`, `SESSION_TOKEN_HEADER_KEY`, `TENANT_ID_HEADER_KEY`, `DEFAULT_EMAIL_SENDER_EMAIL`, `DEFAULT_EMAIL_SENDER_NAME`                                                                                             |
 | **Token Config**  | `SESSION_EXPIRY_DAYS`, `EMAIL_VERIFY_TOKEN_VALIDITY_DURATION`, `PASSWORD_RESET_TOKEN_VALIDITY_DURATION`, `PASSWORD_MIN_LENGTH`, `EMAIL_VERIFY_TOKEN_LENGTH`, `PASSWORD_RESET_TOKEN_LENGTH`, `INVITATION_TOKEN_LENGTH` |
 | **Feature Flags** | `DI_MANIFEST_ENABLED`                                                                                                                                                                                                 |
-| **Constants**     | `MAX_ROLES_PER_USER`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
+| **Constants**     | `MAX_ROLES_PER_USER`, `PAGINATION_DEFAULT_LIMIT`, `MAX_BULK_INVITATIONS_SIZE`, `DEFAULT_MAX_USERS_PER_TENANT`                                                                                                         |
 | **Computed**      | `IsDevelopment`, `IsProduction`, `EnvironmentName`                                                                                                                                                                    |
 
 **Environment files:**
@@ -749,12 +743,11 @@ public MyService(AppDbContext dbContext, PaginationSettings pagination) { ... }
 - Development: `.env.development` — gitignored; copy it from `.env.example` locally
 - Deployed environments: configuration is injected by the active PaaS configuration/secrets service (Dokploy today), never loaded by the application from `.env.production`; a local ignored file may exist only as a manually imported personal reference
 
-**Why typed settings instead of the static `Instance`?**
+**Why inject instead of the static `Instance`?**
 
-- A spec can change one setting for one case without a process-wide side effect (specs run in parallel)
-- Each consumer depends on the small abstraction it needs (SOLID D and S), not on one class holding every module's settings
-- The design-patterns rule forbids a static `Instance`: use the DI container lifetime
-- Validation stays at startup with fail-fast behavior, in `AppEnvironment`
+- A consumer states its configuration dependency in its constructor (SOLID D), and a spec can pass another instance
+- The design-patterns rule forbids a static `Instance`: the DI container owns the singleton lifetime
+- Configuration stays immutable after startup, validated once with fail-fast behavior
 
 ## Service Dependencies
 

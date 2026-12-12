@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Services;
@@ -86,10 +85,7 @@ public interface IStaffUserQueryService {
 public class StaffUserQueryService : IStaffUserQueryService {
 	private readonly AppDbContext _DbContext;
 
-	private readonly PaginationSettings _Pagination;
-
-	public StaffUserQueryService(AppDbContext dbContext, PaginationSettings pagination) {
-		this._Pagination = pagination;
+	public StaffUserQueryService(AppDbContext dbContext) {
 		this._DbContext = dbContext;
 	}
 
@@ -141,7 +137,7 @@ public class StaffUserQueryService : IStaffUserQueryService {
 	) {
 		// Staff discovery intentionally includes suspended users so admins can
 		// search, audit, and reactivate them from the same list.
-		var effectiveLimit = args.Limit ?? this._Pagination.DefaultLimit;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = (args.SortOrder ?? SortOrder.Desc) == SortOrder.Asc;
 

@@ -242,7 +242,7 @@ public async Task<FindEntitiesResult> FindEntitiesAsync(
     SortOrder? sortOrder = null,
     CancellationToken cancellationToken = default
 ) {
-    var effectiveLimit = limit ?? this._AppSettings.Value.PAGINATION_DEFAULT_LIMIT;
+    var effectiveLimit = limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
     var effectiveSortOrder = sortOrder ?? SortOrder.Desc;
     var effectiveSortId = sortId ?? "id";
 

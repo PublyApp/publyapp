@@ -309,8 +309,7 @@ Cursor: Guid.Empty,
 					dbContext,
 					NullLogger<EnqueueSystemJobJob>.Instance
 				)
-			),
-			TestSettings.Pagination
+			)
 		);
 	}
 

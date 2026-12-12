@@ -10,7 +10,6 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -344,16 +343,12 @@ public class TenantAsStaffService : ITenantAsStaffService {
 	private readonly IUploadAssetReferenceService _UploadReferences;
 	private readonly ILogger<TenantAsStaffService> _Logger;
 
-	private readonly PaginationSettings _Pagination;
-
 	public TenantAsStaffService(
 		AppDbContext dbContext,
 		IInvitationEmailOutboxSignal outboxSignal,
 		IUploadAssetReferenceService uploadReferences,
-		ILogger<TenantAsStaffService> logger,
-		PaginationSettings pagination
+		ILogger<TenantAsStaffService> logger
 	) {
-		this._Pagination = pagination;
 		this._DbContext = dbContext;
 		this._OutboxSignal = outboxSignal;
 		this._UploadReferences = uploadReferences;
@@ -402,7 +397,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		FindTenantsAsStaffArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var effectiveLimit = args.Limit ?? this._Pagination.DefaultLimit;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;

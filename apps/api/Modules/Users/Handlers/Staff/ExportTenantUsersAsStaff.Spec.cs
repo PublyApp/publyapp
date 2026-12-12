@@ -496,7 +496,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			.Options;
 
 		await using var exportDbContext = new AppDbContext(options);
-		var queryService = new TenantUserQueryService(exportDbContext, TestSettings.Pagination);
+		var queryService = new TenantUserQueryService(exportDbContext);
 		var auditLogService = new BarrierAuditLogService();
 		var authContext = new RequestAuthContext {
 			AccountStaff = UserAccount.CreateStaffAccount(Guid.NewGuid())

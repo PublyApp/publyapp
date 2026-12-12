@@ -205,7 +205,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var cursor = args.Cursor;
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var statuses = args.Statuses;
@@ -456,7 +456,7 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var cursor = args.Cursor;
-		var effectiveLimit = args.Limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var filters = args.Filters;

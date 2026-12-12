@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -70,10 +69,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 
 	private readonly AppDbContext _DbContext;
 
-	private readonly PaginationSettings _Pagination;
-
-	public TenantUserCompanyQueryService(AppDbContext dbContext, PaginationSettings pagination) {
-		this._Pagination = pagination;
+	public TenantUserCompanyQueryService(AppDbContext dbContext) {
 		this._DbContext = dbContext;
 	}
 
@@ -103,7 +99,7 @@ public class TenantUserCompanyQueryService : ITenantUserCompanyQueryService {
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? this._Pagination.DefaultLimit;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "tenant_name";
 		var isAsc = effectiveSortOrder == SortOrder.Asc;

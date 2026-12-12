@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -231,13 +230,9 @@ internal sealed record TenantRoleUserRow {
 public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffService {
 	private readonly AppDbContext _DbContext;
 
-	private readonly PaginationSettings _Pagination;
-
 	public TenantRoleQueryAsStaffService(
-		AppDbContext dbContext,
-		PaginationSettings pagination
+		AppDbContext dbContext
 	) {
-		this._Pagination = pagination;
 		this._DbContext = dbContext;
 	}
 
@@ -246,7 +241,7 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit =
-			args.Limit ?? this._Pagination.DefaultLimit;
+			args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "id";
 		var search = args.Search;
@@ -475,7 +470,7 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 	) {
 		var effectivePage = args.Page ?? 1;
 		var effectiveLimit =
-			args.Limit ?? this._Pagination.DefaultLimit;
+			args.Limit ?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 		var effectiveSortOrder = args.SortOrder ?? SortOrder.Desc;
 		var effectiveSortId = args.SortId ?? "created_at";
 		var search = args.Search;

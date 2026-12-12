@@ -14,7 +14,6 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.RateLimiting;
-using PublyApp.Api.Lib.Settings;
 using PublyApp.Api.Modules.Aggregators.Adapters;
 using PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 using PublyApp.Api.Modules.Aggregators.Fakes;
@@ -143,6 +142,11 @@ public static class ServiceRegistration {
 
 		builder.Services.AddSingleton<IDatabaseMigrationReadiness, DatabaseMigrationReadiness>();
 		builder.Services.AddSingleton<HealthCheckLogGate>();
+
+		// The validated configuration is injected, not read through the static
+		// Instance. Factory form: OpenAPI generation registers services before
+		// AppEnvironment.Initialize() runs, and Instance throws until then.
+		builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 		builder.Services.AddHealthChecks()
 			.AddCheck<DatabaseMigrationHealthCheck>(
 				HealthCheckMessages.DatabaseMigrationRegistrationName,
@@ -165,15 +169,6 @@ public static class ServiceRegistration {
 				failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
 				tags: ["drain"]
 			);
-
-		// Typed settings (#2743): one record per need, built from AppEnvironment
-		// here and constructor-injected instead of reading AppEnvironment.Instance.
-		// Registered through a factory so the environment is read on first
-		// resolution, not at registration (OpenAPI generation registers services
-		// with no environment initialized).
-		builder.Services.AddSingleton(
-			_ => PaginationSettings.FromEnvironment(AppEnvironment.Instance)
-		);
 
 		// Register scoped DbContext (for per-request instances)
 		builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) => {

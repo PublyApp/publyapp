@@ -158,7 +158,7 @@ public class DeadLetterQueryService(AppDbContext dbContext) : IDeadLetterQuerySe
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.PAGINATION_DEFAULT_LIMIT;
 
 		var statuses = JobQueryFilters.ParseStatusCsv(
 			args.ExternalStateStatusCsv, DeadLetterQueryService._StatusCsvValues, out var hasValidStatuses
