@@ -374,8 +374,8 @@
 			"reason": "No exact local command match for run step \"Restore API tests\"; normalized workflow command(s): [\"dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-build::Set up .NET": {
-			"reason_hash": "0897b0587214b527",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+			"reason_hash": "aa2979bd8a046783",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.101\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::api-build::Setup Node": {
 			"reason_hash": "aa20c961b008e8f3",
@@ -414,8 +414,8 @@
 			"reason": "No exact local command match for run step \"Run full API test suite\"; normalized workflow command(s): [\"just test-api-shard ${{ matrix.shard }} 8\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Set up .NET": {
-			"reason_hash": "0897b0587214b527",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+			"reason_hash": "aa2979bd8a046783",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.101\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::api::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",
@@ -438,8 +438,8 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::api-contract::Set up .NET": {
-			"reason_hash": "0897b0587214b527",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+			"reason_hash": "aa2979bd8a046783",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.101\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::api-contract::Set up pnpm": {
 			"reason_hash": "8cb4dc1db08cf526",
@@ -1322,8 +1322,8 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
 		"ci.yml::quality-dotnet::Setup .NET": {
-			"reason_hash": "5e36657951fde036",
-			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.100\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
+			"reason_hash": "55cf0f4cb2f9f4e4",
+			"reason": "Hosted-only action step \"Setup .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68; exact hosted fields: {\"if\":null,\"with\":{\"dotnet-version\":\"11.0.101\",\"cache\":true,\"cache-dependency-path\":\"Directory.Packages.props\\nglobal.json\\n.config/dotnet-tools.json\\n\"},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Setup just": {
 			"reason_hash": "b7ce43bd981167fc",

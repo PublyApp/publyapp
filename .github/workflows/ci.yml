@@ -235,7 +235,7 @@ jobs:
         id: setup_dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: '11.0.100'
+          dotnet-version: '11.0.101'
           cache: true
           cache-dependency-path: |
             Directory.Packages.props
@@ -1038,7 +1038,7 @@ jobs:
         id: setup_dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: '11.0.100'
+          dotnet-version: '11.0.101'
           cache: true
           cache-dependency-path: |
             Directory.Packages.props
@@ -1120,7 +1120,7 @@ jobs:
         id: setup_dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: '11.0.100'
+          dotnet-version: '11.0.101'
           cache: true
           cache-dependency-path: |
             Directory.Packages.props
@@ -1203,7 +1203,7 @@ jobs:
         id: setup_dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: '11.0.100'
+          dotnet-version: '11.0.101'
           cache: true
           cache-dependency-path: |
             Directory.Packages.props
