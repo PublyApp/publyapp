@@ -106,7 +106,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		// Privilege escalation guard (#2289): inviting someone with the tenant's full-access
 		// role delivers that role on acceptance, so only a full-access actor may issue it.
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			authContext.GetRequiredStaffAccount().UserId,
+			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
 			roleIds,
 			cancellationToken
 		)) {

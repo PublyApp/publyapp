@@ -48,7 +48,7 @@ public sealed class AssignTenantRoleUserAsStaff {
 		var account = authContext.GetRequiredStaffAccount();
 
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			account.UserId,
+			RoleAssignmentActor.Staff(account.UserId),
 			[roleIdGuid],
 			cancellationToken
 		)) {
