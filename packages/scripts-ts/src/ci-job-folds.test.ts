@@ -35,7 +35,13 @@ const AUDIT_FOLDS: CiJobFolds = {
 	},
 };
 
-type Step = { id?: string; name?: string; env?: Record<string, string> };
+type StepEnv = {
+	CI_JOB_KEY?: string;
+	R?: string;
+	CI_STEP_RESULTS?: string;
+	CI_CENTRAL_RESULTS?: string;
+};
+type Step = { id?: string; name?: string; env?: StepEnv };
 type Job = { steps: Step[]; [key: string]: unknown };
 type Doc = { jobs: Record<string, Job> };
 
@@ -234,19 +240,39 @@ const tagLane = (steps: Step[], key: string): Step[] => {
 	});
 };
 
-/** The real ci.yml with the two audit jobs folded into one two-collector job. */
-const foldedWorkflow = (workflow: Doc): Doc => {
-	const jobs = workflow.jobs;
-	const dev = jobs['audit-development'];
-	const prod = jobs['audit-production'];
+const foldedParent = (id: string): string[] => {
+	if (id === 'audit-development') {
+		return ['audits'];
+	}
+	return id === 'audit-production' ? [] : [id];
+};
+
+const foldGate = (gate: Job): void => {
+	gate.needs = (gate.needs as string[]).flatMap(foldedParent);
+	for (const step of gate.steps) {
+		const raw = step.env?.CI_CENTRAL_RESULTS;
+		if (raw === undefined) {
+			continue;
+		}
+		const parents = Object.keys(JSON.parse(raw) as object).flatMap(
+			foldedParent,
+		);
+		const results = Object.fromEntries(
+			parents.map((key) => [key, `\${{ needs.${key}.result }}`]),
+		);
+		step.env = { ...step.env, CI_CENTRAL_RESULTS: JSON.stringify(results) };
+	}
+};
+
+const foldedAuditJob = (dev: Job, prod: Job) => {
 	const shared = dev.steps.slice(0, 3);
-	const laneOf = (job: Job, key: string): Step[] => {
-		const steps = job.steps.slice(3);
-		const sharedIds = new Set(shared.map((step) => step.id));
-		const own = steps.filter((step) => !sharedIds.has(step.id));
-		return tagLane(own, key);
-	};
-	const folded: Job = {
+	const sharedIds = new Set(shared.map((step) => step.id));
+	const laneOf = (job: Job, key: string): Step[] =>
+		tagLane(
+			job.steps.slice(3).filter((step) => !sharedIds.has(step.id)),
+			key,
+		);
+	return {
 		...dev,
 		name: 'Audit dependencies',
 		steps: [
@@ -255,40 +281,22 @@ const foldedWorkflow = (workflow: Doc): Doc => {
 			...laneOf(prod, 'audit-production'),
 		],
 	};
+};
+
+/** The real ci.yml with the two audit jobs folded into one two-collector job. */
+const foldedWorkflow = (workflow: Doc) => {
+	const jobs = workflow.jobs;
+	const folded = foldedAuditJob(
+		jobs['audit-development'],
+		jobs['audit-production'],
+	);
 	const rebuilt: Record<string, Job> = {};
 	for (const [id, job] of Object.entries(jobs)) {
-		if (id === 'audit-development') {
-			rebuilt.audits = folded;
-		} else if (id !== 'audit-production') {
-			rebuilt[id] = job;
+		for (const host of foldedParent(id)) {
+			rebuilt[host] = host === 'audits' ? folded : job;
 		}
 	}
-	const gate = rebuilt.gate;
-	gate.needs = (gate.needs as string[]).flatMap((need) =>
-		need === 'audit-development'
-			? ['audits']
-			: need === 'audit-production'
-				? []
-				: [need],
-	);
-	for (const step of gate.steps) {
-		const raw = step.env?.CI_CENTRAL_RESULTS;
-		if (raw === undefined) {
-			continue;
-		}
-		const results = Object.fromEntries(
-			Object.keys(JSON.parse(raw) as object)
-				.flatMap((key) =>
-					key === 'audit-development'
-						? ['audits']
-						: key === 'audit-production'
-							? []
-							: [key],
-				)
-				.map((key) => [key, `\${{ needs.${key}.result }}`]),
-		);
-		step.env = { ...step.env, CI_CENTRAL_RESULTS: JSON.stringify(results) };
-	}
+	foldGate(rebuilt.gate);
 	return { ...workflow, jobs: rebuilt };
 };
 
@@ -373,7 +381,7 @@ test('the structure checker accepts a correct two-collector job and fails closed
 					(step) => step.name === 'Collect ci-lane-result [audit-production]',
 				);
 				assert.ok(lane?.env);
-				lane.env.CI_STEP_RESULTS = lane.env.CI_STEP_RESULTS.replace(
+				lane.env.CI_STEP_RESULTS = lane.env.CI_STEP_RESULTS?.replace(
 					'steps.audit-production__audit.outcome',
 					'steps.audit-development__audit.outcome',
 				);
