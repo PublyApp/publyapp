@@ -152,6 +152,15 @@ test('expansion reports renamed, mis-attributed, duplicated and untagged steps',
 	);
 	assert.match(
 		findingsFor([
+			{ id: 'lint', name: 'Lint' },
+			{ id: 'a__lint', name: 'Lint [a]' },
+			collector('a'),
+			collector('b'),
+		]).join(),
+		/both\/a: step id lint is used more than once/,
+	);
+	assert.match(
+		findingsFor([
 			{ ...collector('a'), env: { CI_JOB_KEY: 'b' } },
 			collector('b'),
 		]).join(),
@@ -217,6 +226,13 @@ test('the aggregator maps parents, job conditions and results through the fold',
 		() =>
 			expectedJobIfExpression('x', {
 				x: { name: 'x', replaces: [], lanes: ['e2e-smoke', 'e2e-build'] },
+			}),
+		/different event scopes/,
+	);
+	assert.throws(
+		() =>
+			expectedJobIfExpression('x', {
+				x: { name: 'x', replaces: [], lanes: ['e2e-test', 'e2e-build'] },
 			}),
 		/different event scopes/,
 	);

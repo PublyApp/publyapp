@@ -750,7 +750,27 @@ type JobClassifierGate = {
 	alwaysApplicable: boolean;
 };
 
+/** A job may only host lanes that share one event scope, or its gate would drop keys. */
+const assertFoldEventScopes = (folds: CiJobFolds): void => {
+	for (const [host, fold] of Object.entries(folds)) {
+		const scopes = new Set(
+			fold.lanes.map(
+				(lane) =>
+					CENTRAL_EVENT_SCOPED_LANES[
+						lane as keyof typeof CENTRAL_EVENT_SCOPED_LANES
+					]?.event ?? 'any',
+			),
+		);
+		if (scopes.size > 1) {
+			throw new Error(
+				`folded job ${host} mixes lanes with different event scopes`,
+			);
+		}
+	}
+};
+
 const buildJobClassifierGates = (folds: CiJobFolds = CI_JOB_FOLDS) => {
+	assertFoldEventScopes(folds);
 	const gates: Record<string, JobClassifierGate> = {};
 	for (const [key, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
 		[string, JobContract[]]
@@ -779,32 +799,12 @@ const buildJobClassifierGates = (folds: CiJobFolds = CI_JOB_FOLDS) => {
 	return gates;
 };
 
-/** A job may only host lanes that share one event scope, or its gate would drop keys. */
-const assertFoldEventScopes = (folds: CiJobFolds): void => {
-	for (const [host, fold] of Object.entries(folds)) {
-		const scopes = new Set(
-			fold.lanes.map(
-				(lane) =>
-					getExpectedJobLanes(lane)?.find(
-						(entry) => entry.classifierEvent !== undefined,
-					)?.classifierEvent ?? 'any',
-			),
-		);
-		if (scopes.size > 1) {
-			throw new Error(
-				`folded job ${host} mixes lanes with different event scopes`,
-			);
-		}
-	}
-};
-
 const JOB_CLASSIFIER_GATES = buildJobClassifierGates();
 
 const gatesFor = (folds: CiJobFolds) => {
 	if (folds === CI_JOB_FOLDS) {
 		return JOB_CLASSIFIER_GATES;
 	}
-	assertFoldEventScopes(folds);
 	return buildJobClassifierGates(folds);
 };
 

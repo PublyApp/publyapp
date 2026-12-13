@@ -207,10 +207,9 @@ export const expandFoldedJobs = <J extends { steps?: FoldStep[] }>(
 			if (lane !== id && jobs[lane] !== undefined) {
 				findings.push(`${id}: lane ${lane} also exists as a separate job`);
 			}
-			expanded.push([
-				lane,
-				{ ...job, steps: laneSteps(steps, lane, fold.lanes) },
-			]);
+			const virtualSteps = laneSteps(steps, lane, fold.lanes);
+			findings.push(...duplicateIdFindings(`${id}/${lane}`, virtualSteps));
+			expanded.push([lane, { ...job, steps: virtualSteps }]);
 		}
 	}
 	return { jobs: Object.fromEntries(expanded), findings };
