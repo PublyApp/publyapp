@@ -344,6 +344,12 @@
 			"rules": {
 				"anti-slop/no-unsafe-dictionary-type": "error"
 			}
+		},
+		{
+			"files": ["packages/lint-ts/**", "apps/mobile/**"],
+			"rules": {
+				"arrow-body-style": ["error", "always"]
+			}
 		}
 	]
 }

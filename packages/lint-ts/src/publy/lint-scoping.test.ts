@@ -219,12 +219,17 @@ const createScopingFixtures = () => {
 		frontManualResponsePath,
 		oldFrontConsolePath,
 		oldFrontDayjsPath,
-		cleanup: () => rmSync(tempRoot, { force: true, recursive: true }),
+		cleanup: () => {
+			return rmSync(tempRoot, { force: true, recursive: true });
+		},
 	};
 };
 
-const uniqueSorted = (values) =>
-	Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
+const uniqueSorted = (values) => {
+	return Array.from(new Set(values)).sort((left, right) => {
+		return left.localeCompare(right);
+	});
+};
 
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {
@@ -294,7 +299,9 @@ describe('rule scoping matrix', () => {
 			]).diagnostics;
 
 			// Front must report exactly the four portable violations.
-			const frontDiagnosticsCodes = frontDiagnostics.map((diag) => diag.code);
+			const frontDiagnosticsCodes = frontDiagnostics.map((diag) => {
+				return diag.code;
+			});
 
 			assert.deepStrictEqual(
 				uniqueSorted(frontDiagnosticsCodes),
@@ -323,7 +330,9 @@ describe('rule scoping matrix', () => {
 			// cannot leave residue behind. The anti-slop plugin now comes from the
 			// shared conventions config pulled in through `extends`.
 			assert.ok(
-				(config.extends ?? []).some((entry) => entry.includes('conventions')),
+				(config.extends ?? []).some((entry) => {
+					return entry.includes('conventions');
+				}),
 				'.oxlintrc.json must extend the conventions oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
 			);
 
@@ -359,7 +368,9 @@ describe('rule scoping matrix', () => {
 					oxlintrcPath: controlConfigPath,
 				}).diagnostics as Array<{ code?: string }>;
 
-				const wiredCodes = wiredDiagnostics.map((diag) => diag.code ?? '');
+				const wiredCodes = wiredDiagnostics.map((diag) => {
+					return diag.code ?? '';
+				});
 				assert.ok(
 					wiredCodes.includes('anti-slop(no-reflect-get)'),
 					`enabled anti-slop rule must report while the shared plugin is wired, got ${JSON.stringify(wiredCodes)}`,
@@ -389,8 +400,12 @@ describe('rule scoping matrix', () => {
 					);
 				} else {
 					const unwiredAntiSlopCodes = unwiredDiagnostics
-						.map((diag) => diag.code ?? '')
-						.filter((code) => code.startsWith('anti-slop('));
+						.map((diag) => {
+							return diag.code ?? '';
+						})
+						.filter((code) => {
+							return code.startsWith('anti-slop(');
+						});
 
 					assert.deepStrictEqual(
 						unwiredAntiSlopCodes,

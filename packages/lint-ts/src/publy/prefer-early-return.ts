@@ -3,17 +3,23 @@ import type { ESTree } from '@oxlint/plugins';
 
 const isConditionalExpression = (
 	node: ESTree.Expression | null | undefined,
-): node is ESTree.ConditionalExpression =>
-	node !== null && node !== undefined && node.type === 'ConditionalExpression';
+): node is ESTree.ConditionalExpression => {
+	return (
+		node !== null && node !== undefined && node.type === 'ConditionalExpression'
+	);
+};
 
 const isIdentifier = (
 	node: ESTree.Expression | null | undefined,
 	name: string,
-): node is ESTree.IdentifierReference =>
-	node !== null &&
-	node !== undefined &&
-	node.type === 'Identifier' &&
-	node.name === name;
+): node is ESTree.IdentifierReference => {
+	return (
+		node !== null &&
+		node !== undefined &&
+		node.type === 'Identifier' &&
+		node.name === name
+	);
+};
 
 export const preferEarlyReturn = {
 	meta: {
@@ -34,8 +40,11 @@ export const preferEarlyReturn = {
 		// (e.g. a sort comparator `return a < b ? -1 : 1;`). Such
 		// single-line ternaries are allowed; everything else is still
 		// flagged — the paired invalid cases below keep the rule live.
-		const isSingleLineTernary = (node: ESTree.ConditionalExpression): boolean =>
-			node.loc.start.line === node.loc.end.line;
+		const isSingleLineTernary = (
+			node: ESTree.ConditionalExpression,
+		): boolean => {
+			return node.loc.start.line === node.loc.end.line;
+		};
 
 		const reportIfMultiLine = (node: ESTree.ConditionalExpression): void => {
 			if (!isSingleLineTernary(node)) {

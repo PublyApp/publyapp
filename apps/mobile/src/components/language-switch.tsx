@@ -44,24 +44,26 @@ export const LanguageList = () => {
 	const { saveFailed, selectLanguage } = useLanguageSelection();
 	return (
 		<View className="gap-3">
-			{DISPLAY_LANGUAGES.map((language) => (
-				<Pressable
-					accessibilityRole="radio"
-					accessibilityState={{ selected: language === current }}
-					className="flex-row items-center justify-between rounded-control border border-border bg-card px-4 py-4"
-					key={language}
-					onPress={() => {
-						selectLanguage(language);
-					}}
-				>
-					<Text className="text-base font-semibold text-foreground">
-						{LOCALE_LABELS[language]}
-					</Text>
-					<Text className="text-base font-bold text-foreground">
-						{language === current ? '✓' : ''}
-					</Text>
-				</Pressable>
-			))}
+			{DISPLAY_LANGUAGES.map((language) => {
+				return (
+					<Pressable
+						accessibilityRole="radio"
+						accessibilityState={{ selected: language === current }}
+						className="flex-row items-center justify-between rounded-control border border-border bg-card px-4 py-4"
+						key={language}
+						onPress={() => {
+							selectLanguage(language);
+						}}
+					>
+						<Text className="text-base font-semibold text-foreground">
+							{LOCALE_LABELS[language]}
+						</Text>
+						<Text className="text-base font-bold text-foreground">
+							{language === current ? '✓' : ''}
+						</Text>
+					</Pressable>
+				);
+			})}
 			<SaveFailedNotice visible={saveFailed} />
 		</View>
 	);
@@ -74,31 +76,33 @@ export const LanguageSwitch = () => {
 	return (
 		<View>
 			<View className="flex-row items-center justify-center gap-3">
-				{DISPLAY_LANGUAGES.map((language, index) => (
-					<View className="flex-row items-center gap-3" key={language}>
-						{index > 0 ? (
-							<Text className="text-sm text-foreground-muted">·</Text>
-						) : null}
-						<Pressable
-							accessibilityRole="button"
-							accessibilityState={{ selected: language === current }}
-							className="py-2"
-							onPress={() => {
-								selectLanguage(language);
-							}}
-						>
-							<Text
-								className={
-									language === current
-										? 'text-sm font-bold text-foreground'
-										: 'text-sm text-foreground-muted'
-								}
+				{DISPLAY_LANGUAGES.map((language, index) => {
+					return (
+						<View className="flex-row items-center gap-3" key={language}>
+							{index > 0 ? (
+								<Text className="text-sm text-foreground-muted">·</Text>
+							) : null}
+							<Pressable
+								accessibilityRole="button"
+								accessibilityState={{ selected: language === current }}
+								className="py-2"
+								onPress={() => {
+									selectLanguage(language);
+								}}
 							>
-								{LOCALE_LABELS[language]}
-							</Text>
-						</Pressable>
-					</View>
-				))}
+								<Text
+									className={
+										language === current
+											? 'text-sm font-bold text-foreground'
+											: 'text-sm text-foreground-muted'
+									}
+								>
+									{LOCALE_LABELS[language]}
+								</Text>
+							</Pressable>
+						</View>
+					);
+				})}
 			</View>
 			<SaveFailedNotice visible={saveFailed} />
 		</View>

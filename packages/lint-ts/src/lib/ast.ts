@@ -17,7 +17,9 @@ import type { ESTree } from '@oxlint/plugins';
  */
 export const getContextFilename = (context: {
 	readonly filename?: unknown;
-}): string => (typeof context.filename === 'string' ? context.filename : '');
+}): string => {
+	return typeof context.filename === 'string' ? context.filename : '';
+};
 
 // ---------------------------------------------------------------------------
 // Statement / declaration narrowers
@@ -26,4 +28,6 @@ export const getContextFilename = (context: {
 /** True when `node` is an `ImportDeclaration`. */
 export const isImportDeclaration = (
 	node: ESTree.Node,
-): node is ESTree.ImportDeclaration => node.type === 'ImportDeclaration';
+): node is ESTree.ImportDeclaration => {
+	return node.type === 'ImportDeclaration';
+};
