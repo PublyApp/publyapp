@@ -219,6 +219,10 @@ silently lowered: `publy/no-never-any-casts` is pinned in `PUBLY_RULES` by
 [`packages/lint-ts/src/publy/lint-scoping.test.ts`](../../packages/lint-ts/src/publy/lint-scoping.test.ts)
 alongside the other enforced `publy/*` rules.
 
+## Front query placement (`no-restricted-imports`, #2766)
+
+Built-in oxlint rule, scoped by an `overrides` entry in `.oxlintrc.json` (`apps/front/src/**`, excluding `src/lib/query/**`, `*.test.{ts,tsx}`, `src/test-helpers/**`). It rejects `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`, `useMutation`, `queryOptions`, `infiniteQueryOptions` imported from `@tanstack/react-query`, and `router` plus the standalone `createQuery`, `createSuspenseQuery`, `createInfiniteQuery`, `createSuspenseInfiniteQuery` and `createMutation` from `react-query-kit`. A second override (`src/lib/query/**`, `*.test.{ts,tsx}` excepted) rejects those five `create*` there too, so they are allowed only in tests and `src/test-helpers/**`: a router leaf is the one identity the guards understand. Queries and mutations are declared once in `src/lib/query` and consumed from there; see [front conventions](front/conventions.md).
+
 ## Guard test suites (`apps/front/src`, not lint rules)
 
 These enforce repo invariants as vitest suites rather than linter diagnostics, but belong in this
