@@ -12,7 +12,6 @@ using PublyApp.Api.Modules.Roles.Entities;
 
 using Xunit;
 
-using AsStaff = PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Tenant;
 
@@ -62,7 +61,7 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 		using var response = await this._GetAsync(token, acmeId, "?limit=100");
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var result = await response.Content.ReadFromJsonAsync<AsStaff.FindTenantRolesAsStaffResult>();
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
 		Assert.NotNull(result);
 		var role = result.Data.Single(r => r.Id == roleId);
 		role.PermissionsCount.Should().Be(2);
@@ -82,7 +81,8 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._GetAsync(token, acmeId, "?limit=100");
 
-		var result = await response.Content.ReadFromJsonAsync<AsStaff.FindTenantRolesAsStaffResult>();
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
 		Assert.NotNull(result);
 		result.Data.Should().NotContain(r => r.Id == foreignRoleId);
 	}
@@ -113,6 +113,39 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 		await response.ShouldBeProblemAsync(ResponseKeys.UserDoesNotHaveTheNecessaryPermissions);
+	}
+
+	[Fact]
+	public async Task ItShouldAllowAMemberHoldingOnlyRolesView() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		await RoleTestHelper.WithAcmeMemberHoldingOnlyAsync(
+			this._Fixture,
+			this._AuthClient,
+			acmeId,
+			AppPermissions.Tenant.Roles.VIEW.Key,
+			async token => {
+				using var response = await this._GetAsync(token, acmeId);
+				response.StatusCode.Should().Be(HttpStatusCode.OK);
+			}
+		);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAMemberHoldingAnotherPermissionButNotRolesView() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		await RoleTestHelper.WithAcmeMemberHoldingOnlyAsync(
+			this._Fixture,
+			this._AuthClient,
+			acmeId,
+			AppPermissions.Tenant.Members.VIEW.Key,
+			async token => {
+				using var response = await this._GetAsync(token, acmeId);
+				response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+				await response.ShouldBeProblemAsync(ResponseKeys.UserDoesNotHaveTheNecessaryPermissions);
+			}
+		);
 	}
 
 	[Fact]

@@ -2,7 +2,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Routes;
-using PublyApp.Api.Modules.Roles.Handlers.Staff;
+using PublyApp.Api.Modules.Roles.Handlers;
 using PublyApp.Api.Modules.Roles.Handlers.Tenant;
 
 namespace PublyApp.Api.Modules.Roles.Endpoints;
@@ -22,6 +22,9 @@ public static class RoleEndpointsForTenant {
 				FindTenantRolesForTenant.Handle
 			)
 			.WithName("FindTenantRolesForTenant")
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.HeavySearchList
+			)
 			.WithSummary("Find the roles of the current tenant")
 			.WithReqQueryValidation<FindTenantRolesAsStaffQuery>()
 			.WithTenantPermission([AppPermissions.Tenant.Roles.VIEW]);

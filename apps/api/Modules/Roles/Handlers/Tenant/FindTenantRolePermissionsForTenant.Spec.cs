@@ -12,7 +12,6 @@ using PublyApp.Api.Modules.Roles.Entities;
 
 using Xunit;
 
-using AsStaff = PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Tenant;
 
@@ -59,7 +58,7 @@ public sealed class FindTenantRolePermissionsForTenantSpec : IClassFixture<ApiFi
 		using var response = await this._GetAsync(token, acmeId, roleId.ToString());
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var result = await response.Content.ReadFromJsonAsync<AsStaff.FindTenantRolePermissionsAsStaffResult>();
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolePermissionsAsStaffResult>();
 		Assert.NotNull(result);
 		result.PermissionKeys.Should().Equal(AppPermissions.Tenant.Modules.ACCESS_USERS.Key);
 	}
@@ -117,6 +116,40 @@ public sealed class FindTenantRolePermissionsForTenantSpec : IClassFixture<ApiFi
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 		await response.ShouldBeProblemAsync(ResponseKeys.UserDoesNotHaveTheNecessaryPermissions);
+	}
+
+	[Fact]
+	public async Task ItShouldAllowAMemberHoldingOnlyRolesView() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		await RoleTestHelper.WithAcmeMemberHoldingOnlyAsync(
+			this._Fixture,
+			this._AuthClient,
+			acmeId,
+			AppPermissions.Tenant.Roles.VIEW.Key,
+			async token => {
+				using var response = await this._GetAsync(token, acmeId, Guid.NewGuid().ToString());
+				// Past the permission gate the unknown role id answers 404, not 403.
+				response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+			}
+		);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAMemberHoldingAnotherPermissionButNotRolesView() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		await RoleTestHelper.WithAcmeMemberHoldingOnlyAsync(
+			this._Fixture,
+			this._AuthClient,
+			acmeId,
+			AppPermissions.Tenant.Members.VIEW.Key,
+			async token => {
+				using var response = await this._GetAsync(token, acmeId, Guid.NewGuid().ToString());
+				response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+				await response.ShouldBeProblemAsync(ResponseKeys.UserDoesNotHaveTheNecessaryPermissions);
+			}
+		);
 	}
 
 	[Fact]

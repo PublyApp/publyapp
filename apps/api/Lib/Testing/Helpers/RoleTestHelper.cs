@@ -126,6 +126,41 @@ internal static class RoleTestHelper {
 	}
 
 	/// <summary>
+	/// Gives the seeded Acme member a throwaway role holding only
+	/// <paramref name="permissionKey"/>, logs it in, runs <paramref name="act"/>
+	/// with its session token, then removes the role.
+	/// </summary>
+	public static async Task WithAcmeMemberHoldingOnlyAsync(
+		ApiFixture fixture,
+		TestAuthClient authClient,
+		Guid tenantId,
+		string permissionKey,
+		Func<string, Task> act
+	) {
+		var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			fixture,
+			tenantId,
+			[permissionKey]
+		);
+		try {
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				fixture,
+				TestConstants.AcmeUserEmail,
+				tenantId,
+				[roleId],
+				"Expected the Acme member account to exist for the permission spec"
+			);
+			var token = await authClient.LoginAsync(
+				TestConstants.AcmeUserEmail,
+				TestConstants.SeedPassword
+			);
+			await act(token);
+		} finally {
+			await RoleTestHelper.CleanupTenantRoleArtifactsAsync(fixture, [roleId]);
+		}
+	}
+
+	/// <summary>
 	/// Assigns tenant role ids to the tenant account matching <paramref name="email"/>
 	/// (case-insensitive, trimmed), bypassing the API.
 	/// </summary>

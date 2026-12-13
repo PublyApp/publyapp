@@ -22,6 +22,9 @@ public static class PermissionEndpointsForTenant {
 				FindTenantPermissionCatalogForTenant.Handle
 			)
 			.WithName("FindTenantPermissionCatalogForTenant")
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.HeavySearchList
+			)
 			.WithSummary("Find the tenant permission catalog (read-only role matrix)")
 			.WithReqQueryValidation<FindTenantPermissionsQuery>()
 			.WithTenantPermission([AppPermissions.Tenant.Roles.VIEW]);
