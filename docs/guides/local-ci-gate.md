@@ -671,7 +671,7 @@ lets one job host several lane keys so the setup steps run once (#2710). The str
 checker and the aggregator stay keyed by lane key and see a folded job as one virtual
 job per lane (shared setup steps plus the lane's own steps). Inside a folded job a step
 owned by lane `K` is named `<name> [K]` and, when it has an id, `K__<id>`; every other
-step is shared setup. A mis-tagged, duplicated, renamed or unattributed step, or a lane
+step is shared setup. A mis-tagged, duplicated or renamed lane step, or a lane
 without exactly one collector setting `CI_JOB_KEY: K`, is a structure finding. A folded
 job may only host lanes that share one event scope. Artifact names, the gate's fail-closed
 aggregation and the manifest keys (`ci.yml::<job>::<step name>`) are unchanged.
