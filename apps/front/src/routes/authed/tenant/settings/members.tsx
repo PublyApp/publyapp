@@ -15,11 +15,7 @@ import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { PendingInvitationsCard, TeamMembersCard } from './_members-cards';
 
 /** The page's queries; the loader warms the cards' first page only. */
-const tenantMembersPageQueries = ({
-	tenantId,
-}: {
-	tenantId: string | null;
-}) => ({
+const tenantMembersPageQueries = ({ tenantId }: { tenantId: string }) => ({
 	members: {
 		options: tenantMembersApi.members,
 		variables: {

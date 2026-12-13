@@ -1,6 +1,6 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
@@ -113,8 +113,8 @@ export const buildUpdateAccountProfileBody = (
 export const tenantAccountProfileApi = router(
 	['tenant', 'tenant-account-profile'],
 	{
-		profile: tenant.query<AccountProfileResult, { tenantId: string | null }>({
-			resource: 'tenant account profile',
+		profile: tenant.query<AccountProfileResult, { tenantId: string }>({
+			resource: 'tenant account role',
 			fetch: (client) => client.account.profile.get(),
 		}),
 		update: tenant.mutation<AccountProfileResult, AccountProfileUpdateInput>({
@@ -123,7 +123,7 @@ export const tenantAccountProfileApi = router(
 					await client.account.profile.patch(
 						buildUpdateAccountProfileBody(input),
 					),
-					'updated tenant account profile',
+					'updated tenant account role',
 				),
 		}),
 	},
@@ -131,13 +131,12 @@ export const tenantAccountProfileApi = router(
 
 /**
  * The signed-in user's tenant-scoped profile. `tenantId` comes from the
- * resolved workspace tenant (see `useResolvedWorkspaceTenantId`); the hook is
- * disabled until a tenant is actually resolved.
+ * resolved workspace tenant (see `useResolvedWorkspaceTenantId`); the hook
+ * waits (`skipToken`) until a tenant is actually resolved.
  */
 export const useAccountProfileQuery = (tenantId: string | null) =>
 	tenantAccountProfileApi.profile.useQuery({
-		variables: { tenantId },
-		enabled: tenantId !== null,
+		variables: tenantId === null ? skipToken : { tenantId },
 	});
 
 export const invalidateAccountProfileQuery = async (

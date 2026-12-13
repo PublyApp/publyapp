@@ -56,11 +56,7 @@ const REGIONAL_LOADING_SLOT = <FieldRowsSkeleton count={4} />;
  */
 /** The page's queries: the settings plus the picker `useResolvedWorkspaceTenantId`
  * reads (the shell observes it, so the helper never fetches it). */
-const tenantSettingsGeneralQueries = ({
-	tenantId,
-}: {
-	tenantId: string | null;
-}) => ({
+const tenantSettingsGeneralQueries = ({ tenantId }: { tenantId: string }) => ({
 	settings: {
 		options: tenantSettingsGeneralApi.settings,
 		variables: { tenantId },
@@ -71,10 +67,7 @@ const tenantSettingsGeneralQueries = ({
 const TenantSettingsGeneralPage = () => {
 	const { t } = useTranslation(['settings', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = tenantSettingsGeneralQueries({ tenantId });
-	const query = useTenantSettingsGeneralQuery(
-		queries.settings.variables.tenantId,
-	);
+	const query = useTenantSettingsGeneralQuery(tenantId);
 	const { data, isSuccess, refetch } = query;
 	const settings = toTenantSettingsGeneral(data);
 	const [serverError, setServerError] = useState('');

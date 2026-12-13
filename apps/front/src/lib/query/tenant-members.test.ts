@@ -99,13 +99,6 @@ describe('tenantMembersApi.members', () => {
 		});
 	});
 
-	test('refuses to fetch without a resolved tenant', async () => {
-		await expect(fetchMembers({ tenantId: null })).rejects.toThrow(
-			'tenantId is required to create tenant-scoped client',
-		);
-		expect(mocks.get).not.toHaveBeenCalled();
-	});
-
 	test('throws when the API returns no roster payload', async () => {
 		mocks.get.mockResolvedValue(undefined);
 

@@ -1,3 +1,4 @@
+import { skipToken } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { buildFindStaffTenantInvitationsQueryParameters } from '~/lib/query/staff-tenant-invitations';
 import { buildFindStaffTenantUsersQueryParameters } from '~/lib/query/staff-tenant-users';
@@ -24,7 +25,7 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMembersQueryVariables = {
-	tenantId: string | null;
+	tenantId: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
 	cursor?: string;
@@ -72,16 +73,21 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 	}),
 });
 
-export const useTenantMembersQuery = (variables: TenantMembersQueryVariables) =>
-	tenantMembersApi.members.useQuery({
-		variables,
-		enabled: variables.tenantId !== null,
-	});
+/** What a page passes while the workspace tenant may still be unresolved. */
+type TenantMembersQueryInput = Omit<TenantMembersQueryVariables, 'tenantId'> & {
+	tenantId: string | null;
+};
+
+/** `skipToken` until the tenant is resolved (no cache entry without one). */
+const toVariables = ({
+	tenantId,
+	...rest
+}: TenantMembersQueryInput): TenantMembersQueryVariables | typeof skipToken =>
+	tenantId === null ? skipToken : { tenantId, ...rest };
+
+export const useTenantMembersQuery = (input: TenantMembersQueryInput) =>
+	tenantMembersApi.members.useQuery({ variables: toVariables(input) });
 
 export const useTenantPendingInvitationsQuery = (
-	variables: TenantMembersQueryVariables,
-) =>
-	tenantMembersApi.invitations.useQuery({
-		variables,
-		enabled: variables.tenantId !== null,
-	});
+	input: TenantMembersQueryInput,
+) => tenantMembersApi.invitations.useQuery({ variables: toVariables(input) });

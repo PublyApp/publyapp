@@ -1,6 +1,6 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
@@ -142,10 +142,7 @@ export const buildUpdateTenantSettingsGeneralBody = (
 export const tenantSettingsGeneralApi = router(
 	['tenant', 'tenant-settings-general'],
 	{
-		settings: tenant.query<
-			TenantSettingsGeneralResult,
-			{ tenantId: string | null }
-		>({
+		settings: tenant.query<TenantSettingsGeneralResult, { tenantId: string }>({
 			resource: 'tenant settings general',
 			fetch: (client) => client.settings.general.get(),
 		}),
@@ -166,13 +163,12 @@ export const tenantSettingsGeneralApi = router(
 
 /**
  * The tenant's general settings. `tenantId` comes from the resolved
- * workspace tenant (see `useResolvedWorkspaceTenantId`); the hook is
- * disabled until a tenant is actually resolved.
+ * workspace tenant (see `useResolvedWorkspaceTenantId`); the hook waits
+ * (`skipToken`) until a tenant is actually resolved.
  */
 export const useTenantSettingsGeneralQuery = (tenantId: string | null) =>
 	tenantSettingsGeneralApi.settings.useQuery({
-		variables: { tenantId },
-		enabled: tenantId !== null,
+		variables: tenantId === null ? skipToken : { tenantId },
 	});
 
 export const invalidateTenantSettingsGeneralQuery = async (

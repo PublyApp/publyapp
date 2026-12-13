@@ -13,8 +13,9 @@ import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
  *
  * Strategy pattern: the client a request reads through is the ONLY thing that
  * varies between scopes, so each scope is a `(variables) => ApiClient` strategy
- * (most ignore the variables) and the wrapper below is written once. `router` builds the key (`[...family, leaf,
- * variables]`), so a fetcher can only reach what its variables carry.
+ * (most ignore the variables) and the wrapper below is written once. `router`
+ * builds the key (`[...family, leaf, variables]`), so a fetcher can only reach
+ * what its variables carry.
  *
  * Why not middleware (`use`): kit middleware wraps the HOOK only —
  * `getOptions` / `getFetchOptions` (what loaders preload with) bypass it, so a
@@ -92,7 +93,7 @@ export const tenantScope = scoped(() =>
 );
 
 /** The client of the tenant a leaf's `tenantId` variable names (`X-Tenant-Id`). */
-export const tenant = scoped(({ tenantId }: { tenantId: string | null }) =>
+export const tenant = scoped(({ tenantId }: { tenantId: string }) =>
 	getClientManager().getOrCreateClient(requireTenantId(tenantId)),
 );
 

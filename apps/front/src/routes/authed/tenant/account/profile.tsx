@@ -37,7 +37,7 @@ import { useProfileSave } from './_use-profile-save';
 
 /** The page's queries: the profile plus the picker `useResolvedWorkspaceTenantId`
  * reads (the shell observes it, so the helper never fetches it). */
-const accountProfileQueries = ({ tenantId }: { tenantId: string | null }) => ({
+const accountProfileQueries = ({ tenantId }: { tenantId: string }) => ({
 	profile: {
 		options: tenantAccountProfileApi.profile,
 		variables: { tenantId },
@@ -55,8 +55,7 @@ const accountProfileQueries = ({ tenantId }: { tenantId: string | null }) => ({
 const AccountProfilePage = () => {
 	const { t, i18n } = useTranslation(['account', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = accountProfileQueries({ tenantId });
-	const query = useAccountProfileQuery(queries.profile.variables.tenantId);
+	const query = useAccountProfileQuery(tenantId);
 	const { refetch } = query;
 	const profile = toAccountProfile(query.data);
 
