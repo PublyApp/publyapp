@@ -7,10 +7,6 @@ using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
-public class FindTenantRolePermissionsAsStaffResult {
-	public required List<string> PermissionKeys { get; init; }
-}
-
 public sealed class FindTenantRolePermissionsAsStaff {
 	public static async Task<Results<
 		Ok<FindTenantRolePermissionsAsStaffResult>,
@@ -29,35 +25,11 @@ public sealed class FindTenantRolePermissionsAsStaff {
 			);
 		}
 
-		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
-			return TypedProblems.BadRequest(
-				"Invalid roleId",
-				ResponseKeys.MalformedId
-			);
-		}
-
-		var result = await tenantRoleService
-			.FindTenantRolePermissionKeysAsync(
-				new FindTenantRolePermissionKeysArgs(
-					TenantId: tenantIdGuid,
-					RoleId: roleIdGuid
-				),
-				cancellationToken
-			);
-
-		if (result is FindTenantRolePermissionKeysResult.RoleNotFound) {
-			return TypedProblems.NotFound(
-				"Role not found",
-				ResponseKeys.NotFound
-			);
-		}
-
-		if (result is FindTenantRolePermissionKeysResult.Success success) {
-			return TypedResults.Ok(new FindTenantRolePermissionsAsStaffResult {
-				PermissionKeys = success.PermissionKeys
-			});
-		}
-
-		throw new InvalidOperationException("Unhandled result type");
+		return await FindTenantRolePermissionsList.FindAsync(
+			tenantIdGuid,
+			roleId,
+			tenantRoleService,
+			cancellationToken
+		);
 	}
 }

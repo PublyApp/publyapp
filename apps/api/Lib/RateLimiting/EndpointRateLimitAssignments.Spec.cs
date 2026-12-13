@@ -81,6 +81,14 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		"ResolveTenantRoleNamesAsStaff",
 		ApiRateLimitPolicies.HeavySearchList
 	)]
+	[InlineData(
+		"FindTenantRolesForTenant",
+		ApiRateLimitPolicies.HeavySearchList
+	)]
+	[InlineData(
+		"FindTenantPermissionCatalogForTenant",
+		ApiRateLimitPolicies.HeavySearchList
+	)]
 	public void ItShouldAssignTheApprovedPolicyToEachEndpointClass(
 		string endpointName,
 		string expectedPolicy
