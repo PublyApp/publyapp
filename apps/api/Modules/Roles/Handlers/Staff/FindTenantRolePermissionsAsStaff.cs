@@ -29,6 +29,30 @@ public sealed class FindTenantRolePermissionsAsStaff {
 			);
 		}
 
+		return await FindTenantRolePermissionsList.FindAsync(
+			tenantIdGuid,
+			roleId,
+			tenantRoleService,
+			cancellationToken
+		);
+	}
+}
+
+/// <summary>
+/// Shared lookup for the staff and tenant self-service role-permission reads:
+/// one id parse, one not-found rule (a role of another tenant is not found).
+/// </summary>
+public static class FindTenantRolePermissionsList {
+	public static async Task<Results<
+		Ok<FindTenantRolePermissionsAsStaffResult>,
+		AppBadRequestHttpResult,
+		AppNotFoundHttpResult
+	>> FindAsync(
+		Guid tenantId,
+		string roleId,
+		ITenantRoleQueryAsStaffService tenantRoleService,
+		CancellationToken cancellationToken
+	) {
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
 			return TypedProblems.BadRequest(
 				"Invalid roleId",
@@ -39,7 +63,7 @@ public sealed class FindTenantRolePermissionsAsStaff {
 		var result = await tenantRoleService
 			.FindTenantRolePermissionKeysAsync(
 				new FindTenantRolePermissionKeysArgs(
-					TenantId: tenantIdGuid,
+					TenantId: tenantId,
 					RoleId: roleIdGuid
 				),
 				cancellationToken

@@ -55,7 +55,32 @@ public sealed class FindTenantRolesAsStaff {
 			return TypedProblems.BadRequest("Invalid tenant ID", ResponseKeys.MalformedId);
 		}
 
-		var cursor = findTenantRolesAsStaffQuery.GetCursor();
+		return await FindTenantRolesList.FindAsync(
+			tenantIdGuid,
+			findTenantRolesAsStaffQuery,
+			tenantRoleService,
+			cancellationToken
+		);
+	}
+}
+
+/// <summary>
+/// Shared list pipeline for the staff and tenant self-service role list
+/// endpoints: one cursor/sort/filter translation, one row shape.
+/// </summary>
+public static class FindTenantRolesList {
+	public static async Task<
+		Results<
+			Ok<FindTenantRolesAsStaffResult>,
+			AppBadRequestHttpResult
+		>
+	> FindAsync(
+		Guid tenantId,
+		FindTenantRolesAsStaffQuery query,
+		ITenantRoleQueryAsStaffService tenantRoleService,
+		CancellationToken cancellationToken
+	) {
+		var cursor = query.GetCursor();
 		var cursorGuid = Guid.Empty;
 
 		if (!string.IsNullOrEmpty(cursor)) {
@@ -64,18 +89,14 @@ public sealed class FindTenantRolesAsStaff {
 			}
 		}
 
-		var limit = findTenantRolesAsStaffQuery.GetLimit();
-		var sortId = findTenantRolesAsStaffQuery.GetSortId();
-		var sortOrder = findTenantRolesAsStaffQuery.GetSortOrder();
-
 		var args = new FindTenantRolesArgs(
-			TenantId: tenantIdGuid,
+			TenantId: tenantId,
 			Cursor: cursorGuid,
-			Limit: limit,
-			SortId: sortId,
-			SortOrder: sortOrder,
-			Search: findTenantRolesAsStaffQuery.Search.ToTrimmedOrNull(),
-			IsFullAccess: findTenantRolesAsStaffQuery.GetIsFullAccess()
+			Limit: query.GetLimit(),
+			SortId: query.GetSortId(),
+			SortOrder: query.GetSortOrder(),
+			Search: query.Search.ToTrimmedOrNull(),
+			IsFullAccess: query.GetIsFullAccess()
 		);
 
 		var serviceResult = await tenantRoleService.FindTenantRolesAsync(
