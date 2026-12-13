@@ -1,7 +1,7 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import type { QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
 	toRootRelativeApiFileUrl,
@@ -11,7 +11,8 @@ import type {
 	TenantSettingsGeneralResult,
 	UpdateTenantSettingsGeneralBody,
 } from '@org/client-ts/models/index';
-import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
+
+import { required, tenant } from './kit';
 
 export type TenantSettingsGeneral = {
 	id: string;
@@ -39,9 +40,6 @@ export type TenantSettingsGeneralUpdateInput = {
 	defaultLocale?: string | null;
 	timezone?: string | null;
 };
-
-/** @internal Unscoped — the tenant id is appended by the hooks below. */
-const TENANT_SETTINGS_GENERAL_QUERY_KEY = ['tenant-settings-general'] as const;
 
 const normalizeString = (value: string | null | undefined): string | null => {
 	if (typeof value !== 'string') {
@@ -76,34 +74,6 @@ export const toTenantSettingsGeneral = (
 		defaultLocale: normalizeString(result?.defaultLocale),
 		timezone: normalizeString(result?.timezone),
 	};
-};
-
-const fetchTenantSettingsGeneral = async (
-	tenantId: string,
-): Promise<TenantSettingsGeneralResult> => {
-	const client = getClientManager().getOrCreateClient(tenantId);
-	const result = await client.settings.general.get();
-
-	if (!result) {
-		throw new Error('tenant settings general result was empty');
-	}
-
-	return result;
-};
-
-const updateTenantSettingsGeneral = async (
-	input: TenantSettingsGeneralUpdateInput,
-): Promise<TenantSettingsGeneralResult> => {
-	const client = getClientManager().getOrCreateClient(input.tenantId);
-	const result = await client.settings.general.patch(
-		buildUpdateTenantSettingsGeneralBody(input),
-	);
-
-	if (!result) {
-		throw new Error('updated tenant settings general result was empty');
-	}
-
-	return result;
 };
 
 const normalizeUpdateStringField = (
@@ -167,16 +137,32 @@ export const buildUpdateTenantSettingsGeneralBody = (
 	return body;
 };
 
-export const tenantSettingsGeneralQueryOptions = {
-	queryKey: ({ tenantId }: { tenantId: string | null }): QueryKey => [
-		'tenant',
-		...TENANT_SETTINGS_GENERAL_QUERY_KEY,
-		tenantId,
-	],
-	fetcher: (variables: { tenantId: string | null }) => {
-		return fetchTenantSettingsGeneral(requireTenantId(variables.tenantId));
+/** The `tenant-settings-general` family (#2766): the tenant's general
+ * settings and their update, through the named tenant's client. */
+export const tenantSettingsGeneralApi = router(
+	['tenant', 'tenant-settings-general'],
+	{
+		settings: tenant.query<
+			TenantSettingsGeneralResult,
+			{ tenantId: string | null }
+		>({
+			resource: 'tenant settings general',
+			fetch: (client) => client.settings.general.get(),
+		}),
+		update: tenant.mutation<
+			TenantSettingsGeneralResult,
+			TenantSettingsGeneralUpdateInput
+		>({
+			run: async (client, input) =>
+				required(
+					await client.settings.general.patch(
+						buildUpdateTenantSettingsGeneralBody(input),
+					),
+					'updated tenant settings general',
+				),
+		}),
 	},
-};
+);
 
 /**
  * The tenant's general settings. `tenantId` comes from the resolved
@@ -184,34 +170,28 @@ export const tenantSettingsGeneralQueryOptions = {
  * disabled until a tenant is actually resolved.
  */
 export const useTenantSettingsGeneralQuery = (tenantId: string | null) =>
-	useQuery({
-		queryKey: tenantSettingsGeneralQueryOptions.queryKey({ tenantId }),
-		queryFn: () => tenantSettingsGeneralQueryOptions.fetcher({ tenantId }),
+	tenantSettingsGeneralApi.settings.useQuery({
+		variables: { tenantId },
 		enabled: tenantId !== null,
 	});
 
-export const useUpdateTenantSettingsGeneralMutation = () => {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationKey: ['tenant', ...TENANT_SETTINGS_GENERAL_QUERY_KEY, 'update'],
-		mutationFn: updateTenantSettingsGeneral,
-		onSuccess: (_data, variables) => {
-			void queryClient.invalidateQueries({
-				queryKey: [
-					'tenant',
-					...TENANT_SETTINGS_GENERAL_QUERY_KEY,
-					variables.tenantId,
-				],
-			});
-		},
-	});
-};
-
 export const invalidateTenantSettingsGeneralQuery = async (
-	queryClient: QueryClient,
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ): Promise<void> => {
 	await queryClient.invalidateQueries({
-		queryKey: ['tenant', ...TENANT_SETTINGS_GENERAL_QUERY_KEY, tenantId],
+		queryKey: tenantSettingsGeneralApi.settings.getKey({ tenantId }),
+	});
+};
+
+export const useUpdateTenantSettingsGeneralMutation = () => {
+	const queryClient = useQueryClient();
+	return tenantSettingsGeneralApi.update.useMutation({
+		onSuccess: (_data, variables) => {
+			void invalidateTenantSettingsGeneralQuery(
+				queryClient,
+				variables.tenantId,
+			);
+		},
 	});
 };

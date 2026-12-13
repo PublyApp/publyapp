@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
@@ -14,9 +15,17 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
-	tenantMembersQueryOptions,
-	tenantPendingInvitationsQueryOptions,
+	type TenantMembersQueryVariables,
+	tenantMembersApi,
 } from './tenant-members';
+
+const fetchMembers = (variables: TenantMembersQueryVariables) =>
+	new QueryClient().query(tenantMembersApi.members.getFetchOptions(variables));
+
+const fetchInvitations = (variables: TenantMembersQueryVariables) =>
+	new QueryClient().query(
+		tenantMembersApi.invitations.getFetchOptions(variables),
+	);
 
 const client = {
 	users: { get: mocks.get },
@@ -29,10 +38,10 @@ beforeEach(() => {
 	mocks.getOrCreateClient.mockReturnValue(client);
 });
 
-describe('tenantMembersQueryOptions', () => {
+describe('tenantMembersApi.members', () => {
 	test('keys each cursor page under the tenant', () => {
 		expect(
-			tenantMembersQueryOptions.queryKey({
+			tenantMembersApi.members.getKey({
 				tenantId: 'tenant-42',
 				sortId: 'created_at',
 				sortOrder: 'desc',
@@ -42,15 +51,21 @@ describe('tenantMembersQueryOptions', () => {
 		).toEqual([
 			'tenant',
 			'tenant-members',
-			'tenant-42',
-			{ cursor: 'cursor-2', size: 25, sortId: 'created_at', sortOrder: 'desc' },
+			'members',
+			{
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-2',
+				size: 25,
+			},
 		]);
 	});
 
 	test('fetches the requested page for the resolved tenant', async () => {
 		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
 
-		const result = await tenantMembersQueryOptions.fetcher({
+		const result = await fetchMembers({
 			tenantId: 'tenant-42',
 			sortId: 'created_at',
 			sortOrder: 'desc',
@@ -75,7 +90,7 @@ describe('tenantMembersQueryOptions', () => {
 	test('falls back to the default page size without an explicit size', async () => {
 		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
 
-		await tenantMembersQueryOptions.fetcher({ tenantId: 'tenant-42' });
+		await fetchMembers({ tenantId: 'tenant-42' });
 
 		expect(mocks.get).toHaveBeenCalledWith({
 			queryParameters: expect.objectContaining({
@@ -85,25 +100,25 @@ describe('tenantMembersQueryOptions', () => {
 	});
 
 	test('refuses to fetch without a resolved tenant', async () => {
-		await expect(
-			tenantMembersQueryOptions.fetcher({ tenantId: null }),
-		).rejects.toThrow('tenantId is required to create tenant-scoped client');
+		await expect(fetchMembers({ tenantId: null })).rejects.toThrow(
+			'tenantId is required to create tenant-scoped client',
+		);
 		expect(mocks.get).not.toHaveBeenCalled();
 	});
 
 	test('throws when the API returns no roster payload', async () => {
 		mocks.get.mockResolvedValue(undefined);
 
-		await expect(
-			tenantMembersQueryOptions.fetcher({ tenantId: 'tenant-42' }),
-		).rejects.toThrow('tenant members result was empty');
+		await expect(fetchMembers({ tenantId: 'tenant-42' })).rejects.toThrow(
+			'tenant members result was empty',
+		);
 	});
 });
 
-describe('tenantPendingInvitationsQueryOptions', () => {
+describe('tenantMembersApi.invitations', () => {
 	test('keys each cursor page under the tenant', () => {
 		expect(
-			tenantPendingInvitationsQueryOptions.queryKey({
+			tenantMembersApi.invitations.getKey({
 				tenantId: 'tenant-42',
 				sortId: 'created_at',
 				sortOrder: 'desc',
@@ -112,16 +127,22 @@ describe('tenantPendingInvitationsQueryOptions', () => {
 			}),
 		).toEqual([
 			'tenant',
-			'tenant-invitations',
-			'tenant-42',
-			{ cursor: 'cursor-3', size: 50, sortId: 'created_at', sortOrder: 'desc' },
+			'tenant-members',
+			'invitations',
+			{
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-3',
+				size: 50,
+			},
 		]);
 	});
 
 	test('sends no status filter so the API keeps its pending default', async () => {
 		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
 
-		await tenantPendingInvitationsQueryOptions.fetcher({
+		await fetchInvitations({
 			tenantId: 'tenant-42',
 			sortId: 'created_at',
 			sortOrder: 'desc',
@@ -144,8 +165,8 @@ describe('tenantPendingInvitationsQueryOptions', () => {
 	test('throws when the API returns no invitation payload', async () => {
 		mocks.get.mockResolvedValue(undefined);
 
-		await expect(
-			tenantPendingInvitationsQueryOptions.fetcher({ tenantId: 'tenant-42' }),
-		).rejects.toThrow('tenant pending invitations result was empty');
+		await expect(fetchInvitations({ tenantId: 'tenant-42' })).rejects.toThrow(
+			'tenant pending invitations result was empty',
+		);
 	});
 });

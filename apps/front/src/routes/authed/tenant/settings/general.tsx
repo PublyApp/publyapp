@@ -12,7 +12,7 @@ import { ErrorStateSurface } from '~/components/ui/state-surface';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	tenantSettingsGeneralQueryOptions,
+	tenantSettingsGeneralApi,
 	toTenantSettingsGeneral,
 	useTenantSettingsGeneralQuery,
 } from '~/lib/query/tenant-settings-general';
@@ -62,7 +62,7 @@ const tenantSettingsGeneralQueries = ({
 	tenantId: string | null;
 }) => ({
 	settings: {
-		options: tenantSettingsGeneralQueryOptions,
+		options: tenantSettingsGeneralApi.settings,
 		variables: { tenantId },
 	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },

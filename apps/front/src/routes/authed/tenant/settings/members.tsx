@@ -3,8 +3,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
 	TENANT_MEMBERS_SORT,
-	tenantMembersQueryOptions,
-	tenantPendingInvitationsQueryOptions,
+	tenantMembersApi,
 } from '~/lib/query/tenant-members';
 import {
 	resolveWorkspaceTenantIdFromCache,
@@ -22,7 +21,7 @@ const tenantMembersPageQueries = ({
 	tenantId: string | null;
 }) => ({
 	members: {
-		options: tenantMembersQueryOptions,
+		options: tenantMembersApi.members,
 		variables: {
 			tenantId,
 			size: TENANT_MEMBERS_PAGE_SIZE,
@@ -30,7 +29,7 @@ const tenantMembersPageQueries = ({
 		},
 	},
 	invitations: {
-		options: tenantPendingInvitationsQueryOptions,
+		options: tenantMembersApi.invitations,
 		variables: {
 			tenantId,
 			size: TENANT_MEMBERS_PAGE_SIZE,

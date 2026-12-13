@@ -6,13 +6,14 @@ import {
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
+import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
 /**
  * The one place a `lib/query` declaration obtains an API client (#2766).
  *
  * Strategy pattern: the client a request reads through is the ONLY thing that
- * varies between scopes, so each scope is a `() => ApiClient` strategy and the
- * wrapper below is written once. `router` builds the key (`[...family, leaf,
+ * varies between scopes, so each scope is a `(variables) => ApiClient` strategy
+ * (most ignore the variables) and the wrapper below is written once. `router` builds the key (`[...family, leaf,
  * variables]`), so a fetcher can only reach what its variables carry.
  *
  * Why not middleware (`use`): kit middleware wraps the HOOK only —
@@ -34,7 +35,7 @@ type ScopedQueryConfig<TData, TVariables> = Omit<
 };
 
 /** An empty API response is a failure, never `undefined` data (v5 rejects it). */
-const required = <TData>(
+export const required = <TData>(
 	result: TData | null | undefined,
 	resource?: string,
 ): TData => {
@@ -52,8 +53,16 @@ type ScopedMutationConfig<TData, TVariables> = Omit<
 	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
 };
 
-const scoped = (pickClient: () => ApiClient) => ({
-	query: <TData, TVariables = void>({
+/** What a leaf's variables default to: none, unless the scope reads them. */
+type DefaultVariables<TScope> = Extract<
+	unknown extends TScope ? void : TScope,
+	TScope
+>;
+
+const scoped = <TScope = unknown>(
+	pickClient: (variables: TScope) => ApiClient,
+) => ({
+	query: <TData, TVariables extends TScope = DefaultVariables<TScope>>({
 		fetch,
 		resource,
 		...options
@@ -61,15 +70,16 @@ const scoped = (pickClient: () => ApiClient) => ({
 		router.query<TData, TVariables>({
 			...options,
 			fetcher: async (variables) =>
-				required(await fetch(pickClient(), variables), resource),
+				required(await fetch(pickClient(variables), variables), resource),
 		}),
-	mutation: <TData, TVariables = void>({
+	mutation: <TData, TVariables extends TScope = DefaultVariables<TScope>>({
 		run,
 		...options
 	}: ScopedMutationConfig<TData, TVariables>) =>
 		router.mutation<TData, TVariables>({
 			...options,
-			mutationFn: (variables: TVariables) => run(pickClient(), variables),
+			mutationFn: (variables: TVariables) =>
+				run(pickClient(variables), variables),
 		}),
 });
 
@@ -79,6 +89,11 @@ export const staff = scoped(() => getClientManager().getOrCreateStaffClient());
 /** The tenant-scope client (workspace picker, tenant permissions). */
 export const tenantScope = scoped(() =>
 	getClientManager().getOrCreateTenantScopeClient(),
+);
+
+/** The client of the tenant a leaf's `tenantId` variable names (`X-Tenant-Id`). */
+export const tenant = scoped(({ tenantId }: { tenantId: string | null }) =>
+	getClientManager().getOrCreateClient(requireTenantId(tenantId)),
 );
 
 /** The scope-neutral session client (`/auth/user-auth-data`). */

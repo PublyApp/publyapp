@@ -1,7 +1,7 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import type { QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
 	toRootRelativeApiFileUrl,
@@ -11,8 +11,9 @@ import type {
 	AccountProfileResult,
 	UpdateAccountProfileBody,
 } from '@org/client-ts/models/index';
-import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+
+import { required, tenant } from './kit';
 
 export type TenantAccountProfile = {
 	id: string;
@@ -29,9 +30,6 @@ export type AccountProfileUpdateInput = {
 	lastName?: string | null;
 	avatarUrl?: string | null;
 };
-
-/** @internal Unscoped — the tenant id is appended by the hooks below. */
-const ACCOUNT_PROFILE_QUERY_KEY = ['account-profile'] as const;
 
 const normalizeString = (value: string | null | undefined): string | null => {
 	if (typeof value !== 'string') {
@@ -64,34 +62,6 @@ export const toAccountProfile = (
 		avatarUrl: normalizeNullableFileUrl(result?.avatarUrl),
 		displayName: getUserFullName({ firstName, lastName }) || null,
 	};
-};
-
-const fetchAccountProfile = async (
-	tenantId: string,
-): Promise<AccountProfileResult> => {
-	const client = getClientManager().getOrCreateClient(tenantId);
-	const result = await client.account.profile.get();
-
-	if (!result) {
-		throw new Error('tenant account role result was empty');
-	}
-
-	return result;
-};
-
-const updateAccountProfile = async (
-	input: AccountProfileUpdateInput,
-): Promise<AccountProfileResult> => {
-	const client = getClientManager().getOrCreateClient(input.tenantId);
-	const result = await client.account.profile.patch(
-		buildUpdateAccountProfileBody(input),
-	);
-
-	if (!result) {
-		throw new Error('updated tenant account role result was empty');
-	}
-
-	return result;
 };
 
 const normalizeUpdateStringField = (
@@ -138,16 +108,26 @@ export const buildUpdateAccountProfileBody = (
 	return body;
 };
 
-export const accountProfileQueryOptions = {
-	queryKey: ({ tenantId }: { tenantId: string | null }): QueryKey => [
-		'tenant',
-		...ACCOUNT_PROFILE_QUERY_KEY,
-		tenantId,
-	],
-	fetcher: (variables: { tenantId: string | null }) => {
-		return fetchAccountProfile(requireTenantId(variables.tenantId));
+/** The `tenant-account-profile` family (#2766): the signed-in user's
+ * tenant-scoped profile and its update, through the named tenant's client. */
+export const tenantAccountProfileApi = router(
+	['tenant', 'tenant-account-profile'],
+	{
+		profile: tenant.query<AccountProfileResult, { tenantId: string | null }>({
+			resource: 'tenant account profile',
+			fetch: (client) => client.account.profile.get(),
+		}),
+		update: tenant.mutation<AccountProfileResult, AccountProfileUpdateInput>({
+			run: async (client, input) =>
+				required(
+					await client.account.profile.patch(
+						buildUpdateAccountProfileBody(input),
+					),
+					'updated tenant account profile',
+				),
+		}),
 	},
-};
+);
 
 /**
  * The signed-in user's tenant-scoped profile. `tenantId` comes from the
@@ -155,30 +135,25 @@ export const accountProfileQueryOptions = {
  * disabled until a tenant is actually resolved.
  */
 export const useAccountProfileQuery = (tenantId: string | null) =>
-	useQuery({
-		queryKey: accountProfileQueryOptions.queryKey({ tenantId }),
-		queryFn: () => accountProfileQueryOptions.fetcher({ tenantId }),
+	tenantAccountProfileApi.profile.useQuery({
+		variables: { tenantId },
 		enabled: tenantId !== null,
 	});
 
-export const useUpdateAccountProfileMutation = () => {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationKey: ['tenant', ...ACCOUNT_PROFILE_QUERY_KEY, 'update'],
-		mutationFn: updateAccountProfile,
-		onSuccess: (_data, variables) => {
-			void queryClient.invalidateQueries({
-				queryKey: ['tenant', ...ACCOUNT_PROFILE_QUERY_KEY, variables.tenantId],
-			});
-		},
-	});
-};
-
 export const invalidateAccountProfileQuery = async (
-	queryClient: QueryClient,
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ): Promise<void> => {
 	await queryClient.invalidateQueries({
-		queryKey: ['tenant', ...ACCOUNT_PROFILE_QUERY_KEY, tenantId],
+		queryKey: tenantAccountProfileApi.profile.getKey({ tenantId }),
+	});
+};
+
+export const useUpdateAccountProfileMutation = () => {
+	const queryClient = useQueryClient();
+	return tenantAccountProfileApi.update.useMutation({
+		onSuccess: (_data, variables) => {
+			void invalidateAccountProfileQuery(queryClient, variables.tenantId);
+		},
 	});
 };
