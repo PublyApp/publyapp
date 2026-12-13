@@ -421,7 +421,7 @@ public class AccountService : IAccountService {
 		int? limit = null,
 		CancellationToken cancellationToken = default
 	) {
-		var effectiveLimit = limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = limit ?? AppEnvironment.DEFAULT_PAGE_LIMIT;
 
 		var query =
 			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()

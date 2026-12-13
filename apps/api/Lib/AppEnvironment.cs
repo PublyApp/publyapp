@@ -198,9 +198,12 @@ public class AppEnvironment {
 
 	// ========== Constants (hardcoded, not from environment) ==========
 #pragma warning disable CA1822
+	public const int DEFAULT_PAGE_LIMIT = 100;
+
+	// Bridge for five callers above the function cap; removed by #2830.
 	public int PAGINATION_DEFAULT_LIMIT {
 		get {
-			return 100;
+			return AppEnvironment.DEFAULT_PAGE_LIMIT;
 		}
 	}
 
