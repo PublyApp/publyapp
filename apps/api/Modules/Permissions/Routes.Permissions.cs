@@ -18,5 +18,11 @@ public static partial class Routes {
 				public const string Tenant = "/tenant";
 			}
 		}
+
+		/// <summary>Tenant API routes (tenant self-service, read-only)</summary>
+		public static class ForTenant {
+			public const string Root = "/permissions";
+			public const string Catalog = "/catalog";
+		}
 	}
 }
