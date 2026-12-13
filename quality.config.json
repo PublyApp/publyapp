@@ -85,8 +85,33 @@
 	"tolerancePer1k": 0.5,
 	"functionCap": 15,
 	"prSizeMaxLines": 600,
-	"exceptions": [],
+	"exceptions": [
+		{
+			"path": "packages/lint-ts/src/lib/module-order-analysis.ts",
+			"name": "analyzeModuleOrder",
+			"reason": "#1961 mechanical arrow-body-style fix, complexity unchanged"
+		},
+		{
+			"path": "packages/lint-ts/src/publy/func-style-config.test.ts",
+			"name": "gitIgnoreCheckerForWorkspace",
+			"reason": "#1961 mechanical arrow-body-style fix, complexity unchanged"
+		},
+		{
+			"path": "packages/lint-ts/src/publy/func-style-config.test.ts",
+			"name": "scanFuncStyleSuppressions",
+			"reason": "#1961 mechanical arrow-body-style fix, complexity unchanged"
+		},
+		{
+			"path": "packages/lint-ts/src/publy/prefer-query-display.ts",
+			"name": "scanInner",
+			"reason": "#1961 mechanical arrow-body-style fix, complexity unchanged"
+		}
+	],
 	"ownerApproved": [
+		"exception:packages/lint-ts/src/lib/module-order-analysis.ts::analyzeModuleOrder",
+		"exception:packages/lint-ts/src/publy/func-style-config.test.ts::gitIgnoreCheckerForWorkspace",
+		"exception:packages/lint-ts/src/publy/func-style-config.test.ts::scanFuncStyleSuppressions",
+		"exception:packages/lint-ts/src/publy/prefer-query-display.ts::scanInner",
 		"tests-api.complexityPer1k=25.7",
 		"tests-front.complexityPer1k=49.1"
 	]
