@@ -5,13 +5,17 @@ services:
   publyapp-api:
     # Immutable release tag, never :latest (design §3.4, F14): a mixed-version fleet must
     # be an explicit, inspectable state, not an accident of pull timing.
-    image: ghcr.io/publyapp/publyapp/api:55eb80d0065de3abde65341b3e8aff44726c5559
+    image: ghcr.io/publyapp/publyapp/api:bbccb4705370c029316a46e83195626caf249c9e
     restart: unless-stopped
     # > host ShutdownTimeout (30 s) so graceful drain wins over SIGKILL (design §3.6, F19).
     stop_grace_period: 45s
+    # RAM cap (plain docker compose honours mem_limit; without memswap_limit the host may swap instead of killing); sized from observed RSS (#2808).
+    mem_limit: 512m
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - DOTNET_ENVIRONMENT=Production
+      # Workstation GC: Server GC reserves a heap per core and inflates idle RSS. Flip back to 1 here (no rebuild) if throughput suffers.
+      - DOTNET_gcServer=0
       - ASPNETCORE_URLS=http://+:5000
       # This container runs ONLY the HTTP surface; the job engine runs in
       # publyapp-worker below (design §3.2/§3.4).
@@ -121,14 +125,18 @@ services:
   # background job engine (queue processor, scheduler leader + Quartz, outbox
   # dispatchers) and serves NO HTTP (design §3.2/§3.4/§3.5).
   publyapp-worker:
-    image: ghcr.io/publyapp/publyapp/api:55eb80d0065de3abde65341b3e8aff44726c5559 # same image as api, immutable tag (F14)
+    image: ghcr.io/publyapp/publyapp/api:bbccb4705370c029316a46e83195626caf249c9e # same image as api, immutable tag (F14)
     restart: unless-stopped
     # Above the ~30 s Quartz-drain / graceful-shutdown budget (HostOptions.ShutdownTimeout,
     # design §3.6); Compose's 10 s default would SIGKILL mid-drain (audit F19).
     stop_grace_period: 45s
+    # RAM cap (plain docker compose honours mem_limit; without memswap_limit the host may swap instead of killing); sized from observed RSS (#2808).
+    mem_limit: 1g
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - DOTNET_ENVIRONMENT=Production
+      # Workstation GC: Server GC reserves a heap per core and inflates idle RSS. Flip back to 1 here (no rebuild) if throughput suffers.
+      - DOTNET_gcServer=0
       - APP_ROLE=worker
       - POSTGRES_CONNECTION_STRING=${POSTGRES_CONNECTION_STRING};MaxPoolSize=30
       - FRONT_URL=${FRONT_URL}
@@ -193,7 +201,7 @@ services:
   # file declares no `depends_on`, it starts concurrently with api and worker, which gate their
   # own readiness against it (see the worker startup gate and the API readiness probe).
   publyapp-migrate:
-    image: ghcr.io/publyapp/publyapp/migrate:55eb80d0065de3abde65341b3e8aff44726c5559
+    image: ghcr.io/publyapp/publyapp/migrate:bbccb4705370c029316a46e83195626caf249c9e
     # One-shot: run once per deploy, never restart. `restart: "no"` governs under plain
     # `docker compose` (the Compose mode recorded on this instance); `deploy.restart_policy`
     # below is the Compose deploy-spec equivalent, which Compose honors when present and falls
@@ -250,7 +258,7 @@ services:
       - dokploy-network
 
   publyapp-front:
-    image: ghcr.io/publyapp/publyapp/front:55eb80d0065de3abde65341b3e8aff44726c5559
+    image: ghcr.io/publyapp/publyapp/front:bbccb4705370c029316a46e83195626caf249c9e
     restart: unless-stopped
     environment:
       - NODE_ENV=production
