@@ -4,7 +4,7 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import {
 	buildUpdateTenantSettingsGeneralBody,
-	tenantSettingsGeneralQueryOptions,
+	tenantSettingsGeneralApi,
 	toTenantSettingsGeneral,
 } from './tenant-settings-general';
 
@@ -136,10 +136,15 @@ describe('buildUpdateTenantSettingsGeneralBody', () => {
 	});
 });
 
-describe('tenantSettingsGeneralQueryOptions', () => {
-	test('factory key is the key the hook built before extraction', () => {
+describe('tenantSettingsGeneralApi', () => {
+	test('the settings leaf is keyed under the family and the tenant', () => {
 		expect(
-			tenantSettingsGeneralQueryOptions.queryKey({ tenantId: 'tenant-42' }),
-		).toEqual(['tenant', 'tenant-settings-general', 'tenant-42']);
+			tenantSettingsGeneralApi.settings.getKey({ tenantId: 'tenant-42' }),
+		).toEqual([
+			'tenant',
+			'tenant-settings-general',
+			'settings',
+			{ tenantId: 'tenant-42' },
+		]);
 	});
 });

@@ -3,8 +3,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
 	TENANT_MEMBERS_SORT,
-	tenantMembersQueryOptions,
-	tenantPendingInvitationsQueryOptions,
+	tenantMembersApi,
 } from '~/lib/query/tenant-members';
 import {
 	resolveWorkspaceTenantIdFromCache,
@@ -16,13 +15,9 @@ import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { PendingInvitationsCard, TeamMembersCard } from './_members-cards';
 
 /** The page's queries; the loader warms the cards' first page only. */
-const tenantMembersPageQueries = ({
-	tenantId,
-}: {
-	tenantId: string | null;
-}) => ({
+const tenantMembersPageQueries = ({ tenantId }: { tenantId: string }) => ({
 	members: {
-		options: tenantMembersQueryOptions,
+		options: tenantMembersApi.members,
 		variables: {
 			tenantId,
 			size: TENANT_MEMBERS_PAGE_SIZE,
@@ -30,7 +25,7 @@ const tenantMembersPageQueries = ({
 		},
 	},
 	invitations: {
-		options: tenantPendingInvitationsQueryOptions,
+		options: tenantMembersApi.invitations,
 		variables: {
 			tenantId,
 			size: TENANT_MEMBERS_PAGE_SIZE,

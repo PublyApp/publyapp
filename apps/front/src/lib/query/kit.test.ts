@@ -6,16 +6,19 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
 const mocks = vi.hoisted(() => ({
 	tenantScopeClient: { marker: 'tenant-scope' } satisfies StubApiClient,
 	sessionClient: { marker: 'session' } satisfies StubApiClient,
+	tenantClient: (tenantId: string) =>
+		({ marker: `tenant:${tenantId}` }) satisfies StubApiClient,
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
+		getOrCreateClient: (tenantId: string) => mocks.tenantClient(tenantId),
 		getOrCreateSessionClient: () => mocks.sessionClient,
 		getOrCreateTenantScopeClient: () => mocks.tenantScopeClient,
 	}),
 }));
 
-import { session, tenantScope } from './kit';
+import { session, tenant, tenantScope } from './kit';
 
 describe('kit scopes', () => {
 	test('a leaf reads through its scope client and builds its own key', async () => {
@@ -77,5 +80,32 @@ describe('kit scopes', () => {
 		await expect(api.save.mutationFn({ id: '1' })).resolves.toBe('1');
 		expect(seen).toEqual([mocks.tenantScopeClient]);
 		expect(api.save.getKey()).toEqual(['tenant', 'demo', 'save']);
+	});
+
+	test('the tenant scope reads through the client of the leaf tenantId', async () => {
+		const seen: unknown[] = [];
+		const api = router(['tenant', 'demo'], {
+			read: tenant.query<string, { tenantId: string }>({
+				fetch: (client, { tenantId }) => {
+					seen.push(client);
+					return Promise.resolve(tenantId);
+				},
+			}),
+			save: tenant.mutation<string, { tenantId: string }>({
+				run: (client, { tenantId }) => {
+					seen.push(client);
+					return Promise.resolve(tenantId);
+				},
+			}),
+		});
+
+		await api.read.fetcher({ tenantId: 'a' });
+		await api.read.fetcher({ tenantId: 'b' });
+		await api.save.mutationFn({ tenantId: 'a' });
+		expect(seen).toEqual([
+			{ marker: 'tenant:a' },
+			{ marker: 'tenant:b' },
+			{ marker: 'tenant:a' },
+		]);
 	});
 });

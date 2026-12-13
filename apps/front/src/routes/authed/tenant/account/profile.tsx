@@ -7,7 +7,7 @@ import QueryDisplay from '~/components/query-display';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	accountProfileQueryOptions,
+	tenantAccountProfileApi,
 	toAccountProfile,
 	useAccountProfileQuery,
 } from '~/lib/query/tenant-account-profile';
@@ -37,8 +37,11 @@ import { useProfileSave } from './_use-profile-save';
 
 /** The page's queries: the profile plus the picker `useResolvedWorkspaceTenantId`
  * reads (the shell observes it, so the helper never fetches it). */
-const accountProfileQueries = ({ tenantId }: { tenantId: string | null }) => ({
-	profile: { options: accountProfileQueryOptions, variables: { tenantId } },
+const accountProfileQueries = ({ tenantId }: { tenantId: string }) => ({
+	profile: {
+		options: tenantAccountProfileApi.profile,
+		variables: { tenantId },
+	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 
@@ -52,8 +55,7 @@ const accountProfileQueries = ({ tenantId }: { tenantId: string | null }) => ({
 const AccountProfilePage = () => {
 	const { t, i18n } = useTranslation(['account', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = accountProfileQueries({ tenantId });
-	const query = useAccountProfileQuery(queries.profile.variables.tenantId);
+	const query = useAccountProfileQuery(tenantId);
 	const { refetch } = query;
 	const profile = toAccountProfile(query.data);
 

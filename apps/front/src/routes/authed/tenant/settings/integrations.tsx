@@ -45,7 +45,7 @@ import {
 	type SocialVisibility,
 } from '~/lib/query/social-accounts';
 import {
-	tenantProjectsQueryOptions,
+	tenantProjectsApi,
 	useTenantProjectsQuery,
 } from '~/lib/query/tenant-projects';
 import {
@@ -383,7 +383,7 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: socialAccountsQueryOptions,
 		variables: { tenantId },
 	},
-	projects: { options: tenantProjectsQueryOptions, variables: { tenantId } },
+	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	capabilities: {
 		options: providerCapabilitiesQueryOptions,
 		variables: { tenantId },
