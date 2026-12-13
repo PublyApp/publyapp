@@ -1197,6 +1197,21 @@ public sealed class CreateTenantAsStaffSpec
 		) {
 			return Task.FromResult(true);
 		}
+
+		public Task<bool> ActorHasFullAccessAsync(
+			RoleAssignmentActor actor,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.FromResult(true);
+		}
+
+		public Task<bool> CanAssignRolesAsync(
+			RoleAssignmentActor actor,
+			IReadOnlyCollection<Guid> roleIds,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.FromResult(true);
+		}
 	}
 
 	public class ThrowingTenantServiceProxy : DispatchProxy {

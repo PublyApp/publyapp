@@ -13,13 +13,43 @@ namespace PublyApp.Api.Modules.Roles.Services;
 /// themselves (or anybody else) every right. Every assignment surface MUST call this.
 /// </summary>
 public interface IRoleAssignmentGuard {
+	/// <summary>Staff scope: is the actor a full-access staff member?</summary>
 	Task<bool> ActorHasFullAccessAsync(Guid actorUserId, CancellationToken cancellationToken = default);
 
+	/// <summary>Staff scope: may the actor hand out these roles?</summary>
 	Task<bool> CanAssignRolesAsync(
 		Guid actorUserId,
 		IReadOnlyCollection<Guid> roleIds,
 		CancellationToken cancellationToken = default
 	);
+
+	/// <summary>Is the actor full access in the scope it acts in (staff, or one tenant)?</summary>
+	Task<bool> ActorHasFullAccessAsync(
+		RoleAssignmentActor actor,
+		CancellationToken cancellationToken = default
+	);
+
+	/// <summary>May the actor hand out these roles from the scope it acts in?</summary>
+	Task<bool> CanAssignRolesAsync(
+		RoleAssignmentActor actor,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	);
+}
+
+/// <summary>
+/// Who hands out roles, and from which scope. <see cref="TenantId"/> null means the actor acts
+/// as STAFF; otherwise it acts inside that tenant, and only full access held IN that tenant
+/// counts (full access in another tenant, or as staff, does not).
+/// </summary>
+public readonly record struct RoleAssignmentActor(Guid UserId, Guid? TenantId) {
+	public static RoleAssignmentActor Staff(Guid userId) {
+		return new RoleAssignmentActor(userId, null);
+	}
+
+	public static RoleAssignmentActor InTenant(Guid userId, Guid tenantId) {
+		return new RoleAssignmentActor(userId, tenantId);
+	}
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -30,23 +60,45 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 		this._DbContext = dbContext;
 	}
 
-	public async Task<bool> ActorHasFullAccessAsync(
+	public Task<bool> ActorHasFullAccessAsync(
 		Guid actorUserId,
 		CancellationToken cancellationToken = default
 	) {
-		// Staff scope only: the caller of this guard is a staff actor handing out a
-		// staff or tenant role. Reading the role graph here (instead of the permission
-		// service) keeps this a domain service with no other domain service injected.
+		return this.ActorHasFullAccessAsync(
+			RoleAssignmentActor.Staff(actorUserId),
+			cancellationToken
+		);
+	}
+
+	public Task<bool> CanAssignRolesAsync(
+		Guid actorUserId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		return this.CanAssignRolesAsync(
+			RoleAssignmentActor.Staff(actorUserId),
+			roleIds,
+			cancellationToken
+		);
+	}
+
+	public async Task<bool> ActorHasFullAccessAsync(
+		RoleAssignmentActor actor,
+		CancellationToken cancellationToken = default
+	) {
+		// Reading the role graph here (instead of the permission service) keeps this a
+		// domain service with no other domain service injected. The query already knows
+		// both scopes: null tenant = staff accounts, a tenant id = live memberships of it.
 		return await FullAccessRoleQueries.IsFullAccessUserAsync(
 			this._DbContext,
-			actorUserId,
-			tenantId: null,
+			actor.UserId,
+			actor.TenantId,
 			cancellationToken
 		);
 	}
 
 	public async Task<bool> CanAssignRolesAsync(
-		Guid actorUserId,
+		RoleAssignmentActor actor,
 		IReadOnlyCollection<Guid> roleIds,
 		CancellationToken cancellationToken = default
 	) {
@@ -67,6 +119,6 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 			return true;
 		}
 
-		return await this.ActorHasFullAccessAsync(actorUserId, cancellationToken);
+		return await this.ActorHasFullAccessAsync(actor, cancellationToken);
 	}
 }
