@@ -51,7 +51,7 @@ export class HeadLinkDescriptorVisitor {
 
 	// One traversal collects both whole-file facts: the route-config object
 	// literals and the `head:` slot values. A third fact is one branch here,
-	// not a third O(n) walk.
+	// not a third O(n) walk. Computed once per file, in the constructor.
 	#visitNode = (node: ts.Node): void => {
 		if (ts.isCallExpression(node) && this.#isRouteCreatorCall(node)) {
 			for (const argument of node.arguments) {
@@ -91,9 +91,8 @@ export class HeadLinkDescriptorVisitor {
 		);
 	}
 
-	// Computed once per file: every object literal that provably serves as a
-	// route config — the config argument of a route-creator call, directly or
-	// through a module-scope const alias chain (`const config = {...};
+	// Records the object literal behind one route-creator argument, directly
+	// or through a module-scope const alias chain (`const config = {...};
 	// createRootRoute(config)`).
 	#recordRouteConfigArgument(argument: ts.Node): void {
 		const unwrapped = this.#context.unwrap(argument);
