@@ -1184,21 +1184,6 @@ public sealed class CreateTenantAsStaffSpec
 	private sealed class AlwaysFullAccessRoleAssignmentGuard
 		: IRoleAssignmentGuard {
 		public Task<bool> ActorHasFullAccessAsync(
-			Guid actorUserId,
-			CancellationToken cancellationToken = default
-		) {
-			return Task.FromResult(true);
-		}
-
-		public Task<bool> CanAssignRolesAsync(
-			Guid actorUserId,
-			IReadOnlyCollection<Guid> roleIds,
-			CancellationToken cancellationToken = default
-		) {
-			return Task.FromResult(true);
-		}
-
-		public Task<bool> ActorHasFullAccessAsync(
 			RoleAssignmentActor actor,
 			CancellationToken cancellationToken = default
 		) {

@@ -60,7 +60,7 @@ public sealed class BulkAssignStaffRoleUsers {
 		// A route permission alone must not let a non-full-access actor hand out the
 		// full-access role (self-grant of every permission).
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			actor.UserId,
+			RoleAssignmentActor.Staff(actor.UserId),
 			[roleIdGuid],
 			cancellationToken
 		)) {

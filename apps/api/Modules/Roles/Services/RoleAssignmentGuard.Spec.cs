@@ -109,10 +109,23 @@ public sealed class RoleAssignmentGuardSpec : IClassFixture<ApiFixture> {
 
 		var guard = new RoleAssignmentGuard(db.Context);
 
-		(await guard.CanAssignRolesAsync(staffUser, [staffRoleId])).Should().BeTrue();
-		(await guard.CanAssignRolesAsync(tenantOnlyUser, [staffRoleId])).Should().BeFalse();
-		(await guard.ActorHasFullAccessAsync(staffUser)).Should().BeTrue();
-		(await guard.ActorHasFullAccessAsync(tenantOnlyUser)).Should().BeFalse();
+		var staff = RoleAssignmentActor.Staff(staffUser);
+		var tenantOnly = RoleAssignmentActor.Staff(tenantOnlyUser);
+		(await guard.CanAssignRolesAsync(staff, [staffRoleId])).Should().BeTrue();
+		(await guard.CanAssignRolesAsync(tenantOnly, [staffRoleId])).Should().BeFalse();
+		(await guard.ActorHasFullAccessAsync(staff)).Should().BeTrue();
+		(await guard.ActorHasFullAccessAsync(tenantOnly)).Should().BeFalse();
+	}
+
+	[Fact]
+	public void ItShouldRefuseToBuildAnActorFromAnEmptyId() {
+		var staffAct = () => RoleAssignmentActor.Staff(Guid.Empty);
+		var emptyUser = () => RoleAssignmentActor.InTenant(Guid.Empty, Guid.NewGuid());
+		var emptyTenant = () => RoleAssignmentActor.InTenant(Guid.NewGuid(), Guid.Empty);
+
+		_ = staffAct.Should().Throw<ArgumentException>();
+		_ = emptyUser.Should().Throw<ArgumentException>();
+		_ = emptyTenant.Should().Throw<ArgumentException>();
 	}
 
 	private static async Task<Guid> _CreateTenantAsync(AppDbContext db) {

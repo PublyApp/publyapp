@@ -13,16 +13,6 @@ namespace PublyApp.Api.Modules.Roles.Services;
 /// themselves (or anybody else) every right. Every assignment surface MUST call this.
 /// </summary>
 public interface IRoleAssignmentGuard {
-	/// <summary>Staff scope: is the actor a full-access staff member?</summary>
-	Task<bool> ActorHasFullAccessAsync(Guid actorUserId, CancellationToken cancellationToken = default);
-
-	/// <summary>Staff scope: may the actor hand out these roles?</summary>
-	Task<bool> CanAssignRolesAsync(
-		Guid actorUserId,
-		IReadOnlyCollection<Guid> roleIds,
-		CancellationToken cancellationToken = default
-	);
-
 	/// <summary>Is the actor full access in the scope it acts in (staff, or one tenant)?</summary>
 	Task<bool> ActorHasFullAccessAsync(
 		RoleAssignmentActor actor,
@@ -38,17 +28,37 @@ public interface IRoleAssignmentGuard {
 }
 
 /// <summary>
-/// Who hands out roles, and from which scope. <see cref="TenantId"/> null means the actor acts
-/// as STAFF; otherwise it acts inside that tenant, and only full access held IN that tenant
-/// counts (full access in another tenant, or as staff, does not).
+/// Who hands out roles, and from which scope. Build it only with <see cref="Staff"/> or
+/// <see cref="InTenant"/>: the constructor is private, both factories refuse an empty Guid,
+/// and the properties have no setter (so <c>with</c> cannot change them). A staff actor has
+/// a null <see cref="TenantId"/>; a tenant actor only counts for full access held IN that
+/// tenant (full access in another tenant, or as staff, does not).
 /// </summary>
-public readonly record struct RoleAssignmentActor(Guid UserId, Guid? TenantId) {
+public sealed record RoleAssignmentActor {
+	public Guid UserId { get; }
+
+	public Guid? TenantId { get; }
+
+	private RoleAssignmentActor(Guid userId, Guid? tenantId) {
+		this.UserId = userId;
+		this.TenantId = tenantId;
+	}
+
 	public static RoleAssignmentActor Staff(Guid userId) {
-		return new RoleAssignmentActor(userId, null);
+		return new RoleAssignmentActor(RoleAssignmentActor._Required(userId, nameof(userId)), null);
 	}
 
 	public static RoleAssignmentActor InTenant(Guid userId, Guid tenantId) {
-		return new RoleAssignmentActor(userId, tenantId);
+		return new RoleAssignmentActor(
+			RoleAssignmentActor._Required(userId, nameof(userId)),
+			RoleAssignmentActor._Required(tenantId, nameof(tenantId))
+		);
+	}
+
+	private static Guid _Required(Guid value, string name) {
+		return value == Guid.Empty
+			? throw new ArgumentException("An empty Guid is not a valid id", name)
+			: value;
 	}
 }
 
@@ -58,28 +68,6 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 
 	public RoleAssignmentGuard(AppDbContext dbContext) {
 		this._DbContext = dbContext;
-	}
-
-	public Task<bool> ActorHasFullAccessAsync(
-		Guid actorUserId,
-		CancellationToken cancellationToken = default
-	) {
-		return this.ActorHasFullAccessAsync(
-			RoleAssignmentActor.Staff(actorUserId),
-			cancellationToken
-		);
-	}
-
-	public Task<bool> CanAssignRolesAsync(
-		Guid actorUserId,
-		IReadOnlyCollection<Guid> roleIds,
-		CancellationToken cancellationToken = default
-	) {
-		return this.CanAssignRolesAsync(
-			RoleAssignmentActor.Staff(actorUserId),
-			roleIds,
-			cancellationToken
-		);
 	}
 
 	public async Task<bool> ActorHasFullAccessAsync(
