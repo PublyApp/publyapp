@@ -9,8 +9,16 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateTenantSettingsGeneralQuery,
+	useUpdateTenantSettingsGeneralMutation,
+} from '~/lib/query/tenant-settings-general';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -19,18 +27,22 @@ const mocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	},
 	workspaceTenantId: 'tenant-1',
 	mutation: {
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<typeof useUpdateTenantSettingsGeneralMutation>['mutateAsync']
+			>(),
 		isPending: false,
 	},
-	invalidateTenantSettingsGeneralQuery: vi.fn(),
-	displayLocalMutationFailure: vi.fn(),
+	invalidateTenantSettingsGeneralQuery:
+		vi.fn<typeof invalidateTenantSettingsGeneralQuery>(),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
 	toastLocalMutationResult: {
-		success: vi.fn(),
-		error: vi.fn(),
+		success: vi.fn<typeof toastLocalMutationResult.success>(),
+		error: vi.fn<typeof toastLocalMutationResult.error>(),
 	},
 }));
 
@@ -120,7 +132,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './general';
 
-const TenantSettingsGeneralPage = Route.options.component as ComponentType;
+const TenantSettingsGeneralPage = routeComponent(Route);
 
 const settingsData = {
 	id: 'tenant-1',
@@ -298,7 +310,7 @@ describe('TenantSettingsGeneralPage', () => {
 		const { view } = renderPage();
 
 		expect(
-			view.container.querySelectorAll('[data-slot="skeleton"]').length,
+			view.container.querySelectorAll('div.animate-pulse').length,
 		).toBeGreaterThan(0);
 	});
 

@@ -10,7 +10,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
 
@@ -215,18 +214,10 @@ public sealed class FindTenantRolesAsStaffSpec : IClassFixture<ApiFixture> {
 
 
 	private async Task<Guid> _SeedFreshTenantAsync(string namePrefix) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 10,
-		};
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{namePrefix} {Guid.NewGuid():N}"
+		);
 	}
 
 

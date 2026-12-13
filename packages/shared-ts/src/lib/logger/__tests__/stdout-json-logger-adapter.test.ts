@@ -26,8 +26,10 @@ const make = () => {
 	return { out, hooks, kill, adapter: new StdoutJsonLoggerAdapter(out, hooks) };
 };
 
-const lines = (out: ReturnType<typeof vi.fn>): string[] =>
-	(out.mock.calls[0]?.[0] as string).trim().split('\n');
+const lines = (out: ReturnType<typeof vi.fn>): string[] => {
+	const [first] = out.mock.calls[0] ?? [];
+	return (first as string).trim().split('\n');
+};
 
 describe('StdoutJsonLoggerAdapter', () => {
 	it('writes one parseable JSON line with time, level, message, meta', async () => {
@@ -100,7 +102,7 @@ describe('StdoutJsonLoggerAdapter', () => {
 
 	it('flushes SIGTERM but leaves termination to another listener', () => {
 		const { out, hooks, kill, adapter } = make();
-		const applicationHandler = vi.fn();
+		const applicationHandler = vi.fn<() => void>();
 		hooks.on('SIGTERM', applicationHandler);
 		adapter.write(entry());
 
@@ -121,14 +123,14 @@ describe('StdoutJsonLoggerAdapter', () => {
 
 	it('registers the signal hooks once per target even with several adapters', () => {
 		const { hooks } = make();
-		new StdoutJsonLoggerAdapter(vi.fn(), hooks);
+		new StdoutJsonLoggerAdapter(vi.fn<(chunk: string) => void>(), hooks);
 		expect(hooks.listenerCount('SIGTERM')).toBe(1);
 		expect(hooks.listenerCount('SIGINT')).toBe(1);
 	});
 
 	it('flushes every adapter of the target on SIGTERM', () => {
 		const { out, hooks, adapter } = make();
-		const secondOut = vi.fn();
+		const secondOut = vi.fn<(chunk: string) => void>();
 		const second = new StdoutJsonLoggerAdapter(secondOut, hooks);
 		adapter.write(entry());
 		second.write(entry());
@@ -149,7 +151,7 @@ describe('StdoutJsonLoggerAdapter', () => {
 				kill,
 			},
 		);
-		const gracefulShutdown = vi.fn();
+		const gracefulShutdown = vi.fn<() => void>();
 		hooks.once('SIGTERM', gracefulShutdown);
 		const adapter = new StdoutJsonLoggerAdapter(out, hooks);
 		adapter.write(entry());
@@ -164,7 +166,7 @@ describe('StdoutJsonLoggerAdapter', () => {
 	it('registers the exit hooks once per target, whatever the number of adapters', () => {
 		const { hooks } = make();
 		for (let index = 0; index < 15; index += 1) {
-			new StdoutJsonLoggerAdapter(vi.fn(), hooks);
+			new StdoutJsonLoggerAdapter(vi.fn<(chunk: string) => void>(), hooks);
 		}
 		expect(hooks.listenerCount('beforeExit')).toBe(1);
 		expect(hooks.listenerCount('exit')).toBe(1);

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { logger } from '@org/shared-ts/lib/logger';
 
 // Mock the env module so we can control PUBLIC_ORIGIN per test
-const mockGetServerEnv = vi.fn();
-const mockGetPublicEnv = vi.fn();
+const mockGetServerEnv = vi.fn<typeof import('./lib/env').getServerEnv>();
+const mockGetPublicEnv = vi.fn<typeof import('./lib/env').getPublicEnv>();
 vi.mock('./lib/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./lib/env')>();
 	return {
@@ -15,7 +15,8 @@ vi.mock('./lib/env', async (importOriginal) => {
 });
 
 // Import after mock
-const { resolveOrigin, validateRuntimeEnv } = await import('./server');
+const { redirectToCanonicalHost, resolveOrigin, validateRuntimeEnv } =
+	await import('./server');
 
 // `vi.spyOn` takes the object and a string — no `logger.warn` in value position,
 // so typescript/unbound-method has nothing to flag, and vitest keeps the spy
@@ -201,5 +202,70 @@ describe('resolveOrigin — host-header injection guard (A1/A5)', () => {
 
 			expect(() => validateRuntimeEnv()).not.toThrow();
 		});
+	});
+});
+
+describe('redirectToCanonicalHost (#2820)', () => {
+	const withOrigin = (publicOrigin: string | undefined): void => {
+		mockGetServerEnv.mockReturnValue({
+			apiBaseUrl: 'http://localhost:5000',
+			nodeEnv: 'production',
+			publicOrigin,
+		});
+	};
+	const req = (url: string, host: string): Request =>
+		new Request(url, { headers: { host } });
+
+	test('308 to PUBLIC_ORIGIN keeping path and query', () => {
+		withOrigin('https://publyapp.com');
+		const response = redirectToCanonicalHost(
+			req('http://internal:3000/login?next=%2Fa&x=1', 'www.publyapp.com'),
+		);
+		expect(response?.status).toBe(308);
+		expect(response?.headers.get('location')).toBe(
+			'https://publyapp.com/login?next=%2Fa&x=1',
+		);
+	});
+
+	test('/health is never redirected', () => {
+		withOrigin('https://publyapp.com');
+		expect(
+			redirectToCanonicalHost(
+				req('http://internal:3000/health', 'www.publyapp.com'),
+			),
+		).toBeUndefined();
+	});
+
+	test('the container health check on 127.0.0.1 is not redirected', () => {
+		withOrigin('https://publyapp.com');
+		expect(
+			redirectToCanonicalHost(
+				req('http://127.0.0.1:3000/health', '127.0.0.1:3000'),
+			),
+		).toBeUndefined();
+	});
+
+	test('another host is not redirected and the guard still uses the configured origin', () => {
+		withOrigin('https://publyapp.com');
+		const request = req('http://internal:3000/', 'www.evil.example');
+		expect(redirectToCanonicalHost(request)).toBeUndefined();
+		expect(resolveOrigin(request)).toBe('https://publyapp.com');
+		expect(warnSpy).toHaveBeenCalledWith(
+			'resolveOrigin: request host https://www.evil.example does not match PUBLIC_ORIGIN https://publyapp.com; using configured origin',
+		);
+	});
+
+	test('no redirect without PUBLIC_ORIGIN', () => {
+		withOrigin(undefined);
+		expect(
+			redirectToCanonicalHost(req('http://internal:3000/', 'www.publyapp.com')),
+		).toBeUndefined();
+	});
+
+	test('no redirect when PUBLIC_ORIGIN is itself www', () => {
+		withOrigin('https://www.publyapp.com');
+		expect(
+			redirectToCanonicalHost(req('http://internal:3000/', 'www.publyapp.com')),
+		).toBeUndefined();
 	});
 });

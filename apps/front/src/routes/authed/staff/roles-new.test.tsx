@@ -1,13 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
+import type { UseNavigateResult } from '@tanstack/react-router';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
 	createElement,
 	type ChangeEvent,
@@ -18,12 +14,25 @@ import { Controller, FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffRolesQueryModule = typeof import('~/lib/query/staff-roles');
+type CreateStaffRoleFn = ReturnType<
+	StaffRolesQueryModule['useCreateStaffRoleMutation']
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	useCreateStaffRoleMutation: vi.fn(),
-	useStaffPermissionCatalogQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	navigate: vi.fn<UseNavigateResult<string>>(),
+	useCreateStaffRoleMutation:
+		vi.fn<() => { mutateAsync: CreateStaffRoleFn; isPending: boolean }>(),
+	useStaffPermissionCatalogQuery:
+		vi.fn<
+			(
+				...args: Parameters<
+					StaffRolesQueryModule['useStaffPermissionCatalogQuery']
+				>
+			) => ReturnType<typeof buildPermissionCatalogQuery>
+		>(),
+	shouldLogoutForFailure: vi.fn<(_: unknown) => boolean>(() => false),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -226,36 +235,28 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { buildStaffPermissionOptions } from './_staff-permission-options';
 import { Route } from './roles-new';
 
-const buildPermissionCatalogQuery = (
-	overrides: Record<string, unknown> = {},
-) => ({
-	data: {
-		additionalData: {
-			users: {
-				read: {
-					key: 'staff.users.read',
-					name: 'Read users',
-					description: 'Read staff users',
+const buildPermissionCatalogQuery = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: {
+			additionalData: {
+				users: {
+					read: {
+						key: 'staff.users.read',
+						name: 'Read users',
+						description: 'Read staff users',
+					},
 				},
 			},
 		},
-	},
-	isPending: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	...overrides,
-});
+		...overrides,
+	});
 
-const renderPage = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff role create route', () => {
 	beforeEach(() => {
@@ -269,7 +270,9 @@ describe('staff role create route', () => {
 			buildPermissionCatalogQuery(),
 		);
 		mocks.useCreateStaffRoleMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({ roleId: 'role-1' }),
+			mutateAsync: vi
+				.fn<CreateStaffRoleFn>()
+				.mockResolvedValue({ roleId: 'role-1' }),
 			isPending: false,
 		});
 	});
@@ -339,7 +342,7 @@ describe('staff role create route', () => {
 	});
 
 	test('links back to the staff roles list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -357,20 +360,22 @@ describe('staff role create route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
 
 	test('submits the role and returns to the roles list', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ roleId: 'role-1' });
+		const mutateAsync = vi
+			.fn<CreateStaffRoleFn>()
+			.mockResolvedValue({ roleId: 'role-1' });
 
 		mocks.useCreateStaffRoleMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const picker = screen.getByRole('button', {
 			name: 'Choose icon and color',
@@ -417,7 +422,7 @@ describe('staff role create route', () => {
 
 	test('renders logout redirect for submit 401 failures', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<CreateStaffRoleFn>()
 			.mockRejectedValue(new Response(null, { status: 401 }));
 
 		mocks.useCreateStaffRoleMutation.mockReturnValue({
@@ -428,7 +433,7 @@ describe('staff role create route', () => {
 			(error: unknown) => error instanceof Response && error.status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
@@ -446,7 +451,7 @@ describe('staff role create route', () => {
 
 	test('leaves general submit failures to central feedback and stays on the page', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<CreateStaffRoleFn>()
 			.mockRejectedValue(new Response(null, { status: 403 }));
 
 		mocks.useCreateStaffRoleMutation.mockReturnValue({
@@ -457,7 +462,7 @@ describe('staff role create route', () => {
 			(error: unknown) => error instanceof Response && error.status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
@@ -474,7 +479,7 @@ describe('staff role create route', () => {
 	});
 
 	test('maps known server validation fields inline without a general banner', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
+		const mutateAsync = vi.fn<CreateStaffRoleFn>().mockRejectedValue({
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
@@ -485,7 +490,7 @@ describe('staff role create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
@@ -502,7 +507,7 @@ describe('staff role create route', () => {
 	});
 
 	test('shows unmappable server validation in an inline form summary', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
+		const mutateAsync = vi.fn<CreateStaffRoleFn>().mockRejectedValue({
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
@@ -513,7 +518,7 @@ describe('staff role create route', () => {
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
@@ -528,15 +533,44 @@ describe('staff role create route', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
-	// users-auth-r1-F4: this Back-link-only create route had no `useBlocker`,
-	// so a Back click discarded a dirty draft with no confirmation.
-	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ roleId: 'role-1' });
+	test('shows a rejected save with no field detail as the inline root banner', async () => {
+		const mutateAsync = vi.fn<CreateStaffRoleFn>().mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The role could not be saved.',
+		});
 		mocks.useCreateStaffRoleMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
+			target: { value: 'Platform admin' },
+		});
+		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
+		);
+
+		expect(
+			await screen.findByText('The role could not be saved.'),
+		).toBeTruthy();
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	// users-auth-r1-F4: this Back-link-only create route had no `useBlocker`,
+	// so a Back click discarded a dirty draft with no confirmation.
+	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
+		const mutateAsync = vi
+			.fn<CreateStaffRoleFn>()
+			.mockResolvedValue({ roleId: 'role-1' });
+		mocks.useCreateStaffRoleMutation.mockReturnValue({
+			mutateAsync,
+			isPending: false,
+		});
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -558,13 +592,13 @@ describe('staff role create route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));

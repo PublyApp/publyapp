@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 
+using PublyApp.Api.Lib.Utils;
+
 namespace PublyApp.Api.Modules.Aggregators.Fakes;
 
 /// <summary>One account the fake aggregator lists.</summary>
@@ -15,6 +17,8 @@ public sealed record FakeAggregatorAccount(
 /// In-process stand-in for the aggregator's HTTP API (the Zernio subset the slices use):
 /// specs never touch the real network. Answers <c>GET /accounts</c> 200 for a key in
 /// <see cref="ValidKeys"/>, 401 otherwise, and records every request's path and key.
+/// <c>POST /posts</c> answers per <see cref="PostResponder"/>; by default it publishes and
+/// replays the original post for a repeated <c>Idempotency-Key</c>, like the real service.
 /// </summary>
 public sealed class FakeAggregatorServer : HttpMessageHandler {
 	/// <summary>The one key the e2e stack's fake aggregator accepts (never a real key).</summary>
@@ -29,12 +33,24 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 	// When set, every call answers this status instead (503 = down, 429 = limited).
 	public HttpStatusCode? ForcedStatus { get; set; }
 
+	/// <summary>Every <c>POST /posts</c> received: the idempotency key and the JSON body.</summary>
+	public System.Collections.Concurrent.ConcurrentQueue<(string? IdempotencyKey, string Body)> Posts { get; } = new();
+
+	/// <summary>Overrides the answer of a <c>POST /posts</c> (status, JSON body).</summary>
+	public Func<(HttpStatusCode Status, string Json)>? PostResponder { get; set; }
+
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _Replays = new();
+
 	protected override Task<HttpResponseMessage> SendAsync(
 		HttpRequestMessage request,
 		CancellationToken cancellationToken
 	) {
 		var key = request.Headers.Authorization?.Parameter;
 		this.Requests.Enqueue((request.RequestUri?.AbsolutePath ?? string.Empty, key));
+		if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.EndsWith("/posts", StringComparison.Ordinal) == true) {
+			return this._AnswerPostAsync(request, key, cancellationToken);
+		}
+
 		var status = this.ForcedStatus
 			?? (key is not null && this.ValidKeys.Contains(key) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized);
 		// Never echoes the key; a real aggregator may quote it, which the sanitiser covers.
@@ -43,6 +59,53 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 				FakeAggregatorServer._Body(this.Accounts), System.Text.Encoding.UTF8, "application/json"
 			),
 		});
+	}
+
+	private async Task<HttpResponseMessage> _AnswerPostAsync(
+		HttpRequestMessage request,
+		string? key,
+		CancellationToken cancellationToken
+	) {
+		var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+		var idempotencyKey = request.Headers.TryGetValues("Idempotency-Key", out var values) ? values.FirstOrDefault() : null;
+		this.Posts.Enqueue((idempotencyKey, body));
+		if (this.ForcedStatus is { } forced) {
+			return JsonHttpResponse.Create((int)forced, "{}");
+		}
+
+		if (key is null || !this.ValidKeys.Contains(key)) {
+			return JsonHttpResponse.Create((int)HttpStatusCode.Unauthorized, "{}");
+		}
+
+		if (this.PostResponder is { } responder) {
+			var (status, json) = responder();
+			return JsonHttpResponse.Create((int)status, json);
+		}
+
+		if (idempotencyKey is not null && this._Replays.TryGetValue(idempotencyKey, out var original)) {
+			return JsonHttpResponse.Create((int)HttpStatusCode.OK, original);
+		}
+
+		var id = $"post-{Guid.NewGuid():N}";
+		var published = JsonSerializer.Serialize(new {
+			post = new {
+				_id = id,
+				// What the post says now: a replay returns the ORIGINAL text.
+				content = JsonElement.Parse(body).GetProperty("content").GetString(),
+				status = "published",
+				platforms = new[] { new {
+					platform = "facebook",
+					status = "published",
+					platformPostId = $"fb-{id}",
+					platformPostUrl = $"https://facebook.example/{id}",
+				} },
+			},
+		});
+		if (idempotencyKey is not null) {
+			this._Replays[idempotencyKey] = published;
+		}
+
+		return JsonHttpResponse.Create((int)HttpStatusCode.Created, published);
 	}
 
 	private static string _Body(List<FakeAggregatorAccount> accounts) {

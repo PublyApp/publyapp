@@ -79,7 +79,8 @@ public sealed class SocialAccountPublicationLifecycleSpec : IClassFixture<ApiFix
 		pastDue.Status.Should().Be(
 			PublicationStatus.Paused, "a past-due row must never fire late"
 		);
-		pastDue.LastError.Should().Contain("choose a new time");
+		pastDue.LastError.Should().BeNull("the sentence is the front's, keyed by the reason");
+		pastDue.FailureReason.Should().Be(PublicationFailureReason.MissedWhilePaused);
 		pastDue.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
 	}
 
@@ -110,7 +111,8 @@ public sealed class SocialAccountPublicationLifecycleSpec : IClassFixture<ApiFix
 			publication.Status.Should().Be(
 				PublicationStatus.Paused, "disconnect stops everything non-terminal"
 			);
-			publication.LastError.Should().Contain("disconnected");
+			publication.LastError.Should().BeNull("the sentence is the front's, keyed by the reason");
+			publication.FailureReason.Should().Be(PublicationFailureReason.AccountDisconnected);
 		}
 	}
 

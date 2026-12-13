@@ -1,3 +1,5 @@
+import { getCachedNumberFormat } from '~/lib/intl/number-format';
+
 /**
  * One byte-size formatter for the whole front, driven by the UI language:
  * « 16.8 MB » in English, « 16,8 Mo » in French (Intl decimal separator,
@@ -9,19 +11,6 @@ const UNITS = {
 	en: ['B', 'KB', 'MB', 'GB'],
 	fr: ['o', 'Ko', 'Mo', 'Go'],
 } as const;
-
-/** Building an `Intl.NumberFormat` is slow; keep one per locale. */
-const formatters = new Map<string, Intl.NumberFormat>();
-
-const numberFormat = (locale: string): Intl.NumberFormat => {
-	const cached = formatters.get(locale);
-	if (cached) {
-		return cached;
-	}
-	const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-	formatters.set(locale, formatter);
-	return formatter;
-};
 
 /** `size` rounds to the nearest tenth (a file's size); `limit` floors it, so a
  * displayed cap never reads above the real one (8 388 608 B → « 8,3 MB »). */
@@ -54,5 +43,5 @@ export const formatBytes = (
 		exponent += 1;
 		value = round(safe / 1000 ** exponent);
 	}
-	return `${numberFormat(locale).format(value)} ${units[exponent]}`;
+	return `${getCachedNumberFormat(locale, { maximumFractionDigits: 1 }).format(value)} ${units[exponent]}`;
 };

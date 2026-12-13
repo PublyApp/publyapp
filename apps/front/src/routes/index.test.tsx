@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
@@ -25,6 +25,17 @@ vi.mock('@tanstack/react-router', () => ({
 const marketingFlags = vi.hoisted(() => ({
 	customerLogos: false,
 	socialProof: false,
+}));
+
+const languageMocks = vi.hoisted(() => ({
+	switchLocale: vi.fn<(locale: string) => Promise<void>>(),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: languageMocks.switchLocale,
+		isSwitching: false,
+	}),
 }));
 
 vi.mock('~/lib/flags', async (importOriginal) => {
@@ -56,7 +67,7 @@ const TOUR_TAB_IDS = [
 
 const ALWAYS_VISIBLE_MARKETING_SECTION_COUNT = 9;
 
-const LandingPage = Route.options.component as () => ReactElement;
+const LandingPage = routeComponent(Route);
 
 const renderLandingPage = () => render(<LandingPage />);
 
@@ -72,6 +83,7 @@ describe('marketing landing route', () => {
 
 	afterEach(() => {
 		cleanup();
+		vi.clearAllMocks();
 	});
 
 	test('renders core landing sections and copy', () => {
@@ -82,6 +94,17 @@ describe('marketing landing route', () => {
 		expect(screen.getByText('landing-bento-title')).not.toBeNull();
 		expect(screen.getByText('landing-timeline-title')).not.toBeNull();
 		expect(screen.getByText('landing-faq-title')).not.toBeNull();
+	});
+
+	test('offers the language switch in the landing header and flips to French', async () => {
+		renderLandingPage();
+
+		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByTestId('landing-language-button'));
+		fireEvent.click(await screen.findByTestId('landing-language-fr'));
+
+		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
 	});
 
 	test('renders all beta pricing tiers with struck-through prices and signup CTAs', () => {
@@ -293,13 +316,11 @@ describe('marketing landing route', () => {
 			const panel = container.querySelector(
 				`#tour-accordion-panel-${id}`,
 			) as HTMLDivElement;
-			if (id === 'calendar') {
-				expect(panel.hidden).toBe(false);
-				expect(panel.getAttribute('aria-hidden')).toBe('false');
-			} else {
-				expect(panel.hidden).toBe(true);
-				expect(panel.getAttribute('aria-hidden')).toBe('true');
-			}
+			const expanded = id === 'calendar';
+			expect([panel.hidden, panel.getAttribute('aria-hidden')]).toEqual([
+				!expanded,
+				String(!expanded),
+			]);
 		}
 	});
 });

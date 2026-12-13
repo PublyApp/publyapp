@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -139,32 +140,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			return new BulkStaffUserActionResult(0, 0, []);
 		}
 
-		var liveUserStatuses = await this._FindLiveStaffUserStatusesAsync(
-			requestedIds,
-			cancellationToken
-		);
-
-		var failedItems = new List<BulkStaffUserFailedItem>();
-		var candidateUserIds = new List<Guid>();
-
-		foreach (var userId in requestedIds) {
-			if (!liveUserStatuses.TryGetValue(userId, out var status)) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
-				continue;
-			}
-
-			if (status == UserStatus.Suspended) {
-				failedItems.Add(
-					new BulkStaffUserFailedItem(
-						userId,
-						"User is already suspended"
-					)
-				);
-				continue;
-			}
-
-			candidateUserIds.Add(userId);
-		}
+		var (failedItems, candidateUserIds) =
+			await this._SelectBulkStaffUserCandidatesAsync(
+				requestedIds,
+				invalidStatusError:
+					StaffUserLifecycleService._SuspendStatusError,
+				cancellationToken
+			);
 
 		var succeededCount = 0;
 		var now = DateTime.UtcNow;
@@ -249,32 +231,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			return new BulkStaffUserActionResult(0, 0, []);
 		}
 
-		var liveUserStatuses = await this._FindLiveStaffUserStatusesAsync(
-			requestedIds,
-			cancellationToken
-		);
-
-		var failedItems = new List<BulkStaffUserFailedItem>();
-		var candidateUserIds = new List<Guid>();
-
-		foreach (var userId in requestedIds) {
-			if (!liveUserStatuses.TryGetValue(userId, out var status)) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
-				continue;
-			}
-
-			if (status != UserStatus.Suspended) {
-				failedItems.Add(
-					new BulkStaffUserFailedItem(
-						userId,
-						"User is not currently suspended"
-					)
-				);
-				continue;
-			}
-
-			candidateUserIds.Add(userId);
-		}
+		var (failedItems, candidateUserIds) =
+			await this._SelectBulkStaffUserCandidatesAsync(
+				requestedIds,
+				invalidStatusError:
+					StaffUserLifecycleService._ReactivateStatusError,
+				cancellationToken
+			);
 
 		var succeededCount = 0;
 		var now = DateTime.UtcNow;
@@ -323,6 +286,40 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			succeededCount,
 			failedItems.Count,
 			failedItems
+		);
+	}
+
+	private static string? _SuspendStatusError(UserStatus status) {
+		return status == UserStatus.Suspended
+			? "User is already suspended"
+			: null;
+	}
+
+	private static string? _ReactivateStatusError(UserStatus status) {
+		return status == UserStatus.Suspended
+			? null
+			: "User is not currently suspended";
+	}
+
+	private async Task<(
+		List<BulkStaffUserFailedItem> FailedItems,
+		List<Guid> CandidateUserIds
+	)> _SelectBulkStaffUserCandidatesAsync(
+		IReadOnlyList<Guid> requestedIds,
+		Func<UserStatus, string?> invalidStatusError,
+		CancellationToken cancellationToken
+	) {
+		var liveUserStatuses = await this._FindLiveStaffUserStatusesAsync(
+			requestedIds,
+			cancellationToken
+		);
+
+		return BulkCandidatePartition.Partition(
+			requestedIds,
+			liveUserStatuses,
+			"User not found",
+			invalidStatusError,
+			(id, error) => new BulkStaffUserFailedItem(id, error)
 		);
 	}
 
@@ -586,17 +583,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
-		var currentUserData = await this._FindLiveStaffUserAsync(userId, cancellationToken);
-		if (currentUserData is null) {
-			return new SuspendStaffUserResult.NotFound();
-		}
-
-		if (currentUserData.User.IsSuspended()) {
-			return new SuspendStaffUserResult.AlreadySuspended();
-		}
-
-		throw new InvalidOperationException(
-			"Staff user still matched suspend preconditions after a 0-row update."
+		return await UserLifecycleStateResolver.ResolveAfterNoRowsAsync<SuspendStaffUserResult>(
+			async token => (await this._FindLiveStaffUserAsync(userId, token))?.User,
+			expectsSuspended: true,
+			notFound: () => new SuspendStaffUserResult.NotFound(),
+			alreadyInTargetState: () => new SuspendStaffUserResult.AlreadySuspended(),
+			unexpectedMessage: "Staff user still matched suspend preconditions after a 0-row update.",
+			cancellationToken
 		);
 	}
 
@@ -604,17 +597,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
-		var currentUserData = await this._FindLiveStaffUserAsync(userId, cancellationToken);
-		if (currentUserData is null) {
-			return new ReactivateStaffUserResult.NotFound();
-		}
-
-		if (!currentUserData.User.IsSuspended()) {
-			return new ReactivateStaffUserResult.NotSuspended();
-		}
-
-		throw new InvalidOperationException(
-			"Staff user still matched reactivate preconditions after a 0-row update."
+		return await UserLifecycleStateResolver.ResolveAfterNoRowsAsync<ReactivateStaffUserResult>(
+			async token => (await this._FindLiveStaffUserAsync(userId, token))?.User,
+			expectsSuspended: false,
+			notFound: () => new ReactivateStaffUserResult.NotFound(),
+			alreadyInTargetState: () => new ReactivateStaffUserResult.NotSuspended(),
+			unexpectedMessage: "Staff user still matched reactivate preconditions after a 0-row update.",
+			cancellationToken
 		);
 	}
 
@@ -622,17 +611,13 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
-		var currentUserData = await this._FindLiveStaffUserAsync(userId, cancellationToken);
-		if (currentUserData is null) {
-			return new DeleteStaffUserResult.NotFound();
-		}
-
-		if (!currentUserData.User.IsSuspended()) {
-			return new DeleteStaffUserResult.NotSuspended();
-		}
-
-		throw new InvalidOperationException(
-			"Staff user still matched delete preconditions after a 0-row update."
+		return await UserLifecycleStateResolver.ResolveAfterNoRowsAsync<DeleteStaffUserResult>(
+			async token => (await this._FindLiveStaffUserAsync(userId, token))?.User,
+			expectsSuspended: false,
+			notFound: () => new DeleteStaffUserResult.NotFound(),
+			alreadyInTargetState: () => new DeleteStaffUserResult.NotSuspended(),
+			unexpectedMessage: "Staff user still matched delete preconditions after a 0-row update.",
+			cancellationToken
 		);
 	}
 

@@ -13,7 +13,7 @@ afterEach(() => {
 describe('createDebouncer', () => {
 	test('fires after the configured delay', () => {
 		const debouncer = createDebouncer(300);
-		const run = vi.fn();
+		const run = vi.fn<() => void>();
 
 		debouncer.schedule(run);
 		vi.advanceTimersByTime(299);
@@ -25,8 +25,8 @@ describe('createDebouncer', () => {
 
 	test('rescheduling before the delay elapses cancels the previous run', () => {
 		const debouncer = createDebouncer(300);
-		const first = vi.fn();
-		const second = vi.fn();
+		const first = vi.fn<() => void>();
+		const second = vi.fn<() => void>();
 
 		debouncer.schedule(first);
 		vi.advanceTimersByTime(200);
@@ -41,7 +41,7 @@ describe('createDebouncer', () => {
 
 	test('cancel drops a pending run', () => {
 		const debouncer = createDebouncer(300);
-		const run = vi.fn();
+		const run = vi.fn<() => void>();
 
 		debouncer.schedule(run);
 		debouncer.cancel();

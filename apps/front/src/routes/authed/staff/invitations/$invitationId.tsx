@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import {
 	IconAlertCircle,
 	IconArrowLeft,
@@ -11,12 +12,14 @@ import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { View403 } from '~/components/error-views/View403';
+import { normalizeInvitationStatus } from '~/components/members/invitation-status';
 import QueryDisplay from '~/components/query-display';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -36,13 +39,9 @@ import { copyToClipboard } from '~/utils/clipboard';
 import { formatDateTime } from '~/utils/format-time';
 
 import type { StaffInvitationDetails } from '@org/client-ts/models/index';
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import {
-	getInvitationStatusLabelKey,
-	normalizeInvitationStatus,
-} from './list-helpers';
+import { getInvitationStatusLabelKey } from './list-helpers';
 
 type InvitationDetailsCardProps = {
 	invitationId: string;
@@ -51,36 +50,16 @@ type InvitationDetailsCardProps = {
 	onAuthFailure: () => void;
 };
 
-const NOT_FOUND_TRANSLATION_KEY = 'malformed-id';
 const STAFF_INVITATIONS_LIST_PATH = '/staff/invitations';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-	if (failure.kind !== 'problem') {
-		return false;
-	}
-
-	if (failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
 
 const InvitationDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-invitation-details-loading">
-		<div className="h-8 w-48 animate-pulse rounded bg-muted" />
+		<Bone className="h-8 w-48 rounded" />
 		<div className="grid gap-4 md:grid-cols-2">
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
-			<div className="h-32 animate-pulse rounded bg-muted" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
+			<Bone className="h-32 rounded" />
 		</div>
 	</div>
 );
@@ -90,7 +69,7 @@ const InvitationDetailsEmpty = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconHelpCircle aria-hidden="true" className="size-7" />}
+			icon={IconHelpCircle}
 			code={t('common:error-404-code')}
 			title={t('invitation-not-found')}
 			description={t('invitation-not-found-description')}
@@ -110,20 +89,18 @@ const InvitationDetailsError = ({
 }) => {
 	const { t } = useTranslation(['staff-invitations', 'common']);
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, NOT_FOUND_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <InvitationDetailsEmpty />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return <View403 />;
 	}
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('common:error-500-code')}
 			title={t('invitation-details-error-title')}
 			description={t('invitation-details-error-description')}

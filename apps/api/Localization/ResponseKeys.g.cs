@@ -495,32 +495,57 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublicationScheduleInProgress = new("publication-schedule-in-progress");
 
 	/// <summary>
-	/// The post has no text to publish
+	/// The post text is empty. Write some text or attach media before publishing.
 	/// </summary>
 	public static readonly TranslationKey PublishContentEmpty = new("publish-content-empty");
 
 	/// <summary>
-	/// The post text is too long for this destination
+	/// The post text is too long for {{provider}}: {{actual}} {{unit}}, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishContentTooLong = new("publish-content-too-long");
 
 	/// <summary>
-	/// A destination needs alt text on every image of the post
+	/// {{destination}}: {{message}}
+	/// </summary>
+	public static readonly TranslationKey PublishFailureDestination = new("publish-failure-destination");
+
+	/// <summary>
+	/// Segment {{index}}: {{message}}
+	/// </summary>
+	public static readonly TranslationKey PublishFailureSegment = new("publish-failure-segment");
+
+	/// <summary>
+	/// {{provider}} needs a description (alt text) on every image: image {{imageIndex}} has none.
 	/// </summary>
 	public static readonly TranslationKey PublishImageAltTextRequired = new("publish-image-alt-text-required");
 
 	/// <summary>
-	/// An image of the post is not a type this destination accepts
+	/// a supported image type
+	/// </summary>
+	public static readonly TranslationKey PublishImageTypesFallback = new("publish-image-types-fallback");
+
+	/// <summary>
+	/// Image {{imageIndex}} ({{contentType}}) is not a type {{provider}} accepts. Use {{types}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImageUnsupportedType = new("publish-image-unsupported-type");
 
 	/// <summary>
-	/// The post has more images than this destination accepts
+	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImagesTooMany = new("publish-images-too-many");
 
 	/// <summary>
-	/// This destination needs at least one image
+	/// The post has too many images for {{provider}}: {{count}} image, the limit is {{limit}}.
+	/// </summary>
+	public static readonly TranslationKey PublishImagesTooManyOne = new("publish-images-too-many_one");
+
+	/// <summary>
+	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
+	/// </summary>
+	public static readonly TranslationKey PublishImagesTooManyOther = new("publish-images-too-many_other");
+
+	/// <summary>
+	/// {{provider}} posts need at least one image. Attach an image or deselect it.
 	/// </summary>
 	public static readonly TranslationKey PublishMediaRequired = new("publish-media-required");
 
@@ -530,7 +555,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublishNowSuccess = new("publish-now-success");
 
 	/// <summary>
-	/// {{provider}} is disabled by the operator: deselect this destination or try again once it is enabled
+	/// {{provider}} is disabled by the operator: deselect this destination or try again once it is enabled.
 	/// </summary>
 	public static readonly TranslationKey PublishProviderDisabled = new("publish-provider-disabled");
 
@@ -540,7 +565,12 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublishRenditionInvalid = new("publish-rendition-invalid");
 
 	/// <summary>
-	/// This destination cannot publish a thread
+	/// The segment is empty. Write some text or remove it.
+	/// </summary>
+	public static readonly TranslationKey PublishSegmentEmpty = new("publish-segment-empty");
+
+	/// <summary>
+	/// {{provider}} cannot publish a thread. Remove the extra segments or deselect it.
 	/// </summary>
 	public static readonly TranslationKey PublishThreadsUnsupported = new("publish-threads-unsupported");
 
@@ -760,6 +790,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantAlreadySuspended = new("tenant-already-suspended");
 
 	/// <summary>
+	/// Cannot restore: another organization already uses this code
+	/// </summary>
+	public static readonly TranslationKey TenantCodeConflictCannotRestore = new("tenant-code-conflict-cannot-restore");
+
+	/// <summary>
 	/// Organization deleted successfully
 	/// </summary>
 	public static readonly TranslationKey TenantDeletedSuccess = new("tenant-deleted-success");
@@ -780,6 +815,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantNotActiveCannotSuspend = new("tenant-not-active-cannot-suspend");
 
 	/// <summary>
+	/// Only deleted organizations can be restored
+	/// </summary>
+	public static readonly TranslationKey TenantNotDeletedCannotRestore = new("tenant-not-deleted-cannot-restore");
+
+	/// <summary>
 	/// Organization not found
 	/// </summary>
 	public static readonly TranslationKey TenantNotFound = new("tenant-not-found");
@@ -798,6 +838,11 @@ public static partial class ResponseKeys {
 	/// Organization reactivated successfully
 	/// </summary>
 	public static readonly TranslationKey TenantReactivatedSuccess = new("tenant-reactivated-success");
+
+	/// <summary>
+	/// Organization restored successfully
+	/// </summary>
+	public static readonly TranslationKey TenantRestoredSuccess = new("tenant-restored-success");
 
 	/// <summary>
 	/// The default organization role cannot be deleted

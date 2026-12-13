@@ -111,10 +111,11 @@ public static partial class FakePublishingProviderEnabled {
 		);
 	}
 
-	// Local mirror of AppEnvironment._GetOptionalBool: reading this flag must work
-	// BEFORE AppEnvironment.Initialize() runs (ServiceRegistration executes during
-	// builder composition), and the knob deliberately stays out of the validated
-	// environment set so it can never leak into a real deployment surface.
+	// Reads the flag BEFORE AppEnvironment.Initialize() runs (ServiceRegistration
+	// executes during builder composition), so it cannot call AppEnvironment itself;
+	// it shares EnvironmentBool's value contract instead, so `1` and `true` mean the
+	// same thing here and in the validated runtime settings. The knob deliberately
+	// stays out of that set so it can never leak into a real deployment surface.
 	private static bool _GetOptionalBool(string name, bool defaultValue) {
 		var value = Environment.GetEnvironmentVariable(name);
 
@@ -122,6 +123,8 @@ public static partial class FakePublishingProviderEnabled {
 			return defaultValue;
 		}
 
-		return bool.TryParse(value, out var parsed) ? parsed : defaultValue;
+		return PublyApp.Api.Lib.EnvironmentBool.TryParse(value, out var parsed)
+			? parsed
+			: defaultValue;
 	}
 }

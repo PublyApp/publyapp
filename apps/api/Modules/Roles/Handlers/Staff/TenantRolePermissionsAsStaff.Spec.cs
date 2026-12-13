@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 
 using Xunit;
@@ -245,7 +246,7 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var roleId = await this._CreateRoleAsync(tenantId);
 		var auditLogBefore = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsAssigned,
+			RoleAuditActions.Tenant.Role.Permissions.Assigned,
 			Guid.Parse(roleId)
 		);
 		auditLogBefore.Should().BeNull();
@@ -264,7 +265,7 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		await response.ShouldBeProblemAsync(ResponseKeys.BadRequest);
 
 		var auditLogAfter = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsAssigned,
+			RoleAuditActions.Tenant.Role.Permissions.Assigned,
 			Guid.Parse(roleId)
 		);
 		auditLogAfter.Should().BeNull();
@@ -404,13 +405,13 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		}
 
 		var assignedAuditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsAssigned,
+			RoleAuditActions.Tenant.Role.Permissions.Assigned,
 			Guid.Parse(roleId)
 		);
 		assignedAuditLog.Should().NotBeNull();
 		Assert.NotNull(assignedAuditLog);
 		assignedAuditLog.Action.Should()
-					.Be(AuditActions.TenantRolePermissionsAssigned);
+					.Be(RoleAuditActions.Tenant.Role.Permissions.Assigned);
 		TenantRolePermissionsAsStaffSpec._AssertAuditDetails(
 			assignedAuditLog,
 			expectedTenantId: tenantId,
@@ -433,13 +434,13 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		}
 
 		var unassignedAuditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsUnassigned,
+			RoleAuditActions.Tenant.Role.Permissions.Unassigned,
 			Guid.Parse(roleId)
 		);
 		unassignedAuditLog.Should().NotBeNull();
 		Assert.NotNull(unassignedAuditLog);
 		unassignedAuditLog.Action.Should()
-					.Be(AuditActions.TenantRolePermissionsUnassigned);
+					.Be(RoleAuditActions.Tenant.Role.Permissions.Unassigned);
 		TenantRolePermissionsAsStaffSpec._AssertAuditDetails(
 			unassignedAuditLog,
 			expectedTenantId: tenantId,
@@ -460,7 +461,7 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		var roleId = await this._CreateRoleAsync(tenantId);
 		var roleGuid = Guid.Parse(roleId);
 		var auditLogBefore = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsUnassigned,
+			RoleAuditActions.Tenant.Role.Permissions.Unassigned,
 			roleGuid
 		);
 		auditLogBefore.Should().BeNull();
@@ -477,7 +478,7 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
 		var auditLogAfter = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRolePermissionsUnassigned,
+			RoleAuditActions.Tenant.Role.Permissions.Unassigned,
 			roleGuid
 		);
 		auditLogAfter.Should().BeNull();

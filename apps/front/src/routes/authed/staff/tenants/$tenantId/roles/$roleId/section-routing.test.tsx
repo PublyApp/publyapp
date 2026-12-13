@@ -52,6 +52,10 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
@@ -94,25 +98,23 @@ const mocks = vi.hoisted(() => ({
 			},
 		},
 	},
-	deleteRole: vi.fn().mockResolvedValue(undefined),
-	assignPermission: vi.fn().mockResolvedValue(undefined),
-	unassignPermission: vi.fn().mockResolvedValue(undefined),
-	updateRole: vi.fn().mockResolvedValue(undefined),
+	deleteRole: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+	assignPermission: vi
+		.fn<(permissionKey: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
+	unassignPermission: vi
+		.fn<(permissionKey: string) => Promise<void>>()
+		.mockResolvedValue(undefined),
+	updateRole: vi
+		.fn<(body: Record<string, unknown>) => Promise<void>>()
+		.mockResolvedValue(undefined),
 }));
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: vi.fn().mockResolvedValue(undefined),
-});
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 const settledMutation = (mutateAsync: unknown) => ({
 	isPending: false,
-	mutate: vi.fn(),
+	mutate: vi.fn<() => void>(),
 	mutateAsync,
 });
 
@@ -232,13 +234,10 @@ const mountRealRoute = <TRoute,>(
  * creation; leaking one into a later test would let a stale blocker answer
  * that test's event. Every harness registers here and is destroyed on
  * teardown. */
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 /**
  * Memory history is what every navigation test below wants — but it never
@@ -319,13 +318,6 @@ const buildRouter = (
 	// `.addChildren` exists at runtime on every route but is absent from the
 	// exported `options` union; the helper is the one widening point and each
 	// call names its shape once.
-	const widenOptions = <T,>(value: unknown): T => {
-		return value as T;
-	};
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([
 			addChildrenOf(detailsRoute)([
@@ -372,7 +364,7 @@ const renderAt = async (
 	options: { history?: 'memory' | 'browser' } = {},
 ) => {
 	const harness = buildRouter(initialUrl, options);
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>
@@ -482,14 +474,18 @@ describe('#977 tenant-role sections are path segments (real router)', () => {
 		const nav = screen.getByTestId('staff-tenant-role-tabs');
 		expect(sectionLink(OVERVIEW_PATH).getAttribute('href')).toBe(OVERVIEW_PATH);
 		expect(sectionLink(MEMBERS_PATH).getAttribute('href')).toBe(MEMBERS_PATH);
-		// The active section is a static `aria-current` element, not a link.
+		// The active section is a link too, marked current.
 		expect(nav.querySelector('[aria-current="page"]')?.textContent).toContain(
 			'Permissions',
 		);
-		expect(nav.querySelector(`a[href="${PERMISSIONS_PATH}"]`)).toBeNull();
+		expect(
+			nav
+				.querySelector(`a[href="${PERMISSIONS_PATH}"]`)
+				?.getAttribute('aria-current'),
+		).toBe('page');
 
 		// Count badges: 1 granted permission key, 7 member accounts.
-		const badges = [...nav.querySelectorAll('.publy-role-count-badge')].map(
+		const badges = [...nav.querySelectorAll('[data-slot="tabs-count"]')].map(
 			(badge) => badge.textContent,
 		);
 		expect(badges).toEqual(['1', '7']);

@@ -8,6 +8,10 @@ import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -20,7 +24,7 @@ import {
 	toStaffRoleRows,
 	useStaffRolesQuery,
 } from '~/lib/query/staff-roles';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -87,12 +91,11 @@ const StaffRolesPage = () => {
 		Route.useSearch() as StaffRoleListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffRoleListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffRoleListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -145,14 +148,10 @@ const StaffRolesPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		void navigate({
-			search: serializeStaffRoleListSearchParams({
-				...search,
-				members: (next.members ?? []) as StaffRoleListSearchParams['members'],
-				type: (next.type ?? []) as StaffRoleListSearchParams['type'],
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			members: (next.members ?? []) as StaffRoleListSearchParams['members'],
+			type: (next.type ?? []) as StaffRoleListSearchParams['type'],
+			cursor: undefined,
 		});
 	};
 
@@ -175,22 +174,16 @@ const StaffRolesPage = () => {
 			columns={staffRoleColumns(t)}
 			defaultColumns={[...DEFAULT_STAFF_ROLE_COLUMNS]}
 			lockedColumn="name"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
 			onSearch={(next) => {
 				if (selection.selectedCount > 0) {
 					return;
 				}
-				onSearchChange({ ...search, q: next, cursor: undefined });
+				onSearchChange({ q: next, cursor: undefined });
 			}}
 			filters={buildStaffRoleFilters(t)}
 			filtersValue={filtersValue}

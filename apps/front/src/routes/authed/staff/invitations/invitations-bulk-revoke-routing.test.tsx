@@ -1,4 +1,22 @@
 /** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /**
  * #1387 real-router suite for the staff invitations selection toolbar — the
  * page currently offers only Export in row-selection mode even though the API
@@ -23,25 +41,20 @@
  * hooks, mutation toasts, and i18n strings. Nothing about the toolbar or the
  * bulk-revoke flow is re-implemented here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	BulkRevokeStaffInvitationsInput,
+	invalidateStaffInvitations,
+	StaffInvitationActionVariables,
+	StaffInvitationsQueryVariables,
+} from '~/lib/query/staff-invitations';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type ToastFn = (message: string, description?: string) => void;
 
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
 const ACCEPTED_B = '22222222-2222-2222-2222-222222222222';
@@ -50,15 +63,33 @@ const LIST_ROUTE_PATH = '/staff/invitations';
 const STAFF_INVITATIONS_SCOPED_KEY = ['staff', 'staff-invitations'];
 
 const mocks = vi.hoisted(() => ({
-	useStaffInvitationsQuery: vi.fn(),
-	toInvitationRows: vi.fn(),
-	useBulkRevokeMutation: vi.fn(),
-	bulkRevoke: vi.fn(),
-	invalidateStaffInvitations: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	useStaffInvitationsQuery:
+		vi.fn<
+			(
+				variables: StaffInvitationsQueryVariables,
+			) => ReturnType<typeof settledQuery>
+		>(),
+	useBulkRevokeMutation: vi.fn<
+		() => {
+			mutateAsync: (
+				input: BulkRevokeStaffInvitationsInput,
+			) => Promise<BulkStaffInvitationActionResult>;
+			isPending: boolean;
+		}
+	>(),
+	bulkRevoke:
+		vi.fn<
+			(
+				input: BulkRevokeStaffInvitationsInput,
+			) => Promise<BulkStaffInvitationActionResult>
+		>(),
+	invalidateStaffInvitations: vi.fn<typeof invalidateStaffInvitations>(),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastWarning: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -83,11 +114,13 @@ vi.mock('~/lib/query/staff-invitations', () => ({
 	invalidateStaffInvitations: mocks.invalidateStaffInvitations,
 	useStaffInvitationsQuery: mocks.useStaffInvitationsQuery,
 	useResendStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<(input: StaffInvitationActionVariables) => Promise<void>>(),
 		isPending: false,
 	}),
 	useRevokeStaffInvitationMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<(input: StaffInvitationActionVariables) => Promise<void>>(),
 		isPending: false,
 	}),
 	useBulkRevokeStaffInvitationsMutation: mocks.useBulkRevokeMutation,
@@ -177,25 +210,18 @@ vi.mock('react-i18next', () => ({
 
 			return (labels[bare] ?? bare).replace(
 				/\{\{(\w+)\}\}/g,
-				(_, name: string) => String(options?.[name] ?? ''),
+				(_, name: string) =>
+					String((options?.[name] as string | undefined) ?? ''),
 			);
 		},
 		i18n: { language: 'en' },
 	}),
 }));
 
+import { settledQuery } from '~/test-helpers/build-query-result';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
 
 import { Route as InvitationsListRoute } from './index';
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
 
 const invitationPayload = () => ({
 	data: [
@@ -228,9 +254,6 @@ const invitationPayload = () => ({
  * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
  * Same harness precedent as the #820 routing suite.
  */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -242,13 +265,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -267,10 +287,6 @@ const buildHarness = () => {
 		getParentRoute: () => layoutRoute,
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([listRoute]),
 	]);
@@ -294,7 +310,7 @@ const buildHarness = () => {
 
 const renderAtList = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>
@@ -422,14 +438,12 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		// The mocked module-level invalidation delegates to whatever QueryClient
 		// the caller passes (the page passes the harness's real one), so the
 		// post-success test can observe GENUINE cache invalidation state.
-		mocks.invalidateStaffInvitations.mockImplementation(
-			(queryClient: QueryClient) =>
-				queryClient.invalidateQueries({
-					queryKey: STAFF_INVITATIONS_SCOPED_KEY,
-				}),
+		mocks.invalidateStaffInvitations.mockImplementation((queryClient) =>
+			queryClient.invalidateQueries({
+				queryKey: STAFF_INVITATIONS_SCOPED_KEY,
+			}),
 		);
 
-		mocks.toInvitationRows.mockImplementation((rows: unknown) => rows);
 		mocks.useStaffInvitationsQuery.mockImplementation(() =>
 			settledQuery(invitationPayload()),
 		);
@@ -465,7 +479,9 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			expect(trigger.getAttribute('aria-expanded')).toBe('true'),
 		);
 
-		expect(screen.getByRole('menuitem', { name: 'Revoke selected' }));
+		expect(
+			screen.getByRole('menuitem', { name: 'Revoke selected' }),
+		).toBeTruthy();
 	});
 
 	test("the trigger's accessible name equals its visible label (#1400 regression guard)", async () => {
@@ -545,19 +561,16 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			// Exactly ONE result toast, matching the response shape: the success
 			// count on full success, the failure counts PLUS the grouped reasons
 			// whenever the body carries failures.
-			if (c.outcome === 'error') {
-				await waitFor(() =>
-					expect(mocks.toastError).toHaveBeenCalledWith(...c.errorToastArgs),
-				);
-				expect(mocks.toastSuccess).not.toHaveBeenCalled();
-			} else {
-				await waitFor(() =>
-					expect(mocks.toastSuccess).toHaveBeenCalledWith(
-						...c.successToastArgs,
-					),
-				);
-				expect(mocks.toastError).not.toHaveBeenCalled();
-			}
+			const shownToast =
+				c.outcome === 'error' ? mocks.toastError : mocks.toastSuccess;
+			const hiddenToast =
+				c.outcome === 'error' ? mocks.toastSuccess : mocks.toastError;
+			const shownToastArgs =
+				c.outcome === 'error' ? c.errorToastArgs : c.successToastArgs;
+			await waitFor(() =>
+				expect(shownToast).toHaveBeenCalledWith(...shownToastArgs),
+			);
+			expect(hiddenToast).not.toHaveBeenCalled();
 
 			// The bookkeeping is UNCONDITIONAL on every 200 shape (r3 MAJOR):
 			// genuine invalidation on THIS harness's QueryClient...

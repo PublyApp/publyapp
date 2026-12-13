@@ -1,21 +1,28 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
+import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { runCommand } from './command-runner.ts';
 import {
 	classifyPath,
 	countSizedLines,
 	isSizeExempt,
-} from './check-quality-ratchet.ts';
-import { LANE_PATTERNS } from './ci-changed-paths.ts';
+	loadConfig,
+} from './conventions-quality.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
-export const repoRoot = path.resolve(
-	fileURLToPath(new URL('../../..', import.meta.url)),
-);
 export const DEFAULT_BASE = 'origin/develop';
-export const DIFF_LIMITS = { maxFiles: 50, maxSizedLines: 600 } as const;
+
+/** The committed zone rules and thresholds the ratchet CLI itself reads. */
+const QUALITY_CONFIG = loadConfig(repoRoot(), 'quality.config.json');
+
+export const DIFF_LIMITS = {
+	maxFiles: 50,
+	maxSizedLines: QUALITY_CONFIG.prSizeMaxLines,
+} as const;
 export type Scope = 'all' | 'front' | 'api' | 'tooling';
 
 const TRIGGER_ROWS = [
@@ -64,10 +71,6 @@ const FORMATTABLE = /\.(ts|tsx|js|jsx|mjs|mts|cts|cjs|json|css)$/;
 const FRONT_PROGRAM =
 	/^(apps\/front\/(src|scripts|tools|deploy)\/|packages\/shared-ts\/src\/)/;
 const API_PROJECT = 'apps/api/Tests/PublyApp.Api.Tests.csproj';
-const API_BUILD_ENV = {
-	APP_ROLE: 'api',
-	SOCIAL_ACCOUNTS_MASTER_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-};
 const API_TEST_ENV = {
 	APP_ROLE: 'all',
 	ASPNETCORE_ENVIRONMENT: 'Testing',
@@ -128,7 +131,7 @@ const withFiles = (line: string, files: readonly string[]) => [
 ];
 const relTo = (root: string, files: readonly string[]) =>
 	files.map((file) => path.posix.relative(root, file));
-const git = (args: string[], cwd = repoRoot): string =>
+const git = (args: string[], cwd = repoRoot()): string =>
 	execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
 
 const check = (
@@ -147,7 +150,7 @@ export const laneOf = (
 	if (DOCS.test(file)) {
 		return 'docs';
 	}
-	const zone = classifyPath(file);
+	const zone = classifyPath(file, QUALITY_CONFIG)?.name;
 	if (zone === 'front' || zone === 'tests-front') {
 		return 'front';
 	}
@@ -265,7 +268,7 @@ const apiPlan = (changed: readonly string[], add: Add): void => {
 		? names.map((name) => `FullyQualifiedName~Modules.${name}`).join('|')
 		: null;
 	const label = moduleOnly ? `api: ${names.join(',')}` : 'api';
-	add('build-api', `build(${label})`, argv(API_BUILD), API_BUILD_ENV);
+	add('build-api', `build(${label})`, argv(API_BUILD));
 	add('spec-drift', 'openapi+client drift', SPEC_DRIFT);
 	add(
 		'test-api',
@@ -304,7 +307,7 @@ const subsetPlan = (
 	if (lanes.has('api')) {
 		apiPlan(changed, add);
 	}
-	if (changed.some((file) => classifyPath(file) !== null)) {
+	if (changed.some((file) => classifyPath(file, QUALITY_CONFIG) !== null)) {
 		add('ratchet', 'ratchet', RATCHET);
 	}
 	if ([...changed, ...deleted].some(isDocs)) {
@@ -326,7 +329,6 @@ const SCOPE_EXTRAS = {
 		'pnpm format',
 		'pnpm lint',
 		'node packages/scripts-ts/src/lint-front.ts --quiet',
-		'node packages/scripts-ts/src/check-no-floating-promises.ts',
 		KNP,
 		'just react-doctor',
 	],
@@ -427,7 +429,7 @@ export const buildPlan = (input: PlanInput): Plan => {
 	};
 };
 
-const countLines = (file: string, cwd = repoRoot): number => {
+const countLines = (file: string, cwd = repoRoot()): number => {
 	try {
 		const text = fs.readFileSync(path.resolve(cwd, file), 'utf8');
 		return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0;
@@ -436,7 +438,7 @@ const countLines = (file: string, cwd = repoRoot): number => {
 	}
 };
 
-export const collectChanged = (base: string, cwd = repoRoot): PlanInput => {
+export const collectChanged = (base: string, cwd = repoRoot()): PlanInput => {
 	const mergeBase = git(['merge-base', 'HEAD', base], cwd).trim();
 	const rows = git(
 		['diff', '--name-status', '-M', '--diff-filter=ACMRD', mergeBase],
@@ -462,8 +464,11 @@ export const collectChanged = (base: string, cwd = repoRoot): PlanInput => {
 	changed.push(...untracked);
 	let sizedLines = countSizedLines(
 		git(['diff', '--numstat', '-M', mergeBase], cwd),
+		QUALITY_CONFIG,
 	);
-	for (const file of untracked.filter((entry) => !isSizeExempt(entry))) {
+	for (const file of untracked.filter(
+		(entry) => !isSizeExempt(entry, QUALITY_CONFIG),
+	)) {
 		sizedLines += countLines(file, cwd);
 	}
 	return { changed, deleted, sizedLines };
@@ -475,7 +480,7 @@ const importerPattern = (file: string) =>
 export const defaultDeps: PlanDeps = {
 	listDir: (dir) => {
 		try {
-			return fs.readdirSync(path.resolve(repoRoot, dir));
+			return fs.readdirSync(path.resolve(repoRoot(), dir));
 		} catch {
 			return [];
 		}
@@ -518,12 +523,12 @@ const describePlan = (plan: Plan, base: string, explain: boolean): void => {
 
 const runCheck = (entry: Check): boolean => {
 	console.log(`\nverify: ${entry.short} — $ ${entry.command.join(' ')}`);
-	const status = spawnSync(entry.command[0], entry.command.slice(1), {
-		cwd: repoRoot,
-		env: { ...process.env, ...entry.env },
-		stdio: 'inherit',
-	}).status;
-	if (status === 0) {
+	const [command, ...args] = entry.command;
+	const { error, status } = runCommand(command, args, {
+		cwd: repoRoot(),
+		env: entry.env,
+	});
+	if (error === undefined && status === 0) {
 		return true;
 	}
 	console.error(`\nverify: FAILED ${entry.id}\n  $ ${entry.command.join(' ')}`);
@@ -569,11 +574,7 @@ export const main = (args: readonly string[]): number => {
 	return 0;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		process.exit(main(process.argv.slice(2)));
 	} catch (error) {

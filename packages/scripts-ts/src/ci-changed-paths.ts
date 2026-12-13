@@ -1,42 +1,46 @@
-import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import path from 'node:path';
 import process from 'node:process';
 
+import {
+	CERTIFYING_WORKFLOW_PATH,
+	certifyDevelopPushFromEnvironment,
+	isDevelopPush,
+} from './ci-develop-push-certification.ts';
+import type { PushCertification } from './ci-develop-push-certification.ts';
+import { ghText } from './ci-gh-api.ts';
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+import type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
+import {
+	ALWAYS_RUN_LANES,
+	certifyQueueFromEnvironment,
+} from './ci-queue-certification.ts';
+import type { QueueCertification } from './ci-queue-certification.ts';
+import { DEFAULT_QUEUE_PORTS } from './ci-queue-gate.ts';
+import { isDirectRun } from './is-direct-run.ts';
+
+export { LANE_OUTPUTS } from './ci-lane-outputs.ts';
+export type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
+
 export const CI_CLASSIFIER_ABI_VERSION = 2;
-
-export const LANE_OUTPUTS = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
-
-export type LaneOutput = (typeof LANE_OUTPUTS)[number];
-
-export type LaneOutputMap = {
-	quality: 'true' | 'false';
-	front: 'true' | 'false';
-	api: 'true' | 'false';
-	e2e: 'true' | 'false';
-	docs: 'true' | 'false';
-	react: 'true' | 'false';
-};
 
 export type ClassifyLanesResult = {
 	outputs: LaneOutputMap;
 	reason: string;
 };
 
+/** Every lane at one value. `classifyLanes` itself may still mix lanes. */
+const allLanes = (value: LaneOutputMap[LaneOutput]): LaneOutputMap =>
+	Object.fromEntries(
+		LANE_OUTPUTS.map((lane) => [lane, value]),
+	) as LaneOutputMap;
+
 export const LANE_PATTERNS = {
 	quality:
-		'^(\\.github/workflows/|\\.github/actions/|\\.github/CODEOWNERS$|\\.oxlintrc\\.json$|\\.oxfmtrc\\.json$|\\.gitignore$|knip\\.ts$|packages/scripts-ts/|packages/lint-ts/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|apps/front/|apps/api/|apps/apphost/|packages/lint-cs/|packages/scripts-cs/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$|justfile$|PublyApp\\.slnx$|Directory\\.Build\\.(props|targets)$|Directory\\.Packages\\.props$|global\\.json$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|docs/guides/dependency-health\\.md$|docs/deployment/first-deploy-runbook\\.md$)',
+		'^(\\.github/workflows/|\\.github/actions/|\\.github/CODEOWNERS$|\\.oxlintrc\\.json$|\\.oxfmtrc\\.json$|\\.gitignore$|knip\\.ts$|packages/scripts-ts/|packages/lint-ts/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|apps/front/|apps/api/|apps/apphost/|packages/lint-cs/|packages/scripts-cs/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|quality\\.config\\.json$|package\\.json$|\\.npmrc$|justfile$|PublyApp\\.slnx$|Directory\\.Build\\.(props|targets)$|Directory\\.Packages\\.props$|global\\.json$|\\.config/dotnet-tools\\.json$|\\.gitattributes$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|docs/guides/dependency-health\\.md$|docs/deployment/first-deploy-runbook\\.md$)',
 	front:
 		'^(apps/front/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|packages/scripts-ts/|turbo\\.json$|\\.github/workflows/|\\.github/actions/|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$)',
-	api: '^(apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/lint-cs/|packages/scripts-cs/|packages/scripts-ts/src/(shard-api-tests|test-api-shard|api-test-selection|ci-changed-paths)\\.(ts|test\\.ts)$|\\.config/dotnet-tools\\.json$|Directory\\.Build\\.props$|Directory\\.Build\\.targets$|Directory\\.Packages\\.props$|global\\.json$|justfile$|PublyApp\\.slnx$|\\.gitattributes$|\\.github/workflows/)',
-	e2e: '^(apps/front/|apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/_tsconfig/|packages/scripts-ts/src/ci/|packages/scripts-ts/src/ci-e2e-[^/]+\\.ts$|apps/front/Dockerfile$|apps/api/Dockerfile$|apps/front/docker-compose\\.test\\.yml$|apps/front/docker-compose\\.fork-overlay\\.yml$|apps/front/compose.*\\.ya?ml$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|traefik/|toxiproxy/|\\.github/workflows/)',
+	api: '^(apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/lint-cs/|packages/scripts-cs/|packages/scripts-ts/src/((shard-api-tests|test-api-shard|ci-api-build-stamp|api-test-selection|api-test-timings|gen-api-test-timings|weighted-shard-plan|ci-changed-paths)\\.(ts|test\\.ts)|generated/api-test-timings\\.json)$|\\.config/dotnet-tools\\.json$|Directory\\.Build\\.props$|Directory\\.Build\\.targets$|Directory\\.Packages\\.props$|global\\.json$|justfile$|PublyApp\\.slnx$|\\.gitattributes$|\\.github/workflows/)',
+	e2e: '^(apps/front/|apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/_tsconfig/|packages/scripts-ts/src/ci/|packages/scripts-ts/src/(ci-e2e-[^/]+|weighted-shard-plan[^/]*)\\.ts$|apps/front/Dockerfile$|apps/api/Dockerfile$|apps/front/docker-compose\\.test\\.yml$|apps/front/docker-compose\\.fork-overlay\\.yml$|apps/front/compose.*\\.ya?ml$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|traefik/|toxiproxy/|\\.github/workflows/)',
 	docs: '^(docs/|CONTRIBUTING\\.md$|CLAUDE\\.md$|AGENTS\\.md$|DESIGN\\.md$|CLA\\.md$|CLA-SIGNATURES\\.md$|README\\.md$|package\\.json$|packages/scripts-ts/src/(check-doc-links|audit-docs-prune|conventions-sync)\\.(ts|test\\.ts)$|\\.github/workflows/)',
 	react:
 		'^(apps/front/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|packages/scripts-ts/|\\.github/workflows/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$)',
@@ -152,21 +156,42 @@ export const classifyRelevance = ({
 
 export const classifyLanes = ({
 	eventName,
+	ref,
 	files,
 	changedFilesTotal,
+	pushCertification,
+	queueCertification,
 }: {
 	eventName: string;
+	ref: string;
 	files: unknown;
 	changedFilesTotal: unknown;
+	/**
+	 * The develop-push certification the CLI resolved for this run (#2604).
+	 * Absent for every other event; a `certified: false` result leaves the
+	 * ordinary fail-closed path below in charge (every lane runs).
+	 */
+	pushCertification?: PushCertification;
+	/**
+	 * #2710: the merge-queue lanes a green pull-request run already proved on
+	 * identical inputs. Only a merge_group run honours it; the gate re-derives
+	 * it independently, so a lane skipped here without proof fails the gate.
+	 */
+	queueCertification?: QueueCertification;
 }): ClassifyLanesResult => {
-	const outputs: LaneOutputMap = {
-		quality: 'false',
-		front: 'false',
-		api: 'false',
-		e2e: 'false',
-		docs: 'false',
-		react: 'false',
-	};
+	// #2604: a develop push whose exact commit the merge queue already ran
+	// green skips every heavy lane. The proof is the merge_group run, never
+	// the push itself; any doubt upstream is `certified: false` and runs all.
+	// The ref is checked here too, not only where the certification is
+	// decided: a caller that hands in a certified object on any other ref
+	// must still run every lane.
+	if (isDevelopPush(eventName, ref) && pushCertification?.certified === true) {
+		return {
+			outputs: allLanes('false'),
+			reason: `certified develop push: ${pushCertification.reason}; every lane is skipped because a merge_group run of ${CERTIFYING_WORKFLOW_PATH} already succeeded on this exact commit, which that run checked at least as thoroughly`,
+		};
+	}
+	const outputs = allLanes('false');
 	const reasons: string[] = [];
 	for (const lane of LANE_OUTPUTS) {
 		const result = classifyRelevance({
@@ -175,7 +200,11 @@ export const classifyLanes = ({
 			changedFilesTotal,
 			pattern: LANE_PATTERNS[lane],
 		});
-		outputs[lane] = result.relevant ? 'true' : 'false';
+		const certified =
+			eventName === 'merge_group' &&
+			!ALWAYS_RUN_LANES.includes(lane) &&
+			queueCertification?.certifiedLanes.includes(lane) === true;
+		outputs[lane] = result.relevant && !certified ? 'true' : 'false';
 		reasons.push(`${lane}=${outputs[lane]}: ${result.reason}`);
 	}
 	return { outputs, reason: reasons.join('; ') };
@@ -213,16 +242,7 @@ export const parseChangedFilesTotal = (raw) => {
 	return undefined;
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
-
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/ci-changed-paths.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const args = process.argv.slice(2);
 	const laneMode = args[0] === '--lanes';
 	const pattern = laneMode ? undefined : args[0];
@@ -235,6 +255,27 @@ if (isDirectRun) {
 	}
 
 	const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+	const ref = process.env.GITHUB_REF ?? '';
+
+	// #2604: on the lane classifier, a push resolves the merge-queue
+	// certification before any file evidence is read. It never throws: an
+	// unreadable run list is `certified: false`, which runs every lane.
+	const pushCertification =
+		eventName === 'push' && laneMode
+			? certifyDevelopPushFromEnvironment()
+			: undefined;
+	if (pushCertification !== undefined) {
+		console.log(`push certification: ${JSON.stringify(pushCertification)}`);
+	}
+
+	// #2710: a merge_group run resolves the pull-request proofs; never throws.
+	const queueCertification =
+		eventName === 'merge_group' && laneMode
+			? certifyQueueFromEnvironment(process.env, DEFAULT_QUEUE_PORTS)
+			: undefined;
+	if (queueCertification !== undefined) {
+		console.log(`queue certification: ${JSON.stringify(queueCertification)}`);
+	}
 
 	let files: string[] = [];
 	// undefined (not 0) by default: absent evidence must read as "unverified",
@@ -260,24 +301,19 @@ if (isDirectRun) {
 		// `gh api --jq` on a missing property (or a literal `null`) exits 0
 		// with EMPTY stdout — parseChangedFilesTotal() is the strict boundary
 		// that keeps that from becoming a fabricated `0` via blind `Number()`.
-		const changedFilesTotalRaw = execFileSync(
-			'gh',
-			['api', `repos/${repo}/pulls/${prNumber}`, '--jq', '.changed_files'],
-			{ encoding: 'utf8' },
-		);
+		const changedFilesTotalRaw = ghText([
+			`repos/${repo}/pulls/${prNumber}`,
+			'--jq',
+			'.changed_files',
+		]);
 		changedFilesTotal = parseChangedFilesTotal(changedFilesTotalRaw);
 
-		const filesOutput = execFileSync(
-			'gh',
-			[
-				'api',
-				'--paginate',
-				`repos/${repo}/pulls/${prNumber}/files`,
-				'--jq',
-				'.[].filename',
-			],
-			{ encoding: 'utf8' },
-		);
+		const filesOutput = ghText([
+			'--paginate',
+			`repos/${repo}/pulls/${prNumber}/files`,
+			'--jq',
+			'.[].filename',
+		]);
 
 		files = filesOutput
 			.split('\n')
@@ -303,8 +339,11 @@ if (isDirectRun) {
 
 	const { outputs, reason } = classifyLanes({
 		eventName,
+		ref,
 		files,
 		changedFilesTotal,
+		pushCertification,
+		queueCertification,
 	});
 	console.log(JSON.stringify({ outputs, reason }));
 	if (githubOutput) {

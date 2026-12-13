@@ -8,6 +8,18 @@
 import type { ESTree } from '@oxlint/plugins';
 
 // ---------------------------------------------------------------------------
+// Rule context
+// ---------------------------------------------------------------------------
+
+/**
+ * Read the linted file name off an oxlint rule context.
+ * Empty string when the runtime context carries no file name.
+ */
+export const getContextFilename = (context: {
+	readonly filename?: unknown;
+}): string => (typeof context.filename === 'string' ? context.filename : '');
+
+// ---------------------------------------------------------------------------
 // Statement / declaration narrowers
 // ---------------------------------------------------------------------------
 

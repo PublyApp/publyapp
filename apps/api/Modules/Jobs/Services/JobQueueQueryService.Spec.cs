@@ -214,7 +214,7 @@ Cursor: cursor,
 	}
 
 	private async Task<JobQueueQueryService> _CreateServiceAsync() {
-		var dbContext = await SpecDbHelper.CreateDbContextForQueryServicesAsync(this._Fixture);
+		var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		return new JobQueueQueryService(dbContext);
 	}
 
@@ -226,7 +226,7 @@ Cursor: cursor,
 	) {
 		var id = Guid.NewGuid();
 		var payload = "{}";
-		await using var dbContext = await SpecDbHelper.CreateDbContextForQueryServicesAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"""
 			INSERT INTO job_queue (
@@ -245,7 +245,7 @@ Cursor: cursor,
 	}
 
 	private async Task _CleanupAsync(string jobType) {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForQueryServicesAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"DELETE FROM job_queue WHERE job_type = {jobType}"
 		);

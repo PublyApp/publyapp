@@ -42,20 +42,6 @@ public sealed class ResolveStaffRoleUserAssignmentsSpec
 		);
 	}
 
-	private static string _GetFindStaffUsersUrl(string? q = null) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
-		);
-
-		if (q is null) {
-			return url;
-		}
-
-		return url + $"?q={Uri.EscapeDataString(q)}&limit=50";
-	}
-
 	private static string _GetUpdateUserRolesUrl(string userId) {
 		return PathUtils.Join(
 			Routes.Staff.Root,
@@ -96,9 +82,11 @@ public sealed class ResolveStaffRoleUserAssignmentsSpec
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var roleId = await this._CreateStaffRoleAsync(token);
-		var staffUserId = await this._GetStaffUserIdByEmailAsync(
+		var staffUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
+			this._Http,
+			token,
 			TestConstants.StaffAdminEmail,
-			token
+			search: TestConstants.StaffAdminEmail
 		);
 		// Keep the seeded admin's full-access role: the update replaces the whole set, and
 		// removing the last full-access holder is refused by the staff last-admin guard.
@@ -174,38 +162,8 @@ public sealed class ResolveStaffRoleUserAssignmentsSpec
 		return created.RoleId.ToString();
 	}
 
-	private async Task<string> _GetStaffUserIdByEmailAsync(
-		string email,
-		string staffToken
-	) {
-		var result = await this._Http.GetOkAsync<FindStaffUsersResponse>(
-			ResolveStaffRoleUserAssignmentsSpec._GetFindStaffUsersUrl(email),
-			staffToken
-		);
-		var user = result.Data.FirstOrDefault(u =>
-					string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)
-				);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"Staff user with email '{email}' not found"
-			);
-		}
-
-		return user.Id.ToString();
-	}
-
 	// -- Response DTOs --
 	private record StaffRoleCreatedResponse {
 		public Guid RoleId { get; init; }
-	}
-
-	private record FindStaffUsersResponse {
-		public List<StaffUserItem> Data { get; init; } = [];
-	}
-
-	private record StaffUserItem {
-		public Guid Id { get; init; }
-		public string Email { get; init; } = string.Empty;
 	}
 }

@@ -1962,15 +1962,11 @@ const IGNORED_PREFIXES = [
 	'.agent/**',
 	'.agents/**',
 	'.claude/**',
-	'.codex/**',
 	'.continue/**',
 	'.cursor/**',
-	'.gemini/**',
-	'.opencode/**',
 	'.pi/**',
 	'.roo/**',
 	'.windsurf/**',
-	'packages/lint-ts/src/anti-slop/**',
 	'.tmp',
 ];
 

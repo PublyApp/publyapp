@@ -9,7 +9,9 @@ namespace PublyApp.Api.Modules.Publishing.Providers;
 /// </summary>
 public abstract record PublishResult {
 	/// <summary>A fresh record was created.</summary>
-	public sealed record Published(string RecordId, string RecordUrl) : PublishResult;
+	/// <param name="AggregatorPostId">The aggregator's own post id (aggregated route only).</param>
+	public sealed record Published(string RecordId, string RecordUrl, string? AggregatorPostId = null)
+		: PublishResult;
 
 	/// <summary>
 	/// The deterministic record key collided with an EXISTING record (a previous
@@ -21,6 +23,20 @@ public abstract record PublishResult {
 
 	/// <summary>The credential/session was refused: reconnect the account.</summary>
 	public sealed record AccountFailure(string Cause) : PublishResult;
+
+	/// <summary>
+	/// No publisher serves the account's network on its route (e.g. Facebook without an
+	/// aggregator): refused at lookup. The account is fine, so it is never flagged.
+	/// </summary>
+	public sealed record NotSupported(string Cause) : PublishResult;
+
+	/// <summary>
+	/// The ORGANISATION's connection is refused or blocked (key, plan).
+	/// <paramref name="ProtectedKey"/> is the key version the refused call used, so a
+	/// rotation that landed in flight is not flagged.
+	/// </summary>
+	public sealed record ConnectionFailure(string Cause, bool InvalidateKey = false, string? ProtectedKey = null)
+		: PublishResult;
 
 	/// <summary>
 	/// The content itself was refused (e.g. too long): retrying cannot help.

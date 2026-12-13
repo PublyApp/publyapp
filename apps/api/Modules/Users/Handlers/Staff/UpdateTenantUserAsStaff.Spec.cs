@@ -45,7 +45,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 		);
 
 		// First set an avatar URL
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -97,7 +97,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 			SeedConstants.Tenants.AcmeName
 		);
 
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -185,7 +185,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 		);
 
 		// Get user ID for a regular user in the tenant
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -239,7 +239,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 			SeedConstants.Tenants.AcmeName
 		);
 
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -271,7 +271,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 			SeedConstants.Tenants.AcmeName
 		);
 
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			tenantId,
@@ -313,7 +313,7 @@ public sealed class UpdateTenantUserAsStaffSpec
 				staffToken,
 				SeedConstants.Tenants.TechStartName
 			);
-		var userId = await UpdateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 			this._Http,
 			staffToken,
 			otherTenantId,
@@ -429,53 +429,6 @@ public sealed class UpdateTenantUserAsStaffSpec
 	}
 
 	// -- Helper methods --
-
-	private static async Task<string> _GetUserIdByEmailAsync(
-		HttpClient http,
-		string staffToken,
-		Guid tenantId,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForTenantAsStaff.RootFn(
-				tenantId.ToString()
-			),
-			Routes.Users.ForTenantAsStaff.Find
-		) + "?limit=50";
-
-		using var request = new HttpRequestMessage(
-			HttpMethod.Get, url
-		).WithSessionToken(staffToken);
-
-		using var response = await http.SendAsync(request);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content
-			.ReadFromJsonAsync<FindUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"User with email '{email}' not found in tenant"
-			);
-		}
-
-		return user.Id;
-	}
-
 	// -- Response DTOs --
 
 	private record FindUsersResponse {

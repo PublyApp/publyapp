@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -31,7 +32,7 @@ public sealed record BulkTenantUserActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkTenantUserActionFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public class UpdateTenantUserDocument {
 	public PatchField<string?> FirstName { get; set; } = PatchField<string?>.Absent();
@@ -136,12 +137,10 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	) {
 		// Find the user and their account for this tenant
 		var userAccount = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);

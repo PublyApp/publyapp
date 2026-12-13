@@ -3,12 +3,20 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	get: vi.fn(),
+	get: vi.fn<
+		(options?: {
+			queryParameters?: { from?: string; to?: string };
+		}) => Promise<{
+			data: Record<string, unknown>[];
+			nextCursor: string | null;
+		}>
+	>(),
 	shouldLogout: false,
 	language: 'en',
 }));
@@ -75,14 +83,21 @@ const EN_LABELS: TestLabelMap = {
 	'publication-superseded': 'Replaced',
 	'publication-customized': 'Customized',
 	'posts:publication-open-post': 'Open post',
+	'posts:publication-category-message-reconnect': 'Account needs reconnecting.',
+	'posts:publication-category-message-unknown': 'Outcome unclassified.',
+	'posts:publication-reason-post-deleted': 'The post was deleted.',
+	'posts:publication-reason-content-refused':
+		'The network refused the content.',
+	'posts:publication-reason-media-missing-in-segment':
+		'Image {{image}} of segment {{segment}} is no longer available.',
+	'posts:publication-progress':
+		'Published {{published}} of {{total}} segments; segment {{segment}} failed.',
+	'posts:publication-with-progress': '{{progress}} {{message}}',
+	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
+	'posts:publication-action-reconnect': 'Reconnect account',
+	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'common:queue': 'Queue',
 	'read-only': 'Read only',
 };
@@ -103,7 +118,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './queue';
 
-const TenantPostsQueuePage = Route.options.component as ComponentType;
+const TenantPostsQueuePage = routeComponent(Route);
 
 const renderPage = () => {
 	const queryClient = new QueryClient({
@@ -173,7 +188,7 @@ describe('TenantPostsQueuePage', () => {
 		expect(
 			screen
 				.getByRole('link', {
-					name: 'Reconnect paused account to resume',
+					name: 'Reconnect account',
 				})
 				.getAttribute('href'),
 		).toBe('/tenant/settings/integrations');
@@ -409,6 +424,140 @@ describe('TenantPostsQueuePage', () => {
 		expect(link.getAttribute('title')).toBe('Open post');
 	});
 
+	test('a failed or paused row without a cause shows its category message, a new category the generic one', async () => {
+		const base = {
+			postStatus: 'scheduled',
+			accountDisplayHandle: '@paused.example',
+			lastError: null,
+			scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+			scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+			timeZone: 'Europe/Paris',
+		};
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					...base,
+					publicationId: 'pub-a',
+					postId: 'post-a',
+					postBodyPreview: 'Paused without a cause',
+					status: 'paused',
+					failureCategory: 'reconnect',
+				},
+				{
+					...base,
+					publicationId: 'pub-b',
+					postId: 'post-b',
+					postBodyPreview: 'Failed with a new category',
+					status: 'failed',
+					failureCategory: 'brand_new',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Paused without a cause');
+
+		expect(
+			screen
+				.getAllByTestId('tenant-posts-publication-cause')
+				.map((node) => node.textContent),
+		).toEqual([
+			expect.stringContaining('Paused: Account needs reconnecting.'),
+			'Failed: Outcome unclassified.',
+		]);
+	});
+
+	test('a reason code shows its translated sentence in the queue', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-r',
+					postId: 'post-r',
+					postBodyPreview: 'Failed with a reason',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: null,
+					failureCategory: 'fix_content',
+					failureReason: 'post_deleted',
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Failed with a reason');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Failed: The post was deleted.');
+	});
+
+	test('a thread failure says how far it got, from numbers and not from a sentence', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-t',
+					postId: 'post-t',
+					postBodyPreview: 'Thread that stopped',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: '400 bad record',
+					failureCategory: 'fix_content',
+					failureReason: 'content_refused',
+					failureSegment: 3,
+					failureSegmentTotal: 5,
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Thread that stopped');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe(
+			'Failed: Published 2 of 5 segments; segment 3 failed. The network refused the content. (400 bad record)',
+		);
+	});
+
+	test('a missing image names its segment and image number', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-m',
+					postId: 'post-m',
+					postBodyPreview: 'Image went missing',
+					accountDisplayHandle: '@x.example',
+					status: 'failed',
+					postStatus: 'scheduled',
+					lastError: null,
+					failureCategory: 'fix_content',
+					failureReason: 'media_missing',
+					failureSegment: 2,
+					failureSegmentTotal: 3,
+					failureImage: 1,
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Image went missing');
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Failed: Image 1 of segment 2 is no longer available.');
+	});
+
 	test('shows the transparent pause cause with a reconnect next action under the status', async () => {
 		mocks.get.mockResolvedValue({
 			data: [
@@ -432,15 +581,43 @@ describe('TenantPostsQueuePage', () => {
 
 		const cause = screen.getByTestId('tenant-posts-publication-cause');
 		expect(cause.textContent).toContain('Paused: token expired');
-		expect(cause.getAttribute('title')).toBe(
-			'Reconnect the account in Settings under Integrations to resume.',
-		);
 		const recoveryLink = screen.getByRole('link', {
-			name: 'Reconnect paused account to resume',
+			name: 'Reconnect account',
 		});
 		expect(recoveryLink.getAttribute('href')).toBe(
 			'/tenant/settings/integrations',
 		);
+	});
+
+	test('a paused row whose content was refused asks to edit the post, never to reconnect', async () => {
+		mocks.get.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-refused',
+					postId: 'post-refused',
+					postBodyPreview: 'Paused row with refused content',
+					accountDisplayHandle: '@paused.example',
+					status: 'paused',
+					postStatus: 'scheduled',
+					failureCategory: 'fix_content',
+					failureReason: 'content_refused',
+					lastError: 'Text too long',
+					scheduledAtUtc: new Date('2026-09-01T18:30:00.000Z'),
+					scheduledAtLocal: '2026-09-01T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+			nextCursor: null,
+		});
+		renderPage();
+		await screen.findByText('Paused row with refused content');
+
+		expect(
+			screen.getByRole('link', { name: 'Edit post' }).getAttribute('href'),
+		).toBe('/tenant/posts/post-refused/edit');
+		expect(
+			screen.queryByRole('link', { name: 'Reconnect account' }),
+		).toBeNull();
 	});
 
 	test('sends a from query parameter 24 hours in the past so a row due seconds before page open is visible', async () => {

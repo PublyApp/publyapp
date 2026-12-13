@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import {
 	formatPeriodRange,
+	precedingSums,
 	seriesDelta,
 	seriesLastValue,
 	seriesTotal,
@@ -82,5 +83,15 @@ describe('seriesDelta', () => {
 		expect(seriesDelta(undefined, 100, 'en')).toBeUndefined();
 		expect(seriesDelta(100, undefined, 'en')).toBeUndefined();
 		expect(seriesDelta(100, 0, 'en')).toBeUndefined();
+	});
+});
+
+describe('precedingSums', () => {
+	test('each entry is the sum of the values before it', () => {
+		expect(precedingSums([35, 25, 19])).toEqual([0, 35, 60]);
+	});
+
+	test('no values, no sums', () => {
+		expect(precedingSums([])).toEqual([]);
 	});
 });

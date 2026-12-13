@@ -52,7 +52,7 @@ const ownedFixture = () => {
 	return path.join(dir, 'assets');
 };
 
-test('runtime chunk pattern matches hashed compiler-runtime chunks only', () => {
+void test('runtime chunk pattern matches hashed compiler-runtime chunks only', () => {
 	assert.equal(
 		RUNTIME_CHUNK_PATTERN.test('compiler-runtime-CNG2r3iR.js'),
 		true,
@@ -64,7 +64,7 @@ test('runtime chunk pattern matches hashed compiler-runtime chunks only', () => 
 	);
 });
 
-test('a healthy build passes: runtime chunk plus enough compiled modules', () => {
+void test('a healthy build passes: runtime chunk plus enough compiled modules', () => {
 	const assets = ownedFixture();
 	writeAsset(
 		assets,
@@ -85,7 +85,7 @@ test('a healthy build passes: runtime chunk plus enough compiled modules', () =>
 	assert.equal(assertCompiledArtifacts(analysis, 1), null);
 });
 
-test('annotation mode with zero annotations is caught via MISSING_RUNTIME', () => {
+void test('annotation mode with zero annotations is caught via MISSING_RUNTIME', () => {
 	// What the built output looks like when the compiler runs in annotation
 	// mode and no module declares `"use memo"`: nothing is compiled, so no
 	// module imports the runtime and rolldown drops the runtime chunk too.
@@ -107,7 +107,7 @@ test('annotation mode with zero annotations is caught via MISSING_RUNTIME', () =
 	assert.equal(assertCompiledArtifacts(analysis, 1000), 'MISSING_RUNTIME');
 });
 
-test('the compare pattern matches real compiled cache slots only', () => {
+void test('the compare pattern matches real compiled cache slots only', () => {
 	assert.equal(
 		MEMO_CACHE_COMPARE_PATTERN.test(
 			'e[0]===Symbol.for(`react.memo_cache_sentinel`)?',
@@ -126,7 +126,7 @@ test('the compare pattern matches real compiled cache slots only', () => {
 	);
 });
 
-test('a vanished dist is caught via MISSING_DIST', () => {
+void test('a vanished dist is caught via MISSING_DIST', () => {
 	const missing = path.join(makeFixtureDir(), 'does-not-exist');
 	fixtureRoots.push(missing);
 	const analysis = analyzeClientBundle(path.join(missing, 'assets'));
@@ -134,7 +134,7 @@ test('a vanished dist is caught via MISSING_DIST', () => {
 	assert.equal(assertCompiledArtifacts(analysis, 1), 'MISSING_DIST');
 });
 
-test('a runtime chunk with zero compiled modules is caught', () => {
+void test('a runtime chunk with zero compiled modules is caught', () => {
 	const assets = ownedFixture();
 	writeAsset(
 		assets,
@@ -147,7 +147,7 @@ test('a runtime chunk with zero compiled modules is caught', () => {
 	assert.equal(assertCompiledArtifacts(analysis, 5), 'NO_COMPILED_MODULES');
 });
 
-test('a compile-count collapse below the floor is caught', () => {
+void test('a compile-count collapse below the floor is caught', () => {
 	const assets = ownedFixture();
 	writeAsset(
 		assets,
@@ -161,14 +161,14 @@ test('a compile-count collapse below the floor is caught', () => {
 	assert.equal(assertCompiledArtifacts(analysis, 1), null);
 });
 
-test('the pinned floor is exactly 80 percent of the measured baseline', () => {
+void test('the pinned floor is exactly 80 percent of the measured baseline', () => {
 	assert.ok(Number.isInteger(MEASURED_BASELINE));
 	assert.ok(MEASURED_BASELINE > 0, 'baseline must be a real measurement');
 	assert.equal(COMPILED_FLOOR, Math.floor(MEASURED_BASELINE * 0.8));
 	assert.ok(COMPILED_FLOOR > 0);
 });
 
-test('collectClientJsFiles reports missing directories as null', () => {
+void test('collectClientJsFiles reports missing directories as null', () => {
 	const missing = path.join(makeFixtureDir(), 'nope');
 	fixtureRoots.push(missing);
 	assert.equal(collectClientJsFiles(missing), null);

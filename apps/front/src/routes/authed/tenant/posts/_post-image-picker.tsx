@@ -21,80 +21,23 @@ import {
 	PostImageNoticeNoCommonType,
 } from './_post-image-add-row';
 import { LockedImageCards, PostImageCard } from './_post-image-card';
+import {
+	deferredCards,
+	getImagePickerFlags,
+	onlineCards,
+	type DeferredImageSelection,
+} from './_post-image-picker-cards';
 import { useOversizeImageCheck } from './_use-oversize-image-check';
+import {
+	usePostImageAltActions,
+	usePostImageReorderActions,
+	usePostImageUploadActions,
+} from './_use-post-image-actions';
 import type { ImageLimits } from './_use-publish-selection';
 
+export type { DeferredImageSelection } from './_post-image-picker-cards';
+
 const NO_LOCKED_IMAGES: readonly TenantPostImage[] = [];
-
-export type DeferredImageSelection = {
-	/** Stable key for the card; assigned by the picker. */
-	id: string;
-	/** The follow-up segment (its composer key) the image belongs to; absent
-	 * for the post's own images. The parent stamps it (see
-	 * `_deferred-images.ts`); the picker never reads it. */
-	segmentKey?: string;
-	file: File;
-	altText: string;
-	/** Set by the parent once the file is attached, so a retry after a failed
-	 * alt-text step resumes instead of attaching the file twice. */
-	attachedAssetId?: string;
-};
-
-let deferredSelectionCounter = 0;
-const nextSelectionId = () => {
-	deferredSelectionCounter += 1;
-	return `deferred-image-${deferredSelectionCounter}`;
-};
-
-type PickerCard = {
-	key: string;
-	url: string | null;
-	file: File | null;
-	altText: string;
-	/** Why the image cannot be published as it is; empty = none. */
-	error: string;
-};
-
-const onlineCards = (
-	images: TenantPostImage[],
-	altDrafts: Record<string, string>,
-): PickerCard[] =>
-	images.map((image) => ({
-		key: image.id ?? image.url,
-		url: image.url,
-		file: null,
-		altText:
-			(image.id ? altDrafts[image.id] : undefined) ?? image.altText ?? '',
-		error: '',
-	}));
-
-/** A stricter destination chosen later can leave a queued file above the cap:
- * it stays, marked, never hidden or dropped. */
-const deferredCards = (
-	selections: DeferredImageSelection[],
-	oversizeError: (file: File) => string,
-): PickerCard[] =>
-	selections.map((selection) => ({
-		key: selection.id,
-		url: null,
-		file: selection.file,
-		altText: selection.altText,
-		error: oversizeError(selection.file),
-	}));
-
-const moveItem = <T,>(items: T[], from: number, to: number): T[] => {
-	if (to < 0 || to >= items.length) {
-		return items;
-	}
-
-	const next = [...items];
-	const [moved] = next.splice(from, 1);
-	if (moved === undefined) {
-		return items;
-	}
-	next.splice(to, 0, moved);
-	return next;
-};
 
 /**
  * Single owner of a post's image concerns (up to the destinations' cap, ordered, each with alt
@@ -192,161 +135,34 @@ export const PostImagePicker = ({
 
 	const locked = lockedImages.length;
 	const count = (isOnline ? existingImages.length : selections.length) + locked;
-	const isFull = count >= maxImages;
-	const capImages = Number.isFinite(maxImages) ? maxImages : null;
-	const limitReached = limitNotice && count > 0;
+	const { capImages, isFull, limitReached, hasNoCommonType } =
+		getImagePickerFlags({ limits, maxImages, count, limitNotice });
 
-	// Sequential on purpose (each append takes the next position), so it
-	// recurses instead of looping.
-	const attachInOrder = async (files: File[]): Promise<void> => {
-		const [file, ...rest] = files;
-		if (!file) {
-			return;
-		}
-
-		await attachImage.mutateAsync({
-			postId: postId as string,
-			tenantId: tenantId ?? '',
-			file,
-			segmentId,
-		});
-		await attachInOrder(rest);
+	const context = {
+		isOnline,
+		postId,
+		tenantId,
+		segmentId,
+		existingImages,
+		selections,
+		onSelect,
+		altDrafts,
+		setAltDrafts,
+		maxImages,
+		count,
+		checkOversize,
+		setFailureMessage,
+		setLimitNotice,
+		showFailure,
+		attachImage,
+		removeImage,
+		reorderImages,
+		updateAlt,
+		invalidateCaches,
 	};
-
-	const attachOnline = async (files: File[]) => {
-		try {
-			await attachInOrder(files);
-		} catch (error) {
-			showFailure(error, 'upload');
-		} finally {
-			invalidateCaches();
-		}
-	};
-
-	const handleFiles = async (picked: File[]) => {
-		const room = maxImages - count;
-		setLimitNotice(picked.length > room);
-		const { fitting, tooLarge } = checkOversize(picked);
-		setFailureMessage(tooLarge);
-		const accepted = fitting.slice(0, Math.max(room, 0));
-		if (accepted.length === 0) {
-			return;
-		}
-
-		if (!isOnline) {
-			onSelect?.([
-				...selections,
-				...accepted.map((file) => ({
-					id: nextSelectionId(),
-					file,
-					altText: '',
-				})),
-			]);
-			return;
-		}
-
-		await attachOnline(accepted);
-	};
-
-	const runOnline = async (action: () => Promise<void>) => {
-		setFailureMessage('');
-		try {
-			await action();
-		} catch (error) {
-			showFailure(error);
-		} finally {
-			invalidateCaches();
-		}
-	};
-
-	const handleRemove = async (index: number) => {
-		setLimitNotice(false);
-		if (!isOnline) {
-			onSelect?.(selections.filter((_, position) => position !== index));
-			return;
-		}
-
-		const assetId = existingImages[index]?.id;
-		if (!assetId) {
-			return;
-		}
-		await runOnline(async () => {
-			await removeImage.mutateAsync({
-				postId: postId as string,
-				tenantId: tenantId ?? '',
-				assetId,
-				segmentId,
-			});
-		});
-	};
-
-	const handleMove = async (from: number, to: number) => {
-		if (
-			to < 0 ||
-			to >= (isOnline ? existingImages.length : selections.length)
-		) {
-			return;
-		}
-		if (!isOnline) {
-			onSelect?.(moveItem(selections, from, to));
-			return;
-		}
-
-		const ids = existingImages.flatMap((image) => (image.id ? [image.id] : []));
-		if (ids.length !== existingImages.length) {
-			return;
-		}
-		await runOnline(async () => {
-			await reorderImages.mutateAsync({
-				postId: postId as string,
-				tenantId: tenantId ?? '',
-				assetIds: moveItem(ids, from, to),
-				segmentId,
-			});
-		});
-	};
-
-	const handleAltChange = (index: number, value: string) => {
-		if (!isOnline) {
-			onSelect?.(
-				selections.map((selection, position) =>
-					position === index ? { ...selection, altText: value } : selection,
-				),
-			);
-			return;
-		}
-
-		const assetId = existingImages[index]?.id;
-		if (assetId) {
-			setAltDrafts((previous) => ({ ...previous, [assetId]: value }));
-		}
-	};
-
-	const handleAltCommit = async (index: number) => {
-		if (!isOnline) {
-			return;
-		}
-
-		const image = existingImages[index];
-		const draft = image?.id ? altDrafts[image.id] : undefined;
-		if (!image?.id || draft === undefined) {
-			return;
-		}
-		if (draft.trim() === (image.altText ?? '')) {
-			return;
-		}
-
-		const assetId = image.id;
-		await runOnline(async () => {
-			await updateAlt.mutateAsync({
-				postId: postId as string,
-				tenantId: tenantId ?? '',
-				assetId,
-				altText: draft.trim(),
-				segmentId,
-			});
-		});
-	};
+	const { handleFiles } = usePostImageUploadActions(context);
+	const { handleRemove, handleMove } = usePostImageReorderActions(context);
+	const { handleAltChange, handleAltCommit } = usePostImageAltActions(context);
 
 	const cards = isOnline
 		? onlineCards(existingImages, altDrafts)
@@ -355,8 +171,6 @@ export const PostImagePicker = ({
 	const inputId = `post-image-input-${idKey ?? segmentId ?? postId ?? 'new'}`;
 	// No image type is shared by every selected destination (#2174): an empty
 	// accept list would let the browser offer ALL files, so adding is off instead.
-	const hasNoCommonType =
-		limits !== null && limits.acceptedImageContentTypes.length === 0;
 	const addDisabled = isControlDisabled || isFull || hasNoCommonType;
 
 	return (

@@ -1,16 +1,18 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
+import type { Logger } from '@org/shared-ts/lib/logger';
+
 const { warnSpy } = vi.hoisted(() => {
-	const warnSpy = vi.fn();
+	const warnSpy = vi.fn<Logger['warn']>();
 	return { warnSpy };
 });
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
 	logger: {
-		warn: (...args: unknown[]) => warnSpy(...args),
-		info: vi.fn(),
-		error: vi.fn(),
-		debug: vi.fn(),
+		warn: (...args: Parameters<Logger['warn']>) => warnSpy(...args),
+		info: vi.fn<Logger['info']>(),
+		error: vi.fn<Logger['error']>(),
+		debug: vi.fn<Logger['debug']>(),
 	},
 }));
 

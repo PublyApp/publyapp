@@ -1,13 +1,11 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
-import { Skeleton } from '~/components/ui/skeleton';
-import {
-	POSTS_PUBLISH,
-	useTenantPermissions,
-} from '~/lib/query/tenant-permissions';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
 	toScheduledPublicationRows,
 	usePostPublicationsQuery,
@@ -50,7 +48,7 @@ export const ScheduledRenditionsBlock = ({
 	isPostDirty: boolean;
 }) => {
 	const { t } = useTranslation(['posts']);
-	const { hasPermission } = useTenantPermissions(tenantId);
+	const { can } = usePermissions();
 	const [openId, setOpenId] = useState<string | null>(null);
 	const query = usePostPublicationsQuery({ postId, tenantId });
 	// The server already leaves out cancelled and replaced rows.
@@ -58,7 +56,7 @@ export const ScheduledRenditionsBlock = ({
 		(row) => row.status !== null && CUSTOMIZABLE_STATUSES.includes(row.status),
 	);
 
-	if (!hasPermission(POSTS_PUBLISH)) {
+	if (!can(TENANT_PERMISSION.postsPublish)) {
 		return null;
 	}
 	return (
@@ -66,10 +64,12 @@ export const ScheduledRenditionsBlock = ({
 			query={query}
 			isEmpty={() => rows.length === 0}
 			LoadingSlot={
-				<Skeleton
+				<div
 					className="h-9 w-full"
 					data-testid="tenant-posts-scheduled-destinations-loading"
-				/>
+				>
+					<Bone className="size-full rounded-large" />
+				</div>
 			}
 			ErrorSlot={({ error }) =>
 				shouldLogoutForFailure(error) ? (

@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { widenOptions } from '~/__tests__/support/preload-harness';
 import type { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
 
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
@@ -14,22 +15,20 @@ vi.mock('react-i18next', () => ({
 
 afterEach(cleanup);
 
-const widenFake = <T,>(value: unknown): T => value as T;
-
 /** A partial query fake: the component only reads the state flags and data. */
 const queryOf = (state: {
 	isPending?: boolean;
 	isError?: boolean;
 	data?: unknown;
 }) =>
-	widenFake<ReturnType<typeof useTenantProjectsQuery>>({
+	widenOptions<ReturnType<typeof useTenantProjectsQuery>>({
 		isPending: state.isPending ?? false,
 		isLoading: false,
 		isFetching: false,
 		isError: state.isError ?? false,
 		error: state.isError ? new Error('boom') : null,
 		data: state.data,
-		refetch: vi.fn(),
+		refetch: vi.fn<ReturnType<typeof useTenantProjectsQuery>['refetch']>(),
 	});
 
 describe('IntegrationsVisibleIn', () => {

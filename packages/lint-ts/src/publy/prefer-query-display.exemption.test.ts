@@ -30,11 +30,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 
+import { OXLINTRC_PATH, WORKSPACE_ROOT } from '../lib/run-oxlint.ts';
 import {
 	ALLOWLISTED_RELATIVE_PATHS,
 	EXCLUDED_DATATABLE_RELATIVE_PATHS,
@@ -44,17 +44,6 @@ import {
 
 RuleTester.describe = describe;
 RuleTester.it = it;
-
-const WORKSPACE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const OXLINTRC_PATH = fileURLToPath(
-	new URL('../../../../.oxlintrc.json', import.meta.url),
-);
-
-interface OxlintRootConfig {
-	rules?: Record<string, unknown>;
-	overrides?: Array<{ rules?: Record<string, unknown> }>;
-	ignorePatterns?: string[];
-}
 
 const ROOT_CONFIG = JSON.parse(readFileSync(OXLINTRC_PATH, 'utf8'));
 

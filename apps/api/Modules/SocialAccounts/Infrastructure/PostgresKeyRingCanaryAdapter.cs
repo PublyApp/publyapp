@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Utils;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Infrastructure;
 
@@ -106,10 +107,7 @@ public sealed class PostgresKeyRingCanaryAdapter : IKeyRingCanaryStore {
 		);
 		try {
 			dbContext.SaveChanges();
-		} catch (DbUpdateException ex) when (
-			ex.InnerException is PostgresException pgEx
-			&& pgEx.SqlState == PostgresErrorCodes.UniqueViolation
-		) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
 			// Lost the mint race (#1416): another boot inserted the canary first. Keep the
 			// winner's row untouched — a loser must NOT overwrite it (a divergent api/worker
 			// key would otherwise be masked instead of failing the boot). The witness

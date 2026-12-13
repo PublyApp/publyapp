@@ -6,13 +6,10 @@
  * objects. A plugin's `meta.name` becomes the rule namespace, so rules are
  * referenced in config as `<plugin-name>/<rule-name>`.
  *
- * This package hosts BOTH plugins:
+ * This package hosts the house plugin:
  *   - `publy`     — house rules (`src/publy/*`), default export of this module.
- *   - `anti-slop` — vendored from dmmulroy/anti-slop @ 6d53855 (MIT); it
- *     lives in `src/anti-slop/index.ts` and is wired straight into Oxlint
- *     through its own `jsPlugins` specifier, so it is NOT re-exported here.
- *     Vendored code carries oxfmt-only modifications; do not add house rules
- *     there (see `src/anti-slop/README.md`).
+ *   - `anti-slop` — shared plugin from `@radandevist/conventions`, loaded through
+ *     the `extends` of `.oxlintrc.json`; NOT part of this package.
  *
  * Plugin names are stable contract: `.oxlintrc.json` rule ids
  * (`publy/*`, `anti-slop/*`) do not change when files move.

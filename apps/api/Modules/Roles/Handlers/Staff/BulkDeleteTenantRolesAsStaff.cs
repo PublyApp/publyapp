@@ -1,18 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
@@ -22,25 +20,12 @@ public sealed class BulkDeleteTenantRolesBody {
 	// enforce JSON shape and max-count constraints uniformly.
 	[Required]
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		var roleIds = new List<Guid>();
-		foreach (var roleIdElement in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleIdElement.GetValueAsGuid());
-		}
-		return roleIds;
-	}
 }
 
 public sealed class BulkDeleteTenantRolesBodyValidator
-	: AbstractValidator<BulkDeleteTenantRolesBody> {
-	public BulkDeleteTenantRolesBodyValidator() {
-		this.RuleFor(x => x.RoleIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "roleIds",
-				itemName: "roleId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkDeleteTenantRolesBody> {
+	public BulkDeleteTenantRolesBodyValidator()
+		: base(x => x.RoleIds, "roleIds", "roleId") {
 	}
 }
 
@@ -58,8 +43,9 @@ public sealed class BulkDeleteTenantRolesAsStaff {
 		[FromServices] ILogger<BulkDeleteTenantRolesAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
-		// Tenant-scoped bulk delete requires staff context and a valid tenant route id.
-		var account = authContext.GetRequiredStaffAccount();
+		// Tenant-scoped bulk delete requires staff context before the route id is
+		// parsed, as this handler always did.
+		_ = authContext.GetRequiredStaffAccount();
 
 		if (!Guid.TryParse(tenantId, out var tenantIdGuid)) {
 			return TypedProblems.BadRequest(
@@ -68,40 +54,38 @@ public sealed class BulkDeleteTenantRolesAsStaff {
 			);
 		}
 
-		var distinctRoleIds = body.GetRoleIds().Distinct().ToList();
-		var result = await tenantRoleService.BulkDeleteTenantRolesAsync(
-			new BulkDeleteTenantRolesArgs(
-				TenantId: tenantIdGuid,
-				RoleIds: distinctRoleIds
+		return await BulkActionRunner.RunAsync(
+			body.RoleIds,
+			new BulkActionOptions<BulkRoleActionResult, BulkRoleActionResult>(
+				Operation: (roleIds, token) =>
+					tenantRoleService.BulkDeleteTenantRolesAsync(
+						new BulkDeleteTenantRolesArgs(
+							TenantId: tenantIdGuid,
+							RoleIds: roleIds
+						),
+						token
+					),
+				CompletedLogTemplate:
+					"Bulk delete tenant roles completed: {Succeeded} succeeded, {Failed} failed",
+				SelectSucceededIds: (result, requestedIds) => BulkSucceededIds.ExceptFailed(
+					requestedIds, result.FailedItems, item => item.RoleId),
+				WriteAuditAsync: BulkActionAudits.Single<BulkRoleActionResult>(
+					RoleAuditActions.Tenant.Role.Bulk.Deleted,
+					(result, requestedIds, _) => new {
+						TenantId = tenantIdGuid,
+						RequestedCount = requestedIds.Count,
+						result.SucceededCount,
+						result.FailedCount,
+						RoleIds = requestedIds,
+						FailedItems = result.FailedItems
+					}
+				),
+				BuildResponse: result => result
 			),
+			auditLogService,
+			authContext,
+			logger,
 			cancellationToken
 		);
-
-		if (logger.IsEnabled(LogLevel.Information)) {
-			logger.LogInformation(
-				"Bulk delete tenant roles completed: {Succeeded} succeeded, {Failed} failed",
-				result.SucceededCount,
-				result.FailedCount
-			);
-		}
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: AuditActions.TenantRoleBulkDeleted,
-				TargetId: null,
-				Details: new {
-					TenantId = tenantIdGuid,
-					RequestedCount = distinctRoleIds.Count,
-					result.SucceededCount,
-					result.FailedCount,
-					RoleIds = distinctRoleIds,
-					FailedItems = result.FailedItems
-				}
-			),
-			cancellationToken
-		);
-
-		return TypedResults.Ok(result);
 	}
 }

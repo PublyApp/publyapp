@@ -81,7 +81,7 @@ const AggregatorRowView = ({
 						<>
 							<Button
 								variant="outline"
-								disabled={testMutation.isPending}
+								loading={testMutation.isPending}
 								onClick={() =>
 									testMutation.mutate({ tenantId, kind: row.kind })
 								}

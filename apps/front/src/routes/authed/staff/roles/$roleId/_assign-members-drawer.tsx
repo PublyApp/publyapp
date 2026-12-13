@@ -1,6 +1,7 @@
 import { IconUsers } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MemberIdentity } from '~/components/members/member-identity';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -15,7 +16,6 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
-import { PersonAvatar } from '~/components/ui/person-avatar';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -62,28 +62,7 @@ const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
-		cell: ({ row }) => (
-			<span className="flex min-w-0 items-center gap-2.5">
-				<PersonAvatar
-					name={row.original.displayName}
-					avatarUrl={row.original.avatarUrl}
-				/>
-				<span className="min-w-0 space-y-0.5">
-					<span
-						className="block truncate text-[13px] font-medium"
-						title={row.original.displayName}
-					>
-						{row.original.displayName}
-					</span>
-					<span
-						className="block truncate text-xs text-muted-foreground"
-						title={row.original.email}
-					>
-						{row.original.email}
-					</span>
-				</span>
-			</span>
-		),
+		cell: ({ row }) => <MemberIdentity person={row.original} />,
 	},
 ];
 
@@ -204,6 +183,7 @@ const AssignMembersBody = ({
 				<Button
 					type="button"
 					disabled={selection.selectedCount === 0 || assignMutation.isPending}
+					loading={assignMutation.isPending}
 					onClick={() => void submit()}
 				>
 					{t('assign-selected-members', { count: selection.selectedCount })}

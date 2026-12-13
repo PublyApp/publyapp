@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
@@ -15,41 +16,6 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 
 public sealed class UpdateStaffUserRolesBody {
 	public JsonElement RoleIds { get; init; }
-
-	private bool _Parsed;
-	private List<Guid> _RoleIds = [];
-
-	private List<Guid> _ParseRoleIds() {
-		if (this.RoleIds.ValueKind != JsonValueKind.Array) {
-			throw new InvalidOperationException("RoleIds must be an array");
-		}
-
-		var ids = new List<Guid>();
-		foreach (var e in this.RoleIds.EnumerateArray()) {
-			var str = e.GetString();
-			if (str is null) {
-				// Post-validation invariant: the endpoint uses FluentValidation to ensure every
-				// `roleIds[i]` is a non-empty UUID string before parsing. If this trips, it
-				// means validation was bypassed or the validator/parsing logic got out of sync.
-				throw new InvalidOperationException(
-					"RoleId is null after validation"
-				);
-			}
-			ids.Add(Guid.Parse(str));
-		}
-
-		return ids;
-	}
-
-	public List<Guid> GetRoleIds() {
-		if (this._Parsed) {
-			return this._RoleIds;
-		}
-
-		this._RoleIds = this._ParseRoleIds();
-		this._Parsed = true;
-		return this._RoleIds;
-	}
 }
 
 public sealed class UpdateStaffUserRolesBodyValidator
@@ -141,7 +107,7 @@ public sealed class UpdateStaffUserRoles {
 		// Treat the payload as a set (replace-set semantics).
 		// Duplicate IDs should not count toward MAX_ROLES_PER_USER and should not cause
 		// duplicate junction inserts.
-		var roleIds = body.GetRoleIds().Distinct().ToList();
+		var roleIds = body.RoleIds.ToValidatedGuidArray("RoleIds", "RoleId").Distinct().ToList();
 
 		if (roleIds.Count > env.MAX_ROLES_PER_USER) {
 			var errors = new Dictionary<string, string[]> {

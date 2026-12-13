@@ -2,9 +2,12 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
@@ -18,7 +21,37 @@ public sealed record TenantRoleAuditData(
 	bool IsDefault,
 	string? Icon = null,
 	string? Tone = null
-);
+) {
+	/// <summary>
+	/// The submitted fields whose value really differs between this previous state
+	/// and <paramref name="updated"/>, as old/new pairs keyed by the audit field name.
+	/// </summary>
+	public Dictionary<string, object?> ChangedFields(
+		TenantRoleItem updated,
+		UpdateTenantRoleArgs requested
+	) {
+		var changed = new Dictionary<string, object?>();
+		TenantRoleAuditData._AddIfChanged(changed, "name", requested.Name, this.RoleName, updated.Name);
+		TenantRoleAuditData._AddIfChanged(
+			changed, "description", requested.Description, this.Description, updated.Description
+		);
+		TenantRoleAuditData._AddIfChanged(changed, "icon", requested.Icon, this.Icon, updated.Icon);
+		TenantRoleAuditData._AddIfChanged(changed, "tone", requested.Tone, this.Tone, updated.Tone);
+		return changed;
+	}
+
+	private static void _AddIfChanged(
+		Dictionary<string, object?> changed,
+		string key,
+		PatchField<string?> submitted,
+		string? oldValue,
+		string? newValue
+	) {
+		if (submitted.IsPresent && !string.Equals(oldValue, newValue, StringComparison.Ordinal)) {
+			changed[key] = new { Old = oldValue, New = newValue };
+		}
+	}
+}
 
 public sealed record CreateTenantRoleArgs(
 	Guid TenantId,
@@ -78,7 +111,7 @@ public sealed record DeleteTenantRoleArgs(
 // work to keep result counts stable.
 public sealed record BulkDeleteTenantRolesArgs(
 	Guid TenantId,
-	List<Guid> RoleIds
+	IReadOnlyList<Guid> RoleIds
 );
 
 public abstract record DeleteTenantRoleResult {
@@ -336,7 +369,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			}
 
 			await transaction.CommitAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsTenantRoleNameUniqueViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "roles")) {
 			// The pre-check keeps the common path friendly, but the unique index is the real
 			// guard against concurrent creates or renames racing each other.
 			await transaction.RollbackAsync(cancellationToken);
@@ -437,7 +470,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsTenantRoleNameUniqueViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "roles")) {
 			this._DbContext.Entry(role).State = EntityState.Detached;
 			return new UpdateTenantRoleResult.RoleNameExists(role.Name);
 		}
@@ -632,37 +665,16 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		).ToListAsync(cancellationToken);
 
 		var roleById = roles.ToDictionary(p => p.GetRequiredId());
-		var failedItems = new List<BulkRoleActionFailedItem>();
-
-		foreach (var requestedRoleId in requestedRoleIds) {
-			if (!roleById.TryGetValue(requestedRoleId, out var role)) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						"Role not found"
-					)
-				);
-				continue;
-			}
-
-			if (role.IsDefault || role.IsFullAccess) {
-				failedItems.Add(
-					new BulkRoleActionFailedItem(
-						requestedRoleId,
-						role.IsFullAccess
-							? "Full-access system role cannot be deleted"
-							: "Default tenant role cannot be deleted"
-					)
-				);
-			}
-		}
-
-		// Exclude default roles from bulk operations to preserve the existing
-		// platform rule that defaults are not deletable.
-		var deletableRoleIds = roles
-			.Where(role => !role.IsDefault && !role.IsFullAccess)
-			.Select(role => role.GetRequiredId())
-			.ToList();
+		// Default and full-access tenant roles are never deleted here, so they must
+		// appear in FailedItems with their reason — dropping them silently would make
+		// "requested - failed" account them as succeeded.
+		var (failedItems, deletableRoleIds) = BulkCandidatePartition.Partition(
+			requestedRoleIds,
+			roleById,
+			"Role not found",
+			BulkRoleDeletionErrors.ForTenant,
+			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
+		);
 
 		if (deletableRoleIds.Count == 0) {
 			return new BulkRoleActionResult(
@@ -693,10 +705,9 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			this._DbContext.ForceHardDeleteRange(permissions);
 		}
 
-		// Keep a single pass over non-default roles for the actual soft-delete.
-		var rolesToDelete = roleById
-			.Values
-			.Where(role => !role.IsDefault && !role.IsFullAccess)
+		// Soft-delete the partition's candidates in-memory and persist once.
+		var rolesToDelete = deletableRoleIds
+			.Select(roleId => roleById[roleId])
 			.ToList();
 
 		foreach (var role in rolesToDelete) {
@@ -707,16 +718,8 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 
-		var failedItemsById = new HashSet<Guid>(
-			failedItems.Select(item => item.RoleId)
-		);
-
-		var succeededRoleIds = requestedRoleIds
-			.Where(id => !failedItemsById.Contains(id))
-			.ToList();
-
 		return new BulkRoleActionResult(
-			SucceededCount: succeededRoleIds.Count,
+			SucceededCount: deletableRoleIds.Count,
 			FailedCount: failedItems.Count,
 			FailedItems: failedItems
 		);
@@ -916,64 +919,8 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		).FirstOrDefaultAsync(cancellationToken);
 
 		if (!args.IsAssigned) {
-			if (existing is null) {
-				// Unassigning something that is not assigned is a no-op success.
-				return (
-					new SetTenantRoleUserResult.Success(
-						roleAudit,
-						memberAudit,
-						Changed: false
-					),
-					true
-				);
-			}
-
-			if (role.IsFullAccess) {
-				// Demoting the last owner would leave the tenant with nobody able to grant
-				// access again. This replaces the removed account-level demotion guard: the role
-				// unassign is now the only way to demote.
-				await TenantMembershipLockOrder.LockTenantRowsAsync(
-					this._DbContext,
-					[args.TenantId],
-					cancellationToken
-				);
-				var isActiveMember =
-					member.Status != AccountStatus.Suspended
-					&& await this._DbContext.User.AnyAsync(u =>
-						u.Id == member.UserId
-						&& !u.IsDeleted
-						&& u.Status != UserStatus.Suspended,
-						cancellationToken);
-				var activeFullAccessCount =
-					await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
-						this._DbContext,
-						args.TenantId,
-						cancellationToken
-					);
-				if (isActiveMember && activeFullAccessCount <= 1) {
-					return (new SetTenantRoleUserResult.LastFullAccessRoleAssignment(), false);
-				}
-			}
-
-			// Junction rows carry no soft-delete state; membership history lives in audit logs.
-			// The audit entry is therefore added to this same SaveChanges: the row and its only
-			// record must become durable together or not at all.
-			this._DbContext.ForceHardDelete(existing);
-			this._AddAuditEntry(
-				args,
-				AuditActions.TenantRoleUserUnassigned,
-				roleAudit,
-				memberAudit
-			);
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-
-			return (
-				new SetTenantRoleUserResult.Success(
-					roleAudit,
-					memberAudit,
-					Changed: true
-				),
-				true
+			return await this._UnassignTenantRoleUserAsync(
+				args, existing, role, member, roleAudit, memberAudit, cancellationToken
 			);
 		}
 
@@ -1022,22 +969,18 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			await this._DbContext.UserAccountRole.AddAsync(assignment, cancellationToken);
 			this._AddAuditEntry(
 				args,
-				AuditActions.TenantRoleUserAssigned,
+				RoleAuditActions.Tenant.Role.User.Assigned,
 				roleAudit,
 				memberAudit
 			);
 			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (TenantRoleAsStaffService._IsUserAccountRoleDuplicateViolation(ex)) {
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
 			// Defense in depth behind the row lock: the composite primary key is the final
 			// authority on "assigned at most once", so a lost insert race is still idempotent.
 			// PostgreSQL has aborted the transaction, so the caller must roll back — which also
 			// discards this attempt's audit entry. That is correct: the winning writer recorded
 			// the assignment, and no state change of ours became durable.
-			foreach (var entry in this._DbContext.ChangeTracker.Entries()
-				.Where(e => e.State == EntityState.Added)
-				.ToList()) {
-				entry.State = EntityState.Detached;
-			}
+			this._DetachAddedEntries();
 
 			return (
 				new SetTenantRoleUserResult.Success(
@@ -1057,6 +1000,82 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			),
 			true
 		);
+	}
+
+	private async Task<(SetTenantRoleUserResult Result, bool ShouldCommit)>
+		_UnassignTenantRoleUserAsync(
+			SetTenantRoleUserArgs args,
+			UserAccountRole? existing,
+			Role role,
+			UserAccount member,
+			TenantRoleAuditData roleAudit,
+			TenantRoleMemberAuditData memberAudit,
+			CancellationToken cancellationToken
+		) {
+		if (existing is null) {
+			// Unassigning something that is not assigned is a no-op success.
+			return (
+				new SetTenantRoleUserResult.Success(
+					roleAudit,
+					memberAudit,
+					Changed: false
+				),
+				true
+			);
+		}
+
+		if (role.IsFullAccess) {
+			// Demoting the last owner would leave the tenant with nobody able to grant
+			// access again. This replaces the removed account-level demotion guard: the role
+			// unassign is now the only way to demote.
+			await TenantMembershipLockOrder.LockTenantRowsAsync(
+				this._DbContext,
+				[args.TenantId],
+				cancellationToken
+			);
+			var memberUser = await this._DbContext.User
+				.AsNoTracking()
+				.SingleOrDefaultAsync(u => u.Id == member.UserId, cancellationToken);
+			var isActiveMember = memberUser is not null && member.IsUsableFor(memberUser);
+			var activeFullAccessCount =
+				await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
+					this._DbContext,
+					args.TenantId,
+					cancellationToken
+				);
+			if (isActiveMember && activeFullAccessCount <= 1) {
+				return (new SetTenantRoleUserResult.LastFullAccessRoleAssignment(), false);
+			}
+		}
+
+		// Junction rows carry no soft-delete state; membership history lives in audit logs.
+		// The audit entry is therefore added to this same SaveChanges: the row and its only
+		// record must become durable together or not at all.
+		this._DbContext.ForceHardDelete(existing);
+		this._AddAuditEntry(
+			args,
+			RoleAuditActions.Tenant.Role.User.Unassigned,
+			roleAudit,
+			memberAudit
+		);
+		await this._DbContext.SaveChangesAsync(cancellationToken);
+
+		return (
+			new SetTenantRoleUserResult.Success(
+				roleAudit,
+				memberAudit,
+				Changed: true
+			),
+			true
+		);
+	}
+
+	private void _DetachAddedEntries() {
+		foreach (var entry in this._DbContext.ChangeTracker.Entries()
+			.Where(e => e.State == EntityState.Added)
+			.ToList()) {
+			entry.State = EntityState.Detached;
+		}
 	}
 
 	/// <summary>
@@ -1094,35 +1113,4 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		_ = this._DbContext.AuditLog.Add(auditLog);
 	}
 
-	/// <summary>
-	/// Detects a duplicate user_account_roles row (composite primary key violation).
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// </summary>
-	private static bool _IsUserAccountRoleDuplicateViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals(
-					"user_account_roles",
-					StringComparison.OrdinalIgnoreCase
-				);
-		}
-
-		return false;
-	}
-
-	/// <summary>
-	/// Detects unique constraint violations on the roles table.
-	/// PostgreSQL error code 23505 = unique_violation.
-	/// We only map the active tenant-role name invariant here.
-	/// </summary>
-	private static bool _IsTenantRoleNameUniqueViolation(DbUpdateException ex) {
-		if (ex.InnerException is Npgsql.PostgresException pgEx) {
-			return pgEx.SqlState == "23505"
-				&& pgEx.TableName is not null
-				&& pgEx.TableName.Equals("roles", StringComparison.OrdinalIgnoreCase);
-		}
-
-		return false;
-	}
 }

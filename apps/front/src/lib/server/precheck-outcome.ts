@@ -15,8 +15,10 @@ export const classifyPrecheckFailure = (
 ): PrecheckFailureReason => {
 	const failure = toApiFailure(error);
 
+	// A malformed id/token is rejected by validation (422 with field errors),
+	// which `toApiFailure` reports as `validation`: still an invalid link.
 	if (
-		failure.kind === 'problem' &&
+		(failure.kind === 'problem' || failure.kind === 'validation') &&
 		failure.status >= 400 &&
 		failure.status < 500
 	) {

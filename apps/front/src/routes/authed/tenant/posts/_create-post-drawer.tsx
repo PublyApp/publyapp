@@ -132,24 +132,26 @@ export const CreatePostDrawer = ({
 	const prepareForPublish = async () => {
 		const attempt = handoff.beginAttempt();
 		setPreparing(true);
-		try {
-			const prepared = await publishPrep.prepare(attempt);
-			// Immediately before the request goes out.
-			return attempt.isCurrent() ? prepared : null;
-		} catch (error) {
-			if (error instanceof AttemptTimedOutError) {
-				methods.setError('root', { message: t('posts:attempt-timed-out') });
-			} else if (!(error instanceof AttemptCancelledError)) {
-				// An ended session goes to the central logout, not to a message.
-				if (raiseSessionEnd(error)) {
+		const prepared = await publishPrep
+			.prepare(attempt)
+			.then(
+				// Immediately before the request goes out.
+				(value) => (attempt.isCurrent() ? value : null),
+				(error: unknown) => {
+					if (error instanceof AttemptTimedOutError) {
+						methods.setError('root', { message: t('posts:attempt-timed-out') });
+					} else if (!(error instanceof AttemptCancelledError)) {
+						// An ended session goes to the central logout, not to a message.
+						if (raiseSessionEnd(error)) {
+							return null;
+						}
+						throw error;
+					}
 					return null;
-				}
-				throw error;
-			}
-			return null;
-		} finally {
-			setPreparing(false);
-		}
+				},
+			)
+			.finally(() => setPreparing(false));
+		return prepared;
 	};
 	// While something is in flight Publish, Schedule, Save, Try again and
 	// Discard wait (a second click would repeat the draft save or the uploads).

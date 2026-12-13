@@ -1,5 +1,3 @@
-import type { InvitationDisplayStatus } from './list-helpers';
-
 /**
  * #1387 bulk-revoke eligibility for the staff invitations selection toolbar:
  * only PENDING invitations can be revoked (the API rejects the rest per-item).
@@ -11,7 +9,7 @@ import type { InvitationDisplayStatus } from './list-helpers';
  */
 export type BulkRevokeEligibilityRow = {
 	id: string;
-	status: InvitationDisplayStatus | string | null | undefined;
+	status: string | null | undefined;
 };
 
 const isPending = (status: BulkRevokeEligibilityRow['status']): boolean =>

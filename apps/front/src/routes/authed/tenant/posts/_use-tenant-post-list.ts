@@ -12,6 +12,7 @@ import {
 	serializeTenantPostListSearchParams,
 	type TenantPostListSearchParams,
 } from '~/lib/url-state/tenant-post-list-helpers';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 /** The list defaults, shared with the route specs so the loader and the page
  * build the very same request variables. */
@@ -30,18 +31,11 @@ export const useTenantPostList = (
 	parsedSearch: TenantPostListSearchParams,
 	navigate: (opts: { search: TableSearchWireParams; replace: boolean }) => void,
 ): UseTenantPostListResult => {
-	const onSearchChange = (next: {
-		q?: string;
-		sortId?: string;
-		sortOrder?: 'asc' | 'desc';
-		cursor?: string;
-		size?: number;
-	}) => {
-		void navigate({
-			search: serializeTenantPostListSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		parsedSearch,
+		serializeTenantPostListSearchParams,
+	);
 	const controller = useTableController({
 		search: parsedSearch,
 		onSearchChange,

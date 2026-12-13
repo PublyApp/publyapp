@@ -1,0 +1,45 @@
+import { PersonAvatar } from '~/components/ui/person-avatar';
+
+export type MemberPerson = {
+	displayName: string;
+	email: string;
+	avatarUrl?: string | null;
+};
+
+export const MEMBER_ROW_CLASS = 'flex min-w-0 items-center gap-2.5';
+export const MEMBER_NAME_CLASS = 'block truncate text-[13px] font-medium';
+
+/** Avatar, name and e-mail; the name class is the only thing the plain and
+ * linked variants change. */
+export const MemberIdentityBody = ({
+	person,
+	nameClassName,
+}: {
+	person: MemberPerson;
+	nameClassName: string;
+}) => (
+	<>
+		<PersonAvatar name={person.displayName} avatarUrl={person.avatarUrl} />
+		<span className="min-w-0 space-y-0.5">
+			<span className={nameClassName} title={person.displayName}>
+				{person.displayName}
+			</span>
+			<span
+				className="block truncate text-xs text-muted-foreground"
+				title={person.email}
+			>
+				{person.email}
+			</span>
+		</span>
+	</>
+);
+
+/** The member identity cell without a link (read-only lists). */
+export const MemberIdentity = ({ person }: { person: MemberPerson }) => (
+	<div className={MEMBER_ROW_CLASS}>
+		<MemberIdentityBody
+			person={person}
+			nameClassName={`${MEMBER_NAME_CLASS} text-foreground`}
+		/>
+	</div>
+);

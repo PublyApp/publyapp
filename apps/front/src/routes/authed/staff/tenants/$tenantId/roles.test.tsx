@@ -5,11 +5,9 @@ import {
 	act,
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -31,26 +29,65 @@ const leavingListTransition = () => ({
 	next: { pathname: '/staff/tenants', search: {} },
 });
 
+import type { QueryClient } from '@tanstack/react-query';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	toStaffTenantRoleBulkActionSummary,
+	toStaffTenantRoleRows,
+	useBulkDeleteStaffTenantRolesMutation,
+	useDeleteStaffTenantRoleMutation,
+	useStaffTenantRolesQuery,
+} from '~/lib/query/staff-tenant-roles';
+import type {
+	invalidateAllStaffTenantScopes,
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
+
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type DeleteRoleMutation = ReturnType<typeof useDeleteStaffTenantRoleMutation>;
+type BulkDeleteRolesMutation = ReturnType<
+	typeof useBulkDeleteStaffTenantRolesMutation
+>;
+type QueryResult = ReturnType<typeof buildQueryResult>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 	search: {},
-	navigate: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantRoleRows: vi.fn(),
-	useStaffTenantRolesQuery: vi.fn(),
-	deleteRoleMutation: vi.fn(),
-	useDeleteStaffTenantRoleMutation: vi.fn(),
-	bulkDeleteRoleMutation: vi.fn(),
-	useBulkDeleteStaffTenantRolesMutation: vi.fn(),
-	toStaffTenantRoleBulkActionSummary: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	toastWarning: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	historyBack: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantDetailsQuery:
+		vi.fn<
+			(...args: Parameters<typeof useStaffTenantDetailsQuery>) => QueryResult
+		>(),
+	toStaffTenantRoleRows: vi.fn<typeof toStaffTenantRoleRows>(),
+	useStaffTenantRolesQuery:
+		vi.fn<
+			(...args: Parameters<typeof useStaffTenantRolesQuery>) => QueryResult
+		>(),
+	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
+	useDeleteStaffTenantRoleMutation:
+		vi.fn<() => Pick<DeleteRoleMutation, 'mutateAsync' | 'isPending'>>(),
+	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	useBulkDeleteStaffTenantRolesMutation:
+		vi.fn<() => Pick<BulkDeleteRolesMutation, 'mutateAsync' | 'isPending'>>(),
+	toStaffTenantRoleBulkActionSummary:
+		vi.fn<typeof toStaffTenantRoleBulkActionSummary>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	toastError: vi.fn<typeof toastLocalMutationResult.error>(),
+	toastWarning: vi.fn<typeof toastLocalMutationResult.warning>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	historyBack: vi.fn<() => void>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -67,7 +104,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
@@ -113,7 +150,7 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 	useRouter: () => ({
 		history: { back: mocks.historyBack },
-		invalidate: vi.fn(),
+		invalidate: vi.fn<() => void>(),
 	}),
 }));
 
@@ -284,6 +321,12 @@ vi.mock('./roles/_role-form-drawer', () => ({
 }));
 
 import type { UseFormReturn } from 'react-hook-form';
+import {
+	renderRouteComponent,
+	routeValidateSearch,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import type { StaffTenantRoleFormValues } from './roles';
 import {
@@ -291,20 +334,6 @@ import {
 	Route,
 	tenantRoleTypeChipClassName,
 } from './roles';
-
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const RouteComponent = Route.options.component as () => JSX.Element;
-
-const renderPage = () => render(<RouteComponent />);
 
 // The create form is owned by the page (react-hook-form), so tests drive
 // dirtiness through the real form store rather than a relayed callback.
@@ -315,6 +344,8 @@ const makeCreateFormDirty = (): void => {
 const makeCreateFormClean = (): void => {
 	act(() => mocks.resetPageForm?.());
 };
+
+const RouteComponent = routeComponent(Route);
 
 describe('staff tenant roles route', () => {
 	test('declares the role feature namespace', () => {
@@ -341,13 +372,11 @@ describe('staff tenant roles route', () => {
 			mutateAsync: mocks.bulkDeleteRoleMutation,
 			isPending: false,
 		});
-		mocks.toStaffTenantRoleBulkActionSummary.mockImplementation(
-			(result: { succeededCount?: number; failedCount?: number }) => ({
-				succeededCount: result?.succeededCount ?? 0,
-				failedCount: result?.failedCount ?? 0,
-				failedItems: [],
-			}),
-		);
+		mocks.toStaffTenantRoleBulkActionSummary.mockImplementation((result) => ({
+			succeededCount: result?.succeededCount ?? 0,
+			failedCount: result?.failedCount ?? 0,
+			failedItems: [],
+		}));
 		mocks.toStaffTenantDetails.mockReturnValue({
 			id: '11111111-1111-1111-1111-111111111111',
 			name: 'Acme Corporation',
@@ -355,8 +384,20 @@ describe('staff tenant roles route', () => {
 			status: 'Active',
 			usersCount: 12,
 			maxUsers: 50,
+			ownersCount: 1,
+			pendingInvitationsCount: 0,
+			expiringSoonInvitationsCount: 0,
 			rolesCount: 2,
 			logoUrl: null,
+			legalName: null,
+			description: null,
+			websiteUrl: null,
+			billingEmail: null,
+			supportEmail: null,
+			defaultLocale: null,
+			timezone: null,
+			notes: null,
+			lastActivityAt: null,
 			createdAt: new Date('2026-07-01T09:00:00Z'),
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
@@ -373,6 +414,7 @@ describe('staff tenant roles route', () => {
 				name: 'Approvers',
 				description: 'Can review approvals',
 				isDefault: true,
+				isFullAccess: false,
 				userAccountCount: 7,
 				permissionsCount: 12,
 			},
@@ -381,6 +423,7 @@ describe('staff tenant roles route', () => {
 				name: 'Support',
 				description: 'Respond to member tickets',
 				isDefault: false,
+				isFullAccess: false,
 				userAccountCount: 5,
 				permissionsCount: 4,
 			},
@@ -415,12 +458,12 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('renders the shared tenant shell with roles active, a card grid, and the default list query state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-roles-page')).toBeTruthy();
 		expect(screen.getByText('Acme Corporation')).toBeTruthy();
 		expect(
-			screen.getByText('Roles', { selector: 'span[aria-current="page"]' }),
+			screen.getByRole('tab', { name: 'Roles', selected: true }),
 		).toBeTruthy();
 		expect(screen.getByTestId('staff-tenant-roles-grid-rows')).toBeTruthy();
 		// A renamed default role keeps its own name (display-role.ts): only
@@ -436,10 +479,10 @@ describe('staff tenant roles route', () => {
 		expect(screen.getByText('7 members · 12 permissions')).toBeTruthy();
 		expect(screen.getByText('5 members · 4 permissions')).toBeTruthy();
 		expect(
-			screen.getByRole('link', { name: 'Basics' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Basics' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111');
 		expect(
-			screen.getByRole('link', { name: 'Users' }).getAttribute('href'),
+			screen.getByRole('tab', { name: 'Users' }).getAttribute('href'),
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users');
 		expect(screen.getByRole('button', { name: /New role/ })).toBeTruthy();
 		expect(mocks.useStaffTenantRolesQuery).toHaveBeenCalledWith(
@@ -464,12 +507,13 @@ describe('staff tenant roles route', () => {
 				icon: 'briefcase',
 				tone: '6',
 				isDefault: false,
+				isFullAccess: false,
 				userAccountCount: 7,
 				permissionsCount: 12,
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const card = screen.getByTestId('staff-tenant-role-card-role-1');
 		const tile = card.querySelector('.publy-role-icon-tile');
@@ -478,7 +522,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('new role button navigates to open the create drawer via search state', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: /New role/ }));
 
@@ -492,7 +536,7 @@ describe('staff tenant roles route', () => {
 
 	test('renders the create drawer open when the new search param is set', () => {
 		mocks.search = { new: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('role-create-drawer-open')).toBeTruthy();
 	});
@@ -500,7 +544,7 @@ describe('staff tenant roles route', () => {
 	test('a debounced search commit does not close a drawer opened within the debounce window (F1, deterministic timers)', async () => {
 		vi.useFakeTimers();
 		try {
-			const renderResult = renderPage();
+			const renderResult = renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-roles-grid-search'), {
 				target: { value: 'an' },
@@ -529,7 +573,7 @@ describe('staff tenant roles route', () => {
 		vi.useFakeTimers();
 		try {
 			mocks.search = { view: 'table' };
-			const renderResult = renderPage();
+			const renderResult = renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-roles-grid-search'), {
 				target: { value: 'an' },
@@ -565,7 +609,7 @@ describe('staff tenant roles route', () => {
 		vi.useFakeTimers();
 		try {
 			mocks.search = { view: 'table' };
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.change(screen.getByTestId('staff-tenant-roles-grid-search'), {
 				target: { value: 'an' },
@@ -590,7 +634,7 @@ describe('staff tenant roles route', () => {
 
 	test('disables the type filter trigger while a row is selected (tenants-r6-F2)', () => {
 		mocks.search = { view: 'table' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
 
@@ -604,21 +648,21 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('shows the honest roles count next to the tab title', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const title = screen.getByRole('heading', { name: /Roles/ });
 		expect(title.textContent).toContain('2');
 	});
 
 	test('shows the permissions count alongside the member count on each card', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText(/12 permissions/)).toBeTruthy();
 		expect(screen.getByText(/4 permissions/)).toBeTruthy();
 	});
 
 	test('renders the Delete action disabled (not hidden) for the default role but enabled for a custom one', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
 		fireEvent.click(triggers[0]);
@@ -656,7 +700,7 @@ describe('staff tenant roles route', () => {
 			},
 		]);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const [trigger] = screen.getAllByRole('button', { name: /^Actions for/ });
 		fireEvent.click(trigger);
@@ -674,7 +718,7 @@ describe('staff tenant roles route', () => {
 	test('deletes a custom role after explicit confirmation and invalidates the roles query', async () => {
 		mocks.deleteRoleMutation.mockResolvedValue({});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
 		fireEvent.click(triggers[1]);
@@ -707,7 +751,7 @@ describe('staff tenant roles route', () => {
 			detail: 'This role is still assigned to a user.',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
 		fireEvent.click(triggers[1]);
@@ -730,7 +774,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('the type filter maps System/Custom to the is_full_access URL param and resets the cursor', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-roles-grid-type-filter-trigger'),
@@ -752,14 +796,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('renders default filter controls when handed an already-canonicalized search (URL-level proof: deep-link-canonicalization.test.tsx)', () => {
-		const validateSearch = (
-			Route.options as {
-				validateSearch: (
-					search: Record<string, unknown>,
-				) => Record<string, unknown>;
-			}
-		).validateSearch;
-		const canonicalSearch = validateSearch({
+		const canonicalSearch = routeValidateSearch(Route)({
 			new: 'yes',
 			is_full_access: 'maybe',
 			view: 'invalid',
@@ -781,7 +818,7 @@ describe('staff tenant roles route', () => {
 		});
 
 		mocks.search = canonicalSearch;
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-roles-grid-type-filter-trigger')
@@ -799,7 +836,7 @@ describe('staff tenant roles route', () => {
 	test('renders roles narrowed to System when is_full_access=true is set on the URL', () => {
 		mocks.search = { is_full_access: true };
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.useStaffTenantRolesQuery).toHaveBeenCalledWith(
 			expect.objectContaining({ isFullAccess: 'true' }),
@@ -808,7 +845,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('the view toggle switches to the table view and stores it on the URL', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-role-card-role-1')).toBeTruthy();
 
@@ -827,7 +864,7 @@ describe('staff tenant roles route', () => {
 	test('renders the roles table with row selection when view=table is set on the URL', () => {
 		mocks.search = { view: 'table' };
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-roles-grid-rows')).toBeTruthy();
 		expect(screen.getAllByText('Approvers').length).toBeGreaterThan(0);
@@ -837,7 +874,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('the card grid view lets the page scroll (bodyScroll=page); the table view owns its own scroll (bodyScroll=contained)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-roles-page').dataset.bodyScroll,
@@ -845,7 +882,7 @@ describe('staff tenant roles route', () => {
 		cleanup();
 
 		mocks.search = { view: 'table' };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByTestId('staff-tenant-roles-page').dataset.bodyScroll,
@@ -864,7 +901,7 @@ describe('staff tenant roles route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-2'));
 
@@ -907,7 +944,7 @@ describe('staff tenant roles route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-2'));
 
@@ -947,7 +984,7 @@ describe('staff tenant roles route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-2'));
 
@@ -988,7 +1025,7 @@ describe('staff tenant roles route', () => {
 		};
 		mocks.bulkDeleteRoleMutation.mockRejectedValue(error);
 
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-2'));
 		fireEvent.click(
 			await screen.findByRole('button', { name: 'Delete selected' }),
@@ -1011,7 +1048,7 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('warns and fires no mutation when only the default role is selected for bulk delete', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-1'));
 
@@ -1041,7 +1078,7 @@ describe('staff tenant roles route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-1'));
 		fireEvent.click(screen.getByTestId('staff-tenant-role-card-select-role-2'));
@@ -1096,7 +1133,7 @@ describe('staff tenant roles route', () => {
 			failedItems: [],
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(
 			screen.getByTestId('staff-tenant-role-card-select-system-role'),
@@ -1134,6 +1171,7 @@ describe('staff tenant roles route', () => {
 			name: `Role ${index}`,
 			description: null,
 			isDefault: false,
+			isFullAccess: false,
 			userAccountCount: 1,
 			permissionsCount: 1,
 		}));
@@ -1148,7 +1186,7 @@ describe('staff tenant roles route', () => {
 		);
 		mocks.search = { view: 'table' };
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
 
@@ -1173,7 +1211,7 @@ describe('staff tenant roles route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-roles-grid-no-match')).toBeTruthy();
 	});
@@ -1192,7 +1230,7 @@ describe('staff tenant roles route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -1211,7 +1249,7 @@ describe('staff tenant roles route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -1231,7 +1269,7 @@ describe('staff tenant roles route', () => {
 			}),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-roles-grid-error')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -1252,7 +1290,7 @@ describe('staff tenant roles route', () => {
 		);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});
@@ -1263,7 +1301,7 @@ describe('staff tenant roles route', () => {
 	// draft with no confirmation.
 	test('the URL nav-guard only blocks navigation while the create drawer is open AND dirty', () => {
 		mocks.search = { new: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.(leavingListTransition())).toBe(false);
 
@@ -1276,7 +1314,7 @@ describe('staff tenant roles route', () => {
 
 	test('the URL nav-guard never blocks when the create drawer is closed, even if reported dirty', () => {
 		mocks.search = {};
-		renderPage();
+		renderRouteComponent(Route);
 
 		makeCreateFormDirty();
 		expect(mocks.capturedShouldBlockFn?.(leavingListTransition())).toBe(false);
@@ -1290,7 +1328,7 @@ describe('staff tenant roles route', () => {
 	// place via setCreateDrawerOpen(false).
 	test('a successful create submit with a new roleId does not leave the nav guard blocking its own navigation (W8-DRAWER)', () => {
 		mocks.search = { new: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		makeCreateFormDirty();
 		expect(mocks.capturedShouldBlockFn?.(leavingListTransition())).toBe(true);
@@ -1319,7 +1357,7 @@ describe('staff tenant roles route', () => {
 
 	test('a successful create submit with an empty roleId does not leave the nav guard blocking its own drawer close (W8-DRAWER)', () => {
 		mocks.search = { new: 1 };
-		renderPage();
+		renderRouteComponent(Route);
 
 		makeCreateFormDirty();
 		expect(mocks.capturedShouldBlockFn?.(leavingListTransition())).toBe(true);
@@ -1341,14 +1379,14 @@ describe('staff tenant roles route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation away from a dirty create drawer', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.search = { new: 1 };
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));

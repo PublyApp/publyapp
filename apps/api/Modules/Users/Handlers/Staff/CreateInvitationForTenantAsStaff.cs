@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -25,19 +25,6 @@ public record CreateInvitationForTenantAsStaffBody {
 	// reach FluentValidation so clients receive the repo-standard 422 validation problem.
 	public JsonElement Email { get; init; }
 	public JsonElement RoleIds { get; init; }
-
-	public List<Guid> GetRoleIds() {
-		if (this.RoleIds.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) {
-			return [];
-		}
-
-		var roleIds = new List<Guid>();
-		foreach (var roleId in this.RoleIds.EnumerateArray()) {
-			roleIds.Add(roleId.GetGuid());
-		}
-
-		return roleIds;
-	}
 }
 
 public record InvitationCreatedForTenant {
@@ -114,7 +101,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 
 		// Extract values after validation
 		var email = body.Email.GetValueAsString();
-		var roleIds = body.GetRoleIds();
+		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 
 		// Privilege escalation guard (#2289): inviting someone with the tenant's full-access
 		// role delivers that role on acceptance, so only a full-access actor may issue it.
@@ -205,13 +192,11 @@ public sealed class CreateInvitationForTenantAsStaff {
 		// Get the staff user ID who is inviting
 		var account = authContext.GetRequiredStaffAccount();
 
-		// Create the invitation. Persists a durable email outbox row in the same
-		// transaction as the invitation (round-5 API F3); InvitationEmailOutboxDispatcher
-		// delivers it out-of-band, so there is nothing to schedule here.
+		// Create the invitation. The invitation and its email job are written in one
+		// transaction; the job queue delivers the email, so there is nothing to schedule here.
 		var createArgs = new CreateTenantInvitationArgs(
 			Email: email,
 			TenantId: tenantIdGuid,
-			TenantName: tenant.Name,
 			RoleIds: roleIds,
 			InvitedByUserId: account.UserId
 		);
@@ -241,7 +226,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.InvitationCreated,
+				Action: InvitationAuditActions.Invitation.Created,
 				TargetId: createdInvitation.GetRequiredId(),
 				Details: new {
 					Email = email,

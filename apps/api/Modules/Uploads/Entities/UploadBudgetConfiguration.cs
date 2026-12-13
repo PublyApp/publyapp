@@ -12,6 +12,15 @@ namespace PublyApp.Api.Modules.Uploads.Entities;
 /// </summary>
 public sealed class UploadBudgetConfiguration : IEntityTypeConfiguration<UploadBudget> {
 	public void Configure(EntityTypeBuilder<UploadBudget> builder) {
+		builder.ToTable("upload_budgets");
+		builder.HasKey(entity => entity.Id);
+		builder.Property(entity => entity.Id).HasColumnName("id");
+		builder.Property(entity => entity.ScopeKind).HasColumnName("scope_kind");
+		builder.Property(entity => entity.ScopeKey).HasColumnName("scope_key");
+		builder.Property(entity => entity.MaxBytes).HasColumnName("max_bytes");
+		builder.Property(entity => entity.ReservedBytes).HasColumnName("reserved_bytes");
+		builder.Property(entity => entity.CommittedBytes).HasColumnName("committed_bytes");
+
 		builder.ToTable(table => {
 			table.HasCheckConstraint(
 				"CK_UploadBudgets_ScopeKind",

@@ -6,6 +6,7 @@ import {
 	withText,
 } from '~/lib/publishing/destination-overrides';
 
+import { destinationLimits } from './_thread-preview-fixtures';
 import { buildThreadPreview } from './_thread-preview-model';
 import type {
 	PreviewImage,
@@ -13,27 +14,20 @@ import type {
 } from './_thread-preview-model';
 import type { SelectedDestination } from './_use-publish-selection';
 
-const limits = (max: number, maxImages: number) => ({
-	textLimits: [{ unit: 'graphemes', max }],
-	maxImages,
-	maxImageBytes: 1_000_000,
-	acceptedImageContentTypes: ['image/png'],
-});
-
 const BIG: SelectedDestination = {
 	id: 'big',
 	label: 'Big',
-	limits: limits(300, 4),
+	limits: destinationLimits(300, 4),
 };
 const ALSO_BIG: SelectedDestination = {
 	id: 'also-big',
 	label: 'Also big',
-	limits: limits(300, 4),
+	limits: destinationLimits(300, 4),
 };
 const SMALL: SelectedDestination = {
 	id: 'small',
 	label: 'Small',
-	limits: limits(10, 2),
+	limits: destinationLimits(10, 2),
 };
 
 const img = (key: string, altText = ''): PreviewImage => ({
@@ -97,7 +91,10 @@ describe('buildThreadPreview', () => {
 	});
 
 	test('a follow-up never publishes more than 4 images, even to a destination that takes 10', () => {
-		const roomy: SelectedDestination = { ...BIG, limits: limits(300, 10) };
+		const roomy: SelectedDestination = {
+			...BIG,
+			limits: destinationLimits(300, 10),
+		};
 		const five = THREAD.map((segment) =>
 			segment.key === 'seg-a'
 				? {
@@ -149,7 +146,7 @@ describe('buildThreadPreview', () => {
 		const variants = buildThreadPreview({
 			segments: THREAD,
 			overrides: {},
-			destinations: [BIG, SMALL, { ...twin, limits: limits(10, 1) }],
+			destinations: [BIG, SMALL, { ...twin, limits: destinationLimits(10, 1) }],
 		});
 
 		expect(variants.map((variant) => variant.destinationIds)).toEqual([

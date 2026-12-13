@@ -125,7 +125,7 @@ export const DiscordConnectDrawer = ({
 						) : null}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="submit" disabled={connectMutation.isPending}>
+						<Button type="submit" loading={connectMutation.isPending}>
 							{t('discord-submit')}
 						</Button>
 					</DrawerFooter>

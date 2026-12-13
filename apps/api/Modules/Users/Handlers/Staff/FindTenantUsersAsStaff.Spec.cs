@@ -92,7 +92,7 @@ public sealed class FindTenantUsersAsStaffSpec
 
 		await using var db = this._Fixture.OpenDb();
 
-		var tenant = new Tenant {
+		var tenant = new Tenants.Entities.Tenant {
 			Name = $"Tenant Identity Fixture {marker}",
 			Code = Guid.NewGuid().ToString("N")[..10],
 			Status = TenantStatus.Active,
@@ -626,28 +626,6 @@ public sealed class FindTenantUsersAsStaffSpec
 		result.Data.Should().NotBeEmpty();
 	}
 
-	// -- URL builder --
-
-	private async Task<List<TenantUserItemDto>> _WalkAllPagesAsync(
-		Guid tenantId, string staffToken, string sortId
-	) {
-		return await StaffListWalkTestHelper.WalkAllPagesAsync<TenantUserItemDto>(
-			async cursor => {
-				var page = await this._Http.GetOkAsync<FindResponse>(
-					TenantUserTestHelper.GetFindUrl(
-						tenantId,
-						cursor: cursor,
-						limit: 1,
-						sortId: sortId,
-						sortOrder: "asc"
-					),
-					staffToken
-				);
-				return (page.Data, page.NextCursor);
-			}
-		);
-	}
-
 	private Task _SetTenantUserStatesAsync(
 		Guid tenantId,
 		string email,
@@ -698,18 +676,36 @@ public sealed class FindTenantUsersAsStaffSpec
 		// insertion-ordered, so stable OrderBy(CreatedAt) already matches
 		// ThenBy(Id) and removing the production tiebreaker leaves the test
 		// green. After the swap, the tiebreaker is actually exercised.
-		await this._SwapTenantUserIdsAsync(seededIds[0], seededIds[2]);
+		await StaffUserTestHelper.SwapIdsAsync(
+			this._Fixture,
+			Guid.Parse(seededIds[0]),
+			Guid.Parse(seededIds[2])
+		);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = (await this._WalkAllPagesAsync(tenantId, staffToken, "created_at"))
-			.Select(u => u.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantUserItemDto
+		>(
+			this._Http,
+			staffToken,
+			cursor => TenantUserTestHelper.GetFindUrl(
+				tenantId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(u => u.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in order.
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => Guid.Parse(id)).ToList()
@@ -755,14 +751,28 @@ public sealed class FindTenantUsersAsStaffSpec
 			seededIds.Add(userId);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(tenantId, staffToken, "id"))
-			.Select(u => u.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantUserItemDto
+		>(
+			this._Http,
+			staffToken,
+			cursor => TenantUserTestHelper.GetFindUrl(
+				tenantId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "id",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(u => u.Id).ToList();
 
 		var expectedOrder = seededIds
 			.OrderBy(id => Guid.Parse(id))
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -795,11 +805,25 @@ public sealed class FindTenantUsersAsStaffSpec
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(tenantId, staffToken, "email"))
-			.Select(u => u.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantUserItemDto
+		>(
+			this._Http,
+			staffToken,
+			cursor => TenantUserTestHelper.GetFindUrl(
+				tenantId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "email",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(u => u.Id).ToList();
 
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -832,9 +856,23 @@ public sealed class FindTenantUsersAsStaffSpec
 			seededIds.Add(userId);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(tenantId, staffToken, "status"))
-			.Select(u => u.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantUserItemDto
+		>(
+			this._Http,
+			staffToken,
+			cursor => TenantUserTestHelper.GetFindUrl(
+				tenantId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(u => u.Id).ToList();
 
 		// Production orders by the key selector value ascending, then by Id ascending.
 		// Key selector: User.Status==Suspended -> 2, Account.Status==Suspended -> 1, else -> 0.
@@ -845,7 +883,7 @@ public sealed class FindTenantUsersAsStaffSpec
 			.ThenBy(x => Guid.Parse(x.id))
 			.Select(x => x.id)
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -964,13 +1002,5 @@ public sealed class FindTenantUsersAsStaffSpec
 			= string.Empty;
 		public bool IsFullAccess { get; init; }
 		public List<string> Roles { get; init; } = [];
-	}
-
-	private Task _SwapTenantUserIdsAsync(string idA, string idB) {
-		return StaffUserTestHelper.SwapIdsAsync(
-			this._Fixture,
-			Guid.Parse(idA),
-			Guid.Parse(idB)
-		);
 	}
 }

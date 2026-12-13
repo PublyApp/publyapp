@@ -72,7 +72,7 @@ const createWorkspace = (
 	return { workspaceRoot, write };
 };
 
-test('accepts the sole canonical source rule', () => {
+void test('accepts the sole canonical source rule', () => {
 	assert.doesNotThrow(() =>
 		assertCanonicalSearchCancelCss(
 			[{ source: canonicalSourceCss, sourceName: 'src/styles/app.css' }],
@@ -81,7 +81,7 @@ test('accepts the sole canonical source rule', () => {
 	);
 });
 
-test('accepts the sole canonical emitted rule', () => {
+void test('accepts the sole canonical emitted rule', () => {
 	assert.doesNotThrow(() =>
 		assertCanonicalSearchCancelCss(
 			[
@@ -95,7 +95,7 @@ test('accepts the sole canonical emitted rule', () => {
 	);
 });
 
-test('rejects an attribute-selector spelling and reports both selectors and sources', () => {
+void test('rejects an attribute-selector spelling and reports both selectors and sources', () => {
 	const attributeOverride = `
 [class~='publy-search-input'][type='search']::-webkit-search-cancel-button {
 	-webkit-appearance: auto;
@@ -131,7 +131,7 @@ test('rejects an attribute-selector spelling and reports both selectors and sour
 	);
 });
 
-test('rejects a second rule inside a conditional at-rule', () => {
+void test('rejects a second rule inside a conditional at-rule', () => {
 	const conditionalOverride = `
 @supports (appearance: auto) {
 	input[type='search']::-webkit-search-cancel-button {
@@ -163,7 +163,7 @@ test('rejects a second rule inside a conditional at-rule', () => {
 	);
 });
 
-test('rejects important on the canonical source declarations', () => {
+void test('rejects important on the canonical source declarations', () => {
 	const importantCanonical = canonicalSourceCss.replace(
 		'display: none;',
 		'display: none !important;',
@@ -192,7 +192,7 @@ test('rejects important on the canonical source declarations', () => {
 	);
 });
 
-test('rejects a second emitted rule and identifies the built asset', () => {
+void test('rejects a second emitted rule and identifies the built asset', () => {
 	const emittedOverride =
 		'[class~=publy-search-input][type=search]::-webkit-search-cancel-button' +
 		'{appearance:auto;display:inline-block}';
@@ -220,7 +220,7 @@ test('rejects a second emitted rule and identifies the built asset', () => {
 	);
 });
 
-test('accepts a clean workspace across every shipped source root', () => {
+void test('accepts a clean workspace across every shipped source root', () => {
 	const { workspaceRoot } = createWorkspace();
 
 	try {
@@ -234,7 +234,7 @@ test('accepts a clean workspace across every shipped source root', () => {
 	}
 });
 
-test('rejects the token in a shipped TSX style constant and reports every source occurrence', () => {
+void test('rejects the token in a shipped TSX style constant and reports every source occurrence', () => {
 	const { workspaceRoot } = createWorkspace({
 		'apps/front/src/components/search-input.tsx': `
 const SEARCH_CANCEL_OVERRIDE = \`
@@ -277,7 +277,7 @@ export const SearchInput = () => <style>{SEARCH_CANCEL_OVERRIDE}</style>;
 	}
 });
 
-test('rejects a sole canonical rule moved out of app.css into another stylesheet', () => {
+void test('rejects a sole canonical rule moved out of app.css into another stylesheet', () => {
 	const { workspaceRoot, write } = createWorkspace();
 
 	try {
@@ -303,7 +303,7 @@ test('rejects a sole canonical rule moved out of app.css into another stylesheet
 	}
 });
 
-test('rejects a canonical stylesheet that has lost the suppression rule entirely', () => {
+void test('rejects a canonical stylesheet that has lost the suppression rule entirely', () => {
 	const { workspaceRoot, write } = createWorkspace();
 
 	try {
@@ -325,7 +325,7 @@ test('rejects a canonical stylesheet that has lost the suppression rule entirely
 	}
 });
 
-test('rejects the reviewer route: an override bundled from packages/shared-ts', () => {
+void test('rejects the reviewer route: an override bundled from packages/shared-ts', () => {
 	const { workspaceRoot } = createWorkspace({
 		'packages/shared-ts/src/lib/role-style/search-cancel-style.ts': `
 export const SEARCH_CANCEL_OVERRIDE_CSS = \`
@@ -359,7 +359,7 @@ export const SEARCH_CANCEL_OVERRIDE_CSS = \`
 	}
 });
 
-test('rejects an override in client-ts, server.ts, vite.config.ts and a local Vite plugin under apps/front/scripts', () => {
+void test('rejects an override in client-ts, server.ts, vite.config.ts and a local Vite plugin under apps/front/scripts', () => {
 	const override = `
 const css = \`
 	input[type='search']::-webkit-search-cancel-button {
@@ -400,7 +400,7 @@ const css = \`
 	}
 });
 
-test('does not count the token inside comments, which cannot ship CSS', () => {
+void test('does not count the token inside comments, which cannot ship CSS', () => {
 	const { workspaceRoot } = createWorkspace({
 		'apps/front/src/components/notes.tsx': `
 // The native ::-webkit-search-cancel-button is suppressed in app.css.
@@ -422,7 +422,7 @@ export const Notes = () => null;
 	}
 });
 
-test('permits mentions in an inventoried file', () => {
+void test('permits mentions in an inventoried file', () => {
 	const { workspaceRoot } = createWorkspace({
 		'apps/front/src/components/ui/search-input.test.tsx': `
 const SELECTOR = "::-webkit-search-cancel-button";
@@ -444,7 +444,7 @@ export { OTHER, SELECTOR };
 // marker exempted any line carrying it, in any scanned file. Both abuses below
 // passed every required check while shipping a restoring rule to the client.
 // The marker mechanism is gone, so neither is exempt now.
-test('rejects a restoring rule carrying the retired allow marker in a production component', () => {
+void test('rejects a restoring rule carrying the retired allow marker in a production component', () => {
 	const { workspaceRoot } = createWorkspace({
 		'apps/front/src/components/ui/search-input.tsx': `
 const SEARCH_CANCEL_OVERRIDE = \`
@@ -479,7 +479,7 @@ export const SearchInput = () => <style>{SEARCH_CANCEL_OVERRIDE}</style>;
 	}
 });
 
-test('rejects a restoring rule carrying the retired allow marker on the line above, in packages/shared-ts', () => {
+void test('rejects a restoring rule carrying the retired allow marker on the line above, in packages/shared-ts', () => {
 	const { workspaceRoot } = createWorkspace({
 		'packages/shared-ts/src/lib/search-cancel-override.ts': `
 export const SEARCH_CANCEL_OVERRIDE = \`
@@ -514,7 +514,7 @@ export const SEARCH_CANCEL_OVERRIDE = \`
 	}
 });
 
-test('fails closed when a shipped source root is missing', () => {
+void test('fails closed when a shipped source root is missing', () => {
 	const { workspaceRoot } = createWorkspace();
 
 	try {
@@ -538,7 +538,7 @@ test('fails closed when a shipped source root is missing', () => {
 	}
 });
 
-test('reports the token line, not the preceding JSDoc block, as the context for a TSX hit', () => {
+void test('reports the token line, not the preceding JSDoc block, as the context for a TSX hit', () => {
 	const { workspaceRoot } = createWorkspace({
 		'apps/front/src/components/search-input.tsx': `/**
  * A long documentation block that mentions no braces, no semicolons and no
@@ -570,7 +570,7 @@ export { OVERRIDE };
 	}
 });
 
-test('the shipped source roots stay pinned to what the build actually ships', () => {
+void test('the shipped source roots stay pinned to what the build actually ships', () => {
 	assert.deepEqual(SHIPPED_SOURCE_ROOTS, [
 		'apps/front/scripts',
 		'apps/front/src',
@@ -588,7 +588,7 @@ test('the shipped source roots stay pinned to what the build actually ships', ()
  * against the four legitimate sites, rather than a comment an author drops next
  * to a restoring rule in a component.
  */
-test('the mention inventory stays pinned to the four legitimate sites', () => {
+void test('the mention inventory stays pinned to the four legitimate sites', () => {
 	assert.deepEqual(SEARCH_CANCEL_MENTION_INVENTORY, [
 		'apps/front/scripts/guards/search-cancel-css-policy.ts',
 		'apps/front/scripts/guards/search-cancel-css-policy.test.ts',
@@ -597,7 +597,7 @@ test('the mention inventory stays pinned to the four legitimate sites', () => {
 	]);
 });
 
-test('the emitted-bundle scan covers every executable and document artifact extension', () => {
+void test('the emitted-bundle scan covers every executable and document artifact extension', () => {
 	assert.deepEqual(EMITTED_BUNDLE_FILE_EXTENSIONS, [
 		'.cjs',
 		'.html',
@@ -607,7 +607,7 @@ test('the emitted-bundle scan covers every executable and document artifact exte
 	]);
 });
 
-test('accepts emitted JavaScript that never mentions the token', () => {
+void test('accepts emitted JavaScript that never mentions the token', () => {
 	const result = assertEmittedBundlesFreeOfSearchCancel([
 		{
 			source: 'const a=1;export{a};\n',
@@ -625,7 +625,7 @@ test('accepts emitted JavaScript that never mentions the token', () => {
 // Round 11's BLOCKER: a Vite plugin in a directory outside every scanned source
 // root appended a runtime `<style>` injection to the compiled router. Nothing
 // in any scanned source root contained the token; the compiled bundles did.
-test('rejects a runtime style injection compiled into the client and server bundles', () => {
+void test('rejects a runtime style injection compiled into the client and server bundles', () => {
 	const clientChunk =
 		"\n\t.publy-search-wrapper\n\t\t> .publy-search-input[type='search']" +
 		'::-webkit-search-cancel-button {\n\t\tappearance: auto;\n\t}\n';
@@ -661,7 +661,7 @@ test('rejects a runtime style injection compiled into the client and server bund
 // The emitted-bundle scan is raw on purpose. Emitted output is not source, so
 // a comment there is not prose a human wrote to explain a rule — it is whatever
 // the bundler kept, and exempting it would reopen the hole this closes.
-test('rejects the token in emitted output even inside comment syntax', () => {
+void test('rejects the token in emitted output even inside comment syntax', () => {
 	assert.throws(
 		() =>
 			assertEmittedBundlesFreeOfSearchCancel([
@@ -681,7 +681,7 @@ test('rejects the token in emitted output even inside comment syntax', () => {
 	);
 });
 
-test('rejects the token in emitted HTML', () => {
+void test('rejects the token in emitted HTML', () => {
 	assert.throws(
 		() =>
 			assertEmittedBundlesFreeOfSearchCancel([

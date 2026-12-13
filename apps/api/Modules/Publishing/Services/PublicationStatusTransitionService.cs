@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 
@@ -16,23 +17,28 @@ public sealed record MarkPublicationPublishedArgs(
 	Guid PublicationId,
 	Guid TenantId,
 	string ExternalRecordId,
-	string ExternalUrl
+	string ExternalUrl,
+	string? AggregatorPostId = null
 );
 
 /// <summary><paramref name="Category"/> defaults to Unknown when omitted (#647).</summary>
 public sealed record MarkPublicationFailedArgs(
 	Guid PublicationId,
 	Guid TenantId,
-	string Cause,
-	PublicationFailureCategory? Category = null
+	string? Cause,
+	PublicationFailureCategory? Category = null,
+	PublicationFailureReason? Reason = null,
+	PublicationFailureDetail Detail = default
 );
 
 /// <summary><paramref name="Category"/> defaults to Reconnect when omitted (#647).</summary>
 public sealed record MarkPublicationPausedArgs(
 	Guid PublicationId,
 	Guid TenantId,
-	string Cause,
-	PublicationFailureCategory? Category = null
+	string? Cause,
+	PublicationFailureCategory? Category = null,
+	PublicationFailureReason? Reason = null,
+	PublicationFailureDetail Detail = default
 );
 
 /// <summary>#647: re-queue a Failed/Paused publication under its existing idempotency key.</summary>
@@ -178,8 +184,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.InProgress);
 		publication.Attempts += 1;
 		publication.Status = PublicationStatus.InProgress;
-		publication.LastError = null;
-		publication.FailureCategory = null;
+		publication.ClearFailure();
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -199,8 +204,8 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Published;
 		publication.ExternalRecordId = args.ExternalRecordId;
 		publication.ExternalUrl = args.ExternalUrl;
-		publication.LastError = null;
-		publication.FailureCategory = null;
+		publication.AggregatorPostId = args.AggregatorPostId ?? publication.AggregatorPostId;
+		publication.ClearFailure();
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -239,8 +244,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 
 		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Published);
 		publication.Status = PublicationStatus.Published;
-		publication.LastError = null;
-		publication.FailureCategory = null;
+		publication.ClearFailure();
 		// The user confirmed the write landed: the journal rows are delivered.
 		await PublicationStatusTransitionService._CloseOpenAttemptsAsync(
 			this._Db, publicationId, SubmissionState.Accepted, cancellationToken
@@ -273,36 +277,61 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		MarkPublicationFailedArgs args,
 		CancellationToken cancellationToken
 	) {
-		var publication = await this._LoadAsync(args.PublicationId, args.TenantId, cancellationToken);
-		if (publication is null) {
-			return false;
-		}
-
-		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Failed);
-		var category = args.Category ?? PublicationFailureCategory.Unknown;
-		publication.Status = PublicationStatus.Failed;
-		publication.FailureCategory = category;
-		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(args.Cause, category);
-		// #1446: legalise exactly this save's Status writes (one grant, one save).
-		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
-		await this._Db.SaveChangesAsync(cancellationToken);
-		return true;
+		return await this._MarkAsync(
+			args.PublicationId,
+			args.TenantId,
+			args.Cause,
+			args.Category,
+			args.Reason,
+			args.Detail,
+			PublicationStatus.Failed,
+			PublicationFailureCategory.Unknown,
+			cancellationToken
+		);
 	}
 
 	public async Task<bool> MarkPausedAsync(
 		MarkPublicationPausedArgs args,
 		CancellationToken cancellationToken
 	) {
-		var publication = await this._LoadAsync(args.PublicationId, args.TenantId, cancellationToken);
+		return await this._MarkAsync(
+			args.PublicationId,
+			args.TenantId,
+			args.Cause,
+			args.Category,
+			args.Reason,
+			args.Detail,
+			PublicationStatus.Paused,
+			PublicationFailureCategory.Reconnect,
+			cancellationToken
+		);
+	}
+
+	private async Task<bool> _MarkAsync(
+		Guid publicationId,
+		Guid tenantId,
+		string? cause,
+		PublicationFailureCategory? category,
+		PublicationFailureReason? reason,
+		PublicationFailureDetail detail,
+		PublicationStatus targetStatus,
+		PublicationFailureCategory defaultCategory,
+		CancellationToken cancellationToken
+	) {
+		var publication = await this._LoadAsync(publicationId, tenantId, cancellationToken);
 		if (publication is null) {
 			return false;
 		}
 
-		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Paused);
-		var category = args.Category ?? PublicationFailureCategory.Reconnect;
-		publication.Status = PublicationStatus.Paused;
-		publication.FailureCategory = category;
-		publication.LastError = PublicationFailureCategoryWire.CauseOrGeneric(args.Cause, category);
+		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, targetStatus);
+		var resolvedCategory = category ?? defaultCategory;
+		publication.Status = targetStatus;
+		publication.FailureCategory = resolvedCategory;
+		publication.FailureReason = reason;
+		publication.FailureSegment = detail.Segment;
+		publication.FailureSegmentTotal = detail.SegmentTotal;
+		publication.FailureImage = detail.Image;
+		publication.LastError = PublicationFailureCategoryWire.CauseOrNull(cause);
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -323,8 +352,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Scheduled;
 		publication.ScheduledAtUtc = scheduledAtUtc;
 		publication.ScheduledTimeZone = scheduledTimeZone;
-		publication.LastError = null;
-		publication.FailureCategory = null;
+		publication.ClearFailure();
 		publication.ExternalRecordId = null;
 		publication.ExternalUrl = null;
 	}
@@ -377,8 +405,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 
 		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Scheduled);
 		publication.Status = PublicationStatus.Scheduled;
-		publication.LastError = null;
-		publication.FailureCategory = null;
+		publication.ClearFailure();
 		// #1446: legalise exactly this save's Status writes (one grant, one save).
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
@@ -442,10 +469,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			await transaction.CommitAsync(cancellationToken);
 			return RetryTransitionResult.Retried;
 		} catch (DbUpdateException ex) when (
-			ex.InnerException is Npgsql.PostgresException {
-				SqlState: "23505",
-				ConstraintName: "ux_publications_post_account",
-			}
+			PostgresErrors.IsUniqueViolationOnConstraint(ex, "ux_publications_post_account")
 		) {
 			// A fresh publish-now took the pair while this row sat Failed (Failed
 			// rows release the partial unique index).

@@ -4,6 +4,8 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Field, Form, FormActionBar } from '~/components/field';
 import { Button } from '~/components/ui/button';
+import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -22,28 +24,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 type IdentityFormValues = { firstName: string; lastName: string };
 type Methods = UseFormReturn<IdentityFormValues>;
-type Failure = ReturnType<typeof toApiFailure>;
 
 const IDENTITY_FIELDS = ['firstName', 'lastName'] as const;
-
-/** Maps server validation errors onto the fields; falls back to a root error. */
-const applyValidationFailure = (
-	failure: Extract<Failure, { kind: 'validation' }>,
-	setError: Methods['setError'],
-	fallback: string,
-) => {
-	let mappedToField = false;
-	for (const field of IDENTITY_FIELDS) {
-		const message = failure.fieldErrors[field]?.[0];
-		if (message) {
-			setError(field, { message });
-			mappedToField = true;
-		}
-	}
-	if (!mappedToField) {
-		setError('root', { message: getFailureMessage(failure, { fallback }) });
-	}
-};
 
 /** Hydrate once per user, never over an in-progress edit. */
 export const useHydrateIdentity = ({
@@ -75,6 +57,7 @@ export const useHydrateIdentity = ({
 
 export const useIdentitySubmit = (methods: Methods, userId: string) => {
 	const { t } = useTranslation('common');
+	const translateFieldError = useFieldErrorTranslator();
 	const queryClient = useQueryClient();
 	const updateIdentity = useUpdateGlobalTenantUserIdentityMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
@@ -92,7 +75,19 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 
 		const failure = toApiFailure(error);
 		if (failure.kind === 'validation') {
-			applyValidationFailure(failure, methods.setError, t('an-error-occurred'));
+			const mapped = applyValidationFailure(
+				failure,
+				IDENTITY_FIELDS,
+				methods.setError,
+				translateFieldError,
+			);
+			if (!mapped) {
+				methods.setError('root', {
+					message: getFailureMessage(failure, {
+						fallback: t('an-error-occurred'),
+					}),
+				});
+			}
 			return;
 		}
 
@@ -168,7 +163,7 @@ export const IdentityForm = ({
 			</div>
 
 			<FormActionBar>
-				<Button type="submit" disabled={isPending}>
+				<Button type="submit" loading={isPending}>
 					{t('save-changes')}
 				</Button>
 			</FormActionBar>

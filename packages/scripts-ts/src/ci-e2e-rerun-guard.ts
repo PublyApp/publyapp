@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Refuses an e2e pull whose tag is not this checkout's tree hash (#1063):
 // the tag names content, so a hand-set tag or another commit cannot pull
@@ -33,6 +34,6 @@ const run = () => {
 	}
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	run();
 }

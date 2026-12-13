@@ -10,7 +10,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -867,20 +866,13 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _CreateTenantAsync() {
-		await using var db = this._Fixture.OpenDb();
-
 		var suffix = Guid.NewGuid().ToString("N")[..8];
-		var tenant = new Tenant {
-			Name = $"Lock Order Tenant {suffix}",
-			Code = $"lock-order-{suffix}",
-			Status = TenantStatus.Active,
-			MaxUsers = 50,
-		};
-
-		_ = db.Context.Tenant.Add(tenant);
-		_ = await db.Context.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"Lock Order Tenant {suffix}",
+			code: $"lock-order-{suffix}",
+			maxUsers: 50
+		);
 	}
 
 	private async Task<(Guid UserId, Guid UserAccountId)> _SeedMemberAsync(

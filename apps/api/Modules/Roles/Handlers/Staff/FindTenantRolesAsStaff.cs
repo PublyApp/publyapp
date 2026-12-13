@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -21,15 +22,6 @@ public class FindTenantRolesAsStaffQuery : CursorPaginatedQuery {
 	// full-access role, not about the tenant's default invitation role.
 	[FromQuery(Name = "is_full_access")]
 	public string? IsFullAccess { get; set; }
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 
 	public bool? GetIsFullAccess() {
 		return QueryPredicates.ParseNullableBoolean(this.IsFullAccess);
@@ -82,7 +74,7 @@ public sealed class FindTenantRolesAsStaff {
 			Limit: limit,
 			SortId: sortId,
 			SortOrder: sortOrder,
-			Search: findTenantRolesAsStaffQuery.GetSearchNormalized(),
+			Search: findTenantRolesAsStaffQuery.Search.ToTrimmedOrNull(),
 			IsFullAccess: findTenantRolesAsStaffQuery.GetIsFullAccess()
 		);
 

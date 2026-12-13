@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
@@ -12,19 +9,20 @@ import {
 	decidePrune,
 	decideVersionDeletion,
 	E2E_PACKAGES,
-	execFileGhApi,
 	isLastTaggedVersionRejection,
+	isUndeletableDownloadsRejection,
 	LAST_TAGGED_VERSION_400_MESSAGE,
 	parseVersionJson,
 	parseVersionsJson,
 	runE2ECleanup,
+	UNDELETABLE_DOWNLOADS_400_MESSAGE,
 	type CleanupMessage,
 	type CleanupOutcome,
 	type ContainerVersion,
-	type GhApiResult,
-	type GhApiRunner,
 } from './ci-e2e-cleanup.ts';
+import type { GhApiResult, GhApiRunner } from './ci-gh-api.ts';
 import type { JsonValue } from './json-value.ts';
+import { withFakeGh } from './test-support/fake-gh.ts';
 
 // Standing proof for PR #1396's round-1 fix (#1362): whenever a
 // `publyapp-e2e-*` package holds exactly ONE tagged version — a package this
@@ -39,7 +37,7 @@ const RUN_TAG = '999-1';
 const PKG = 'publyapp-e2e-front';
 const BASE = `/orgs/${ORG}/packages/container/${PKG}`;
 
-const rawVersion = (id: string | number, tags: string[]) => ({
+const rawVersion = (id: string | number, tags: (string | number)[]) => ({
 	id,
 	metadata: { container: { tags } },
 });
@@ -61,6 +59,9 @@ const lastTaggedRejection = (): GhApiResult =>
 		400,
 		`gh: HTTP 400: ${LAST_TAGGED_VERSION_400_MESSAGE}. You must delete the package instead.`,
 	);
+
+const downloadsLimitRejection = (): GhApiResult =>
+	httpFail(1, `gh: ${UNDELETABLE_DOWNLOADS_400_MESSAGE}. (HTTP 400)`);
 
 type Call = { args: string[] };
 
@@ -747,6 +748,32 @@ test('isLastTaggedVersionRejection matches ONLY the exact documented refusal', (
 	assert.equal(isLastTaggedVersionRejection(httpFail(404, 'Not Found')), false);
 });
 
+test('isUndeletableDownloadsRejection matches ONLY the exact 5000-download refusal', () => {
+	assert.equal(
+		isUndeletableDownloadsRejection(downloadsLimitRejection()),
+		true,
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(
+			httpFail(400, `gh: ${UNDELETABLE_DOWNLOADS_400_MESSAGE}. (HTTP 400)`),
+		),
+		true,
+		'the message alone identifies the refusal, whatever exit status gh reported',
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(
+			httpFail(400, `gh: HTTP 400: ${LAST_TAGGED_VERSION_400_MESSAGE}`),
+		),
+		false,
+		'a different 400 is never mistaken for the downloads refusal',
+	);
+	assert.equal(
+		isUndeletableDownloadsRejection(httpFail(403, 'Resource not accessible')),
+		false,
+	);
+	assert.equal(isUndeletableDownloadsRejection(ok()), false);
+});
+
 test('parseVersionsJson accepts the documented shapes and rejects everything else', () => {
 	const parsed = parseVersionsJson(
 		JSON.stringify([rawVersion('42', ['a']), rawVersion(7, [1, 'b', 2])]),
@@ -855,19 +882,7 @@ test("decidePackageDeletion allows the package delete ONLY for exactly {this run
 const CLI_SCRIPT = fileURLToPath(
 	new URL('./ci-e2e-cleanup.ts', import.meta.url),
 );
-
-const withFakeGh = (body: string, fn: (dir: string) => void): void => {
-	const dir = mkdtempSync(path.join(os.tmpdir(), 'publyapp-fake-gh-'));
-
-	try {
-		const gh = path.join(dir, 'gh');
-		writeFileSync(gh, body);
-		chmodSync(gh, 0o755);
-		fn(dir);
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-};
+const GH_API_SCRIPT = fileURLToPath(new URL('./ci-gh-api.ts', import.meta.url));
 
 // Answers every invocation with a loud failure: if the script under test
 // invokes gh at all in a scenario that must not, the nonzero exit propagates.
@@ -1005,7 +1020,7 @@ test('execFileGhApi passes stdout through on exit 0', () => {
 				[
 					'-e',
 					`
-					import { execFileGhApi } from ${JSON.stringify(CLI_SCRIPT)};
+					import { execFileGhApi } from ${JSON.stringify(GH_API_SCRIPT)};
 					const r = execFileGhApi(['/users/x']);
 					process.stdout.write(JSON.stringify(r));
 					`,
@@ -1036,7 +1051,7 @@ test('execFileGhApi maps a nonzero exit to {status, stderr} data without throwin
 			[
 				'-e',
 				`
-				import { execFileGhApi } from ${JSON.stringify(CLI_SCRIPT)};
+				import { execFileGhApi } from ${JSON.stringify(GH_API_SCRIPT)};
 				const r = execFileGhApi(['/users/x']);
 				process.stdout.write(JSON.stringify(r));
 				`,
@@ -1178,6 +1193,100 @@ test('a push cleanup deletes the run tag and prunes expired versions past page o
 		'/orgs/publyapp/packages/container/publyapp-e2e-front/versions/500',
 		'/orgs/publyapp/packages/container/publyapp-e2e-front/versions/42',
 	]);
+});
+
+const oldTreeVersion = (id: number) => ({
+	id,
+	created_at: new Date(Date.now() - 8 * DAY).toISOString(),
+	metadata: { container: { tags: [`tree-${'a'.repeat(40)}`] } },
+});
+
+const pruneRoute = (id: number, respond: () => GhApiResult): Route[] => [
+	ownerRoute('Organization'),
+	{
+		pattern: new RegExp(`/versions\\?per_page=100$`),
+		respond: () => ok([oldTreeVersion(id)]),
+	},
+	{
+		method: 'DELETE',
+		pattern: new RegExp(`/versions/${id}$`),
+		respond,
+	},
+];
+
+test('a prune refused for more than 5000 downloads warns and does not fail the job', () => {
+	const { ghApi } = makeGhApi(pruneRoute(1606281984, downloadsLimitRejection));
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, false, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'error'), []);
+	const warnings = textsAtLevel(outcome, 'warning');
+
+	assert.equal(warnings.length, 1, allText(outcome));
+	assert.match(warnings[0]!, /publyapp-e2e-front/);
+	assert.match(warnings[0]!, /1606281984/);
+});
+
+test("the 5000-download refusal does not excuse the run's OWN tag: the delete still fails", () => {
+	const { ghApi, calls } = makeGhApi([
+		ownerRoute('Organization'),
+		{
+			pattern: new RegExp(`^${BASE}/versions\\?per_page=100$`),
+			respond: () => ok([rawVersion('42', [RUN_TAG])]),
+		},
+		{
+			pattern: new RegExp(`^${BASE}/versions/42$`),
+			respond: () => ok(rawVersion('42', [RUN_TAG])),
+		},
+		{
+			method: 'DELETE',
+			pattern: new RegExp(`^${BASE}/versions/42$`),
+			respond: downloadsLimitRejection,
+		},
+	]);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, true, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'warning'), [], allText(outcome));
+	const errors = textsAtLevel(outcome, 'error');
+
+	assert.equal(errors.length, 1, allText(outcome));
+	assert.match(errors[0]!, /version 42/);
+	// The refusal must never be routed to the package delete: the run's own
+	// image is the one this job exists to remove.
+	assert.deepEqual(deleteCalls(calls), [`${BASE}/versions/42`]);
+});
+
+test('any other prune refusal still fails the job', () => {
+	const { ghApi } = makeGhApi(
+		pruneRoute(7, () => httpFail(400, 'gh: HTTP 400: some other refusal')),
+	);
+
+	const outcome = runE2ECleanup({
+		owner: ORG,
+		runTag: RUN_TAG,
+		packages: [PKG],
+		ghApi,
+	});
+
+	assert.equal(outcome.failed, true, allText(outcome));
+	assert.deepEqual(textsAtLevel(outcome, 'warning'), []);
+	const errors = textsAtLevel(outcome, 'error');
+
+	assert.equal(errors.length, 1, allText(outcome));
+	assert.match(errors[0]!, /version 7/);
 });
 
 test('a cleanup parse failure is reported apart from an HTTP failure', () => {

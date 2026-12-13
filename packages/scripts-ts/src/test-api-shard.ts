@@ -1,9 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import { resolveApiModules } from './api-test-selection.ts';
+import { verifyApiBuild } from './ci-api-build-stamp.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Runs one CI shard of the API integration suite (#1947) and proves it executed
 // exactly the tests it was assigned.
@@ -14,19 +16,18 @@ import { resolveApiModules } from './api-test-selection.ts';
 //
 //   node packages/scripts-ts/src/test-api-shard.ts <shard> <total>
 //
+// With `API_TEST_PREBUILT=1` (the CI shards) the output built once by the `api-build`
+// job is downloaded instead of compiled: the stamp is verified, the suite is
+// listed with `--no-build`, and a missing or foreign build fails the shard.
+//
 // Formerly the shebang body of `just test-api-shard`: `just` recipes are shell
 // glue only (docs/guides/languages.md), and this one extracted a plan with two
 // `sed` invocations, teed the run to a temp file, scraped the executed total
 // back out and compared it. Same commands, same order, same output, same exit
 // codes — now checkable without a 20-minute dotnet run.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
 const testProject = 'Tests/PublyApp.Api.Tests.csproj';
-const apiDirectory = path.join(repoRoot, 'apps/api');
+const apiDirectory = path.join(repoRoot(), 'apps/api');
 
 export type ShardPlan = { assigned: number; filter: string };
 
@@ -109,10 +110,20 @@ const run = async () => {
 		fail('usage: test-api-shard.ts <shard> <total>  (1 <= shard <= total)');
 	}
 
+	// CI (#2710): the `Test` output comes from the build job. Prove it is this
+	// commit's before anything lists or runs a test; locally the shard builds.
+	if (process.env['API_TEST_PREBUILT'] === '1') {
+		try {
+			verifyApiBuild();
+		} catch (error) {
+			fail(error instanceof Error ? error.message : String(error));
+		}
+	}
+
 	const restore = spawnSync(
 		'dotnet',
 		['restore', path.join(apiDirectory, testProject)],
-		{ cwd: repoRoot, stdio: 'inherit' },
+		{ cwd: repoRoot(), stdio: 'inherit' },
 	);
 
 	if (restore.status !== 0) {
@@ -123,16 +134,21 @@ const run = async () => {
 	const plan = spawnSync(
 		process.execPath,
 		[
-			path.join(repoRoot, 'packages/scripts-ts/src/shard-api-tests.ts'),
+			path.join(repoRoot(), 'packages/scripts-ts/src/shard-api-tests.ts'),
 			String(shard),
 			String(total),
 			...(modules === undefined ? [] : [modules.join(',')]),
 		],
-		{ cwd: repoRoot, encoding: 'utf8' },
+		{ cwd: repoRoot(), encoding: 'utf8' },
 	);
 
 	if (plan.status !== 0) {
 		fail(plan.stderr.trimEnd() || 'shard plan failed');
+	}
+
+	// Log the plan diagnostic on success too, or a green shard hides its evidence.
+	if (plan.stderr.trim() !== '') {
+		console.error(plan.stderr.trimEnd());
 	}
 
 	const { assigned, filter } = parseShardPlan(plan.stdout);
@@ -177,6 +193,6 @@ const run = async () => {
 	process.exit(code);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

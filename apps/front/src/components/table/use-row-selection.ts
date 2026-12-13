@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 export type TableSelection = 'all' | Set<string>;
 export type RowSelectionMap = Record<string, boolean>;
@@ -69,20 +69,20 @@ export type UseRowSelectionResult = {
 export const useRowSelection = (visibleRowIds: readonly string[]) => {
 	const [selection, setSelection] = useState<RowSelectionMap>({});
 	const visibleKey = visibleRowIds.join(' ');
-
-	useEffect(() => {
+	// The visible ids as last synced, keyed by content: callers pass a fresh
+	// array every render, so identity cannot be a dependency. A content change
+	// prunes the selection during render (adjusting state on a prop change).
+	const [synced, setSynced] = useState({ key: visibleKey, ids: visibleRowIds });
+	if (synced.key !== visibleKey) {
+		setSynced({ key: visibleKey, ids: visibleRowIds });
 		setSelection((prev) => pruneSelection(prev, visibleRowIds));
-		// visibleKey is the stable, content-based dependency for visibleRowIds.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [visibleKey]);
+	}
 
 	const onSelectionChange = useCallback(
 		(next: TableSelection) => {
-			setSelection(fromTableSelection(next, visibleRowIds));
+			setSelection(fromTableSelection(next, synced.ids));
 		},
-		// visibleKey is the stable, content-based dependency for visibleRowIds.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[visibleKey],
+		[synced.ids],
 	);
 
 	const clearSelection = useCallback(() => setSelection({}), []);

@@ -50,18 +50,20 @@ const TenantsScreen = () => {
 	const [tenants, setTenants] = useState<TenantSummary[] | null>(null);
 	const [errorMessage, setErrorMessage] = useState<MessageSpec | null>(null);
 
-	const load = useCallback(async () => {
-		setErrorMessage(null);
-		try {
-			const result = await request<TenantsForPickerResponse>(
-				'/auth/tenants-for-picker',
-			);
-			setTenants(result.tenants);
-		} catch (error) {
-			setTenants([]);
-			setErrorMessage(toMessageSpec(error, 'mobile-load-organizations-failed'));
-		}
-	}, [request]);
+	// A promise chain, not an async body: state is only set from its callbacks.
+	const load = useCallback(
+		() =>
+			request<TenantsForPickerResponse>('/auth/tenants-for-picker').then(
+				(result) => setTenants(result.tenants),
+				(error: unknown) => {
+					setTenants([]);
+					setErrorMessage(
+						toMessageSpec(error, 'mobile-load-organizations-failed'),
+					);
+				},
+			),
+		[request],
+	);
 
 	useEffect(() => {
 		void load();
@@ -97,6 +99,7 @@ const TenantsScreen = () => {
 			<ErrorState
 				message={messageText(errorMessage)}
 				onRetry={() => {
+					setErrorMessage(null);
 					setTenants(null);
 					void load();
 				}}

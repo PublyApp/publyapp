@@ -7,11 +7,18 @@
  * execFileSync is injected so no real oxlint binary is needed.
  */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { describe, it, vi } from 'vitest';
 
 import type { ExecFileSyncLike } from './run-oxlint.ts';
-import { runOxlint } from './run-oxlint.ts';
+import {
+	OXLINT_BIN,
+	OXLINTRC_PATH,
+	runOxlint,
+	WORKSPACE_ROOT,
+} from './run-oxlint.ts';
 
 const makeExecError = (stdout: string, stderr: string, status: number) => {
 	const error = new Error('Command failed') as Error & {
@@ -121,6 +128,24 @@ describe('runOxlint fail-loud contract', () => {
 			() => runOxlint(['z.ts'], { execFileSyncImpl: fakeExec }),
 			(error) => error === boom,
 			'should rethrow non-oxlint errors as-is',
+		);
+	});
+});
+
+describe('shared workspace paths', () => {
+	it('resolves the workspace root to the repo checkout', () => {
+		assert.ok(existsSync(join(WORKSPACE_ROOT, 'pnpm-workspace.yaml')));
+	});
+
+	it('resolves the root oxlint config inside the workspace', () => {
+		assert.strictEqual(OXLINTRC_PATH, join(WORKSPACE_ROOT, '.oxlintrc.json'));
+		assert.ok(existsSync(OXLINTRC_PATH));
+	});
+
+	it('resolves the oxlint binary inside the workspace', () => {
+		assert.strictEqual(
+			OXLINT_BIN,
+			join(WORKSPACE_ROOT, 'node_modules/.bin/oxlint'),
 		);
 	});
 });

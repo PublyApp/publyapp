@@ -4,9 +4,11 @@ import { IconUsers } from '@tabler/icons-react';
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import type { ColumnDef } from './column-type';
+import type { DataTableProps } from './data-table';
 import { DataTable, SELECTION_LOCKED_TITLE_KEY } from './data-table';
 import { DataTableStates } from './data-table-states';
 import type { UseRowSelectionResult } from './use-row-selection';
@@ -110,7 +112,7 @@ const createSelection = (
 	),
 	selectedCount: Object.values(rowSelection).filter(Boolean).length,
 	isSelectionMode: Object.values(rowSelection).some(Boolean),
-	onSelectionChange: vi.fn(),
+	onSelectionChange: vi.fn<UseRowSelectionResult['onSelectionChange']>(),
 	clearSelection: noop,
 });
 
@@ -126,7 +128,7 @@ const baseProps = {
 		isError: true,
 		error: null,
 		data: undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 	},
 	hasActiveSearch: false,
 	sort: { id: 'name', order: 'asc' } as const,
@@ -441,7 +443,8 @@ describe('DataTable state rendering', () => {
 	});
 
 	test('requests sort changes when clicking a sortable header', () => {
-		const onSortChange = vi.fn();
+		const onSortChange =
+			vi.fn<DataTableProps<{ id: string }>['onSortChange']>();
 		render(
 			<DataTable
 				{...baseProps}
@@ -841,7 +844,7 @@ describe('DataTable state rendering', () => {
 					isError: false,
 				}}
 				rows={rows}
-				onSortChange={vi.fn()}
+				onSortChange={vi.fn<DataTableProps<{ id: string }>['onSortChange']>()}
 				selection={createSelection({ 'row-1': true })}
 			/>,
 		);
@@ -1228,7 +1231,7 @@ describe('DataTable one error state (#2291)', () => {
 	});
 
 	test('a 500 keeps the retry action and renders the server title', () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<QueryDisplayQuery['refetch']>();
 		render(
 			<DataTable
 				{...baseProps}
@@ -1264,7 +1267,7 @@ describe('DataTableStates (extracted)', () => {
 	});
 
 	test('renders the error surface with a retry action', () => {
-		const onRetry = vi.fn();
+		const onRetry = vi.fn<() => void>();
 		render(
 			<DataTableStates
 				testId="states"

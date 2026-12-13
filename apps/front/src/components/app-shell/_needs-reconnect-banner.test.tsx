@@ -47,10 +47,14 @@ vi.mock('~/lib/query/provider-capabilities', async (importOriginal) => ({
 	useDisabledProviders: () => new Set(disabledProviders),
 }));
 
-vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.manage'),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (...keys: string[]) =>
+			keys.every(
+				(key) => permissionKeys.includes('*') || permissionKeys.includes(key),
+			),
+	}),
 }));
 
 const EN_LABELS = {
@@ -67,9 +71,13 @@ vi.mock('react-i18next', () => ({
 			if (!opts) {
 				return template;
 			}
-			return template.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
-				String(opts[name] ?? `{{${name}}}`),
-			);
+			return template.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => {
+				const value = opts[name];
+				if (typeof value === 'string' || typeof value === 'number') {
+					return String(value);
+				}
+				return `{{${name}}}`;
+			});
 		},
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),

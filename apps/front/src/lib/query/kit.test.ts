@@ -1,0 +1,81 @@
+// @vitest-environment node
+import { router } from 'react-query-kit';
+import { describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
+
+const mocks = vi.hoisted(() => ({
+	tenantScopeClient: { marker: 'tenant-scope' } satisfies StubApiClient,
+	sessionClient: { marker: 'session' } satisfies StubApiClient,
+}));
+
+vi.mock('~/lib/api-client/client-manager', () => ({
+	getClientManager: () => ({
+		getOrCreateSessionClient: () => mocks.sessionClient,
+		getOrCreateTenantScopeClient: () => mocks.tenantScopeClient,
+	}),
+}));
+
+import { session, tenantScope } from './kit';
+
+describe('kit scopes', () => {
+	test('a leaf reads through its scope client and builds its own key', async () => {
+		const seen: unknown[] = [];
+		const api = router(['tenant', 'demo'], {
+			marker: tenantScope.query<string, { id: string }>({
+				fetch: (client, { id }) => {
+					seen.push(client);
+					return Promise.resolve(id);
+				},
+			}),
+		});
+
+		await expect(api.marker.fetcher({ id: '1' })).resolves.toBe('1');
+		expect(seen).toEqual([mocks.tenantScopeClient]);
+		expect(api.marker.getKey({ id: '1' })).toEqual([
+			'tenant',
+			'demo',
+			'marker',
+			{ id: '1' },
+		]);
+		expect(api.getKey()).toEqual(['tenant', 'demo']);
+	});
+
+	test('the session scope reads through the session client', async () => {
+		const seen: unknown[] = [];
+		const api = router('demo', {
+			marker: session.query<string>({
+				fetch: (client) => {
+					seen.push(client);
+					return Promise.resolve('ok');
+				},
+			}),
+		});
+
+		await expect(api.marker.fetcher()).resolves.toBe('ok');
+		expect(seen).toEqual([mocks.sessionClient]);
+	});
+
+	test('an empty response is a failure, never undefined data', async () => {
+		const api = router('demo', {
+			empty: session.query<string>({ fetch: () => Promise.resolve(undefined) }),
+		});
+
+		await expect(api.empty.fetcher()).rejects.toThrow('result was empty');
+	});
+
+	test('a mutation runs through its scope client, keyed by its leaf', async () => {
+		const seen: unknown[] = [];
+		const api = router(['tenant', 'demo'], {
+			save: tenantScope.mutation<string, { id: string }>({
+				run: (client, { id }) => {
+					seen.push(client);
+					return Promise.resolve(id);
+				},
+			}),
+		});
+
+		await expect(api.save.mutationFn({ id: '1' })).resolves.toBe('1');
+		expect(seen).toEqual([mocks.tenantScopeClient]);
+		expect(api.save.getKey()).toEqual(['tenant', 'demo', 'save']);
+	});
+});

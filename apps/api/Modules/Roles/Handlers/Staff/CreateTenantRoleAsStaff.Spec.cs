@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 
 using Xunit;
@@ -156,12 +157,12 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		payload.Role.UpdatedAt.Should().NotBe(default);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			payload.Role.Id
 		);
 		auditLog.Should().NotBeNull();
 		Assert.NotNull(auditLog);
-		auditLog.Action.Should().Be(AuditActions.TenantRoleCreated);
+		auditLog.Action.Should().Be(RoleAuditActions.Tenant.Role.Created);
 		CreateTenantRoleAsStaffSpec._AssertAuditDetails(
 			auditLog,
 			expectedTenantId: tenantId,
@@ -280,7 +281,7 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		persistedPermissionKeys.Should().BeEquivalentTo(permissionKeys);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			payload.Role.Id
 		);
 		auditLog.Should().NotBeNull();
@@ -322,7 +323,7 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		role.Should().BeNull();
 
 		var auditLogCount = await this._GetAuditLogCountAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			name
 		);
 		auditLogCount.Should().Be(0);
@@ -359,7 +360,7 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		persistedPermissionKeys.Should().Equal(duplicatedPermissionKey);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			payload.Role.Id
 		);
 		auditLog.Should().NotBeNull();
@@ -383,7 +384,7 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 
 		await this._CreateRoleAsync(token, tenantId, name);
 		var auditLogCountBefore = await this._GetAuditLogCountAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			name
 		);
 
@@ -402,7 +403,7 @@ public sealed class CreateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		await response.ShouldBeProblemAsync(ResponseKeys.RoleNameAlreadyExists);
 
 		var auditLogCountAfter = await this._GetAuditLogCountAsync(
-			AuditActions.TenantRoleCreated,
+			RoleAuditActions.Tenant.Role.Created,
 			name
 		);
 		auditLogCountAfter.Should().Be(auditLogCountBefore);

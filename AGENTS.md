@@ -9,43 +9,20 @@ and this repo's adapter at [`.ai/orchestration-adapter.md`](.ai/orchestration-ad
 
 ## Code quality — palier 1 (HARD, owner decision 2026-11-18)
 
-These numbers are a **first step**: each later palier makes them stricter, never looser.
+The rules (zones, function cap, no zone may rise, PR size) are the shared [Code quality — palier 1](https://github.com/radandevist/conventions/blob/main/rules/quality.md)
+rule; never restate them here. This repo's numbers live in the CODEOWNED [`quality.config.json`](quality.config.json)
+and never rise (only the owner may allow a raise). The gate is the shared command `pnpm check:quality`
+(`conventions quality`), wired in the [`justfile`](justfile) and [`ci.yml`](.github/workflows/ci.yml); the local
+procedure, owner labels, known limits and the palier history are in
+[the quality-ratchet guide](docs/guides/quality-ratchet.md). The measurement ships **Linux x64 binaries only**:
+Linux CI is authoritative, and a macOS/Windows workstation runs it under WSL/Linux or leaves it to CI.
 
-**Scope.** C# and TypeScript files in the zones below. Generated files (`*.g.cs`, `routeTree.gen.ts`,
-`packages/client-ts`, `generated/`), EF migrations and vendored code are out of scope everywhere.
+**Admission.** The bespoke script this section used to admit as an exception to the « Bespoke guard admission »
+hard rule is retired by [#2614](https://github.com/PublyApp/publyapp/issues/2614): an off-the-shelf tool now
+enforces the same three rules with the same numbers, which was the recorded retirement condition. The gate is a
+command from the exact-pinned `@radandevist/conventions` package, so it is not a repository-specific guard.
 
-| Zone | Paths |
-|---|---|
-| `api` | `apps/api`, excluding `tests-api` |
-| `front` | `apps/front/src`, `packages/shared-ts`, excluding tests |
-| `tests-api` | `*.Spec.cs` under `apps/api`, `apps/api/Lib/Testing/**`, `apps/api/Tests/**` |
-| `tests-front` | `*.test.*` and `*.spec.*` under `apps/front/src` and `packages/shared-ts`; `apps/front/e2e`; `apps/front/tests` |
-| `tooling` | `packages/scripts-ts`, `packages/scripts-cs`, `packages/lint-ts`, `packages/lint-cs` (their specs included), `apps/front/scripts`, `apps/front/tools` |
-
-Precedence when a file matches two rows: `tooling` first, then the test zones, then `api`/`front`. Anything else (`apps/mobile`, `apps/apphost`) is not judged in palier 1.
-
-1. **Function cap.** Every function you add has a cognitive complexity of **15 or less**. A modified
-   function (the PR diff touches a line in its own body, not only in a nested function) that was at
-   most 15 stays at most 15. A touched function already above 15 passes only if its complexity is
-   **strictly lower than the base commit**; equal or higher fails. Split it otherwise.
-2. **No zone may rise.** Complexity and duplicated lines per 1,000 source lines (SLOC) of each zone stay
-   at or below the committed baseline. Reuse an existing helper instead of copying code, in tests too.
-3. **PR size.** At most **600 added lines** (deleted lines do not count), excluding tests, generated files,
-   migrations, lockfiles and snapshots. Larger work is split into several PRs. Only the owner can
-   allow more, by setting the `size-exception` label on the PR; an agent never sets it.
-
-**Enforcement.** The required CI gate, the committed baseline
-(`packages/scripts-ts/src/quality-baseline.json`), the measurement procedure and the local command
-`pnpm check:quality` are described in [the quality-ratchet guide](docs/guides/quality-ratchet.md) (issue
-[#2438](https://github.com/PublyApp/publyapp/issues/2438)). The measurement uses `@coderot-ai/cli`
-locally; its upload mode `ci` is never used. Run `pnpm check:quality` before pushing.
-
-**Admission.** This gate is an owner-mandated exception to the « Bespoke guard admission » hard rule
-below (owner decision 2026-11-18, palier 1): when the two conflict, this section wins for the quality
-gate only. Retirement condition: the gate is replaced if an off-the-shelf tool enforces the same three
-rules with the same numbers.
-
-**Review severity.** A breach of rules 1–3 is a **blocking QUALITY finding**, outside the usual
+**Review severity.** A breach of the shared rules is a **blocking QUALITY finding**, outside the usual
 CRITICAL/MAJOR/MEDIUM/MINOR user-scenario rubric: it blocks the merge and is never downgraded to MINOR.
 
 Palier 1 targets (end of December 2026) and the 2026-11-18 measurements: issue
@@ -96,7 +73,7 @@ The API reads configuration exclusively from environment variables via `AppEnvir
   reference, but the application does not consume it. Deployed variables come from the active PaaS
   configuration/secrets service (Dokploy today). Real env files must never be committed — keep the
   committed template in sync when you add a variable.
-- `dotnet build` runs the app during OpenAPI document generation. When `ASPNETCORE_ENVIRONMENT`/`DOTNET_ENVIRONMENT` are unset, the host environment resolves to **Production**, where `APP_ROLE` is required and a missing value fails fast — loading `.env.development` supplies config values but does **not** change that classification. So a bare `dotnet build` requires `APP_ROLE=api`; always build through the pinned `just` recipes (`just build-api`, `just generate-client`, `just db-*`), which export `APP_ROLE=api`.
+- A plain `dotnet build` keeps `apps/api/openapi.json` in sync: an incremental MSBuild target runs the just-built assembly's `openapi:generate` verb after Build (`Configuration=Test` excluded; opt out with `-property:PublyAppGenerateOpenApi=false`). That verb maps the endpoint graph without booting the host — no server, hosted service, database, key ring or runtime configuration, and no `APP_ROLE`. `pnpm openapi:generate` builds then runs the same verb explicitly (one write, no `dotnet run` host build). Generation is hard-gated by `PUBLYAPP_OPENAPI_GENERATE=1`, set for the build Exec and by the script, so the argument alone can never select generation in a deployed process. The `just db-*` recipes still export `APP_ROLE=api` because `dotnet ef` builds a host to resolve `AppDbContext`.
 - Keep secrets out of the repo: `.env.example` carries placeholders for genuine secrets and safe defaults for local Compose; real values live in your local `.env.development`, in the deployment platform's env management, or in CI secrets.
 
 ### Building
@@ -120,6 +97,7 @@ just knip                              # Check for unused dependencies
 ```
 
 Dependency health (Dependabot + `pnpm audit`): [`docs/guides/dependency-health.md`](docs/guides/dependency-health.md).
+Observability (custom meters, exported job metrics): [`docs/guides/observability.md`](docs/guides/observability.md).
 
 ### Git hooks — active in every worktree, no manual step (issue #1852)
 
@@ -134,7 +112,7 @@ setup. The previous husky-generated `.husky/_` scheme silently left fresh
 worktrees with no hooks at all (three PRs went red on it); do not reintroduce a
 generated hooks directory. The hook files stay shell scripts on purpose (owner, 07/11): git runs them from IDEs and GUIs
 where Node may not be on `PATH`, so `pre-commit` looks for pnpm itself. The installer fails loudly when it cannot wire the
-hooks. CI wires hooks explicitly via the `Install Git hooks` step
+hooks. `commit-msg` also refuses a commit whose author, committer or `Co-authored-by` e-mail is not on `packages/scripts-ts/src/commit-identity-allow-list.json` (#2811; the same check runs in CI on the PR's own commits). CI wires hooks explicitly via the `Install Git hooks` step
 (`pnpm run prepare`) in every verification job of `ci.yml`.
 
 ### Database Operations
@@ -151,10 +129,11 @@ just db-remove                 # Remove last migration
 After backend changes that modify the API contract:
 
 ```bash
-just generate-client    # Generate TypeScript client from OpenAPI
+pnpm openapi:generate  # Write apps/api/openapi.json from the endpoint graph
+just generate-client    # Regenerate the spec, then the TypeScript client
 ```
 
-This is critical - the frontend TypeScript client is auto-generated from the backend OpenAPI spec.
+The spec follows the API surface on every build (incremental after Build); `pnpm openapi:generate` forces it explicitly by building and running the just-built assembly. The frontend TypeScript client is generated from that committed document. Both must be regenerated together when the API contract changes.
 
 ### Running Tests
 
@@ -178,9 +157,10 @@ just ci-full           # just ci + both e2e suites
 ```
 
 **CI runs the API suite since #1462** (`.github/workflows/ci.yml` runs it in its API
-lane, sharded four ways by `just test-api-shard` since #1947), so `just ci` mirrors it
-locally (unsharded `just test-api`) rather than exceeding CI on the backend. The central
-workflow is now the sole PR validation workflow; PR B removed the eight predecessor workflows.
+lane, sharded eight ways by measured duration through `just test-api-shard` since #2615), so
+`just ci` mirrors it locally (unsharded `just test-api`) rather than exceeding CI on the
+backend. The central workflow is now the sole PR validation workflow; PR B removed the
+eight predecessor workflows.
 `just ci-drift` fails if a workflow gains or changes a step the local gate has not been
 reconciled against — never bump a hash in `packages/scripts-ts/src/ci-gate-manifest.json` without reading
 the step it points at. Full details, exemptions, and known gaps:
@@ -263,7 +243,7 @@ The backend follows **Vertical Slice Architecture** using a **domain-first** mod
 ```
 apps/api/Modules/<Domain>/
 ├── Entities/                     # EF Core entities for the domain
-├── Services/                     # Domain services (business logic)
+├── Services/                     # Domain services (load, call entity, save)
 ├── Seeders/                      # Seeders for the domain
 ├── Permissions/                  # Permission definitions (used by seeder)
 ├── Endpoints/                    # Minimal API mappings (by route scope)
@@ -292,6 +272,10 @@ For the complete module structure rules (module organization, junction entities,
 slice boundaries, permission enforcement, vertical slice design principles, and decision tree), see:
 [`docs/guides/api-module-structure.md`](docs/guides/api-module-structure.md)
 
+**Rich domain (owner decision 2026-12-09):** a rule about one entity is a method or specification on that entity,
+the slice only loads, calls it and saves; entities carry no EF attribute. Rules, examples and the reviewer checklist:
+[`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`docs/guides/glossary.md`](docs/guides/glossary.md).
+
 **Key principles (always apply):**
 - Domain-first modules: `apps/api/Modules/<Domain>/` — route scope expressed via handler folders + endpoint groups
 - Junction entities live with their **primary entity**'s domain
@@ -309,7 +293,7 @@ For detailed documentation on business rules, database layer, authentication, an
 [`docs/guides/architecture-details.md`](docs/guides/architecture-details.md)
 
 For the social accounts master key (`SOCIAL_ACCOUNTS_MASTER_KEY`), the boot canary that
-verifies it, its one structured pass log line, and the db-less OpenAPI build path where the
+verifies it, its one structured pass log line, and the OpenAPI generation path where the
 canary is skipped, see: [`docs/guides/social-accounts.md`](docs/guides/social-accounts.md)
 
 For upload admission control (durable byte budgets reserved atomically before a file is
@@ -424,7 +408,7 @@ to every UI change in `apps/front`:
 
 - [radan-ui binding rules index](https://github.com/radandevist/radan-ui/blob/main/docs/rules/README.md): the one link to every shared UI rule (visual consistency, composition, skeletons, mobile feel, navigation, forms, motion, and any added later).
 
-PublyApp depends on `@radandevist/radan-ui` 0.8.0 (pinned in `apps/front/package.json`). That version ships the rule files, index included, at `apps/front/node_modules/@radandevist/radan-ui/docs/rules/`. Moving the front to the package's rule files is part of [#2380](https://github.com/PublyApp/publyapp/issues/2380) (finish adopting radan-ui); until then the link above points at the radan-ui `main` branch.
+PublyApp depends on `@radandevist/radan-ui` 0.15.0 (pinned in `apps/front/package.json`). That version ships the rule files, index included, at `apps/front/node_modules/@radandevist/radan-ui/docs/rules/`. Moving the front to the package's rule files is part of [#2380](https://github.com/PublyApp/publyapp/issues/2380) (finish adopting radan-ui); until then the link above points at the radan-ui `main` branch.
 
 PublyApp's own application of these rules (which local components are already compounds): [`docs/guides/composition.md`](docs/guides/composition.md).
 
@@ -439,10 +423,10 @@ For the complete list of custom lint rules with severity and source, see [`docs/
 - Never import dayjs directly in components (enforced by `publy/no-direct-dayjs-in-components`).
 - No IIFEs — extract a named function or compute the value with preceding statements (enforced by `publy/no-iife`).
 - React Hook Form + Zod for form validation; go through the front form/field wrappers rather than wiring `register()` onto raw inputs.
-- Loading/empty/error states use the front state components (`state-view.tsx`, `state-surface.tsx`, `skeleton.tsx`) — never ad-hoc conditional rendering per page.
+- Loading/empty/error states use the front state components (`state-surface.tsx`, the adapter over radan-ui's `EmptyState` / `ErrorState`) and radan-ui's `Bone` for placeholder shapes — never ad-hoc conditional rendering per page. The library also ships `BoneLine`, `BonePill`, `BoneText` and `BoneRegion`; `BoneRegion` (aria-busy region + hidden loading status) is not adopted yet, so do not describe it as in use.
 - **Entity images and avatars:** preserve the real image when one exists and keep the intended aspect ratio. When there is genuinely no image, an **entity identity** surface — a person or an organization — falls back to initials on a deterministic, name-hashed colour from the `--publy-avatar-1`…`--publy-avatar-8` palette with `--publy-avatar-foreground` text (`paletteIndex()` in [`apps/front/src/components/ui/avatar-initials.ts`](apps/front/src/components/ui/avatar-initials.ts), applied via [`apps/front/src/components/ui/person-avatar.tsx`](apps/front/src/components/ui/person-avatar.tsx)). That colour is **identity, not decoration**: it is what distinguishes two photoless people in the same list and makes one person recognizable across a table row, a drawer, and the account menu — a uniform grey column carries no information at all. The palette is WCAG-pinned against fixed white text and deliberately theme-invariant, so do **not** swap it for muted tokens, and do **not** give it an `html.dark` counterpart (see `THEME_INVARIANT_TOKENS` in [`apps/front/scripts/guards/check-design-system.ts`](apps/front/scripts/guards/check-design-system.ts) and the contrast guard in [`apps/front/src/styles/avatar-fallback-contrast.test.ts`](apps/front/src/styles/avatar-fallback-contrast.test.ts)). Neutral muted tokens remain correct for fallbacks that are **not** entity identity. Build on the stable `Avatar`/`AvatarImage`/`AvatarFallback` primitive layer in [`apps/front/src/components/ui/avatar.tsx`](apps/front/src/components/ui/avatar.tsx), whose image preserves a square cover crop and whose bare fallback stays neutral for those non-identity consumers. **front has no `<Image>` primitive** — do not import one, and do not invent one as a side effect of another task; if a non-avatar content-image need appears, raise it as its own change rather than sprawling raw `<img>` tags. Raw `<img>` is acceptable only for the brand wordmark/logo and inline SVGs, as it is used today in the layouts.
 - **UI PR evidence (owner rule):** every UI PR carries annotated screenshots posted before the merge request, and a redesign screen is measured against its prototype (≥ 97 % fidelity score, side-by-side captures) **before** its code review. Full rule and method: [`docs/guides/front/ui-pr-evidence.md`](docs/guides/front/ui-pr-evidence.md).
-- **Visual consistency:** the shared radan-ui rule is linked in « Shared UI rules » above. PublyApp applies it to `skeleton.tsx`, `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-view.tsx`; the product's design language is in [`DESIGN.md`](DESIGN.md).
+- **Visual consistency:** the shared radan-ui rule is linked in « Shared UI rules » above. PublyApp applies it to `card.tsx`, `badge.tsx`, `toaster.tsx` and `state-surface.tsx`; loading placeholders compose radan-ui's bones; the product's design language is in [`DESIGN.md`](DESIGN.md).
 - **React Doctor HARD gate:** a PR must not leave any React Doctor finding in a file it changes. Run `just react-doctor` before pushing. CI enforces this via `.github/workflows/ci.yml` (`--scope files --blocking warning`). Full guide: [`docs/guides/react-doctor.md`](docs/guides/react-doctor.md).
 - **Route data preload is enforced by a guard (#2340, supersedes #1552/#1560):** every authenticated route whose page renders query data warms it through a fire-and-forget client `loader` calling `preloadRouteQueries` with one spec shared with the page. `apps/front/src/lib/query/route-loader-query-key-guard.test.ts` enforces both directions over the route's import graph (a loader never warms a key the page does not use; no page query is left cold) and fails loud on anything it cannot resolve. The only exemptions are `// preload-exempt: <reason>` markers and the route-keyed closed-drawer table. It runs in the design-guards lane and in CI via `ci.yml` → job `front-build` → step "Test front (non-vitest report-all)". See [`docs/guides/front/conventions.md`](docs/guides/front/conventions.md) §"Route data preload (#2340)".
 - Bulk-action items on list-page selection menus always render — never `disabled`, never conditionally hidden by per-row eligibility; ineligible clicks show an i18n toast. The trigger button gates on `BULK_ACTION_MAX_COUNT`. See [`docs/guides/bulk-action-ux-conventions.md`](docs/guides/bulk-action-ux-conventions.md) (its backend/UX policy is normative; its old MUI-era `apps/old-front` code snippets died with that retired app).
@@ -478,11 +462,25 @@ For the complete list of custom lint rules with severity and source, see [`docs/
 
 - Prefer targeted `lodash/*` helpers over built-in JavaScript methods when the lodash helper provides safer runtime handling for nullish or invalid inputs
 - Import specific helpers such as `lodash/map`, `lodash/trim`, `lodash/isEqual`, and `lodash/capitalize` instead of the full `lodash` package (enforced by `publy/prefer-specific-lodash-imports`)
-- **HARD rule (owner, 19/11/2026):** a dependency declared in two or more `package.json` files goes through a pnpm catalog in `pnpm-workspace.yaml`: declared once, at its exact version, and every consuming workspace writes `"<name>": "catalog:"` (never a repeated specifier). Goal: one declaration per version. When versions must differ by platform (e.g. `react` web vs mobile), use the named catalogs `catalogs.web` / `catalogs.mobile` and write `"<name>": "catalog:web"` / `"catalog:mobile"`; every catalog entry is one exact version, and `assert-pinned.ts` resolves `catalog:<name>` like `catalog:`. Peer dependencies count as declarations. A dependency used by a single workspace stays in that workspace's `package.json`. A dependency pinned by root `pnpm.overrides` stays there, not in the catalog — the override wins, so it is written as its exact version directly in each manifest that uses it and appears in no catalog (default or named).
+- **pnpm catalog (HARD, owner 19/11/2026):** the rule is the shared [pnpm catalog rule](https://github.com/radandevist/conventions/blob/main/rules/catalog.md)
+  — one declaration per shared version, named catalogs for platform variants, `pnpm.overrides` pins exact and
+  outside every catalog, single-workspace dependencies left local. This repo enforces it with
+  `pnpm check:catalog` (`conventions catalog`, in `just ci` and CI); `apps/front/scripts/guards/assert-pinned.ts`
+  resolves `catalog:<name>` like `catalog:`.
 
-**Admission (catalog rule).** The workspace-wide test « every dependency shared by 2+ manifests is catalogued » in `packages/scripts-ts/src/dependency-health-pin-location.test.ts`, and the `catalog:<name>` support in `apps/front/scripts/guards/assert-pinned.ts`, are an owner-mandated exception to the « Bespoke guard admission » hard rule below (owner decision 2026-11-19: the catalog rule must be maintained automatically). Red/green proof: the test is red on develop `8bef72c82` (react, react-dom, @types/react, tailwindcss shared outside a catalog) and green after the migration of issue [#2447](https://github.com/PublyApp/publyapp/issues/2447). Invariant: one declaration per shared version, so a bump is one line. Maintenance cost: one test reading the manifests and `pnpm-workspace.yaml` with the `yaml` package. Why not pnpm: `catalogMode` only acts on `pnpm add` (version mismatch against the catalog); pnpm 10 has no install-time mode that requires shared dependencies to be catalogued. Retirement condition: pnpm gains such an install-time mode, and both are then deleted.
+**Admission (catalog rule).** Retired by [#2614](https://github.com/PublyApp/publyapp/issues/2614): the bespoke
+test that enforced this rule (an owner-mandated exception to the « Bespoke guard admission » hard rule, owner
+decision 2026-11-19; red on develop `8bef72c82`, green after [#2447](https://github.com/PublyApp/publyapp/issues/2447))
+is replaced by `conventions catalog`, which carries the same invariant and its own tests in the exact-pinned
+`@radandevist/conventions` package. `assert-pinned.ts`'s `catalog:<name>` support is repo tooling, not a policy
+assertion.
 
 **Admission (tenant predicate guard).** `apps/api/Lib/Architecture/TenantPredicateGuard.Spec.cs` (and the `RequireTenantScope` specs that pin its companion helper) is an owner-mandated exception to the « Bespoke guard admission » hard rule below (owner request in issue [#2460](https://github.com/PublyApp/publyapp/issues/2460), step 3, 21/11/2026). Red/green proof: before the guard, adding `&& p.TenantId == tenantId` to the `where !p.IsDeleted` clause of the `from p in this._DbContext.Post.AsNoTracking()` query in `PostService.FindForTenantAsync` (`PostService.cs`, around line 251) builds and passes the whole suite (the global tenant filter already scopes it, so the predicate is silent duplication); with the guard, that same line fails `ItShouldFindNoUnlistedHandWrittenTenantPredicateOnAFilteredEntity`, and removing a listed predicate fails it too (stale entry). Replay: add the line, run `dotnet test --filter FullyQualifiedName~TenantPredicateGuardSpec` in `apps/api/Tests`, revert. Invariant: tenant scoping lives in one place (`AppDbContext.TenantFilterName`). Maintenance cost: one ~225-line Roslyn syntactic scan plus an exact allow-list (file, predicate text, count, reason; three entries today), updated whenever a justified predicate is added or removed. Why not an existing tool: no compiler or EF analyzer flags a redundant predicate on a filtered entity; a behavioural two-tenant test proves isolation but cannot forbid duplication. Retirement condition: the allow-list holds only the justified ones (the platform job, the staff project count and the two `PermissionService` `UserAccount` columns); the pending step is to move the rule to an analyzer in `packages/lint-cs` or an EF interceptor test, after which this spec is deleted.
+**Admission (live tenant membership guard).** `apps/api/Lib/Architecture/LiveTenantMembershipGuard.Spec.cs` (issue [#2674](https://github.com/PublyApp/publyapp/issues/2674)), same owner-mandated duplication rule as the tenant predicate guard. Red/green proof: adding `&& ua.Scope == AccountScope.Tenant` back to the `AccountProfileService` tenant-member query (which now uses `UserAccount.IsLiveTenantMembership`) fails `ItShouldFindNoUnlistedHandWrittenTenantScopeComparison`; reverted, it passes. Replay: `dotnet test --filter FullyQualifiedName~LiveTenantMembershipGuardSpec` in `apps/api/Tests`. Invariant: the live tenant membership rule lives in `UserAccount.IsLiveTenantMembership` only. Maintenance cost: one ~120-line Roslyn syntactic scan plus an exact per-file allow-list (file, count, reason), updated when a justified comparison is added or removed. Why not an existing tool: no analyzer knows this domain rule. Retirement condition: an analyzer in `packages/lint-cs` enforces it, then this spec is deleted.
+
+**Admission (usable rule guard).** `apps/api/Lib/Architecture/UsableRuleGuard.Spec.cs` (issue [#2737](https://github.com/PublyApp/publyapp/issues/2737)), same owner-mandated duplication rule as the live tenant membership guard (the issue asks for the guard). Critical invariant: who may act in a tenant. The usable-account rule (`UserAccount.IsUsable`) and the usable-tenant rule (`Tenant.IsUsable`) live on the entities only; a forgotten term in an inline copy is exactly [#2685](https://github.com/PublyApp/publyapp/issues/2685) (a deleted membership picked for impersonation). Red/green proof put `&& ua.Status != AccountStatus.Suspended` back in the `AccountProfileService` tenant-member query: `ItShouldFindNoUnlistedHandWrittenUsableAccountComparison` fails; replace `.Where(Tenant.IsUsable)` by `.Where(t => !t.IsDeleted && t.Status == TenantStatus.Active && ...)` in the single suspend of `TenantAsStaffService`: `ItShouldFindNoUnlistedHandWrittenUsableTenantShape` fails (both run observed 10/12/2026); reverted, the whole `UsableRuleGuardSpec` passes. Replay: `dotnet test --filter FullyQualifiedName~UsableRuleGuardSpec` in `apps/api/Tests`. Maintenance cost: one ~200-line Roslyn syntactic scan plus an exact per-file allow-list (file, count, reason; five account entries today, none for the tenant shape), updated when a justified comparison is added or removed. Allow-list justification (admission rule 5, not staging): the `PermissionService` and `FullAccessRoleQueries` entries are owner-scoped to [#2689](https://github.com/PublyApp/publyapp/issues/2689) in the issue itself; the three others test the account term alone (a conflict check, an atomic suspend precondition, the effective-status filter) and would change behaviour if the user terms were added. Why not an existing tool: no analyzer knows this domain rule, and a behavioural test cannot forbid a copy. Named blind spots: patterns (`is not AccountStatus.Suspended`), `using static`, a tenant shape split over two `where` clauses, and raw SQL. Retirement condition: an analyzer in `packages/lint-cs` enforces it, then this spec is deleted.
+
+**Admission (commit identity guard).** `packages/scripts-ts/src/check-commit-identities.ts` with its allow-list `commit-identity-allow-list.json`, wired into `.husky/commit-msg` and the `Reject commit identities off the allow-list` step of the `gate` job in `ci.yml` (issue [#2811](https://github.com/PublyApp/publyapp/issues/2811)); owner request 11/12/2026, after an agent committed as `x <x@x>` and the squash of [#2627](https://github.com/PublyApp/publyapp/pull/2627) turned that author into a `Co-authored-by` trailer on develop. Critical invariant: only identities on the allow-list may be the author, committer or co-author of a commit that reaches develop, because the repository is public and GitHub lists the account behind an unknown e-mail as a contributor of the project, in a history that cannot be rewritten. Red/green proof (tests in `check-commit-identities.test.ts`, temporary git repositories): a fixture commit authored by `x@x`, committed by `x@x` or carrying `Co-authored-by: x <x@x>` fails with exit 3 and the fix text; an identity with two `<...>` is refused; the owner, Claude, Dependabot and the GitHub web committer pass. Replay: `pnpm --filter scripts-ts exec vitest run src/check-commit-identities.test.ts`. Maintenance cost: a ~200-line script, a ~135-line pure policy module, a ~370-line test file and a five-entry JSON list (e-mail or `*` pattern, with a reason), edited when a new person or bot legitimately commits. Why not an existing tool: the GitHub ruleset rule « Restrict commit metadata » (author and committer e-mail patterns) is documented as available to organizations on a GitHub Enterprise plan only, and this repository is on the Free plan; no maintained action was found that checks author, committer and trailers against a list, and a hook alone is skipped by `git commit --no-verify`. Named blind spots: an e-mail is not authenticated (anyone can set the owner's e-mail; only signed commits would fix that); the step runs on `pull_request` only, so `merge_group` and `push` runs rely on the PR run being required first; the PR title and body, which become the squash message, are not checked by this guard (the `Co-Authored-By` trailer step covers the trailer part). Retirement condition: the repository moves to a plan with the ruleset rule, which then replaces both the hook and the CI step (delete the script, the list, the step and this paragraph).
 
 ## C# Coding Standards
 
@@ -559,19 +557,19 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md)
 
 **Quick reference:**
-- After API contract changes: `just build-api && just generate-client` (never modify `packages/client-ts/` manually)
+- After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
-- New permission: add to `Seeder.cs`, use `PermissionFilter` on endpoint, check via `AuthContext.HasPermission()`
+- New permission: checklist in [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md) ("Adding a Permission")
 
 ## Project Conventions
 
-For detailed conventions (route naming, API response format with JSON examples, validation, error handling, logger rules), see:
+For detailed conventions (route naming, API response format, validation, error handling, logger rules), see:
 [`docs/guides/project-conventions.md`](docs/guides/project-conventions.md)
 
 **Key rules (always apply):**
 For the complete list of custom lint rules with severity and source, see [`docs/guides/lint-rules.md`](docs/guides/lint-rules.md).
 
-- Backend routes use kebab-case; constants in `RoutePath.cs` (backend) and `constants.ts` (frontend)
+- Backend routes use kebab-case; constants in `apps/api/Lib/Routes/Routes.cs` + per-module `Routes.<Domain>.cs` (backend), `apps/front/src/routes.ts` (frontend routes)
 - Errors: `AppProblemDetails` (400/401/403/404/500) + `ValidationProblemDetails` (422) — both RFC 7807
 - **Transparent failure causes (owner product rule, 2026-08-22):** every failure the backend persists or returns carries a human-readable cause and, where one exists, the next action — a `Failed`/`Paused`/`NeedsReconnect` row stores a sanitised `LastError`/cause (never a secret, never a stack trace), a job failure records the provider's classified reason, and a problem response names what went wrong in plain words. Never `Failed` with an empty reason, never a generic "something went wrong". Spec: `docs/records/2026-08-22-spec-epic-d-publishing-scheduling.md` §1.7; UI counterpart in `DESIGN.md` (error states).
 - Frontend/Node: use `logger` from `@org/shared-ts/lib/logger` (not `console.*`) (enforced by `publy/no-console-in-source`)
@@ -605,6 +603,10 @@ declared services: the long-running `publyapp-api`, `publyapp-worker` (the **sam
 `APP_ROLE=worker`), and `publyapp-front`, plus the one-shot `publyapp-migrate`, which remains
 exited after it finishes.
 
+Production follows the `production` branch: after the owner approves the GitHub `production`
+environment, `.github/workflows/deploy-production.yml` pushes `dokploy.yml` from a develop commit,
+pinned to its SHA, over SSH with the environment secret `PRODUCTION_DEPLOY_KEY` (a ruleset lets only that deploy key write the branch), and Dokploy deploys the push (#2821). Never hand-edit that branch.
+
 Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deployment/production-deployment-design.md)
 (why it is shaped this way), [`docs/deployment/production-deploy-runbook.md`](docs/deployment/production-deploy-runbook.md)
 (migration gating + release checklist), [`docs/deployment/first-deploy-runbook.md`](docs/deployment/first-deploy-runbook.md)
@@ -612,19 +614,18 @@ Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deplo
 
 ## OpenAPI Documentation
 
-Interactive API docs at `/scalar/v1`. Source of truth for the API contract; drives TypeScript client generation.
+The committed `apps/api/openapi.json` is the source of truth for the API contract; it is regenerated after every API build (incremental) and by `pnpm openapi:generate`, and it drives TypeScript client generation. Interactive docs at `/scalar/v1` serve the runtime document.
 
 ## OpenAPI & Kiota Client Generation Safeguards
 
-For the complete Kiota safeguards guide (JsonElement nullability, generic types bug, schema transformer,
+For the complete Kiota safeguards guide (JsonElement nullability, schema transformer,
 client regeneration workflow, and TypeScript patterns), see:
 [`docs/guides/openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md)
 
 **Key rules (always apply):**
 - Required body fields: non-nullable `JsonElement` (not `JsonElement?`) for cleaner TypeScript types
-- Never add XML comments to generic types (`<T>`) — triggers .NET 10 OpenAPI bug
 - `[AsParameters]` query DTOs: never use `List<T>?` or custom `BindAsync`; use CSV `string?` + parser method for multi-value filters — see [`openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md#query-dto-multi-value-filters)
-- After DTO/endpoint changes: `just build-api && just generate-client && pnpm --filter front typecheck`
+- After DTO/endpoint changes: `just generate-client && pnpm --filter front typecheck`
 - Use `createUntypedString()` / `createUntypedArray()` for request body fields in TypeScript
 
 ## Documentation Organization

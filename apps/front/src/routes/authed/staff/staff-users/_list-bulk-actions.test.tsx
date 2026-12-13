@@ -31,16 +31,42 @@ const USER_A = '11111111-1111-1111-1111-111111111111';
 const USER_B = '22222222-2222-2222-2222-222222222222';
 const USER_C = '33333333-3333-3333-3333-333333333333';
 
+type StaffUsersQueryModule = typeof import('~/lib/query/staff-users');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type ToastMethods = MutationToastModule['toastLocalMutationResult'];
+
 const mocks = vi.hoisted(() => ({
-	bulkSuspend: vi.fn(),
-	bulkReactivate: vi.fn(),
-	bulkDelete: vi.fn(),
-	invalidateStaffUsers: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	shouldLogoutForFailure: vi.fn().mockReturnValue(false),
+	bulkSuspend:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkSuspendStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	bulkReactivate:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkReactivateStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	bulkDelete:
+		vi.fn<
+			ReturnType<
+				StaffUsersQueryModule['useBulkDeleteStaffUsersMutation']
+			>['mutateAsync']
+		>(),
+	invalidateStaffUsers: vi
+		.fn<StaffUsersQueryModule['invalidateStaffUsers']>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<ToastMethods['success']>(),
+	toastWarning: vi.fn<ToastMethods['warning']>(),
+	toastError: vi.fn<ToastMethods['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
+	shouldLogoutForFailure: vi
+		.fn<(error: unknown) => boolean>()
+		.mockReturnValue(false),
 }));
 
 vi.mock('~/lib/query/staff-users', () => ({
@@ -121,16 +147,27 @@ vi.mock('react-i18next', () => ({
 					'Some rows may no longer appear in the filtered view.',
 			};
 
-			return (labels[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-				String(options?.[name] ?? ''),
+			return (labels[key] ?? key).replace(
+				/\{\{(\w+)\}\}/g,
+				(_, name: string) => {
+					const value = options?.[name];
+					if (
+						typeof value === 'string' ||
+						typeof value === 'number' ||
+						typeof value === 'boolean'
+					) {
+						return String(value);
+					}
+					return '';
+				},
 			);
 		},
 		i18n: { language: 'en' },
 	}),
 }));
 
-import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { StaffUserRow } from '~/lib/query/staff-users';
+import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 import type { UserStatus } from '@org/client-ts/models/index';
 
@@ -156,15 +193,6 @@ const row = (
 	createdAt: null,
 });
 
-const buildSelection = (selectedIds: string[]): UseRowSelectionResult => ({
-	rowSelection: Object.fromEntries(selectedIds.map((id) => [id, true])),
-	selectedKeys: new Set(selectedIds),
-	selectedCount: selectedIds.length,
-	isSelectionMode: true,
-	onSelectionChange: () => undefined,
-	clearSelection: () => undefined,
-});
-
 const renderBulkActions = ({
 	rows = [
 		row(USER_A, 'Active'),
@@ -184,7 +212,7 @@ const renderBulkActions = ({
 			{ client: new QueryClient() },
 			createElement(StaffUsersListBulkActions, {
 				rows,
-				selection: buildSelection(selectedIds),
+				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
 			}),
 		),
@@ -229,9 +257,15 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		await openMenu();
 
-		expect(screen.getByRole('menuitem', { name: 'Reactivate selected' }));
-		expect(screen.getByRole('menuitem', { name: 'Suspend selected' }));
-		expect(screen.getByRole('menuitem', { name: 'Delete selected' }));
+		expect(
+			screen.getByRole('menuitem', { name: 'Reactivate selected' }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('menuitem', { name: 'Suspend selected' }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('menuitem', { name: 'Delete selected' }),
+		).toBeTruthy();
 		expect(mocks.toastWarning).not.toHaveBeenCalled();
 	});
 
@@ -272,9 +306,9 @@ describe('#820 StaffUsersListBulkActions', () => {
 	});
 
 	test('confirmed suspend scopes ids to eligible rows and clears selection after success', async () => {
-		const clearSelection = vi.fn();
+		const clearSelection = vi.fn<() => void>();
 		const selection = {
-			...buildSelection([USER_A, USER_B]),
+			...buildRowSelection([USER_A, USER_B]),
 			clearSelection,
 		};
 		render(
@@ -403,7 +437,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 	test('a 401-shaped failure routes to onSessionExpired instead of a toast', async () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<() => void>();
 		mocks.bulkSuspend.mockRejectedValue(new Error('unauthorized'));
 
 		renderBulkActions({ selectedIds: [USER_A], onSessionExpired });

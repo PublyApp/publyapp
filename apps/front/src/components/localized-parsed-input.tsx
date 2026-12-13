@@ -14,7 +14,7 @@ export type LocalizedParsedInputProps = {
 	/** Canonical value → what the field shows. */
 	format: (value: string | undefined) => string;
 	/** What was typed → canonical value; `undefined` invalid, `''` empty. */
-	parse: (raw: string) => string | undefined | '';
+	parse: (raw: string) => string | undefined;
 	/** A parsed value that is out of range (min/max). */
 	isOutOfRange?: (parsed: string) => boolean;
 	onChange: (value: string | undefined) => void;

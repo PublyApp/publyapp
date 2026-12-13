@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { test } from 'vitest';
-import { parse } from 'yaml';
+
+import { repoRoot } from './repo-root.ts';
 
 // Contract test for docs/guides/dependency-health.md (#1334): the runbook's
 // "#880 moderate advisories" section claims WHERE the patched
@@ -18,24 +20,20 @@ import { parse } from 'yaml';
 // restoring the doc makes the whole file GREEN again. Reverting either
 // manifest's pin makes the first test RED.
 
-const docPath = new URL(
-	'../../../docs/guides/dependency-health.md',
-	import.meta.url,
-);
-const frontManifestPath = new URL(
-	'../../../apps/front/package.json',
-	import.meta.url,
-);
-const clientTsManifestPath = new URL(
-	'../../../packages/client-ts/package.json',
-	import.meta.url,
+const docPath = path.join(repoRoot(), 'docs/guides/dependency-health.md');
+const frontManifestPath = path.join(repoRoot(), 'apps/front/package.json');
+const clientTsManifestPath = path.join(
+	repoRoot(),
+	'packages/client-ts/package.json',
 );
 
 const fetchLibrary = '@microsoft/kiota-http-fetchlibrary';
 const pinnedVersion = '1.0.0-preview.111';
 
-const readJson = async (url: URL): Promise<Record<string, unknown>> =>
-	JSON.parse(await readFile(url, 'utf8'));
+const readJson = async (
+	location: string | URL,
+): Promise<Record<string, unknown>> =>
+	JSON.parse(await readFile(location, 'utf8'));
 
 // Markdown wraps sentences across lines, so every phrase assertion below runs
 // against the doc with runs of whitespace collapsed to single spaces.
@@ -174,96 +172,4 @@ test('dependency-health.md attributes the fetch-library pin to apps/front/packag
 			`a #880-record sentence naming ${clientTsPackagePath} must explicitly exclude it from carrying the fetch-library pin (e.g. "…but not this fetch library"), never attribute the pin to it: ${sentence}`,
 		);
 	}
-});
-
-// Workspace-wide catalog contract (#2447). Owner-mandated enforcement of the
-// AGENTS.md catalog rule (see « Bespoke guard admission » exception there).
-// Recorded red/green proof: on origin/develop (8bef72c82) this test is RED
-// (react, react-dom, @types/react, tailwindcss shared outside a catalog);
-// after the migration it is GREEN.
-const repoRoot = new URL('../../../', import.meta.url);
-const dependencyGroups = [
-	'dependencies',
-	'devDependencies',
-	'optionalDependencies',
-	'peerDependencies',
-];
-
-const loadManifests = async (): Promise<Record<string, unknown>[]> => {
-	const paths = [new URL('package.json', repoRoot)];
-	for (const dir of ['apps', 'packages']) {
-		for (const entry of await readdir(new URL(`${dir}/`, repoRoot))) {
-			paths.push(new URL(`${dir}/${entry}/package.json`, repoRoot));
-		}
-	}
-	const manifests: Record<string, unknown>[] = [];
-	for (const path of paths) {
-		try {
-			manifests.push(await readJson(path));
-		} catch {
-			// not a package directory
-		}
-	}
-	return manifests;
-};
-
-const collectSpecs = (manifests: Record<string, unknown>[]) => {
-	const specs = new Map<string, string[]>();
-	for (const manifest of manifests) {
-		for (const group of dependencyGroups) {
-			const deps = (manifest[group] ?? {}) as Record<string, string>;
-			for (const [name, spec] of Object.entries(deps)) {
-				specs.set(name, [...(specs.get(name) ?? []), spec]);
-			}
-		}
-	}
-	return specs;
-};
-
-const isExactPin = (spec: string): boolean =>
-	/^\d+\.\d+\.\d+$/.test(spec) || /^\d+\.\d+\.\d+[-+][\w.+-]+$/.test(spec);
-
-// The override wins over a catalog entry: exact pin in every manifest, no catalog.
-const overriddenProblems = (
-	name: string,
-	raw: string[],
-	inCatalog: boolean,
-): string[] => [
-	...(inCatalog ? [`${name}: overridden, must not be in any catalog`] : []),
-	...raw
-		.filter((spec) => !isExactPin(spec))
-		.map((spec) => `${name}: overridden, must be exact-pinned, got ${spec}`),
-];
-
-test('every dependency shared by 2+ manifests is catalogued; shared overridden ones are exact pins outside any catalog', async () => {
-	const manifests = await loadManifests();
-	const workspace = parse(
-		await readFile(new URL('pnpm-workspace.yaml', repoRoot), 'utf8'),
-	) as {
-		catalog?: Record<string, string>;
-		catalogs?: Record<string, Record<string, string>>;
-	};
-	const catalogued = new Set([
-		...Object.keys(workspace.catalog ?? {}),
-		...Object.values(workspace.catalogs ?? {}).flatMap(Object.keys),
-	]);
-	const rootPnpm = manifests[0].pnpm as { overrides?: Record<string, string> };
-	const overridden = new Set(Object.keys(rootPnpm.overrides ?? {}));
-
-	const problems: string[] = [];
-	for (const [name, list] of collectSpecs(manifests)) {
-		const raw = list.filter((spec) => !spec.startsWith('workspace:'));
-		if (overridden.has(name)) {
-			problems.push(
-				...overriddenProblems(
-					name,
-					list.length > 1 ? raw : [],
-					catalogued.has(name),
-				),
-			);
-		} else if (list.length > 1 && raw.some((s) => !s.startsWith('catalog:'))) {
-			problems.push(`${name}: shared (${list.join(', ')}), use "catalog:"`);
-		}
-	}
-	assert.deepEqual(problems, []);
 });

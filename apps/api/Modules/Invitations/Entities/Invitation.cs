@@ -1,9 +1,9 @@
-using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
-using Microsoft.EntityFrameworkCore;
-
 using PublyApp.Api.Data;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Utils;
 
 using ProjectEntity = PublyApp.Api.Modules.Projects.Entities.Project;
 using TenantEntity = PublyApp.Api.Modules.Tenants.Entities.Tenant;
@@ -11,46 +11,30 @@ using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
 namespace PublyApp.Api.Modules.Invitations.Entities;
 
-[Table("invitations")]
-[Index(nameof(Invitation.Email), nameof(Invitation.Scope), nameof(Invitation.Status))]
-[Index(nameof(Invitation.InvitedByUserId))]
-[Index(nameof(Invitation.ExpiresAt))]
-[Index(nameof(Invitation.TenantId), nameof(Invitation.Scope))]
-[Index(nameof(Invitation.Token), IsUnique = true)]
 public class Invitation : BaseAttributes, IOptionalTenantEntity {
-	[Column("email")]
 	public required string Email { get; set; }
 
-	[Column("scope")]
 	public InvitationScope Scope { get; set; } = InvitationScope.Tenant;
 
-	[Column("tenant_id")]
 	public Guid? TenantId { get; set; }
 	[JsonIgnore]
 	public TenantEntity? Tenant { get; set; }
 
-	[Column("project_id")]
 	public Guid? ProjectId { get; set; }
 	[JsonIgnore]
 	public ProjectEntity? Project { get; set; }
 
-	[Column("token")]
 	public required string Token { get; set; }
 
-	[Column("expires_at")]
 	public required DateTime ExpiresAt { get; set; }
 
-	[Column("status")]
 	// Persisted invitation lifecycle. Expiration is derived from Pending + ExpiresAt.
 	public InvitationStatus Status { get; set; } = InvitationStatus.Pending;
 
-	[Column("accepted_at")]
 	public DateTime? AcceptedAt { get; set; }
 
-	[Column("revoked_at")]
 	public DateTime? RevokedAt { get; set; }
 
-	[Column("invited_by_user_id")]
 	public required Guid InvitedByUserId { get; set; }
 
 	private UserEntity? _InvitedByUser;
@@ -65,7 +49,6 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 	public ICollection<InvitationRole> InvitationRoles { get; set; } = new List<InvitationRole>();
 
 	// Helper property for easy access
-	[NotMapped]
 	public List<Guid> RoleIds {
 		get {
 			return this.InvitationRoles.Select(ip => ip.RoleId).ToList();
@@ -88,6 +71,57 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		get {
 			return this.Scope == InvitationScope.Project && this.TenantId is not null && this.ProjectId is not null;
 		}
+	}
+
+	/// <summary>How long an invitation stays acceptable after it is issued.</summary>
+	public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
+
+	/// <summary>
+	/// Issues a staff invitation in a valid initial state: random token, expiry
+	/// <see cref="Lifetime"/> after <paramref name="utcNow"/>, lowercase e-mail.
+	/// <paramref name="tokenLength"/> defaults to the application setting.
+	/// </summary>
+	public static Invitation IssueForStaff(
+		string email,
+		List<Guid> roleIds,
+		Guid invitedByUserId,
+		DateTime utcNow,
+		int? tokenLength = null
+	) {
+		var invitation = Invitation.CreateStaffInvitationWithRoles(
+			email,
+			roleIds,
+			invitedByUserId,
+			utcNow + Invitation.Lifetime,
+			Invitation._NewToken(tokenLength)
+		);
+		invitation.ValidateInvitationType();
+		return invitation;
+	}
+
+	/// <summary>Tenant counterpart of <see cref="IssueForStaff"/>.</summary>
+	public static Invitation IssueForTenant(
+		string email,
+		Guid tenantId,
+		List<Guid> roleIds,
+		Guid invitedByUserId,
+		DateTime utcNow,
+		int? tokenLength = null
+	) {
+		var invitation = Invitation.CreateTenantInvitationWithRoles(
+			email,
+			tenantId,
+			roleIds,
+			invitedByUserId,
+			utcNow + Invitation.Lifetime,
+			Invitation._NewToken(tokenLength)
+		);
+		invitation.ValidateInvitationType();
+		return invitation;
+	}
+
+	private static string _NewToken(int? tokenLength) {
+		return CryptoUtils.RandomString(tokenLength ?? AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
 	}
 
 	public static Invitation CreateStaffInvitationWithRoles(
@@ -206,10 +240,37 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		}
 	}
 
-	public bool CanBeAccepted() {
+	/// <summary>
+	/// True when <paramref name="email"/> is the address this invitation was sent to
+	/// (case-insensitive).
+	/// </summary>
+	public bool IsAddressedTo(string email) {
+		return string.Equals(this.Email, email, StringComparison.OrdinalIgnoreCase);
+	}
+
+	public bool CanBeAccepted(DateTime utcNow) {
 		return this.IsPending()
 			&& !this.IsDeleted
-			&& this.ExpiresAt > DateTime.UtcNow;
+			&& this.ExpiresAt > utcNow;
+	}
+
+	/// <summary>
+	/// Query form of "pending and not expired" (soft-deleted rows are filtered by the caller
+	/// where it matters). The opposite of <see cref="IsExpired"/> among pending rows.
+	/// </summary>
+	public static Expression<Func<Invitation, bool>> IsOpen(DateTime utcNow) {
+		return invitation => invitation.Status == InvitationStatus.Pending
+			&& invitation.ExpiresAt > utcNow;
+	}
+
+	public void Revoke(DateTime utcNow) {
+		this.Status = InvitationStatus.Revoked;
+		this.RevokedAt = utcNow;
+	}
+
+	public void Accept(DateTime utcNow) {
+		this.Status = InvitationStatus.Accepted;
+		this.AcceptedAt = utcNow;
 	}
 
 	public bool IsPending() {

@@ -11,7 +11,8 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Invitations.Audit;
 
 using Xunit;
 
@@ -47,7 +48,7 @@ public sealed class GetAuditLogByIdSpec
 				.SeedAuditLogAsync(
 					this._Fixture.Factory,
 					userId,
-					AuditActions.InvitationCreated,
+					InvitationAuditActions.Invitation.Created,
 					targetId: targetId,
 					details: "{\"email\":\"test@example.com\"}"
 				);
@@ -77,7 +78,7 @@ public sealed class GetAuditLogByIdSpec
 		result.UserEmail.Should()
 			.NotBeNullOrEmpty();
 		result.Action.Should()
-			.Be(AuditActions.InvitationCreated);
+			.Be(InvitationAuditActions.Invitation.Created);
 		result.TargetId.Should().Be(targetId);
 		result.Details.Should()
 			.Contain("test@example.com");
@@ -105,7 +106,7 @@ public sealed class GetAuditLogByIdSpec
 				.SeedAuditLogAsync(
 					this._Fixture.Factory,
 					staffUserId,
-					AuditActions.LoginSucceeded
+					AuthAuditActions.Auth.Login.Succeeded
 				);
 
 		// Soft-delete the user

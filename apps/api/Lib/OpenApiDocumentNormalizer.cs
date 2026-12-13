@@ -60,9 +60,10 @@ public sealed class OpenApiDocumentNormalizer : IOpenApiDocumentTransformer {
 	/// <summary>
 	/// Folds <c>oneOf: [{type: null}, {$ref: T}]</c> into
 	/// <c>type: [T, "null"]</c> plus an allOf $ref for every component schema.
-	/// .NET 10's OpenAPI generator emits that oneOf shape for C# reference-typed
-	/// nullable properties (response projections AND FluentValidation request
-	/// bodies alike). Kiota materializes such a union as <c>T | empty-marker</c>
+	/// The OpenAPI generator still emits that oneOf shape for C# reference-typed
+	/// nullable properties, for response projections AND FluentValidation request
+	/// bodies alike (present since .NET 10, still present in .NET 11, checked
+	/// 2026-12-05). Kiota materializes such a union as <c>T | empty-marker</c>
 	/// whose marker deserializer always wins, silently swallowing the real
 	/// payload into <c>additionalData</c> — the generated fallback branch is
 	/// dead code (#639 e2e finding). Reference targets are unresolved proxies

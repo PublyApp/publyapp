@@ -13,6 +13,7 @@ import staffJobs from '../json/staff-jobs.fr.json' with { type: 'json' };
 import staffTenantActivity from '../json/staff-tenant-activity.fr.json' with { type: 'json' };
 import staffTenantRoles from '../json/staff-tenant-roles.fr.json' with { type: 'json' };
 import staffUsers from '../json/staff-users.fr.json' with { type: 'json' };
+import validation from '../json/validation.fr.json' with { type: 'json' };
 import type { LooseResource } from './en';
 
 // Same registry order as `./en.ts`; `satisfies LooseResource` is what pins EN/FR key parity at
@@ -20,6 +21,7 @@ import type { LooseResource } from './en';
 const resourceFR = {
 	common,
 	'response-message': responseMessage,
+	validation,
 	auth,
 	account,
 	settings,

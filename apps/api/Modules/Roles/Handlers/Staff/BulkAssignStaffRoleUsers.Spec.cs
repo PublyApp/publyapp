@@ -368,13 +368,10 @@ public sealed class BulkAssignStaffRoleUsersSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _SeedStaffRoleAsync() {
-		await using var db = this._Fixture.OpenDb();
-
-		var role = Role.CreateStaffRole($"Bulk Assign {Guid.NewGuid():N}");
-		role.ValidateRoleType();
-		_ = db.Context.Role.Add(role);
-		_ = await db.Context.SaveChangesAsync();
-		return role.GetRequiredId();
+		return await RoleTestHelper.CreateStaffRoleAsync(
+			this._Fixture,
+			$"Bulk Assign {Guid.NewGuid():N}"
+		);
 	}
 
 	private async Task<Guid> _SeedStaffUserAsync(UserStatus status = UserStatus.Active) {

@@ -47,11 +47,17 @@ const FORMATS: ReadonlyArray<{
 	},
 ];
 
+/** The download name, stamped with the day the export is requested. Built
+ * outside the component: reading the clock is an event-time act, not a render
+ * input. */
+const buildExportFileName = (extension: string): string =>
+	`audit-logs-${formatExportDateStamp(new Date())}.${extension}`;
+
 /**
  * The reports' one « Exporter » button (§5.4): a single outline button opening
  * the standard dropdown (one group titled « Format d'export », one item per
- * format), pending label « Export… », then the audit-log export download and
- * its toast. The old native select + second button pair is gone.
+ * format), then the audit-log export download and its toast; the button
+ * shows its busy state while the download runs. The old native select + second button pair is gone.
  */
 export const DashboardExportMenu = ({
 	startDate,
@@ -83,7 +89,7 @@ export const DashboardExportMenu = ({
 		}
 
 		const descriptor = auditLogExportDownloadDescriptor(format);
-		const fileName = `audit-logs-${formatExportDateStamp(new Date())}.${descriptor.extension}`;
+		const fileName = buildExportFileName(descriptor.extension);
 		try {
 			downloadFile({
 				data,
@@ -106,13 +112,13 @@ export const DashboardExportMenu = ({
 				render={
 					<Button
 						variant="outline"
-						disabled={pending}
+						loading={pending}
 						data-testid="staff-dashboard-export-trigger"
 					/>
 				}
 			>
 				<IconDownload data-icon="inline-start" aria-hidden="true" />
-				{pending ? t('dashboard-exporting') : t('dashboard-export')}
+				{t('dashboard-export')}
 				<IconChevronDown
 					data-icon="inline-end"
 					aria-hidden="true"

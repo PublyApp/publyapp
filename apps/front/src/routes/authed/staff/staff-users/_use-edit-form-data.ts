@@ -66,7 +66,11 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 	const [roleSearch, setRoleSearch] = useState('');
 	const deferredRoleSearch = useDeferredValue(roleSearch.trim());
 	const isRoleSearchSettled = roleSearch.trim() === deferredRoleSearch;
-	const knownRoleNamesRef = useRef(new Map<string, string>());
+	// Role names seen on any page or assignment, accumulated as state so the
+	// render never reads a ref.
+	const [rememberedRoleNames, setRememberedRoleNames] = useState(
+		() => new Map<string, string>(),
+	);
 
 	const queries = staffUserEditQueries({ userId });
 	const detailsQuery = useStaffUserDetailsQuery(queries.details.variables, {
@@ -125,9 +129,12 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 		name: 'roleIds',
 	});
 	const selectedRoleIds = collectSelectedRoleIds([watchedRoleIds]);
-	const knownRoleNames = new Map(knownRoleNamesRef.current);
+	const knownRoleNames = new Map(rememberedRoleNames);
 	rememberStaffRoleNames(knownRoleNames, assignedRoles);
 	rememberStaffRoleNames(knownRoleNames, rolesQuery.data?.data);
+	if (knownRoleNames.size !== rememberedRoleNames.size) {
+		setRememberedRoleNames(knownRoleNames);
+	}
 	const roleOptions = buildStaffRoleOptions({
 		roles: rolesQuery.data?.data,
 		selectedRoleIds,
@@ -135,14 +142,6 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 		includeDescriptions: true,
 	});
 	const hydratedUserIdRef = useRef<string | null>(null);
-
-	useEffect(() => {
-		rememberStaffRoleNames(knownRoleNamesRef.current, rolesQuery.data?.data);
-	}, [rolesQuery.data]);
-
-	useEffect(() => {
-		rememberStaffRoleNames(knownRoleNamesRef.current, assignedRoles);
-	}, [assignedRoles]);
 
 	useEffect(() => {
 		if (

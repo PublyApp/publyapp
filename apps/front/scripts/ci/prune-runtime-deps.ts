@@ -9,13 +9,13 @@
  * is ~186 MB of a 276 MB tree that no request ever imports.
  *
  * The closure is computed from the real entry points — `server.ts`,
- * `trust-proxy.ts` and every JS chunk under `dist/server` (lazy route chunks
- * included) — so a package is kept only when the bundle imports it, or when a
- * kept package depends on it. Node builtins are not packages. A bare
- * specifier that no package backs, or a closure that comes out empty (the
- * scan stopped matching the emitted chunk syntax), fails the build: both mean
- * the image would crash on startup, and a build error is cheaper to read than
- * a runtime one.
+ * `server-shutdown.ts`, `trust-proxy.ts` and every JS chunk under
+ * `dist/server` (lazy route chunks included) — so a package is kept only when
+ * the bundle imports it, or when a kept package depends on it. Node builtins
+ * are not packages. A bare specifier that no package backs, or a closure that
+ * comes out empty (the scan stopped matching the emitted chunk syntax), fails
+ * the build: both mean the image would crash on startup, and a build error is
+ * cheaper to read than a runtime one.
  *
  * Also drops `*.map` from `dist`: Vite emits ~3 MB of source maps here, and
  * the runtime never reads them.
@@ -77,6 +77,7 @@ const collectFiles = (dir: string, found: string[] = []): string[] => {
 
 const entryPoints = [
 	path.join(appDir, 'server.ts'),
+	path.join(appDir, 'server-shutdown.ts'),
 	path.join(appDir, 'trust-proxy.ts'),
 	...collectFiles(path.join(appDir, 'dist', 'server')),
 ];

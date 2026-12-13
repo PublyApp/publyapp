@@ -3,7 +3,6 @@ import {
 	IconAlertCircle,
 	IconCircleCheck,
 	IconClockExclamation,
-	IconLoader2,
 	IconLock,
 } from '@tabler/icons-react';
 import {
@@ -15,7 +14,7 @@ import {
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AuthAlert } from '~/components/auth/auth-alert';
@@ -28,9 +27,15 @@ import { View404 } from '~/components/error-views/View404';
 import { Button } from '~/components/ui/button';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { Input } from '~/components/ui/input';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
+import {
+	applyValidationFailure,
+	type TranslateFieldError,
+} from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useOnline } from '~/lib/hooks/use-online';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { completeLoginRedirect, login } from '~/lib/server/session-actions';
 import {
 	AUTH_SYNC_CHANNEL,
@@ -47,6 +52,7 @@ import {
 	isAllowedRedirectPath,
 	resolveRouteRedirect,
 } from '@org/shared-ts/lib/safe-redirect-path';
+import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type LoginFormValues = {
 	email: string;
@@ -57,10 +63,7 @@ type Translate = (key: string) => string;
 
 const getLoginFormSchema = (t: Translate) =>
 	z.object({
-		email: z
-			.string()
-			.max(120)
-			.pipe(z.email(t('enter-valid-email-address'))),
+		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
 		password: z.string().min(1, t('password-is-required')),
 	});
 
@@ -97,10 +100,66 @@ const getFailureStatus = (error: unknown): number | undefined => {
 	return undefined;
 };
 
+type LoginFailureHandlers = {
+	messages: {
+		invalidCredentials: string;
+		enterValidCredentials: string;
+		signInFailed: string;
+	};
+	translateFieldError: TranslateFieldError;
+	setError: UseFormSetError<LoginFormValues>;
+	setErrorMessage: (message: string) => void;
+	setShowForbidden: (show: boolean) => void;
+	setInvalidCredentialsMessage: (message: string) => void;
+};
+
+const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
+	const { messages } = handlers;
+	const failure = toApiFailure(error);
+
+	if (isProblemStatus(failure, 401)) {
+		handlers.setInvalidCredentialsMessage(
+			getFailureMessage(failure, {
+				fallback: messages.invalidCredentials,
+			}),
+		);
+		return;
+	}
+
+	if (isProblemStatus(failure, 403)) {
+		handlers.setShowForbidden(true);
+		return;
+	}
+
+	if (failure.kind === 'validation') {
+		const mappedToField = applyValidationFailure(
+			failure,
+			['email', 'password'] as const,
+			handlers.setError,
+			handlers.translateFieldError,
+		);
+		if (!mappedToField) {
+			handlers.setError('email', {
+				message: getFailureMessage(failure, {
+					fallback: messages.enterValidCredentials,
+				}),
+			});
+		}
+		return;
+	}
+
+	handlers.setErrorMessage(
+		getFailureMessage(failure, {
+			fallback: messages.signInFailed,
+		}),
+	);
+};
+
 const LoginRoute = () => {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { t } = useTranslation(['auth', 'common']);
+	const translateFieldError = useFieldErrorTranslator();
 	const [showForbidden, setShowForbidden] = useState(false);
 	const [errorMessage, setErrorMessage] = useState('');
 	const [invalidCredentialsMessage, setInvalidCredentialsMessage] =
@@ -156,46 +215,18 @@ const LoginRoute = () => {
 				replace: true,
 			});
 		} catch (error) {
-			const failure = toApiFailure(error);
-
-			if (failure.kind === 'problem' && failure.status === 401) {
-				setInvalidCredentialsMessage(
-					getFailureMessage(failure, {
-						fallback: t('invalid-credentials-description'),
-					}),
-				);
-				return;
-			}
-
-			if (failure.kind === 'problem' && failure.status === 403) {
-				setShowForbidden(true);
-				return;
-			}
-
-			if (failure.kind === 'validation') {
-				const formFields: Array<keyof LoginFormValues> = ['email', 'password'];
-				let mappedToField = false;
-				for (const field of formFields) {
-					const message = failure.fieldErrors[field]?.[0];
-					if (message) {
-						setError(field, { message });
-						mappedToField = true;
-					}
-				}
-				if (!mappedToField) {
-					setError('email', {
-						message: getFailureMessage(failure, {
-							fallback: t('enter-valid-email-and-password'),
-						}),
-					});
-				}
-				return;
-			}
-
-			const message = getFailureMessage(failure, {
-				fallback: t('sign-in-failed-check-credentials'),
+			handleLoginFailure(error, {
+				messages: {
+					invalidCredentials: t('invalid-credentials-description'),
+					enterValidCredentials: t('enter-valid-email-and-password'),
+					signInFailed: t('sign-in-failed-check-credentials'),
+				},
+				translateFieldError,
+				setError,
+				setErrorMessage,
+				setShowForbidden,
+				setInvalidCredentialsMessage,
 			});
-			setErrorMessage(message);
 		}
 	};
 
@@ -325,12 +356,10 @@ const LoginRoute = () => {
 						type="submit"
 						variant="default"
 						disabled={isDisabled}
+						loading={isSubmitting}
 						className="h-12 w-full text-sm lg:h-11"
 					>
-						{isSubmitting ? (
-							<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
-						) : null}
-						{isSubmitting ? t('signing-in') : t('common:sign-in')}
+						{t('common:sign-in')}
 					</Button>
 				</fieldset>
 			</form>
@@ -357,7 +386,7 @@ const LoginErrorBoundary = ({
 	if (routeStatus === 401) {
 		return (
 			<AppErrorView
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('common:error-401-code')}
 				title={t('common:authentication-required')}
 				description={t('login-request-unauthorized-description')}
@@ -386,7 +415,7 @@ const LoginErrorBoundary = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('common:error-500-code')}
 			title={t('common:something-went-wrong')}
 			description={t('sign-in-could-not-be-completed')}

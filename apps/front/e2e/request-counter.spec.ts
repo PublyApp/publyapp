@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { COUNTER_URL } from './helpers/compose-env';
 import { loginAsStaffAdmin } from './helpers/login';
 
@@ -11,11 +11,6 @@ const MAX_PREFLIGHT_COUNT = 1;
 const STAFF_INVITATIONS_PATH = '/staff/invitations';
 /** Kept in sync with deploy/request-counter/control-routes.ts. */
 const COUNTER_MARKER_QUERY_KEY = '__e2e_counter';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 const waitForStaffInvitationsGetResponse = (page: Page) =>
 	page.waitForResponse(

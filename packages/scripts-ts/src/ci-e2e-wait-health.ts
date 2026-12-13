@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Waits for every service of the e2e compose stack to be running, with a
 // healthcheck that is either absent or healthy.
@@ -87,6 +88,6 @@ const run = async () => {
 	process.exit(1);
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

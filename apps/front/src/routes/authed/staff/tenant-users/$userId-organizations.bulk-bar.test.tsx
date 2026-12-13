@@ -1,3 +1,24 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import type { i18n as I18nInstance } from 'i18next';
+import { createElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1400 round-1 review (MAJOR finding): the fourth bulk-bar page,
@@ -26,46 +47,67 @@
  * (`~/lib/query/staff-global-tenant-users` hooks + row mappers), the link
  * drawer host, mutation toasts, and logout routing.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { i18n as I18nInstance } from 'i18next';
-import { createElement } from 'react';
-import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 
 vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
 import frLocale from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import type { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	GlobalTenantUserCompaniesBulkUnlinkInput,
+	GlobalTenantUserCompaniesLinkInput,
+	GlobalTenantUserCompaniesQueryVariables,
+	GlobalTenantUserCompanyRow,
+	toGlobalTenantUserCompanyRows,
+} from '~/lib/query/staff-global-tenant-users';
 
+import type { TenantUserCompanyBulkActionResult } from '@org/client-ts/models/index';
 import {
 	type I18nResources,
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 
+type ToastFn = (message: string, description?: string) => void;
+
+/** Fake query result: only the fields the tab reads, rows already mapped. */
+type FakeCompaniesQuery = {
+	data: { data: GlobalTenantUserCompanyRow[]; nextCursor: string | null };
+	error: Error | null;
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	refetch: () => Promise<void>;
+};
+
 const mocks = vi.hoisted(() => ({
-	toGlobalTenantUserCompanyRows: vi.fn(),
-	useGlobalTenantUserCompaniesQuery: vi.fn(),
-	useBulkUnlinkGlobalTenantUserCompaniesMutation: vi.fn(),
-	bulkUnlink: vi.fn().mockResolvedValue({ succeededCount: 1, failedCount: 0 }),
-	toastSuccess: vi.fn(),
-	toastWarning: vi.fn(),
-	toastError: vi.fn(),
+	detailsCompanyCount: { value: 1 },
+	toGlobalTenantUserCompanyRows: vi.fn<typeof toGlobalTenantUserCompanyRows>(),
+	useGlobalTenantUserCompaniesQuery:
+		vi.fn<
+			(variables: GlobalTenantUserCompaniesQueryVariables) => FakeCompaniesQuery
+		>(),
+	useBulkUnlinkGlobalTenantUserCompaniesMutation: vi.fn<
+		() => {
+			mutateAsync: (
+				input: GlobalTenantUserCompaniesBulkUnlinkInput,
+			) => Promise<TenantUserCompanyBulkActionResult>;
+			isPending: boolean;
+		}
+	>(),
+	bulkUnlink: vi
+		.fn<
+			(
+				input: GlobalTenantUserCompaniesBulkUnlinkInput,
+			) => Promise<TenantUserCompanyBulkActionResult>
+		>()
+		.mockResolvedValue({ succeededCount: 1, failedCount: 0 }),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastWarning: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
@@ -81,7 +123,7 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	},
 	toGlobalTenantUserCompanyRows: mocks.toGlobalTenantUserCompanyRows,
 	useGlobalTenantUserDetailsQuery: () => ({
-		data: undefined,
+		data: {},
 		error: null,
 		isPending: false,
 		isError: false,
@@ -93,7 +135,12 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 		isPending: false,
 	}),
 	useLinkGlobalTenantUserCompaniesMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				(
+					input: GlobalTenantUserCompaniesLinkInput,
+				) => Promise<TenantUserCompanyBulkActionResult>
+			>(),
 		isPending: false,
 	}),
 	useBulkUnlinkGlobalTenantUserCompaniesMutation:
@@ -116,7 +163,7 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 		lastName: 'User',
 		status: 'Active',
 		avatarUrl: null,
-		companyCount: 1,
+		companyCount: mocks.detailsCompanyCount.value,
 		createdAt: null,
 		updatedAt: null,
 		displayName: 'Alex User',
@@ -124,7 +171,9 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
 		warning: mocks.toastWarning,
@@ -151,9 +200,10 @@ const RESOURCES: I18nResources = {
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const TENANT_ID = '22222222-2222-2222-2222-222222222222';
+const SECOND_TENANT_ID = '33333333-3333-3333-3333-333333333333';
 
 // Same shape `toGlobalTenantUserCompanyRows` produces (itself mocked here).
-const companyRows = [
+const companyRows: GlobalTenantUserCompanyRow[] = [
 	{
 		id: TENANT_ID,
 		name: 'Acme Corp',
@@ -163,28 +213,34 @@ const companyRows = [
 		createdAt: new Date('2026-07-01T09:00:00Z'),
 		updatedAt: new Date('2026-07-02T10:00:00Z'),
 	},
+	{
+		id: SECOND_TENANT_ID,
+		name: 'Beta Inc',
+		logoUrl: null,
+		isFullAccess: false,
+		status: 'Active',
+		createdAt: new Date('2026-07-01T09:00:00Z'),
+		updatedAt: new Date('2026-07-02T10:00:00Z'),
+	},
 ];
-
-/**
- * `createFileRoute(...)(options)` does not attach id/path/parent — the
- * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
- * Same harness precedent as `staff-users-bulk-routing.test.tsx`.
- */
-const widen = <T,>(value: unknown): T => value as T;
 
 /** Row-checkbox accessible name derived FROM THE REAL BUNDLE of that
  * language (`select-row-named`: "Select {{name}}" / "Sélectionner {{name}}")
  * — never hardcoded English. */
-const rowCheckboxName = (language: SupportedLanguage): string =>
+const rowCheckboxName = (
+	language: SupportedLanguage,
+	id: string = TENANT_ID,
+): string =>
 	(language === 'en' ? enLocale.common : frLocale.common)[
 		'select-row-named'
-	].replace('{{name}}', TENANT_ID);
+	].replace('{{name}}', id);
 
 describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real router, real bundles)', () => {
 	let i18n: I18nInstance;
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.detailsCompanyCount.value = 1;
 		mocks.toGlobalTenantUserCompanyRows.mockReturnValue(companyRows);
 		mocks.useGlobalTenantUserCompaniesQuery.mockReturnValue({
 			data: { data: companyRows, nextCursor: null },
@@ -222,18 +278,15 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		// The PARAMETERIZED path, exactly as `routeTree.gen.ts` declares it —
 		// a literal path here would drop `$userId` from `useParams`.
 		const ROUTE_PATH = '/staff/tenant-users/details/$userId/organizations';
-		const tabRoute = widen<{
+		const tabRoute = widenOptions<{
 			update: (options: Record<string, unknown>) => void;
 		}>(Route).update({
 			id: `/_authed-layout${ROUTE_PATH}`,
 			path: ROUTE_PATH,
 			getParentRoute: () => layoutRoute,
 		});
-		const addChildrenOf = widen<{
-			addChildren: (children: unknown[]) => void;
-		}>;
-		const routeTree = addChildrenOf(rootRoute).addChildren([
-			addChildrenOf(layoutRoute).addChildren([tabRoute]),
+		const routeTree = addChildrenOf(rootRoute)([
+			addChildrenOf(layoutRoute)([tabRoute]),
 		]);
 
 		const LIST_URL = `/staff/tenant-users/details/${USER_ID}/organizations`;
@@ -242,7 +295,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		});
 		const queryClient = new QueryClient();
 		const router: AnyRouter = createRouter(
-			widen<Parameters<typeof createRouter>[0]>({
+			widenOptions<Parameters<typeof createRouter>[0]>({
 				routeTree,
 				history,
 				context: { queryClient },
@@ -285,6 +338,22 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 			).toBeNull();
 		});
 	}
+
+	test('(en) #2724 the counter shows the live-membership total, not the listed page length', async () => {
+		// The table lists one row; the details total says two: the counter must
+		// follow the total (it used to count a size-1 companies page).
+		mocks.detailsCompanyCount.value = 2;
+		await renderAtOrganizationsTab('en');
+
+		expect((await screen.findByTestId('company-count')).textContent).toBe(
+			'2 linked organizations',
+		);
+		expect(
+			mocks.useGlobalTenantUserCompaniesQuery.mock.calls.every(
+				([variables]) => variables.size !== 1,
+			),
+		).toBe(true);
+	});
 
 	test('(en) the menu item comes from the real en bundle', async () => {
 		await renderAtOrganizationsTab('en');
@@ -346,6 +415,11 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		fireEvent.click(
 			await screen.findByRole('checkbox', { name: rowCheckboxName('en') }),
 		);
+		fireEvent.click(
+			await screen.findByRole('checkbox', {
+				name: rowCheckboxName('en', SECOND_TENANT_ID),
+			}),
+		);
 		const trigger = await screen.findByRole('button', {
 			name: 'Bulk actions',
 			expanded: false,
@@ -379,6 +453,11 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 
 		fireEvent.click(
 			await screen.findByRole('checkbox', { name: rowCheckboxName('en') }),
+		);
+		fireEvent.click(
+			await screen.findByRole('checkbox', {
+				name: rowCheckboxName('en', SECOND_TENANT_ID),
+			}),
 		);
 		const trigger = await screen.findByRole('button', {
 			name: 'Bulk actions',

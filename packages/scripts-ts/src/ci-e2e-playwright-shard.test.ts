@@ -10,7 +10,6 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
@@ -20,13 +19,10 @@ import {
 	shardTestArgs,
 	specFilter,
 } from './ci-e2e-shard.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 const runnerScript = path.join(
-	repoRoot,
+	repoRoot(),
 	'packages/scripts-ts/src/ci-e2e-playwright-shard.ts',
 );
 
@@ -60,11 +56,11 @@ const playwrightList = (cwd: string, outputFile: string, filters: string[]) => {
 test('the shard filter selects exactly the plan file through the real Playwright resolver', () => {
 	const dir = mkdtempSync(path.join(os.tmpdir(), 'publyapp-e2e-list-'));
 	try {
-		const all = playwrightList(repoRoot, path.join(dir, 'all.json'), []);
+		const all = playwrightList(repoRoot(), path.join(dir, 'all.json'), []);
 		const target = all[0];
 		assert.ok(target, 'the full lane must list at least one non-setup test');
 		const inFile = all.filter((entry) => entry.file === target.file);
-		const filtered = playwrightList(repoRoot, path.join(dir, 'one.json'), [
+		const filtered = playwrightList(repoRoot(), path.join(dir, 'one.json'), [
 			specFilter(target.file),
 		]);
 		assert.deepEqual(
@@ -124,7 +120,11 @@ test('the runner installs Chromium with its shared libraries and runs four proje
 			.map((line) => JSON.parse(line) as string[]);
 		const install = calls.find((args) => args.includes('install'));
 		assert.ok(install, 'the runner must install Chromium');
-		assert.deepEqual(install.slice(-3), ['install', 'chromium', '--with-deps']);
+		assert.deepEqual(install.slice(-2), ['install', 'chromium']);
+		assert.ok(
+			!calls.some((args) => args.includes('--with-deps')),
+			'apt must not run unconditionally on the hot path (#2800)',
+		);
 		const suite = calls.find(
 			(args) => args.includes('test') && !args.includes('--list'),
 		);

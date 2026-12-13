@@ -106,7 +106,7 @@ describe('ConfirmDialog', () => {
 	});
 
 	test('clicking confirm invokes onConfirm', () => {
-		const onConfirm = vi.fn();
+		const onConfirm = vi.fn<() => void>();
 		render(<ConfirmDialog {...baseProps} isOpen onConfirm={onConfirm} />);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -115,7 +115,7 @@ describe('ConfirmDialog', () => {
 	});
 
 	test('clicking cancel requests dismissal through onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(<ConfirmDialog {...baseProps} isOpen onOpenChange={onOpenChange} />);
 
 		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
@@ -144,7 +144,7 @@ describe('ConfirmDialog', () => {
 
 	// F2: Escape must not dismiss a pending confirm dialog — a mutation is in flight.
 	test('pressing Escape while isPending does not call onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<ConfirmDialog
 				{...baseProps}
@@ -161,7 +161,7 @@ describe('ConfirmDialog', () => {
 
 	// F2: clicking the backdrop while isPending does not call onOpenChange.
 	test('clicking the backdrop while isPending does not call onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<ConfirmDialog
 				{...baseProps}
@@ -185,7 +185,7 @@ describe('ConfirmDialog', () => {
 	// F2: clicking the header ✕ while isPending does not call onOpenChange
 	// (belt-and-suspenders on top of the `disabled` attribute).
 	test('clicking the header close button while isPending does not call onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<ConfirmDialog
 				{...baseProps}

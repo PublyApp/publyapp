@@ -1,6 +1,7 @@
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Publishing.Services;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Lib;
 
@@ -25,8 +26,15 @@ public static class PublishContentProblems {
 			extensions["contentType"] = failure.ContentType;
 		}
 
-		if (failure.ProviderLabel is not null) {
-			extensions["providerLabel"] = failure.ProviderLabel;
+		// The front builds the "use JPEG or PNG" sentence from these.
+		if (failure.AcceptedImageContentTypes is not null) {
+			extensions["acceptedImageContentTypes"] = failure.AcceptedImageContentTypes;
+		}
+
+		// The display name every sentence names the destination by (the wire id is no wording).
+		var providerLabel = failure.ProviderLabel ?? PublishContentProblems._LabelOf(failure.Provider);
+		if (providerLabel is not null) {
+			extensions["providerLabel"] = providerLabel;
 		}
 
 		if (failure.Destination is not null) {
@@ -70,6 +78,11 @@ public static class PublishContentProblems {
 			new Dictionary<string, string[]> { ["overrides"] = [cause] },
 			extensions
 		);
+	}
+
+	private static string? _LabelOf(string providerWire) {
+		var provider = SocialAccountWire.ParseProvider(providerWire);
+		return provider is null ? null : SocialAccountWire.FormatProviderLabel(provider.Value);
 	}
 
 	private static TranslationKey _KeyFor(PublishContentFailureKind kind) {

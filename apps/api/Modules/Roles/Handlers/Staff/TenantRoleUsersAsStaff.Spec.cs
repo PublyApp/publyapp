@@ -17,6 +17,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -292,7 +293,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		(await this._CountAssignmentsAsync(userAccountId, roleId)).Should().Be(1);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUserAssigned,
+			RoleAuditActions.Tenant.Role.User.Assigned,
 			roleId
 		);
 		Assert.NotNull(auditLog);
@@ -317,7 +318,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 
 		// One membership row, and exactly one audit entry: a no-op must not append history.
 		(await this._CountAssignmentsAsync(userAccountId, roleId)).Should().Be(1);
-		(await this._CountAuditLogsAsync(roleId, AuditActions.TenantRoleUserAssigned))
+		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Assigned))
 			.Should().Be(1);
 	}
 
@@ -341,7 +342,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		(await this._CountAssignmentsAsync(userAccountId, roleId)).Should().Be(0);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUserUnassigned,
+			RoleAuditActions.Tenant.Role.User.Unassigned,
 			roleId
 		);
 		Assert.NotNull(auditLog);
@@ -363,7 +364,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
 		(await this._CountAssignmentsAsync(userAccountId, roleId)).Should().Be(0);
-		(await this._CountAuditLogsAsync(roleId, AuditActions.TenantRoleUserUnassigned))
+		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Unassigned))
 			.Should().Be(0);
 	}
 
@@ -398,7 +399,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			.SqlQuery<string>($"""
 				SELECT xmin::text AS "Value" FROM audit_logs
 				WHERE target_id = {roleId}
-					AND action = {AuditActions.TenantRoleUserAssigned}
+					AND action = {RoleAuditActions.Tenant.Role.User.Assigned}
 				""")
 			.FirstAsync();
 
@@ -473,7 +474,7 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 
 		// The membership survives because its removal could not be recorded.
 		(await this._CountAssignmentsAsync(userAccountId, roleId)).Should().Be(1);
-		(await this._CountAuditLogsAsync(roleId, AuditActions.TenantRoleUserUnassigned))
+		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Unassigned))
 			.Should().Be(0);
 	}
 

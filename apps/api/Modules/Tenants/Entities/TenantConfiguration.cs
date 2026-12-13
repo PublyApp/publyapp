@@ -7,6 +7,23 @@ namespace PublyApp.Api.Modules.Tenants.Entities;
 
 public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant> {
 	public void Configure(EntityTypeBuilder<Tenant> builder) {
+		builder.ToTable("tenants");
+		builder.HasIndex(entity => entity.Code).IsUnique();
+		builder.Property(entity => entity.Code).HasColumnName("code");
+		builder.Property(entity => entity.Name).HasColumnName("name");
+		builder.Property(entity => entity.LogoUrl).HasColumnName("logo_url");
+		builder.Property(entity => entity.Status).HasColumnName("status");
+		builder.Property(entity => entity.MaxUsers).HasColumnName("max_users");
+		builder.Property(entity => entity.LegalName).HasColumnName("legal_name");
+		builder.Property(entity => entity.Description).HasColumnName("description");
+		builder.Property(entity => entity.WebsiteUrl).HasColumnName("website_url");
+		builder.Property(entity => entity.BillingEmail).HasColumnName("billing_email");
+		builder.Property(entity => entity.SupportEmail).HasColumnName("support_email");
+		builder.Property(entity => entity.DefaultLocale).HasColumnName("default_locale");
+		builder.Property(entity => entity.Timezone).HasColumnName("timezone");
+		builder.Property(entity => entity.Notes).HasColumnName("notes");
+		builder.Property(entity => entity.LastActivityAt).HasColumnName("last_activity_at");
+
 		// Access AppEnvironment for default values used in database schema configuration
 		var env = AppEnvironment.Instance;
 

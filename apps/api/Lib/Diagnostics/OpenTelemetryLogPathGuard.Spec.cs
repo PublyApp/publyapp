@@ -32,37 +32,24 @@ namespace PublyApp.Api.Lib.Diagnostics;
 /// </summary>
 public sealed partial class OpenTelemetryLogPathGuardSpec {
 	private static string _FindRepoFileText(params string[] relativeParts) {
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (directory is not null) {
-			var candidate = Path.Combine([directory.FullName, .. relativeParts]);
-			if (File.Exists(candidate)) {
-				return File.ReadAllText(candidate);
-			}
-
-			directory = directory.Parent.Required();
+		var relativePath = Path.Combine(relativeParts);
+		var path = AppEnvironment.FindFileUpwards(
+			relativePath,
+			AppContext.BaseDirectory
+		);
+		if (path is null) {
+			throw new InvalidOperationException(
+				$"Could not locate {relativePath} above {AppContext.BaseDirectory}"
+			);
 		}
 
-		throw new InvalidOperationException(
-			$"Could not locate {string.Join('/', relativeParts)} above {AppContext.BaseDirectory}"
-		);
+		return File.ReadAllText(path);
 	}
 
-	// The repo root used by every repo-relative file lookup below. The
-	// _FindRepoFileText walk above handles a different job (test-bin upward search);
-	// these guards need the actual repo root to enumerate `apps/api/**/*.cs`.
+	// The repo root used by every repo-relative file lookup below.
 	private static DirectoryInfo _FindRepoRoot() {
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-		while (directory is not null) {
-			if (Directory.Exists(Path.Combine(directory.FullName, "apps", "api")) &&
-				File.Exists(Path.Combine(directory.FullName, "Directory.Packages.props"))) {
-				return directory;
-			}
-			directory = directory.Parent.Required();
-		}
-
-		throw new InvalidOperationException(
-			$"Could not locate repo root (apps/api + Directory.Packages.props) above {AppContext.BaseDirectory}"
+		return new DirectoryInfo(
+			AppEnvironment.FindRepoRoot(AppContext.BaseDirectory)
 		);
 	}
 

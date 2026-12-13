@@ -23,6 +23,40 @@ public static class PostValidationRules {
 	// wire field so the DB column stays permissive while the contract is not.
 	public const int ImageAltTextMaxLength = 1_000;
 
+	/// <summary>A submitted body (null = not submitted) that is blank is refused.</summary>
+	public static AppValidationProblemHttpResult? FindBlankBody(string? body) {
+		if (body is null || !string.IsNullOrWhiteSpace(body)) {
+			return null;
+		}
+
+		return TypedProblems.ValidationProblem(
+			"Body must not be empty",
+			ResponseKeys.BadRequest,
+			new Dictionary<string, string[]> {
+				["body"] = ["Body must not be empty."],
+			}
+		);
+	}
+
+	/// <summary>
+	/// A submitted body (null = not submitted) over <see cref="BodyMaxLength"/> is refused.
+	/// </summary>
+	public static AppValidationProblemHttpResult? FindOversizeBody(string? body) {
+		if (body is null || body.Length <= PostValidationRules.BodyMaxLength) {
+			return null;
+		}
+
+		return TypedProblems.ValidationProblem(
+			"Body exceeds maximum length",
+			ResponseKeys.BadRequest,
+			new Dictionary<string, string[]> {
+				["body"] = [
+					$"Body must be {PostValidationRules.BodyMaxLength} characters or less."
+				],
+			}
+		);
+	}
+
 	/// <summary>
 	/// A blank follow-up is refused with the segment named (1-based number in the thread,
 	/// so numbering never shifts), never dropped silently on save (#2181).

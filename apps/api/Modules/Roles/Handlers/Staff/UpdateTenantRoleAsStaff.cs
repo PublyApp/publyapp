@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
 
@@ -49,62 +49,17 @@ public record UpdateTenantRoleAsStaffBody {
 	}
 
 	public PatchField<string?> GetDescription() {
-		return this.Description.ValueKind switch {
-			JsonValueKind.Undefined =>
-				PatchField<string?>.Absent(),
-			JsonValueKind.String =>
-				PatchField<string?>.Set(
-					this.Description.GetValueAsString()
-				),
-			JsonValueKind.Null =>
-				PatchField<string?>.Set(null),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"Description must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(this.Description),
-				this.Description.ValueKind,
-				$"Unhandled JsonValueKind: {this.Description.ValueKind}"
-			),
-		};
+		return this.Description.ToPatchString(nameof(this.Description));
 	}
 
 	public PatchField<string?> GetIcon() {
-		return UpdateTenantRoleAsStaffBody._GetClearableString(this.Icon, nameof(this.Icon));
+		return this.Icon.ToPatchString(nameof(this.Icon));
 	}
 
 	public PatchField<string?> GetTone() {
-		return UpdateTenantRoleAsStaffBody._GetClearableString(this.Tone, nameof(this.Tone));
+		return this.Tone.ToPatchString(nameof(this.Tone));
 	}
 
-	private static PatchField<string?> _GetClearableString(
-		JsonElement element,
-		string fieldName
-	) {
-		return element.ValueKind switch {
-			JsonValueKind.Undefined => PatchField<string?>.Absent(),
-			JsonValueKind.String => PatchField<string?>.Set(
-				element.GetValueAsString()
-			),
-			JsonValueKind.Null => PatchField<string?>.Set(null),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				$"{fieldName} must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(element),
-				element.ValueKind,
-				$"Unhandled JsonValueKind: {element.ValueKind}"
-			),
-		};
-	}
 }
 
 public class UpdateTenantRoleAsStaffBodyValidator
@@ -174,114 +129,66 @@ public sealed class UpdateTenantRoleAsStaff {
 			);
 		}
 
-		var result = await tenantRoleService.UpdateTenantRoleAsync(
-			new UpdateTenantRoleArgs(
-				TenantId: tenantIdGuid,
-				RoleId: roleIdGuid,
-				Name: name,
-				Description: description,
-				Icon: icon,
-				Tone: tone
-			),
-			cancellationToken
+		var args = new UpdateTenantRoleArgs(
+			TenantId: tenantIdGuid,
+			RoleId: roleIdGuid,
+			Name: name,
+			Description: description,
+			Icon: icon,
+			Tone: tone
 		);
+		var result = await tenantRoleService.UpdateTenantRoleAsync(args, cancellationToken);
 
-		if (result is UpdateTenantRoleResult.RoleNotFound) {
-			return TypedProblems.NotFound(
+		return result switch {
+			UpdateTenantRoleResult.Success success => await UpdateTenantRoleAsStaff._CompleteAsync(
+				success, args, authContext, auditLogService, cancellationToken
+			),
+			UpdateTenantRoleResult.RoleNotFound => TypedProblems.NotFound(
 				"Role not found",
 				ResponseKeys.NotFound
-			);
-		}
-		if (result is UpdateTenantRoleResult.SystemRoleProtected) {
-			return TypedProblems.Forbidden(
+			),
+			UpdateTenantRoleResult.SystemRoleProtected => TypedProblems.Forbidden(
 				"The full-access system role cannot be edited",
 				ResponseKeys.Forbidden
-			);
-		}
-
-
-		if (result is UpdateTenantRoleResult.RoleNameExists nameExists) {
-			return TypedProblems.BadRequest(
+			),
+			UpdateTenantRoleResult.RoleNameExists nameExists => TypedProblems.BadRequest(
 				$"Role name already exists: {nameExists.Name}",
 				ResponseKeys.RoleNameAlreadyExists
+			),
+			_ => throw new InvalidOperationException("Unhandled result type"),
+		};
+	}
+
+	private static async Task<Ok<GetTenantRoleByIdResponse>> _CompleteAsync(
+		UpdateTenantRoleResult.Success success,
+		UpdateTenantRoleArgs args,
+		IRequestAuthContext authContext,
+		IAuditLogService auditLogService,
+		CancellationToken cancellationToken
+	) {
+		var changedFields = success.PreviousRole.ChangedFields(success.Role, args);
+		if (changedFields.Count > 0) {
+			var account = authContext.GetRequiredStaffAccount();
+
+			await auditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					UserId: account.UserId,
+					Action: RoleAuditActions.Tenant.Role.Updated,
+					TargetId: args.RoleId,
+					Details: new {
+						TenantId = args.TenantId,
+						RoleId = args.RoleId,
+						RoleName = success.Role.Name,
+						IsDefault = success.Role.IsDefault,
+						ChangedFields = changedFields
+					}
+				),
+				cancellationToken
 			);
 		}
 
-		if (result is UpdateTenantRoleResult.Success success) {
-			var changedFields = new Dictionary<string, object?>();
-			if (name.IsPresent
-				&& !string.Equals(
-					success.PreviousRole.RoleName,
-					success.Role.Name,
-					StringComparison.Ordinal
-				)) {
-				changedFields["name"] = new {
-					Old = success.PreviousRole.RoleName,
-					New = success.Role.Name
-				};
-			}
-
-			if (description.IsPresent
-				&& !string.Equals(
-					success.PreviousRole.Description,
-					success.Role.Description,
-					StringComparison.Ordinal
-				)) {
-				changedFields["description"] = new {
-					Old = success.PreviousRole.Description,
-					New = success.Role.Description
-				};
-			}
-
-			if (icon.IsPresent
-				&& !string.Equals(
-					success.PreviousRole.Icon,
-					success.Role.Icon,
-					StringComparison.Ordinal
-				)) {
-				changedFields["icon"] = new {
-					Old = success.PreviousRole.Icon,
-					New = success.Role.Icon
-				};
-			}
-
-			if (tone.IsPresent
-				&& !string.Equals(
-					success.PreviousRole.Tone,
-					success.Role.Tone,
-					StringComparison.Ordinal
-				)) {
-				changedFields["tone"] = new {
-					Old = success.PreviousRole.Tone,
-					New = success.Role.Tone
-				};
-			}
-
-			if (changedFields.Count > 0) {
-				var account = authContext.GetRequiredStaffAccount();
-
-				await auditLogService.LogAsync(
-					new CreateAuditLogArgs(
-						UserId: account.UserId,
-						Action: AuditActions.TenantRoleUpdated,
-						TargetId: roleIdGuid,
-						Details: new {
-							TenantId = tenantIdGuid,
-							RoleId = roleIdGuid,
-							RoleName = success.Role.Name,
-							IsDefault = success.Role.IsDefault,
-							ChangedFields = changedFields
-						}
-					),
-					cancellationToken
-				);
-			}
-
-			return TypedResults.Ok(new GetTenantRoleByIdResponse {
-				Role = success.Role
-			});
-		}
-
-		throw new InvalidOperationException("Unhandled result type");
+		return TypedResults.Ok(new GetTenantRoleByIdResponse {
+			Role = success.Role
+		});
 	}
 }

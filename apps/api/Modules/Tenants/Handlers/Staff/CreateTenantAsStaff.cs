@@ -49,50 +49,39 @@ public class CreateTenantAsStaffBody {
 	}
 
 	public string? GetLogoUrl() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.LogoUrl.GetValueAsStringOrNull());
+		return this.LogoUrl.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetLegalName() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.LegalName.GetValueAsStringOrNull());
+		return this.LegalName.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetDescription() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Description.GetValueAsStringOrNull());
+		return this.Description.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetWebsiteUrl() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.WebsiteUrl.GetValueAsStringOrNull());
+		return this.WebsiteUrl.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetBillingEmail() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.BillingEmail.GetValueAsStringOrNull());
+		return this.BillingEmail.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetSupportEmail() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.SupportEmail.GetValueAsStringOrNull());
+		return this.SupportEmail.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetDefaultLocale() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.DefaultLocale.GetValueAsStringOrNull());
+		return this.DefaultLocale.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetTimezone() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Timezone.GetValueAsStringOrNull());
+		return this.Timezone.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public string? GetNotes() {
-		return CreateTenantAsStaffBody._NormalizeClearableString(this.Notes.GetValueAsStringOrNull());
-	}
-
-	// Trims and maps whitespace-only input to null so "cleared"/"omitted" has a
-	// single representation — otherwise {"legalName": "  "} would persist a
-	// non-null value the UI has to separately treat as empty alongside actual null.
-	private static string? _NormalizeClearableString(string? value) {
-		if (value is null) {
-			return null;
-		}
-		var trimmed = value.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
+		return this.Notes.GetValueAsStringOrNull().ToTrimmedOrNull();
 	}
 
 	public bool GetSeedDefaultRole() {
@@ -269,7 +258,7 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 			return;
 		}
 
-		var emailOccurrences = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+		var emailOccurrences = BulkEmailValidation.NewOccurrences();
 		var hasOwner = false;
 
 		for (var i = 0; i < array.Count; i++) {
@@ -280,13 +269,10 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 				continue;
 			}
 
-			if (!item.TryGetProperty("email", out var emailElement)) {
-				context.AddFailure($"initialUsers[{i}].email", "Email is required");
-			} else if (emailElement.ValueKind != JsonValueKind.String) {
-				context.AddFailure($"initialUsers[{i}].email", "Must be a string");
-			} else {
-				CreateTenantAsStaffBodyValidator._ValidateInitialUserEmail(context, emailOccurrences, i, emailElement);
-			}
+			BulkEmailValidation.ValidateItemEmail(
+				context, item, $"initialUsers[{i}].email",
+				"Email is required", "Must be a string", emailOccurrences
+			);
 
 			if (!item.TryGetProperty("role", out var roleElement)) {
 				context.AddFailure($"initialUsers[{i}].role", "Role is required");
@@ -307,51 +293,15 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 			}
 		}
 
-		var duplicates = emailOccurrences
-			.Where(kvp => kvp.Value.Count > 1)
-			.Select(kvp => kvp.Key)
-			.ToList();
-		if (duplicates.Count > 0) {
-			context.AddFailure("InitialUsers", $"Duplicate emails: {string.Join(", ", duplicates)}");
-		}
+		BulkEmailValidation.ValidateNoDuplicateEmails(
+			context, "InitialUsers", "Duplicate emails: ", emailOccurrences
+		);
 
 		if (!hasOwner) {
 			context.AddFailure(
 				"InitialUsers",
 				"At least one user with role 'owner' is required"
 			);
-		}
-	}
-
-	private static void _ValidateInitialUserEmail(
-		ValidationContext<CreateTenantAsStaffBody> context,
-		Dictionary<string, List<int>> emailOccurrences,
-		int index,
-		JsonElement emailElement
-	) {
-		var email = emailElement.GetString();
-		if (string.IsNullOrWhiteSpace(email)) {
-			context.AddFailure($"initialUsers[{index}].email", "Email is required");
-		} else if (!CreateTenantAsStaffBodyValidator._IsValidEmail(email)) {
-			context.AddFailure($"initialUsers[{index}].email", "Invalid email format");
-		} else {
-			if (!emailOccurrences.TryGetValue(email, out var indices)) {
-				indices = [];
-				emailOccurrences[email] = indices;
-			}
-			indices.Add(index);
-		}
-	}
-
-	private static bool _IsValidEmail(string email) {
-		if (string.IsNullOrWhiteSpace(email)) {
-			return false;
-		}
-
-		try {
-			return System.Net.Mail.MailAddress.TryCreate(email, out _);
-		} catch {
-			return false;
 		}
 	}
 }

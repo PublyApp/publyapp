@@ -10,11 +10,8 @@ using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Projects.Entities;
-using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -110,8 +107,9 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldListPublishTargetsForTheSeededNonAdminMember() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		await this._SeedAcmeAccountAsync(acmeId);
-		var (_, memberEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			acmeId,
+			[AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(memberEmail, TestConstants.SeedPassword);
 
@@ -204,8 +202,10 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403WithoutSocialAccountsPublishEvenWithPostsView() {
-		var (tenantId, memberEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.Posts.VIEW.Key
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			tenantId,
+			[AppPermissions.Tenant.Posts.VIEW.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			memberEmail, TestConstants.SeedPassword
@@ -221,8 +221,10 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn200ForACallerHoldingOnlyThePublishVerb() {
-		var (tenantId, memberEmail) = await this._CreatePermittedUserAsync(
-			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var memberEmail = await this._SeedPermittedMemberAsync(
+			tenantId,
+			[AppPermissions.Tenant.SocialAccounts.PUBLISH.Key]
 		);
 		var token = await this._AuthClient.LoginAsync(
 			memberEmail, TestConstants.SeedPassword
@@ -307,54 +309,23 @@ public sealed class GetPublishTargetsForTenantSpec : IClassFixture<ApiFixture> {
 
 	// Creates a non-admin tenant member of Acme holding EXACTLY the given
 	// permission keys through a fresh role, and returns the email to log
-	// in with (seed password).
-	private async Task<(Guid TenantId, string Email)> _CreatePermittedUserAsync(
+	// in with (seed password). The names and role labels match the fixture
+	// this spec owned before the shared helper.
+	private Task<string> _SeedPermittedMemberAsync(
+		Guid tenantId,
 		params string[] permissionKeys
 	) {
-		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var email = $"pub-targets-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			IsVerified = true,
-			Status = UserStatus.Active,
-			FirstName = "Publish",
-			LastName = "Targets",
-		};
-		db.Context.User.Add(user);
-		await db.Context.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(), acmeId
+		return TenantMemberTestHelper.SeedMemberAsync(
+			this._Fixture,
+			tenantId,
+			permissionKeys,
+			"pub-targets",
+			"Publish",
+			"Targets",
+			"publish-targets-",
+			"spec role for publish-targets permission probes",
+			8
 		);
-		account.ValidateAccountType();
-		db.Context.UserAccount.Add(account);
-
-		var role = Role.CreateTenantRole(
-			acmeId,
-			"publish-targets-" + Guid.NewGuid().ToString("N")[..8],
-			"spec role for publish-targets permission probes"
-		);
-		role.ValidateRoleType();
-		db.Context.Role.Add(role);
-		await db.Context.SaveChangesAsync();
-
-		foreach (var key in permissionKeys) {
-			db.Context.RolePermission.Add(new RolePermission {
-				RoleId = role.GetRequiredId(),
-				PermissionKey = key,
-			});
-		}
-		db.Context.UserAccountRole.Add(new UserAccountRole {
-			UserAccountId = account.GetRequiredId(),
-			RoleId = role.GetRequiredId(),
-		});
-		await db.Context.SaveChangesAsync();
-
-		return (acmeId, email);
 	}
 
 	private sealed record SeededScenario(

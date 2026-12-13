@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
 
@@ -23,9 +23,6 @@ public record CreateTenantRoleAsStaffBody {
 	public JsonElement Icon { get; init; }
 	public JsonElement Tone { get; init; }
 	public JsonElement PermissionKeys { get; init; }
-
-	private bool _ParsedPermissionKeys;
-	private List<string> _PermissionKeys = [];
 
 	public string GetName() {
 		return this.Name.GetValueAsString();
@@ -41,46 +38,6 @@ public record CreateTenantRoleAsStaffBody {
 
 	public string? GetTone() {
 		return this.Tone.GetValueAsStringOrNull();
-	}
-
-	public List<string> GetPermissionKeys() {
-		if (this._ParsedPermissionKeys) {
-			return this._PermissionKeys;
-		}
-
-		if (
-			this.PermissionKeys.ValueKind is JsonValueKind.Undefined
-			or JsonValueKind.Null
-		) {
-			this._PermissionKeys = [];
-			this._ParsedPermissionKeys = true;
-			return this._PermissionKeys;
-		}
-
-		if (this.PermissionKeys.ValueKind != JsonValueKind.Array) {
-			throw new InvalidOperationException(
-				"PermissionKeys must be an array"
-			);
-		}
-
-		this._PermissionKeys = this.PermissionKeys
-			.EnumerateArray()
-			.Select(element => {
-				var permissionKey = element.GetString();
-				if (permissionKey is null) {
-					// Post-validation invariant: every permissionKeys item is already guaranteed
-					// to be a non-empty string before we parse and trim it here.
-					throw new InvalidOperationException(
-						"Permission key is null after validation"
-					);
-				}
-
-				return permissionKey.Trim();
-			})
-			.ToList();
-
-		this._ParsedPermissionKeys = true;
-		return this._PermissionKeys;
 	}
 }
 
@@ -165,7 +122,27 @@ public sealed class CreateTenantRoleAsStaff {
 		var description = body.GetDescription();
 		var icon = body.GetIcon();
 		var tone = body.GetTone();
-		var permissionKeys = body.GetPermissionKeys();
+		var permissionKeys = new List<string>();
+		if (body.PermissionKeys.ValueKind
+			is not (JsonValueKind.Undefined or JsonValueKind.Null)) {
+			if (body.PermissionKeys.ValueKind != JsonValueKind.Array) {
+				throw new InvalidOperationException(
+					"PermissionKeys must be an array"
+				);
+			}
+
+			foreach (var element in body.PermissionKeys.EnumerateArray()) {
+				var permissionKey = element.GetString();
+				// Post-validation invariant: every item is already a non-empty string.
+				if (permissionKey is null) {
+					throw new InvalidOperationException(
+						"Permission key is null after validation"
+					);
+				}
+
+				permissionKeys.Add(permissionKey.Trim());
+			}
+		}
 
 		var result = await tenantRoleService.CreateTenantRoleAsync(
 			new CreateTenantRoleArgs(
@@ -206,7 +183,7 @@ public sealed class CreateTenantRoleAsStaff {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.TenantRoleCreated,
+					Action: RoleAuditActions.Tenant.Role.Created,
 					TargetId: success.Role.Id,
 					Details: new {
 						// Keep audit payload aligned with preview/table data so staff can reconcile

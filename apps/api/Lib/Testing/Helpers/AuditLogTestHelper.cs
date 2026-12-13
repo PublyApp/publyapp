@@ -81,6 +81,39 @@ internal static class AuditLogTestHelper {
 		return id;
 	}
 
+	/// <summary>
+	/// Returns the newest audit row for <paramref name="action"/> written at or after
+	/// <paramref name="startedAt"/>; when <paramref name="actorUserId"/> is given, only
+	/// that actor's rows are considered. Throws when the row is missing so specs fail
+	/// with the action name instead of a null dereference.
+	/// </summary>
+	public static async Task<AuditLog> GetLatestForActionAsync(
+		AppDbContext dbContext,
+		string action,
+		DateTime startedAt,
+		Guid? actorUserId = null
+	) {
+		var query = dbContext.AuditLog
+			.AsNoTracking()
+			.Where(log => log.Action == action && log.CreatedAt >= startedAt);
+
+		if (actorUserId.HasValue) {
+			query = query.Where(log => log.UserId == actorUserId.Value);
+		}
+
+		var auditLog = await query
+			.OrderByDescending(log => log.CreatedAt)
+			.FirstOrDefaultAsync();
+
+		if (auditLog is null) {
+			throw new InvalidOperationException(
+				$"No audit log for action {action} was written after {startedAt:O}."
+			);
+		}
+
+		return auditLog;
+	}
+
 	public static async Task<Guid>
 		GetUserIdByEmailAsync(
 		ApiFactory factory,
@@ -130,9 +163,6 @@ internal static class AuditLogTestHelper {
 	) {
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={cursor}");
-		}
 		if (limit.HasValue) {
 			queryParams.Add($"limit={limit.Value}");
 		}
@@ -171,13 +201,10 @@ internal static class AuditLogTestHelper {
 			);
 		}
 
-		if (queryParams.Count == 0) {
-			return AuditLogTestHelper._FindUrl;
-		}
-
-		return AuditLogTestHelper._FindUrl
-			+ "?"
-			+ string.Join("&", queryParams);
+		var url = queryParams.Count == 0
+			? AuditLogTestHelper._FindUrl
+			: AuditLogTestHelper._FindUrl + "?" + string.Join("&", queryParams);
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	public static string GetDetailUrl(Guid logId) {

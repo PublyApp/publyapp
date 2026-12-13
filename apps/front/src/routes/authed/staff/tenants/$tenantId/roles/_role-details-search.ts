@@ -10,6 +10,15 @@ export type RoleDetailsSearchParams = {
 	edit?: 1;
 };
 
+/** The `search` of a link to a section of the same role: only the details
+ * layout owns `?edit=1`; anything else in the merged search belongs to sibling
+ * routes, not to a section URL. */
+export const keepRoleEditFlag = (previous: {
+	edit?: unknown;
+}): RoleDetailsSearchParams => ({
+	edit: previous.edit === 1 ? 1 : undefined,
+});
+
 export type RoleDetailsSearchParamInput = {
 	edit?: unknown;
 };

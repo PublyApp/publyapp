@@ -9,8 +9,8 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -19,18 +19,33 @@ const mocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	},
 	workspaceTenantId: 'tenant-1',
 	mutation: {
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				(input: Record<string, unknown>) => Promise<Record<string, unknown>>
+			>(),
 		isPending: false,
 	},
-	invalidateAccountProfileQuery: vi.fn(),
-	displayLocalMutationFailure: vi.fn(),
+	invalidateAccountProfileQuery:
+		vi.fn<
+			typeof import('~/lib/query/tenant-account-profile').invalidateAccountProfileQuery
+		>(),
+	displayLocalMutationFailure:
+		vi.fn<
+			typeof import('~/lib/mutation-feedback/mutation-toast').displayLocalMutationFailure
+		>(),
 	toastLocalMutationResult: {
-		success: vi.fn(),
-		error: vi.fn(),
+		success:
+			vi.fn<
+				(message: string, description?: string, durationMs?: number) => void
+			>(),
+		error:
+			vi.fn<
+				(message: string, description?: string, durationMs?: number) => void
+			>(),
 	},
 }));
 
@@ -100,7 +115,7 @@ const EN_LABELS: TestLabelMap = {
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => EN_LABELS[key.replace(/^common:/, '')] ?? key,
+		t: (key: string) => EN_LABELS[key.replace(/^(common|account):/, '')] ?? key,
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),
 }));
@@ -108,7 +123,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './profile';
 
-const AccountProfilePage = Route.options.component as ComponentType;
+const AccountProfilePage = routeComponent(Route);
 
 const roleData = {
 	id: 'user-1',
@@ -296,7 +311,7 @@ describe('AccountProfilePage', () => {
 		const { view } = renderPage();
 
 		expect(
-			view.container.querySelectorAll('[data-slot="skeleton"]').length,
+			view.container.querySelectorAll('div.animate-pulse').length,
 		).toBeGreaterThan(0);
 	});
 

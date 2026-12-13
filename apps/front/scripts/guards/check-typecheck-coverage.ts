@@ -24,7 +24,8 @@
  *   already inside the main program (the tsconfig include globs match it),
  *   so this entry pins that measurement: a future edit that excludes e2e from
  *   the main config turns the guard red instead of silently reopening the gap.
- * - tsconfig.server.json — the production entry `server.ts` (#1758).
+ * - tsconfig.server.json — the production entry `server.ts` and its top-level
+ *   siblings (#1758, #2580).
  * - tsconfig.js-surfaces.json — the deploy/request-counter scripts and the
  *   tooling `.cjs` (#1760).
  *
@@ -52,6 +53,7 @@ export type CoverageExpectation = {
 
 export const EXPECTED_SERVER_FILES: readonly string[] = [
 	'server.ts',
+	'server-shutdown.ts',
 	'trust-proxy.ts',
 ];
 

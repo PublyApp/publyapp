@@ -102,6 +102,8 @@ dotnet_diagnostic.CA1869.severity = warning    # Cache and reuse JsonSerializerO
 dotnet_diagnostic.CA1873.severity = warning    # Avoid potentially expensive method calls as arguments
 dotnet_diagnostic.CA2201.severity = warning    # Do not raise reserved exception types
 dotnet_diagnostic.CA2251.severity = warning    # Use string.Equals overload instead of string.Compare
+dotnet_diagnostic.CA2026.severity = warning    # .NET 11 rule set: dispose JsonDocument (fixed at all 60 call sites)
+dotnet_diagnostic.CA2027.severity = warning    # .NET 11 rule set: forward the CancellationToken (fixed at all 4 call sites)
 # Symbol groups: only fields, properties, events, and ordinary methods.
 dotnet_naming_symbols.private_member_symbols.applicable_kinds = field,property,event,method
 dotnet_naming_symbols.private_member_symbols.applicable_accessibilities = private
@@ -155,6 +157,7 @@ dotnet_diagnostic.xUnit1045.severity = warning  # TheoryData type argument must 
 
 # ==== Suppressed (severity = none — noise we don't enforce) ====
 dotnet_diagnostic.IDE0001.severity = none      # Simplify names
+dotnet_diagnostic.IDE0002.severity = none      # Simplify member access (we keep nameof(Entity.Prop) in [Index] attributes)
 dotnet_diagnostic.IDE0008.severity = none      # Use explicit type instead of 'var'
 dotnet_diagnostic.IDE0017.severity = none      # Object initialization can be simplified (codebase prefers multi-statement)
 dotnet_diagnostic.IDE0028.severity = none      # Simplify collection initialization

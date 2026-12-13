@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { SearchInput } from '~/components/ui/search-input';
+import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
 	buildStaffTenantPermissionGroupColumns,
 	type StaffTenantPermissionGroup,
@@ -196,13 +197,7 @@ const PermissionMatrix = ({
 	);
 
 	const toggleKey = (key: string, checked: boolean): void => {
-		const next = new Set(value);
-		if (checked) {
-			next.add(key);
-		} else {
-			next.delete(key);
-		}
-		onChange([...next]);
+		onChange([...toggleInSet(value, key, checked)]);
 	};
 
 	const toggleModule = (keys: string[], checked: boolean): void => {

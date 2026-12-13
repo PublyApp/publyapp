@@ -38,9 +38,6 @@ export const getSessionSurface = (pathname: string): SessionSurface => {
 	return 'other';
 };
 
-export const getSurfaceRedirectCodeQueryKey = (surface: SessionSurface) =>
-	['front', 'auth', 'surface-redirect-code', surface] as const;
-
 export const shouldRenderAuthenticatedChrome = ({
 	failureStatus,
 	isHydrated,

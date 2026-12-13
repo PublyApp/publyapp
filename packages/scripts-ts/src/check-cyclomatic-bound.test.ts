@@ -1,21 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
 import { verifyComplexityBounds } from './check-cyclomatic-bound.ts';
-
-// Helper to write a fixture file inside a temp root.
-// @ts-expect-error rung-0: add proper type in later rung
-const writeFixture = async (rootDir, relativePath, contents) => {
-	const absolutePath = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolutePath), { recursive: true });
-	await writeFile(absolutePath, contents);
-};
+import { repoRoot } from './repo-root.ts';
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // Builds a throwaway repo with an .oxlintrc.json and a cyclomatic-bound-ref.json.
 // @ts-expect-error rung-0: add proper type in later rung
@@ -24,14 +16,14 @@ const buildFixture = async (oxlintrcJson, refJson) => {
 		path.join(os.tmpdir(), 'publyapp-cyclomatic-bound-'),
 	);
 
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'.oxlintrc.json',
 		typeof oxlintrcJson === 'string'
 			? oxlintrcJson
 			: JSON.stringify(oxlintrcJson, null, '\t'),
 	);
-	await writeFixture(
+	await writeFixtureFile(
 		rootDir,
 		'cyclomatic-bound-ref.json',
 		typeof refJson === 'string' ? refJson : JSON.stringify(refJson, null, '\t'),
@@ -43,11 +35,6 @@ const buildFixture = async (oxlintrcJson, refJson) => {
 		refPath: path.join(rootDir, 'cyclomatic-bound-ref.json'),
 	};
 };
-
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 
 // The canonical reference values — the documented policy. The test independently
 // asserts these, so relaxing a ceiling in cyclomatic-bound-ref.json alone is
@@ -289,7 +276,7 @@ test('lowering a ceiling below the reference value fails', async () => {
 
 test('the committed reference file encodes the documented policy constants', async () => {
 	const refPath = path.resolve(
-		repoRoot,
+		repoRoot(),
 		'packages/scripts-ts/src/cyclomatic-bound-ref.json',
 	);
 
@@ -310,9 +297,9 @@ test('the committed reference file encodes the documented policy constants', asy
 // ---------------------------------------------------------------------------
 
 test('the real repository .oxlintrc.json and cyclomatic-bound-ref.json are reconciled', async () => {
-	const realOxlintPath = path.resolve(repoRoot, '.oxlintrc.json');
+	const realOxlintPath = path.resolve(repoRoot(), '.oxlintrc.json');
 	const realRefPath = path.resolve(
-		repoRoot,
+		repoRoot(),
 		'packages/scripts-ts/src/cyclomatic-bound-ref.json',
 	);
 

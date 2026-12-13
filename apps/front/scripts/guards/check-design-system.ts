@@ -43,6 +43,10 @@ export interface GuardDebtEntry {
 	sourceIncludes: string;
 	reason: string;
 	maxOccurrences: number;
+	/** Pin the whole trimmed line, not a substring: editing that line (for
+	 * example appending another raw colour) stops the entry matching, so the
+	 * new violation surfaces instead of hiding behind the pinned text. */
+	exactLine?: boolean;
 }
 
 /** A single-line pattern object (the `{ test }` half) participates in the
@@ -331,18 +335,8 @@ const RAW_COLOR_RULE_ID = 'no-raw-visual-color';
 const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
-		file: 'src/components/query-display.tsx',
-		sourceIncludes: 'animate-spin rounded-full border-2',
-		reason: 'Legacy loading spinner; spinner cleanup is outside Task 1.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
-		sourceIncludes:
-			'<Skeleton className="size-[26px] shrink-0 rounded-full" />',
+		sourceIncludes: '<Bone className="size-[26px] shrink-0 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
@@ -351,7 +345,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
-		sourceIncludes: '<Skeleton className="h-3 w-40 rounded-full" />',
+		sourceIncludes: '<Bone className="h-3 w-40 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
@@ -360,7 +354,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
-		sourceIncludes: '<Skeleton className="h-3 w-56 rounded-full" />',
+		sourceIncludes: '<Bone className="h-3 w-56 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
@@ -369,7 +363,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
-		sourceIncludes: '<Skeleton className="ml-auto h-5 w-16 rounded-full" />',
+		sourceIncludes: '<Bone className="ml-auto h-5 w-16 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
@@ -378,7 +372,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/table/data-table-states.tsx',
-		sourceIncludes: '<Skeleton className="h-5 w-16 rounded-full" />',
+		sourceIncludes: '<Bone className="h-5 w-16 rounded-full" />',
 		reason: 'Legacy table skeleton; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
@@ -396,7 +390,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: ROUNDED_RULE_ID,
 		file: 'src/components/ui/loading-spinner.tsx',
-		sourceIncludes: 'size-4 animate-spin rounded-full',
+		sourceIncludes: 'size-4 shrink-0 animate-spin rounded-full',
 		reason:
 			'Functional spinner circle (a full rotation needs a full circle), not a decorative pill. ' +
 			'An inline `design-system-ignore` comment cannot suppress this: the rule id ' +
@@ -597,16 +591,6 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	},
 	{
 		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/components/ui/tabs.tsx',
-		sourceIncludes: 'border-transparent!',
-		reason:
-			'TabsTrigger renders a native <button> by default (nativeButton); pins the border transparent against the user-agent button border independent of Tailwind’s utility generation order.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
 		file: 'src/components/ui/tooltip.tsx',
 		sourceIncludes: 'top-1/2!',
 		reason:
@@ -633,16 +617,18 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	// colour guard cannot see them — they exist to prove the contrast
 	// resolvers still RESOLVE raw values correctly without tripping this very
 	// scan on every run. They are recorded debt against the NEW composition
-	// detectors, not silent exemptions: each carries a hard occurrence budget
-	// and the matched source text is pinned, so editing a fixture past its
-	// budget (or adding another composed colour anywhere) fails the guard.
+	// detectors, not silent exemptions: each pins the WHOLE trimmed line
+	// (`exactLine`), so appending another raw colour to that line stops the
+	// match and surfaces the new violation instead of letting it ride the
+	// entry. Editing the line in place fails the same way.
 	// (#823: the focus-ring suite's own `'#' + 'ffffff'` entry was DELETED,
 	// not relaxed — its token-math rewrite stopped carrying that fixture, so
 	// the debt entry went stale under the zero-slack policy.)
 	{
 		ruleId: RAW_COLOR_RULE_ID,
 		file: 'src/styles/drawer-description-contrast.test.ts',
-		sourceIncludes: "'#' + 'ff0000'",
+		sourceIncludes: "const rawRed = '#' + 'ff0000';",
+		exactLine: true,
 		reason:
 			'Contrast-suite fixture input (rawRed) — same deliberate evasion ' +
 			'spelling as the focus-ring fixture; test DATA for resolver coverage.',
@@ -651,7 +637,8 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: RAW_COLOR_RULE_ID,
 		file: 'src/styles/drawer-description-contrast.test.ts',
-		sourceIncludes: "'#' + '111111'",
+		sourceIncludes: "const rawNearBlack = '#' + '111111';",
+		exactLine: true,
 		reason:
 			'Contrast-suite fixture input (rawNearBlack) — same deliberate ' +
 			'evasion spelling as rawRed above; test DATA for resolver coverage.',
@@ -1403,6 +1390,28 @@ const countSnippetOccurrences = (source: string, snippet: string): number => {
 	return [...source.matchAll(pattern)].length;
 };
 
+/** Exact-line entries are measured (and charged) per pinned LINE, not per
+ * substring occurrence: a line that changed — another raw colour appended to
+ * it — no longer counts as an occurrence and no longer matches. */
+const countDebtOccurrences = (source: string, debt: GuardDebtEntry): number =>
+	debt.exactLine
+		? source.split('\n').filter((line) => line.trim() === debt.sourceIncludes)
+				.length
+		: countSnippetOccurrences(source, debt.sourceIncludes);
+
+const debtEntryMatchesSource = (
+	debt: GuardDebtEntry,
+	source: string,
+): boolean => {
+	if (debt.exactLine) {
+		return source === debt.sourceIncludes;
+	}
+	return (
+		source.includes(debt.sourceIncludes) &&
+		new RegExp(`(?<!-)${escapeRegExpLiteral(debt.sourceIncludes)}`).test(source)
+	);
+};
+
 // r1-fix (round-1 review): a debt entry's `maxOccurrences` must equal the
 // file's EXACT current occurrence count of its snippet (`(?!-)snippet`,
 // non-overlapping, wherever they sit). A budget ABOVE the real count leaves
@@ -1421,7 +1430,7 @@ const checkGuardDebtBudgetSlack = (
 		if (content === undefined) {
 			continue;
 		}
-		const actual = countSnippetOccurrences(content, debt.sourceIncludes);
+		const actual = countDebtOccurrences(content, debt);
 		if (actual === debt.maxOccurrences) {
 			continue;
 		}
@@ -1451,13 +1460,7 @@ const createHandoffGuardDebtLedger = (
 			if (debt.ruleId !== ruleId || debt.file !== file) {
 				continue;
 			}
-			if (!source.includes(debt.sourceIncludes)) {
-				continue;
-			}
-			const pattern = new RegExp(
-				`(?<!-)${escapeRegExpLiteral(debt.sourceIncludes)}`,
-			);
-			if (!pattern.test(source)) {
+			if (!debtEntryMatchesSource(debt, source)) {
 				continue;
 			}
 			matchingIndexes.push(index);
@@ -1474,7 +1477,7 @@ const createHandoffGuardDebtLedger = (
 			// so no multi-occurrence line can ride a budget measured in
 			// occurrences while leaving silent slack behind.
 			const occurrencesInSource = Math.min(
-				countSnippetOccurrences(source, debtList[index].sourceIncludes),
+				countDebtOccurrences(source, debtList[index]),
 				remainingByEntryIndex.get(index) ?? 0,
 			);
 			if (occurrencesInSource > 0) {

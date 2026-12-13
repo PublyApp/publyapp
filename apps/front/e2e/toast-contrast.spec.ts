@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 
 import { toastVariantClassNames } from '../src/components/ui/toast-variants';
+import type { Rgba } from '../src/styles/contrast-test-support';
 import {
 	BROWSER_SCREENSHOT_DECODER_SNIPPET,
 	BROWSER_TEXT_PAINT_CLASSIFIER_SNIPPET,
@@ -194,7 +195,6 @@ type Theme = (typeof THEMES)[number];
 type Variant = (typeof VARIANTS)[number];
 type ViewportPreset = (typeof VIEWPORTS)[number];
 type TargetKind = 'glyph' | 'text';
-type Rgba = { r: number; g: number; b: number; a: number };
 type BoxRect = { bottom: number; left: number; right: number; top: number };
 type ContrastMeasurement = {
 	background: Rgba;
@@ -250,6 +250,7 @@ test('every product toast variant is contrast-measured', () => {
 	);
 });
 
+// oxlint-disable typescript/no-implied-eval -- the shared browser snippet is evaluated inside page.evaluate, which cannot import a Node module.
 const readBrowserPaint = async (
 	target: Locator,
 	kind: TargetKind,
@@ -1383,6 +1384,7 @@ const readBrowserPaint = async (
 			targetKind: kind,
 		},
 	);
+// oxlint-enable typescript/no-implied-eval
 
 const measureContrast = async (
 	target: Locator,
@@ -1468,6 +1470,7 @@ const rgbaLabel = ({ r, g, b, a }: Rgba): string =>
  *   this bound even though the surviving ink still measures 15.6:1);
  * - the measured contrast must stay above the target's legibility floor.
  */
+// oxlint-disable typescript/no-implied-eval -- the shared browser decoder is evaluated inside page.evaluate, which cannot import a Node module.
 const measurePaintedContrast = async (
 	target: Locator,
 	kind: TargetKind,
@@ -2307,6 +2310,7 @@ const measurePaintedContrast = async (
 	);
 	return report;
 };
+// oxlint-enable typescript/no-implied-eval
 
 const measureToastTarget = async ({
 	floor,
@@ -2348,7 +2352,7 @@ const assertPaintsPixels = async (
 	const count = await target.evaluate(
 		async (_element, { dataUrl, decoderSnippet, rgb }) => {
 			// Shared browser decoder via BROWSER_SCREENSHOT_DECODER_SNIPPET (Node passes snippet as string).
-			// eslint-disable-next-line no-new-func
+			// oxlint-disable-next-line typescript/no-implied-eval -- the shared browser snippet is evaluated inside page.evaluate, which cannot import a Node module.
 			const __publyDecodeScreenshot = new Function(
 				decoderSnippet + '\nreturn __publyDecodeScreenshot;',
 			)() as (d: string) => Promise<ImageData>;

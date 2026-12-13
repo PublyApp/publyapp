@@ -22,15 +22,14 @@ public static class SeederGateProbeCli {
 
 	public const string LinePrefix = "SEED_GATE_RESULT:";
 	public const string EndMarker = "SEED_GATE_END";
-	public const int SuccessExitCode = 0;
+	public const int SuccessExitCode = CliExitCodes.Success;
 
 	/// <summary>
 	/// Returns true iff args request the probe (command handled). On handling, writes a JSON
 	/// payload with invariant assertions and exits with non-zero when the gate fails.
 	/// </summary>
 	public static bool TryRun(string[] args) {
-		if (args.Length == 0
-			|| !args[0].Equals(SeederGateProbeCli.VerifyArg, StringComparison.Ordinal)) {
+		if (!CliArguments.IsRequested(args, SeederGateProbeCli.VerifyArg)) {
 			return false;
 		}
 
@@ -39,9 +38,9 @@ public static class SeederGateProbeCli {
 
 	private static async Task<bool> _Run() {
 		if (!AppEnvironment.IsProduction) {
-			Console.Error.WriteLine("Seed gate probe is only valid when ASPNETCORE_ENVIRONMENT=Production.");
-			Environment.ExitCode = 1;
-			return true;
+			return CliFailure.Write(
+				"Seed gate probe is only valid when ASPNETCORE_ENVIRONMENT=Production."
+			);
 		}
 
 		using var dbContext = new AppDbContext(
@@ -161,13 +160,11 @@ public static class SeederGateProbeCli {
 				&& result.HasOwnerAccount
 				&& result.OwnerPasswordIsNotSeedPassword
 				? SeederGateProbeCli.SuccessExitCode
-				: 1;
+				: CliExitCodes.Failure;
 
 			return true;
 		} catch (Exception ex) {
-			Console.Error.WriteLine(ex.Message);
-			Environment.ExitCode = 1;
-			return true;
+			return CliFailure.Write(ex.Message);
 		}
 	}
 }

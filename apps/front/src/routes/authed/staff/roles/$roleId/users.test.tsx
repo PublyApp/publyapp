@@ -1,20 +1,46 @@
+import type { UseNavigateResult } from '@tanstack/react-router';
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { createElement, type JSX } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffRolesQueryModule = typeof import('~/lib/query/staff-roles');
+type StaffRoleUsersQueryModule = typeof import('~/lib/query/staff-role-users');
+type StaffListTeamModule = typeof import('../../_staff-list-team');
+
+/** The members of a query result this route reads; `data` stays `unknown`
+ * because the suite feeds deliberately malformed payloads. */
+type QueryStub = {
+	data: unknown;
+	error: unknown;
+	isPending: boolean;
+	isError: boolean;
+	isFetching?: boolean;
+	refetch: () => void;
+};
+
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	statusPillTone: vi.fn((value: string | null) =>
-		value?.toLowerCase() === 'active' ? 'success' : 'warning',
-	),
-	navigate: vi.fn(),
-	useStaffRoleDetailsQuery: vi.fn(),
-	useStaffRoleUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	useStaffTeamOverview: vi.fn(),
+	statusPillTone: vi.fn<
+		(typeof import('~/components/ui/status-tone'))['statusPillTone']
+	>((value) => (value?.toLowerCase() === 'active' ? 'success' : 'warning')),
+	navigate: vi.fn<UseNavigateResult<string>>(),
+	useStaffRoleDetailsQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRolesQueryModule['useStaffRoleDetailsQuery']>
+			) => QueryStub
+		>(),
+	useStaffRoleUsersQuery:
+		vi.fn<
+			(
+				...args: Parameters<StaffRoleUsersQueryModule['useStaffRoleUsersQuery']>
+			) => QueryStub
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	useStaffTeamOverview: vi.fn<StaffListTeamModule['useStaffTeamOverview']>(),
 	listPageProps: null as Record<string, unknown> | null,
 }));
 
@@ -168,11 +194,10 @@ vi.mock('../../_staff-list-team', () => ({
 	buildStaffTeamPanelGroups: () => [],
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
 import { buildColumns } from './_users-columns';
 import { Route } from './users';
-
-const Component = Route.options.component as () => JSX.Element;
-const renderPage = () => render(<Component />);
 const listPageProps = <K extends string>(key: K) =>
 	(mocks.listPageProps as Record<string, unknown> | null)?.[key];
 
@@ -192,7 +217,7 @@ beforeEach(() => {
 		isPending: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	});
 	mocks.useStaffRoleUsersQuery.mockReturnValue({
 		data: { users: [], count: 3 },
@@ -200,12 +225,12 @@ beforeEach(() => {
 		isError: false,
 		isFetching: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	});
 	mocks.useStaffTeamOverview.mockReturnValue({
 		counts: { staff: 10, invitations: 10, roles: 7 },
-		staff: [],
-		invitations: [],
+		staffCounts: null,
+		invitationCounts: null,
 		roles: [],
 	});
 });
@@ -280,7 +305,7 @@ describe('staff role users columns', () => {
 
 describe('staff role users page', () => {
 	test('renders the users inset with the API count and the assign action', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-users-page')).toBeTruthy();
 		expect(screen.getByTestId('staff-role-users-table')).toBeTruthy();
@@ -299,7 +324,7 @@ describe('staff role users page', () => {
 	test('hides the assign action unless the caller holds both permissions', () => {
 		assignPermission.canAssign = false;
 		try {
-			renderPage();
+			renderRouteComponent(Route);
 			expect(
 				screen.queryByRole('link', { name: /assign-staff-members/ }),
 			).toBeNull();
@@ -309,7 +334,7 @@ describe('staff role users page', () => {
 	});
 
 	test('keeps the bounded detail-tab chain', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const tabsContent = screen
 			.getByTestId('staff-role-users-table')
@@ -330,10 +355,10 @@ describe('staff role users page', () => {
 			isPending: false,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-users-empty')).toBeTruthy();
 		expect(screen.queryByTestId('staff-role-users-page')).toBeNull();
@@ -346,10 +371,10 @@ describe('staff role users page', () => {
 			isError: true,
 			isFetching: false,
 			error: { status: 403, responseStatusCode: 403 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => void>(),
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('no-permission-to-view-assigned-users'),

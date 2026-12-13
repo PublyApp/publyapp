@@ -1,22 +1,4 @@
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-import { MALFORMED_ID_TRANSLATION_KEY } from '../../_tenant-details-shell';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind !== 'problem' || failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 
 /**
  * The failure surfaces this route can own, classified from an error by
@@ -40,26 +22,11 @@ export type RoleDetailsErrorSurface =
 export const classifyRoleDetailsFailure = (
 	error: unknown,
 ): RoleDetailsErrorSurface => {
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, MALFORMED_ID_TRANSLATION_KEY)
-	) {
-		return 'not-found';
-	}
+	const failure = classifyRouteFailure(error);
 
-	if (isProblemStatus(error, 403)) {
-		return 'forbidden';
-	}
-
-	const failure = toApiFailure(error);
-
-	if (
-		failure.kind === 'problem' ||
-		failure.kind === 'network' ||
-		failure.kind === 'validation'
-	) {
+	if (failure === 'failed') {
 		return 'load-failed';
 	}
 
-	return 'unclassified';
+	return failure;
 };

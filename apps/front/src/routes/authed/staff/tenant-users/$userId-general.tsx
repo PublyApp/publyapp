@@ -14,6 +14,11 @@ import {
 	useGlobalTenantUserDetailsQuery,
 } from '~/lib/query/staff-global-tenant-users';
 
+import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '@org/shared-ts/lib/user-identity-limits';
+
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
 import {
@@ -28,11 +33,11 @@ const getIdentitySchema = (t: (key: string) => string) =>
 		firstName: z
 			.string()
 			.trim()
-			.max(100, { message: t('firstname-too-long') }),
+			.max(FIRST_NAME_MAX_LENGTH, { message: t('firstname-too-long') }),
 		lastName: z
 			.string()
 			.trim()
-			.max(100, { message: t('lastname-too-long') }),
+			.max(LAST_NAME_MAX_LENGTH, { message: t('lastname-too-long') }),
 	});
 
 type IdentityFormValues = z.infer<ReturnType<typeof getIdentitySchema>>;

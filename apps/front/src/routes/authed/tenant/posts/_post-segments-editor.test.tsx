@@ -130,7 +130,7 @@ describe('PostSegmentsEditor', () => {
 	});
 
 	test('typing updates only that segment', () => {
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: string[]) => void>();
 		render(<Harness initial={['one', 'two']} onChange={onChange} />);
 
 		fireEvent.change(screen.getAllByTestId('tenant-posts-segment-body')[1], {

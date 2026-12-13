@@ -1,7 +1,9 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
+import { toPosixPath } from './path-utils.ts';
 
 const ignoredSegments = new Set([
 	'.git',
@@ -16,9 +18,6 @@ export const allowedFrontendIndexFiles = [
 	'apps/front/src/components/app-shell/index.ts',
 	'apps/front/src/components/field/index.ts',
 ];
-
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
 
 // @ts-expect-error rung-0: add proper type in later rung
 const getRelativePath = (rootDir, filePath) => {
@@ -111,11 +110,7 @@ const parseRootDir = () => {
 	return path.resolve(rootDir);
 };
 
-const isDirectRun = () => {
-	return process.argv[1] === fileURLToPath(import.meta.url);
-};
-
-if (isDirectRun()) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		const rootDir = parseRootDir();
 		const findings = await findDisallowedFrontendBarrels({ rootDir });

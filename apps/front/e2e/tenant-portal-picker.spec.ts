@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import {
 	loginAsTenantUser,
 	MULTI_TENANT_USER_CREDENTIALS,
@@ -119,10 +119,8 @@ test.describe(
 				tenantDeleted = true;
 
 				const pickerResponsePromise = page.waitForResponse((response) => {
-					const url = new URL(response.url());
 					return (
-						url.origin === API_BASE_URL &&
-						url.pathname === '/auth/tenants-for-picker' &&
+						isApiPath(response.url(), '/auth/tenants-for-picker') &&
 						response.request().method() === 'GET' &&
 						response.status() === 200
 					);

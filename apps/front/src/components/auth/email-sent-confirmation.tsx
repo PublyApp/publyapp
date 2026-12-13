@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '~/components/ui/button.variants';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 
 type EmailSentConfirmationProps = {
 	title: string;
@@ -27,13 +27,14 @@ export const EmailSentConfirmation = ({
 
 	return (
 		<div data-testid={testId}>
-			<StateView
+			<ErrorStateSurface
 				scale="page"
 				tone="info"
-				icon={<IconMailCheck aria-hidden="true" />}
+				role="status"
+				icon={IconMailCheck}
 				title={title}
 				description={description}
-				beforeActions={
+				afterDescription={
 					hint ? (
 						<p className="mt-1 text-xs text-muted-foreground">{hint}</p>
 					) : null

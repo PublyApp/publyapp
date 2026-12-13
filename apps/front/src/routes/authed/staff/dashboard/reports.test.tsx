@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import type { UseQueryResult } from '@tanstack/react-query';
 import {
 	cleanup,
 	fireEvent,
@@ -9,9 +10,20 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import type { ComponentType } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useExportStaffAuditLogsMutation,
+	StaffAuditLogsQueryVariables,
+} from '~/lib/query/staff-audit-logs';
+import type { StaffDashboardSeriesVariables } from '~/lib/query/staff-dashboard';
+import type { StaffDashboardTopOrganisationsVariables } from '~/lib/query/staff-dashboard';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type { downloadFile } from '~/utils/download-file';
 
 type ReportSearch = { period?: string };
 
@@ -20,7 +32,7 @@ type AuditQuery = {
 	isError: boolean;
 	error: Error | null;
 	data: Record<string, unknown> | undefined;
-	refetch: ReturnType<typeof vi.fn>;
+	refetch: Mock<UseQueryResult['refetch']>;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -29,78 +41,102 @@ const mocks = vi.hoisted(() => ({
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	impersonations: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	series: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	previousSeries: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	signIns: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	previousSignIns: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	failedSignIns: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	previousFailedSignIns: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	topOrganisations: {
 		isPending: false,
 		isError: false,
 		error: null as Error | null,
 		data: undefined as Record<string, unknown> | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<UseQueryResult['refetch']>(),
 	},
 	exportMutation: {
 		isPending: false,
-		mutateAsync: vi.fn(),
+		mutateAsync:
+			vi.fn<
+				ReturnType<typeof useExportStaffAuditLogsMutation>['mutateAsync']
+			>(),
 	},
-	shouldLogoutForFailure: vi.fn(() => false),
-	downloadFile: vi.fn(),
-	toastSuccess: vi.fn(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	downloadFile: vi.fn<typeof downloadFile>(),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
 	search: {} as ReportSearch,
-	navigate: vi.fn(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
 }));
 
-const useStaffAuditLogsQuery = vi.hoisted(() => vi.fn());
-const useStaffDashboardSeriesQuery = vi.hoisted(() => vi.fn());
-const useStaffDashboardTopOrganisationsQuery = vi.hoisted(() => vi.fn());
+const useStaffAuditLogsQuery = vi.hoisted(() =>
+	vi.fn<
+		(
+			variables: StaffAuditLogsQueryVariables,
+			options?: { enabled?: boolean },
+		) => Record<string, unknown>
+	>(),
+);
+const useStaffDashboardSeriesQuery = vi.hoisted(() =>
+	vi.fn<
+		(
+			variables: StaffDashboardSeriesVariables,
+			options?: { enabled?: boolean },
+		) => Record<string, unknown>
+	>(),
+);
+const useStaffDashboardTopOrganisationsQuery = vi.hoisted(() =>
+	vi.fn<
+		(
+			variables: StaffDashboardTopOrganisationsVariables,
+			options?: { enabled?: boolean },
+		) => Record<string, unknown>
+	>(),
+);
 
 vi.mock('~/lib/query/staff-audit-logs', async (importOriginal) => {
 	const actual =
@@ -109,7 +145,12 @@ vi.mock('~/lib/query/staff-audit-logs', async (importOriginal) => {
 	return {
 		...actual,
 		useStaffAuditLogsQuery,
-		useExportStaffAuditLogsMutation: vi.fn(() => mocks.exportMutation),
+		useExportStaffAuditLogsMutation: vi.fn<
+			() => Pick<
+				ReturnType<typeof useExportStaffAuditLogsMutation>,
+				'isPending' | 'mutateAsync'
+			>
+		>(() => mocks.exportMutation),
 	};
 });
 
@@ -134,11 +175,13 @@ vi.mock('~/utils/download-file', () => ({
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
-		error: vi.fn(),
-		warning: vi.fn(),
+		error: vi.fn<typeof toastLocalMutationResult.error>(),
+		warning: vi.fn<typeof toastLocalMutationResult.warning>(),
 	},
 }));
 
@@ -182,7 +225,6 @@ const EN_LABELS: TestLabelMap = {
 	'dashboard-col-type': 'Type',
 	'dashboard-col-share': 'Share',
 	'dashboard-export': 'Export',
-	'dashboard-exporting': 'Export…',
 	'dashboard-export-format': 'Export format',
 	'dashboard-export-csv-hint': 'Spreadsheet',
 	'dashboard-export-json-hint': 'Raw data',
@@ -224,7 +266,7 @@ import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './reports';
 
-const Reports = Route.options.component as ComponentType;
+const Reports = routeComponent(Route);
 
 const withData = () => {
 	mocks.audit.data = {
@@ -564,7 +606,7 @@ describe('staff dashboard reports', () => {
 		});
 	});
 
-	test('shows the pending label and disables the export while it runs', () => {
+	test('keeps the export label, sets aria-busy and disables the export while it runs', () => {
 		withData();
 		mocks.exportMutation.isPending = true;
 
@@ -574,7 +616,8 @@ describe('staff dashboard reports', () => {
 			'staff-dashboard-export-trigger',
 		) as HTMLButtonElement;
 		expect(trigger.disabled).toBe(true);
-		expect(trigger.textContent).toContain('Export…');
+		expect(trigger.getAttribute('aria-busy')).toBe('true');
+		expect(trigger.textContent).toContain('Export');
 	});
 
 	test('an auth failure on any query logs out through the shared path', () => {

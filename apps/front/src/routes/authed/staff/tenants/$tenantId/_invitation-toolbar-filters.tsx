@@ -1,5 +1,10 @@
 import { IconChevronDown, IconCircleDot } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import {
+	type KnownInvitationStatus,
+	KNOWN_INVITATION_STATUSES,
+	formatTenantInvitationStatusLabel,
+} from '~/components/members/invitation-status';
 import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { Button } from '~/components/ui/button';
 import {
@@ -10,12 +15,6 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
-
-import {
-	type KnownInvitationStatus,
-	KNOWN_INVITATION_STATUSES,
-} from '../../invitations/list-helpers';
-import { formatTenantInvitationStatusLabel } from './_invitation-columns';
 
 type ToolbarFiltersProps = {
 	selectedStatuses: KnownInvitationStatus[];

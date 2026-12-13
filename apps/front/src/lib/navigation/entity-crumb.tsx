@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { Bone } from '@radandevist/radan-ui/bone';
 import QueryDisplay from '~/components/query-display';
-import { Skeleton } from '~/components/ui/skeleton';
 import type { CrumbSpec } from '~/lib/navigation/breadcrumbs';
+import { useEntityCrumbQuery } from '~/lib/query/entity-crumb-query';
 import {
 	resolveWorkspaceTenant,
 	useTenantsForPickerQuery,
@@ -52,12 +52,10 @@ export const EntityCrumb = ({
 			: null;
 	const { queryKey, queryFn } = spec.query(params, { tenantId });
 	// preload-exempt: the key is the page's own *DetailsQueryOptions key, warmed by that page's loader
-	const query = useQuery({
-		queryKey: [...queryKey],
-		queryFn,
-		staleTime: 30_000,
-		enabled: !needsTenant || tenantId !== null,
-	});
+	const query = useEntityCrumbQuery(
+		{ queryKey, queryFn },
+		{ enabled: !needsTenant || tenantId !== null },
+	);
 
 	if (needsTenant && (picker.isError || (picker.isSuccess && !tenantId))) {
 		return <EntityCrumbFallback />;
@@ -68,10 +66,12 @@ export const EntityCrumb = ({
 			query={query}
 			variant="discreet"
 			LoadingSlot={
-				<Skeleton
-					className="inline-block h-3 w-20 align-middle"
+				<span
+					className="contents"
 					data-testid="app-shell-breadcrumb-entity-skeleton"
-				/>
+				>
+					<Bone className="inline-block h-3 w-20 align-middle rounded-large" />
+				</span>
 			}
 			ErrorSlot={<EntityCrumbFallback />}
 			EmptySlot={<EntityCrumbFallback />}

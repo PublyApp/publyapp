@@ -37,7 +37,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 				SeedConstants.Tenants.AcmeName
 			);
-			string userId = await ReactivateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+			string userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 				this._Http, staffToken, tenantId, TestConstants.AcmeUserEmail
 			);
 
@@ -90,7 +90,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 				SeedConstants.Tenants.AcmeName
 			);
-			string userId = await ReactivateTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+			string userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 				this._Http, staffToken, tenantId, TestConstants.AcmeUserEmail
 			);
 
@@ -184,33 +184,6 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		}
 
 		// Helper methods
-		private static async Task<string> _GetUserIdByEmailAsync(
-			HttpClient http,
-			string staffToken,
-			Guid tenantId,
-			string email
-		) {
-			string url = PathUtils.Join(
-				Routes.Staff.Root,
-				Routes.Users.ForTenantAsStaff.RootFn(tenantId.ToString()),
-				"?limit=50"
-			);
-			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url)
-				.WithSessionToken(staffToken);
-			using HttpResponseMessage response = await http.SendAsync(request);
-			_ = response.EnsureSuccessStatusCode();
-
-			FindUsersResponse? result = await response.Content.ReadFromJsonAsync<FindUsersResponse>();
-			if (result is null) {
-				throw new InvalidOperationException("Failed to deserialize user list response");
-			}
-
-			TenantUserItem? user = result.Data.FirstOrDefault(
-				u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)
-			);
-			return user is null ? throw new InvalidOperationException($"User with email '{email}' not found in tenant") : user.Id;
-		}
-
 		private record FindUsersResponse {
 			public List<TenantUserItem> Data { get; init; } = [];
 			public string? NextCursor { get; init; }

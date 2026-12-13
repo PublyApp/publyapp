@@ -52,7 +52,11 @@ public interface IPublishAttemptJournal {
 	);
 
 	/// <summary>Closes every unresolved row (reconciled absent, or the user chose to retry).</summary>
-	Task SupersedeUnresolvedAsync(Guid publicationId, CancellationToken cancellationToken);
+	Task SupersedeUnresolvedAsync(
+		Guid publicationId,
+		CancellationToken cancellationToken,
+		Guid? exceptAttemptId = null
+	);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -135,11 +139,13 @@ public sealed class PublishAttemptJournal : IPublishAttemptJournal {
 
 	public async Task SupersedeUnresolvedAsync(
 		Guid publicationId,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		Guid? exceptAttemptId = null
 	) {
 		var open = await this._Db.PublishAttempt
 			.Where(attempt => attempt.PublicationId == publicationId
 				&& !attempt.IsDeleted
+				&& (exceptAttemptId == null || attempt.Id != exceptAttemptId)
 				&& (attempt.SubmissionState == SubmissionState.NotSent
 					|| attempt.SubmissionState == SubmissionState.Unknown))
 			.ToListAsync(cancellationToken);

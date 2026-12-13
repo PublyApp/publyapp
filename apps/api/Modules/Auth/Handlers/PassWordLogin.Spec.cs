@@ -12,6 +12,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -219,7 +220,7 @@ public sealed class PasswordLoginSpec
 	[Fact]
 	public async Task ItShouldWriteOneSucceededEventOnSuccessfulLogin() {
 		var before =
-			(await this._SignInEventsAsync(AuditActions.LoginSucceeded)).Count;
+			(await this._SignInEventsAsync(AuthAuditActions.Auth.Login.Succeeded)).Count;
 		var staffUserId =
 			await AuditLogTestHelper.GetUserIdByEmailAsync(
 				this._Fixture.Factory,
@@ -237,7 +238,7 @@ public sealed class PasswordLoginSpec
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 
 		var events =
-			await this._SignInEventsAsync(AuditActions.LoginSucceeded);
+			await this._SignInEventsAsync(AuthAuditActions.Auth.Login.Succeeded);
 		events.Should().HaveCount(before + 1);
 		events[0].UserId.Should().Be(staffUserId);
 	}
@@ -256,7 +257,7 @@ public sealed class PasswordLoginSpec
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
 		var events = await this._SignInEventsAsync(
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			email
 		);
 		events.Should().HaveCount(1);
@@ -286,7 +287,7 @@ public sealed class PasswordLoginSpec
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
 		var events = await this._SignInEventsAsync(
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			TestConstants.StaffAdminEmail
 		);
 		events.Should().NotBeEmpty();
@@ -339,7 +340,7 @@ public sealed class PasswordLoginSpec
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
 		var events = await this._SignInEventsAsync(
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			email
 		);
 		events.Should().HaveCount(1);

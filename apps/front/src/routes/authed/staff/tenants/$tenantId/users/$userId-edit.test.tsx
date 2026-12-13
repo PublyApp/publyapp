@@ -1,30 +1,43 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
-import { createElement, type JSX, type ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	toStaffTenantUserDetails,
+	useStaffTenantUserDetailsQuery,
+	useUpdateStaffTenantUserMutation,
+} from '~/lib/query/staff-tenant-users';
+import type {
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
+
+type UpdateMutateAsync = ReturnType<
+	typeof useUpdateStaffTenantUserMutation
+>['mutateAsync'];
+type ToastFn = (message: string) => void;
+type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
+type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	updateTenantUserMutation: vi.fn(),
-	useUpdateStaffTenantUserMutation: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	useStaffTenantUserDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	toStaffTenantUserDetails: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	navigate: vi.fn<NavigateFn>(),
+	updateTenantUserMutation: vi.fn<UpdateMutateAsync>(),
+	useUpdateStaffTenantUserMutation:
+		vi.fn<typeof useUpdateStaffTenantUserMutation>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	useStaffTenantUserDetailsQuery:
+		vi.fn<typeof useStaffTenantUserDetailsQuery>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	toStaffTenantUserDetails: vi.fn<typeof toStaffTenantUserDetails>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
+	displayLocalMutationFailure: vi.fn<FailureToastFn>(),
+	toastSuccess: vi.fn<ToastFn>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -271,23 +284,15 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { Route } from './$userId-edit';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const RouteComponent = Route.options.component as () => JSX.Element;
-
-const renderPage = () => {
-	return render(<RouteComponent />);
-};
+const RouteComponent = routeComponent(Route);
 
 describe('staff tenant user edit route', () => {
 	beforeEach(() => {
@@ -298,10 +303,12 @@ describe('staff tenant user edit route', () => {
 		mocks.capturedShouldBlockFn = undefined;
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync: mocks.updateTenantUserMutation,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync: mocks.updateTenantUserMutation,
+				isPending: false,
+			}),
+		);
 		mocks.toStaffTenantDetails.mockReturnValue({
 			id: '11111111-1111-1111-1111-111111111111',
 			name: 'Acme Corporation',
@@ -309,16 +316,31 @@ describe('staff tenant user edit route', () => {
 			status: 'Active',
 			usersCount: 12,
 			maxUsers: 50,
+			ownersCount: 1,
+			pendingInvitationsCount: 0,
+			expiringSoonInvitationsCount: 0,
+			rolesCount: 2,
 			logoUrl: null,
+			legalName: null,
+			description: null,
+			websiteUrl: null,
+			billingEmail: null,
+			supportEmail: null,
+			defaultLocale: null,
+			timezone: null,
+			notes: null,
+			lastActivityAt: null,
 			createdAt: new Date('2026-07-01T09:00:00Z'),
 			updatedAt: new Date('2026-07-02T10:00:00Z'),
 		});
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					tenantId: '11111111-1111-1111-1111-111111111111',
-				},
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: {
+						tenantId: '11111111-1111-1111-1111-111111111111',
+					},
+				}),
+			),
 		);
 		mocks.toStaffTenantUserDetails.mockReturnValue({
 			id: '22222222-2222-2222-2222-222222222222',
@@ -335,11 +357,13 @@ describe('staff tenant user edit route', () => {
 			displayName: 'Alex User',
 		});
 		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: {
-					id: '22222222-2222-2222-2222-222222222222',
-				},
-			}),
+			stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+				buildQueryResult({
+					data: {
+						id: '22222222-2222-2222-2222-222222222222',
+					},
+				}),
+			),
 		);
 	});
 
@@ -348,7 +372,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('renders the edit form and prefilled tenant user values', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-user-edit-page')).toBeTruthy();
 		expect(screen.getByText('Edit tenant user')).toBeTruthy();
@@ -368,14 +392,16 @@ describe('staff tenant user edit route', () => {
 
 	test('submits editable identity fields and navigates back to tenant user details on success', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: '  Alex Updated  ' },
@@ -408,7 +434,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('keeps a dirty field but applies a genuine refetch change to other fields (r5-tenants-F2)', () => {
-		const renderResult = renderPage();
+		const renderResult = renderRouteComponent(Route);
 		const firstNameInput = screen.getByLabelText(
 			'First name',
 		) as HTMLInputElement;
@@ -423,6 +449,8 @@ describe('staff tenant user edit route', () => {
 			firstName: 'Alex',
 			lastName: 'User',
 			avatarUrl: 'https://example.com/avatar-refetched.png',
+			isFullAccess: false,
+			roles: [],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',
 			createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -442,14 +470,16 @@ describe('staff tenant user edit route', () => {
 
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -467,13 +497,13 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -482,13 +512,13 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(reset).toHaveBeenCalled();
@@ -496,13 +526,15 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('rejects an invalid avatar URL client-side without firing the mutation', async () => {
-		const mutateAsync = vi.fn();
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		const mutateAsync = vi.fn<UpdateMutateAsync>();
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'not-a-url' },
@@ -522,7 +554,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('marks the avatar URL field invalid on a server 422 for avatarUrl, not the generic form error', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
+		const mutateAsync = vi.fn<UpdateMutateAsync>().mockRejectedValue({
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
@@ -531,12 +563,14 @@ describe('staff tenant user edit route', () => {
 				AvatarUrl: ['The avatar URL must be an absolute http(s) URL.'],
 			},
 		});
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'https://example.com/new-avatar.png' },
@@ -558,7 +592,7 @@ describe('staff tenant user edit route', () => {
 	});
 
 	test('shows both the avatar error and root summary for mixed validation fields', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
+		const mutateAsync = vi.fn<UpdateMutateAsync>().mockRejectedValue({
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
@@ -568,12 +602,14 @@ describe('staff tenant user edit route', () => {
 				FirstName: ['First name is too long.'],
 			},
 		});
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Avatar URL'), {
 			target: { value: 'https://example.com/new-avatar.png' },
@@ -595,14 +631,16 @@ describe('staff tenant user edit route', () => {
 
 	test('sends null for cleared nullable fields on success', async () => {
 		const mutateAsync = vi
-			.fn()
+			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: '   ' },
@@ -669,24 +707,28 @@ describe('staff tenant user edit route', () => {
 	])(
 		'keeps only handled validation inline for submit failure status %s',
 		async ({ error, message }) => {
-			const mutateAsync = vi.fn().mockRejectedValue(error);
-			mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-				mutateAsync,
-				isPending: false,
-			});
+			const mutateAsync = vi.fn<UpdateMutateAsync>().mockRejectedValue(error);
+			mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+				stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+					mutateAsync,
+					isPending: false,
+				}),
+			);
 
-			renderPage();
+			renderRouteComponent(Route);
 
 			fireEvent.submit(
 				screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
 			);
 
 			await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-			if (message) {
-				await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
-			} else {
-				expect(screen.queryByText(error.detail)).toBeNull();
-			}
+			// With a mapped message it must appear; without one, the API detail
+			// must never reach the screen.
+			await waitFor(() =>
+				expect(screen.queryByText(message || error.detail) !== null).toBe(
+					Boolean(message),
+				),
+			);
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
 			expect(mocks.navigate).not.toHaveBeenCalled();
 			expect(mocks.invalidateQueries).not.toHaveBeenCalled();
@@ -696,16 +738,18 @@ describe('staff tenant user edit route', () => {
 	);
 
 	test('redirects to logout only for submit 401 failures', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
+		const mutateAsync = vi.fn<UpdateMutateAsync>().mockRejectedValue({
 			status: 401,
 			responseStatusCode: 401,
 			title: 'Unauthorized',
 			detail: 'Session expired',
 		});
-		mocks.useUpdateStaffTenantUserMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantUserMutation>({
+				mutateAsync,
+				isPending: false,
+			}),
+		);
 		mocks.shouldLogoutForFailure.mockImplementation(
 			(error: unknown) =>
 				error instanceof Object &&
@@ -713,7 +757,7 @@ describe('staff tenant user edit route', () => {
 				(error as { status?: number }).status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
@@ -728,19 +772,21 @@ describe('staff tenant user edit route', () => {
 
 	test('renders local not-found, forbidden, and 500 views for detail query failures', () => {
 		mocks.useStaffTenantUserDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Malformed userId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantUserDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Malformed userId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 		const view = screen.getByTestId('staff-tenant-user-edit-not-found');
 		expect(view).toBeTruthy();
 		expect(view.textContent).toContain(
@@ -752,15 +798,17 @@ describe('staff tenant user edit route', () => {
 
 	test('redirects to logout only when tenant details query returns 401', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 401,
-					responseStatusCode: 401,
-					title: 'Unauthorized',
-					detail: 'Session expired',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 401,
+						responseStatusCode: 401,
+						title: 'Unauthorized',
+						detail: 'Session expired',
+					},
+					isError: true,
+				}),
+			),
 		);
 		mocks.shouldLogoutForFailure.mockImplementation(
 			(error: unknown) =>
@@ -769,7 +817,7 @@ describe('staff tenant user edit route', () => {
 				(error as { status?: number }).status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
 	});

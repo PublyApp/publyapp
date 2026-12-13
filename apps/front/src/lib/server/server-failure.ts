@@ -1,4 +1,6 @@
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
+import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import type { JsonObject } from '@org/shared-ts/types/json.types';
 
 export type ServerFailurePayload = {
@@ -7,8 +9,12 @@ export type ServerFailurePayload = {
 	title: string;
 	detail: string;
 	errors?: Record<string, string[]>;
+	/** The API's machine-readable code per field error, for the client to translate. */
+	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
-	/** The API problem's `traceId` extension, when the response carried one. */
+	/** The API problem's `traceId` extension (look in the API log), or, for an
+	 * unknown failure, an id minted by the front and prefixed `front-` (look in
+	 * the front's log, which holds the raw error under the same id). */
 	traceId?: string;
 };
 
@@ -22,20 +28,68 @@ const readTraceId = (
 	return traceId.trim();
 };
 
-const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
+/**
+ * The text the browser gets for a failure nobody classified. The raw message
+ * (it can name an internal host or carry a stack) stays in the server log,
+ * next to the correlation id the browser receives as `traceId`.
+ */
+/** Marks an id minted by the front (it is in the front's log, not the API's). */
+const FRONT_TRACE_ID_PREFIX = 'front-';
+const UNKNOWN_FAILURE_DETAIL = 'An unexpected error occurred';
+
+const toUnknownFailurePayload = (error: unknown) => {
+	const traceId = `${FRONT_TRACE_ID_PREFIX}${crypto.randomUUID()}`;
+	logger.error('server failure of unknown kind', {
+		traceId,
+		error: toLogError(error),
+	});
+	return {
+		responseStatusCode: 500,
+		status: 500,
+		title: 'Request failed',
+		detail: UNKNOWN_FAILURE_DETAIL,
+		traceId,
+	} satisfies ServerFailurePayload;
+};
+
+// Internal ServerFailure metadata, never rendered raw: the displayed copy comes
+// from t() keyed off .status/.translationKey (__root.tsx).
+const VALIDATION_FAILURE_TITLE = 'Validation failed';
+const VALIDATION_FAILURE_DETAIL = 'One or more input fields are invalid.';
+const REQUEST_FAILED_TEXT = 'Request failed';
+
+/** A 422 field-errors payload: one builder for an API failure and a local zod one. */
+export const toValidationFailurePayload = (
+	errors: Record<string, string[]>,
+	errorCodes: Record<string, FieldErrorCode[]> | undefined,
+) =>
+	({
+		responseStatusCode: 422,
+		status: 422,
+		title: VALIDATION_FAILURE_TITLE,
+		detail: VALIDATION_FAILURE_DETAIL,
+		errors,
+		errorCodes,
+		translationKey: 'unprocessable-entity',
+	}) satisfies ServerFailurePayload;
+
+export const toServerFailurePayload = (
+	error: unknown,
+	fallbackMessage: string,
+) => {
 	const failure = toApiFailure(error);
 
 	if (failure.kind === 'validation') {
+		const base = toValidationFailurePayload(
+			failure.fieldErrors,
+			failure.fieldErrorCodes,
+		);
 		return {
+			...base,
 			responseStatusCode: failure.status,
 			status: failure.status,
-			// Internal ServerFailure metadata, never rendered raw — the displayed
-			// copy comes from t() keyed off .status/.translationKey (__root.tsx).
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see comment above.
-			title: failure.title ?? 'Validation failed',
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			detail: failure.detail ?? 'One or more input fields are invalid.',
-			errors: failure.fieldErrors,
+			title: failure.title ?? base.title,
+			detail: failure.detail ?? base.detail,
 			translationKey: failure.translationKey,
 			traceId: readTraceId(failure.extensions),
 		};
@@ -45,22 +99,15 @@ const toServerFailurePayload = (error: unknown, fallbackMessage: string) => {
 		return {
 			responseStatusCode: failure.status,
 			status: failure.status,
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			title: failure.title ?? 'Request failed',
-			// i18n-guard-ignore: no-hardcoded-ui-literal — see title above.
-			detail: failure.detail ?? 'Request failed',
+			title: failure.title ?? REQUEST_FAILED_TEXT,
+			detail: failure.detail ?? REQUEST_FAILED_TEXT,
 			translationKey: failure.translationKey,
 			traceId: readTraceId(failure.extensions),
 		};
 	}
 
-	if (failure.kind === 'unknown' && failure.message) {
-		return {
-			responseStatusCode: 500,
-			status: 500,
-			title: 'Request failed',
-			detail: failure.message,
-		};
+	if (failure.kind === 'unknown') {
+		return toUnknownFailurePayload(error);
 	}
 
 	return {
@@ -84,6 +131,7 @@ export class ServerFailure extends Error {
 	title: string;
 	detail: string;
 	errors?: Record<string, string[]>;
+	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
 	traceId?: string;
 
@@ -95,6 +143,7 @@ export class ServerFailure extends Error {
 		this.title = payload.title;
 		this.detail = payload.detail;
 		this.errors = payload.errors;
+		this.errorCodes = payload.errorCodes;
 		this.translationKey = payload.translationKey;
 		this.traceId = payload.traceId;
 	}

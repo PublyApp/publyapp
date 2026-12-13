@@ -9,13 +9,38 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	test,
+	vi,
+	type Mock,
+} from 'vitest';
+import type { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateStaffInvitations,
+	useResendStaffInvitationMutation,
+	useRevokeStaffInvitationMutation,
+} from '~/lib/query/staff-invitations';
+
+type ResendMutateAsync = ReturnType<
+	typeof useResendStaffInvitationMutation
+>['mutateAsync'];
+type RevokeMutateAsync = ReturnType<
+	typeof useRevokeStaffInvitationMutation
+>['mutateAsync'];
 
 const mocks = vi.hoisted(() => ({
-	useResendStaffInvitationMutation: vi.fn(),
-	useRevokeStaffInvitationMutation: vi.fn(),
-	invalidateStaffInvitations: vi.fn().mockResolvedValue(undefined),
-	toastWarning: vi.fn(),
+	useResendStaffInvitationMutation:
+		vi.fn<() => { mutateAsync: Mock<ResendMutateAsync>; isPending: boolean }>(),
+	useRevokeStaffInvitationMutation:
+		vi.fn<() => { mutateAsync: Mock<RevokeMutateAsync>; isPending: boolean }>(),
+	invalidateStaffInvitations: vi
+		.fn<typeof invalidateStaffInvitations>()
+		.mockResolvedValue(undefined),
+	toastWarning: vi.fn<typeof toastLocalMutationResult.warning>(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -143,11 +168,11 @@ describe('InvitationRowActions', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.useResendStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<ResendMutateAsync>().mockResolvedValue({}),
 			isPending: false,
 		});
 		mocks.useRevokeStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<RevokeMutateAsync>().mockResolvedValue({}),
 			isPending: false,
 		});
 		mocks.invalidateStaffInvitations.mockResolvedValue(undefined);
@@ -195,7 +220,7 @@ describe('InvitationRowActions', () => {
 
 	test('a failed revoke relies on central feedback and closes the dialog', async () => {
 		mocks.useRevokeStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockRejectedValue({
+			mutateAsync: vi.fn<RevokeMutateAsync>().mockRejectedValue({
 				status: 403,
 				responseStatusCode: 403,
 				title: 'Forbidden',
@@ -217,7 +242,7 @@ describe('InvitationRowActions', () => {
 
 	test('both row actions are disabled while a mutation is pending', async () => {
 		mocks.useResendStaffInvitationMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({}),
+			mutateAsync: vi.fn<ResendMutateAsync>().mockResolvedValue({}),
 			isPending: true,
 		});
 		renderActions();

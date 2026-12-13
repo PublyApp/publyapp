@@ -1,24 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { test } from 'vitest';
 
 import { findIgnoredTrackedFiles } from './check-no-ignored-tracked.ts';
+import { writeFixtureFile } from './test-support/write-fixture.ts';
 
 // Helpers to build throwaway git repos for the paired proof.
-
-const writeFixtureFile = async (
-	rootDir: string,
-	relativePath: string,
-	contents: string,
-): Promise<void> => {
-	const absolute = path.join(rootDir, relativePath);
-	await mkdir(path.dirname(absolute), { recursive: true });
-	await writeFile(absolute, contents);
-};
 
 const git = (rootDir: string, args: string[]): string => {
 	const result = execFileSync('git', args, {

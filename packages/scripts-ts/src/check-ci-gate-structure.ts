@@ -6,12 +6,20 @@ import process from 'node:process';
 import { parse } from 'yaml';
 
 import {
+	CENTRAL_CI_EVENTS,
+	CENTRAL_EVENT_SCOPED_LANES,
 	EXPECTED_JOB_LANES,
 	EXPECTED_UPSTREAM_JOB_KEYS,
 	EXPECTED_VERIFICATION_JOB_KEYS,
+	classifierCondition,
+	expectedJobIfExpression,
 	FRONT_REPORT_JOB_ID,
 } from './check-ci-gate-aggregation.ts';
+import type { JobContract } from './check-ci-gate-aggregation.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { isRecord, jsonText } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
+import { toPosixPath } from './path-utils.ts';
 
 // Structural guard for workflow contracts that are not covered by the
 // central workflow's byte-level CI drift hash. The central workflow has its
@@ -114,10 +122,9 @@ const REQUIRED_CONTEXT_EVENTS = ['pull_request', 'merge_group'];
  * to be present and unconditional; `push` is optional for direct-push/post-merge
  * validation. Any other event is rejected outright.
  */
-const ALLOWED_GATE_TRIGGER_EVENTS = new Set([
-	...REQUIRED_CONTEXT_EVENTS,
-	'push',
-]);
+const ALLOWED_GATE_TRIGGER_EVENTS: ReadonlySet<string> = new Set(
+	CENTRAL_CI_EVENTS,
+);
 
 /**
  * The exact `name:` expression a gate job must carry: the required check
@@ -139,9 +146,6 @@ const matrixJobNameExpression = ({ key, expected, file }) =>
 
 /** No predecessor workflow contracts remain after the central CI cutover. */
 export const GATE_WORKFLOWS = [] as const;
-
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
 
 /** Normalizes a job's `needs` (string | string[] | undefined) to an array. */
 // @ts-expect-error rung-0: add proper type in later rung
@@ -1079,7 +1083,7 @@ const prepareCheckNameClaims = async ({
 	}
 	authorizedExpressionNames.set(
 		'ci.yml::api',
-		'API contract and suite (${{ matrix.shard }}/4)',
+		'API test suite (${{ matrix.shard }}/8)',
 	);
 	authorizedExpressionNames.set(
 		'ci.yml::front-vitest',
@@ -1239,10 +1243,16 @@ export const CENTRAL_VISIBLE_CHECKS = [
 	'CI front checks',
 	'Audit development dependencies',
 	'Audit production dependencies',
-	'API contract and suite (1/4)',
-	'API contract and suite (2/4)',
-	'API contract and suite (3/4)',
-	'API contract and suite (4/4)',
+	'API test suite (1/8)',
+	'API test suite (2/8)',
+	'API test suite (3/8)',
+	'API test suite (4/8)',
+	'API test suite (5/8)',
+	'API test suite (6/8)',
+	'API test suite (7/8)',
+	'API test suite (8/8)',
+	'API test build',
+	'API contract',
 	'front-ci (1/4)',
 	'front-ci (2/4)',
 	'front-ci (3/4)',
@@ -1265,6 +1275,8 @@ const CENTRAL_JOB_IDS = [
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-build',
+	'api-contract',
 	'front-vitest',
 	'e2e-build',
 	'e2e-smoke',
@@ -1274,7 +1286,7 @@ const CENTRAL_JOB_IDS = [
 ] as const;
 
 const CENTRAL_PERMISSIONS = {
-	classify: { contents: 'read', 'pull-requests': 'read' },
+	classify: { contents: 'read', 'pull-requests': 'read', actions: 'read' },
 	'quality-js': { contents: 'read' },
 	'quality-dotnet': { contents: 'read' },
 	guards: { contents: 'read' },
@@ -1284,7 +1296,9 @@ const CENTRAL_PERMISSIONS = {
 	'front-quality': { contents: 'read' },
 	'audit-development': { contents: 'read' },
 	'audit-production': { contents: 'read' },
+	'api-build': { contents: 'read' },
 	api: { contents: 'read' },
+	'api-contract': { contents: 'read' },
 	frontVitest: { contents: 'read' },
 	e2eBuild: {
 		contents: 'read',
@@ -1330,6 +1344,7 @@ type CentralStep = {
 
 type CentralJob = {
 	name?: JsonValue;
+	env?: JsonObject;
 	'runs-on'?: JsonValue;
 	'timeout-minutes'?: JsonValue;
 	outputs?: JsonObject;
@@ -1359,27 +1374,6 @@ const EXPECTED_CENTRAL_CLASSIFIER_OUTPUTS = {
 	react: '${{ steps.classifier.outputs.react }}',
 } as const;
 
-/**
- * The two e2e lanes are event-scoped (#2260): the twelve-spec smoke lane runs
- * on every pull request, the full suite runs in the merge queue. The event
- * predicate appears in each step condition AND in the collector's classifier
- * boolean below, so an off-event run reports the lane `not_applicable` through
- * the same sentinel mechanism as a classifier-irrelevant lane — one mechanism,
- * not two. `checkCentralClassifierEdges` derives both strings from this table,
- * so the workflow and the guard cannot drift into disagreeing about which
- * event a lane belongs to.
- */
-const CENTRAL_EVENT_SCOPED_LANES = {
-	'e2e-smoke': {
-		positive: "github.event_name == 'pull_request'",
-		negative: "github.event_name != 'pull_request'",
-	},
-	'e2e-test': {
-		positive: "github.event_name == 'merge_group'",
-		negative: "github.event_name != 'merge_group'",
-	},
-} satisfies Record<string, { positive: string; negative: string }>;
-
 const EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS = {
 	'quality-js': { quality: '${{ needs.classify.outputs.quality }}' },
 	'quality-dotnet': { quality: '${{ needs.classify.outputs.quality }}' },
@@ -1398,7 +1392,9 @@ const EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS = {
 	'audit-production': {
 		audit: '${{ needs.classify.outputs.quality }}',
 	},
+	'api-build': { api: '${{ needs.classify.outputs.api }}' },
 	api: { api: '${{ needs.classify.outputs.api }}' },
+	'api-contract': { api: '${{ needs.classify.outputs.api }}' },
 	'front-vitest': { front: '${{ needs.classify.outputs.front }}' },
 	'e2e-build': { e2e: '${{ needs.classify.outputs.e2e }}' },
 	'e2e-smoke': {
@@ -1430,6 +1426,8 @@ const EXPECTED_CENTRAL_PARENT_RESULTS = {
 	'audit-development': '${{ needs.audit-development.result }}',
 	'audit-production': '${{ needs.audit-production.result }}',
 	api: '${{ needs.api.result }}',
+	'api-build': '${{ needs.api-build.result }}',
+	'api-contract': '${{ needs.api-contract.result }}',
 	'front-vitest': '${{ needs.front-vitest.result }}',
 	'e2e-build': '${{ needs.e2e-build.result }}',
 	'e2e-smoke': '${{ needs.e2e-smoke.result }}',
@@ -1453,12 +1451,12 @@ const expandedCentralNames = (jobs: CentralJobs): string[] => {
 		if (Array.isArray(shards)) {
 			for (const shard of shards) {
 				labels.push(
-					String(job.name).replace('${{ matrix.shard }}', String(shard)),
+					jsonText(job.name).replace('${{ matrix.shard }}', String(shard)),
 				);
 			}
 			continue;
 		}
-		const name = String(job.name);
+		const name = jsonText(job.name);
 		labels.push(name.includes('ci-final-gate') ? 'ci-final-gate' : name);
 	}
 	return labels;
@@ -1475,7 +1473,7 @@ const readLaneSpecs = (
 	job: CentralJob,
 ): Record<string, string[]> | undefined => {
 	const collector = (Array.isArray(job?.steps) ? job.steps : []).find((step) =>
-		String(step.name).includes('Collect ci-lane-result'),
+		jsonText(step.name).includes('Collect ci-lane-result'),
 	);
 	const raw = collector?.env?.CI_LANE_SPECS;
 	if (typeof raw !== 'string') {
@@ -1489,6 +1487,62 @@ const readLaneSpecs = (
 		return specs as Record<string, string[]>;
 	} catch {
 		return undefined;
+	}
+};
+
+/**
+ * The central workflow may subscribe only to the canonical CI events, in the
+ * exact order the gate pins.
+ */
+const checkCentralTriggerKeys = (
+	trigger: JsonObject | undefined,
+	findings: string[],
+): void => {
+	const triggerKeys =
+		trigger && typeof trigger === 'object' ? Object.keys(trigger) : [];
+	if (!deepEqualJson(triggerKeys, [...CENTRAL_CI_EVENTS])) {
+		findings.push(
+			`ci.yml: triggers must be exactly ${CENTRAL_CI_EVENTS.join(', ')}`,
+		);
+	}
+};
+
+const hasExactly = (
+	value: JsonValue | undefined,
+	key: string,
+	expected: JsonValue,
+): boolean =>
+	isRecord(value) &&
+	deepEqualJson(Object.keys(value), [key]) &&
+	deepEqualJson(value[key], expected);
+
+const checkCentralTriggerAllowlist = (
+	trigger: JsonObject | undefined,
+	findings: string[],
+): void => {
+	const pullRequestTypes = [
+		'opened',
+		'edited',
+		'reopened',
+		'synchronize',
+		'ready_for_review',
+	];
+	if (!hasExactly(trigger?.pull_request, 'types', pullRequestTypes)) {
+		findings.push(
+			'ci.yml: pull_request trigger keys/types are not the pinned allowlist',
+		);
+	}
+	const mergeGroup = trigger?.merge_group;
+	if (
+		mergeGroup !== null &&
+		!(isRecord(mergeGroup) && Object.keys(mergeGroup).length === 0)
+	) {
+		findings.push('ci.yml: merge_group must be empty and unrestricted');
+	}
+	if (!hasExactly(trigger?.push, 'branches', ['develop'])) {
+		findings.push(
+			'ci.yml: push trigger keys/values must be exactly branches: [develop] with no filters',
+		);
 	}
 };
 
@@ -1509,75 +1563,8 @@ const checkCentralHeaderInvariants = (
 		findings.push('ci.yml: workflow permissions must be exactly {}');
 	}
 	const trigger = document.on;
-	const triggerKeys =
-		trigger && typeof trigger === 'object' ? Object.keys(trigger) : [];
-	if (!deepEqualJson(triggerKeys, ['pull_request', 'merge_group', 'push'])) {
-		findings.push(
-			'ci.yml: triggers must be exactly pull_request, merge_group, push',
-		);
-	}
-	const pullRequest = trigger?.pull_request;
-	const pullRequestKeys =
-		pullRequest !== null &&
-		typeof pullRequest === 'object' &&
-		!Array.isArray(pullRequest)
-			? Object.keys(pullRequest)
-			: [];
-	const pullRequestTypes =
-		pullRequest !== null &&
-		typeof pullRequest === 'object' &&
-		!Array.isArray(pullRequest)
-			? (pullRequest as JsonObject).types
-			: undefined;
-	if (
-		pullRequest === undefined ||
-		typeof pullRequest !== 'object' ||
-		pullRequest === null ||
-		!deepEqualJson(pullRequestKeys, ['types']) ||
-		!deepEqualJson(pullRequestTypes, [
-			'opened',
-			'edited',
-			'reopened',
-			'synchronize',
-			'ready_for_review',
-		])
-	) {
-		findings.push(
-			'ci.yml: pull_request trigger keys/types are not the pinned allowlist',
-		);
-	}
-	const mergeGroup = trigger?.merge_group;
-	if (
-		mergeGroup !== null &&
-		!(
-			typeof mergeGroup === 'object' &&
-			mergeGroup !== null &&
-			!Array.isArray(mergeGroup) &&
-			Object.keys(mergeGroup).length === 0
-		)
-	) {
-		findings.push('ci.yml: merge_group must be empty and unrestricted');
-	}
-	const push = trigger?.push;
-	const pushKeys =
-		push !== null && typeof push === 'object' && !Array.isArray(push)
-			? Object.keys(push)
-			: [];
-	const pushBranches =
-		push !== null && typeof push === 'object' && !Array.isArray(push)
-			? (push as JsonObject).branches
-			: undefined;
-	if (
-		push === undefined ||
-		typeof push !== 'object' ||
-		push === null ||
-		!deepEqualJson(pushKeys, ['branches']) ||
-		!deepEqualJson(pushBranches, ['develop'])
-	) {
-		findings.push(
-			'ci.yml: push trigger keys/values must be exactly branches: [develop] with no filters',
-		);
-	}
+	checkCentralTriggerKeys(trigger, findings);
+	checkCentralTriggerAllowlist(trigger, findings);
 };
 
 const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
@@ -1592,7 +1579,9 @@ const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
 		'front-quality': CENTRAL_PERMISSIONS['front-quality'],
 		'audit-development': CENTRAL_PERMISSIONS['audit-development'],
 		'audit-production': CENTRAL_PERMISSIONS['audit-production'],
+		'api-build': CENTRAL_PERMISSIONS['api-build'],
 		api: CENTRAL_PERMISSIONS.api,
+		'api-contract': CENTRAL_PERMISSIONS['api-contract'],
 		'front-vitest': CENTRAL_PERMISSIONS.frontVitest,
 		'e2e-build': CENTRAL_PERMISSIONS.e2eBuild,
 		'e2e-smoke': CENTRAL_PERMISSIONS.e2eSmoke,
@@ -1615,26 +1604,27 @@ const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
 		if (job === undefined) {
 			continue;
 		}
-		if (jobId !== 'classify' && jobId !== 'gate' && job.if !== 'always()') {
-			findings.push(`${jobId}: dependent central jobs must use if: always()`);
+		if (jobId === 'classify') {
+			if (job.if !== undefined) {
+				findings.push(
+					'classify: the classifier itself must stay unconditional so it can report',
+				);
+			}
+			continue;
 		}
-		if (
-			typeof job.if === 'string' &&
-			job.if.includes('needs.classify.outputs')
-		) {
+		const expectedIf =
+			jobId === 'gate' ? 'always()' : expectedJobIfExpression(jobId);
+		if (job.if !== expectedIf) {
 			findings.push(
-				`${jobId}: relevance must be a step condition, not a job condition`,
+				`${jobId}: job-level relevance must be exactly \`if: ${expectedIf}\`, found ${JSON.stringify(job.if ?? null)}`,
 			);
-		}
-		if (jobId === 'gate' && job.if !== 'always()') {
-			findings.push('gate: final gate must use if: always()');
 		}
 	}
 };
 
 const checkShardAxes = (jobs: CentralJobs, findings: string[]): void => {
 	const expectedShardsByJob = {
-		api: [1, 2, 3, 4],
+		api: [1, 2, 3, 4, 5, 6, 7, 8],
 		'front-vitest': [1, 2, 3, 4],
 		'e2e-test': [1, 2, 3, 4, 5, 6],
 	} satisfies Record<string, number[]>;
@@ -1690,6 +1680,8 @@ const checkGateWiring = (
 		'audit-development',
 		'audit-production',
 		'api',
+		'api-build',
+		'api-contract',
 		'front-vitest',
 		'e2e-build',
 		'e2e-smoke',
@@ -1712,11 +1704,13 @@ const checkGateWiring = (
 		);
 	}
 	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Aggregate upstream artifacts'),
+		jsonText(step.name).includes('Aggregate upstream artifacts'),
 	);
 	let parentResults: JsonValue | undefined;
 	try {
-		parentResults = JSON.parse(String(gateAggregate?.env?.CI_CENTRAL_RESULTS));
+		parentResults = JSON.parse(
+			jsonText(gateAggregate?.env?.CI_CENTRAL_RESULTS),
+		);
 	} catch {
 		parentResults = undefined;
 	}
@@ -1799,160 +1793,275 @@ const findWorkflowStepId = (
 	return undefined;
 };
 
-const checkCentralClassifierEdges = (
+const UNCONDITIONAL_CLASSIFIER_STEPS = new Set([
+	'audit-development.checkout',
+	'audit-development.install_pnpm',
+	'audit-development.setup_node',
+	'audit-production.checkout',
+	'audit-production.install_pnpm',
+	'audit-production.setup_node',
+	'api-build.checkout',
+	'api-build.setup_dotnet',
+	'api-build.setup_node',
+	'api.checkout',
+	'api.setup_dotnet',
+	'api.setup_node',
+	'api.setup_just',
+	'api-contract.checkout',
+	'api-contract.setup_dotnet',
+	'api-contract.install_pnpm',
+	'api-contract.setup_node',
+	'api-contract.setup_just',
+	'front-vitest.checkout',
+	'front-vitest.install_pnpm',
+	'front-vitest.setup_node',
+	'e2e-build.checkout',
+	'e2e-smoke.checkout',
+	'e2e-test.checkout',
+	'e2e-cleanup.checkout',
+]);
+
+const normalizeClassifierCondition = (condition: string): string =>
+	condition.replace(/\s+/g, ' ').trim();
+
+/** The exact complement of `classifierCondition`, for the sentinel step:
+ * an event-scoped lane is not-applicable either when the classifier says
+ * the lane is irrelevant OR when this event is not the lane's event. */
+const expectedSentinelConditionFor = (jobId: string, lane: string): string => {
+	const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
+	if (eventScope === undefined) {
+		return `always() && needs.classify.result == 'success' && needs.classify.outputs.${lane} == 'false'`;
+	}
+	return `always() && needs.classify.result == 'success' && (needs.classify.outputs.${lane} == 'false' || ${eventScope.negative})`;
+};
+
+const expectedClassifierConditionFor = (
+	jobId: string,
+	stepId: string,
+	lane: string,
+): string => {
+	if (stepId === 'react_doctor') {
+		return classifierCondition(jobId, lane, [
+			"steps.resolve_react_base.outcome == 'success'",
+		]);
+	}
+	if (jobId === 'e2e-build') {
+		const terms = new Map([
+			['login', ["steps.image-fork.outputs.fork != 'true'"]],
+			['runtime-guard', ["steps.images.outcome == 'success'"]],
+			[
+				'upload-images',
+				[
+					"steps.image-fork.outputs.fork == 'true'",
+					"steps.images.outcome == 'success'",
+				],
+			],
+		]);
+		return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
+	}
+	if (jobId === 'e2e-test' || jobId === 'e2e-smoke') {
+		const terms = new Map([
+			['install-pnpm', ["needs.e2e-build.result == 'success'"]],
+			['setup-node', ["needs.e2e-build.result == 'success'"]],
+			['assert-pins', ["needs.e2e-build.result == 'success'"]],
+			['install-dependencies', ["needs.e2e-build.result == 'success'"]],
+			[
+				'login',
+				[
+					"needs.e2e-build.result == 'success'",
+					"needs.e2e-build.outputs.fork != 'true'",
+				],
+			],
+			['rerun-guard', ["needs.e2e-build.result == 'success'"]],
+			[
+				'pull-stack',
+				[
+					"needs.e2e-build.result == 'success'",
+					"needs.e2e-build.outputs.fork != 'true'",
+					"steps.rerun-guard.outcome == 'success'",
+				],
+			],
+			[
+				'download-images',
+				[
+					"needs.e2e-build.result == 'success'",
+					"needs.e2e-build.outputs.fork == 'true'",
+					"steps.rerun-guard.outcome == 'success'",
+				],
+			],
+			[
+				'load-images',
+				[
+					"needs.e2e-build.result == 'success'",
+					"needs.e2e-build.outputs.fork == 'true'",
+					"steps.rerun-guard.outcome == 'success'",
+				],
+			],
+			['cache-playwright', ["needs.e2e-build.result == 'success'"]],
+			[
+				'up-stack',
+				[
+					"needs.e2e-build.result == 'success'",
+					"steps.rerun-guard.outcome == 'success'",
+				],
+			],
+			[
+				'wait-health',
+				[
+					"needs.e2e-build.result == 'success'",
+					"steps.up-stack.outcome == 'success'",
+				],
+			],
+			[
+				'playwright',
+				[
+					"needs.e2e-build.result == 'success'",
+					"steps.wait-health.outcome == 'success'",
+				],
+			],
+			['teardown', []],
+		]);
+		return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
+	}
+	return classifierCondition(jobId, lane);
+};
+
+type LaneClassifierContract = {
+	classifierLane?: string;
+	expectedSteps: string[];
+};
+
+/**
+ * Checks one step of one classifier-gated lane against its exact expected
+ * condition. Extracted from `checkCentralClassifierEdges` so the orchestrating
+ * function stays under the complexity cap while each small rule remains
+ * readable on its own.
+ */
+const checkClassifierStepTransition = ({
+	jobId,
+	lane,
+	expectedStepId,
+	step,
+	findings,
+}: {
+	jobId: string;
+	lane: string;
+	expectedStepId: string;
+	step: CentralStep;
+	findings: string[];
+}): void => {
+	const actualStepId = jsonText(step.id ?? '');
+	const condition = jsonText(step.if ?? '');
+	const isSentinel = expectedStepId.endsWith('.not-applicable');
+	const isFailureOnly =
+		expectedStepId.endsWith('.report_upload') ||
+		expectedStepId.endsWith('.test_results');
+	const isIntentionallyUnconditional =
+		UNCONDITIONAL_CLASSIFIER_STEPS.has(expectedStepId);
+	if (condition.length === 0) {
+		if (!isIntentionallyUnconditional && !isFailureOnly) {
+			if (isSentinel) {
+				findings.push(
+					`${jobId}: sentinel ${expectedStepId} must consume ${expectedSentinelConditionFor(jobId, lane)}`,
+				);
+			} else {
+				findings.push(
+					`${jobId}: ${expectedStepId} must use its exact classifier condition (expected ${expectedClassifierConditionFor(jobId, actualStepId, lane)}, found <missing>)`,
+				);
+			}
+		}
+		return;
+	}
+	if (isSentinel) {
+		if (
+			normalizeClassifierCondition(condition) !==
+			expectedSentinelConditionFor(jobId, lane)
+		) {
+			findings.push(
+				`${jobId}: sentinel ${expectedStepId} must consume ${expectedSentinelConditionFor(jobId, lane)}`,
+			);
+		}
+		return;
+	}
+	if (isFailureOnly) {
+		return;
+	}
+	if (
+		normalizeClassifierCondition(condition) !==
+		normalizeClassifierCondition(
+			expectedClassifierConditionFor(jobId, actualStepId, lane),
+		)
+	) {
+		findings.push(
+			`${jobId}: ${expectedStepId} must use its exact classifier condition (expected ${expectedClassifierConditionFor(jobId, actualStepId, lane)}, found ${condition || '<missing>'})`,
+		);
+	}
+};
+
+const checkLaneClassifierTransitions = (
+	jobId: string,
+	contracts: readonly LaneClassifierContract[],
+	steps: CentralStep[],
+	findings: string[],
+): void => {
+	for (const lane of contracts) {
+		if (lane.classifierLane === undefined) {
+			continue;
+		}
+		for (const expectedStepId of lane.expectedSteps) {
+			const step = steps.find(
+				(candidate) =>
+					findWorkflowStepId(expectedStepId, [candidate]) !== undefined,
+			);
+			if (step === undefined) {
+				continue;
+			}
+			checkClassifierStepTransition({
+				jobId,
+				lane: lane.classifierLane,
+				expectedStepId,
+				step,
+				findings,
+			});
+		}
+	}
+};
+
+/**
+ * Reads the gate's single six-lane JSON. It must live at job level so the
+ * aggregate step and the push-certification step cannot bind two different
+ * lane sets; an unreadable value stays undefined and the caller fails closed.
+ */
+const readGateClassifierOutputs = (
+	jobs: CentralJobs,
+): JsonValue | undefined => {
+	const raw = jobs.gate?.env?.CI_CLASSIFIER_OUTPUTS;
+	if (typeof raw !== 'string') {
+		return undefined;
+	}
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+};
+
+const checkGateClassifierOutputs = (
 	jobs: CentralJobs,
 	findings: string[],
 ): void => {
-	const intentionallyUnconditionalClassifierSteps = new Set([
-		'audit-development.checkout',
-		'audit-development.install_pnpm',
-		'audit-development.setup_node',
-		'audit-production.checkout',
-		'audit-production.install_pnpm',
-		'audit-production.setup_node',
-		'api.checkout',
-		'api.setup_dotnet',
-		'api.install_pnpm',
-		'api.setup_node',
-		'api.setup_just',
-		'front-vitest.checkout',
-		'front-vitest.install_pnpm',
-		'front-vitest.setup_node',
-		'e2e-build.checkout',
-		'e2e-smoke.checkout',
-		'e2e-test.checkout',
-		'e2e-cleanup.checkout',
-	]);
-	const normalizeCondition = (condition: string): string =>
-		condition.replace(/\s+/g, ' ').trim();
-	const classifierCondition = (
-		jobId: string,
-		lane: string,
-		terms: string[] = [],
-	): string => {
-		const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
-		return [
-			'always()',
-			...(eventScope === undefined ? [] : [eventScope.positive]),
-			`needs.classify.result == 'success'`,
-			`needs.classify.outputs.${lane} == 'true'`,
-			...terms,
-		].join(' && ');
-	};
-	/** The exact complement of `classifierCondition`, for the sentinel step:
-	 * an event-scoped lane is not-applicable either when the classifier says
-	 * the lane is irrelevant OR when this event is not the lane's event. */
-	const expectedSentinelCondition = (jobId: string, lane: string): string => {
-		const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
-		if (eventScope === undefined) {
-			return `always() && needs.classify.result == 'success' && needs.classify.outputs.${lane} == 'false'`;
-		}
-		return `always() && needs.classify.result == 'success' && (needs.classify.outputs.${lane} == 'false' || ${eventScope.negative})`;
-	};
-	const expectedClassifierCondition = (
-		jobId: string,
-		stepId: string,
-		lane: string,
-	): string => {
-		if (stepId === 'react_doctor') {
-			return classifierCondition(jobId, lane, [
-				"steps.resolve_react_base.outcome == 'success'",
-			]);
-		}
-		if (jobId === 'e2e-build') {
-			const terms = new Map([
-				['login', ["steps.image-fork.outputs.fork != 'true'"]],
-				['runtime-guard', ["steps.images.outcome == 'success'"]],
-				[
-					'upload-images',
-					[
-						"steps.image-fork.outputs.fork == 'true'",
-						"steps.images.outcome == 'success'",
-					],
-				],
-			]);
-			return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
-		}
-		if (jobId === 'e2e-test' || jobId === 'e2e-smoke') {
-			const terms = new Map([
-				['install-pnpm', ["needs.e2e-build.result == 'success'"]],
-				['setup-node', ["needs.e2e-build.result == 'success'"]],
-				['assert-pins', ["needs.e2e-build.result == 'success'"]],
-				['install-dependencies', ["needs.e2e-build.result == 'success'"]],
-				[
-					'login',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork != 'true'",
-					],
-				],
-				['rerun-guard', ["needs.e2e-build.result == 'success'"]],
-				[
-					'pull-stack',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork != 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'download-images',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork == 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'load-images',
-					[
-						"needs.e2e-build.result == 'success'",
-						"needs.e2e-build.outputs.fork == 'true'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				['cache-playwright', ["needs.e2e-build.result == 'success'"]],
-				[
-					'up-stack',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.rerun-guard.outcome == 'success'",
-					],
-				],
-				[
-					'wait-health',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.up-stack.outcome == 'success'",
-					],
-				],
-				[
-					'playwright',
-					[
-						"needs.e2e-build.result == 'success'",
-						"steps.wait-health.outcome == 'success'",
-					],
-				],
-				['teardown', []],
-			]);
-			return classifierCondition(jobId, lane, terms.get(stepId) ?? []);
-		}
-		return classifierCondition(jobId, lane);
-	};
-	const gateAggregate = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Aggregate upstream artifacts'),
-	);
-	let gateClassifierOutputs: JsonValue | undefined;
-	try {
-		gateClassifierOutputs = JSON.parse(
-			String(gateAggregate?.env?.CI_CLASSIFIER_OUTPUTS),
+	if (
+		(jobs.gate?.steps ?? []).some(
+			(step) => step.env?.CI_CLASSIFIER_OUTPUTS !== undefined,
+		)
+	) {
+		findings.push(
+			'gate CI_CLASSIFIER_OUTPUTS must live at job level only, so the aggregate step and the push-certification step read the same lane set',
 		);
-	} catch {
-		gateClassifierOutputs = undefined;
 	}
 	if (
 		!deepEqualJson(
-			gateClassifierOutputs,
+			readGateClassifierOutputs(jobs),
 			EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS,
 		)
 	) {
@@ -1960,15 +2069,24 @@ const checkCentralClassifierEdges = (
 			`gate CI_CLASSIFIER_OUTPUTS must bind every parent classifier consumer to the exact upstream output ${JSON.stringify(EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS)}`,
 		);
 	}
+};
+
+const checkCollectorClassifierOutputs = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
 	for (const [jobId, expected] of Object.entries(
 		EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS,
 	)) {
 		const collector = (jobs[jobId]?.steps ?? []).find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
+			jsonText(step.name).includes('Collect ci-lane-result'),
 		);
 		let actual: JsonValue | undefined;
 		try {
-			actual = JSON.parse(String(collector?.env?.CI_CLASSIFIER_OUTPUTS));
+			const parsed: JsonValue = JSON.parse(
+				jsonText(collector?.env?.CI_CLASSIFIER_OUTPUTS),
+			);
+			actual = isRecord(parsed) ? parsed : undefined;
 		} catch {
 			actual = undefined;
 		}
@@ -1978,69 +2096,159 @@ const checkCentralClassifierEdges = (
 			);
 		}
 	}
+};
 
-	for (const [jobId, contracts] of Object.entries(EXPECTED_JOB_LANES)) {
+const checkCentralClassifierEdges = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	checkGateClassifierOutputs(jobs, findings);
+	checkCollectorClassifierOutputs(jobs, findings);
+	for (const [jobId, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
+		[string, JobContract[]]
+	>) {
 		const actualJobId = jobId.includes('/') ? jobId.split('/')[0] : jobId;
-		const steps = jobs[actualJobId]?.steps ?? [];
-		for (const lane of contracts) {
-			if (lane.classifierLane === undefined) {
-				continue;
-			}
-			for (const expectedStepId of lane.expectedSteps) {
-				const step = steps.find(
-					(candidate) =>
-						findWorkflowStepId(expectedStepId, [candidate]) !== undefined,
-				);
-				if (step === undefined) {
-					continue;
-				}
-				const actualStepId = String(step.id ?? '');
-				const condition = String(step.if ?? '');
-				const isSentinel = expectedStepId.endsWith('.not-applicable');
-				const isFailureOnly =
-					expectedStepId.endsWith('.report_upload') ||
-					expectedStepId.endsWith('.test_results');
-				const isIntentionallyUnconditional =
-					intentionallyUnconditionalClassifierSteps.has(expectedStepId);
-				if (condition.length === 0) {
-					if (!isIntentionallyUnconditional && !isFailureOnly) {
-						if (isSentinel) {
-							findings.push(
-								`${actualJobId}: sentinel ${expectedStepId} must consume ${expectedSentinelCondition(actualJobId, lane.classifierLane)}`,
-							);
-						} else {
-							findings.push(
-								`${actualJobId}: ${expectedStepId} must use its exact classifier condition (expected ${expectedClassifierCondition(actualJobId, actualStepId, lane.classifierLane)}, found <missing>)`,
-							);
-						}
-					}
-					continue;
-				}
-				if (isSentinel) {
-					if (
-						normalizeCondition(condition) !==
-						expectedSentinelCondition(actualJobId, lane.classifierLane)
-					) {
-						findings.push(
-							`${actualJobId}: sentinel ${expectedStepId} must consume ${expectedSentinelCondition(actualJobId, lane.classifierLane)}`,
-						);
-					}
-				} else if (
-					!isFailureOnly &&
-					normalizeCondition(condition) !==
-						normalizeCondition(
-							expectedClassifierCondition(
-								actualJobId,
-								actualStepId,
-								lane.classifierLane,
-							),
-						)
-				) {
-					findings.push(
-						`${actualJobId}: ${expectedStepId} must use its exact classifier condition (expected ${expectedClassifierCondition(actualJobId, actualStepId, lane.classifierLane)}, found ${condition || '<missing>'})`,
-					);
-				}
-			}
+		checkLaneClassifierTransitions(
+			actualJobId,
+			contracts,
+			jobs[actualJobId]?.steps ?? [],
+			findings,
+		);
+	}
+};
+
+/**
+ * Step-level evidence checks shared by every upstream job: tolerated steps
+ * keep `always()`, the collector itself is unconditional and records real
+ * outcomes, the artifact upload exists, and a `not_applicable` sentinel exists
+ * exactly when a classified lane can be inapplicable while the job still runs.
+ */
+const checkCentralStepEvidence = (
+	jobName: string,
+	jobId: string | undefined,
+	steps: CentralStep[],
+	findings: string[],
+): void => {
+	for (const step of steps) {
+		if (
+			step['continue-on-error'] === true &&
+			!jsonText(step.if).startsWith('always()')
+		) {
+			findings.push(
+				`${jobName}: tolerated step ${jsonText(step.name)} must retain an always() condition`,
+			);
+		}
+	}
+	if (
+		!steps.some(
+			(step) =>
+				step.if === 'always()' &&
+				jsonText(step.name).includes('Collect ci-lane-result'),
+		)
+	) {
+		findings.push(`${jobName}: missing if: always() ci-lane-result collector`);
+	}
+	const jobContracts: JobContract[] | undefined =
+		jobId === undefined
+			? undefined
+			: EXPECTED_JOB_LANES[
+					centralJobKey(jobId) as keyof typeof EXPECTED_JOB_LANES
+				];
+	// A sentinel is only reachable when the job can run while one of its
+	// classified lanes is inapplicable (a multi-lane job). A single-lane job is
+	// skipped on exactly the sentinel's condition, so carrying one would be
+	// dead code that the gate would reject as an unknown artifact.
+	const expectsSentinel =
+		jobContracts?.some((lane) => lane.expectedSteps.includes(lane.sentinel)) ??
+		false;
+	const carriesSentinel = steps.some((step) =>
+		jsonText(step.name).includes('CI lane not applicable'),
+	);
+	if (expectsSentinel && !carriesSentinel) {
+		findings.push(`${jobName}: missing CI lane not applicable sentinel`);
+	}
+	if (!expectsSentinel && carriesSentinel) {
+		findings.push(
+			`${jobName}: CI lane not applicable sentinel can never run because the job is skipped whenever its lane is inapplicable`,
+		);
+	}
+	if (
+		!steps.some((step) =>
+			jsonText(step.uses).includes('actions/upload-artifact@'),
+		)
+	) {
+		findings.push(`${jobName}: missing result artifact upload`);
+	}
+	if (
+		!steps.some(
+			(step) =>
+				jsonText(step.name).includes('Collect ci-lane-result') &&
+				step.env?.CI_STEP_RESULTS,
+		)
+	) {
+		findings.push(`${jobName}: collector must record actual CI step outcomes`);
+	}
+};
+
+const checkCentralJobLaneContract = (
+	jobId: string,
+	key: string,
+	job: CentralJobs[string],
+	steps: CentralStep[],
+	findings: string[],
+): void => {
+	const actual = readLaneSpecs(job);
+	const contractsForJob: JobContract[] =
+		EXPECTED_JOB_LANES[key as keyof typeof EXPECTED_JOB_LANES];
+	const expected = Object.fromEntries(
+		contractsForJob.map((lane) => [lane.lane, lane.expectedSteps]),
+	);
+	if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+		findings.push(
+			`${jobId}: CI_LANE_SPECS do not match the exact artifact contract`,
+		);
+	}
+	const collector = steps.find((step) =>
+		jsonText(step.name).includes('Collect ci-lane-result'),
+	);
+	let stepResults: Record<string, unknown> | undefined;
+	try {
+		const parsed: JsonValue = JSON.parse(
+			jsonText(collector?.env?.CI_STEP_RESULTS),
+		);
+		stepResults = isRecord(parsed)
+			? (parsed as Record<string, unknown>)
+			: undefined;
+	} catch {
+		// The missing/invalid shape is reported below as a dataflow failure.
+	}
+	const expectedStepIds = Object.values(actual ?? {}).flat();
+	const observedStepIds = Object.keys(stepResults ?? {});
+	if (
+		stepResults === undefined ||
+		JSON.stringify([...new Set(observedStepIds)].sort()) !==
+			JSON.stringify([...new Set(expectedStepIds)].sort()) ||
+		new Set(observedStepIds).size !== observedStepIds.length
+	) {
+		findings.push(
+			`${jobId}: CI_STEP_RESULTS must equal the ordered lane step set`,
+		);
+	}
+	for (const expectedStepId of expectedStepIds) {
+		const actualStepId = findWorkflowStepId(expectedStepId, steps);
+		if (actualStepId === undefined) {
+			findings.push(
+				`${jobId}: workflow step for ${expectedStepId} is not bound to the collector`,
+			);
+			continue;
+		}
+		const observed = stepResults?.[expectedStepId];
+		const observedOutcome = isRecord(observed) ? observed.outcome : undefined;
+		const expectedOutcome = `\${{ steps.${actualStepId}.outcome }}`;
+		if (observedOutcome !== expectedOutcome) {
+			findings.push(
+				`${jobId}: CI_STEP_RESULTS.${expectedStepId}.outcome must be exactly ${JSON.stringify(expectedOutcome)}`,
+			);
 		}
 	}
 };
@@ -2052,57 +2260,8 @@ const checkCentralLaneEvidence = (
 	const upstreamJobs = Object.values(jobs).filter((job) => job !== jobs.gate);
 	for (const job of upstreamJobs) {
 		const steps = Array.isArray(job.steps) ? job.steps : [];
-		for (const step of steps) {
-			if (
-				step['continue-on-error'] === true &&
-				!String(step.if).startsWith('always()')
-			) {
-				findings.push(
-					`${String(job.name)}: tolerated step ${String(step.name)} must retain an always() condition`,
-				);
-			}
-		}
-		if (
-			!steps.some(
-				(step) =>
-					step.if === 'always()' &&
-					String(step.name).includes('Collect ci-lane-result'),
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: missing if: always() ci-lane-result collector`,
-			);
-		}
-		if (
-			job !== jobs.classify &&
-			!steps.some((step) =>
-				String(step.name).includes('CI lane not applicable'),
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: missing CI lane not applicable sentinel`,
-			);
-		}
-		if (
-			!steps.some((step) =>
-				String(step.uses).includes('actions/upload-artifact@'),
-			)
-		) {
-			findings.push(`${String(job.name)}: missing result artifact upload`);
-		}
-		if (
-			!steps.some(
-				(step) =>
-					String(step.name).includes('Collect ci-lane-result') &&
-					step.env?.CI_STEP_RESULTS,
-			)
-		) {
-			findings.push(
-				`${String(job.name)}: collector must record actual CI step outcomes`,
-			);
-		}
-
 		const jobId = CENTRAL_JOB_IDS.find((id) => jobs[id] === job);
+		checkCentralStepEvidence(jsonText(job.name), jobId, steps, findings);
 		if (jobId === undefined) {
 			continue;
 		}
@@ -2114,70 +2273,14 @@ const checkCentralLaneEvidence = (
 		) {
 			continue;
 		}
-		const actual = readLaneSpecs(job);
-		const expected = Object.fromEntries(
-			EXPECTED_JOB_LANES[key].map((lane) => [lane.lane, lane.expectedSteps]),
-		);
-		if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-			findings.push(
-				`${jobId}: CI_LANE_SPECS do not match the exact artifact contract`,
-			);
-		}
-		const collector = steps.find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
-		);
-		let stepResults: Record<string, unknown> | undefined;
-		try {
-			const parsed = JSON.parse(String(collector?.env?.CI_STEP_RESULTS));
-			if (
-				parsed !== null &&
-				typeof parsed === 'object' &&
-				!Array.isArray(parsed)
-			) {
-				stepResults = parsed as Record<string, unknown>;
-			}
-		} catch {
-			// The missing/invalid shape is reported below as a dataflow failure.
-		}
-		const expectedStepIds = Object.values(actual ?? {}).flat();
-		const observedStepIds = Object.keys(stepResults ?? {});
-		if (
-			stepResults === undefined ||
-			JSON.stringify([...new Set(observedStepIds)].sort()) !==
-				JSON.stringify([...new Set(expectedStepIds)].sort()) ||
-			new Set(observedStepIds).size !== observedStepIds.length
-		) {
-			findings.push(
-				`${jobId}: CI_STEP_RESULTS must equal the ordered lane step set`,
-			);
-		}
-		for (const expectedStepId of expectedStepIds) {
-			const actualStepId = findWorkflowStepId(expectedStepId, steps);
-			if (actualStepId === undefined) {
-				findings.push(
-					`${jobId}: workflow step for ${expectedStepId} is not bound to the collector`,
-				);
-				continue;
-			}
-			const observed = stepResults?.[expectedStepId];
-			const observedOutcome =
-				observed !== null && typeof observed === 'object'
-					? (observed as Record<string, unknown>).outcome
-					: undefined;
-			const expectedOutcome = `\${{ steps.${actualStepId}.outcome }}`;
-			if (observedOutcome !== expectedOutcome) {
-				findings.push(
-					`${jobId}: CI_STEP_RESULTS.${expectedStepId}.outcome must be exactly ${JSON.stringify(expectedOutcome)}`,
-				);
-			}
-		}
+		checkCentralJobLaneContract(jobId, key, job, steps, findings);
 	}
 	if (
 		upstreamJobs.some((job) =>
 			(Array.isArray(job.steps) ? job.steps : []).some(
 				(step) =>
 					step['continue-on-error'] === true &&
-					String(step.name).includes('Collect'),
+					jsonText(step.name).includes('Collect'),
 			),
 		)
 	) {
@@ -2187,42 +2290,22 @@ const checkCentralLaneEvidence = (
 	}
 };
 
-const checkCentralVerificationSpecifics = (
-	document: CentralDocument,
-	jobs: CentralJobs,
-	findings: string[],
-	rootDir: string,
-): void => {
-	if (JSON.stringify(jobs.gate ?? {}).includes('continue-on-error')) {
-		findings.push('gate: final reducer may not use continue-on-error');
-	}
-	if (!JSON.stringify(document).includes('run-non-vitest-report-all.ts')) {
-		findings.push(
-			'ci.yml: verification must invoke the durable report-all runner',
-		);
-	}
-	if (JSON.stringify(document).includes('CI_EXPECTED_STEPS')) {
-		findings.push(
-			'ci.yml: legacy CI_EXPECTED_STEPS artifact contract is not allowed',
-		);
-	}
-	// The serial `verification` job was split into the parallel jobs below.
-	// Every check formerly pinned against that one job is still pinned, now
-	// against the whole split set so no part can quietly lose its guarantees.
-	const verificationJobs = EXPECTED_VERIFICATION_JOB_KEYS.map(
-		(jobId) => [jobId, jobs[jobId]] as const,
-	);
-	const verificationSteps = verificationJobs.flatMap(([, job]) =>
+const verificationJobsOf = (jobs: CentralJobs) =>
+	EXPECTED_VERIFICATION_JOB_KEYS.map((jobId) => [jobId, jobs[jobId]] as const);
+
+const verificationStepsOf = (jobs: CentralJobs): CentralStep[] =>
+	verificationJobsOf(jobs).flatMap(([, job]) =>
 		Array.isArray(job?.steps) ? job.steps : [],
 	);
-	const frontReportStep = (jobs[FRONT_REPORT_JOB_ID]?.steps ?? []).find(
-		(step) => String(step.run).includes('run-non-vitest-report-all.ts'),
-	);
-	if (frontReportStep?.['working-directory'] !== 'apps/front') {
-		findings.push(
-			`${FRONT_REPORT_JOB_ID}: report-all runner must execute with apps/front as its working directory`,
-		);
-	}
+
+// The serial `verification` job was split into the parallel jobs below.
+// Every check formerly pinned against that one job is still pinned, now
+// against the whole split set so no part can quietly lose its guarantees.
+const checkCentralCheckoutDepth = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const verificationJobs = verificationJobsOf(jobs);
 	for (const [jobId, job] of verificationJobs) {
 		const checkout = (Array.isArray(job?.steps) ? job.steps : []).find(
 			(step) => step.id === 'checkout',
@@ -2233,6 +2316,13 @@ const checkCentralVerificationSpecifics = (
 			);
 		}
 	}
+};
+
+const checkCentralIndependentSteps = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const verificationJobs = verificationJobsOf(jobs);
 	for (const [jobId, job] of verificationJobs) {
 		for (const step of Array.isArray(job?.steps) ? job.steps : []) {
 			if (step['continue-on-error'] !== true) {
@@ -2240,14 +2330,21 @@ const checkCentralVerificationSpecifics = (
 			}
 			if (
 				step.if !== 'always()' &&
-				!String(step.if).startsWith('always() &&')
+				!jsonText(step.if).startsWith('always() &&')
 			) {
 				findings.push(
-					`${jobId}: independent step ${String(step.name)} must have an always() condition`,
+					`${jobId}: independent step ${jsonText(step.name)} must have an always() condition`,
 				);
 			}
 		}
 	}
+};
+
+const checkCentralTrackedFileGuards = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const verificationSteps = verificationStepsOf(jobs);
 	for (const name of [
 		'Check no ignored tracked files',
 		'Check no dockerignore shadow files',
@@ -2263,7 +2360,44 @@ const checkCentralVerificationSpecifics = (
 			);
 		}
 	}
+};
 
+const checkCentralVerificationSteps = (
+	document: CentralDocument,
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	if (JSON.stringify(jobs.gate ?? {}).includes('continue-on-error')) {
+		findings.push('gate: final reducer may not use continue-on-error');
+	}
+	if (!JSON.stringify(document).includes('run-non-vitest-report-all.ts')) {
+		findings.push(
+			'ci.yml: verification must invoke the durable report-all runner',
+		);
+	}
+	if (JSON.stringify(document).includes('CI_EXPECTED_STEPS')) {
+		findings.push(
+			'ci.yml: legacy CI_EXPECTED_STEPS artifact contract is not allowed',
+		);
+	}
+	const frontReportStep = (jobs[FRONT_REPORT_JOB_ID]?.steps ?? []).find(
+		(step) => jsonText(step.run).includes('run-non-vitest-report-all.ts'),
+	);
+	if (frontReportStep?.['working-directory'] !== 'apps/front') {
+		findings.push(
+			`${FRONT_REPORT_JOB_ID}: report-all runner must execute with apps/front as its working directory`,
+		);
+	}
+	checkCentralCheckoutDepth(jobs, findings);
+	checkCentralIndependentSteps(jobs, findings);
+	checkCentralTrackedFileGuards(jobs, findings);
+};
+
+const checkCentralClassifier = (
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
 	const classifierRun = (jobs.classify?.steps ?? []).find(
 		(step) => step.id === 'classifier',
 	);
@@ -2271,7 +2405,7 @@ const checkCentralVerificationSpecifics = (
 	// now; pin BOTH the one-line call and the behaviour inside the script.
 	const classifierScript = readCentralScript(rootDir, 'ci-classify.ts');
 	if (
-		!String(classifierRun?.run).includes('ci-classify.ts') ||
+		!jsonText(classifierRun?.run).includes('ci-classify.ts') ||
 		!classifierScript.includes('CI_CLASSIFIER_ABI_VERSION = 2') ||
 		!classifierScript.includes("'--lanes'")
 	) {
@@ -2285,13 +2419,32 @@ const checkCentralVerificationSpecifics = (
 		);
 	}
 
+	const classifyCheckout = (jobs.classify?.steps ?? []).find(
+		(step) => step.id === 'checkout',
+	);
+	if (
+		classifyCheckout?.uses === undefined ||
+		classifyCheckout.with?.path !== undefined
+	) {
+		findings.push(
+			'classify: a full current-revision checkout is required for collector execution',
+		);
+	}
+};
+
+const checkCentralReactDoctor = (
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
+	const verificationSteps = verificationStepsOf(jobs);
 	const resolveReactBase = verificationSteps.find(
 		(step) => step.id === 'resolve_react_base',
 	);
 	const reactDoctor = verificationSteps.find(
 		(step) => step.id === 'react_doctor',
 	);
-	const resolveReactRun = `${String(resolveReactBase?.run)}\n${readCentralScript(
+	const resolveReactRun = `${jsonText(resolveReactBase?.run)}\n${readCentralScript(
 		rootDir,
 		'ci-react-doctor-base.ts',
 	)}`;
@@ -2312,23 +2465,38 @@ const checkCentralVerificationSpecifics = (
 	if (
 		reactDoctor?.env?.CI_REACT_DOCTOR_BASE !==
 			'${{ steps.resolve_react_base.outputs.base }}' ||
-		!String(reactDoctor?.run).includes('--base "$CI_REACT_DOCTOR_BASE"')
+		!jsonText(reactDoctor?.run).includes('--base "$CI_REACT_DOCTOR_BASE"')
 	) {
 		findings.push(
 			'verification: React Doctor must use the one validated resolved base value',
 		);
 	}
+};
 
-	const classifyCheckout = (jobs.classify?.steps ?? []).find(
-		(step) => step.id === 'checkout',
-	);
-	if (
-		classifyCheckout?.uses === undefined ||
-		classifyCheckout.with?.path !== undefined
-	) {
-		findings.push(
-			'classify: a full current-revision checkout is required for collector execution',
-		);
+const checkCentralVerificationSpecifics = (
+	document: CentralDocument,
+	jobs: CentralJobs,
+	findings: string[],
+	rootDir: string,
+): void => {
+	checkCentralVerificationSteps(document, jobs, findings);
+	checkCentralClassifier(jobs, findings, rootDir);
+	checkCentralReactDoctor(jobs, findings, rootDir);
+};
+
+const checkSentinelCondition = (
+	job: CentralJobs[string],
+	findings: string[],
+): void => {
+	for (const step of Array.isArray(job.steps) ? job.steps : []) {
+		if (!jsonText(step.name).includes('CI lane not applicable')) {
+			continue;
+		}
+		if (!jsonText(step.if).includes("needs.classify.result == 'success'")) {
+			findings.push(
+				`${jsonText(job.name)}: classifier failure must never run a not-applicable sentinel`,
+			);
+		}
 	}
 };
 
@@ -2339,7 +2507,7 @@ const checkCentralProvenance = (
 	const upstreamJobs = Object.values(jobs).filter((job) => job !== jobs.gate);
 	for (const job of upstreamJobs) {
 		const collector = (Array.isArray(job.steps) ? job.steps : []).find((step) =>
-			String(step.name).includes('Collect ci-lane-result'),
+			jsonText(step.name).includes('Collect ci-lane-result'),
 		);
 		if (
 			collector?.env?.CI_WORKFLOW_PATH !== '.github/workflows/ci.yml' ||
@@ -2347,20 +2515,10 @@ const checkCentralProvenance = (
 			collector?.env?.CI_WORKFLOW_EVENT !== '${{ github.event_name }}'
 		) {
 			findings.push(
-				`${String(job.name)}: collector workflow provenance must use github.workflow_ref`,
+				`${jsonText(job.name)}: collector workflow provenance must use github.workflow_ref`,
 			);
 		}
-		for (const step of Array.isArray(job.steps) ? job.steps : []) {
-			if (!String(step.name).includes('CI lane not applicable')) {
-				continue;
-			}
-			const condition = String(step.if);
-			if (!condition.includes("needs.classify.result == 'success'")) {
-				findings.push(
-					`${String(job.name)}: classifier failure must never run a not-applicable sentinel`,
-				);
-			}
-		}
+		checkSentinelCondition(job, findings);
 	}
 };
 
@@ -2370,7 +2528,7 @@ const collectUploadSteps = (
 	const uploads: Array<{ jobId: string; step: CentralStep }> = [];
 	for (const [jobId, job] of Object.entries(jobs)) {
 		for (const step of job.steps ?? []) {
-			if (String(step.uses).startsWith('actions/upload-artifact@')) {
+			if (jsonText(step.uses).startsWith('actions/upload-artifact@')) {
 				uploads.push({ jobId, step });
 			}
 		}
@@ -2388,6 +2546,23 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		condition: string;
 		with: JsonObject;
 	};
+	// Only what a Linux x64 runner can load: every other platform's `runtimes/`
+	// folder is excluded, so the 8 shards download ~100 MB less each.
+	const API_BUILD_UPLOAD_PATH = [
+		'apps/api/.artifacts/bin/PublyApp.Api.Tests',
+		'apps/api/.artifacts/obj',
+		'apps/api/.artifacts/ci-api-build.json',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**',
+	]
+		.join('\n')
+		.concat('\n');
 	const laneUpload = (jobId: string, suffix: string): UploadContract => ({
 		jobId,
 		stepName: 'Upload ci-lane-result',
@@ -2403,14 +2578,16 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		...EXPECTED_VERIFICATION_JOB_KEYS.map((jobId) => laneUpload(jobId, jobId)),
 		laneUpload('audit-development', 'audit-development'),
 		laneUpload('audit-production', 'audit-production'),
-		laneUpload('api', 'api-\${{ matrix.shard }}'),
+		laneUpload('api-build', 'api-build'),
+		laneUpload('api', 'api-${{ matrix.shard }}'),
+		laneUpload('api-contract', 'api-contract'),
 		{
-			...laneUpload('front-vitest', 'front-vitest-\${{ matrix.shard }}'),
+			...laneUpload('front-vitest', 'front-vitest-${{ matrix.shard }}'),
 		},
 		laneUpload('e2e-build', 'e2e-build'),
 		laneUpload('e2e-smoke', 'e2e-smoke'),
 		{
-			...laneUpload('e2e-test', 'e2e-test-\${{ matrix.shard }}'),
+			...laneUpload('e2e-test', 'e2e-test-${{ matrix.shard }}'),
 		},
 		laneUpload('e2e-cleanup', 'e2e-cleanup'),
 		{
@@ -2420,10 +2597,24 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.suite.outcome == 'failure' || steps.suite.outcome == 'cancelled')",
 			with: {
-				name: 'api-test-results-\${{ github.run_id }}-\${{ matrix.shard }}',
+				name: 'api-test-results-${{ github.run_id }}-${{ matrix.shard }}',
 				path: 'apps/api/Tests/TestResults/\napps/api/.artifacts/logs/\n',
 				'if-no-files-found': 'ignore',
 				'retention-days': 5,
+			},
+		},
+		{
+			jobId: 'api-build',
+			stepName: 'Upload API test build',
+			stepId: 'api_test_upload',
+			condition:
+				"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'",
+			with: {
+				name: 'api-test-build-${{ github.run_id }}',
+				path: API_BUILD_UPLOAD_PATH,
+				'if-no-files-found': 'error',
+				'retention-days': 3,
+				overwrite: true,
 			},
 		},
 		{
@@ -2433,9 +2624,22 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.vitest.outcome == 'failure' || steps.vitest.outcome == 'cancelled')",
 			with: {
-				name: 'front-ci-vitest-report-\${{ matrix.shard }}-of-4',
+				name: 'front-ci-vitest-report-${{ matrix.shard }}-of-4',
 				path: 'apps/front/test-results',
 				'if-no-files-found': 'ignore',
+			},
+		},
+		{
+			jobId: 'e2e-build',
+			stepName: 'Upload Trivy image scan reports',
+			stepId: 'trivy-report',
+			condition:
+				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+			with: {
+				name: 'trivy-image-scan-${{ github.run_attempt }}',
+				path: 'trivy-*.sarif',
+				'retention-days': 7,
+				'if-no-files-found': 'error',
 			},
 		},
 		{
@@ -2445,7 +2649,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork == 'true' && steps.images.outcome == 'success'",
 			with: {
-				name: 'e2e-stack-images-\${{ steps.image-tag.outputs.tag }}',
+				name: 'e2e-stack-images-${{ steps.image-tag.outputs.tag }}',
 				path: '/tmp/e2e-images/*.tar.gz',
 				'retention-days': 1,
 				'compression-level': 0,
@@ -2459,7 +2663,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && (steps.playwright.outcome == 'failure' || steps.playwright.outcome == 'cancelled')",
 			with: {
-				name: 'front-e2e-playwright-report-\${{ matrix.shard }}-of-6',
+				name: 'front-e2e-playwright-report-${{ matrix.shard }}-of-6',
 				path: 'apps/front/playwright-report\napps/front/test-results\n',
 				'if-no-files-found': 'ignore',
 			},
@@ -2483,8 +2687,8 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-shard-report-\${{ matrix.shard }}-\${{ github.run_attempt }}',
-				path: 'e2e-artifacts/playwright-\${{ matrix.shard }}-of-6.json',
+				name: 'e2e-shard-report-${{ matrix.shard }}-${{ github.run_attempt }}',
+				path: 'e2e-artifacts/playwright-${{ matrix.shard }}-of-6.json',
 				'if-no-files-found': 'ignore',
 			},
 		},
@@ -2495,7 +2699,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-shard-plan-\${{ github.run_attempt }}',
+				name: 'e2e-shard-plan-${{ github.run_attempt }}',
 				path: 'apps/front/e2e-artifacts/e2e-shard-plan.json',
 				'retention-days': 7,
 				'if-no-files-found':
@@ -2509,7 +2713,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 			condition:
 				"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
 			with: {
-				name: 'e2e-file-durations-\${{ github.run_attempt }}',
+				name: 'e2e-file-durations-${{ github.run_attempt }}',
 				path: 'e2e-artifacts/playwright-file-durations.json',
 				'retention-days': 30,
 				'if-no-files-found': 'ignore',
@@ -2517,10 +2721,20 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		},
 		{
 			jobId: 'gate',
+			stepName: 'Upload merge queue proof',
+			condition: "github.event_name == 'pull_request'",
+			with: {
+				name: 'ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}',
+				path: 'ci-queue-proof.json',
+				'if-no-files-found': 'error',
+			},
+		},
+		{
+			jobId: 'gate',
 			stepName: 'Upload live PR snapshot',
 			condition: "github.event_name == 'pull_request'",
 			with: {
-				name: 'ci-pr-snapshot-\${{ github.run_id }}-\${{ github.run_attempt }}',
+				name: 'ci-pr-snapshot-${{ github.run_id }}-${{ github.run_attempt }}',
 				path: 'ci-results/ci-pr-snapshot.json',
 				'if-no-files-found': 'error',
 			},
@@ -2535,12 +2749,12 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 	const actualUploads = collectUploadSteps(jobs);
 	const actualCounts = new Map<string, number>();
 	for (const { jobId, step } of actualUploads) {
-		const key = `${jobId}::${String(step.name)}`;
+		const key = `${jobId}::${jsonText(step.name)}`;
 		actualCounts.set(key, (actualCounts.get(key) ?? 0) + 1);
 		const contract = expectedByKey.get(key);
 		if (contract === undefined) {
 			findings.push(
-				`${jobId}::${String(step.name)}: unexpected upload-artifact producer; every upload must match the closed producer allowlist exactly`,
+				`${jobId}::${jsonText(step.name)}: unexpected upload-artifact producer; every upload must match the closed producer allowlist exactly`,
 			);
 			continue;
 		}
@@ -2572,10 +2786,10 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		}
 	}
 	const gateDownload = (jobs.gate?.steps ?? []).find((step) =>
-		String(step.name).includes('Download exact upstream result artifacts'),
+		jsonText(step.name).includes('Download exact upstream result artifacts'),
 	);
 	if (
-		!String(gateDownload?.uses).startsWith('actions/download-artifact@') ||
+		!jsonText(gateDownload?.uses).startsWith('actions/download-artifact@') ||
 		gateDownload?.with?.['merge-multiple'] !== undefined ||
 		gateDownload?.with?.path !== 'ci-results' ||
 		typeof gateDownload?.with?.pattern !== 'string'
@@ -2600,7 +2814,7 @@ const checkCentralDiagnosticUploads = (
 		const step = (jobs[jobId]?.steps ?? []).find(
 			(candidate) => candidate.name === stepName,
 		);
-		const condition = String(step?.if ?? '');
+		const condition = jsonText(step?.if ?? '');
 		const expectedCondition = `always() && (steps.${stepId}.outcome == 'failure' || steps.${stepId}.outcome == 'cancelled')`;
 		if (condition !== expectedCondition) {
 			findings.push(
@@ -2650,7 +2864,7 @@ const checkCentralLivePrAndE2e = (
 	);
 	// #2306: the relationship policy moved into require-linked-issue.ts, so
 	// the evidence is the step's one-line call PLUS that script's body.
-	const linkedIssueEvidence = `${String(linkedIssue?.run)}\n${readCentralScript(
+	const linkedIssueEvidence = `${jsonText(linkedIssue?.run)}\n${readCentralScript(
 		rootDir,
 		'require-linked-issue.ts',
 	)}`;
@@ -2663,18 +2877,18 @@ const checkCentralLivePrAndE2e = (
 		);
 	}
 	if (
-		!String(readLive?.run).includes('ci-pr-snapshot.ts') ||
+		!jsonText(readLive?.run).includes('ci-pr-snapshot.ts') ||
 		readLive?.env?.CI_PR_PHASE !== 'read' ||
 		readLive?.env?.CI_LIVE_PR_RECORD_PATH !== 'ci-live-pr-record.json' ||
 		readLive?.env?.GITHUB_SHA !== '${{ github.sha }}' ||
 		readLive?.env?.GITHUB_EVENT_NAME !== '${{ github.event_name }}' ||
-		!String(linkedIssue?.run).includes('require-linked-issue.ts') ||
+		!jsonText(linkedIssue?.run).includes('require-linked-issue.ts') ||
 		!linkedIssueEvidence.includes('CI_LIVE_PR_RECORD_PATH') ||
 		!linkedIssueEvidence.includes('pr_number') ||
 		!linkedIssueEvidence.includes('author_login') ||
 		!linkedIssueEvidence.includes('pr.body') ||
-		String(linkedIssue?.run).includes('github.event.pull_request.body') ||
-		!String(writeLive?.run).includes('ci-pr-snapshot.ts') ||
+		jsonText(linkedIssue?.run).includes('github.event.pull_request.body') ||
+		!jsonText(writeLive?.run).includes('ci-pr-snapshot.ts') ||
 		writeLive?.env?.CI_PR_PHASE !== 'snapshot' ||
 		writeLive?.env?.CI_LIVE_PR_RECORD_PATH !== 'ci-live-pr-record.json' ||
 		writeLive?.env?.GITHUB_SHA !== '${{ github.sha }}' ||
@@ -2755,13 +2969,7 @@ export const findCentralCiStructureProblems = async ({
 	return findings;
 };
 
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/check-ci-gate-structure.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const findings = [
 		...(await findCentralCiStructureProblems({ rootDir: process.cwd() })),
 		...(await findCiGateStructureProblems({ rootDir: process.cwd() })),

@@ -1,4 +1,11 @@
 import {
+	type InvitationDisplayStatus,
+	isKnownInvitationStatus,
+	type KnownInvitationStatus,
+	normalizeInvitationStatus,
+	toSnakeLower,
+} from '~/components/members/invitation-status';
+import {
 	parseTableSearchParams,
 	serializeTableSearchParams,
 	type TableSearchParamInput,
@@ -7,18 +14,6 @@ import {
 } from '~/lib/url-state/table-search-params';
 
 import type { InvitationListItem } from '@org/client-ts/models/index';
-
-export const KNOWN_INVITATION_STATUSES = [
-	'pending',
-	'accepted',
-	'expired',
-	'revoked',
-] as const;
-
-export type KnownInvitationStatus = (typeof KNOWN_INVITATION_STATUSES)[number];
-export type InvitationDisplayStatus = KnownInvitationStatus | 'unknown';
-
-const KNOWN_INVITATION_STATUS_SET = new Set<string>(KNOWN_INVITATION_STATUSES);
 
 export type InvitationListSearchParams = TableSearchParams & {
 	status?: string;
@@ -40,13 +35,6 @@ const normalizeString = (value: unknown): string | undefined => {
 		return trimmed;
 	}
 	return undefined;
-};
-
-const toSnakeLower = (value: string): string => {
-	return value
-		.replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-		.replace(/[\s-]+/g, '_')
-		.toLowerCase();
 };
 
 export type StaffInvitationRow = {
@@ -91,16 +79,6 @@ export const toStaffInvitationRows = (
 	return rows;
 };
 
-export const normalizeInvitationStatus = (
-	value: string | null | undefined,
-): InvitationDisplayStatus => {
-	const normalized = value ? toSnakeLower(value) : undefined;
-	if (normalized && KNOWN_INVITATION_STATUS_SET.has(normalized)) {
-		return normalized as KnownInvitationStatus;
-	}
-	return 'unknown';
-};
-
 export const parseInvitationStatusFilter = (
 	value: unknown,
 ): KnownInvitationStatus[] => {
@@ -114,11 +92,11 @@ export const parseInvitationStatusFilter = (
 
 	for (const part of normalized.split(',')) {
 		const candidate = toSnakeLower(part.trim());
-		if (!KNOWN_INVITATION_STATUS_SET.has(candidate)) {
+		if (!isKnownInvitationStatus(candidate)) {
 			continue;
 		}
 
-		const status = candidate as KnownInvitationStatus;
+		const status = candidate;
 		if (seen.has(status)) {
 			continue;
 		}

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useNow } from '~/lib/hooks/use-now';
 
 import { MarketingBrand } from '../marketing-brand';
 import { LandingNight } from './landing-regions';
@@ -46,7 +47,7 @@ const FOOTER_LINK_CLASS =
 
 export const LandingFooter = () => {
 	const { t } = useTranslation('landing');
-	const year = new Date().getFullYear();
+	const year = useNow().getFullYear();
 
 	return (
 		<footer data-testid="landing-footer" className="mt-auto">

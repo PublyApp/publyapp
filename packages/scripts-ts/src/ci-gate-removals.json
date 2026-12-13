@@ -1374,6 +1374,161 @@
 			"step_id": "ci.yml::front-build::Test front (non-vitest report-all)",
 			"reason": "The non-Vitest report-all step moves unchanged into the new parallel front-guards job (#ci-front-split): same command, working directory, guard timeout, and per-step continue-on-error, so the same 32 checks still run exactly once per PR and merge-queue run. Only the job boundary and its ci-lane-result artifact changed; the replacement step is reconciled as a new manifest entry in the same commit.",
 			"removed_at": "2026-11-24"
+		},
+		{
+			"step_id": "ci.yml::api::Set up pnpm",
+			"reason": "The API test shards no longer set up pnpm: their remaining tools are node (already on the runner), just and the .NET SDK, and the shard script imports node built-ins only. No verification is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Install workspace dependencies",
+			"reason": "The API test shards no longer install workspace dependencies: the shard runner executes node built-in modules and dotnet test, so node_modules is not read. No verification is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Restore .NET tools",
+			"reason": "Moved to the single api-contract job: only the OpenAPI and client drift checks invoke the Kiota tool, so restoring it once there covers the same checks.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Build API and OpenAPI document",
+			"reason": "Moved to the single api-contract job: one Debug build emits the OpenAPI document the drift checks read, instead of four identical builds, one per test shard.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Check OpenAPI drift",
+			"reason": "Moved to the single api-contract job: the same git diff assertion still runs once and reports through the required ci-final-gate.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Regenerate TypeScript client",
+			"reason": "Moved to the single api-contract job: Kiota regenerates the client once instead of four times, and the generated-client drift check still gates the merge.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Check generated client drift",
+			"reason": "Moved to the single api-contract job: the same check-tree-clean assertion on packages/client-ts still runs once and gates the merge.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::Verify API shard partition",
+			"reason": "Moved to the single api-contract job: the same partition proof runs once against the full suite and still gates the merge, while the test shards only execute their assigned tests.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::audit-development::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::audit-production::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-build::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-cleanup::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-smoke::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::e2e-test::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-build::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-guards::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-quality::CI lane not applicable (front)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::front-vitest::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::quality-dotnet::CI lane not applicable (quality)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::quality-js::CI lane not applicable (quality)",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api-contract::CI lane not applicable",
+			"reason": "#2606: the single-lane job is now skipped on exactly the condition this sentinel handled, so the step could never execute. The final gate still rejects a skipped applicable lane and an artifact from an inapplicable one, so no check is lost.",
+			"removed_at": "2026-12-05"
+		},
+		{
+			"step_id": "ci.yml::api-contract::Materialize .env.development",
+			"reason": "#2561: the step only copied the template to .env.development, and no remaining step in this lane reads it. The API build, OpenAPI generation, client generation and shard partition run without app environment, so the copy was a dead failure surface.",
+			"removed_at": "2026-12-06"
+		},
+		{
+			"step_id": "ci.yml::quality-dotnet::Materialize .env.development",
+			"reason": "#2561: the step only copied the template to .env.development, and no remaining step in this lane reads it. Restore, build, package audit and analyzer tests run without app environment, so the copy was a dead failure surface.",
+			"removed_at": "2026-12-06"
+		},
+		{
+			"step_id": "ci.yml::guards::Test quality ratchet",
+			"reason": "#2614: check-quality-ratchet.ts and its vitest suite were replaced by the shared `conventions quality` command, which owns the measurement and its tests in the exact-pinned @radandevist/conventions package. The step in the same lane now runs that command on the same tree; no check was dropped, only its test process left this repository.",
+			"removed_at": "2026-12-07"
+		},
+		{
+			"step_id": "ci.yml::docs-react::Setup .NET",
+			"reason": "#2710: the docs-react job never runs .NET: it runs the action SHA binding and deploy-environment doc checks, the doc-links and docs-prune guards, the conventions copies check and React Doctor, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-build::Setup .NET",
+			"reason": "#2710: the front-build job never runs .NET: it runs the front production build and its CSS, font, smoke, React Compiler and runtime-env checks, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-guards::Setup .NET",
+			"reason": "#2710: the front-guards job never runs .NET: it runs the non-vitest front report-all test run, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::front-quality::Setup .NET",
+			"reason": "#2710: the front-quality job never runs .NET: it runs the front typecheck, lint, design-system, column-type and static-import checks, the paired red proofs and the Vitest shard coverage check, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::guards::Setup .NET",
+			"reason": "#2710: the guards job never runs .NET: it runs the CI guard suites and drift checks, the npm audit and formatter-scope tests, the front lint guard, project closure, tracked-file checks, API path-filter coverage, the quality ratchet and the pnpm catalog check, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
+		},
+		{
+			"step_id": "ci.yml::quality-js::Setup .NET",
+			"reason": "#2710: the quality-js job never runs .NET: it runs the repository format and lint, complexity bounds, lint-plugin tests and typecheck, generated-client typecheck, knip, and the shared TypeScript typecheck and tests, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
+			"removed_at": "2026-12-09"
 		}
 	]
 }

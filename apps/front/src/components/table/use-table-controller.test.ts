@@ -43,10 +43,10 @@ afterEach(() => {
 });
 
 const renderTableController = (options: UseTableControllerOptions) => {
-	let latest: UseTableControllerResult | undefined;
+	const onValue = vi.fn<(value: UseTableControllerResult) => void>();
 
 	const Probe = (props: { options: UseTableControllerOptions }): null => {
-		latest = useTableController(props.options);
+		onValue(useTableController(props.options));
 		return null;
 	};
 
@@ -65,10 +65,11 @@ const renderTableController = (options: UseTableControllerOptions) => {
 	return {
 		rerender: renderWith,
 		result: () => {
-			if (!latest) {
+			const lastCall = onValue.mock.lastCall;
+			if (!lastCall) {
 				throw new Error('useTableController did not render');
 			}
-			return latest;
+			return lastCall[0];
 		},
 	};
 };
@@ -157,7 +158,7 @@ describe('useTableController (hook, regression)', () => {
 		vi.useFakeTimers();
 
 		try {
-			const onSearchChange = vi.fn();
+			const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
 			let search: TableSearchParams = {
 				sortId: 'created_at',
 				sortOrder: 'desc',
@@ -205,7 +206,7 @@ describe('useTableController (hook, regression)', () => {
 	});
 
 	test('an external cursor reset key change resets pagination back to page 1', () => {
-		const onSearchChange = vi.fn();
+		const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
 		const baseOptions: UseTableControllerOptions = {
 			search: {
 				sortId: 'created_at',
@@ -247,7 +248,7 @@ describe('useTableController (hook, regression)', () => {
 	// convergence on the next render — without the fix, the draft would
 	// still echo the stale user input for one frame after the URL changes.
 	test('the open search-draft edit is dropped the same render the committed URL changes under it (browser back/forward, external URL writes)', () => {
-		const onSearchChange = vi.fn();
+		const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
 		const baseOptions: UseTableControllerOptions = {
 			search: { sortId: 'created_at', sortOrder: 'desc', size: 25 },
 			onSearchChange,
@@ -278,7 +279,7 @@ describe('useTableController (hook, regression)', () => {
 	});
 
 	test('a draft edit that is still in sync with the committed value is preserved across a no-op re-render', () => {
-		const onSearchChange = vi.fn();
+		const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
 		const baseOptions: UseTableControllerOptions = {
 			search: { sortId: 'created_at', sortOrder: 'desc', size: 25, q: 'abc' },
 			onSearchChange,
@@ -303,7 +304,7 @@ describe('useTableController (hook, regression)', () => {
 	test('resetDraftToCommitted cancels the debounce and snaps the draft back to the committed value', () => {
 		vi.useFakeTimers();
 		try {
-			const onSearchChange = vi.fn();
+			const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
 			const baseOptions: UseTableControllerOptions = {
 				search: { sortId: 'created_at', sortOrder: 'desc', size: 25, q: 'old' },
 				onSearchChange,

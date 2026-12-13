@@ -3,6 +3,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -51,10 +52,11 @@ public class BulkSeeder {
 	/// any other constraint is an unrelated unique-index violation and must not be treated as
 	/// "this natural key already exists" — see the class-level catch blocks below.
 	/// </summary>
-	private static bool _IsExpectedNaturalKeyViolation(DbUpdateException ex, IReadOnlySet<string> expectedConstraintNames) {
-		return ex.InnerException is Npgsql.PostgresException { SqlState: "23505" } pgEx
-			&& pgEx.ConstraintName is not null
-			&& expectedConstraintNames.Contains(pgEx.ConstraintName);
+	private static bool _IsExpectedNaturalKeyViolation(
+		DbUpdateException ex,
+		IReadOnlySet<string> expectedConstraintNames
+	) {
+		return PostgresErrors.IsUniqueViolationOnConstraint(ex, expectedConstraintNames);
 	}
 
 	/// <summary>

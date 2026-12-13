@@ -3,6 +3,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { WireDestination } from '~/lib/publishing/destination-overrides';
+import {
+	type FailureDetail,
+	failureDetailOf,
+} from '~/lib/publishing/publication-failure';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { toUntypedDestinations } from '~/lib/query/publication-wire';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
@@ -14,8 +19,8 @@ import type {
 	SchedulePostBody,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantMutationOptions,
-	buildTenantQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -49,6 +54,10 @@ export type TenantPublicationRow = {
 	lastError: string | null;
 	/** Failure category wire value on Failed/Paused rows (#647). */
 	failureCategory: string | null;
+	/** Stable code of the sentence the failure carries, else null (#2653). */
+	failureReason: string | null;
+	/** Numbers the failure sentence needs (failing segment, missing image), else undefined (#2653). */
+	failureDetail?: FailureDetail;
 	attempts: number;
 	/** The account is Active (not needs-reconnect / revoked / gone). */
 	accountUsable: boolean;
@@ -126,27 +135,16 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-// ── Query parameter builder ────────────────────────────────────────
-
 export const buildFindTenantPublicationsQueryParameters = (
 	variables: TenantPublicationsQueryVariables,
-) => {
-	const statuses = normalizeStatuses(variables.statuses);
-
-	return {
-		// The backend binds multi-value status filters as a single CSV string
-		// (Kiota exposes the param as a primitive — see the FindPublications
-		// handler's PublicationStatusCsv).
-		status: statuses?.join(','),
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.limit)
-			? String(variables.limit)
-			: undefined,
-	};
-};
+) => ({
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	// The backend binds multi-value status filters as one CSV string.
+	status: normalizeStatuses(variables.statuses)?.join(','),
+});
 
 // ── Row mapper ─────────────────────────────────────────────────────
 
@@ -185,6 +183,8 @@ const toTenantPublicationRow = (
 		externalUrl: normalizeNullableString(item.externalUrl),
 		lastError: normalizeNullableString(item.lastError),
 		failureCategory: normalizeNullableString(item.failureCategory),
+		failureReason: normalizeNullableString(item.failureReason),
+		failureDetail: failureDetailOf(item),
 		attempts: item.attempts ?? 0,
 		accountUsable: item.accountUsable ?? false,
 		superseded: item.superseded ?? false,
@@ -200,11 +200,12 @@ const toTenantPublicationRow = (
 
 // ── Query options ──────────────────────────────────────────────────
 
-export const tenantPublicationsQueryOptions = buildTenantQueryOptions<
+export const tenantPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPublicationsForTenantResponse,
 	TenantPublicationsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -242,11 +243,12 @@ const buildPublishNowBody = (destinations: WireDestination[]): PublishNowBody =>
 		? {}
 		: { destinations: toUntypedDestinations(destinations) };
 
-export const publishNowMutation = buildTenantMutationOptions<
+export const publishNowMutation = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{ postId: string; destinations: WireDestination[] }
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'publish-now'],
 		mutationFn: async (client, variables) => {
@@ -274,7 +276,7 @@ const buildScheduleBody = (variables: {
 	timeZone: createUntypedString(variables.timeZone),
 });
 
-export const schedulePostMutation = buildTenantMutationOptions<
+export const schedulePostMutation = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{
@@ -284,6 +286,7 @@ export const schedulePostMutation = buildTenantMutationOptions<
 		timeZone: string;
 	}
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'schedule'],
 		mutationFn: async (client, variables) => {

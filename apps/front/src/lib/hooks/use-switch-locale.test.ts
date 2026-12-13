@@ -3,9 +3,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	invalidate: vi.fn(),
-	setLocale: vi.fn(),
-	postBroadcast: vi.fn(),
+	invalidate: vi.fn<() => Promise<void>>(),
+	setLocale:
+		vi.fn<
+			(args: { data: { locale: string } }) => Promise<{ locale: string }>
+		>(),
+	postBroadcast: vi.fn<(channelName: string, data: unknown) => void>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -26,7 +29,7 @@ vi.mock('~/lib/tab-sync/broadcast-sync', () => ({
 }));
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
-	logger: { error: vi.fn() },
+	logger: { error: vi.fn<(message: string, ...args: unknown[]) => void>() },
 	toLogError: (error: unknown) =>
 		error instanceof Error ? error : new Error(String(error)),
 }));

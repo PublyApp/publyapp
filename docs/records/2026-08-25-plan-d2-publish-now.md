@@ -11,7 +11,7 @@
 ## Global constraints (blocking)
 
 - Analyzers PUBLY0001–0008 are errors: `is null`/`is not null` pattern matching; never `?? throw`; never the null-forgiving operator `!`; never `ToLower()` dispatch; wire DTOs carry no `Dto` suffix; handlers cache repeated body-getter results; services do not depend on other services (the publish-now service takes `AppDbContext` + `IJobEnqueuer` infrastructure only); staff/tenant-scoped service methods take their `tenantId`. Max 100 char lines; braces always on control flow.
-- No disable/suppression comments, no `[Fact(Skip)]`, no ruleset/guard loosening, no sub-agents/workers (`opencode`/`claude`/`codex` blocked, exit 86).
+- No disable/suppression comments, no `[Fact(Skip)]`, no ruleset/guard loosening, no sub-agents/workers (external harness CLIs blocked, exit 86).
 - Migrations are **expand-only** (new tables/indexes only) applied by the one-shot `migrate` service; locally `just db-add <Name> && just db-migrate`; `just ci-migration-expand-contract` stays green.
 - `LastError` ≤ 2 KB sanitised via `PublyApp.Api.Modules.SocialAccounts.Lib.LastErrorSanitiser.Sanitize` (reuse F20 — exists on develop). Never log secrets or session tokens. Every failure surfaced carries a human-readable cause and, where one exists, the next action (owner product rule 2026-08-22).
 - Errors are RFC 7807 via `TypedProblems.*`; `422` validation problems carry stable `errors` keys; malformed GUID in route → 400 via `Guid.TryParse`; entity not found → 404. Success shapes: action-only success → `200 Ok<ApiResponse>` with message + translationKey; list success → 200 with items + next cursor.

@@ -1,6 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
-import { API_BASE_URL, getSessionTokenFromBrowser } from './helpers/api';
+import {
+	API_BASE_URL,
+	getSessionTokenFromBrowser,
+	isApiPath,
+} from './helpers/api';
 import {
 	DRAWER_FORM_CALL_SITES,
 	type DrawerFormCallSiteId,
@@ -53,7 +57,7 @@ const DRAWER_VIEWPORTS = [
 	// `min-width`-gated rule wins inside its viewport depends on the real
 	// viewport, not the source. Round 24 closes the conditional side BY
 	// CONSTRUCTION at the source lane (see `findConditionalDrawerFormGeometryRules`
-	// in drawer-form.test.tsx: a conditional rule that changes the drawer
+	// in drawer-form-css.test.tsx: a conditional rule that changes the drawer
 	// form's geometry is a violation regardless of which widths this lane
 	// samples), so this spec verifies the real computed geometry rather than
 	// chasing ever-more breakpoints. The 1024px sample sits above every
@@ -93,11 +97,6 @@ type DrawerMeasurements = {
 	formMinHeight: string;
 	viewportHeight: number;
 	viewportWidth: number;
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 const mockDrawerDependencies = async (page: Page): Promise<void> => {

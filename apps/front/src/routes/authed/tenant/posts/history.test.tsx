@@ -9,8 +9,9 @@ import {
 	screen,
 	within,
 } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantPublicationRow } from '~/lib/query/tenant-publications';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -23,9 +24,13 @@ const mocks = vi.hoisted(() => ({
 	// window stays off until a fetch lands).
 	dataUpdatedAt: 0,
 	language: 'en',
-	invalidateTenantPublications: vi.fn(),
-	retry: vi.fn(),
-	markPublished: vi.fn(),
+	invalidateTenantPublications:
+		vi.fn<
+			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
+		>(),
+	retry: vi.fn<(input: { tenantId: string; publicationId: string }) => void>(),
+	markPublished:
+		vi.fn<(input: { tenantId: string; publicationId: string }) => void>(),
 	canPublish: true,
 }));
 
@@ -36,7 +41,7 @@ vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 		isPending: false,
 		isError: false,
 		error: mocks.queryError,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 		isFetching: false,
 		dataUpdatedAt: mocks.dataUpdatedAt,
 	}),
@@ -56,18 +61,13 @@ vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', async (importOriginal) => ({
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => mocks.canPublish,
-	}),
+	usePermissions: () => ({ status: 'ready', can: () => mocks.canPublish }),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+	useQueryClient: () => ({ invalidateQueries: vi.fn<() => Promise<void>>() }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -128,6 +128,9 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-category-message-fix-content': 'Provider refused content.',
 	'posts:publication-category-message-retry-later': 'Provider kept failing.',
 	'posts:publication-category-message-unknown': 'Outcome unclassified.',
+	'posts:publication-reason-already-maybe-published':
+		'It may already be on the provider.',
+	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-action-reconnect': 'Reconnect account',
 	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-attempts': 'attempts',
@@ -148,12 +151,6 @@ const EN_LABELS: TestLabelMap = {
 		'Failed · {{published}}/{{total}} published',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'posts:history-segments-progress': 'Thread progress',
 	'posts:history-segments-total': 'Whole thread',
 	'common:updated-at': 'Updated at',
@@ -163,6 +160,7 @@ const translate = (
 	key: string,
 	options?: {
 		cause?: string;
+		message?: string;
 		count?: number;
 		published?: number;
 		total?: number;
@@ -177,7 +175,9 @@ const translate = (
 	if (options?.count !== undefined) {
 		return `${options.count} ${value}`;
 	}
-	return options?.cause ? value.replace('{{cause}}', options.cause) : value;
+	return value
+		.replace('{{message}}', options?.message ?? '{{message}}')
+		.replace('{{cause}}', options?.cause ?? '{{cause}}');
 };
 
 vi.mock('react-i18next', () => ({
@@ -190,7 +190,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './history';
 
-const TenantPostsHistoryPage = Route.options.component as ComponentType;
+const TenantPostsHistoryPage = routeComponent(Route);
 
 const row = (overrides: Record<string, unknown>): TenantPublicationRow => ({
 	id: 'pub-1',
@@ -202,6 +202,7 @@ const row = (overrides: Record<string, unknown>): TenantPublicationRow => ({
 	externalUrl: 'https://bsky.app/role/team.publyapp.dev/post/1',
 	lastError: null,
 	failureCategory: null,
+	failureReason: null,
 	attempts: 0,
 	accountUsable: true,
 	superseded: false,
@@ -462,6 +463,23 @@ describe('TenantPostsHistoryPage', () => {
 			'Failed: Provider refused content.',
 			'Failed: Outcome unclassified.',
 		]);
+	});
+
+	test('a reason code shows its translated sentence, with the provider text after it', () => {
+		mocks.rows = [
+			row({
+				status: 'paused',
+				externalUrl: null,
+				failureCategory: 'needs_review',
+				failureReason: 'already_maybe_published',
+				lastError: 'timeout',
+			}),
+		];
+		render(<TenantPostsHistoryPage />);
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe('Paused: It may already be on the provider. (timeout)');
 	});
 
 	test('legacy rows without a category read as unknown (failed) or reconnect (paused)', () => {

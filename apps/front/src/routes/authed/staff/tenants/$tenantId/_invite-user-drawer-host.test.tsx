@@ -15,8 +15,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	action: {
 		status: 'idle' as 'idle' | 'blocked',
-		proceed: vi.fn(),
-		reset: vi.fn(),
+		proceed: vi.fn<() => void>(),
+		reset: vi.fn<() => void>(),
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
 	capturedOnDirtyChange: undefined as ((isDirty: boolean) => void) | undefined,
@@ -119,8 +119,8 @@ describe('InviteTenantUserDrawerHost', () => {
 		vi.clearAllMocks();
 		mocks.action = {
 			status: 'idle',
-			proceed: vi.fn(),
-			reset: vi.fn(),
+			proceed: vi.fn<() => void>(),
+			reset: vi.fn<() => void>(),
 		};
 		mocks.capturedShouldBlockFn = undefined;
 		mocks.capturedOnDirtyChange = undefined;
@@ -135,9 +135,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -150,9 +150,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen={false}
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -166,9 +166,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -182,9 +182,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen={false}
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
@@ -196,9 +196,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -214,9 +214,9 @@ describe('InviteTenantUserDrawerHost', () => {
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
-				onOpenChange={vi.fn()}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -242,7 +242,7 @@ describe('InviteTenantUserDrawerHost', () => {
 				isOpen
 				onOpenChange={onOpenChange}
 				onInvited={onInvited}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -251,14 +251,14 @@ describe('InviteTenantUserDrawerHost', () => {
 	});
 
 	test('re-arms nav bypass for route-controlled reopen after a guarded close', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		const { rerender } = render(
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -277,8 +277,8 @@ describe('InviteTenantUserDrawerHost', () => {
 				tenantId="tenant-1"
 				isOpen={false}
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
@@ -288,22 +288,22 @@ describe('InviteTenantUserDrawerHost', () => {
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
 	});
 
 	test('delegates close to host and does not mutate blocker state for pristine close', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 		render(
 			<InviteTenantUserDrawerHost
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
-				onInvited={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 

@@ -40,8 +40,8 @@ beforeEach(() => {
 const renderBar = (
 	props: Partial<ComponentProps<typeof FloatingSelectionBar>> = {},
 ) => {
-	const onClear = vi.fn();
-	const onSelectAllVisible = vi.fn();
+	const onClear = vi.fn<() => void>();
+	const onSelectAllVisible = vi.fn<() => void>();
 	const utils = render(
 		<FloatingSelectionBar
 			selectedCount={2}
@@ -122,8 +122,8 @@ describe('FloatingSelectionBar', () => {
 				selectedCount={2}
 				visibleCount={5}
 				allVisibleSelected={false}
-				onClear={vi.fn()}
-				onSelectAllVisible={vi.fn()}
+				onClear={vi.fn<() => void>()}
+				onSelectAllVisible={vi.fn<() => void>()}
 			>
 				<button type="button">Action</button>
 			</FloatingSelectionBar>,
@@ -139,8 +139,8 @@ describe('FloatingSelectionBar', () => {
 				selectedCount={0}
 				visibleCount={5}
 				allVisibleSelected={false}
-				onClear={vi.fn()}
-				onSelectAllVisible={vi.fn()}
+				onClear={vi.fn<() => void>()}
+				onSelectAllVisible={vi.fn<() => void>()}
 			>
 				<button type="button">Action</button>
 			</FloatingSelectionBar>,

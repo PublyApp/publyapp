@@ -5,48 +5,12 @@ import {
 	toStaffRoleDetails,
 	toStaffRoleRows,
 } from '~/lib/query/staff-roles';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import type {
 	GetStaffRoleByIdResult,
 	StaffRoleItem,
 } from '@org/client-ts/models/index';
-
-/** A Kiota payload with its `getValue()` wrappers recursively stripped. */
-type Unwrapped =
-	| string
-	| number
-	| boolean
-	| null
-	| Unwrapped[]
-	| { [key: string]: Unwrapped };
-
-const unwrapUntyped = (value: unknown): Unwrapped => {
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'getValue' in value &&
-		typeof (value as { getValue?: unknown }).getValue === 'function'
-	) {
-		return unwrapUntyped((value as { value?: unknown }).value);
-	}
-
-	if (Array.isArray(value)) {
-		return value.map((item) => unwrapUntyped(item));
-	}
-
-	if (value && typeof value === 'object') {
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-				key,
-				unwrapUntyped(nested),
-			]),
-		);
-	}
-
-	// Exhaustive by construction: primitives pass through, wrappers/arrays/
-	// objects recurse. The cast documents the invariant TS cannot infer.
-	return value as Unwrapped;
-};
 
 describe('toStaffRoleRows', () => {
 	// shell-r5-F3: a row with no readable name is malformed and is now
@@ -252,9 +216,9 @@ describe('buildCreateStaffRoleBody', () => {
 			emails: [],
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Platform admin');
-		expect(unwrapUntyped(body.description)).toBe('Full staff access');
-		expect(unwrapUntyped(body.permissions)).toEqual([
+		expect(untypedToJson(body.name)).toBe('Platform admin');
+		expect(untypedToJson(body.description)).toBe('Full staff access');
+		expect(untypedToJson(body.permissions)).toEqual([
 			'staff.users.read',
 			'staff.users.write',
 		]);
@@ -268,7 +232,7 @@ describe('buildCreateStaffRoleBody', () => {
 			emails: ['jamie@example.com', 'morgan@example.com'],
 		});
 
-		expect(unwrapUntyped(body.emails)).toEqual([
+		expect(untypedToJson(body.emails)).toEqual([
 			'jamie@example.com',
 			'morgan@example.com',
 		]);
@@ -282,7 +246,7 @@ describe('buildCreateStaffRoleBody', () => {
 			emails: [],
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Auditor');
+		expect(untypedToJson(body.name)).toBe('Auditor');
 		expect(body.description).toBeUndefined();
 		expect(body.permissions).toBeUndefined();
 		expect(body.emails).toBeUndefined();
@@ -296,8 +260,8 @@ describe('buildCreateStaffRoleBody', () => {
 			tone: '6',
 		});
 
-		expect(unwrapUntyped(body.icon)).toBe('star');
-		expect(unwrapUntyped(body.tone)).toBe('6');
+		expect(untypedToJson(body.icon)).toBe('star');
+		expect(untypedToJson(body.tone)).toBe('6');
 	});
 
 	test('#980: omits icon and tone from the create body when none was chosen', () => {

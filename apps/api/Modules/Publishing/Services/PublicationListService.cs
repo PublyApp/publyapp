@@ -29,6 +29,14 @@ public record PublicationListItem {
 	public required DateTime UpdatedAt { get; init; }
 	/// <summary>Failure category wire value on Failed/Paused rows, else null (#647).</summary>
 	public string? FailureCategory { get; init; }
+	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
+	public string? FailureReason { get; init; }
+	/// <summary>Failing thread segment (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegment { get; init; }
+	/// <summary>Thread length for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegmentTotal { get; init; }
+	/// <summary>Missing image (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureImage { get; init; }
 	/// <summary>Delivery attempts since the last retry (#647).</summary>
 	public int Attempts { get; init; }
 	/// <summary>True while the publication's account is Active and usable (#647).</summary>
@@ -179,37 +187,12 @@ public sealed class PublicationListService : IPublicationListService {
 		);
 	}
 
-	// Rows that failed before categories existed read as Reconnect (Paused) or
-	// Unknown (Failed) (#647).
-	private static PublicationFailureCategory _EffectiveCategory(Publication publication) {
-		return publication.FailureCategory ?? (
-			publication.Status == PublicationStatus.Paused
-				? PublicationFailureCategory.Reconnect
-				: PublicationFailureCategory.Unknown
-		);
-	}
-
-	private static bool _IsFailureStatus(Publication publication) {
-		return publication.Status is PublicationStatus.Failed or PublicationStatus.Paused;
-	}
-
-	private static string? _CategoryFor(Publication publication) {
-		return PublicationListService._IsFailureStatus(publication)
-			? PublicationFailureCategoryWire.Format(PublicationListService._EffectiveCategory(publication))
-			: null;
-	}
-
-	// Failed/Paused rows never show a blank cause (#2013), even legacy ones.
-	private static string? _CauseFor(Publication publication) {
-		return PublicationListService._IsFailureStatus(publication)
-			? PublicationFailureCategoryWire.CauseOrGeneric(
-				publication.LastError, PublicationListService._EffectiveCategory(publication))
-			: publication.LastError;
-	}
-
 	internal static PublicationListItem ToListItem(PublicationRow row, bool superseded, PostStatusSummary summary) {
 		// The excerpt shows what this destination publishes: post + its rendition.
 		var postBody = RenditionResolver.EffectiveRootText(row.PostBody, row.RenditionTexts);
+		var failure = PublicationFailureCategoryWire.ResolveForStatus(
+			row.Publication.Status, row.Publication.LastError, row.Publication.FailureReason, row.Publication.FailureDetail()
+		);
 		return new PublicationListItem {
 			Id = row.Publication.GetRequiredId(),
 			PostId = row.Publication.PostId,
@@ -220,8 +203,14 @@ public sealed class PublicationListService : IPublicationListService {
 			SocialAccountId = row.Publication.SocialAccountId,
 			AccountLabel = row.AccountHandle,
 			ExternalUrl = row.Publication.ExternalUrl,
-			LastError = PublicationListService._CauseFor(row.Publication),
-			FailureCategory = PublicationListService._CategoryFor(row.Publication),
+			LastError = failure.Cause,
+			FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
+			FailureSegment = failure.Detail.Segment,
+			FailureSegmentTotal = failure.Detail.SegmentTotal,
+			FailureImage = failure.Detail.Image,
+			FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
+				row.Publication.Status, row.Publication.FailureCategory, failure.Reason
+			),
 			Attempts = row.Publication.Attempts,
 			AccountUsable = row.AccountUsable,
 			Superseded = superseded,

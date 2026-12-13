@@ -1,28 +1,30 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { JSX, ReactNode, SubmitEventHandler } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode, SubmitEventHandler } from 'react';
 import { createElement } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantDetails,
+	toStaffTenantDetails,
+	useStaffTenantDetailsQuery,
+	useUpdateStaffTenantMutation,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	updateTenantMutation: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantDetails: vi.fn(),
-	useUpdateStaffTenantMutation: vi.fn(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	updateTenantMutation:
+		vi.fn<ReturnType<typeof useUpdateStaffTenantMutation>['mutateAsync']>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useUpdateStaffTenantMutation: vi.fn<typeof useUpdateStaffTenantMutation>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	useBlocker: vi.fn(),
+	useBlocker: vi.fn<(opts: { shouldBlockFn: () => boolean }) => void>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -37,19 +39,22 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				...props,
 			},
 			children,
@@ -375,24 +380,17 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+} from '~/__tests__/support/render-route';
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { Route } from './$tenantId-edit';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-const RouteComponent = Route.options.component as () => JSX.Element;
-
-const renderPage = () => {
-	return render(<RouteComponent />);
-};
-
-const buildTenant = (overrides: Record<string, unknown> = {}) => ({
+const buildTenant = (
+	overrides: Partial<StaffTenantDetails> = {},
+): StaffTenantDetails => ({
 	id: '11111111-1111-1111-1111-111111111111',
 	name: 'Acme Corporation',
 	code: 'ACME',
@@ -400,6 +398,9 @@ const buildTenant = (overrides: Record<string, unknown> = {}) => ({
 	usersCount: 12,
 	maxUsers: 12,
 	ownersCount: 2,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 0,
 	logoUrl: 'https://cdn.example.com/acme.png',
 	legalName: 'Acme Corporation Ltd',
 	description: 'A social media platform',
@@ -415,6 +416,8 @@ const buildTenant = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
+const RouteComponent = routeComponent(Route);
+
 describe('staff tenant edit route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -424,15 +427,19 @@ describe('staff tenant edit route', () => {
 		mocks.capturedShouldBlockFn = undefined;
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
-		mocks.useUpdateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.updateTenantMutation,
-			isPending: false,
-		});
+		mocks.useUpdateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantMutation>({
+				mutateAsync: mocks.updateTenantMutation,
+				isPending: false,
+			}),
+		);
 		mocks.toStaffTenantDetails.mockImplementation(() => buildTenant());
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: buildTenant(),
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: buildTenant(),
+				}),
+			),
 		);
 	});
 
@@ -442,19 +449,21 @@ describe('staff tenant edit route', () => {
 
 	test('renders the not-found view without logging out for a malformed id', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 400,
-					responseStatusCode: 400,
-					title: 'Bad Request',
-					detail: 'Invalid tenantId',
-					translationKey: 'malformed-id',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 400,
+						responseStatusCode: 400,
+						title: 'Bad Request',
+						detail: 'Invalid tenantId',
+						translationKey: 'malformed-id',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -462,18 +471,20 @@ describe('staff tenant edit route', () => {
 
 	test('renders a local not found view for 404 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 404,
-					responseStatusCode: 404,
-					title: 'Not Found',
-					detail: 'Missing tenant',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 404,
+						responseStatusCode: 404,
+						title: 'Not Found',
+						detail: 'Missing tenant',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-not-found')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -481,18 +492,20 @@ describe('staff tenant edit route', () => {
 
 	test('renders forbidden without logging out for 403 failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Forbidden',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Forbidden',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('forbidden-view')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
@@ -500,25 +513,27 @@ describe('staff tenant edit route', () => {
 
 	test('renders the details error view without logging out for ordinary problem failures', () => {
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 500,
-					responseStatusCode: 500,
-					title: 'Server Error',
-					detail: 'Unexpected failure',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					error: {
+						status: 500,
+						responseStatusCode: 500,
+						title: 'Server Error',
+						detail: 'Unexpected failure',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-details-error')).toBeTruthy();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
 	});
 
 	test('does not reset unsaved edits when tenant query data is remapped on rerender', () => {
-		const renderResult = renderPage();
+		const renderResult = renderRouteComponent(Route);
 		const nameInput = screen.getByLabelText(
 			'Organization name',
 		) as HTMLInputElement;
@@ -535,7 +550,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('keeps a dirty field but applies a genuine refetch change to other fields (r5-tenants-F2)', () => {
-		const renderResult = renderPage();
+		const renderResult = renderRouteComponent(Route);
 		const nameInput = screen.getByLabelText(
 			'Organization name',
 		) as HTMLInputElement;
@@ -550,7 +565,9 @@ describe('staff tenant edit route', () => {
 		const refetchedTenant = buildTenant({ maxUsers: 40 });
 		mocks.toStaffTenantDetails.mockImplementation(() => refetchedTenant);
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({ data: refetchedTenant }),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({ data: refetchedTenant }),
+			),
 		);
 
 		renderResult.rerender(<RouteComponent />);
@@ -564,7 +581,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('renders the edit form with tenant values and navigation action', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-edit-page')).toBeTruthy();
 		expect(screen.getByDisplayValue('Acme Corporation')).toBeTruthy();
@@ -575,7 +592,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('disables Save on a pristine form and enables it once a field is edited (r3-tenants-F17)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const saveButton = screen.getByRole('button', {
 			name: 'Save changes',
@@ -590,7 +607,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('renders the Identity, Contact, Regional, and Internal notes sections with the tenant values', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Identity')).toBeTruthy();
 		expect(screen.getByDisplayValue('Acme Corporation Ltd')).toBeTruthy();
@@ -621,7 +638,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('shows the copy-slug affordance and the metadata footer with created, updated, and last active', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('edit-tenant-slug').textContent).toBe('ACME');
 		const metadata = screen.getByTestId('edit-tenant-metadata').textContent;
@@ -635,7 +652,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Logo'), {
 			target: { value: '' },
@@ -656,7 +673,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Logo'), {
 			target: { value: 'https://cdn.example.com/new-logo.png' },
@@ -675,7 +692,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('warns when seats are set below the current member count without blocking submission', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '5' },
@@ -689,7 +706,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },
@@ -724,7 +741,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Legal name'), {
 			target: { value: '' },
@@ -745,7 +762,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Legal name'), {
 			target: { value: '  Acme Holdings  ' },
@@ -766,7 +783,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },
@@ -792,7 +809,7 @@ describe('staff tenant edit route', () => {
 	// allowed 1-4 characters and rejected anything over 128; these boundary
 	// cases pin the exact edges the API actually enforces.
 	test('blocks submission at exactly 4 characters (one below the API minimum)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Organization name'), {
 			target: { value: 'Acme' },
@@ -810,7 +827,7 @@ describe('staff tenant edit route', () => {
 		mocks.updateTenantMutation.mockResolvedValue({
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Organization name'), {
 			target: { value: 'Acme1' },
@@ -830,7 +847,7 @@ describe('staff tenant edit route', () => {
 		mocks.updateTenantMutation.mockResolvedValue({
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		const longName = 'A'.repeat(256);
 		fireEvent.change(screen.getByLabelText('Organization name'), {
@@ -848,7 +865,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('blocks submission at 257 characters (one above the API maximum) instead of round-tripping a 422', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Organization name'), {
 			target: { value: 'A'.repeat(257) },
@@ -863,7 +880,7 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('the reset-to-saved button restores saved values and hides once the form is clean', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
 
@@ -885,7 +902,7 @@ describe('staff tenant edit route', () => {
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -903,13 +920,13 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -918,13 +935,13 @@ describe('staff tenant edit route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const dialog = screen.getByRole('alertdialog');
 		fireEvent.click(
@@ -944,7 +961,7 @@ describe('staff tenant edit route', () => {
 		};
 		mocks.updateTenantMutation.mockRejectedValue(updateError);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },
@@ -980,7 +997,7 @@ describe('staff tenant edit route', () => {
 		};
 		mocks.updateTenantMutation.mockRejectedValue(updateError);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },
@@ -1012,7 +1029,7 @@ describe('staff tenant edit route', () => {
 			detail: 'Tenant update is temporarily unavailable.',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },
@@ -1038,7 +1055,7 @@ describe('staff tenant edit route', () => {
 		mocks.updateTenantMutation.mockRejectedValue(updateError);
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('Seats'), {
 			target: { value: '25' },

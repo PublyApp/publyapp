@@ -120,7 +120,7 @@ public sealed partial class CanaryProbeContainmentSpec {
 
 	[Fact]
 	public void ItShouldNeverPassTheProbeArgOrFlagThroughDeployManifests() {
-		var repoRoot = CanaryProbeContainmentSpec._FindRepoRoot();
+		var repoRoot = AppEnvironment.FindRepoRoot(AppContext.BaseDirectory);
 		var offenders = new List<string>();
 		var unreadable = new List<string>();
 
@@ -377,22 +377,4 @@ public sealed partial class CanaryProbeContainmentSpec {
 		}
 	}
 
-	// Walk further up for the repo root containing justfile (manifest paths are
-	// repo-root-relative).
-	private static string _FindRepoRoot() {
-		var current = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (current is not null) {
-			if (File.Exists(Path.Combine(current.FullName, "justfile"))) {
-				return current.FullName;
-			}
-
-			current = current.Parent;
-		}
-
-		throw new InvalidOperationException(
-			"Could not locate the repo root (justfile) above "
-				+ AppContext.BaseDirectory
-		);
-	}
 }

@@ -27,7 +27,7 @@ public sealed class RecoverStaleJobsJobSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldFenceOutTheExpiredOwnerWhenRecoveringAStaleRow() {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForQuartzAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM job_queue;");
 
 		// A worker claims the row, then "crashes": the negative lease puts
@@ -48,7 +48,7 @@ public sealed class RecoverStaleJobsJobSpec : IClassFixture<ApiFixture> {
 		var reclaimed = await job.RecoverAsync(CancellationToken.None);
 		reclaimed.Should().BeGreaterThan(0, "the expired lease must be recovered");
 
-		await using var verifyContext = await SpecDbHelper.CreateDbContextForQuartzAsync(this._Fixture);
+		await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var recovered = await verifyContext.JobQueue.SingleAsync(j => j.Id == rowId);
 		recovered.Status.Should().Be(JobQueueStatus.Pending);
 		recovered.LockToken.Should().BeNull(
@@ -83,7 +83,7 @@ public sealed class RecoverStaleJobsJobSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotRecoverARowWhoseLeaseIsStillLive() {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForQuartzAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM job_queue;");
 
 		var row = new JobQueueItem { JobType = RecoverStaleJobsJobSpec._JobType };
@@ -101,7 +101,7 @@ public sealed class RecoverStaleJobsJobSpec : IClassFixture<ApiFixture> {
 		await job.RecoverAsync(CancellationToken.None);
 
 		// A live lease is untouched: still Processing, token intact, owner can complete.
-		await using var verifyContext = await SpecDbHelper.CreateDbContextForQuartzAsync(this._Fixture);
+		await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var untouched = await verifyContext.JobQueue.SingleAsync(j => j.Id == rowId);
 		untouched.Status.Should().Be(JobQueueStatus.Processing);
 		untouched.LockToken.Should().Be(liveToken);

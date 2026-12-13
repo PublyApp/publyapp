@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -47,10 +47,10 @@ export const useImageHandoff = (tenantId: string) => {
 	const segmentIdsRef = useRef<ReadonlyMap<string, string>>(new Map());
 	const [attempts] = useState(() => createAttemptRegistry());
 
-	const clearIntent = () => {
+	const clearIntent = useCallback(() => {
 		stoppedByAttachRef.current = false;
 		resumeRef.current = null;
-	};
+	}, []);
 
 	// Unmount (route change, back) supersedes whatever is in flight.
 	useEffect(() => attempts.invalidate, [attempts]);
@@ -64,7 +64,7 @@ export const useImageHandoff = (tenantId: string) => {
 		const resume = resumeRef.current;
 		clearIntent();
 		resume?.();
-	}, [resumeRequested]);
+	}, [resumeRequested, clearIntent]);
 
 	/**
 	 * Attaches the deferred images to the created post. Resolves the asset id
@@ -183,15 +183,13 @@ export const useImageHandoff = (tenantId: string) => {
 		const keptResume = resumeRef.current;
 		setCause('');
 		setIsRetrying(true);
-		try {
-			await retryAttempt(
-				attempt,
-				postId,
-				keptResume,
-				finish,
-				refreshSegmentIds,
-			);
-		} catch (error) {
+		await retryAttempt(
+			attempt,
+			postId,
+			keptResume,
+			finish,
+			refreshSegmentIds,
+		).catch((error: unknown) => {
 			if (error instanceof AttemptCancelledError || raiseSessionEnd(error)) {
 				return;
 			}
@@ -200,9 +198,8 @@ export const useImageHandoff = (tenantId: string) => {
 					? t('posts:image-timed-out')
 					: t('common:an-error-occurred'),
 			);
-		} finally {
-			setIsRetrying(false);
-		}
+		});
+		setIsRetrying(false);
 	};
 
 	const retryAttempt = async (

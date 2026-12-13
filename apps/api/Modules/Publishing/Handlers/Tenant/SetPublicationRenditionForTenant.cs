@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 
@@ -144,7 +144,7 @@ public sealed class SetPublicationRenditionForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.RenditionUpdated,
+				Action: PublishingAuditActions.Publication.RenditionUpdated,
 				TargetId: publicationIdGuid,
 				Details: new {
 					TenantId = tenantId,

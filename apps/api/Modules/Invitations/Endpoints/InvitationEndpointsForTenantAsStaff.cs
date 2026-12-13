@@ -2,6 +2,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Modules.Invitations.Handlers;
 using PublyApp.Api.Modules.Invitations.Handlers.Staff;
 
 namespace PublyApp.Api.Modules.Invitations.Endpoints;

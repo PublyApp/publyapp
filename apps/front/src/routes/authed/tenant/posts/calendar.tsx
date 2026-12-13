@@ -20,13 +20,13 @@ import {
 import { ReadOnlyBadge, WorkspacePageHeader } from '../_workspace-page-parts';
 import { CALENDAR_PAGE_SIZE, postCalendarQueries } from './_queries';
 import { ScheduledPublicationAgenda } from './_scheduled-publication-agenda';
-import { buildVisibleMonthWindow } from './_scheduled-publication-helpers';
 import { useScheduledPublicationAllPages } from './_use-scheduled-publication-all-pages';
+import { useVisibleMonthWindow } from './_use-visible-month-window';
 
 const TenantPostsCalendarPage = () => {
 	const { t } = useTranslation(['posts', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const window_ = buildVisibleMonthWindow(new Date());
+	const window_ = useVisibleMonthWindow();
 	const { rows, isAggregating, shouldLogout, error, restart } =
 		useScheduledPublicationAllPages({
 			tenantId: tenantId ?? '',

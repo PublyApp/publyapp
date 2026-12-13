@@ -29,12 +29,15 @@ import {
 } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
-	useStaffTenantUsersQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
+	useStaffTenantUsersQuery: vi.fn<typeof useStaffTenantUsersQuery>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -104,40 +107,23 @@ vi.mock('react-i18next', () => ({
 // The candidate-list hook stays mocked (it's a different, already-covered
 // seam — see staff-tenant-users.test.ts for its own id-identity proof); only
 // the resolve/assign/unassign seam under test runs for real below.
-vi.mock('~/lib/query/staff-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantUsersQueryOptions: {
-		queryKey: () => ['staffTenantUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
-	toStaffTenantUserRows: (
-		items:
-			| {
-					id?: string;
-					userAccountId?: string;
-					email?: string;
-					firstName?: string | null;
-					lastName?: string | null;
-			  }[]
-			| null
-			| undefined,
-	) =>
-		(items ?? []).map((item) => ({
-			id: item.id ?? '',
-			userAccountId: item.userAccountId ?? '',
-			email: item.email ?? '',
-			firstName: item.firstName ?? null,
-			lastName: item.lastName ?? null,
-			avatarUrl: null,
-			status: 'active',
-			displayName:
-				[item.firstName, item.lastName].filter(Boolean).join(' ') ||
-				item.email ||
-				'',
-		})),
-}));
+vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenant-users')>();
+
+	return {
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantUsersQueryOptions: {
+			queryKey: () => ['staffTenantUsersQueryOptions'],
+			fetcher: () => Promise.resolve({}),
+		},
+		useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
+		// The real mapper, so display-name trimming and row validation are the
+		// production rules rather than a looser fake.
+		toStaffTenantUserRows: actual.toStaffTenantUserRows,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
@@ -171,9 +157,14 @@ const RESOLUTION_QUERY_KEY_PREFIX = [
 ];
 
 const buildFakeClient = () => {
-	const byUserAccountIdPost = vi.fn().mockResolvedValue(undefined);
-	const byUserAccountIdDelete = vi.fn().mockResolvedValue(undefined);
-	const assignmentResolutionPost = vi.fn();
+	const byUserAccountIdPost = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const byUserAccountIdDelete = vi
+		.fn<(userAccountId: string) => Promise<void>>()
+		.mockResolvedValue(undefined);
+	const assignmentResolutionPost =
+		vi.fn<(body: unknown) => Promise<Record<string, unknown>>>();
 
 	const byUserAccountId = (userAccountId: string) => ({
 		post: () => byUserAccountIdPost(userAccountId),
@@ -231,13 +222,15 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	fake = buildFakeClient();
 	mocks.getOrCreateStaffClient.mockReturnValue(fake.client);
-	mocks.useStaffTenantUsersQuery.mockReturnValue({
-		data: { data: FIXTURE_USERS, nextCursor: null },
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn(),
-	});
+	mocks.useStaffTenantUsersQuery.mockReturnValue(
+		stubHookResult<typeof useStaffTenantUsersQuery>({
+			data: { data: FIXTURE_USERS, nextCursor: null },
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>(),
+		}),
+	);
 	queryClient = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false },

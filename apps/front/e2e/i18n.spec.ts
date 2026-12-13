@@ -35,7 +35,7 @@ const setLocaleCookie = async (
 };
 
 test.describe('i18n', { tag: ['@i18n', '@713'] }, () => {
-	test('renders / with locale from cookie and updates html lang', async ({
+	test('renders / in the cookie locale rather than the pinned browser language', async ({
 		page,
 		baseURL,
 	}) => {
@@ -52,17 +52,24 @@ test.describe('i18n', { tag: ['@i18n', '@713'] }, () => {
 		);
 	});
 
-	test('falls back to English when locale cookie is unsupported', async ({
-		page,
-		baseURL,
-	}) => {
-		const resolvedBaseUrl = baseURL || DEFAULT_BASE_URL;
-		await setLocaleCookie(page, 'zz', resolvedBaseUrl);
-		await page.goto('/');
+	test.describe('unsupported locale cookie', () => {
+		// A non-English browser is what makes this assertion distinguish the
+		// browser language from the English fallback: the cookie is ignored and
+		// Accept-Language decides.
+		test.use({ locale: 'fr-FR' });
 
-		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-		await expect(page.getByTestId('landing-hero-title')).toHaveText(
-			'Publish everywhere your brands live',
-		);
+		test('is ignored and the browser language decides', async ({
+			page,
+			baseURL,
+		}) => {
+			const resolvedBaseUrl = baseURL || DEFAULT_BASE_URL;
+			await setLocaleCookie(page, 'zz', resolvedBaseUrl);
+			await page.goto('/');
+
+			await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+			await expect(page.getByTestId('landing-hero-title')).toHaveText(
+				'Publiez partout où vivent vos marques',
+			);
+		});
 	});
 });

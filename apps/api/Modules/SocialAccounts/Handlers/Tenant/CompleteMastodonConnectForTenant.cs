@@ -10,9 +10,9 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Publishing.Services;
+using PublyApp.Api.Modules.SocialAccounts.Audit;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Mastodon;
 using PublyApp.Api.Modules.SocialAccounts.Services;
@@ -119,8 +119,8 @@ public sealed class CompleteMastodonConnectForTenant {
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
 					Action: connected.WasKnown
-						? AuditActions.SocialAccountReconnected
-						: AuditActions.SocialAccountConnected,
+						? SocialAccountAuditActions.Socialaccount.Reconnected
+						: SocialAccountAuditActions.Socialaccount.Connected,
 					TargetId: item.Id,
 					Details: new {
 						TenantId = tenantId,

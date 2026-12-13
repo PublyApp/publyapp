@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -23,7 +24,7 @@ import {
 	TENANT_PUBLICATIONS_QUERY_KEY,
 	toTenantPublicationRows,
 } from '~/lib/query/tenant-publications';
-import { untypedNodeToJson } from '~/lib/testing/untyped-node-json';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import type {
 	PublishNowBody,
@@ -40,7 +41,10 @@ describe('publishNowMutation', () => {
 	const accountA = '01890a5d-ac96-774b-bcce-b302099a8057';
 	const accountB = '01890a5d-ac96-774b-bcce-b302099a8058';
 
-	const stubPost = () => vi.fn().mockResolvedValue({});
+	const stubPost = () =>
+		vi
+			.fn<(body: PublishNowBody | SchedulePostBody) => Promise<object>>()
+			.mockResolvedValue({});
 
 	const stubClient = (post: ReturnType<typeof stubPost>) =>
 		mocks.getOrCreateClient.mockReturnValue({
@@ -80,7 +84,7 @@ describe('publishNowMutation', () => {
 		const body = post.mock.calls[0]?.[0] as PublishNowBody;
 		// The old accountIds shape is never mixed in (the server refuses both).
 		expect(body.accountIds ?? null).toBeNull();
-		expect(untypedNodeToJson(body.destinations)).toEqual([
+		expect(untypedToJson(body.destinations)).toEqual([
 			{ socialAccountId: accountA },
 			{
 				socialAccountId: accountB,
@@ -128,17 +132,17 @@ describe('publishNowMutation', () => {
 		});
 
 		const body = post.mock.calls[0]?.[0] as SchedulePostBody;
-		expect(untypedNodeToJson(body.destinations)).toEqual([
+		expect(untypedToJson(body.destinations)).toEqual([
 			{
 				socialAccountId: accountA,
 				overrides: { segments: [{ position: 1, text: 'Follow-up for A' }] },
 			},
 			{ socialAccountId: accountB },
 		]);
-		expect(untypedNodeToJson(body.scheduledAtLocal)).toBe(
+		expect(untypedToJson(body.scheduledAtLocal)).toBe(
 			'2026-11-02T09:30:00.000Z',
 		);
-		expect(untypedNodeToJson(body.timeZone)).toBe('Europe/Paris');
+		expect(untypedToJson(body.timeZone)).toBe('Europe/Paris');
 		expect(body.accountIds ?? null).toBeNull();
 	});
 });
@@ -230,6 +234,7 @@ describe('toTenantPublicationRows', () => {
 			externalUrl: 'https://bsky.app/role/team.publyapp.dev/post/1',
 			lastError: null,
 			failureCategory: null,
+			failureReason: null,
 			attempts: 0,
 			accountUsable: false,
 			superseded: false,
@@ -248,6 +253,28 @@ describe('toTenantPublicationRows', () => {
 		expect(rows[1].accountUsable).toBe(true);
 		expect(rows[1].superseded).toBe(true);
 		expect(rows[1].customized).toBe(false);
+	});
+
+	test('carries the numbers a failure sentence needs', () => {
+		const [row] = toTenantPublicationRows({
+			data: [
+				{
+					id: '0198c7a2-0000-7000-8000-000000000005',
+					status: 'failed',
+					failureReason: 'media_missing',
+					failureSegment: 2,
+					failureSegmentTotal: 3,
+					failureImage: 1,
+				},
+			],
+			nextCursor: undefined,
+		});
+
+		expect(row.failureDetail).toEqual({
+			segment: 2,
+			segmentTotal: 3,
+			image: 1,
+		});
 	});
 
 	test('carries the post status and destination counts like a queue row', () => {
@@ -299,7 +326,9 @@ describe('tenantPublicationsQueryOptions', () => {
 	});
 
 	test('fetcher hits publishing.publications.get through the tenant client', async () => {
-		const get = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
+		const get = vi
+			.fn<() => Promise<{ data: unknown[]; nextCursor: null }>>()
+			.mockResolvedValue({ data: [], nextCursor: null });
 		mocks.getOrCreateClient.mockReturnValue({
 			publishing: { publications: { get } },
 		});

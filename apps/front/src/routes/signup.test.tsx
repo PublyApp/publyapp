@@ -1,21 +1,31 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	registerAndRequestEmailVerification: vi.fn(),
-	guard: vi.fn(),
+	navigate:
+		vi.fn<
+			(options: { to: string; search?: Record<string, unknown> }) => void
+		>(),
+	registerAndRequestEmailVerification: vi.fn<
+		(input: {
+			data: {
+				firstName: string;
+				lastName: string;
+				email: string;
+				password: string;
+			};
+		}) => Promise<{
+			status: 'sent' | 'failed';
+			email: string;
+			cause?: Record<string, unknown>;
+		}>
+	>(),
+	guard: vi.fn<() => Promise<void>>(),
 	signupsEnabled: false,
 }));
 
@@ -73,6 +83,7 @@ const EN_LABELS: TestLabelMap = {
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
+	min_length: 'Au moins {{min}} caractères.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -85,20 +96,14 @@ vi.mock('react-i18next', () => ({
 			}
 			return text;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: () => true },
 	}),
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 
 import { Route } from './signup';
-
-const renderSignUpRoute = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
 
 describe('signup route', () => {
 	test('declares the auth i18n namespace', () => {
@@ -123,7 +128,7 @@ describe('signup route', () => {
 	test('renders the closed state with the info banner and disabled fields', () => {
 		mocks.signupsEnabled = false;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('signup-closed-alert')).toBeTruthy();
 		expect(
@@ -140,7 +145,7 @@ describe('signup route', () => {
 	test('renders the enabled state with an active form and no banner', () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.queryByTestId('signup-closed-alert')).toBeNull();
 		expect(
@@ -158,7 +163,7 @@ describe('signup route', () => {
 			email: 'mara@northwind.co',
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -204,7 +209,7 @@ describe('signup route', () => {
 			},
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Test' },
@@ -248,7 +253,7 @@ describe('signup route', () => {
 			status: 400,
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -273,7 +278,7 @@ describe('signup route', () => {
 	test('rejects an 11-character password client-side without calling register', async () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -298,7 +303,7 @@ describe('signup route', () => {
 	test('shows validation errors and does not submit when names are blank or whitespace-only', async () => {
 		mocks.signupsEnabled = true;
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		// Whitespace-only, not truly empty: the native `required` attribute
 		// only rejects an empty string, so this is the case that only the
@@ -334,7 +339,7 @@ describe('signup route', () => {
 			errors: { Password: ['Password is too common.'] },
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },
@@ -356,6 +361,37 @@ describe('signup route', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
+	test('shows the translated password message for the code the API sent', async () => {
+		mocks.signupsEnabled = true;
+		mocks.registerAndRequestEmailVerification.mockRejectedValue({
+			status: 422,
+			errors: { Password: ['Password must be at least 12 characters long'] },
+			errorCodes: { Password: [{ code: 'min_length', params: { min: '12' } }] },
+		});
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByLabelText('First name'), {
+			target: { value: 'Mara' },
+		});
+		fireEvent.change(screen.getByLabelText('Last name'), {
+			target: { value: 'Okonkwo' },
+		});
+		fireEvent.change(screen.getByLabelText('Email address'), {
+			target: { value: 'mara@northwind.co' },
+		});
+		fireEvent.change(screen.getByLabelText('Password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+		await waitFor(() =>
+			expect(screen.getByText('Au moins 12 caractères.')).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Password must be at least 12 characters long'),
+		).toBeNull();
+	});
+
 	test('maps a 422 email validation failure onto the email field, not the password field', async () => {
 		mocks.signupsEnabled = true;
 		mocks.registerAndRequestEmailVerification.mockRejectedValue({
@@ -363,7 +399,7 @@ describe('signup route', () => {
 			errors: { Email: ['Email is already registered.'] },
 		});
 
-		renderSignUpRoute();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Mara' },

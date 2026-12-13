@@ -10,7 +10,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Impersonations.Services;
 
 using Xunit;
@@ -131,7 +131,7 @@ public sealed class RevokeSessionForTokenSpec
 
 		// Arrange: an impersonation session is created for the Acme
 		// tenant via the IImpersonationService.
-		var (_, impersonationToken) =
+		var (impersonatedTenantId, impersonationToken) =
 			await this._CreateImpersonationSessionViaServiceAsync();
 
 		// Act: call the ordinary-session revoke endpoint with the
@@ -154,11 +154,12 @@ public sealed class RevokeSessionForTokenSpec
 		problem.Should().NotBeNull();
 		Assert.NotNull(problem);
 
-		// Assert II: the impersonation token remains usable.
+		// Assert II: the impersonation token remains usable on its own tenant
+		// (an impersonation session is bound to the impersonated tenant, #2688).
 		using var authedRequest = new HttpRequestMessage(
 			HttpMethod.Get,
 			AppRoutes.Auth.GetUserAuthData
-		).WithSessionToken(impersonationToken);
+		).WithSessionToken(impersonationToken).WithTenantId(impersonatedTenantId);
 
 		using var authedResponse =
 			await this._Http.SendAsync(authedRequest);
@@ -169,7 +170,7 @@ public sealed class RevokeSessionForTokenSpec
 		await using var db = this._Fixture.OpenDb();
 
 		var impersonationEndedCount = await db.Context.AuditLog
-			.CountAsync(a => a.Action == AuditActions.ImpersonationEnded, default);
+			.CountAsync(a => a.Action == ImpersonationAuditActions.Impersonation.Ended, default);
 
 		impersonationEndedCount.Should().Be(0);
 	}

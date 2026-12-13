@@ -17,7 +17,9 @@ import { connect } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+
+import { execFileGh } from './ci-gh-api.ts';
+import { isDirectRun } from './is-direct-run.ts';
 
 const PORTS = [5454, 5000, 5050];
 const ENV_FILE = '.env.development';
@@ -122,9 +124,10 @@ const worktreeByBranch = (clone) => {
 	return byBranch;
 };
 
+// A failed gh read is an expected miss (null); malformed JSON from a successful read still throws.
 const ghJson = (args, clone) => {
-	const out = tryRun('gh', args, clone);
-	return out === null ? null : JSON.parse(out);
+	const result = execFileGh(args, undefined, clone);
+	return result.status === 0 ? JSON.parse(result.stdout) : null;
 };
 
 // Issue → existing branch, in the spec's order: open PR closing it, branch linked on
@@ -439,6 +442,30 @@ const readProgramSource = (worktree) => {
 	}
 };
 
+/** Polls until the stack is ready, the migration reports an error, or the boot budget runs out. */
+const waitUntilReady = async (errorFile, stop) => {
+	const startedAt = Date.now();
+	for (;;) {
+		await sleep(2000);
+		if (existsSync(errorFile)) {
+			process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
+			await stop('SIGINT', 1);
+			return;
+		}
+		const missing = await missingReadyTargets();
+		if (missing.length === 0) {
+			say('Prêt : API http://localhost:5000, interface http://localhost:5050');
+			return;
+		}
+		// 3 minutes covers a cold migration + boot (#2305 measured ~25 s on a warm DB).
+		if (Date.now() - startedAt > 180_000) {
+			process.stderr.write(`\n✖ ${readinessFailure(missing)}\n`);
+			await stop('SIGINT', 1);
+			return;
+		}
+	}
+};
+
 const main = async () => {
 	const ref = parseRef(process.argv.slice(2).join(' '));
 	const clone = mainClone();
@@ -460,23 +487,14 @@ const main = async () => {
 		'dev-migrate-error.txt',
 	);
 	rmSync(errorFile, { force: true });
-	const child = spawn(
-		'dotnet',
-		[
-			'run',
-			'--project',
-			'apps/apphost',
-			'--property:OpenApiGenerateDocuments=false',
-		],
-		{
-			cwd: worktree,
-			stdio: 'inherit',
-			// Own process group (#2305): signalling -pid reaches dotnet run, the
-			// AppHost, DCP and the Vite child. Without it a SIGINT to dev.ts only
-			// reached the launcher and left the stack (and its ports) behind.
-			detached: true,
-		},
-	);
+	const child = spawn('dotnet', ['run', '--project', 'apps/apphost'], {
+		cwd: worktree,
+		stdio: 'inherit',
+		// Own process group (#2305): signalling -pid reaches dotnet run, the
+		// AppHost, DCP and the Vite child. Without it a SIGINT to dev.ts only
+		// reached the launcher and left the stack (and its ports) behind.
+		detached: true,
+	});
 	let stopping = false;
 	const stop = async (signal, exitCode = 0) => {
 		if (stopping) {
@@ -506,31 +524,9 @@ const main = async () => {
 			process.exit(code ?? 0);
 		}
 	});
-	const startedAt = Date.now();
-	for (;;) {
-		await sleep(2000);
-		if (existsSync(errorFile)) {
-			process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
-			await stop('SIGINT', 1);
-			return;
-		}
-		const missing = await missingReadyTargets();
-		if (missing.length === 0) {
-			say('Prêt : API http://localhost:5000, interface http://localhost:5050');
-			return;
-		}
-		// 3 minutes covers a cold migration + boot (#2305 measured ~25 s on a warm DB).
-		if (Date.now() - startedAt > 180_000) {
-			process.stderr.write(`\n✖ ${readinessFailure(missing)}\n`);
-			await stop('SIGINT', 1);
-			return;
-		}
-	}
+	await waitUntilReady(errorFile, stop);
 };
 
-if (
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isDirectRun(import.meta.url)) {
 	await main();
 }

@@ -6,16 +6,23 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. It creates the stable 28 visible checks:
-one classifier (`CI classifier`), seven parallel verification jobs, two audit jobs,
-four API suite shards, four front Vitest shards, one e2e image build, one E2E
-smoke lane (every pull request, one stack), six E2E full shards (merge queue only),
+merge groups, and pushes to `develop`. Its 29 labels are the expanded topology,
+not a promise that 29 checks always appear: one classifier (`CI classifier`),
+seven parallel verification jobs, two audit jobs, four API suite shards, one API
+contract job, four front Vitest shards, one e2e image build, one E2E smoke lane
+(every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
-`develop`). The classifier emits the six lane decisions once; irrelevant lanes run
-named success sentinels rather than becoming skipped jobs. The two e2e test lanes are
-event-scoped on top of the classifier: a lane that does not belong to the current event
-reports `not_applicable` through the same sentinel, so the aggregate gate sees one
-consistent shape on `pull_request`, `merge_group` and `push`.
+`develop`). A job skipped by its `if:` before matrix expansion reports a single
+skipped check under its unexpanded name (for example `front-e2e (${{ matrix.shard }}/6)`),
+not one check per shard. The classifier emits the six lane decisions once. A single-lane job whose lane the
+classifier marks irrelevant is skipped at job level (`needs.classify.outputs.<lane> == 'true'`),
+so it never takes a runner, uploads no artifact, and reports `skipped`. The two multi-lane jobs
+are the exception: `guards` always runs because it owns always-applicable lanes, and `docs-react`
+runs when any of its quality, docs, or react lanes applies; each uploads one per-job artifact in
+which an inapplicable lane is `not_applicable` and records its sentinel step, and its `needs.*`
+parent result is `success` whenever the job runs. The two e2e test lanes are event-scoped on top
+of the classifier: a lane that does not belong to the current event is skipped the same way, so
+the aggregate gate sees one consistent shape on `pull_request`, `merge_group` and `push`.
 
 The single serial `verification` job was split into seven parallel jobs so no job sits
 behind a meta-check it does not need: `CI quality (JS)`, `CI quality (.NET)`, `CI
@@ -23,15 +30,23 @@ guard battery`, `CI docs and React Doctor`, `CI front build`, `CI front guards`,
 `CI front checks`.
 Every check that ran before still runs, in the job whose classifier lane gates it;
 the split only moved job boundaries and gives each job its own `ci-lane-result`
-artifact.
+artifact. One deliberate exception is a **certified develop push** (#2604): when this workflow
+already ran green on the exact commit, the six lanes are `false`, and the gate re-reads the run
+list. See [the record](../records/2026-12-05-spec-ci-certified-develop-push-skip.md).
 
 The eight predecessor PR workflows were removed in PR B. The external ruleset
 now requires only `ci-final-gate`; `deploy-images.yml` remains an independent
 push-only release workflow.
 
-The central reducer consumes one run-scoped `ci-lane-result` artifact per upstream
-job/matrix member and rejects missing, duplicate, stale, skipped, failed, or
-malformed evidence. Focused central checks are available with:
+The central reducer derives the expected upstream artifact set from the same classifier
+outputs and event, per job. A job selected by the classifier must supply its run-scoped
+`ci-lane-result` artifact and a successful `needs.*` result; a skipped single-lane job supplies
+neither and reports `skipped`. Inside that artifact each lane is either `relevant` with its
+executed step evidence or `not_applicable` with its sentinel step, which is why a multi-lane job
+can run while one of its lanes is inapplicable. The gate rejects missing, duplicate, stale,
+failed, or malformed evidence, and it also rejects an artifact or a success result from a job
+whose every classifier lane is inapplicable.
+Focused central checks are available with:
 
 ```bash
 pnpm test:ci-contracts
@@ -95,7 +110,7 @@ Local mirror (same property, same commands CI runs):
 pnpm format        # oxfmt --check over the repo globs in package.json
 pnpm lint          # repo-wide oxlint + disables/barrel guards
 just ci-knip       # knip: unused files/deps/exports/types + duplicate exports (#455)
-just ci-quality    # pnpm format + pnpm lint + dotnet restore+build (PublyApp.slnx, APP_ROLE=api) + just test-analyzers
+just ci-quality    # pnpm format + pnpm lint + dotnet restore+build (PublyApp.slnx, no app environment) + just test-analyzers
 # or the two halves separately:
 just ci-quality-dotnet   # dotnet restore + build (warnings as errors)
 just test-analyzers      # Roslyn analyzer unit suite
@@ -108,10 +123,10 @@ a scoped entry with an inline reason in `knip.ts`, never a blanket ignore.
 Root `knip.ts` itself is in the workflow's push `paths:` list and in the PR
 classifier regex, so config edits always re-run the step.
 
-CI needs `APP_ROLE=api` + `TRUSTED_PROXY_CIDRS` for the build step (the build boots the
-app to emit `openapi.json`; without the pin it fails fast in Production). The recipes
-pin both (`just ci-quality-dotnet` and `.github/workflows/ci.yml::quality-dotnet::{Restore,Build} .NET solution`
-both export `APP_ROLE=api`, `TRUSTED_PROXY_CIDRS=127.0.0.1/32`). Path filter mirrors the
+Builds never boot the app: after Build, an incremental target runs the just-built assembly's
+`openapi:generate` verb (no host, database or runtime configuration), and
+`pnpm openapi:generate` runs the same verb explicitly, so `just ci-quality-dotnet` and the CI
+`quality-dotnet` job need no app environment; neither lane materializes `.env.development`. Path filter mirrors the
 other gates' `Determine changed paths` pattern and covers: the workflow itself,
 `.oxlintrc.json`, `.oxfmtrc.json`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
 `turbo.json`, `.npmrc`, `Directory.Build.props`, `Directory.Build.targets`,
@@ -206,32 +221,71 @@ The suite is relevance-classified in CI: doc-only changes skip the heavy job whi
 the required `ci-final-gate` still reports (passing on verified-irrelevant
 changes, per the aggregate-gate contract).
 
-### API suite sharding (#1947)
+### API suite sharding (#1947, duration-balanced in #2615)
 
-The `api` job is a 4-way matrix (`api/1`..`api/4`, same shape as `front-vitest`). Each
-shard rebuilds and runs the drift steps, then `just test-api-shard <shard> 4` (the way to reproduce one CI shard locally; Unix only):
+The `api` job is an 8-way matrix (`api/1`..`api/8`, same shape as `front-vitest`). Each
+shard downloads the `Test` build made once by the `api-build` job and runs `just test-api-shard <shard> 8` (the way
+to reproduce one CI shard locally; Unix only). A separate `api-contract` job owns the Debug
+build, the `openapi.json` / `client-ts` drift checks, and the shard-partition proof once for
+the whole run, instead of repeating them in all eight shards:
 
+- `pnpm openapi:generate` builds and writes the OpenAPI document; `git diff --exit-code --
+  apps/api/openapi.json`, `just generate-client` and `check-tree-clean.ts packages/client-ts`
+  run once in `api-contract`. Its `ci-lane-result` artifact and `needs.api-contract.result`
+  are required by `ci-final-gate` exactly like a shard, so a failed or missing contract run
+  fails the gate closed.
+- The shards therefore never compile `Debug` and never install pnpm or workspace
+  dependencies: their remaining tools are node (already on the runner), `just` and the .NET
+  SDK, which is all `test-api-shard.ts` reads.
+- The `Test` build happens once, in the small `api-build` job (checkout, .NET, restore and
+  build of the Tests project only), which the shards `need` instead of the whole CI quality
+  (.NET) job, so they start as soon as the build and the upload are done. It uploads
+  `apps/api/.artifacts` (test bin + obj, without the `runtimes/` folders a Linux x64 runner
+  cannot load) as `api-test-build-<run_id>` with a `ci-api-build.json` stamp holding the
+  commit; retention is 3 days. Each shard downloads it and runs with `API_TEST_PREBUILT=1`:
+  `ci-api-build-stamp.ts verify` fails the shard when the stamp or
+  the test assembly is missing, and discovery and `dotnet test` run with `--no-build`. The
+  artifact name carries the run id, so a shard can only ever read the build of its own run;
+  the stamp proves the write step ran after a successful build of that run's commit, it does
+  not choose between builds. If a shard is re-run more than 3 days later the artifact has
+  expired and it fails closed: use "Re-run all jobs". Locally the variable is unset, so
+  `just test-api-shard` still builds if stale. `just ci-quality-dotnet` builds the same
+  `Test` project.
 - `packages/scripts-ts/src/shard-api-tests.ts <shard> <total>` discovers the real suite
-  once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** by
-  `sha256(fully-qualified class name) % total`, and prints the shard's `tests=<count>`
-  and `filter=<dotnet test --filter>`. Each class FQN is suffixed with `.` in the filter
-  so `Ns.FooSpec` never also selects `Ns.FooSpecExtra`.
+  once (`dotnet test --list-tests` on the `Test` build), assigns **whole classes** with the
+  shared heaviest-first planner (`weighted-shard-plan.ts`, also used by the e2e shards),
+  and prints the shard's `tests=<count>` and `filter=<dotnet test --filter>`. A shard is
+  packed onto the **parallel lanes named by `apps/api/Tests/AssemblyInfo.cs`** (four today),
+  so its cost is its slowest lane (makespan), not the summed class durations. Each class
+  FQN is suffixed with `.` in the filter so `Ns.FooSpec` never also selects `Ns.FooSpecExtra`.
+- xUnit collections are modelled as they run: sharing classes are one serial unit, and a
+  `DisableParallelization` collection runs after the parallel phase, one at a time. The
+  planner reads `AssemblyInfo.cs` and the attributes; xUnit randomises the start order, so
+  the predicted wall is a lower bound.
+- A class weighs its measured duration from `generated/api-test-timings.json`; an absent
+  class weighs **one second per listed test**. `gen-api-test-timings.ts` refreshes the file
+  only from a completed develop push within 90 % of the committed class count; never
+  hand-edit it.
+- The count uses that model plus 139 s fixed: 279 s at four and 251 s at eight. The 112 s
+  `ComprehensiveRateLimitingSpec` is the floor; the 28 s `AcmeTenantMutation` tail is why
+  four loses. Eight is the issue's width (six is within about 2 %, seven ties), not a 10 % rule.
 - The recipe runs that filter and **fails unless the executed total equals the assigned
   count**. There is no second discovery.
-- `ci-final-gate` requires all four `ci-lane-result` artifacts (`api/1`..`api/4`) plus
-  `needs.api.result == success`; a failed, cancelled, skipped or missing shard fails the
-  gate.
+- `ci-final-gate` requires all eight shard artifacts (`api/1`..`api/8`) plus the
+  `api-contract` artifact, with `needs.api.result` and `needs.api-contract.result` both
+  `success`; a failed, cancelled, skipped or missing input fails the gate.
 - `packages/scripts-ts/src/shard-api-tests.test.ts` runs against the real suite and
   proves every class is in exactly one shard and the union is the whole suite. It
-  builds the `Test` configuration if stale; it runs as `just ci-api-shard-partition`,
-  which the `Verify API shard partition` step runs in shard 1 only (every shard keeps
-  the step so the lane contract stays uniform) and `just ci` runs locally. Each shard
-  discovers the suite once for its own plan; the proof adds one discovery in shard 1.
-  Identical theory display names are listed once per row and all execute, so the
-  planner counts every listed line.
+  builds the `Test` configuration if stale; it runs once as
+  `just ci-api-shard-partition` from the `api-contract` job's
+  `Verify API shard partition` step, and `just ci` runs it locally. Running it once
+  (rather than in shard 1 of the test matrix) keeps every API test shard on the same
+  minimal step set, and the contract job is a required gate input so a failed proof
+  still blocks the merge. Identical theory display names are listed once per row and
+  all execute, so the planner counts every listed line.
 - `OpenApiContractSpec` is an ordinary suite class: it runs once, in the shard that owns
   it. The former dedicated contract step was removed because every shard job must run
-  the same steps (it would have run four extra times); `just ci-spec-drift` still runs
+  the same steps (it would have run one extra time per shard); `just ci-spec-drift` still runs
   it locally.
 - Each shard is its own runner with its own Testcontainers Postgres (no fixed name,
   host port or database name), so shards cannot collide. `AppHostOrchestrationGuardSpec`
@@ -554,7 +608,9 @@ switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head
   `up --no-build` resolves the same `${E2E_IMAGE_NS}-${service}:${E2E_IMAGE_TAG}` tags. The
   images never leave GitHub's infrastructure, and nothing is written to any registry.
 - The `e2e-cleanup` job short-circuits to success on fork runs (`::notice::`, nothing pushed →
-  nothing to delete) but keeps its `if: always()` aggregation role for the gate.
+  nothing to delete) but keeps its aggregation role for the gate: it is scheduled whenever the
+  e2e lane applies (`needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'`)
+  and its condition does not require the shards to succeed, so it still runs after a failed shard.
 
 The gate aggregation (`ci-final-gate`) is untouched: `needs.e2e-build.outputs.fork` only routes
 steps inside jobs; job results, the matrix (`shard: [1, 2, 3, 4]`), and the required-check
@@ -566,9 +622,10 @@ a same-repo run performs.
 Re-running only the **failed jobs** of an `e2e-test` run ("Re-run failed jobs") can **never**
 succeed, no matter what caused the original failure — see issue #1063. The e2e images are
 per-run scratch, tagged `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`, and the workflow's `e2e-cleanup`
-job runs with `if: always()`, so it deletes them even when the shards failed (correct: nothing
-should retain scratch images, and a partial re-run must not silently test the previous attempt's
-build). A partial re-run does not re-run the `e2e-build` job, so the shards would pull the previous
+job is scheduled whenever the e2e lane applies and does not require the shards to succeed, so it
+deletes them even when the shards failed (correct: nothing should retain scratch images, and a
+partial re-run must not silently test the previous attempt's build). A partial re-run does not
+re-run the `e2e-build` job, so the shards would pull the previous
 attempt's tag, which no longer exists — the pull fails with `manifest unknown`, which looks like a
 registry problem and sends you diagnosing the wrong thing (observed on PR #1056).
 

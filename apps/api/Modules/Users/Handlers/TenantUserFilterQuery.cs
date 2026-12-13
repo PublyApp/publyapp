@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+
+using PublyApp.Api.Modules.Users.Entities;
+
+namespace PublyApp.Api.Modules.Users.Handlers;
+
+/// <summary>
+/// Shared query-filter parsing and validator allowlists for every endpoint that
+/// filters tenant users by search/status — currently the list
+/// (<c>FindTenantUsersAsStaff</c>) and export (<c>ExportTenantUsersAsStaff</c>)
+/// endpoints. Keeping this in one place means a new <see cref="TenantUserStatus"/>
+/// member is accepted by every consumer instead of silently 422ing on the
+/// endpoints whose allowlist wasn't updated.
+/// </summary>
+public static partial class TenantUserFilterQuery {
+	// Source of truth: nameof() - rename-safe, no hardcoded strings to maintain.
+	private static readonly string[] _AllowedStatuses = [
+		nameof(TenantUserStatus.Active),
+		nameof(TenantUserStatus.Suspended),
+		nameof(TenantUserStatus.GloballySuspended),
+	];
+
+	// Snake-case the PascalCase enum member names once at type init. The wire
+	// contract uses snake_case tokens (e.g. "globally_suspended"); collapsing to
+	// lowercase via .ToLowerInvariant() would yield "globallysuspended" and
+	// break the existing wire format. Both the comparison set and the display
+	// string derive from the same conversion so they stay in sync.
+	[GeneratedRegex("(?<!^)([A-Z])")]
+	private static partial Regex _SnakeCaseBoundaryRegex();
+
+	private static string _ToSnakeCase(string value) {
+		return TenantUserFilterQuery._SnakeCaseBoundaryRegex().Replace(value, "_$1").ToLowerInvariant();
+	}
+
+	public static readonly HashSet<string> AllowedStatusSet =
+		new(TenantUserFilterQuery._AllowedStatuses.Select(TenantUserFilterQuery._ToSnakeCase), StringComparer.OrdinalIgnoreCase);
+
+	public static readonly string AllowedStatusesDisplay =
+		string.Join(", ", TenantUserFilterQuery._AllowedStatuses.Select(TenantUserFilterQuery._ToSnakeCase).Order());
+
+	public static IReadOnlySet<TenantUserStatus>? ParseStatuses(string? status) {
+		if (status is null) {
+			return null;
+		}
+
+		var trimmed = status.Trim();
+		if (trimmed.Length == 0) {
+			return null;
+		}
+
+		var parts = trimmed
+			.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (parts.Length == 0) {
+			return null;
+		}
+
+		var statuses = new HashSet<TenantUserStatus>();
+		foreach (var part in parts) {
+			TenantUserStatus? parsed = UserAccount.ParseTenantStatus(part);
+			if (parsed is { } parsedStatus) {
+				statuses.Add(parsedStatus);
+			}
+		}
+
+		return statuses.Count > 0 ? statuses : null;
+	}
+
+}

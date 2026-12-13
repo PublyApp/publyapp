@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -145,7 +146,7 @@ public sealed class SuspendTenantAsStaffSpec
 			.Be(HttpStatusCode.OK);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantSuspended,
+			TenantAuditActions.Tenant.Suspended,
 			seededTenant.TenantId
 		);
 		auditLog.Should().NotBeNull();
@@ -421,22 +422,14 @@ public sealed class SuspendTenantAsStaffSpec
 		string namePrefix,
 		TenantStatus status
 	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = status,
-			MaxUsers = 10,
-		};
-
-		await db.Context.Tenant.AddAsync(tenant);
-		await db.Context.SaveChangesAsync();
-
-		return new SeededTenantSnapshot(
-			TenantId: tenant.GetRequiredId(),
-			Name: tenant.Name
+		var name = $"{namePrefix} {Guid.NewGuid():N}";
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: status
 		);
+
+		return new SeededTenantSnapshot(TenantId: tenantId, Name: name);
 	}
 
 	private async Task<AuditLog?> _GetLatestAuditLogAsync(

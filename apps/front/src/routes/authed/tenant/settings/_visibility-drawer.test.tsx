@@ -72,7 +72,7 @@ describe('visibility drawer', () => {
 			<VisibilityDrawer
 				account={account}
 				tenantId="t1"
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(open: boolean) => void>()}
 			/>,
 		);
 
@@ -84,8 +84,8 @@ describe('visibility drawer', () => {
 	});
 
 	test('ItShouldSaveTheChosenVisibilityAndClose', async () => {
-		const onOpenChange = vi.fn();
-		saveImpl = vi.fn().mockResolvedValue(undefined);
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		saveImpl = vi.fn<typeof saveImpl>().mockResolvedValue(undefined);
 		const user = userEvent.setup();
 		render(
 			<VisibilityDrawer
@@ -112,8 +112,8 @@ describe('visibility drawer', () => {
 	});
 
 	test('ItShouldKeepTheDrawerOpenAndSayWhyWhenTheSaveFails', async () => {
-		const onOpenChange = vi.fn();
-		saveImpl = vi.fn().mockRejectedValue({
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		saveImpl = vi.fn<typeof saveImpl>().mockRejectedValue({
 			status: 422,
 			translationKey: 'social-account-visibility-unsupported',
 			detail: 'Only Mastodon and Pixelfed accounts have a post visibility.',
@@ -134,7 +134,11 @@ describe('visibility drawer', () => {
 
 	test('ItShouldRenderNothingWhileNoAccountIsTargeted', () => {
 		render(
-			<VisibilityDrawer account={null} tenantId="t1" onOpenChange={vi.fn()} />,
+			<VisibilityDrawer
+				account={null}
+				tenantId="t1"
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+			/>,
 		);
 
 		expect(screen.queryByTestId('social-account-visibility-drawer')).toBeNull();

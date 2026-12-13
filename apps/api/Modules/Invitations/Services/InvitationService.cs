@@ -4,7 +4,6 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Jobs;
@@ -45,7 +44,6 @@ public record CreateStaffInvitationArgs(
 public record CreateTenantInvitationArgs(
 	string Email,
 	Guid TenantId,
-	string TenantName,
 	List<Guid> RoleIds,
 	Guid InvitedByUserId
 );
@@ -241,18 +239,7 @@ public class InvitationService : IInvitationService {
 		var email = args.Email;
 		var roleIds = args.RoleIds;
 		var invitedByUserId = args.InvitedByUserId;
-		var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-		var expiresAt = DateTime.UtcNow.AddDays(7);
-
-		var invitation = Invitation.CreateStaffInvitationWithRoles(
-			email,
-			roleIds,
-			invitedByUserId,
-			expiresAt,
-			token
-		);
-
-		invitation.ValidateInvitationType();
+		var invitation = Invitation.IssueForStaff(email, roleIds, invitedByUserId, DateTime.UtcNow);
 
 		// Fold (design §5.4): the invitation and its email job are enqueued in ONE
 		// transaction — the invitation is saved first so its store-generated uuidv7 id is
@@ -282,7 +269,7 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		return (invitation, token);
+		return (invitation, invitation.Token);
 	}
 
 	public async Task<CreateTenantInvitationResult> CreateTenantInvitationAsync(
@@ -305,18 +292,13 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-		var expiresAt = DateTime.UtcNow.AddDays(7);
-
-		var invitation = Invitation.CreateTenantInvitationWithRoles(
+		var invitation = Invitation.IssueForTenant(
 			email,
 			tenantId,
 			roleIds,
 			invitedByUserId,
-			expiresAt,
-			token
+			DateTime.UtcNow
 		);
-		invitation.ValidateInvitationType();
 
 		// Fold (design §5.4): invitation + email job enqueued in ONE transaction; the
 		// invitation is saved first so its uuidv7 id is available for the job payload.
@@ -344,7 +326,7 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		return new CreateTenantInvitationResult.Success(invitation, token);
+		return new CreateTenantInvitationResult.Success(invitation, invitation.Token);
 	}
 
 	public async Task<Role?> GetStaffRoleAsync(
@@ -379,11 +361,9 @@ public class InvitationService : IInvitationService {
 	) {
 		var normalizedEmail = email.ToLowerInvariant();
 		var invitationQuery =
-			from inv in this._DbContext.Invitation
+			from inv in this._DbContext.Invitation.Where(Invitation.IsOpen(DateTime.UtcNow))
 			where inv.Email == normalizedEmail
 				&& inv.Scope == scope
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv;
 
 		return await invitationQuery.AnyAsync(cancellationToken);
@@ -396,12 +376,10 @@ public class InvitationService : IInvitationService {
 	) {
 		var normalizedEmail = email.ToLowerInvariant();
 		var invitationQuery =
-			from inv in this._DbContext.Invitation
+			from inv in this._DbContext.Invitation.Where(Invitation.IsOpen(DateTime.UtcNow))
 			where inv.Email == normalizedEmail
 				&& inv.Scope == InvitationScope.Tenant
 				&& inv.TenantId == tenantId
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv;
 
 		return await invitationQuery.AnyAsync(cancellationToken);
@@ -430,11 +408,9 @@ public class InvitationService : IInvitationService {
 		var normalizedEmails = emails.Select(e => e.ToLowerInvariant()).ToList();
 
 		var existingEmails = await (
-			from inv in this._DbContext.Invitation.AsNoTracking()
+			from inv in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(DateTime.UtcNow))
 			where normalizedEmails.Contains(inv.Email)
 				&& inv.Scope == scope
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv.Email
 		).ToListAsync(cancellationToken);
 
@@ -485,12 +461,10 @@ public class InvitationService : IInvitationService {
 		var now = DateTime.UtcNow;
 
 		var existingEmails = await (
-			from inv in this._DbContext.Invitation.AsNoTracking()
+			from inv in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where normalizedEmails.Contains(inv.Email)
 				&& inv.Scope == InvitationScope.Tenant
 				&& inv.TenantId == tenantId
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > now
 			select inv.Email
 		).ToListAsync(cancellationToken);
 
@@ -506,32 +480,20 @@ public class InvitationService : IInvitationService {
 		await using var tx = await this._DbContext.Database
 			.BeginTransactionAsync(cancellationToken);
 		try {
-			var expiresAt = DateTime.UtcNow.AddDays(7);
+			var now = DateTime.UtcNow;
 			var invitationTokens = new List<(string Email, string Token)>();
 			var newInvitations = new List<Invitation>();
 
 			foreach (var item in invitations) {
-				// Generate unique token per invitation (one per email)
-				var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
-				// Use factory to create invitation with multiple roles
-				var invitation = Invitation.CreateStaffInvitationWithRoles(
-					item.Email,
-					item.RoleIds,
-					invitedByUserId,
-					expiresAt,
-					token
-				);
-
-				// Validate invitation type
-				invitation.ValidateInvitationType();
+				// The entity draws a unique token and sets the expiry (one invitation per email)
+				var invitation = Invitation.IssueForStaff(item.Email, item.RoleIds, invitedByUserId, now);
 
 				// Add invitation (EF Core will also track the InvitationRole junction records)
 				this._DbContext.Invitation.Add(invitation);
 				newInvitations.Add(invitation);
 
 				// Collect email and token for sending emails later
-				invitationTokens.Add((item.Email, token));
+				invitationTokens.Add((item.Email, invitation.Token));
 			}
 
 			// Save all invitations first (single INSERT) so their store-generated uuidv7

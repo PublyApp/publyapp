@@ -1,24 +1,7 @@
-import { IconWorld } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import logoSvg from '~/assets/gray-ui/logo.svg';
 import { ThemeToggle } from '~/components/app-shell/theme/theme-toggle';
-import { buttonVariants } from '~/components/ui/button.variants';
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu';
-import { useSwitchLocale } from '~/lib/hooks/use-switch-locale';
-import { cn } from '~/lib/utils';
-
-import {
-	isSupportedLanguage,
-	LOCALE_LABELS,
-	SUPPORTED_LANGUAGES,
-} from '@org/shared-ts/lib/i18n/shared';
+import { LanguageSwitchButton } from '~/components/i18n/language-switch';
 
 type SimpleLayoutProps = {
 	children: ReactNode;
@@ -33,53 +16,6 @@ type SimpleLayoutProps = {
  */
 const STANDALONE_TOPBAR_ACTION_BTN_CLASS =
 	'h-9 w-9 rounded-full border-(--publy-border) text-(--publy-foreground-muted)';
-
-const LanguageSwitchButton = () => {
-	const { t, i18n } = useTranslation('common');
-	const { switchLocale, isSwitching } = useSwitchLocale();
-	const currentLocale = isSupportedLanguage(i18n.resolvedLanguage)
-		? i18n.resolvedLanguage
-		: SUPPORTED_LANGUAGES[0];
-
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				className={cn(
-					buttonVariants({ variant: 'outline', size: 'icon' }),
-					STANDALONE_TOPBAR_ACTION_BTN_CLASS,
-				)}
-				aria-label={t('language')}
-				data-testid="tenant-portal-language-button"
-			>
-				<IconWorld aria-hidden="true" className="size-4" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" sideOffset={8}>
-				<DropdownMenuRadioGroup
-					value={currentLocale}
-					onValueChange={(value) => {
-						if (isSwitching || value === currentLocale) {
-							return;
-						}
-						if (isSupportedLanguage(value)) {
-							switchLocale(value);
-						}
-					}}
-				>
-					{SUPPORTED_LANGUAGES.map((locale) => (
-						<DropdownMenuRadioItem
-							key={locale}
-							value={locale}
-							disabled={isSwitching}
-							data-testid={`tenant-portal-language-${locale}`}
-						>
-							{LOCALE_LABELS[locale]}
-						</DropdownMenuRadioItem>
-					))}
-				</DropdownMenuRadioGroup>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
-};
 
 /**
  * Slim standalone header (logo left; color-scheme + language icon buttons
@@ -97,7 +33,10 @@ export const SimpleLayout = ({ children }: SimpleLayoutProps) => {
 				<img src={logoSvg} alt="PublyApp" className="size-7" />
 				<div className="flex items-center gap-2">
 					<ThemeToggle className={STANDALONE_TOPBAR_ACTION_BTN_CLASS} />
-					<LanguageSwitchButton />
+					<LanguageSwitchButton
+						className={STANDALONE_TOPBAR_ACTION_BTN_CLASS}
+						testIdPrefix="tenant-portal-language"
+					/>
 				</div>
 			</header>
 			<main className="flex flex-1 flex-col items-center justify-center px-4 py-10">

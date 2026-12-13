@@ -74,6 +74,15 @@ public interface IPostService {
 		Guid postId,
 		CancellationToken cancellationToken = default);
 
+	/// <summary>
+	/// Wire status (draft/scheduled/published/partial/failed) of each post, DERIVED from its
+	/// publications (Epic D §2). A post with no destination is "draft". The stored
+	/// <c>Post.Status</c> column is never read for the API.
+	/// </summary>
+	Task<IReadOnlyDictionary<Guid, string>> FindDerivedStatusesAsync(
+		IReadOnlyCollection<Guid> postIds,
+		CancellationToken cancellationToken = default);
+
 	Task<bool> DeleteForTenantAsync(
 		Guid tenantId,
 		Guid id,
@@ -304,8 +313,10 @@ public class PostService : IPostService {
 		).ToListAsync(cancellationToken);
 		var assetsByPost = pageAssets.ToLookup(a => a.PostId);
 
+		var statuses = await this.FindDerivedStatusesAsync(pagePostIds, cancellationToken);
 		var items = results.Select(p => PostService.ToListItem(
 			p,
+			statuses[p.GetRequiredId()],
 			assetsByPost[p.GetRequiredId()].ToList()
 		)).ToList();
 
@@ -648,11 +659,31 @@ public class PostService : IPostService {
 		).AnyAsync(cancellationToken);
 	}
 
-	internal static PostListItem ToListItem(Post post, IReadOnlyList<PostMediaAsset> assets) {
+	public async Task<IReadOnlyDictionary<Guid, string>> FindDerivedStatusesAsync(
+		IReadOnlyCollection<Guid> postIds,
+		CancellationToken cancellationToken = default
+	) {
+		var ids = postIds.ToList();
+		var summaries = await PostStatusSummaryQuery.SummarizeAsync(
+			this._DbContext, ids, cancellationToken
+		);
+		return ids.ToDictionary(
+			id => id,
+			id => PostStatusDerivation.FormatPostStatus(
+				summaries.GetValueOrDefault(id, PostStatusSummaryQuery.Empty).Status
+			)
+		);
+	}
+
+	internal static PostListItem ToListItem(
+		Post post,
+		string status,
+		IReadOnlyList<PostMediaAsset> assets
+	) {
 		return new PostListItem {
 			Id = post.GetRequiredId(),
 			ProjectId = post.ProjectId,
-			Status = PostWire.FormatStatus(post.Status),
+			Status = status,
 			BodyPreview = post.Body.Length <= PostService._BodyPreviewLength
 				? post.Body
 				: post.Body[..PostService._BodyPreviewLength],

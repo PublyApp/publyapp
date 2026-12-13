@@ -1,17 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
 const LOGO_FIXTURE_PATH = new URL('./fixtures/logo.png', import.meta.url)
 	.pathname;
 const UPLOADED_LOGO_URL = '/files/uploads/2026/07/logo.png';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 /** Mocks the staff image-upload endpoint (which returns a root-relative
  * `/files/...` url per BE-4) and the served-file path the front resolves it

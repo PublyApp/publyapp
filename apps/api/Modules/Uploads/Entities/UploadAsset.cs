@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -25,15 +24,11 @@ namespace PublyApp.Api.Modules.Uploads.Entities;
 /// <c>size_bytes</c> over non-<see cref="UploadAssetState.Deleted"/> rows, so
 /// releasing a failed upload MUST remove its row (not merely flip state).
 /// </summary>
-[Table("upload_assets")]
 public class UploadAsset : BaseAttributes, INoTenantEntity {
-	[Column("relative_path")]
 	public required string RelativePath { get; set; }
 
-	[Column("size_bytes")]
 	public required long SizeBytes { get; set; }
 
-	[Column("content_type")]
 	public required string ContentType { get; set; }
 
 	/// <summary>
@@ -41,10 +36,8 @@ public class UploadAsset : BaseAttributes, INoTenantEntity {
 	/// <c>staff_upload</c>). Recorded so per-purpose policy (quota tiers, private
 	/// asset prefixes) can layer onto this table without a schema change.
 	/// </summary>
-	[Column("purpose")]
 	public required string Purpose { get; set; }
 
-	[Column("created_by_user_id")]
 	public required Guid CreatedByUserId { get; set; }
 
 	[JsonIgnore]
@@ -54,10 +47,8 @@ public class UploadAsset : BaseAttributes, INoTenantEntity {
 	}
 	private Users.Entities.User? _CreatedByUser;
 
-	[Column("state")]
 	public UploadAssetState State { get; set; } = UploadAssetState.Reserved;
 
-	[Column("reference_count")]
 	public int ReferenceCount { get; set; }
 
 	/// <summary>
@@ -66,7 +57,6 @@ public class UploadAsset : BaseAttributes, INoTenantEntity {
 	/// earlier state holds. The sweeper additionally rechecks
 	/// <see cref="ReferenceCount"/> == 0 at delete time, closing the TOCTOU race.
 	/// </summary>
-	[Column("delete_not_before")]
 	public DateTime? DeleteNotBefore { get; set; }
 }
 

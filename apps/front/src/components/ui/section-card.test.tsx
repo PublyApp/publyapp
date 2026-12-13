@@ -27,7 +27,7 @@ describe('SectionCard', () => {
 	});
 
 	test('SectionCardLink calls its handler', () => {
-		const onClick = vi.fn();
+		const onClick = vi.fn<() => void>();
 		render(<SectionCardLink onClick={onClick}>Voir tout</SectionCardLink>);
 		fireEvent.click(screen.getByRole('button', { name: 'Voir tout' }));
 		expect(onClick).toHaveBeenCalledTimes(1);

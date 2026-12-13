@@ -1,10 +1,27 @@
 import type { z } from 'zod';
 
 import type { AppLocale } from '../lib/i18n/resources';
+import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '../lib/user-identity-limits';
 import type { ZodI18n } from '../lib/zod/zod-i18n';
 
-export const getEmailFieldSchema = (z: ZodI18n) => {
+/** The plain zod namespace; `ZodI18n` is a superset, so both server and
+ * language-bound callers satisfy it. */
+type ZodNamespace = typeof z;
+
+export const getEmailFieldSchema = (z: ZodNamespace) => {
 	return z.email().min(1).max(120);
+};
+
+/** Form-facing variant of `getEmailFieldSchema`: at most 120 characters,
+ * then the e-mail format check with the caller's translated message. */
+export const getEmailFieldSchemaWithMessage = (
+	z: ZodNamespace,
+	message: string,
+) => {
+	return z.string().max(120).pipe(z.email(message));
 };
 
 const SPECIAL_CHAR_REGEX = /[`!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/;
@@ -58,8 +75,8 @@ export const getSendEmailUpdateEmailSchema = (z: ZodI18n) => {
 
 export const getRegisterSchema = (z: ZodI18n) => {
 	return getLoginSchema(z).extend({
-		firstName: z.string().trim().min(1).max(100),
-		lastName: z.string().trim().min(1).max(100),
+		firstName: z.string().trim().min(1).max(FIRST_NAME_MAX_LENGTH),
+		lastName: z.string().trim().min(1).max(LAST_NAME_MAX_LENGTH),
 	});
 };
 

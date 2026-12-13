@@ -11,6 +11,7 @@ import type {
 	AccountProfileResult,
 	UpdateAccountProfileBody,
 } from '@org/client-ts/models/index';
+import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 import { getUserFullName } from '@org/shared-ts/utils/user.utils';
 
 export type TenantAccountProfile = {
@@ -144,11 +145,7 @@ export const accountProfileQueryOptions = {
 		tenantId,
 	],
 	fetcher: (variables: { tenantId: string | null }) => {
-		if (!variables.tenantId) {
-			throw new Error('tenantId is required for account role query');
-		}
-
-		return fetchAccountProfile(variables.tenantId);
+		return fetchAccountProfile(requireTenantId(variables.tenantId));
 	},
 };
 

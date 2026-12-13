@@ -28,6 +28,15 @@ describe('buildFindStaffInvitationsQueryParameters', () => {
 		});
 	});
 
+	test('keeps the legacy numeric limit, including zero', () => {
+		expect(
+			buildFindStaffInvitationsQueryParameters({
+				cursor: undefined,
+				size: 0,
+			}),
+		).toEqual({ limit: '0' });
+	});
+
 	test('omits empty values', () => {
 		expect(
 			buildFindStaffInvitationsQueryParameters({
@@ -86,7 +95,7 @@ describe('buildBulkRevokeStaffInvitationsBody', () => {
 
 describe('invalidateStaffInvitations', () => {
 	test('invalidates the shared staff-invitations scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffInvitations({ invalidateQueries } satisfies Pick<
 			QueryClient,

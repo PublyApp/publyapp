@@ -1,17 +1,25 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import { cleanup, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	StaffTenantDetails,
+	toStaffTenantDetails,
+	toStaffTenantUsage,
+	useStaffTenantDetailsQuery,
+	useStaffTenantUsageQuery,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
-	toStaffTenantDetails: vi.fn(),
-	useStaffTenantDetailsQuery: vi.fn(),
-	toStaffTenantUsage: vi.fn(),
-	useStaffTenantUsageQuery: vi.fn(),
+	toStaffTenantDetails: vi.fn<typeof toStaffTenantDetails>(),
+	useStaffTenantDetailsQuery: vi.fn<typeof useStaffTenantDetailsQuery>(),
+	toStaffTenantUsage: vi.fn<typeof toStaffTenantUsage>(),
+	useStaffTenantUsageQuery: vi.fn<typeof useStaffTenantUsageQuery>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -116,22 +124,14 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 }));
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
 }));
+
+import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import { Route } from './usage';
 
-const buildQueryResult = (overrides: Record<string, unknown> = {}) => ({
-	data: undefined,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	refetch: vi.fn().mockResolvedValue(undefined),
-	...overrides,
-});
-
-const TENANT = {
+const TENANT: StaffTenantDetails = {
 	id: '11111111-1111-1111-1111-111111111111',
 	name: 'Acme Corporation',
 	code: 'ACME',
@@ -139,8 +139,21 @@ const TENANT = {
 	usersCount: 12,
 	maxUsers: 50,
 	ownersCount: 4,
+	pendingInvitationsCount: 0,
+	expiringSoonInvitationsCount: 0,
+	rolesCount: 0,
 	logoUrl: null,
+	legalName: null,
+	description: null,
+	websiteUrl: null,
+	billingEmail: null,
+	supportEmail: null,
+	defaultLocale: null,
+	timezone: null,
+	notes: null,
+	lastActivityAt: null,
 	createdAt: new Date('2026-07-01T09:00:00Z'),
+	updatedAt: null,
 };
 
 const USAGE = {
@@ -153,25 +166,25 @@ const USAGE = {
 	computedAt: new Date('2026-08-26T09:30:00Z'),
 };
 
-const renderPage = () => {
-	const Component = Route.options.component as () => JSX.Element;
-
-	return render(<Component />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff tenant usage route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.useStaffTenantDetailsQuery.mockReturnValue(
-			buildQueryResult({
-				data: { tenantId: TENANT.id },
-			}),
+			stubHookResult<typeof useStaffTenantDetailsQuery>(
+				buildQueryResult({
+					data: { tenantId: TENANT.id },
+				}),
+			),
 		);
 		mocks.toStaffTenantDetails.mockReturnValue(TENANT);
 		mocks.useStaffTenantUsageQuery.mockReturnValue(
-			buildQueryResult({
-				data: { tenantId: TENANT.id },
-			}),
+			stubHookResult<typeof useStaffTenantUsageQuery>(
+				buildQueryResult({
+					data: { tenantId: TENANT.id },
+				}),
+			),
 		);
 		mocks.toStaffTenantUsage.mockReturnValue(USAGE);
 	});
@@ -181,7 +194,7 @@ describe('staff tenant usage route', () => {
 	});
 
 	test('renders the usage stat cards and the computed-at freshness line (#168 trap 3)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-tenant-usage-page')).toBeTruthy();
 
@@ -201,8 +214,8 @@ describe('staff tenant usage route', () => {
 		expect(shell.textContent).toContain('Computed Aug 26, 2026');
 
 		// The Usage tab is active inside the section nav.
-		const activeTab = screen.getByText('Usage');
-		expect(activeTab.getAttribute('aria-current')).toBe('page');
+		const activeTab = screen.getByRole('tab', { name: 'Usage' });
+		expect(activeTab.getAttribute('aria-selected')).toBe('true');
 	});
 
 	test('shows no-activity copy when the tenant has no recorded activity', () => {
@@ -211,25 +224,27 @@ describe('staff tenant usage route', () => {
 			lastActivityAt: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('No activity recorded yet')).toBeTruthy();
 	});
 
 	test('renders the usage error view inside the shell when the usage query fails', () => {
 		mocks.useStaffTenantUsageQuery.mockReturnValue(
-			buildQueryResult({
-				error: {
-					status: 403,
-					responseStatusCode: 403,
-					title: 'Forbidden',
-					detail: 'Missing permission',
-				},
-				isError: true,
-			}),
+			stubHookResult<typeof useStaffTenantUsageQuery>(
+				buildQueryResult({
+					error: {
+						status: 403,
+						responseStatusCode: 403,
+						title: 'Forbidden',
+						detail: 'Missing permission',
+					},
+					isError: true,
+				}),
+			),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Transparent failure: the error view replaces the cards, the shell
 		// (identity + tabs) still renders so the user keeps their bearings.

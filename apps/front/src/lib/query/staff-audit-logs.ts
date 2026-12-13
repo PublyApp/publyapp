@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -11,8 +12,8 @@ import type {
 	GetAuditLogActionsResponse,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 } from '@org/shared-ts/lib/query/create-hooks';
 
 export type StaffAuditLogsQueryVariables = {
@@ -94,9 +95,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 const END_OF_DAY_SUFFIX = 'T23:59:59';
 
 /** The API parses `end_date` with `DateTime.TryParse` (RoundtripKind), so a
@@ -162,7 +160,13 @@ export const buildFindStaffAuditLogsQueryParameters = (
 	const actions = normalizeActions(variables.actions);
 
 	return {
-		q: normalizeString(variables.q),
+		...toListQueryParameters({
+			q: variables.q,
+			sortId: variables.sortId,
+			sortOrder: variables.sortOrder,
+			size: variables.size,
+			pagination: { kind: 'cursor', cursor: variables.cursor },
+		}),
 		unknownActor: variables.unknownActor === true ? 'true' : undefined,
 		// The backend binds multi-value action filters as a single CSV string
 		// (Kiota exposes the param as a primitive — see the FindAuditLogs
@@ -170,12 +174,6 @@ export const buildFindStaffAuditLogsQueryParameters = (
 		actions: actions?.join(','),
 		startDate: normalizeString(variables.startDate),
 		endDate: normalizeEndDate(variables.endDate),
-		sortId: normalizeString(variables.sortId),
-		sortOrder: variables.sortOrder,
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.size)
-			? String(variables.size)
-			: undefined,
 	};
 };
 
@@ -205,11 +203,12 @@ export const toStaffAuditLogRows = (
 	return rows;
 };
 
-export const staffAuditLogsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindAuditLogsResponse,
 	StaffAuditLogsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -227,11 +226,12 @@ export const staffAuditLogsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffAuditLogActionsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogActionsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetAuditLogActionsResponse,
 	Record<string, never>
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOG_ACTIONS_QUERY_KEY],
 		fetcher: async (client) => {
@@ -247,11 +247,12 @@ export const staffAuditLogActionsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffAuditLogDetailsQueryOptions = buildStaffQueryOptions<
+export const staffAuditLogDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	AuditLogDetail,
 	StaffAuditLogDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_AUDIT_LOG_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -269,11 +270,12 @@ export const staffAuditLogDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const exportStaffAuditLogsMutationOptions = buildStaffMutationOptions<
+export const exportStaffAuditLogsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ArrayBuffer | undefined,
 	StaffAuditLogExportInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY, 'export'],
 		mutationFn: (client, variables) => {

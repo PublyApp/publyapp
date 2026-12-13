@@ -1,7 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { openSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Smokes the built front production server the way the workflow did: start it,
 // poll the home page until it answers, then prove the served HTML links a
@@ -62,6 +63,6 @@ const run = async () => {
 	}
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

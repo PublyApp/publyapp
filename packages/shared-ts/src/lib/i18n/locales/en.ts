@@ -13,6 +13,7 @@ import staffJobs from '../json/staff-jobs.en.json' with { type: 'json' };
 import staffTenantActivity from '../json/staff-tenant-activity.en.json' with { type: 'json' };
 import staffTenantRoles from '../json/staff-tenant-roles.en.json' with { type: 'json' };
 import staffUsers from '../json/staff-users.en.json' with { type: 'json' };
+import validation from '../json/validation.en.json' with { type: 'json' };
 import { I18N_NAMESPACES } from '../namespaces';
 import type { NamespaceResource } from '../shared';
 
@@ -24,6 +25,7 @@ import type { NamespaceResource } from '../shared';
 const resourceEN = {
 	common,
 	'response-message': responseMessage,
+	validation,
 	auth,
 	account,
 	settings,

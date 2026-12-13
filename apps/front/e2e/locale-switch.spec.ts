@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
+
 import { loginAsStaffAdmin } from './helpers/login';
 
 const otherLocale = (locale: string | null): 'en' | 'fr' =>
@@ -74,3 +76,59 @@ test.describe('locale switch', { tag: ['@i18n', '@806'] }, () => {
 			.toBe(targetLocale);
 	});
 });
+
+test.describe(
+	'locale switch — anonymous first visit',
+	{ tag: ['@i18n', '@806'] },
+	() => {
+		// Fresh browser, French locale: no storage state, no locale cookie. The
+		// browser's Accept-Language alone must decide the first render (D1), and
+		// the visit must not write the cookie.
+		test.use({
+			locale: 'fr-FR',
+			storageState: { cookies: [], origins: [] },
+		});
+
+		test('renders the login page in French without writing a locale cookie', async ({
+			page,
+			context,
+		}) => {
+			await page.goto('/login');
+
+			await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+			await expect(
+				page.getByRole('heading', { name: 'Se connecter' }),
+			).toBeVisible();
+			await expect(page).toHaveTitle('Connexion à PublyApp');
+
+			const cookies = await context.cookies();
+			expect(cookies.some((cookie) => cookie.name === LOCALE_COOKIE_KEY)).toBe(
+				false,
+			);
+		});
+
+		test('the auth-page switch flips to English and stores the explicit choice', async ({
+			page,
+			context,
+		}) => {
+			await page.goto('/login');
+
+			await page.getByTestId('auth-layout-language-button').click();
+			await page.getByTestId('auth-layout-language-en').click();
+
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en', {
+				timeout: 10_000,
+			});
+			const cookies = await context.cookies();
+			expect(
+				cookies.find((cookie) => cookie.name === LOCALE_COOKIE_KEY)?.value,
+			).toBe('en');
+		});
+
+		test('the landing page header offers the switch too', async ({ page }) => {
+			await page.goto('/');
+
+			await expect(page.getByTestId('landing-language-button')).toBeVisible();
+		});
+	},
+);

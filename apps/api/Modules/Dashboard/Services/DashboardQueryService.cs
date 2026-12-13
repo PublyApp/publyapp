@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -104,7 +104,7 @@ public class DashboardQueryService : IDashboardQueryService {
 	) {
 		return this._GetDailySeriesAsync(
 			args,
-			AuditActions.LoginSucceeded,
+			AuthAuditActions.Auth.Login.Succeeded,
 			cancellationToken
 		);
 	}
@@ -116,7 +116,7 @@ public class DashboardQueryService : IDashboardQueryService {
 	) {
 		return this._GetDailySeriesAsync(
 			args,
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			cancellationToken
 		);
 	}

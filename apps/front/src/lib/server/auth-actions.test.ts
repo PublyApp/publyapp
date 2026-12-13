@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	registerPost: vi.fn(),
-	requestPasswordResetPost: vi.fn(),
-	requestEmailVerificationPost: vi.fn(),
-	checkEmailVerificationTokenGet: vi.fn(),
-	checkResetPasswordTokenGet: vi.fn(),
+	registerPost: vi.fn<(body: unknown) => Promise<object>>(),
+	requestPasswordResetPost: vi.fn<(body: unknown) => Promise<object>>(),
+	requestEmailVerificationPost: vi.fn<(body: unknown) => Promise<object>>(),
+	checkEmailVerificationTokenGet:
+		vi.fn<(options?: unknown) => Promise<object>>(),
+	checkResetPasswordTokenGet: vi.fn<(options?: unknown) => Promise<object>>(),
 }));
 
 vi.mock('../api-client/client-manager', () => ({
@@ -59,6 +60,7 @@ vi.mock('@tanstack/react-start', () => ({
 }));
 
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
+import { FIRST_NAME_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
@@ -82,16 +84,25 @@ describe('RegisterInputSchema', () => {
 		expect(RegisterInputSchema.parse(validInput).firstName).toBe('Jamie');
 	});
 
-	test('rejects a firstName over 100 characters (kept in sync with the shared register schema)', () => {
+	test('accepts FIRST_NAME_MAX_LENGTH characters and rejects one more (kept in sync with the shared register schema)', () => {
+		expect(
+			RegisterInputSchema.parse({
+				...validInput,
+				firstName: 'a'.repeat(FIRST_NAME_MAX_LENGTH),
+			}).firstName,
+		).toHaveLength(FIRST_NAME_MAX_LENGTH);
 		expect(() =>
-			RegisterInputSchema.parse({ ...validInput, firstName: 'a'.repeat(101) }),
-		).toThrow();
+			RegisterInputSchema.parse({
+				...validInput,
+				firstName: 'a'.repeat(FIRST_NAME_MAX_LENGTH + 1),
+			}),
+		).toThrow(/firstName/);
 	});
 
 	test('rejects a blank lastName (kept in sync with the shared register schema)', () => {
 		expect(() =>
 			RegisterInputSchema.parse({ ...validInput, lastName: '   ' }),
-		).toThrow();
+		).toThrow(/lastName/);
 	});
 
 	test('enforces PASSWORD_MIN_LENGTH, not the shared schema’s shorter min-8 rule', () => {
@@ -101,7 +112,7 @@ describe('RegisterInputSchema', () => {
 		// would pass a threshold of 1, so it proves nothing.
 		expect(() =>
 			RegisterInputSchema.parse({ ...validInput, password: '0123456789' }),
-		).toThrow();
+		).toThrow(/password/);
 	});
 
 	test('accepts a password length the shared min-8 rule would accept but the 12-char policy rejects', () => {

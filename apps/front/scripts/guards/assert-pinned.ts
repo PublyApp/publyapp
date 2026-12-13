@@ -60,7 +60,8 @@ const resolveRange = (name: string, rawRange: unknown): string | null => {
 	if (rawRange == null) {
 		return null;
 	}
-	const range = String(rawRange);
+	const range =
+		typeof rawRange === 'string' ? rawRange : (JSON.stringify(rawRange) ?? '');
 	if (!range.startsWith('catalog:')) {
 		return range;
 	}

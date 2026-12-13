@@ -10,7 +10,6 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -40,7 +39,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 				SeedConstants.Tenants.AcmeName
 			);
-			string userId = await SuspendTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+			string userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 				this._Http, staffToken, tenantId, TestConstants.AcmeUserEmail
 			);
 
@@ -82,7 +81,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 				SeedConstants.Tenants.TechStartName
 			);
-			string userId = await SuspendTenantUserAsStaffSpec._GetUserIdByEmailAsync(
+			string userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
 				this._Http, staffToken, tenantId, TestConstants.TechStartAdminEmail
 			);
 
@@ -103,7 +102,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		public async Task
 		ItShouldReturnBadRequestWhenSuspendingAdminWhoseOnlyPeerIsGloballySuspended() {
 			string staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-			var seeded = await this._SeedTenantAdminWithSuspendedPeerAsync();
+			var seeded = await TenantTestHelper.SeedTenantAdminWithSuspendedPeerAsync(this._Fixture, "Suspend Admin Tenant", "tenant-suspend-admin", "tenant-suspend-peer");
 
 			string url = SuspendTenantUserAsStaffSpec._GetSuspendUrl(
 				seeded.TenantId.ToString(),
@@ -201,33 +200,6 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		}
 
 		// Helper methods
-		private static async Task<string> _GetUserIdByEmailAsync(
-			HttpClient http,
-			string staffToken,
-			Guid tenantId,
-			string email
-		) {
-			string url = PathUtils.Join(
-				Routes.Staff.Root,
-				Routes.Users.ForTenantAsStaff.RootFn(tenantId.ToString()),
-				"?limit=50"
-			);
-			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url)
-				.WithSessionToken(staffToken);
-			using HttpResponseMessage response = await http.SendAsync(request);
-			_ = response.EnsureSuccessStatusCode();
-
-			FindUsersResponse? result = await response.Content.ReadFromJsonAsync<FindUsersResponse>();
-			if (result is null) {
-				throw new InvalidOperationException("Failed to deserialize user list response");
-			}
-
-			TenantUserItem? user = result.Data.FirstOrDefault(
-				u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)
-			);
-			return user is null ? throw new InvalidOperationException($"User with email '{email}' not found in tenant") : user.Id;
-		}
-
 		private record FindUsersResponse {
 			public List<TenantUserItem> Data { get; init; } = [];
 			public string? NextCursor { get; init; }
@@ -241,65 +213,5 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			public string? AvatarUrl { get; init; }
 			public string Status { get; init; } = string.Empty;
 		}
-
-		private async Task<SeededTenantAdminScenario>
-		_SeedTenantAdminWithSuspendedPeerAsync() {
-			await using var db = this._Fixture.OpenDb();
-
-			var unique = Guid.NewGuid().ToString("N");
-			var user = new User {
-				Email = $"tenant-suspend-admin-{unique}@example.com",
-				Password = "unused",
-				FirstName = "Tenant",
-				LastName = "Admin",
-				Status = UserStatus.Active,
-				IsVerified = true,
-			};
-			var suspendedPeer = new User {
-				Email = $"tenant-suspend-peer-{unique}@example.com",
-				Password = "unused",
-				FirstName = "Suspended",
-				LastName = "Peer",
-				Status = UserStatus.Suspended,
-				IsVerified = true,
-			};
-			var tenant = new Tenant {
-				Name = $"Suspend Admin Tenant {unique}",
-				Code = Guid.NewGuid().ToString("N")[..12],
-				Status = TenantStatus.Active,
-				MaxUsers = 100,
-			};
-
-			await db.Context.User.AddRangeAsync(user, suspendedPeer);
-			await db.Context.Tenant.AddAsync(tenant);
-			await db.Context.SaveChangesAsync();
-
-			var tenantId = tenant.GetRequiredId();
-			var accounts = new[] {
-				UserAccount.CreateTenantAccount(user.GetRequiredId(), tenantId),
-				UserAccount.CreateTenantAccount(suspendedPeer.GetRequiredId(), tenantId),
-			};
-
-			await db.Context.UserAccount.AddRangeAsync(accounts);
-			await db.Context.SaveChangesAsync();
-
-			foreach (var account in accounts) {
-				await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(
-					db.Context,
-					tenantId,
-					account.GetRequiredId()
-				);
-			}
-
-			return new SeededTenantAdminScenario(
-				user.GetRequiredId(),
-				tenantId
-			);
-		}
-
-		private sealed record SeededTenantAdminScenario(
-			Guid UserId,
-			Guid TenantId
-		);
 	}
 }

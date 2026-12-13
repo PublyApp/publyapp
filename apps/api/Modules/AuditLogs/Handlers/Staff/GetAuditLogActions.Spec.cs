@@ -5,7 +5,8 @@ using FluentAssertions;
 
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Invitations.Audit;
 
 using Xunit;
 
@@ -34,10 +35,10 @@ public sealed class GetAuditLogActionsSpec
 		var result = await this._Http.GetOkAsync<ActionsResponse>(url, token);
 		result.Actions.Should().NotBeEmpty();
 		result.Actions.Should().Contain(
-			AuditActions.InvitationCreated
+			InvitationAuditActions.Invitation.Created
 		);
 		result.Actions.Should().Contain(
-			AuditActions.LoginSucceeded
+			AuthAuditActions.Auth.Login.Succeeded
 		);
 
 		// Verify alphabetical sort

@@ -1,3 +1,4 @@
+import type { UseFormSetError } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -5,6 +6,7 @@ import type {
 	ValidationFailure,
 } from '@org/shared-ts/lib/api-failure/types';
 
+import type { TenantUserEditValues } from './_edit-schema';
 import { applyTenantUserUpdateFailure } from './_edit-submit-handler';
 
 // Full ValidationFailure literal: the mapper never reads the i18n metadata,
@@ -22,8 +24,8 @@ const validationFailure = (
 });
 
 const run = (failure: ApiFailure) => {
-	const setError = vi.fn();
-	const setRootValidationError = vi.fn();
+	const setError = vi.fn<UseFormSetError<TenantUserEditValues>>();
+	const setRootValidationError = vi.fn<(message: string) => void>();
 
 	applyTenantUserUpdateFailure({
 		failure,

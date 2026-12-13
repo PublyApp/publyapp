@@ -17,10 +17,13 @@ import {
 	invalidateStaffTenants,
 	invalidateAllStaffTenantScopes,
 } from '~/lib/query/staff-tenants';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import { TenantStatusObject } from '@org/client-ts/models/index';
 import type {
 	ApiResponse,
+	CreateTenantAsStaffBody,
 	CreateTenantAsStaffResult,
 	GetTenantAsStaffResult,
 	TenantReactivatedResult,
@@ -29,10 +32,12 @@ import type {
 	UpdateTenantAsStaffBody,
 } from '@org/client-ts/models/index';
 
+// Partial fake of the generated API client: each test wires only the branch it calls.
+
 const API_BASE_URL = 'https://api.example.test';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -58,43 +63,6 @@ const getUntypedArray = (value: unknown) => {
 	return undefined;
 };
 
-/** A Kiota payload with its `getValue()` wrappers recursively stripped. */
-type Unwrapped =
-	| string
-	| number
-	| boolean
-	| null
-	| Unwrapped[]
-	| { [key: string]: Unwrapped };
-
-const unwrapUntyped = (value: unknown): Unwrapped => {
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'getValue' in value &&
-		typeof (value as { getValue?: unknown }).getValue === 'function'
-	) {
-		return unwrapUntyped((value as { value?: unknown }).value);
-	}
-
-	if (Array.isArray(value)) {
-		return value.map((item) => unwrapUntyped(item));
-	}
-
-	if (value && typeof value === 'object') {
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-				key,
-				unwrapUntyped(nested),
-			]),
-		);
-	}
-
-	// Exhaustive by construction: primitives pass through, wrappers/arrays/
-	// objects recurse. The cast documents the invariant TS cannot infer.
-	return value as Unwrapped;
-};
-
 describe('buildCreateStaffTenantBody', () => {
 	test('trims values and wraps API contract fields', () => {
 		const body = buildCreateStaffTenantBody({
@@ -112,9 +80,9 @@ describe('buildCreateStaffTenantBody', () => {
 			],
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Acme Tenant');
-		expect(unwrapUntyped(body.maxUsers)).toBe(12);
-		expect(unwrapUntyped(body.initialUsers)).toMatchObject([
+		expect(untypedToJson(body.name)).toBe('Acme Tenant');
+		expect(untypedToJson(body.maxUsers)).toBe(12);
+		expect(untypedToJson(body.initialUsers)).toMatchObject([
 			{
 				email: 'user1@example.com',
 				role: 'member',
@@ -147,7 +115,7 @@ describe('buildCreateStaffTenantBody', () => {
 		});
 
 		expect(getUntypedArray(body.initialUsers)).toHaveLength(1);
-		expect(unwrapUntyped(body.initialUsers)).toMatchObject([
+		expect(untypedToJson(body.initialUsers)).toMatchObject([
 			{
 				email: 'user@example.com',
 				role: 'member',
@@ -163,7 +131,7 @@ describe('buildCreateStaffTenantBody', () => {
 			initialUsers: [{ email: 'user@example.com', role: 'owner' }],
 		});
 
-		expect(unwrapUntyped(body.code)).toBe('acme-corp');
+		expect(untypedToJson(body.code)).toBe('acme-corp');
 		// The API defaults seedDefaultRole to false; the create form never
 		// sends the flag (the "seed default roles" switch was removed).
 		expect(body.seedDefaultRole).toBeUndefined();
@@ -206,14 +174,14 @@ describe('buildCreateStaffTenantBody', () => {
 			notes: ' staff-only note ',
 		});
 
-		expect(unwrapUntyped(body.legalName)).toBe('Acme Tenant Ltd');
-		expect(unwrapUntyped(body.description)).toBe('A social platform');
-		expect(unwrapUntyped(body.websiteUrl)).toBe('https://acme.com');
-		expect(unwrapUntyped(body.billingEmail)).toBe('billing@acme.com');
-		expect(unwrapUntyped(body.supportEmail)).toBe('support@acme.com');
-		expect(unwrapUntyped(body.defaultLocale)).toBe('en');
-		expect(unwrapUntyped(body.timezone)).toBe('Europe/Paris');
-		expect(unwrapUntyped(body.notes)).toBe('staff-only note');
+		expect(untypedToJson(body.legalName)).toBe('Acme Tenant Ltd');
+		expect(untypedToJson(body.description)).toBe('A social platform');
+		expect(untypedToJson(body.websiteUrl)).toBe('https://acme.com');
+		expect(untypedToJson(body.billingEmail)).toBe('billing@acme.com');
+		expect(untypedToJson(body.supportEmail)).toBe('support@acme.com');
+		expect(untypedToJson(body.defaultLocale)).toBe('en');
+		expect(untypedToJson(body.timezone)).toBe('Europe/Paris');
+		expect(untypedToJson(body.notes)).toBe('staff-only note');
 	});
 
 	test('omits the organization role fields when absent or blank', () => {
@@ -242,7 +210,7 @@ describe('buildCreateStaffTenantBody', () => {
 			logoUrl: `${API_BASE_URL}/files/uploads/2026/07/logo.png`,
 		});
 
-		expect(unwrapUntyped(body.logoUrl)).toBe('/files/uploads/2026/07/logo.png');
+		expect(untypedToJson(body.logoUrl)).toBe('/files/uploads/2026/07/logo.png');
 	});
 
 	test('leaves an externally hosted logoUrl untouched', () => {
@@ -253,7 +221,7 @@ describe('buildCreateStaffTenantBody', () => {
 			logoUrl: 'https://cdn.example.com/acme-logo.png',
 		});
 
-		expect(unwrapUntyped(body.logoUrl)).toBe(
+		expect(untypedToJson(body.logoUrl)).toBe(
 			'https://cdn.example.com/acme-logo.png',
 		);
 	});
@@ -267,9 +235,9 @@ describe('buildUpdateStaffTenantBody', () => {
 			logoUrl: ' https://cdn.example.com/acme-logo.png ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Acme Tenant');
-		expect(unwrapUntyped(body.maxUsers)).toBe(10);
-		expect(unwrapUntyped(body.logoUrl)).toBe(
+		expect(untypedToJson(body.name)).toBe('Acme Tenant');
+		expect(untypedToJson(body.maxUsers)).toBe(10);
+		expect(untypedToJson(body.logoUrl)).toBe(
 			'https://cdn.example.com/acme-logo.png',
 		);
 	});
@@ -287,7 +255,7 @@ describe('buildUpdateStaffTenantBody', () => {
 			logoUrl: `${API_BASE_URL}/files/uploads/2026/07/logo.png`,
 		});
 
-		expect(unwrapUntyped(body.logoUrl)).toBe('/files/uploads/2026/07/logo.png');
+		expect(untypedToJson(body.logoUrl)).toBe('/files/uploads/2026/07/logo.png');
 	});
 
 	test('trims and wraps the organization role fields when set', () => {
@@ -302,14 +270,14 @@ describe('buildUpdateStaffTenantBody', () => {
 			notes: ' staff-only note ',
 		});
 
-		expect(unwrapUntyped(body.legalName)).toBe('Acme Tenant Ltd');
-		expect(unwrapUntyped(body.description)).toBe('A social platform');
-		expect(unwrapUntyped(body.websiteUrl)).toBe('https://acme.com');
-		expect(unwrapUntyped(body.billingEmail)).toBe('billing@acme.com');
-		expect(unwrapUntyped(body.supportEmail)).toBe('support@acme.com');
-		expect(unwrapUntyped(body.defaultLocale)).toBe('en');
-		expect(unwrapUntyped(body.timezone)).toBe('Europe/Paris');
-		expect(unwrapUntyped(body.notes)).toBe('staff-only note');
+		expect(untypedToJson(body.legalName)).toBe('Acme Tenant Ltd');
+		expect(untypedToJson(body.description)).toBe('A social platform');
+		expect(untypedToJson(body.websiteUrl)).toBe('https://acme.com');
+		expect(untypedToJson(body.billingEmail)).toBe('billing@acme.com');
+		expect(untypedToJson(body.supportEmail)).toBe('support@acme.com');
+		expect(untypedToJson(body.defaultLocale)).toBe('en');
+		expect(untypedToJson(body.timezone)).toBe('Europe/Paris');
+		expect(untypedToJson(body.notes)).toBe('staff-only note');
 	});
 
 	test('sends explicit null for each organization role field cleared to blank', () => {
@@ -352,9 +320,13 @@ describe('buildUpdateStaffTenantBody', () => {
 
 describe('createStaffTenantMutationOptions', () => {
 	test('calls the generated staff tenant create path with a normalized body', async () => {
-		const post = vi.fn().mockResolvedValue({
-			id: 'tenant-001',
-		} as CreateTenantAsStaffResult);
+		const post = vi
+			.fn<
+				(body: CreateTenantAsStaffBody) => Promise<CreateTenantAsStaffResult>
+			>()
+			.mockResolvedValue({
+				id: 'tenant-001',
+			} as CreateTenantAsStaffResult);
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -375,7 +347,7 @@ describe('createStaffTenantMutationOptions', () => {
 			'create',
 		]);
 		expect(post).toHaveBeenCalledTimes(1);
-		expect(unwrapUntyped(post.mock.calls[0][0])).toEqual({
+		expect(untypedToJson(post.mock.calls[0][0])).toEqual({
 			name: 'Acme Tenant',
 			maxUsers: 5,
 			initialUsers: [
@@ -391,12 +363,16 @@ describe('createStaffTenantMutationOptions', () => {
 
 describe('updateStaffTenantMutationOptions', () => {
 	test('calls the generated staff tenant patch path with a normalized body', async () => {
-		const patch = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-		} as GetTenantAsStaffResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			patch,
-		});
+		const patch = vi
+			.fn<(body: UpdateTenantAsStaffBody) => Promise<GetTenantAsStaffResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+			} as GetTenantAsStaffResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				patch,
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -420,7 +396,7 @@ describe('updateStaffTenantMutationOptions', () => {
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
 		expect(patch).toHaveBeenCalledTimes(1);
-		expect(unwrapUntyped(patch.mock.calls[0][0])).toEqual({
+		expect(untypedToJson(patch.mock.calls[0][0])).toEqual({
 			name: 'Acme Tenant',
 			maxUsers: 25,
 			logoUrl: null,
@@ -433,14 +409,18 @@ describe('updateStaffTenantMutationOptions', () => {
 
 describe('suspendStaffTenantMutationOptions', () => {
 	test('calls the generated tenant suspend path with an empty request body', async () => {
-		const post = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-			name: 'Acme Corporation',
-			status: TenantStatusObject.Suspended,
-		} as TenantSuspendedResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			suspend: { post },
-		});
+		const post = vi
+			.fn<(body: Record<string, never>) => Promise<TenantSuspendedResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+				name: 'Acme Corporation',
+				status: TenantStatusObject.Suspended,
+			} as TenantSuspendedResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				suspend: { post },
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -470,14 +450,18 @@ describe('suspendStaffTenantMutationOptions', () => {
 
 describe('reactivateStaffTenantMutationOptions', () => {
 	test('calls the generated tenant reactivate mutation path', async () => {
-		const post = vi.fn().mockResolvedValue({
-			tenantId: 'tenant-001',
-			name: 'Acme Corporation',
-			status: TenantStatusObject.Active,
-		} as TenantReactivatedResult);
-		const byTenantId = vi.fn().mockReturnValue({
-			reactivate: { post },
-		});
+		const post = vi
+			.fn<() => Promise<TenantReactivatedResult>>()
+			.mockResolvedValue({
+				tenantId: 'tenant-001',
+				name: 'Acme Corporation',
+				status: TenantStatusObject.Active,
+			} as TenantReactivatedResult);
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				reactivate: { post },
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -507,13 +491,15 @@ describe('reactivateStaffTenantMutationOptions', () => {
 
 describe('deleteStaffTenantMutationOptions', () => {
 	test('calls the generated tenant delete mutation path', async () => {
-		const deleteFn = vi.fn().mockResolvedValue({
+		const deleteFn = vi.fn<() => Promise<ApiResponse>>().mockResolvedValue({
 			key: 'tenant-deleted-success',
 			message: 'Tenant was deleted',
 		} as ApiResponse);
-		const byTenantId = vi.fn().mockReturnValue({
-			delete: deleteFn,
-		});
+		const byTenantId = vi
+			.fn<(tenantId: string) => StubApiClient>()
+			.mockReturnValue({
+				delete: deleteFn,
+			});
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				tenants: {
@@ -839,7 +825,7 @@ describe('toStaffTenantDetails', () => {
 
 describe('invalidateStaffTenants / invalidateAllStaffTenantScopes', () => {
 	test('both invalidate the shared staff-tenants scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 		const queryClient = { invalidateQueries } satisfies Pick<
 			QueryClient,
 			'invalidateQueries'

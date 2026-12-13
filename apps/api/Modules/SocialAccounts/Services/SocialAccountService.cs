@@ -296,7 +296,7 @@ public sealed class SocialAccountService {
 			// Links must be loaded BEFORE VisibleIn runs: with AsNoTracking the
 			// Projects navigation is otherwise empty and every account would look
 			// unattached (visible everywhere) — a cross-project leak.
-			await this._LoadProjectLinksAsync(candidates, cancellationToken);
+			await SocialAccountProjectLinkLoader.LoadAsync(this._Db, candidates, cancellationToken);
 			results = candidates
 				.Where(a => VisibleIn.Visible(a, projectId))
 				.Take(effectiveLimit + 1)
@@ -305,7 +305,7 @@ public sealed class SocialAccountService {
 			results = await orderedQuery
 				.Take(effectiveLimit + 1)
 				.ToListAsync(cancellationToken);
-			await this._LoadProjectLinksAsync(results, cancellationToken);
+			await SocialAccountProjectLinkLoader.LoadAsync(this._Db, results, cancellationToken);
 		}
 
 		string? nextCursor = null;
@@ -396,13 +396,12 @@ public sealed class SocialAccountService {
 		if (existing is not null) {
 			// Same DID reconnecting after disconnect/needs-reconnect: replace the
 			// secret and reactivate. The blob is write-only from here on.
-			existing.ProtectedCredentials = this._Protector.Protect(
-				appPassword, SocialProvider.Bluesky
-			);
 			existing.DisplayHandle = handle;
-			existing.Status = SocialAccountStatus.Active;
-			existing.LastError = null;
-			existing.LastSuccessAt = DateTime.UtcNow;
+			existing.MarkConnected(
+				SocialCredentialType.AppPassword,
+				this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+				DateTime.UtcNow
+			);
 			await this._Db.SaveChangesAsync(cancellationToken);
 			return new ConnectSocialAccountResult.Connected(existing, false);
 		}
@@ -412,13 +411,13 @@ public sealed class SocialAccountService {
 			Provider = SocialProvider.Bluesky,
 			ExternalAccountId = did,
 			DisplayHandle = handle,
-			CredentialType = SocialCredentialType.AppPassword,
-			ProtectedCredentials = this._Protector.Protect(
-				appPassword, SocialProvider.Bluesky
-			),
-			Status = SocialAccountStatus.Active,
-			LastSuccessAt = DateTime.UtcNow,
+			ProtectedCredentials = string.Empty,
 		};
+		account.MarkConnected(
+			SocialCredentialType.AppPassword,
+			this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+			DateTime.UtcNow
+		);
 		await this._Db.SocialAccount.AddAsync(account, cancellationToken);
 		await this._Db.SaveChangesAsync(cancellationToken);
 
@@ -468,13 +467,12 @@ public sealed class SocialAccountService {
 		}
 
 		var success = (BlueskySessionResult.Success)opened;
-		account.ProtectedCredentials = this._Protector.Protect(
-			appPassword, SocialProvider.Bluesky
-		);
 		account.DisplayHandle = success.Identity.Handle;
-		account.Status = SocialAccountStatus.Active;
-		account.LastError = null;
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.MarkConnected(
+			SocialCredentialType.AppPassword,
+			this._Protector.Protect(appPassword, SocialProvider.Bluesky),
+			DateTime.UtcNow
+		);
 		await this._Db.SaveChangesAsync(cancellationToken);
 
 		return new ReconnectSocialAccountResult.Reconnected(account);
@@ -497,9 +495,7 @@ public sealed class SocialAccountService {
 		}
 
 		// Revoked + secret erased (spec §3); history stays (soft delete untouched).
-		account.Status = SocialAccountStatus.Revoked;
-		account.ProtectedCredentials = string.Empty;
-		account.LastError = null;
+		account.Revoke();
 		await this._Db.SaveChangesAsync(cancellationToken);
 
 		return new DisconnectSocialAccountResult.Disconnected(account);
@@ -595,30 +591,6 @@ public sealed class SocialAccountService {
 	}
 
 	// ── helpers ────────────────────────────────────────────────────────────────
-
-	private async Task _LoadProjectLinksAsync(
-		List<SocialAccount> accounts,
-		CancellationToken cancellationToken
-	) {
-		if (accounts.Count == 0) {
-			return;
-		}
-
-		var ids = accounts.Select(a => a.Id).ToList();
-		var links = await (
-			from l in this._Db.SocialAccountProject.AsNoTracking()
-			where ids.Contains(l.SocialAccountId)
-			select l
-		).ToListAsync(cancellationToken);
-
-		var byAccount = links.GroupBy(l => l.SocialAccountId)
-			.ToDictionary(g => g.Key, g => g.ToList());
-		foreach (var account in accounts) {
-			account.Projects = byAccount.TryGetValue(
-				account.GetRequiredId(), out var value
-			) ? value : [];
-		}
-	}
 
 	internal static SocialAccountListItem ToListItem(SocialAccount account) {
 		return new SocialAccountListItem {

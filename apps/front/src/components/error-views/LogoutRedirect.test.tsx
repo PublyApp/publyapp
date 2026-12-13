@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { useLogout } from '~/lib/hooks/use-logout';
 
 vi.unmock('~/components/error-views/LogoutRedirect');
 
 const mocks = vi.hoisted(() => ({
-	logout: vi.fn(),
+	logout: vi.fn<ReturnType<typeof useLogout>['logout']>(),
 	location: { pathname: '/staff/tenants/1', searchStr: '?q=alice' },
 }));
 

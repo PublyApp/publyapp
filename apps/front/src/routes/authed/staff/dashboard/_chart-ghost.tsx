@@ -1,6 +1,8 @@
 import { useId, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { precedingSums } from './_dashboard-format';
+
 /**
  * The dashboard's « Pas encore de données » ghosts (style « Légende »): a card
  * whose series the API does not serve yet draws its own chart in grey, whole,
@@ -315,7 +317,7 @@ const DONUT_SEGMENTS: ReadonlyArray<readonly [number, number]> = [
 export const GhostDonut = () => {
 	const circumference = 2 * Math.PI * 66;
 	const segments = DONUT_SEGMENTS;
-	let at = 0;
+	const starts = precedingSums(segments.map(([share]) => share));
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -329,6 +331,7 @@ export const GhostDonut = () => {
 					focusable="false"
 				>
 					{segments.map(([share, opacity], index) => {
+						const at = starts[index] ?? 0;
 						const arc = (
 							<circle
 								key={index}
@@ -347,7 +350,6 @@ export const GhostDonut = () => {
 								}}
 							/>
 						);
-						at += share;
 						return arc;
 					})}
 					<rect
@@ -413,7 +415,7 @@ export const GhostStacked = ({ rows = 5 }: { rows?: number }) => {
 	const opacities = STACKED_OPACITIES;
 	const head = 34;
 	const rowHeight = 36;
-	let x = 0;
+	const starts = precedingSums(shares);
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -425,6 +427,7 @@ export const GhostStacked = ({ rows = 5 }: { rows?: number }) => {
 				focusable="false"
 			>
 				{shares.map((share, index) => {
+					const x = starts[index] ?? 0;
 					const rect = (
 						<rect
 							key={index}
@@ -437,7 +440,6 @@ export const GhostStacked = ({ rows = 5 }: { rows?: number }) => {
 							fillOpacity={opacities[index]}
 						/>
 					);
-					x += share;
 					return rect;
 				})}
 			</svg>

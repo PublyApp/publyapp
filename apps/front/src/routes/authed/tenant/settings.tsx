@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import {
 	createFileRoute,
 	Link,
@@ -5,7 +6,7 @@ import {
 	useRouterState,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { getActiveSection } from '~/lib/navigation/active-section';
 
 const SETTINGS_TAB_ROUTE_SUFFIXES = [
 	'members',
@@ -15,15 +16,6 @@ const SETTINGS_TAB_ROUTE_SUFFIXES = [
 	'integrations',
 	'billing',
 ] as const;
-type SettingsSection = 'general' | (typeof SETTINGS_TAB_ROUTE_SUFFIXES)[number];
-
-const getActiveSection = (pathname: string): SettingsSection => {
-	const match = SETTINGS_TAB_ROUTE_SUFFIXES.find((suffix) =>
-		pathname.endsWith(`/${suffix}`),
-	);
-
-	return match ?? 'general';
-};
 
 /**
  * The tenant settings home: section tabs over the general, members,
@@ -37,56 +29,57 @@ const TenantSettingsLayout = () => {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	const activeSection = getActiveSection(pathname);
+	const activeSection = getActiveSection(
+		pathname,
+		SETTINGS_TAB_ROUTE_SUFFIXES,
+		'general',
+	);
 
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-page">
 			<Tabs value={activeSection}>
-				<TabsList variant="line">
-					<TabsTrigger value="general" render={<Link to="/tenant/settings" />}>
+				<Tabs.List variant="underline">
+					<Tabs.Tab value="general" render={<Link to="/tenant/settings" />}>
 						{t('general')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="members"
 						render={<Link to="/tenant/settings/members" />}
 					>
 						{t('members')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="workspaces"
 						render={<Link to="/tenant/settings/workspaces" />}
 					>
 						{t('workspaces')}
-					</TabsTrigger>
-					<TabsTrigger
-						value="roles"
-						render={<Link to="/tenant/settings/roles" />}
-					>
+					</Tabs.Tab>
+					<Tabs.Tab value="roles" render={<Link to="/tenant/settings/roles" />}>
 						{t('roles-and-permissions')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="security"
 						render={<Link to="/tenant/settings/security" />}
 					>
 						{t('security')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="integrations"
 						render={<Link to="/tenant/settings/integrations" />}
 					>
 						{t('integrations')}
-					</TabsTrigger>
-					<TabsTrigger
+					</Tabs.Tab>
+					<Tabs.Tab
 						value="billing"
 						render={<Link to="/tenant/settings/billing" />}
 					>
 						{t('billing')}
-					</TabsTrigger>
-				</TabsList>
+					</Tabs.Tab>
+				</Tabs.List>
 
-				<TabsContent value={activeSection} className="mt-5">
+				<Tabs.Panel value={activeSection} className="mt-5">
 					<Outlet />
-				</TabsContent>
+				</Tabs.Panel>
 			</Tabs>
 		</div>
 	);

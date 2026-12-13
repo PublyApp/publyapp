@@ -300,15 +300,11 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		// - Deleted/suspended users/accounts are treated as not assignable via staff tooling
 		// - Junction links are hard-deleted when users are unassigned
 		var assignedUserIds = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsUsable)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where userIdsNullable.Contains(u.Id)
 				&& ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& ua.Status != AccountStatus.Suspended
-				&& !u.IsDeleted
-				&& u.Status != UserStatus.Suspended
 				&& uap.RoleId == args.RoleId
 			select u.Id
 		)
@@ -499,7 +495,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 				await transaction.CommitAsync(cancellationToken);
 				return result;
 			} catch (DbUpdateException ex)
-				when (attempt == 0 && StaffRoleUserAssignmentAsStaffService._IsUserAccountRoleDuplicateViolation(ex)) {
+				when (attempt == 0 && PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
 				await transaction.RollbackAsync(cancellationToken);
 				foreach (var link in pending) {
 					this._DbContext.Entry(link).State = EntityState.Detached;
@@ -613,13 +609,4 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		);
 	}
 
-	/// <summary>
-	/// A duplicate user_account_roles row (composite primary key violation):
-	/// PostgreSQL 23505 on that table only.
-	/// </summary>
-	private static bool _IsUserAccountRoleDuplicateViolation(DbUpdateException ex) {
-		return ex.InnerException is Npgsql.PostgresException pgEx
-			&& pgEx.SqlState == "23505"
-			&& string.Equals(pgEx.TableName, "user_account_roles", StringComparison.OrdinalIgnoreCase);
-	}
 }

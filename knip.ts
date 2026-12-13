@@ -38,16 +38,13 @@ for (const script of Object.values(frontPkg.scripts ?? {})) {
 const dynamicGuards = [...guardPaths].sort();
 
 const config: KnipConfig = {
-	// Vendored upstream plugin code (dmmulroy/anti-slop @ 6d53855) is outside
-	// the house dependency graph — same policy as when it lived under tools/,
-	// which knip never scanned. See packages/lint-ts/src/anti-slop/README.md.
-	ignore: ['packages/lint-ts/src/anti-slop/**'],
 	workspaces: {
 		'.': {
 			// `just` is a system binary (extractions/setup-just in CI, brew/pkg
 			// locally), not an npm package: ci.yml's
-			// `pnpm exec just test-analyzers` legitimately resolves it from PATH.
-			ignoreBinaries: ['just', 'dockerd'],
+			// `pnpm exec just test-analyzers` legitimately resolves it from PATH. `ldd` (glibc) is a system binary
+			// too, used by packages/scripts-ts/src/ci-playwright-install.ts.
+			ignoreBinaries: ['just', 'dockerd', 'ldd'],
 			// `lint-staged` is invoked by the versioned .husky/pre-commit hook
 			// (`pnpm exec lint-staged`, issue #1852). knip only scanned that
 			// hook while the `husky` package was a dependency (its husky plugin
@@ -55,10 +52,7 @@ const config: KnipConfig = {
 			// dependency tracing, so the real usage is declared here. The
 			// lint-staged plugin still resolves oxfmt/dotnet from
 			// .lintstagedrc.ts, so those stay covered.
-			// `@radandevist/conventions` ships Markdown rules only, never imported:
-			// packages/scripts-ts/src/conventions-sync.ts copies them from
-			// node_modules into docs/conventions/ and CI checks the copies (#2553).
-			ignoreDependencies: ['lint-staged', '@radandevist/conventions'],
+			ignoreDependencies: ['lint-staged'],
 		},
 		'apps/front': {
 			// Required peer of @tanstack/router-ssr-query-core (dependency of @tanstack/react-router-ssr-query), declared because peers are not auto-installed (#2445).
@@ -199,7 +193,7 @@ const config: KnipConfig = {
 				// into queryParameters, and useTenantActivityQuery wraps
 				// tenantActivityQueryOptions (see the internal .queryKey/.fetcher
 				// calls). knip reports these as unused exports because it does not
-				// trace the chain across the buildStaffQueryOptions()/useQuery() generic
+				// trace the chain across the buildScopedQueryOptions()/useQuery() generic
 				// boundary, so this is a self-consumption false positive, not a
 				// delete-when-cleanup tolerance. Scoped to the exact file + the exports
 				// issue type so any newly-added export gap in this file still fails
@@ -226,8 +220,6 @@ const config: KnipConfig = {
 				'src/*.ts',
 			],
 			project: ['src/**/*.ts'],
-			// Run by path (node_modules/@coderot-ai/cli/dist/coderot.js) from check-quality-ratchet.ts.
-			ignoreDependencies: ['@coderot-ai/cli'],
 		},
 	},
 };

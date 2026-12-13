@@ -45,7 +45,7 @@ public sealed class PublishTargetServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnOnlyActiveTenantTargetsInCreatedAtIdOrder() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, foreignTenantId) = await PublishTargetServiceSpec._SeedTenantsAsync(db);
 
 		var oldActive = await PublishTargetServiceSpec._SeedAccountAsync(
@@ -83,7 +83,7 @@ public sealed class PublishTargetServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldApplyTheSingleVisibilityRulePerProject() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, _) = await PublishTargetServiceSpec._SeedTenantsAsync(db);
 
 		var attached = await PublishTargetServiceSpec._SeedAccountAsync(
@@ -119,7 +119,7 @@ public sealed class PublishTargetServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNeverLeakAnotherTenantsAccounts() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, foreignTenantId) = await PublishTargetServiceSpec._SeedTenantsAsync(db);
 
 		await PublishTargetServiceSpec._SeedAccountAsync(

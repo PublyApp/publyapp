@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.WebUtilities;
 
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Uploads;
 
@@ -45,6 +46,36 @@ public static partial class CustomExceptionHandler {
 	}
 
 	/// <summary>
+	/// Kestrel throws this when a request body exceeds the limit set by
+	/// ConfiguredRequestSizeLimitMetadata / FormOptions.MultipartBodyLengthLimit
+	/// (see UploadEndpointsForStaff), before the handler's own size check runs.
+	/// </summary>
+	private static ExceptionMapping? _MapPayloadTooLarge(
+		Exception? exceptionType,
+		long? uploadMaxBytes
+	) {
+		if (
+				exceptionType is not Microsoft.AspNetCore.Http.BadHttpRequestException sizeLimitException
+				|| sizeLimitException.StatusCode != StatusCodes.Status413PayloadTooLarge
+			) {
+			return null;
+		}
+
+		return new ExceptionMapping(
+			StatusCodes.Status413PayloadTooLarge,
+			"Payload Too Large",
+			uploadMaxBytes is { } maxBytes
+				? $"File exceeds the maximum size of {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}"
+				: "Request body exceeds the maximum allowed size",
+			ResponseKeys.UploadFileTooLarge,
+			null,
+			uploadMaxBytes is { } limit
+				? new Dictionary<string, object?> { ["maxBytes"] = limit }
+				: null
+		);
+	}
+
+	/// <summary>
 	/// Maps an unhandled exception caught by the global handler to the RFC 7807
 	/// response it should produce. Extracted as a pure function (no HttpContext
 	/// dependency) so each branch — in particular the Kestrel request-size-limit
@@ -58,25 +89,8 @@ public static partial class CustomExceptionHandler {
 		Exception? exceptionType,
 		long? uploadMaxBytes = null
 	) {
-		// Kestrel throws this when a request body exceeds the limit set by
-		// RequestSizeLimitAttribute / FormOptions.MultipartBodyLengthLimit
-		// (see UploadEndpointsForStaff), before the handler's own size check runs.
-		if (
-				exceptionType is Microsoft.AspNetCore.Http.BadHttpRequestException sizeLimitException
-				&& sizeLimitException.StatusCode == StatusCodes.Status413PayloadTooLarge
-			) {
-			return new ExceptionMapping(
-				StatusCodes.Status413PayloadTooLarge,
-				"Payload Too Large",
-				uploadMaxBytes is { } maxBytes
-					? $"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}"
-					: "Request body exceeds the maximum allowed size",
-				ResponseKeys.UploadFileTooLarge,
-				null,
-				uploadMaxBytes is { } limit
-					? new Dictionary<string, object?> { ["maxBytes"] = limit }
-					: null
-			);
+		if (CustomExceptionHandler._MapPayloadTooLarge(exceptionType, uploadMaxBytes) is { } payloadTooLarge) {
+			return payloadTooLarge;
 		}
 
 		// A JSON body that omits a `required` member never reaches FluentValidation:
@@ -189,28 +203,14 @@ public static partial class CustomExceptionHandler {
 	}
 
 	private static async Task _WriteProblemAsync(HttpContext context, ExceptionMapping mapped) {
-		context.Response.StatusCode = mapped.StatusCode;
-
-		AppProblemDetails response = mapped.Errors is not null
-			? ValidationProblemDetails.Create(mapped.Detail, mapped.Key, mapped.Errors)
-			: AppProblemDetails.Create(mapped.StatusCode, mapped.Title, mapped.Detail, mapped.Key);
-		response.Instance = context.Request.Path.Value;
-		response.Extensions["traceId"] = context.TraceIdentifier;
-		if (mapped.Extensions is not null) {
-			foreach (var (name, value) in mapped.Extensions) {
-				response.Extensions[name] = value;
-			}
-		}
-
-		// Serialize the RUNTIME type: WriteAsJsonAsync<T> would use the
-		// AppProblemDetails static type and drop ValidationProblemDetails'
-		// `errors` object, leaving a 422 with no field errors on the wire.
-		await context.Response.WriteAsJsonAsync(
-			(object)response,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: context.RequestAborted
+		AppProblemDetails response = AppProblemDetails.WithExtensions(
+			mapped.Errors is not null
+				? ValidationProblemDetails.Create(mapped.Detail, mapped.Key, mapped.Errors)
+				: AppProblemDetails.Create(mapped.StatusCode, mapped.Title, mapped.Detail, mapped.Key),
+			mapped.Extensions
 		);
+
+		await AppProblemHttpResult.WriteAsync(context, response, mapped.StatusCode);
 	}
 
 	/// <summary>

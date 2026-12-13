@@ -11,6 +11,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -24,11 +25,11 @@ import type {
 	UpdateTenantUserIdentityForStaffBody,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 /**
  * Query seam for the GLOBAL (tenant-scope-free) staff tenant-user surface:
@@ -71,6 +72,8 @@ export type GlobalTenantUserCompaniesBulkUnlinkInput = {
 export type GlobalTenantUsersPickerQueryVariables = {
 	q?: string;
 	size?: number;
+	/** Makes each option report whether this user is already a member. */
+	linkedUserId?: string;
 };
 
 export type GlobalTenantUserDetails = {
@@ -111,6 +114,8 @@ export type TenantPickerOption = {
 	name: string;
 	logoUrl: string | null;
 	status: string | null;
+	/** True when the picker's `linkedUserId` already has a membership. */
+	isLinked: boolean;
 };
 
 const normalizeString = (
@@ -157,21 +162,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const getDisplayName = ({
-	firstName,
-	lastName,
-	email,
-}: Pick<
-	GlobalTenantUserDetails,
-	'firstName' | 'lastName' | 'email'
->): string => {
-	const fullName = getUserFullName({ firstName, lastName });
-	return fullName || email;
-};
-
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateGlobalTenantUsers`. */
 export const GLOBAL_TENANT_USERS_QUERY_KEY = [
@@ -184,11 +174,12 @@ export const invalidateGlobalTenantUsers = (queryClient: QueryClient) =>
 		queryKey: scopedKey('staff', GLOBAL_TENANT_USERS_QUERY_KEY),
 	});
 
-export const globalTenantUserDetailsQueryOptions = buildStaffQueryOptions<
+export const globalTenantUserDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	TenantUserDetailsForStaffResult,
 	GlobalTenantUserDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'detail'],
 		fetcher: async (client, variables) => {
@@ -206,72 +197,73 @@ export const globalTenantUserDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const updateGlobalTenantUserIdentityMutationOptions = buildStaffMutationOptions<
-	ApiClient,
-	TenantUserDetailsForStaffResult | undefined,
-	GlobalTenantUserIdentityUpdateInput
->(
-	{
-		mutationKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'update'],
-		mutationFn: (client, variables) => {
-			const body: UpdateTenantUserIdentityForStaffBody = {};
-			const firstName = normalizeUpdateStringField(variables.firstName);
-			const lastName = normalizeUpdateStringField(variables.lastName);
-			const avatarUrl = normalizeUpdateStringField(variables.avatarUrl);
+const updateGlobalTenantUserIdentityMutationOptions =
+	buildScopedMutationOptions<
+		ApiClient,
+		TenantUserDetailsForStaffResult | undefined,
+		GlobalTenantUserIdentityUpdateInput
+	>(
+		'staff',
+		{
+			mutationKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'update'],
+			mutationFn: (client, variables) => {
+				const body: UpdateTenantUserIdentityForStaffBody = {};
+				const firstName = normalizeUpdateStringField(variables.firstName);
+				const lastName = normalizeUpdateStringField(variables.lastName);
+				const avatarUrl = normalizeUpdateStringField(variables.avatarUrl);
 
-			if (firstName !== undefined) {
-				body.firstName =
-					firstName === null
-						? null
-						: (createUntypedString(firstName) as typeof body.firstName);
-			}
+				if (firstName !== undefined) {
+					body.firstName =
+						firstName === null
+							? null
+							: (createUntypedString(firstName) as typeof body.firstName);
+				}
 
-			if (lastName !== undefined) {
-				body.lastName =
-					lastName === null
-						? null
-						: (createUntypedString(lastName) as typeof body.lastName);
-			}
+				if (lastName !== undefined) {
+					body.lastName =
+						lastName === null
+							? null
+							: (createUntypedString(lastName) as typeof body.lastName);
+				}
 
-			if (avatarUrl !== undefined) {
-				body.avatarUrl =
-					avatarUrl === null
-						? null
-						: (createUntypedString(
-								toRootRelativeApiFileUrl(avatarUrl),
-							) as typeof body.avatarUrl);
-			}
+				if (avatarUrl !== undefined) {
+					body.avatarUrl =
+						avatarUrl === null
+							? null
+							: (createUntypedString(
+									toRootRelativeApiFileUrl(avatarUrl),
+								) as typeof body.avatarUrl);
+				}
 
-			return client.staff.tenantUsers.byUserId(variables.userId).patch(body);
+				return client.staff.tenantUsers.byUserId(variables.userId).patch(body);
+			},
+			meta: {
+				successMessage: 'tenant-user-updated-success',
+				validationHandledByForm: true,
+			},
 		},
-		meta: {
-			successMessage: 'tenant-user-updated-success',
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+		{ clientAccessor: getClientManager() },
+	);
 
-export const globalTenantUserCompaniesQueryOptions = buildStaffQueryOptions<
+export const globalTenantUserCompaniesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantUserCompaniesForStaffResult,
 	GlobalTenantUserCompaniesQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'companies'],
 		fetcher: async (client, variables) => {
 			const result = await client.staff.tenantUsers
 				.byUserId(variables.userId)
 				.companies.get({
-					queryParameters: {
-						q: normalizeString(variables.q),
-						sortId: normalizeString(variables.sortId),
+					queryParameters: toListQueryParameters({
+						q: variables.q,
+						sortId: variables.sortId,
 						sortOrder: variables.sortOrder,
-						cursor: normalizeString(variables.cursor),
-						limit: isPositiveSafeInteger(variables.size)
-							? String(variables.size)
-							: undefined,
-					},
+						size: variables.size,
+						pagination: { kind: 'cursor', cursor: variables.cursor },
+					}),
 				});
 
 			if (!result) {
@@ -299,11 +291,12 @@ const buildAssignCompaniesBody = (
 	}) as AssignTenantUserCompaniesForStaffBody;
 };
 
-const linkGlobalTenantUserCompaniesMutationOptions = buildStaffMutationOptions<
+const linkGlobalTenantUserCompaniesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	TenantUserCompanyBulkActionResult | undefined,
 	GlobalTenantUserCompaniesLinkInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [
 			...GLOBAL_TENANT_USERS_QUERY_KEY,
@@ -324,11 +317,12 @@ const linkGlobalTenantUserCompaniesMutationOptions = buildStaffMutationOptions<
 );
 
 const bulkUnlinkGlobalTenantUserCompaniesMutationOptions =
-	buildStaffMutationOptions<
+	buildScopedMutationOptions<
 		ApiClient,
 		TenantUserCompanyBulkActionResult | undefined,
 		GlobalTenantUserCompaniesBulkUnlinkInput
 	>(
+		'staff',
 		{
 			mutationKeyFn: () => [
 				...GLOBAL_TENANT_USERS_QUERY_KEY,
@@ -353,20 +347,23 @@ const bulkUnlinkGlobalTenantUserCompaniesMutationOptions =
 		{ clientAccessor: getClientManager() },
 	);
 
-const globalTenantUsersPickerQueryOptions = buildStaffQueryOptions<
+const globalTenantUsersPickerQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantsAsStaffResponse,
 	GlobalTenantUsersPickerQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'tenant-picker'],
 		fetcher: async (client, variables) => {
 			const result = await client.staff.tenants.get({
 				queryParameters: {
-					q: normalizeString(variables.q),
-					limit: isPositiveSafeInteger(variables.size)
-						? String(variables.size)
-						: undefined,
+					...toListQueryParameters({
+						q: variables.q,
+						pagination: { kind: 'cursor' },
+						size: variables.size,
+					}),
+					linkedUserId: variables.linkedUserId,
 				},
 			});
 
@@ -407,7 +404,7 @@ export const toGlobalTenantUserDetails = (
 			typeof result?.companyCount === 'number' ? result.companyCount : 0,
 		createdAt: normalizeDate(result?.createdAt),
 		updatedAt: normalizeDate(result?.updatedAt),
-		displayName: getDisplayName({ firstName, lastName, email }),
+		displayName: getUserDisplayName({ firstName, lastName, email }),
 	};
 };
 
@@ -468,6 +465,7 @@ export const toTenantPickerOptions = (
 			name,
 			logoUrl: normalizeNullableFileUrl(item.logoUrl),
 			status: normalizeNullableString(item.status),
+			isLinked: item.isLinkedToUser === true,
 		});
 	}
 

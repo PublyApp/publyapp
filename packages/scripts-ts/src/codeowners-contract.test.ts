@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
-const codeownersPath = new URL('../../../.github/CODEOWNERS', import.meta.url);
-const justfilePath = new URL('../../../justfile', import.meta.url);
-const centralWorkflowPath = new URL(
-	'../../../.github/workflows/ci.yml',
-	import.meta.url,
-);
+import { repoRoot } from './repo-root.ts';
+
+const codeownersPath = path.join(repoRoot(), '.github/CODEOWNERS');
+const justfilePath = path.join(repoRoot(), 'justfile');
+const centralWorkflowPath = path.join(repoRoot(), '.github/workflows/ci.yml');
 const requiredPatterns = [
 	'/.github/workflows/**',
 	'/packages/scripts-ts/src/ci-*.ts',
@@ -17,9 +17,9 @@ const requiredPatterns = [
 	'/packages/scripts-ts/src/ci-gate-manifest.json',
 	'/.github/CODEOWNERS',
 	'/packages/scripts-ts/src/codeowners-contract.test.ts',
-	'/packages/scripts-ts/src/check-quality-ratchet.ts',
-	'/packages/scripts-ts/src/check-quality-ratchet.test.ts',
-	'/packages/scripts-ts/src/quality-baseline.json',
+	'/packages/scripts-ts/src/conventions-quality.ts',
+	'/packages/scripts-ts/src/quality-gate-contract.test.ts',
+	'/quality.config.json',
 	'/packages/scripts-ts/package.json',
 	'/package.json',
 	'/pnpm-workspace.yaml',
@@ -33,9 +33,9 @@ const protectedPaths = [
 	'/packages/scripts-ts/src/ci-gate-manifest.json',
 	'/.github/CODEOWNERS',
 	'/packages/scripts-ts/src/codeowners-contract.test.ts',
-	'/packages/scripts-ts/src/check-quality-ratchet.ts',
-	'/packages/scripts-ts/src/check-quality-ratchet.test.ts',
-	'/packages/scripts-ts/src/quality-baseline.json',
+	'/packages/scripts-ts/src/conventions-quality.ts',
+	'/packages/scripts-ts/src/quality-gate-contract.test.ts',
+	'/quality.config.json',
 	'/packages/scripts-ts/package.json',
 	'/package.json',
 	'/pnpm-workspace.yaml',

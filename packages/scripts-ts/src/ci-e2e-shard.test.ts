@@ -21,8 +21,10 @@ import {
 	buildPlan,
 	downloadPlan,
 	flattenTests,
+	listSuccessfulMergeQueueRuns,
 	partition,
 } from './ci-e2e-shard.ts';
+import { repoRoot } from './repo-root.ts';
 
 const report = {
 	suites: [
@@ -82,6 +84,25 @@ test('partition is deterministic and balances the heaviest files first', () => {
 		[2, 2, 2],
 	);
 	assert.ok(first.flat().length === 6);
+});
+
+test('partition keeps the historical exact tie rule and fractional count handling', () => {
+	// The pre-planner loop compared loads exactly, so a 1e-12 difference is not
+	// a tie; it also floored a fractional `Array.from({ length: count })`.
+	assert.deepEqual(
+		partition(
+			[
+				{ file: 'e2e/a.spec.ts', weight: 0 },
+				{ file: 'e2e/b.spec.ts', weight: 1e-12 },
+			],
+			2,
+		),
+		[['e2e/b.spec.ts'], ['e2e/a.spec.ts']],
+	);
+	assert.deepEqual(partition([{ file: 'e2e/a.spec.ts', weight: 3 }], 1.5), [
+		['e2e/a.spec.ts'],
+	]);
+	assert.deepEqual(partition([{ file: 'e2e/a.spec.ts', weight: 3 }], 0), []);
 });
 
 test('buildPlan weights files by recorded seconds, else by test count', () => {
@@ -181,7 +202,6 @@ const shardScript = path.join(
 	path.dirname(fileURLToPath(import.meta.url)),
 	'ci-e2e-shard.ts',
 );
-const repoRoot = path.resolve(path.dirname(shardScript), '../../..');
 
 const fakePnpm = `const fs = require('node:fs');
 const path = require('node:path');
@@ -405,7 +425,7 @@ test('the merge_queue step sequence uploads the plan under the name the shards d
 	const store = path.join(sandbox.root, 'artifact-store');
 	try {
 		const workflow = parseYaml(
-			readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8'),
+			readFileSync(path.join(repoRoot(), '.github/workflows/ci.yml'), 'utf8'),
 		) as {
 			jobs: Record<
 				string,
@@ -724,4 +744,36 @@ test('downloadPlan reports a missing gh binary without throwing TypeError', () =
 		process.chdir(cwd);
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test('listSuccessfulMergeQueueRuns keeps runs with a numeric id and attempt', () => {
+	const calls: string[][] = [];
+	const runs = listSuccessfulMergeQueueRuns((args) => {
+		calls.push(args);
+		return {
+			status: 0,
+			stdout: JSON.stringify({
+				workflow_runs: [
+					{ id: 7, run_attempt: 2 },
+					{ id: 8 },
+					{ run_attempt: 1 },
+				],
+			}),
+			stderr: '',
+		};
+	});
+	assert.deepEqual(runs, [{ id: '7', attempt: '2' }]);
+	assert.match(calls[0]?.[0] ?? '', /actions\/workflows\/ci\.yml\/runs/);
+});
+
+test('listSuccessfulMergeQueueRuns throws the shared runner error on a gh failure', () => {
+	assert.throws(
+		() =>
+			listSuccessfulMergeQueueRuns(() => ({
+				status: 4,
+				stdout: '',
+				stderr: 'boom\n',
+			})),
+		/gh api failed with status 4: boom/,
+	);
 });

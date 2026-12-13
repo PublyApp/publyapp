@@ -77,7 +77,7 @@ public class PermissionFilter : IEndpointFilter {
 			.GetRequiredService<IPermissionService>()
 			.GetPermissionsAsync(accountStaff.UserId);
 
-		if (userPermissions.Contains(PermissionService.WildcardPermission)) {
+		if (PermissionLogic.IsFullAccess(userPermissions)) {
 			return null;
 		}
 
@@ -103,7 +103,7 @@ public class PermissionFilter : IEndpointFilter {
 			);
 		}
 
-		if (this._Satisfies(userPermissions)) {
+		if (PermissionLogic.Satisfies(userPermissions, this._RequiredPermissions, this._CustomPermissionChecker)) {
 			return null;
 		}
 
@@ -118,18 +118,6 @@ public class PermissionFilter : IEndpointFilter {
 			"User does not have the necessary permissions",
 			ResponseKeys.UserDoesNotHaveTheNecessaryPermissions
 		);
-	}
-
-	private bool _Satisfies(HashSet<string> userPermissions) {
-		if (this._CustomPermissionChecker is not null) {
-			return this._CustomPermissionChecker(userPermissions);
-		}
-
-		if (this._RequiredPermissions is not null && this._RequiredPermissions.Length > 0) {
-			return this._RequiredPermissions.Select(p => p.Key).All(userPermissions.Contains);
-		}
-
-		return true;
 	}
 
 	private static void _LogDebug(ILogger logger, string message, object details) {
@@ -196,6 +184,47 @@ public static class PermissionFilterExtensions {
 }
 
 public static class PermissionLogic {
+	/// <summary>
+	/// The single definition of the full-access bypass: the wildcard sentinel
+	/// materialised by PermissionService for the seeded full-access system role.
+	/// It is the ONLY bypass: every other caller is checked against the
+	/// permissions their roles grant.
+	/// </summary>
+	public static bool IsFullAccess(HashSet<string> userPermissions) {
+		return userPermissions.Contains(PermissionService.WildcardPermission);
+	}
+
+	/// <summary>
+	/// A non-full-access caller satisfies the requirement when the custom
+	/// checker accepts, or else when every required permission is held.
+	/// </summary>
+	public static bool Satisfies(
+		HashSet<string> userPermissions,
+		Permission[]? requiredPermissions,
+		Func<HashSet<string>, bool>? customChecker
+	) {
+		if (customChecker is not null) {
+			return customChecker(userPermissions);
+		}
+
+		if (requiredPermissions is not null && requiredPermissions.Length > 0) {
+			return requiredPermissions.Select(p => p.Key).All(userPermissions.Contains);
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// The permission decision shared by filters and handlers: full access
+	/// is granted, otherwise the checker decides.
+	/// </summary>
+	public static bool IsGranted(
+		HashSet<string> userPermissions,
+		Func<HashSet<string>, bool> checker
+	) {
+		return PermissionLogic.IsFullAccess(userPermissions) || checker(userPermissions);
+	}
+
 	/// <summary>
 	/// User must have ANY of the specified permissions (OR logic)
 	/// </summary>

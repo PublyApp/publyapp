@@ -137,15 +137,14 @@ public sealed class SocialAccountsMasterKeyWitnessSpec {
 	}
 
 	[Fact]
-	public void ItShouldAcceptTheCommittedPlaceholderOnTheDocGenPath() {
-		// The doc-gen process (Program passes canaryStore: null while building the OpenAPI
-		// document) legitimately boots under the committed build placeholder. Tightening
-		// THAT path would break `just build-api`; the rejection must live behind the
-		// canaryStore-null early return.
+	public void ItShouldAcceptTheCommittedPlaceholderOnTheTestHostPath() {
+		// The xunit test host (Program passes canaryStore: null) legitimately boots under
+		// the committed build placeholder. Tightening THAT path would break the API test
+		// suite; the rejection must live behind the canaryStore-null early return.
 		var act = () => SocialAccountsMasterKeyWitness
 			.EnsureMasterKeyUsable(SocialAccountsMasterKeyWitnessSpec._DocumentedPlaceholder(), canaryStore: null);
 		act.Should().NotThrow(
-			"the db-less doc-gen path must keep accepting the committed placeholder");
+			"the test-host path must keep accepting the committed placeholder");
 	}
 
 	[Fact]
@@ -197,12 +196,12 @@ public sealed class SocialAccountsMasterKeyWitnessSpec {
 	}
 
 	[Fact]
-	public void ItShouldKeepTheRealBootPlaceholderGateWiredBetweenDocGenAndCanary() {
+	public void ItShouldKeepTheRealBootPlaceholderGateWiredBetweenTestHostAndCanary() {
 		// Paired proof / mutation guard: deleting the _RejectKnownNonSecretOrDegenerateValue
 		// call would silently turn every behavioural refusal above green again. Pin the
 		// REAL artifact instead — the witness source must invoke the rejection AFTER the
-		// canaryStore-null early return (doc-gen keeps the placeholder) and BEFORE the
-		// canary round-trip, with exactly one call site.
+		// canaryStore-null early return (the test host keeps the placeholder) and BEFORE
+		// the canary round-trip, with exactly one call site.
 		var source = SocialAccountsMasterKeyWitnessSpec._Normalize(File.ReadAllText(SocialAccountsMasterKeyWitnessSpec._FindWitnessSourcePath()));
 
 		var ensureStart = source.IndexOf(
@@ -216,8 +215,8 @@ public sealed class SocialAccountsMasterKeyWitnessSpec {
 		ensureStart.Should().BeGreaterThanOrEqualTo(0, "witness entry point moved?");
 		earlyReturn.Should().BeGreaterThan(ensureStart);
 		rejection.Should().BeGreaterThan(earlyReturn,
-			"the rejection must stay behind the doc-gen early return so the "
-				+ "committed placeholder keeps booting document generation");
+			"the rejection must stay behind the test-host early return so the "
+				+ "committed placeholder keeps booting the API test suite");
 		canaryRead.Should().BeGreaterThan(rejection,
 			"degenerate values are refused BEFORE any canary round-trip");
 
@@ -227,28 +226,26 @@ public sealed class SocialAccountsMasterKeyWitnessSpec {
 	}
 
 	private static string _FindWitnessSourcePath() {
-		var dir = new DirectoryInfo(AppContext.BaseDirectory);
-		while (dir is not null) {
-			var candidate = Path.Combine(
-				dir.FullName,
-				"apps",
-				"api",
-				"Modules",
-				"SocialAccounts",
-				"Infrastructure",
-				"SocialAccountsMasterKeyWitness.cs"
+		var relative = Path.Combine(
+			"apps",
+			"api",
+			"Modules",
+			"SocialAccounts",
+			"Infrastructure",
+			"SocialAccountsMasterKeyWitness.cs"
+		);
+		var path = AppEnvironment.FindFileUpwards(
+			relative,
+			AppContext.BaseDirectory
+		);
+		if (path is null) {
+			throw new InvalidOperationException(
+				$"{relative} not found above the test output directory; if the witness "
+					+ "moved, update this guard."
 			);
-			if (File.Exists(candidate)) {
-				return candidate;
-			}
-
-			dir = dir.Parent;
 		}
 
-		throw new InvalidOperationException(
-			"SocialAccountsMasterKeyWitness.cs not found above the test output directory; "
-				+ "if the witness moved, update this guard."
-			);
+		return path;
 	}
 
 	/// <summary>

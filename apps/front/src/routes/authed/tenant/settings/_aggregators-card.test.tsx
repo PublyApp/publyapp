@@ -19,9 +19,12 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 		isFetching: false,
 		isError: mocks.error !== null,
 		error: mocks.error,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	}),
-	useTestAggregatorKeyMutation: () => ({ mutate: vi.fn(), isPending: false }),
+	useTestAggregatorKeyMutation: () => ({
+		mutate: vi.fn<(input: { tenantId: string; kind: string }) => void>(),
+		isPending: false,
+	}),
 }));
 
 vi.mock('./_remove-aggregator-key-dialog', () => ({

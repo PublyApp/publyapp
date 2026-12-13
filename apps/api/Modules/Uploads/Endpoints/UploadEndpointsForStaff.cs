@@ -1,6 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
-
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Routes;
@@ -37,8 +36,8 @@ public static class UploadEndpointsForStaff {
 			// A small buffer above UPLOAD_MAX_BYTES keeps this permissive
 			// relative to the handler's own authoritative size check.
 			.WithMetadata(
-				new RequestSizeLimitAttribute(
-					AppEnvironment.Instance.UPLOAD_MAX_BYTES + UploadLimits.MultipartHeaderHeadroomBytes
+				new ConfiguredRequestSizeLimitMetadata(
+					UploadLimits.MultipartHeaderHeadroomBytes
 				)
 			)
 			.WithPermission([

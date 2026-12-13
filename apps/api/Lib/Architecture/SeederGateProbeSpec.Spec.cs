@@ -5,6 +5,7 @@ using FluentAssertions;
 
 using Npgsql;
 
+using PublyApp.Api.Lib.Testing.Diagnostics;
 using PublyApp.Api.Lib.Testing.Fixtures;
 
 using Xunit;
@@ -76,20 +77,12 @@ public sealed class SeederGateProbeSpec {
 		startInfo.Environment["APP_ROLE"] = "api";
 		startInfo.Environment["POSTGRES_CONNECTION_STRING"] = connectionString;
 
-		var process = Process.Start(startInfo);
-		if (process is null) {
-			throw new InvalidOperationException("Failed to launch seeding gate probe process.");
-		}
-
-		using var _ = process;
-		var stdout = process.StandardOutput.ReadToEnd();
-		var stderr = process.StandardError.ReadToEnd();
-
-		process.WaitForExit(milliseconds: 180_000).Should().BeTrue(
+		var result = await ProcessRunner.RunAsync(startInfo, TimeSpan.FromSeconds(180));
+		result.TimedOut.Should().BeFalse(
 			"the production probe should finish quickly"
 		);
 
-		var payloadLine = stdout
+		var payloadLine = result.Stdout
 			.Split(
 				['\r', '\n'],
 				StringSplitOptions.RemoveEmptyEntries
@@ -103,12 +96,12 @@ public sealed class SeederGateProbeSpec {
 			);
 		}
 
-		process.ExitCode.Should().Be(
+		result.ExitCode.Should().Be(
 			0,
 			"probe process must exit with 0 when all seeding assertions pass; "
-				+ $"stdout: {stdout} stderr: {stderr}"
+				+ $"stdout: {result.Stdout} stderr: {result.Stderr}"
 		);
-		return (process.ExitCode, payload);
+		return (result.ExitCode, payload);
 	}
 
 	private static async Task _DropDatabaseIfExistsAsync(

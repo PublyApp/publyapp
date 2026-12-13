@@ -37,8 +37,7 @@ public record SchedulePostBody {
 	public IReadOnlyList<ScheduleDestination> GetDestinations() {
 		var defaultAt = this.GetScheduledAtLocal();
 		if (!this.HasDestinations()) {
-			return this.AccountIds.EnumerateArray()
-				.Select(item => item.GetGuid())
+			return this.AccountIds.ToGuidArray()
 				.Distinct()
 				.Select(id => new ScheduleDestination(id, defaultAt ?? DateTime.MinValue, null))
 				.ToList();

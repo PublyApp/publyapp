@@ -6,11 +6,14 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Services;
 
@@ -126,7 +129,8 @@ public sealed class ScheduledPublicationItem {
 	public required string TimeZone { get; init; }
 	public required string Status { get; init; }
 	/// <summary>
-	/// Sanitised, ≤ 2 KB, human-readable failure cause for Failed/Paused rows.
+	/// Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when the
+	/// provider gave none (the client then shows the category's translated message, #2653).
 	/// Surfaces verbatim through the wire so the queue/calendar/history UI can
 	/// show a plain-words reason plus a truthful next action (transparent
 	/// failure cause). Null on every other status — the entity invariant
@@ -134,6 +138,16 @@ public sealed class ScheduledPublicationItem {
 	/// sanitised by LastErrorSanitiser before storage.
 	/// </summary>
 	public string? LastError { get; init; }
+	/// <summary>Failure category wire value on Failed/Paused rows, else null (#2653).</summary>
+	public string? FailureCategory { get; init; }
+	/// <summary>Stable code for the sentence the failure carries (#2653), else null.</summary>
+	public string? FailureReason { get; init; }
+	/// <summary>Failing thread segment (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegment { get; init; }
+	/// <summary>Thread length for the failure sentence (#2653), else null.</summary>
+	public int? FailureSegmentTotal { get; init; }
+	/// <summary>Missing image (1-based) for the failure sentence (#2653), else null.</summary>
+	public int? FailureImage { get; init; }
 }
 
 /// <summary>Arguments for the queue/calendar list (D3 Task 4).</summary>
@@ -314,7 +328,9 @@ public sealed class PublicationService : IPublicationService {
 			select account
 		).ToListAsync(cancellationToken);
 
-		await this._PopulateProjectLinksAsync(accounts, accountIds, cancellationToken);
+		await SocialAccountProjectLinkLoader.LoadAsync(
+			this._DbContext, accounts, cancellationToken
+		);
 
 		foreach (var accountId in accountIds) {
 			var failure = PublicationService._ValidateAccount(accounts, accountId, post);
@@ -562,7 +578,7 @@ public sealed class PublicationService : IPublicationService {
 
 		this._AddAuditEntry(
 			args.ActorUserId,
-			AuditActions.PostUpdated,
+			PostAuditActions.Post.Updated,
 			postId,
 			new {
 				args.TenantId,
@@ -678,33 +694,6 @@ public sealed class PublicationService : IPublicationService {
 		return null;
 	}
 
-	/// <summary>
-	/// Loads each account's SocialAccountProject rows into the unmapped Projects
-	/// navigation so <see cref="VisibleIn"/> can evaluate per-project visibility.
-	/// </summary>
-	private async Task _PopulateProjectLinksAsync(
-		List<SocialAccount> accounts,
-		List<Guid> accountIds,
-		CancellationToken cancellationToken
-	) {
-		var links = await (
-			from link in this._DbContext.Set<SocialAccountProject>()
-			where accountIds.Contains(link.SocialAccountId)
-			select new { link.SocialAccountId, link.ProjectId }
-		).ToListAsync(cancellationToken);
-
-		foreach (var account in accounts) {
-			var id = account.GetRequiredId();
-			account.Projects = links
-				.Where(link => link.SocialAccountId == id)
-				.Select(link => new SocialAccountProject {
-					SocialAccountId = id,
-					ProjectId = link.ProjectId,
-				})
-				.ToList();
-		}
-	}
-
 	private static ScheduleResult.InvalidAccounts? _ValidateAccount(
 		List<SocialAccount> accounts,
 		Guid accountId,
@@ -747,7 +736,7 @@ public sealed class PublicationService : IPublicationService {
 	private void _AddAuditEntry(SchedulePublicationArgs args) {
 		this._AddAuditEntry(
 			args.ActorUserId,
-			AuditActions.PublicationScheduled,
+			PublishingAuditActions.Publication.Scheduled,
 			args.PostId,
 			new {
 				args.TenantId,
@@ -828,7 +817,7 @@ public sealed class PublicationService : IPublicationService {
 		if (deletedCount > 0) {
 			this._AddAuditEntry(
 				actorUserId,
-				AuditActions.PublicationScheduleCancelled,
+				PublishingAuditActions.Publication.Schedule.Cancelled,
 				postId,
 				new {
 					TenantId = tenantId,
@@ -994,6 +983,9 @@ public sealed class PublicationService : IPublicationService {
 			var body = RenditionResolver.EffectiveRootText(sourceBody, textsJson);
 			var summary = summaries.GetValueOrDefault(postId, PostStatusSummaryQuery.Empty);
 
+			var failure = PublicationFailureCategoryWire.ResolveForStatus(
+				publication.Status, publication.LastError, publication.FailureReason, publication.FailureDetail()
+			);
 			items.Add(new ScheduledPublicationItem {
 				PublicationId = publication.GetRequiredId(),
 				PostId = postId,
@@ -1018,10 +1010,14 @@ public sealed class PublicationService : IPublicationService {
 				// through LastErrorSanitiser.Sanitize (transparent-failure rule). Keep
 				// stale data off the wire even if an old row predates the transition
 				// service's clear-on-resume invariant.
-				LastError = publication.Status is PublicationStatus.Failed
-					or PublicationStatus.Paused
-					? publication.LastError
-					: null,
+				LastError = failure.Cause,
+				FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
+				FailureSegment = failure.Detail.Segment,
+				FailureSegmentTotal = failure.Detail.SegmentTotal,
+				FailureImage = failure.Detail.Image,
+				FailureCategory = PublicationFailureCategoryWire.FormatForStatus(
+					publication.Status, publication.FailureCategory, failure.Reason
+				),
 			});
 		}
 

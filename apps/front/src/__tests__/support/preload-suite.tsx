@@ -105,7 +105,7 @@ const lazyCalls = (suite: PreloadSuite) =>
 		countCallsByPath(respond, ...suffix),
 	);
 
-const hover = async (suite: PreloadSuite, scenario: Scenario) => {
+const expectHoverWarms = async (suite: PreloadSuite, scenario: Scenario) => {
 	const { queryClient } = renderPreloadScenario({
 		destination: buildDestination(suite, scenario.search),
 		linkLabel: suite.linkLabel,
@@ -134,7 +134,7 @@ const hover = async (suite: PreloadSuite, scenario: Scenario) => {
 };
 
 const hoverThenClick = async (suite: PreloadSuite, scenario: Scenario) => {
-	const hovered = await hover(suite, scenario);
+	const hovered = await expectHoverWarms(suite, scenario);
 
 	fireEvent.click(hovered.link);
 	await waitFor(() => {
@@ -192,7 +192,7 @@ export const definePreloadSuite = (suite: PreloadSuite) => {
 		test.each(scenarios)(
 			'$title: hovering the link warms every page query exactly once',
 			async (scenario) => {
-				await hover(suite, scenario);
+				await expectHoverWarms(suite, scenario);
 			},
 		);
 

@@ -12,7 +12,7 @@ How we keep vulnerable dependencies from landing or staying on `develop`.
 
 The `groups.minor-and-patch` block is kept so that, if version updates are ever turned back on, minor/patch bumps arrive as one PR; major bumps stay separate. All ecosystems use `commit-message.prefix: chore` + `include: scope`.
 
-A dependency used by two or more workspaces is declared once, at its exact version, in the `catalog:` block of `pnpm-workspace.yaml` and referenced as `"<name>": "catalog:"` (AGENTS.md; platform-specific versions use the named catalogs `catalogs.web` / `catalogs.mobile`, referenced as `"catalog:web"` / `"catalog:mobile"` — [#2447](https://github.com/PublyApp/publyapp/issues/2447)); Dependabot updates the catalog entry, so a bump is one line instead of one per workspace. The rule is enforced by `packages/scripts-ts/src/dependency-health-pin-location.test.ts` (admission note in AGENTS.md); pnpm's `catalogMode` only acts on `pnpm add`, there is no install-time equivalent. A dependency pinned by `pnpm.overrides` (root `package.json`) stays there, exact-pinned in every manifest and in no catalog: the override wins over any catalog entry, so a catalog bump for it would be inert — bump it in the override instead.
+A dependency used by two or more workspaces is declared once, at its exact version, in the `catalog:` block of `pnpm-workspace.yaml` and referenced as `"<name>": "catalog:"` (AGENTS.md; platform-specific versions use the named catalogs `catalogs.web` / `catalogs.mobile`, referenced as `"catalog:web"` / `"catalog:mobile"` — [#2447](https://github.com/PublyApp/publyapp/issues/2447)); Dependabot updates the catalog entry, so a bump is one line instead of one per workspace. The rule is the shared [pnpm catalog rule](https://github.com/radandevist/conventions/blob/main/rules/catalog.md), enforced by `pnpm check:catalog` (`conventions catalog`, in `just ci` and CI; #2614) — pnpm's `catalogMode` only acts on `pnpm add`, there is no install-time equivalent. A dependency pinned by `pnpm.overrides` (root `package.json`) stays there, exact-pinned in every manifest and in no catalog: the override wins over any catalog entry, so a catalog bump for it would be inert — bump it in the override instead.
 
 ## When a Dependabot PR needs a human, and when it does not
 
@@ -87,6 +87,25 @@ pin in the `TransitiveSecurityPins` group of `Directory.Packages.props`, with
 `just nuget-audit` re-run green; an accepted risk, if one is ever unavoidable, is
 documented here with the alert ID, impact, and expiry — never silenced without
 that note.
+
+## Container images
+
+The three runtime images — the api runtime, the api migrate target and the front runtime —
+are scanned with Trivy, run from its official image pinned by digest
+(`aquasec/trivy:0.76.2`, the digest being the script's single pinned constant) through
+[`packages/scripts-ts/src/scan-images-with-trivy.ts`](../../packages/scripts-ts/src/scan-images-with-trivy.ts)
+(OS and library vulnerabilities, `HIGH,CRITICAL`, unfixed ignored) right after
+`ci.yml::e2e-build` builds them; any fixable finding fails the build through `exit-code 1`,
+the SARIF evidence is uploaded as the `trivy-image-scan-<run_attempt>` artifact, and the
+same scan prints a readable table in the job log. (That job also builds the
+request-counter e2e sidecar, which is not a runtime image and is not scanned.) To clear a
+finding, bump the offending base image digest (or the dependency that pulls it) in the
+Dockerfile and re-run; routine image bumps are not done on a schedule, the same
+security-only policy as Dependabot above. The same scan also runs in `trivy-weekly.yml`
+every Monday at 03:00 UTC (and on demand) against the three runtime images rebuilt locally
+from the selected ref — `develop` for the scheduled run, whichever ref a manual dispatch
+selects — so an advisory disclosed against unchanged software turns that run red without
+opening a PR or an issue.
 
 ## How to handle an alert
 

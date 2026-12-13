@@ -8,13 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -176,11 +174,11 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		ItShouldReturnForbiddenForStaffWithoutPermission() {
 			// Use an isolated staff user with no roles, so permissions are guaranteed empty even if
 			// other integration tests assign roles to the seeded staff-user@example.com.
-			string token = await this._CreateUnprivilegedStaffUserTokenAsync();
+			string token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(this._Fixture, this._AuthClient);
 
 			// Use an existing user id so the permission failure cannot be masked by a 404 from the handler.
 			string adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
-			string existingUserId = await UpdateStaffUserSpec._GetStaffUserIdByEmailAsync(
+			string existingUserId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 				this._Http,
 				adminToken,
 				TestConstants.StaffAdminEmail
@@ -209,7 +207,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 				await this._AuthClient.LoginAsStaffAdminAsync();
 
 			// Get a staff user ID
-			string userId = await UpdateStaffUserSpec._GetStaffUserIdByEmailAsync(
+			string userId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 				this._Http,
 				token,
 				TestConstants.StaffUserEmail
@@ -243,7 +241,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			string token =
 				await this._AuthClient.LoginAsStaffAdminAsync();
 
-			string userId = await UpdateStaffUserSpec._GetStaffUserIdByEmailAsync(
+			string userId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 				this._Http,
 				token,
 				TestConstants.StaffUserEmail
@@ -274,7 +272,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			string token =
 				await this._AuthClient.LoginAsStaffAdminAsync();
 
-			string userId = await UpdateStaffUserSpec._GetStaffUserIdByEmailAsync(
+			string userId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 				this._Http,
 				token,
 				TestConstants.StaffUserEmail
@@ -308,7 +306,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 			string token =
 				await this._AuthClient.LoginAsStaffAdminAsync();
 
-			string userId = await UpdateStaffUserSpec._GetStaffUserIdByEmailAsync(
+			string userId = await StaffUserTestHelper.GetStaffUserIdByEmailAsync(
 				this._Http,
 				token,
 				TestConstants.StaffUserEmail
@@ -340,120 +338,16 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		}
 
 		// -- Helper methods --
-
-		private static async Task<string> _GetStaffUserIdByEmailAsync(
-			HttpClient http,
-			string staffToken,
-			string email
-		) {
-			string url = PathUtils.Join(
-				Routes.Staff.Root,
-				Routes.Users.ForStaff.Root,
-				Routes.Users.ForStaff.Find
-			) + "?limit=50";
-
-			using HttpRequestMessage request = new HttpRequestMessage(
-				HttpMethod.Get, url
-			).WithSessionToken(staffToken);
-
-			using HttpResponseMessage response = await http.SendAsync(request);
-			_ = response.EnsureSuccessStatusCode();
-
-			FindStaffUsersResponse? result = await response.Content
-				.ReadFromJsonAsync<FindStaffUsersResponse>();
-			if (result is null) {
-				throw new InvalidOperationException(
-					"Failed to deserialize staff user list response"
-				);
-			}
-
-			StaffUserItem? user = result.Data.FirstOrDefault(
-				u => string.Equals(
-					u.Email,
-					email,
-					StringComparison.OrdinalIgnoreCase
-				)
-			);
-
-			return user is null
-				? throw new InvalidOperationException(
-					$"Staff user with email '{email}' not found"
-				)
-				: user.Id.ToString();
-		}
-
 		// -- Response DTOs --
 
-		private class FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem> { }
-
-		private record StaffUserItem {
-			public Guid Id { get; init; }
-			public string Email { get; init; } = string.Empty;
-			public string? LastName { get; init; }
-			public string? FirstName { get; init; }
-			public string? AvatarUrl { get; init; }
-			public string Status { get; init; } = string.Empty;
-		}
-
-		private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-			string email = $"no-perms-{Guid.NewGuid():N}@example.com";
-
-			await using AsyncServiceScope scope =
-				this._Fixture.Factory.Services.CreateAsyncScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			User user = new User {
-				Email = email,
-				Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-				FirstName = "NoPerm",
-				LastName = "User",
-				IsVerified = true,
-				Status = UserStatus.Active,
-			};
-
-			_ = dbContext.User.Add(user);
-			_ = await dbContext.SaveChangesAsync();
-
-			Guid userId = user.GetRequiredId();
-			UserAccount staffAccount = UserAccount.CreateStaffAccount(userId);
-			staffAccount.ValidateAccountType();
-			_ = dbContext.UserAccount.Add(staffAccount);
-			_ = await dbContext.SaveChangesAsync();
-
-			return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		}
-
 		private async Task<Guid> _CreateTenantOnlyUserAsync(Guid tenantId) {
-			string email = $"tenant-only-{Guid.NewGuid():N}@example.com";
-
-			await using AsyncServiceScope scope =
-				this._Fixture.Factory.Services.CreateAsyncScope();
-			AppDbContext dbContext = scope.ServiceProvider
-				.GetRequiredService<AppDbContext>();
-
-			User user = new User {
-				Email = email,
-				Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-				FirstName = "TenantOnlyBefore",
-				LastName = "User",
-				IsVerified = true,
-				Status = UserStatus.Active,
-			};
-
-			_ = dbContext.User.Add(user);
-			_ = await dbContext.SaveChangesAsync();
-
-			Guid userId = user.GetRequiredId();
-			UserAccount tenantAccount = UserAccount.CreateTenantAccount(
-				userId,
-				tenantId
+			return await TenantUserTestHelper.SeedTenantUserAsync(
+				this._Fixture,
+				tenantId,
+				$"tenant-only-{Guid.NewGuid():N}@example.com",
+				"TenantOnlyBefore",
+				"User"
 			);
-			tenantAccount.ValidateAccountType();
-			_ = dbContext.UserAccount.Add(tenantAccount);
-			_ = await dbContext.SaveChangesAsync();
-
-			return userId;
 		}
 	}
 }

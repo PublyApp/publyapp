@@ -53,44 +53,17 @@ public record CreateUserBody {
 }
 ```
 
-## Generic Types and XML Comments (.NET 10 Bug)
-
-**CRITICAL:** .NET 10's OpenAPI source generator has a bug that causes duplicate key errors when processing XML comments on generic types.
-
-```csharp
-// ❌ WRONG - XML comments on generic type cause OpenAPI generation failure
-/// <summary>
-/// Paginated result wrapper.
-/// </summary>
-public class CursorPaginatedResult<T> {
-    /// <summary>
-    /// The data items.
-    /// </summary>
-    public List<T> Data { get; set; } = [];
-}
-
-// ✅ CORRECT - Remove XML comments from generic types
-// Note: XML comments removed to work around .NET 10 OpenAPI source generator bug
-// See: https://github.com/dotnet/aspnetcore/issues/63233
-#pragma warning disable CS1591
-public class CursorPaginatedResult<T> {
-    public List<T> Data { get; set; } = [];
-    public string? NextCursor { get; set; } = null;
-}
-#pragma warning restore CS1591
-```
-
-**Rule:** Never add XML documentation comments to generic types (`<T>`) in the API project. The .NET 10 OpenAPI source generator will fail with "duplicate key" errors.
-
 ## Integer Type Schema Transformer
 
-**Problem:** .NET 10 OpenAPI generation can produce `["integer", "string"]` union types instead of just `"integer"` for `int` properties. This causes Kiota to generate `UntypedNode` types instead of proper `number` types.
+**Problem:** The OpenAPI generator can produce `["integer", "string"]` union types instead of just `"integer"` for `int` properties (present since .NET 10, still present in .NET 11, checked 2026-12-05). This causes Kiota to generate `UntypedNode` types instead of proper `number` types.
 
-**Solution:** A schema transformer in `ServiceRegistration.cs` fixes this at OpenAPI generation time:
+**Solution:** A schema transformer registered by `AddAppOpenApi`
+(`apps/api/Lib/Extensions/OpenApiExtensions.cs`) fixes this at OpenAPI generation
+time, for both the runtime document and `pnpm openapi:generate`:
 
 ```csharp
-// apps/api/Lib/ServiceRegistration.cs
-builder.Services.AddOpenApi(options => {
+// apps/api/Lib/Extensions/OpenApiExtensions.cs
+services.AddOpenApi(options => {
     options.AddSchemaTransformer((schema, context, cancellationToken) => {
         if (schema.Type.HasValue) {
             var schemaType = schema.Type.Value;
@@ -108,7 +81,9 @@ builder.Services.AddOpenApi(options => {
 });
 ```
 
-**Rule:** If you see TypeScript types like `count?: number | UntypedNode` in response DTOs, check that the schema transformer is present and that `OpenApiGenerateDocuments` is `true` in `PublyApp.Api.csproj`.
+**Rule:** If you see TypeScript types like `count?: number | UntypedNode` in response
+DTOs, check that the schema transformer is present in `AddAppOpenApi` and that the
+host calls it; then regenerate with `pnpm openapi:generate`.
 
 ## Deterministic OpenAPI Output
 
@@ -118,14 +93,15 @@ with `[AsParameters]` query DTOs. XML-comment descriptions can also preserve
 environment-specific CRLF newlines.
 
 **Solution:** `OpenApiDocumentNormalizer` is registered as an OpenAPI document
-transformer in `ServiceRegistration.cs`. It emits parameters in canonical order
+transformer by `AddAppOpenApi` (`Lib/Extensions/OpenApiExtensions.cs`). It emits
+parameters in canonical order
 (`path`, `query`, `header`, `cookie`, then name order, with route-template order
 for path parameters) and normalizes description newlines to LF before
 `apps/api/openapi.json` is written.
 
 **Rule:** Do not manually reorder `apps/api/openapi.json` parameter arrays.
 Change the transformer and the `OpenApiContractSpec` guard instead, then run
-`just build-api && just generate-client`.
+`just generate-client` (it regenerates the spec first).
 
 ## Query DTO Multi-Value Filters
 
@@ -164,15 +140,15 @@ public class FindAuditLogsQuery : CursorPaginatedQuery {
 **After ANY changes to .NET DTOs or endpoints:**
 
 ```bash
-# 1. Build API to regenerate OpenAPI spec (apps/api/openapi.json)
-just build-api
-
-# 2. Update TypeScript client from new OpenAPI spec
+# 1. Regenerate apps/api/openapi.json, then the TypeScript client from it
 just generate-client
 
-# 3. Run TypeScript check to verify no type errors
+# 2. Run TypeScript check to verify no type errors
 pnpm --filter front typecheck
 ```
+
+`pnpm openapi:generate` builds the API then runs the built assembly's verb with
+`PUBLYAPP_OPENAPI_GENERATE=1` (argument alone refused, exit 78); `dotnet build` refreshes it too.
 
 **Common issues after regeneration:**
 
@@ -180,7 +156,6 @@ pnpm --filter front typecheck
 | ----------------------------------------- | ----------------------------------------- | ---------------------------------------------------- |
 | `UntypedNode` in response types           | Integer schema is `["integer", "string"]` | Verify schema transformer is present                 |
 | Complex union types in request bodies     | Using `JsonElement?` (nullable)           | Use `JsonElement` (non-nullable) for required fields |
-| Build fails with "duplicate key"          | XML comments on generic type              | Remove XML comments from generic types               |
 | Type casts needed (`as typeof body.name`) | Nullable `JsonElement?` property          | Use non-nullable `JsonElement` or accept the cast    |
 
 ## TypeScript Patterns for Kiota Client

@@ -5,15 +5,39 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { statusPillTone } from '~/components/ui/status-tone';
+import type { GlobalTenantUserDetailsQueryVariables } from '~/lib/query/staff-global-tenant-users';
 import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
+
+/** Fake query result: only the fields the shell reads. `data` is the raw
+ * payload before the seam's `toGlobalTenantUserDetails` normalization. */
+type FakeDetailsQuery = {
+	data:
+		| {
+				id: string;
+				email: string;
+				firstName?: string | null;
+				lastName?: string | null;
+				displayName?: string;
+				status?: string | null;
+		  }
+		| undefined;
+	isPending: boolean;
+	isError: boolean;
+	error: { kind: string; status: number; translationKey?: string } | null;
+	refetch: () => Promise<void>;
+};
 
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	statusPillTone: vi.fn((value: string) =>
+	statusPillTone: vi.fn<typeof statusPillTone>((value) =>
 		value === 'Active' ? 'success' : 'warning',
 	),
-	useGlobalTenantUserDetailsQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
+	useGlobalTenantUserDetailsQuery:
+		vi.fn<
+			(variables: GlobalTenantUserDetailsQueryVariables) => FakeDetailsQuery
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 const labelMap: TestLocaleLabelMap = {
@@ -72,28 +96,6 @@ vi.mock('~/components/error-views/AppErrorView', () => ({
 
 vi.mock('~/components/error-views/View403', () => ({
 	View403: () => createElement('div', { 'data-testid': 'forbidden-view' }),
-}));
-
-vi.mock('~/components/ui/tabs', () => ({
-	Tabs: ({ children }: { children?: ReactNode }) =>
-		createElement('div', { 'data-testid': 'tabs-root' }, children),
-	TabsList: ({ children }: { children?: ReactNode }) =>
-		createElement('div', { 'data-testid': 'tabs-list' }, children),
-	TabsTrigger: ({
-		children,
-		asChild,
-	}: {
-		children?: ReactNode;
-		asChild?: boolean;
-	}) =>
-		createElement(
-			'div',
-			{
-				'data-testid': 'tabs-trigger',
-				'data-as-child': String(asChild ?? false),
-			},
-			children,
-		),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -164,7 +166,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -188,7 +190,7 @@ describe('global tenant-user details shell', () => {
 			isPending: true,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -207,7 +209,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: true,
 			error: { kind: 'problem', status: 404 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -229,7 +231,7 @@ describe('global tenant-user details shell', () => {
 				status: 400,
 				translationKey: 'malformed-id',
 			},
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -247,7 +249,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: true,
 			error: { kind: 'problem', status: 403 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -266,7 +268,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: true,
 			error: { kind: 'problem', status: 500 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -286,7 +288,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: true,
 			error: { kind: 'problem', status: 401 },
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(
@@ -304,7 +306,7 @@ describe('global tenant-user details shell', () => {
 			isPending: false,
 			isError: false,
 			error: null,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		});
 
 		render(

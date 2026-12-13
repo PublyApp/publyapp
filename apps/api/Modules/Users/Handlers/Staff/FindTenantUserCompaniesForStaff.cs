@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -28,14 +29,6 @@ public class FindTenantUserCompaniesForStaffResult
 public class FindTenantUserCompaniesForStaffQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "q")]
 	public string? Search { get; set; }
-
-	public string? GetSearchNormalized() {
-		if (string.IsNullOrWhiteSpace(this.Search)) {
-			return null;
-		}
-
-		return this.Search.Trim();
-	}
 }
 
 public class FindTenantUserCompaniesForStaffQueryValidator
@@ -105,7 +98,7 @@ public sealed class FindTenantUserCompaniesForStaff {
 			SortId: query.GetSortId(),
 			SortOrder: query.GetSortOrder(),
 			Filters: new FindTenantUserCompaniesForStaffFilters(
-				Search: query.GetSearchNormalized()
+				Search: query.Search.ToTrimmedOrNull()
 			)
 		);
 

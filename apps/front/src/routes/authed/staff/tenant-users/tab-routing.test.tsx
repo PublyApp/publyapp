@@ -1,3 +1,17 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1161 Tier-2 guard: the GLOBAL staff tenant-user detail tabs as REAL path
@@ -27,20 +41,11 @@
  * mounting the whole app route tree would drag in session/auth
  * bootstrapping that has nothing to do with what is being proved here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { createElement } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
+import type { useUpdateGlobalTenantUserIdentityMutation } from '~/lib/query/staff-global-tenant-users';
 
 const USER_ID = '7f9c24e8-3b12-4c5d-9e8f-1a2b3c4d5e6f';
 const DETAILS_BASE = `/staff/tenant-users/details/${USER_ID}`;
@@ -61,22 +66,20 @@ const mocks = vi.hoisted(() => ({
 		displayName: 'Ada Lovelace',
 	},
 	companies: [] as unknown[],
-	updateIdentity: vi.fn().mockResolvedValue(undefined),
+	updateIdentity: vi
+		.fn<
+			ReturnType<
+				typeof useUpdateGlobalTenantUserIdentityMutation
+			>['mutateAsync']
+		>()
+		.mockResolvedValue(undefined),
 }));
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: vi.fn().mockResolvedValue(undefined),
-});
+import { settledQuery } from '~/test-helpers/build-query-result';
 
 const settledMutation = (mutateAsync: unknown) => ({
 	isPending: false,
-	mutate: vi.fn(),
+	mutate: vi.fn<() => void>(),
 	mutateAsync,
 });
 
@@ -155,13 +158,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildRouter = (initialUrl: string) => {
 	const rootRoute = createRootRoute({
@@ -210,14 +210,6 @@ const buildRouter = (initialUrl: string) => {
 
 	// `.addChildren` exists at runtime on every route but is absent from the
 	// public types for file routes, so the helper names its shape once.
-	const widenOptions = <T,>(value: unknown): T => {
-		return value as T;
-	};
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
-
 	const routeTree = addChildrenOf(rootRoute)([
 		notFoundRoute,
 		addChildrenOf(layoutRoute)([
@@ -246,7 +238,7 @@ const buildRouter = (initialUrl: string) => {
 
 const renderAt = async (initialUrl: string) => {
 	const harness = buildRouter(initialUrl);
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>

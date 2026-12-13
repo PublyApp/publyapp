@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import {
+	contrastRatio,
+	isHexColor,
+	parseHex,
+	type Rgba,
+} from './contrast-test-support';
+import {
 	radanThemeInlineDeclarations,
 	resolveThemeToken,
 	themeDeclarations,
@@ -15,30 +21,6 @@ const appCssPath = path.join(rootDir, 'app.css');
 const uiDir = path.resolve(rootDir, '../components/ui');
 
 const CONTRAST_FLOOR = 3.0;
-
-type Rgb = { r: number; g: number; b: number; a: number };
-
-const HEX_PATTERN = /^#([0-9a-fA-F]{3,8})$/;
-
-const parseHex = (hex: string): Rgb => {
-	const match = HEX_PATTERN.exec(hex.trim());
-	if (!match) {
-		throw new Error(`Not a hex colour: ${hex}`);
-	}
-	let value = match[1];
-	if (value.length === 3) {
-		value = match[1]
-			.split('')
-			.map((c) => c + c)
-			.join('');
-	}
-	const r = Number.parseInt(value.slice(0, 2), 16);
-	const g = Number.parseInt(value.slice(2, 4), 16);
-	const b = Number.parseInt(value.slice(4, 6), 16);
-	const a =
-		value.length >= 8 ? Number.parseInt(value.slice(6, 8), 16) / 255 : 1;
-	return { r, g, b, a };
-};
 
 /** Extracts a `:root { ... }` / `html.dark { ... }` (or any) top-level block by header regex, brace-counted. */
 const extractBlock = (source: string, headerPattern: RegExp): string => {
@@ -104,7 +86,7 @@ const extractStringKeys = (blockText: string): string[] => {
 	return keys;
 };
 
-const composite = (fg: Rgb, bg: Rgb): Rgb => ({
+const composite = (fg: Rgba, bg: Rgba): Rgba => ({
 	r: fg.r * fg.a + bg.r * (1 - fg.a),
 	g: fg.g * fg.a + bg.g * (1 - fg.a),
 	b: fg.b * fg.a + bg.b * (1 - fg.a),
@@ -119,7 +101,7 @@ const resolveColor = (
 	declarations: Map<string, string>,
 	backgroundHex: string,
 	depth = 0,
-): Rgb => {
+): Rgba => {
 	if (depth > 10) {
 		throw new Error(`Token reference cycle resolving: ${value}`);
 	}
@@ -162,7 +144,7 @@ const resolveColor = (
 		return composite({ ...base, a: alpha }, parseHex(backgroundHex));
 	}
 
-	if (HEX_PATTERN.test(trimmed)) {
+	if (isHexColor(trimmed)) {
 		const parsed = parseHex(trimmed);
 		if (parsed.a < 1) {
 			return composite(parsed, parseHex(backgroundHex));
@@ -171,25 +153,6 @@ const resolveColor = (
 	}
 
 	throw new Error(`Unsupported colour value shape: ${trimmed}`);
-};
-
-const relativeLuminance = ({ r, g, b }: Rgb): number => {
-	const linearize = (channel: number): number => {
-		const c = channel / 255;
-		if (c <= 0.03928) {
-			return c / 12.92;
-		}
-		return ((c + 0.055) / 1.055) ** 2.4;
-	};
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (a: Rgb, b: Rgb): number => {
-	const lumA = relativeLuminance(a);
-	const lumB = relativeLuminance(b);
-	const lighter = Math.max(lumA, lumB);
-	const darker = Math.min(lumA, lumB);
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const THEMES = [
@@ -414,7 +377,7 @@ describe('focus-ring contrast (W4-GUARDS ui-F1; #823 scope: token math + fail-cl
 		// merged in cascade order per theme (see theme-token-test-support).
 		const declarations = themeDeclarations(theme.name);
 		const surfaceHex = resolveThemeToken(theme.surfaceToken, theme.name);
-		if (!HEX_PATTERN.test(surfaceHex)) {
+		if (!isHexColor(surfaceHex)) {
 			throw new Error(
 				`Expected surface token to be a hex literal: ${surfaceHex}`,
 			);

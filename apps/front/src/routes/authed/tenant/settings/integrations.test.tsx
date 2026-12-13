@@ -10,8 +10,9 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement, type ComponentType } from 'react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -82,7 +83,7 @@ vi.mock('~/lib/query/needs-reconnect-accounts', async () => {
 				})),
 			},
 			isSuccess: true,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		}),
 	};
 });
@@ -101,17 +102,19 @@ vi.mock('~/lib/query/tenant-projects', async (importOriginal) => ({
 		isFetching: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<void>>(),
 	}),
 	toTenantProjectItems: () => [{ id: 'p1', name: 'Acme' }],
 }));
 
-vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useHasTenantPermission: (key: string) =>
-		permissionKeys.includes(key) || permissionKeys.includes('*'),
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.manage'),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (...keys: string[]) =>
+			keys.every(
+				(key) => permissionKeys.includes(key) || permissionKeys.includes('*'),
+			),
+	}),
 }));
 
 // Wiring tests stop at this seam: the drawer/dialog own their behaviour in
@@ -164,7 +167,7 @@ vi.mock('./_use-mastodon-callback', () => ({
 	useMastodonCallback: () => ({
 		denied: mocks.mastodonDenied,
 		mismatch: mocks.mismatch,
-		dismissMismatch: vi.fn(),
+		dismissMismatch: vi.fn<() => void>(),
 	}),
 	validateMastodonCallbackSearch: () => ({}),
 }));
@@ -274,7 +277,9 @@ const EN_LABELS: TestLabelMap = {
 };
 
 const translate = (key: string, options?: Record<string, unknown>): string => {
-	const template = EN_LABELS[key] ?? key;
+	// Like i18next, resolve a namespace-qualified key (`settings:foo`) by its bare key.
+	const bareKey = key.slice(key.indexOf(':') + 1);
+	const template = EN_LABELS[key] ?? EN_LABELS[bareKey] ?? key;
 	if (!options) {
 		return template;
 	}
@@ -294,7 +299,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './integrations';
 
-const TenantSettingsIntegrationsPage = Route.options.component as ComponentType;
+const TenantSettingsIntegrationsPage = routeComponent(Route);
 
 const activeAccount = {
 	id: 'a1',

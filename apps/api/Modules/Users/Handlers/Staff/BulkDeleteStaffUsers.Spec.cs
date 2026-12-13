@@ -12,7 +12,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -46,14 +46,6 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 			Routes.Users.ForStaff.Root,
 			Routes.Users.ForStaff.SuspendFn(userId)
 		);
-	}
-
-	private static string _GetFindUrl() {
-		return PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForStaff.Root,
-			Routes.Users.ForStaff.Find
-		) + "?limit=100";
 	}
 
 	private static string _GetByIdUrl(string userId) {
@@ -470,7 +462,7 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 		string userId
 	) {
 		var result = await this._Http.GetOkAsync<FindStaffUsersResponse>(
-			BulkDeleteStaffUsersSpec._GetFindUrl(),
+			StaffUserTestHelper.GetFindUrl(limit: 100),
 			staffToken
 		);
 		result.Data.Should().NotContain(x => x.Id == Guid.Parse(userId));
@@ -509,18 +501,13 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 	) {
 		await using var db = this._Fixture.OpenDb();
 
-		var auditLog = await db.Context.AuditLog
-			.AsNoTracking()
-			.Where(x =>
-				x.UserId == actorUserId
-				&& x.Action == AuditActions.StaffUserBulkDeleted
-				&& x.CreatedAt >= startedAt
-			)
-			.OrderByDescending(x => x.CreatedAt)
-			.FirstOrDefaultAsync();
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			UserAuditActions.Staff.User.Bulk.Deleted,
+			startedAt,
+			actorUserId
+		);
 
-		auditLog.Should().NotBeNull();
-		Assert.NotNull(auditLog);
 		auditLog.Details.Should().NotBeNull();
 
 		Assert.NotNull(auditLog.Details);

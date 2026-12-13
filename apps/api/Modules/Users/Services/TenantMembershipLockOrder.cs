@@ -157,14 +157,11 @@ internal static class TenantMembershipLockOrder {
 		IReadOnlyCollection<Guid> userIds,
 		CancellationToken cancellationToken
 	) {
-		if (userIds.Count == 0) {
-			return;
-		}
-
-		var orderedIds = userIds.Distinct().OrderBy(id => id).ToArray();
-
-		_ = await dbContext.Database.ExecuteSqlAsync(
-			$"SELECT 1 FROM users WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+		await TenantMembershipLockOrder._LockRowsAsync(
+			dbContext,
+			userIds,
+			orderedIds =>
+				$"SELECT 1 FROM users WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
 			cancellationToken
 		);
 	}
@@ -179,14 +176,11 @@ internal static class TenantMembershipLockOrder {
 		IReadOnlyCollection<Guid> tenantIds,
 		CancellationToken cancellationToken
 	) {
-		if (tenantIds.Count == 0) {
-			return;
-		}
-
-		var orderedIds = tenantIds.Distinct().OrderBy(id => id).ToArray();
-
-		_ = await dbContext.Database.ExecuteSqlAsync(
-			$"SELECT 1 FROM tenants WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+		await TenantMembershipLockOrder._LockRowsAsync(
+			dbContext,
+			tenantIds,
+			orderedIds =>
+				$"SELECT 1 FROM tenants WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
 			cancellationToken
 		);
 	}
@@ -253,15 +247,12 @@ internal static class TenantMembershipLockOrder {
 		IReadOnlyCollection<Guid> roleIds,
 		CancellationToken cancellationToken
 	) {
-		if (roleIds.Count == 0) {
-			return;
-		}
-
-		var orderedIds = roleIds.Distinct().OrderBy(id => id).ToArray();
-
 		// LockRows sits above Sort in the plan, so rows are locked in the sorted order.
-		_ = await dbContext.Database.ExecuteSqlAsync(
-			$"SELECT 1 FROM roles WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+		await TenantMembershipLockOrder._LockRowsAsync(
+			dbContext,
+			roleIds,
+			orderedIds =>
+				$"SELECT 1 FROM roles WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
 			cancellationToken
 		);
 	}
@@ -274,14 +265,11 @@ internal static class TenantMembershipLockOrder {
 		IReadOnlyCollection<Guid> userAccountIds,
 		CancellationToken cancellationToken
 	) {
-		if (userAccountIds.Count == 0) {
-			return;
-		}
-
-		var orderedIds = userAccountIds.Distinct().OrderBy(id => id).ToArray();
-
-		_ = await dbContext.Database.ExecuteSqlAsync(
-			$"SELECT 1 FROM user_accounts WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+		await TenantMembershipLockOrder._LockRowsAsync(
+			dbContext,
+			userAccountIds,
+			orderedIds =>
+				$"SELECT 1 FROM user_accounts WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
 			cancellationToken
 		);
 	}
@@ -299,20 +287,18 @@ internal static class TenantMembershipLockOrder {
 			IReadOnlyCollection<Guid> userAccountIds,
 			CancellationToken cancellationToken
 		) {
-		if (userAccountIds.Count == 0) {
-			return [];
-		}
-
-		var ids = userAccountIds.Distinct().ToArray();
-
-		return await dbContext.UserAccountRole
-			.FromSql($"""
+		return await TenantMembershipLockOrder._LockAndMaterializeLinksAsync(
+			dbContext,
+			userAccountIds,
+			ids =>
+				$"""
 				SELECT * FROM user_account_roles
 				WHERE user_account_id = ANY({ids})
 				ORDER BY user_account_id, role_id
 				FOR UPDATE
-				""")
-			.ToListAsync(cancellationToken);
+				""",
+			cancellationToken
+		);
 	}
 
 	/// <summary>
@@ -326,19 +312,49 @@ internal static class TenantMembershipLockOrder {
 			IReadOnlyCollection<Guid> roleIds,
 			CancellationToken cancellationToken
 		) {
-		if (roleIds.Count == 0) {
-			return [];
-		}
-
-		var ids = roleIds.Distinct().ToArray();
-
-		return await dbContext.UserAccountRole
-			.FromSql($"""
+		return await TenantMembershipLockOrder._LockAndMaterializeLinksAsync(
+			dbContext,
+			roleIds,
+			ids =>
+				$"""
 				SELECT * FROM user_account_roles
 				WHERE role_id = ANY({ids})
 				ORDER BY user_account_id, role_id
 				FOR UPDATE
-				""")
+				""",
+			cancellationToken
+		);
+	}
+
+	private static async Task _LockRowsAsync(
+		AppDbContext dbContext,
+		IReadOnlyCollection<Guid> ids,
+		Func<Guid[], FormattableString> buildSql,
+		CancellationToken cancellationToken
+	) {
+		if (ids.Count == 0) {
+			return;
+		}
+
+		var orderedIds = ids.Distinct().OrderBy(id => id).ToArray();
+
+		_ = await dbContext.Database.ExecuteSqlAsync(buildSql(orderedIds), cancellationToken);
+	}
+
+	private static async Task<List<UserAccountRole>> _LockAndMaterializeLinksAsync(
+		AppDbContext dbContext,
+		IReadOnlyCollection<Guid> ids,
+		Func<Guid[], FormattableString> buildSql,
+		CancellationToken cancellationToken
+	) {
+		if (ids.Count == 0) {
+			return [];
+		}
+
+		var distinctIds = ids.Distinct().ToArray();
+
+		return await dbContext.UserAccountRole
+			.FromSql(buildSql(distinctIds))
 			.ToListAsync(cancellationToken);
 	}
 }

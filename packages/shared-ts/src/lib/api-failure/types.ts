@@ -13,6 +13,13 @@ export type ProblemFailure = {
 	extensions?: JsonObject;
 };
 
+/** One field error as the API sends it: a stable code and the values its
+ * message is built from (`{ code: 'min_length', params: { min: '12' } }`). */
+export type FieldErrorCode = {
+	code: string;
+	params: Record<string, string>;
+};
+
 export type ValidationFailure = {
 	kind: 'validation';
 	status: number;
@@ -21,6 +28,9 @@ export type ValidationFailure = {
 	title: string | undefined;
 	extensions?: JsonObject;
 	fieldErrors: Record<string, string[]>;
+	/** The same fields as `fieldErrors`, one code per message in the same order.
+	 * Absent when the API sent none (an older server, a handler-built problem). */
+	fieldErrorCodes?: Record<string, FieldErrorCode[]>;
 };
 
 export type NetworkFailure = {

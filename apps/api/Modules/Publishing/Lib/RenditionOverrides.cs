@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Posts.Validation;
 using PublyApp.Api.Modules.Publishing.Entities;
@@ -297,18 +298,11 @@ public static class RenditionWire {
 
 		List<Guid>? assetIds = null;
 		if (element.TryGetProperty("assetIds", out var ids) && ids.ValueKind != JsonValueKind.Null) {
-			if (ids.ValueKind != JsonValueKind.Array) {
+			if (!ids.TryGetGuidArray(out var parsedAssetIds, out _)) {
 				return false;
 			}
 
-			assetIds = [];
-			foreach (var id in ids.EnumerateArray()) {
-				if (id.ValueKind != JsonValueKind.String || !Guid.TryParse(id.GetString(), out var parsed)) {
-					return false;
-				}
-
-				assetIds.Add(parsed);
-			}
+			assetIds = parsedAssetIds;
 		}
 
 		var altTexts = new Dictionary<Guid, string>();

@@ -13,11 +13,15 @@ import { createElement, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	attachMutateAsync: vi.fn(),
-	removeMutateAsync: vi.fn(),
-	reorderMutateAsync: vi.fn(),
-	altMutateAsync: vi.fn(),
-	invalidateFn: vi.fn(),
+	attachMutateAsync:
+		vi.fn<ReturnType<typeof useAttachPostImageMutation>['mutateAsync']>(),
+	removeMutateAsync:
+		vi.fn<ReturnType<typeof useRemovePostImageMutation>['mutateAsync']>(),
+	reorderMutateAsync:
+		vi.fn<ReturnType<typeof useReorderPostImagesMutation>['mutateAsync']>(),
+	altMutateAsync:
+		vi.fn<ReturnType<typeof useUpdatePostImageAltMutation>['mutateAsync']>(),
+	invalidateFn: vi.fn<ReturnType<typeof useInvalidatePostImageCaches>>(),
 }));
 
 vi.mock('~/lib/query/tenant-post-images', () => ({
@@ -68,7 +72,14 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import type { TenantPostImage } from '~/lib/query/tenant-post-images';
+import type {
+	TenantPostImage,
+	useAttachPostImageMutation,
+	useInvalidatePostImageCaches,
+	useRemovePostImageMutation,
+	useReorderPostImagesMutation,
+	useUpdatePostImageAltMutation,
+} from '~/lib/query/tenant-post-images';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -507,7 +518,7 @@ describe('PostImagePicker (deferred create-drawer mode)', () => {
 
 	test('reports every picked file in order and previews each from the parent-owned list', async () => {
 		const user = userEvent.setup();
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: DeferredImageSelection[]) => void>();
 		render(createElement(Harness, { onChange }));
 
 		await user.upload(screen.getByTestId('tenant-posts-create-image-input'), [
@@ -529,7 +540,7 @@ describe('PostImagePicker (deferred create-drawer mode)', () => {
 
 	test('keeps each alt text with its own file and removes one card', async () => {
 		const user = userEvent.setup();
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: DeferredImageSelection[]) => void>();
 		render(createElement(Harness, { onChange }));
 
 		await user.upload(screen.getByTestId('tenant-posts-create-image-input'), [
@@ -566,7 +577,7 @@ describe('PostImagePicker (deferred create-drawer mode)', () => {
 
 	test('reorders locally without any API call', async () => {
 		const user = userEvent.setup();
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: DeferredImageSelection[]) => void>();
 		render(createElement(Harness, { onChange }));
 
 		await user.upload(screen.getByTestId('tenant-posts-create-image-input'), [
@@ -589,7 +600,7 @@ describe('PostImagePicker (deferred create-drawer mode)', () => {
 
 	test('blocks a fifth file: only four are kept and the limit is named', async () => {
 		const user = userEvent.setup();
-		const onChange = vi.fn();
+		const onChange = vi.fn<(next: DeferredImageSelection[]) => void>();
 		render(createElement(Harness, { onChange }));
 
 		await user.upload(
@@ -672,7 +683,7 @@ describe('PostImagePicker (size pre-check, #2421)', () => {
 
 	test('deferred (composer): an oversize file is never queued', async () => {
 		const user = userEvent.setup();
-		const onSelect = vi.fn();
+		const onSelect = vi.fn<(next: DeferredImageSelection[]) => void>();
 		render(
 			<PostImagePicker limits={LIMITS} selections={[]} onSelect={onSelect} />,
 		);
@@ -765,7 +776,7 @@ describe('PostImagePicker (size pre-check, #2421)', () => {
 	});
 
 	test('deferred: a queued file above a stricter cap stays, marked with the same text', () => {
-		const onSelect = vi.fn();
+		const onSelect = vi.fn<(next: DeferredImageSelection[]) => void>();
 		const queued: DeferredImageSelection[] = [
 			{ id: 'keep', file: pngFile('small.png'), altText: '' },
 			{ id: 'big', file: oversizePng('big.png'), altText: '' },

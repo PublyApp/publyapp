@@ -8,25 +8,9 @@ namespace PublyApp.Api.Lib.ProblemResults;
 /// A 401 Unauthorized result with AppProblemDetails body.
 /// Auto-documents in OpenAPI via IEndpointMetadataProvider.
 /// </summary>
-public sealed class AppUnauthorizedHttpResult : IResult, IEndpointMetadataProvider {
-	private readonly AppProblemDetails _ProblemDetails;
-
-	internal AppUnauthorizedHttpResult(AppProblemDetails problemDetails) {
-		this._ProblemDetails = problemDetails;
-	}
-
-	public async Task ExecuteAsync(HttpContext httpContext) {
-		this._ProblemDetails.Instance ??= httpContext.Request.Path.Value;
-		this._ProblemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
-
-		httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
-		httpContext.Response.ContentType = "application/problem+json";
-		await httpContext.Response.WriteAsJsonAsync(
-			this._ProblemDetails,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: httpContext.RequestAborted
-		);
+public sealed class AppUnauthorizedHttpResult : AppProblemHttpResult, IEndpointMetadataProvider {
+	internal AppUnauthorizedHttpResult(AppProblemDetails problemDetails)
+		: base(problemDetails, StatusCodes.Status401Unauthorized) {
 	}
 
 	/// <summary>

@@ -16,45 +16,70 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 	public Permission RESEND_FOR_STAFF { get; }
 
 	public InvitationPermissionsForStaff() {
-		this.LIST_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List invitations for staff", Description = "List invitations for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les invitations pour le staff", Description = "Lister les invitations pour le staff" });
+		this.LIST_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_staff",
+			en: ("List invitations for staff", "List invitations for staff"),
+			fr: ("Lister les invitations pour le staff", "Lister les invitations pour le staff")
+		);
 
-		this.LIST_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List invitations for tenant", Description = "List invitations for a specific tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les invitations pour le tenant", Description = "Lister les invitations pour un tenant spécifique" });
+		this.LIST_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_tenant",
+			en: ("List invitations for tenant", "List invitations for a specific tenant"),
+			fr: (
+				"Lister les invitations pour le tenant",
+				"Lister les invitations pour un tenant spécifique"
+			)
+		);
 
-		this.GET_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "View an invitation for staff", Description = "View details of a staff invitation" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir une invitation pour le staff", Description = "Voir les détails d'une invitation pour le staff" });
+		this.GET_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get_for_staff",
+			en: ("View an invitation for staff", "View details of a staff invitation"),
+			fr: ("Voir une invitation pour le staff", "Voir les détails d'une invitation pour le staff")
+		);
 
-		this.CREATE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Create an invitation for staff", Description = "Create an invitation for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Créer une invitation pour le staff", Description = "Créer une invitation pour le staff" });
+		this.CREATE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"create_for_staff",
+			en: ("Create an invitation for staff", "Create an invitation for staff"),
+			fr: ("Créer une invitation pour le staff", "Créer une invitation pour le staff")
+		);
 
-		this.REVOKE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "revoke_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Revoke an invitation for staff", Description = "Revoke an invitation for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Révoquer une invitation pour le staff", Description = "Révoquer une invitation pour le staff" });
+		this.REVOKE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"revoke_for_staff",
+			en: ("Revoke an invitation for staff", "Revoke an invitation for staff"),
+			fr: ("Révoquer une invitation pour le staff", "Révoquer une invitation pour le staff")
+		);
 
-		this.REVOKE_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "revoke_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Revoke an invitation for tenant", Description = "Revoke an invitation for a specific tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Révoquer une invitation pour le tenant", Description = "Révoquer une invitation pour un tenant spécifique" });
+		this.REVOKE_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"revoke_for_tenant",
+			en: ("Revoke an invitation for tenant", "Revoke an invitation for a specific tenant"),
+			fr: (
+				"Révoquer une invitation pour le tenant",
+				"Révoquer une invitation pour un tenant spécifique"
+			)
+		);
 
 		// Extra actions for managing pending invitations.
-		this.GET_LINK_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get_link_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Get invitation link for staff", Description = "Get invitation link for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Récupérer le lien d'invitation pour le staff", Description = "Récupérer le lien d'invitation pour le staff" });
+		this.GET_LINK_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get_link_for_staff",
+			en: ("Get invitation link for staff", "Get invitation link for staff"),
+			fr: (
+				"Récupérer le lien d'invitation pour le staff",
+				"Récupérer le lien d'invitation pour le staff"
+			)
+		);
 
-		this.RESEND_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "resend_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Resend invitation for staff", Description = "Resend invitation for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Renvoyer une invitation pour le staff", Description = "Renvoyer une invitation pour le staff" });
+		this.RESEND_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"resend_for_staff",
+			en: ("Resend invitation for staff", "Resend invitation for staff"),
+			fr: ("Renvoyer une invitation pour le staff", "Renvoyer une invitation pour le staff")
+		);
 	}
 }

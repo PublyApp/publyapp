@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #820: the staff-users list offers only Export in row-selection mode; the
@@ -23,48 +41,63 @@
  * hooks, mutation toasts, and i18n strings. Nothing about the toolbar or the
  * bulk-action flow is re-implemented here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	StaffUsersQueryVariables,
+	toStaffUserRows,
+	useBulkDeleteStaffUsersMutation,
+	useBulkReactivateStaffUsersMutation,
+	useBulkSuspendStaffUsersMutation,
+} from '~/lib/query/staff-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type BulkSuspendMutateAsync = ReturnType<
+	typeof useBulkSuspendStaffUsersMutation
+>['mutateAsync'];
+type BulkReactivateMutateAsync = ReturnType<
+	typeof useBulkReactivateStaffUsersMutation
+>['mutateAsync'];
+type BulkDeleteMutateAsync = ReturnType<
+	typeof useBulkDeleteStaffUsersMutation
+>['mutateAsync'];
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
 const LIST_ROUTE_PATH = '/staff/staff-users';
 
 const mocks = vi.hoisted(() => ({
-	useStaffUsersQuery: vi.fn(),
-	toStaffUserRows: vi.fn(),
-	useBulkSuspendMutation: vi.fn(),
-	useBulkReactivateMutation: vi.fn(),
-	useBulkDeleteMutation: vi.fn(),
-	bulkSuspend: vi.fn(),
-	bulkReactivate: vi.fn(),
-	bulkDelete: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	useStaffUsersQuery:
+		vi.fn<(variables: StaffUsersQueryVariables) => Record<string, unknown>>(),
+	toStaffUserRows: vi.fn<typeof toStaffUserRows>(),
+	useBulkSuspendMutation:
+		vi.fn<() => { mutateAsync: BulkSuspendMutateAsync; isPending: boolean }>(),
+	useBulkReactivateMutation:
+		vi.fn<
+			() => { mutateAsync: BulkReactivateMutateAsync; isPending: boolean }
+		>(),
+	useBulkDeleteMutation:
+		vi.fn<() => { mutateAsync: BulkDeleteMutateAsync; isPending: boolean }>(),
+	bulkSuspend: vi.fn<BulkSuspendMutateAsync>(),
+	bulkReactivate: vi.fn<BulkReactivateMutateAsync>(),
+	bulkDelete: vi.fn<BulkDeleteMutateAsync>(),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
+	toastError: vi.fn<(typeof toastLocalMutationResult)['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
 		success: mocks.toastSuccess,
-		warning: vi.fn(),
+		warning: vi.fn<(typeof toastLocalMutationResult)['warning']>(),
 		error: mocks.toastError,
 	},
 }));
@@ -154,26 +187,18 @@ vi.mock('react-i18next', () => ({
 
 			return (labels[bare] ?? bare).replace(
 				/\{\{(\w+)\}\}/g,
-				(_, name: string) => String(options?.[name] ?? ''),
+				(_, name: string) =>
+					String((options?.[name] as string | undefined) ?? ''),
 			);
 		},
 		i18n: { language: 'en' },
 	}),
 }));
 
+import { settledQuery } from '~/test-helpers/build-query-result';
 import { chooseBulkAction } from '~/test-helpers/choose-bulk-action';
 
 import { Route as StaffUsersListRoute } from '../staff-users';
-
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
 
 const staffUserPayload = () => ({
 	data: [
@@ -206,9 +231,6 @@ const staffUserPayload = () => ({
  * generated `routeTree.gen.ts` does, with exactly this `.update()` call.
  * Same harness precedent as `$userId-edit.blocker.test.tsx`.
  */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -220,13 +242,10 @@ const mountRealRoute = <TRoute,>(
 	return route;
 };
 
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -245,10 +264,6 @@ const buildHarness = () => {
 		getParentRoute: () => layoutRoute,
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([listRoute]),
 	]);
@@ -272,7 +287,7 @@ const buildHarness = () => {
 
 const renderAtList = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>
@@ -293,33 +308,22 @@ describe('#820 staff-users selection-mode bulk actions (real router)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 
-		mocks.toStaffUserRows.mockImplementation(
-			(
-				items:
-					| Array<{
-							id: string;
-							email: string;
-							firstName: string | null;
-							lastName: string | null;
-							isFullAccess: boolean;
-							roles: string[];
-							status: string | null;
-					  }>
-					| null
-					| undefined,
-			) =>
-				(items ?? []).map((item) => ({
-					id: item.id,
-					email: item.email,
-					firstName: item.firstName,
-					lastName: item.lastName,
-					avatarUrl: null,
-					isFullAccess: item.isFullAccess,
-					roles: item.roles,
-					status: item.status,
-					displayName: `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim(),
-					roleNames: [],
-				})),
+		mocks.toStaffUserRows.mockImplementation((items) =>
+			(items ?? []).map((item) => ({
+				id: item.id ?? '',
+				email: item.email ?? '',
+				firstName: item.firstName ?? null,
+				lastName: item.lastName ?? null,
+				avatarUrl: null,
+				isFullAccess: item.isFullAccess ?? false,
+				roles: item.roles ?? [],
+				status: item.status ?? null,
+				displayName: `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim(),
+				openSessions: 0,
+				lastSignInAt: null,
+				invitedByName: null,
+				createdAt: null,
+			})),
 		);
 		mocks.useStaffUsersQuery.mockImplementation(() =>
 			settledQuery(staffUserPayload()),

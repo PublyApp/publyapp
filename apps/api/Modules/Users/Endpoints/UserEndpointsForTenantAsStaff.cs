@@ -3,6 +3,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Modules.Users.Handlers;
 using PublyApp.Api.Modules.Users.Handlers.Staff;
 
 namespace PublyApp.Api.Modules.Users.Endpoints;

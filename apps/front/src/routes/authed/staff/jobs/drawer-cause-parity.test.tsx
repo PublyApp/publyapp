@@ -1,3 +1,4 @@
+import type { QueryClient, UseQueryOptions } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  *
@@ -29,12 +30,24 @@
  * keep the inspect click deterministic; the real drawer is the artefact
  * under test — opening it is verified via `role="dialog"`.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
+import type {
+	invalidateStaffJobsQueries,
+	StaffDeadLetterRow,
+	StaffDeadLettersQueryVariables,
+	useStaffRequeueDeadLetterMutation,
+} from '~/lib/query/staff-jobs';
+
+import type {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
+
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
 /** Pilote la vraie couture (`useQuery`) en plus du mock de module, qui est inerte
  * pour le hook local. Sans cela un test « le tiroir montre la cause du detail »
@@ -42,13 +55,15 @@ import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
 const NO_DETAIL = { data: null, isPending: false, isError: false } as const;
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
-	// `useStaffDeadLetterDetailQuery` est defini LOCALEMENT dans dead-letter.tsx :
-	// le mock de module ci-dessus ne l'atteint pas. La seule couture reelle est le
-	// `useQuery` qu'il enveloppe, et c'est le seul appel a useQuery du fichier.
-	useQuery: vi.fn(),
+	// Spy on the real hook's input: the page must hand it the inspected row's id.
+	detailHook: vi.fn<(deadLetterId: string | undefined) => void>(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffDeadLettersQuery:
+		vi.fn<
+			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
+		>(),
+	// The detail hook (`useStaffDeadLetterDetailsQuery`) lives in lib/query/staff-jobs.ts: `useQuery` is the real seam.
+	useQuery: vi.fn<(options: UseQueryOptions) => Record<string, unknown>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 	// Brief #1880: `t` must be a spy so tests can assert the translation KEY
 	// (e.g. 'common:no-cause') is passed through, not just the literal output.
@@ -57,19 +72,14 @@ const mocks = vi.hoisted(() => ({
 	t: vi.fn<(key: string, options?: Record<string, unknown>) => string>(),
 }));
 
-const setDetailQuery = (value: Record<string, unknown>): void => {
-	mocks.useStaffDeadLetterDetailQuery.mockReturnValue(value);
-	mocks.useQuery.mockReturnValue({ isError: false, ...value });
-};
-
 vi.mock('@tanstack/react-query', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@tanstack/react-query')>();
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 		}),
-		useQuery: (...args: unknown[]) => mocks.useQuery(...args),
+		useQuery: (options: UseQueryOptions) => mocks.useQuery(options),
 	};
 });
 
@@ -94,33 +104,49 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		invalidateStaffJobsQueries: vi.fn(),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
+		useStaffJobQueueQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffSystemJobDefinitionsQuery: () =>
+			mocks.useQuery({ queryKey: ['overview'], enabled: false }),
+		useStaffDeadLetterDetailsQuery: (deadLetterId: string | undefined) => {
+			mocks.detailHook(deadLetterId);
+			return mocks.useQuery({
+				queryKey: actual.staffJobsApi.deadLetterDetail.getKey({
+					deadLetterId: deadLetterId ?? '',
+				}),
+				enabled: false,
+			});
+		},
+		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
+		toStaffDeadLetterRows: vi.fn<
+			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
-			mutateAsync: vi.fn(),
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffRequeueDeadLetterMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(() => ({
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useStaffRequeueDeadLetterMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<typeof toApiFailure>((error) => ({
+		kind: 'problem',
 		status: (error as { status?: number })?.status ?? 500,
+		translationKey: undefined,
+		detail: undefined,
+		title: undefined,
 	})),
 }));
 
@@ -134,6 +160,7 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		variant,
 		...props
 	}: {
@@ -141,6 +168,7 @@ vi.mock('~/components/ui/button', () => ({
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 		variant?: string;
 	}) =>
 		createElement(
@@ -148,7 +176,8 @@ vi.mock('~/components/ui/button', () => ({
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				'data-variant': variant,
 				...props,
 			},
@@ -321,10 +350,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 const openDrawer = async (): Promise<HTMLElement> => {
 	const user = userEvent.setup();
@@ -388,7 +414,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});
@@ -407,7 +433,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// `??` (or the `??` collapsing to the row's value when the detail is
 	// nullish) can be observed.
 	test('the drawer shows the detail cause, not the row cause, when they differ', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: DETAIL_CAUSE,
 				attempts: 3,
@@ -417,7 +443,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -437,7 +463,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// — any future regression to `return cause` (instead of `return trimmed`)
 	// turns this red.
 	test('the drawer trims leading and trailing whitespace from the detail cause', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: PADDED_DETAIL_CAUSE,
 				attempts: 3,
@@ -447,7 +473,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -468,7 +494,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// being inspected. Under `??` the empty string is retained and the marker
 	// is shown. Any future swap of this `??` for `||` must turn this test red.
 	test('the drawer retains an empty-string detail cause and shows the marker, not the row cause', async () => {
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: '',
 				attempts: 3,
@@ -478,7 +504,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -499,7 +525,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	test('the drawer falls back to the row cause when the detail is silent on lastError', async () => {
 		// Row carries a real cause
 		// Detail's lastError is null (the per-row endpoint didn't return it)
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: null,
 				attempts: 3,
@@ -509,7 +535,7 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -536,12 +562,12 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The column cell shows the marker
 		const cell = screen.getByTestId('cell-last-error-dl-1');
@@ -566,12 +592,12 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 			isFetching: false,
 			error: null,
 		});
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: '   ', attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The column cell shows the marker
 		const cell = screen.getByTestId('cell-last-error-dl-1');
@@ -638,12 +664,12 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 				return text;
 			},
 		);
-		setDetailQuery({
+		setDeadLetterDetailQuery(mocks, {
 			data: { lastError: null, attempts: 3, failedAt: null, payload: null },
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
@@ -665,27 +691,13 @@ describe('dead-letter drawer: cause display parity with column (brief #1720 rond
 	// test asserts useQuery is called with the inspected row's ID in the
 	// queryKey and enabled: true, so disabling the fetch turns this red.
 	test('the detail query is enabled and keyed to the inspected dead-letter row', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const drawer = await openDrawer();
 		expect(drawer.getAttribute('role')).toBe('dialog');
 
-		// The detail fetch is the enabled query; the page's overview also
-		// calls useQuery, so select the enabled call instead of assuming an
-		// exact call count (the old page had no overview queries).
-		const useQueryArgs = mocks.useQuery.mock.calls
-			.map((call) => call[0] as { queryKey: unknown[]; enabled: boolean })
-			.find((args) => args.enabled === true);
-		expect(useQueryArgs).toBeTruthy();
-		if (!useQueryArgs) {
-			throw new Error('detail query was not enabled');
-		}
-		expect(useQueryArgs.queryKey).toEqual([
-			'staff',
-			'staff-jobs',
-			'dead-letter',
-			'detail',
-			'dl-1',
-		]);
+		// The page hands the detail hook the inspected row's id (the hook itself
+		// is pinned against a real QueryClient in staff-jobs-detail-hook.test.tsx).
+		expect(mocks.detailHook).toHaveBeenCalledWith('dl-1');
 	});
 });

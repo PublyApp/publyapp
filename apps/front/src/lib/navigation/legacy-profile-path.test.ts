@@ -8,7 +8,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	redirect: vi.fn((options: unknown) => options),
+	redirect: vi.fn<
+		(options: Record<string, unknown>) => Record<string, unknown>
+	>((options) => options),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -91,7 +93,7 @@ describe('legacy /profiles URLs (#2290)', () => {
 				beforeLoadOf(route)({
 					location: { pathname: from, ...extra },
 				}),
-			).toThrow();
+			).toThrow(expect.objectContaining({ href: to }));
 			expect(mocks.redirect).toHaveBeenCalledWith({
 				href: to,
 				statusCode: 301,

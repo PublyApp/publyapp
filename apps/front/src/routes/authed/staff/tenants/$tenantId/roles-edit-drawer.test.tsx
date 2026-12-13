@@ -41,8 +41,27 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useBulkDeleteStaffTenantRolesMutation,
+	useCreateStaffTenantRoleMutation,
+	useDeleteStaffTenantRoleMutation,
+	useUpdateStaffTenantRoleMutation,
+} from '~/lib/query/staff-tenant-roles';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type UpdateRoleMutation = ReturnType<typeof useUpdateStaffTenantRoleMutation>;
+type DeleteRoleMutation = ReturnType<typeof useDeleteStaffTenantRoleMutation>;
+type CreateRoleMutation = ReturnType<typeof useCreateStaffTenantRoleMutation>;
+type BulkDeleteRolesMutation = ReturnType<
+	typeof useBulkDeleteStaffTenantRolesMutation
+>;
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const APPROVERS_ID = '0198c0de-1111-7000-8000-aaaaaaaaaaaa';
@@ -81,15 +100,19 @@ const buildRows = (): RoleRow[] => [
 ];
 
 const mocks = vi.hoisted(() => ({
-	rows: [] as unknown[],
-	updateRoleMutation: vi.fn(),
-	deleteRoleMutation: vi.fn(),
-	bulkDeleteRoleMutation: vi.fn(),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	toastWarning: vi.fn(),
+	rows: [] as RoleRow[],
+	updateRoleMutation: vi.fn<UpdateRoleMutation['mutateAsync']>(),
+	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
+	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	toastError: vi.fn<typeof toastLocalMutationResult.error>(),
+	toastWarning: vi.fn<typeof toastLocalMutationResult.warning>(),
 }));
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
@@ -103,14 +126,17 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 		queryKey: () => ['staffTenantPermissionCatalogQueryOptions'],
 		fetcher: () => Promise.resolve({}),
 	},
-	toStaffTenantRoleRows: () => mocks.rows,
+	// Fresh row literals on every call, like the real mapper — NOT the same
+	// array. The drawer-open state watches row identity, so a mapper that
+	// returns one shared array hides an identity-feedback render loop.
+	toStaffTenantRoleRows: () => mocks.rows.map((row) => ({ ...row })),
 	useStaffTenantRolesQuery: () => ({
 		data: { data: mocks.rows, nextCursor: null },
 		error: null,
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn().mockResolvedValue(undefined),
+		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 	}),
 	useUpdateStaffTenantRoleMutation: () => ({
 		mutateAsync: mocks.updateRoleMutation,
@@ -131,7 +157,7 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	}),
 	// Used by the always-mounted CREATE drawer, which this suite never opens.
 	useCreateStaffTenantRoleMutation: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: vi.fn<CreateRoleMutation['mutateAsync']>(),
 		isPending: false,
 	}),
 	useStaffTenantPermissionCatalogQuery: () => ({
@@ -169,7 +195,7 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 		isPending: false,
 		isError: false,
 		isFetching: false,
-		refetch: vi.fn().mockResolvedValue(undefined),
+		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 	}),
 	staffTenantCrumbQuery: () => ({ queryKey: ['tenant'], queryFn: () => ({}) }),
 	selectStaffTenantCrumbName: () => undefined,
@@ -242,15 +268,13 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { Route as RolesRoute } from './roles';
-
 /** Re-parents the REAL list route onto a throwaway root, exactly as
  * `routeTree.gen.ts` re-parents it onto the authed layout. Sibling stubs stand
  * in for the routes the page's own links point at, so a click that DID leave
  * the list would land somewhere observable instead of erroring. */
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
+import { widenOptions } from '~/__tests__/support/preload-harness';
+
+import { Route as RolesRoute } from './roles';
 
 const buildRouter = (initialUrl: string) => {
 	const rootRoute = createRootRoute({
@@ -298,13 +322,23 @@ const buildRouter = (initialUrl: string) => {
 	return { router, history, queryClient };
 };
 
-const renderList = async (initialUrl = LIST_PATH) => {
+const renderList = async (initialUrl = LIST_PATH, onRender?: () => void) => {
 	const { router, history, queryClient } = buildRouter(initialUrl);
 
-	render(
+	const app = (
 		<QueryClientProvider client={queryClient}>
 			<RouterProvider router={router} />
-		</QueryClientProvider>,
+		</QueryClientProvider>
+	);
+
+	render(
+		onRender ? (
+			<Profiler id="roles-route" onRender={onRender}>
+				{app}
+			</Profiler>
+		) : (
+			app
+		),
 	);
 
 	await waitFor(() =>
@@ -353,6 +387,36 @@ describe('#972 tenant roles list — quick-edit drawer opens over the list', () 
 		expect(pathnameOf(history.location.href)).toBe(LIST_PATH);
 		expect(searchParamsOf(history.location.href).get('edit')).toBe(SUPPORT_ID);
 		expect(screen.queryByTestId('stub-role-details')).toBeNull();
+	});
+
+	// The row mapper returns fresh objects on every call (like
+	// `toStaffTenantRoleRows`), and the drawer keeps its last open row in state
+	// so the close animation can finish. That state is fed from an effect:
+	// comparing row identity in render would feed the render it triggered and
+	// abort with "Too many re-renders" while `?edit=<id>` is set. Counting
+	// commits turns that loop into a bounded assertion instead of a crash page.
+	test('opening the drawer settles in a bounded number of renders', async () => {
+		let commits = 0;
+
+		await renderList(LIST_PATH, () => {
+			commits += 1;
+		});
+
+		const commitsAfterMount = commits;
+
+		await openEditFor(SUPPORT_ID);
+		expect(await screen.findByTestId('role-edit-details-drawer')).toBeTruthy();
+
+		// A settled open is the navigation commit plus the effect re-arm; a
+		// feedback loop never reaches this assertion (it throws or times out).
+		// Let any trailing passive effects flush before counting.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const commitsForOpen = commits - commitsAfterMount;
+		expect(commitsForOpen).toBeGreaterThan(0);
+		// 17 measured on the fixed code; the bound leaves room for unrelated
+		// commits (router, drawer mount) while a feedback loop stays unbounded.
+		expect(commitsForOpen).toBeLessThanOrEqual(40);
 	});
 
 	test('the row action is not a link to the legacy edit route', async () => {

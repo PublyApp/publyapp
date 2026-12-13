@@ -8,13 +8,10 @@ import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	formatTenantStatusLabel: vi.fn(
-		(status: string | null, t: (key: string) => string) =>
-			status ? t(`status-${status.toLowerCase()}`) : t('status-unknown'),
-	),
-	formatTenantUserAccessLabel: vi.fn(
-		(isFullAccess: boolean, t: (key: string) => string) =>
-			isFullAccess ? t('full-access') : t('standard-access'),
+	formatTenantStatusLabel: vi.fn<
+		(status: string | null, t: (key: string) => string) => string
+	>((status: string | null, t: (key: string) => string) =>
+		status ? t(`status-${status.toLowerCase()}`) : t('status-unknown'),
 	),
 }));
 
@@ -56,7 +53,6 @@ vi.mock('~/components/table/data-table', () => ({
 
 vi.mock('../tenants/$tenantId/_tenant-display', () => ({
 	formatTenantStatusLabel: mocks.formatTenantStatusLabel,
-	formatTenantUserAccessLabel: mocks.formatTenantUserAccessLabel,
 }));
 
 import { buildOrganizationColumns as buildOrganizationColumnsForTests } from './_organizations-columns';

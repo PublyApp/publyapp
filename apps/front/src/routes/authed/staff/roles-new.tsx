@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
-import type { i18n as I18nInstance } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useWatch, useForm, type Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { IconColorPicker } from '~/components/ui/icon-color-picker';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffRoles,
@@ -22,17 +22,16 @@ import {
 	staffPermissionCatalogQueryOptions,
 	useStaffPermissionCatalogQuery,
 } from '~/lib/query/staff-roles';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from '~/lib/roles/role-edit-details-save-failure';
 
 import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import {
-	FALLBACK_LANGUAGE,
-	isSupportedLanguage,
-} from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-import { createZodI18n } from '@org/shared-ts/lib/zod/zod-i18n';
 import { getNewStaffRoleSchema } from '@org/shared-ts/validations/staff-role.validations';
 
 import {
@@ -63,20 +62,6 @@ const DEFAULT_VALUES: NewStaffRoleValues = {
 	emails: [],
 	icon: '',
 	tone: '',
-};
-
-const getZodForI18n = (instance: I18nInstance) => {
-	const locale = isSupportedLanguage(instance.language)
-		? instance.language
-		: FALLBACK_LANGUAGE;
-
-	return createZodI18n({
-		i18n: {
-			getFixedT: instance.getFixedT.bind(instance),
-			t: instance.t.bind(instance),
-		},
-		locale,
-	});
 };
 
 const NewStaffRoleForm = ({
@@ -171,6 +156,7 @@ const NewStaffRoleForm = ({
 							type="submit"
 							variant="default"
 							disabled={createRole.isPending || query.isPending}
+							loading={createRole.isPending}
 						>
 							{t('create-role')}
 						</Button>
@@ -199,12 +185,17 @@ const NewStaffRoleRoute = () => {
 	// zodResolver keys its overload on the schema's concrete input type, which
 	// the era-ed schema signature cannot carry; assert across the boundary in
 	// two steps (one assertion per statement) instead of a chained cast.
-	const resolver = useMemo(() => {
+	// Built at validation time so its messages always follow the live language.
+	const resolver: Resolver<NewStaffRoleValues> = (values, context, options) => {
 		const rawResolver: unknown = zodResolver(
 			getNewStaffRoleSchema(getZodForI18n(i18n)),
 		);
-		return rawResolver as Resolver<NewStaffRoleValues>;
-	}, [i18n, i18n.language]);
+		return (rawResolver as Resolver<NewStaffRoleValues>)(
+			values,
+			context,
+			options,
+		);
+	};
 
 	const methods = useForm<NewStaffRoleValues>({
 		resolver,
@@ -259,36 +250,14 @@ const NewStaffRoleRoute = () => {
 				return;
 			}
 
-			const failure = toApiFailure(error);
-			if (failure.kind === 'validation') {
-				const rootMessages: string[] = [];
-
-				for (const [field, messages] of Object.entries(failure.fieldErrors)) {
-					if (isStaffRoleFormField(field)) {
-						methods.setError(field, {
-							type: 'server',
-							message: messages.join(' '),
-						});
-					} else {
-						rootMessages.push(...messages);
-					}
-				}
-
-				if (Object.keys(failure.fieldErrors).length === 0) {
-					rootMessages.push(
-						getFailureMessage(failure, {
-							fallback: t('role-save-failed'),
-						}),
-					);
-				}
-
-				if (rootMessages.length > 0) {
-					methods.setError('root.server', {
-						type: 'server',
-						message: Array.from(new Set(rootMessages)).join(' '),
-					});
-				}
-			}
+			applyRoleSaveFailureToForm(
+				methods.setError,
+				resolveRoleSaveFailure({
+					error,
+					isKnownField: isStaffRoleFormField,
+					fallbackMessage: t('role-save-failed'),
+				}),
+			);
 			return;
 		}
 

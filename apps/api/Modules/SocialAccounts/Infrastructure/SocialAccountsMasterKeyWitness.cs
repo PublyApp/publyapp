@@ -19,10 +19,9 @@ public static class SocialAccountsMasterKeyWitness {
 	private static readonly byte[] _Sentinel =
 		System.Text.Encoding.UTF8.GetBytes("__social_accounts_master_key_sentinel__");
 
-	// The committed all-zero base64 string shared by apps/api/Dockerfile (both build-time
-	// Production blocks), .github/workflows/ci.yml, the just recipes and the e2e history:
-	// the repo's DOCUMENTED, publicly known build placeholder. Kept byte-exact in sync
-	// with AppEnvironmentBuildEnvCompletenessSpec._PlaceholderMasterKey.
+	// The committed all-zero base64 string set by apps/api/Dockerfile's EF migration-bundle
+	// stage: the repo's DOCUMENTED, publicly known build placeholder. Kept byte-exact in
+	// sync with AppEnvironmentBuildEnvCompletenessSpec._PlaceholderMasterKey.
 	private static readonly byte[] _DocumentedBuildPlaceholder =
 		Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
 
@@ -39,8 +38,8 @@ public static class SocialAccountsMasterKeyWitness {
 	/// The fail-loud gate: throws (refuses boot) when the key is missing, wrong-sized, or
 	/// does not decrypt the persisted canary — that path is unchanged (#1284). When the
 	/// canary round-trip PASSES, one structured Information line goes to
-	/// <paramref name="logger"/> so operators can tell "verified" boots from doc-gen runs
-	/// where only the parse contract ran.
+	/// <paramref name="logger"/> so operators can tell "verified" boots from callers that only ran
+	/// the parse/size contract (the xunit test host).
 	/// </summary>
 	public static void EnsureMasterKeyUsable(
 		byte[] key,
@@ -65,13 +64,13 @@ public static class SocialAccountsMasterKeyWitness {
 		}
 
 		if (canaryStore is null) {
-			// No persistence seam available (e.g. build-time OpenAPI generation with no
-			// database): only the parse/size contract above is verifiable here. Callers
-			// that serve real traffic MUST pass a store so the canary check runs. No pass
-			// line is logged here — nothing was verified beyond key SIZE (#1284). The
-			// known-non-secret rejection below deliberately lives AFTER this return: the
-			// doc-gen process legitimately boots with the committed build placeholder,
-			// and tightening THIS path would break `just build-api`.
+			// No persistence seam available (the xunit test host boots with the committed
+			// build placeholder and no database): only the parse/size contract above is
+			// verifiable here. Callers that serve real traffic MUST pass a store so the
+			// canary check runs. No pass line is logged here — nothing was verified beyond
+			// key SIZE (#1284). The known-non-secret rejection below deliberately lives
+			// AFTER this return: the test host legitimately boots with the placeholder, and
+			// tightening THIS path would break the API test suite.
 			return;
 		}
 

@@ -10,14 +10,18 @@ public class PermissionPermissionsForStaff : ISlicePermissions {
 	public Permission LIST_FOR_TENANT { get; }
 
 	public PermissionPermissionsForStaff() {
-		this.LIST_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List for staff", Description = "List permissions for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les permissions du staff", Description = "Lister les permissions du staff" });
+		this.LIST_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_staff",
+			en: ("List for staff", "List permissions for staff"),
+			fr: ("Lister les permissions du staff", "Lister les permissions du staff")
+		);
 
-		this.LIST_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List for tenant", Description = "List permissions for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les permissions d'un tenant", Description = "Lister les permissions d'un tenant" });
+		this.LIST_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_tenant",
+			en: ("List for tenant", "List permissions for tenant"),
+			fr: ("Lister les permissions d'un tenant", "Lister les permissions d'un tenant")
+		);
 	}
 }

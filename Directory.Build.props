@@ -10,10 +10,9 @@
   <!-- Common properties for all projects -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <!-- Pinned to the .NET 10 rule set (#2325): .NET 11 now applies its own AnalysisLevel
-         after years of silently falling back to the .NET 9 rules, and the newly enabled
-         CA rules would fail TreatWarningsAsErrors. Adopting them is a follow-up PR. -->
-    <AnalysisLevel>10.0</AnalysisLevel>
+    <!-- Pinned explicitly instead of relying on the TFM default: the rule set stays stable
+         when the target framework moves, and netstandard2.0 analyzer projects keep analysis. -->
+    <AnalysisLevel>11.0</AnalysisLevel>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

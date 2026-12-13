@@ -32,12 +32,10 @@ internal static class TenantUserDetailsQueries {
 		}
 
 		var companyCount = await (
-			from ua in dbContext.UserAccount.AsNoTracking()
+			from ua in dbContext.UserAccount.AsNoTracking().Where(UserAccount.IsLiveTenantMembership)
 			join tenant in dbContext.Tenant.AsNoTracking()
 				on ua.TenantId equals tenant.Id
 			where ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !tenant.IsDeleted
 			select ua
 		).CountAsync(cancellationToken);

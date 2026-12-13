@@ -9,7 +9,7 @@ using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -80,7 +80,7 @@ public sealed class CancelPostScheduleForTenantSpec : IClassFixture<ApiFixture> 
 		var audits = await (
 			from entry in db.Context.AuditLog.AsNoTracking()
 			where entry.TargetId == Guid.Parse(postId)
-				&& entry.Action == AuditActions.PublicationScheduleCancelled
+				&& entry.Action == PublishingAuditActions.Publication.Schedule.Cancelled
 			select entry.Details
 		).ToListAsync();
 		audits.Should().ContainSingle();

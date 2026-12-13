@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getCookie, setCookie } from '@tanstack/react-start/server';
+import { getRequestHeader, setCookie } from '@tanstack/react-start/server';
 import { compile, z } from 'zod';
+import { negotiateLocale } from '~/lib/i18n/server';
+import { parseServerInput } from '~/lib/server/parse-server-input';
 
 import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import {
@@ -9,20 +11,16 @@ import {
 } from '@org/shared-ts/lib/i18n/backend';
 import { I18nNamespaceListSchema } from '@org/shared-ts/lib/i18n/namespaces';
 import {
-	FALLBACK_LANGUAGE,
-	isSupportedLanguage,
 	SUPPORTED_LANGUAGES,
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 import duration from '@org/shared-ts/utils/duration.utils';
 
-const resolveLocaleFromCookie = (): SupportedLanguage => {
-	const localeFromCookie = getCookie(LOCALE_COOKIE_KEY);
-	if (isSupportedLanguage(localeFromCookie)) {
-		return localeFromCookie;
-	}
-	return FALLBACK_LANGUAGE;
-};
+const resolveLocaleFromRequest = (): SupportedLanguage =>
+	negotiateLocale(
+		getRequestHeader('cookie'),
+		getRequestHeader('accept-language'),
+	);
 
 const buildLoadI18nInputSchema = () =>
 	compile(
@@ -40,9 +38,11 @@ const getLoadI18nInputSchema = () =>
 type LoadI18nInput = z.infer<ReturnType<typeof buildLoadI18nInputSchema>>;
 
 export const loadI18nForRequest = createServerFn({ method: 'GET' })
-	.validator((data): LoadI18nInput => getLoadI18nInputSchema().parse(data))
+	.validator((data): LoadI18nInput =>
+		parseServerInput(getLoadI18nInputSchema(), data),
+	)
 	.handler(async ({ data }) => {
-		const locale = resolveLocaleFromCookie();
+		const locale = resolveLocaleFromRequest();
 		const instance = await createBackendI18n(locale);
 		return {
 			locale,
@@ -66,7 +66,9 @@ const getSetLocaleInputSchema = () =>
 type SetLocaleInput = z.infer<ReturnType<typeof buildSetLocaleInputSchema>>;
 
 export const setLocale = createServerFn({ method: 'POST' })
-	.validator((data): SetLocaleInput => getSetLocaleInputSchema().parse(data))
+	.validator((data): SetLocaleInput =>
+		parseServerInput(getSetLocaleInputSchema(), data),
+	)
 	.handler(async ({ data }) => {
 		setCookie(LOCALE_COOKIE_KEY, data.locale, {
 			path: '/',

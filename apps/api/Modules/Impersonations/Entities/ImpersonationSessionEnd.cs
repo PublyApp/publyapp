@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
-
 using PublyApp.Api.Data;
 
 namespace PublyApp.Api.Modules.Impersonations.Entities;
@@ -22,18 +20,13 @@ public enum ImpersonationEndReason {
 /// sweep after a bounded retention window. It is NOT the audit trail
 /// (<c>impersonation.ended</c> in <c>audit_logs</c> remains the record of who/why).
 /// </summary>
-[Table("impersonation_session_ends")]
 public class ImpersonationSessionEnd : INoTenantEntity {
-	[Column("session_id")]
 	public required Guid SessionId { get; set; }
 
-	[Column("ended_at")]
 	public required DateTime EndedAt { get; set; }
 
-	[Column("reason")]
 	public required ImpersonationEndReason Reason { get; set; }
 
 	// DB-generated; the retention sweep scans by ended_at, not this.
-	[Column("created_at")]
 	public DateTime CreatedAt { get; set; }
 }

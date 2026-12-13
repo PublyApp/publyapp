@@ -18,6 +18,8 @@ import {
 	classifyRelevance,
 	parseChangedFilesTotal,
 } from './ci-changed-paths.ts';
+import { repoRoot } from './repo-root.ts';
+import { fakeGhPrinting, withFakeGh } from './test-support/fake-gh.ts';
 
 // These tests are the standing proof that the changed-path classifier fails
 // closed at GitHub's 3,000-file "List pull request files" ceiling, rather
@@ -25,7 +27,7 @@ import {
 
 const pattern = '^(apps/front/|packages/shared-ts/)';
 const classifierPath = path.join(
-	path.resolve(new URL('../../..', import.meta.url).pathname),
+	repoRoot(),
 	'packages/scripts-ts/src/ci-changed-paths.ts',
 );
 
@@ -39,6 +41,7 @@ test('central classifier emits the exact six literal lane outputs', () => {
 	];
 	const result = classifyLanes({
 		eventName: 'pull_request',
+		ref: 'refs/pull/2604/merge',
 		files,
 		changedFilesTotal: files.length,
 	});
@@ -60,6 +63,10 @@ test('classifier --lanes CLI writes exactly the six lane outputs', () => {
 			env: {
 				...process.env,
 				GITHUB_EVENT_NAME: 'push',
+				GITHUB_REF: 'refs/heads/develop',
+				// Empty, not inherited: a real GH_REPO would turn this develop
+				// push into a live `gh api` certification lookup.
+				GH_REPO: '',
 				GITHUB_OUTPUT: githubOutput,
 			},
 		});
@@ -73,13 +80,89 @@ test('classifier --lanes CLI writes exactly the six lane outputs', () => {
 	}
 });
 
+test('pull_request CLI throws with the runner message when gh fails', () => {
+	withFakeGh(
+		[
+			'#!/usr/bin/env node',
+			"process.stderr.write('boom');",
+			'process.exit(1);',
+			'',
+		].join('\n'),
+		(dir) => {
+			const result = spawnSync(process.execPath, [classifierPath, '--lanes'], {
+				encoding: 'utf8',
+				env: {
+					...process.env,
+					PATH: `${dir}:${process.env.PATH ?? ''}`,
+					GITHUB_EVENT_NAME: 'pull_request',
+					GH_REPO: 'PublyApp/publyapp',
+					PR_NUMBER: '1',
+					GITHUB_OUTPUT: '',
+				},
+			});
+			assert.notEqual(result.status, 0);
+			assert.match(result.stderr, /gh api failed with status 1: boom/);
+		},
+	);
+});
+
+test('classifier --lanes CLI skips every lane for a certified develop push', () => {
+	const cwd = mkdtempSync(path.join(os.tmpdir(), 'publyapp-classifier-cli-'));
+	const githubOutput = path.join(cwd, 'github-output.txt');
+	const sha = '18ddc2c2d4b134c8e1e60a1e296fc7580094f486';
+	const payload = JSON.stringify({
+		total_count: 1,
+		workflow_runs: [
+			{
+				id: 47_520_575_217,
+				head_sha: sha,
+				head_branch: `gh-readonly-queue/develop/pr-2594-${sha}`,
+				path: '.github/workflows/ci.yml',
+				event: 'merge_group',
+				conclusion: 'success',
+				run_attempt: 1,
+			},
+		],
+	});
+	writeFileSync(githubOutput, '');
+	try {
+		withFakeGh(fakeGhPrinting(payload), (dir) => {
+			const result = spawnSync(process.execPath, [classifierPath, '--lanes'], {
+				cwd,
+				encoding: 'utf8',
+				env: {
+					...process.env,
+					PATH: `${dir}:${process.env.PATH ?? ''}`,
+					GITHUB_EVENT_NAME: 'push',
+					GITHUB_REF: 'refs/heads/develop',
+					GITHUB_SHA: sha,
+					GH_REPO: 'PublyApp/publyapp',
+					GITHUB_OUTPUT: githubOutput,
+				},
+			});
+			assert.equal(result.status, 0, result.stderr);
+			assert.match(result.stdout, /"certified":true/);
+			assert.equal(
+				readFileSync(githubOutput, 'utf8'),
+				'quality=false\nfront=false\napi=false\ne2e=false\ndocs=false\nreact=false\n',
+			);
+		});
+	} finally {
+		rmSync(cwd, { recursive: true, force: true });
+	}
+});
+
 test('central classifier fails closed for malformed or count-mismatched evidence', () => {
 	for (const input of [
 		{ files: null, changedFilesTotal: 0 },
 		{ files: ['README.md'], changedFilesTotal: 2 },
 		{ files: ['README.md'], changedFilesTotal: undefined },
 	]) {
-		const result = classifyLanes({ eventName: 'pull_request', ...input });
+		const result = classifyLanes({
+			eventName: 'pull_request',
+			ref: 'refs/pull/2604/merge',
+			...input,
+		});
 		for (const lane of LANE_OUTPUTS) {
 			assert.equal(result.outputs[lane], 'true');
 		}
@@ -91,6 +174,7 @@ test('merge-group and push classify every lane as relevant', () => {
 	for (const eventName of ['merge_group', 'push']) {
 		const result = classifyLanes({
 			eventName,
+			ref: 'refs/heads/develop',
 			files: [],
 			changedFilesTotal: 0,
 		});
@@ -114,9 +198,12 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['packages/scripts-ts/src/ci-e2e-cleanup.ts', 'e2e'],
 		['packages/scripts-ts/src/ci-e2e-cleanup.test.ts', 'e2e'],
 		['packages/scripts-ts/src/ci-e2e-rerun-guard.test.ts', 'e2e'],
+		['packages/scripts-ts/src/weighted-shard-plan.ts', 'e2e'],
+		['packages/scripts-ts/src/weighted-shard-plan.test.ts', 'e2e'],
 		['.github/CODEOWNERS', 'quality'],
 		['.oxlintrc.json', 'quality'],
 		['.oxfmtrc.json', 'quality'],
+		['quality.config.json', 'quality'],
 		['.gitignore', 'quality'],
 		['knip.ts', 'quality'],
 		['docs/guides/dependency-health.md', 'quality'],
@@ -138,6 +225,7 @@ test('lane patterns cover the complete central trigger classes', () => {
 	for (const [file, lane] of cases) {
 		const result = classifyLanes({
 			eventName: 'pull_request',
+			ref: 'refs/pull/2604/merge',
 			files: [file],
 			changedFilesTotal: 1,
 		});
@@ -150,6 +238,38 @@ test('lane patterns cover the complete central trigger classes', () => {
 	}
 });
 
+test('the shared planner selects both e2e and api, since both sharders import it', () => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2604/merge',
+		files: ['packages/scripts-ts/src/weighted-shard-plan.ts'],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.e2e, 'true');
+	assert.equal(result.outputs.api, 'true');
+});
+
+test.each([
+	'.config/dotnet-tools.json',
+	'.gitattributes',
+	'packages/scripts-ts/src/ci-api-build-stamp.ts',
+	'packages/scripts-ts/src/ci-api-build-stamp.test.ts',
+	'apps/api/Tests/PublyApp.Api.Tests.csproj',
+	'Directory.Packages.props',
+	'justfile',
+])('a change to %s that runs the api shards also runs quality', (file) => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2806/merge',
+		files: [file],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.api, 'true');
+	assert.equal(result.outputs.quality, 'true');
+});
+
 test('e2e pattern includes flat ci-e2e runtime files without nearby false positives', () => {
 	for (const file of [
 		'packages/scripts-ts/src/ci-e2e-cleanup.ts',
@@ -158,6 +278,7 @@ test('e2e pattern includes flat ci-e2e runtime files without nearby false positi
 		assert.equal(
 			classifyLanes({
 				eventName: 'pull_request',
+				ref: 'refs/pull/2604/merge',
 				files: [file],
 				changedFilesTotal: 1,
 			}).outputs.e2e,
@@ -173,6 +294,7 @@ test('e2e pattern includes flat ci-e2e runtime files without nearby false positi
 		assert.equal(
 			classifyLanes({
 				eventName: 'pull_request',
+				ref: 'refs/pull/2604/merge',
 				files: [file],
 				changedFilesTotal: 1,
 			}).outputs.e2e,
@@ -191,6 +313,81 @@ test('push runs are relevant by construction, without needing file evidence', ()
 	});
 
 	assert.equal(result.relevant, true);
+});
+
+test('a certified develop push skips every lane, with the merge-queue run in the reason', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/develop',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 47_520_575_217,
+			reason:
+				'merge_group run 47520575217 of .github/workflows/ci.yml succeeded on 18ddc2c2',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'false', lane);
+	}
+	assert.match(result.reason, /merge_group run 47520575217/);
+	assert.match(result.reason, /every lane is skipped/);
+});
+
+test('an uncertified develop push still runs every lane', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/develop',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: false,
+			reason: 'no merge_group run on this commit',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
+test('a certification cannot skip lanes on any event other than a push', () => {
+	const result = classifyLanes({
+		eventName: 'merge_group',
+		ref: 'gh-readonly-queue/develop/pr-2604-abc',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 1,
+			reason: 'merge_group run 1 succeeded',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+});
+
+test('a certified object on a non-develop push still runs every lane', () => {
+	const result = classifyLanes({
+		eventName: 'push',
+		ref: 'refs/heads/release',
+		files: [],
+		changedFilesTotal: 0,
+		pushCertification: {
+			certified: true,
+			runId: 47_520_575_217,
+			reason: 'merge_group run 47520575217 succeeded',
+		},
+	});
+
+	for (const lane of LANE_OUTPUTS) {
+		assert.equal(result.outputs[lane], 'true', lane);
+	}
+	assert.match(result.reason, /non-pull_request event/);
 });
 
 // ROUND 4: #1017 adds `merge_group:` to all four workflows so their required
@@ -585,15 +782,12 @@ test('API selection: the workflow keeps the unparameterized full-suite command',
 	// module list to the merge-queue command. If this assertion fails, the
 	// queue path is no longer the byte-identical full-suite invocation.
 	const workflow = readFileSync(
-		path.join(
-			path.resolve(new URL('../../..', import.meta.url).pathname),
-			'.github/workflows/ci.yml',
-		),
+		path.join(repoRoot(), '.github/workflows/ci.yml'),
 		'utf8',
 	);
 	assert.match(
 		workflow,
-		/run: just test-api-shard \$\{\{ matrix\.shard \}\} 4\s*$/m,
+		/run: just test-api-shard \$\{\{ matrix\.shard \}\} 8\s*$/m,
 	);
 });
 
@@ -614,4 +808,27 @@ test('API selection: an unparseable diff record throws instead of guessing', () 
 	for (const output of ['M\0', 'R100\0only-one-path\0']) {
 		assert.throws(() => parseNameStatus(output), /Unparseable/);
 	}
+});
+
+test('the classifier skips certified lanes on merge_group only, never an always-run lane', () => {
+	const queueCertification = {
+		certifiedLanes: ['api', 'front', 'e2e', 'docs'] as const,
+		reason: 'proof',
+	};
+	const lanes = (eventName: string) =>
+		classifyLanes({
+			eventName,
+			ref: 'refs/heads/gh-readonly-queue/develop/pr-1-'.padEnd(63, 'a'),
+			files: [],
+			changedFilesTotal: undefined,
+			queueCertification,
+		}).outputs;
+
+	const queue = lanes('merge_group');
+	assert.equal(queue.front, 'false');
+	assert.equal(queue.docs, 'false');
+	for (const lane of ['quality', 'api', 'e2e', 'react'] as const) {
+		assert.equal(queue[lane], 'true', lane);
+	}
+	assert.equal(lanes('pull_request').api, 'true');
 });

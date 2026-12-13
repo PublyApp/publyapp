@@ -7,6 +7,8 @@ import path from 'node:path';
 import { test } from 'vitest';
 
 import { LANE_PATTERNS } from './ci-changed-paths.ts';
+import { repoRoot } from './repo-root.ts';
+import { commitFixture, gitFixture } from './test-support/git-fixture.ts';
 import {
 	DIFF_LIMITS,
 	FULL_TRIGGERS,
@@ -14,7 +16,6 @@ import {
 	collectChanged,
 	defaultDeps,
 	isFrontTest,
-	repoRoot,
 	selectTests,
 } from './verify-local.ts';
 
@@ -25,26 +26,6 @@ import {
 
 const ids = (plan: ReturnType<typeof buildPlan>) =>
 	plan.checks.map((check) => check.id);
-
-const git = (cwd: string, args: string[]) => {
-	const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-	assert.equal(result.status, 0, result.stderr);
-	return result.stdout;
-};
-
-const commitAll = (cwd: string, message: string) => {
-	git(cwd, ['add', '-A']);
-	git(cwd, [
-		'-c',
-		'user.name=verify-local',
-		'-c',
-		'user.email=verify-local@example.invalid',
-		'commit',
-		'-q',
-		'-m',
-		message,
-	]);
-};
 
 test('one front file -> format/lint/tsc/depth-1/ratchet + CI front guards', () => {
 	const plan = buildPlan({
@@ -128,11 +109,6 @@ test('FULL(front) includes the front lint lane CI runs', () => {
 	assert.ok(
 		commands.includes('node packages/scripts-ts/src/lint-front.ts --quiet'),
 	);
-	assert.ok(
-		commands.includes(
-			'node packages/scripts-ts/src/check-no-floating-promises.ts',
-		),
-	);
 });
 
 test('lockfile -> FULL(all) with a one-line reason', () => {
@@ -161,7 +137,7 @@ test('the docs lane takes the prune walk only when its own inputs change', () =>
 	] as const) {
 		const plan = buildPlan({ changed: [...changed], deleted: [...deleted] });
 		const doc = plan.checks.find((entry) => entry.id === 'doc-links');
-		assert.ok(doc, `${changed.join()} ${deleted.join()}: ${ids(plan)}`);
+		assert.ok(doc, `${changed.join()} ${deleted.join()}: ${ids(plan).join()}`);
 		assert.deepEqual(doc.command, ['just', 'ci-doc-links']);
 	}
 });
@@ -203,7 +179,7 @@ test('FULL(front) and FULL(api) keep the judgement ratchet CI runs', () => {
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'full');
 		assert.equal(plan.scope, scope);
-		assert.ok(ids(plan).includes('ratchet'), `${scope}: ${ids(plan)}`);
+		assert.ok(ids(plan).includes('ratchet'), `${scope}: ${ids(plan).join()}`);
 	}
 });
 
@@ -230,10 +206,10 @@ test('an API JSON change is handed to oxfmt, as CI does', () => {
 
 test('the local non-vitest lane runs under the same guard bound as CI', () => {
 	const pkg = JSON.parse(
-		fs.readFileSync(path.join(repoRoot, 'apps/front/package.json'), 'utf8'),
+		fs.readFileSync(path.join(repoRoot(), 'apps/front/package.json'), 'utf8'),
 	) as { scripts: Record<string, string> };
 	const ci = fs.readFileSync(
-		path.join(repoRoot, '.github/workflows/ci.yml'),
+		path.join(repoRoot(), '.github/workflows/ci.yml'),
 		'utf8',
 	);
 	const step = ci.slice(ci.indexOf('Test front (non-vitest report-all)'));
@@ -255,9 +231,12 @@ test('design guards excluded from front Vitest get the non-vitest lane', () => {
 	]) {
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'subset', changed);
-		assert.ok(!ids(plan).includes('vitest-front'), `${changed}: ${ids(plan)}`);
+		assert.ok(
+			!ids(plan).includes('vitest-front'),
+			`${changed}: ${ids(plan).join()}`,
+		);
 		const lane = plan.checks.find((entry) => entry.id === 'non-vitest');
-		assert.ok(lane, `${changed}: ${ids(plan)}`);
+		assert.ok(lane, `${changed}: ${ids(plan).join()}`);
 		assert.deepEqual(lane.command, [
 			'pnpm',
 			'--filter',
@@ -276,7 +255,10 @@ test('node:test files under scripts/ci widen to the lane that runs them', () => 
 		const plan = buildPlan({ changed: [changed] });
 		assert.equal(plan.mode, 'full', changed);
 		assert.equal(plan.scope, 'front', changed);
-		assert.ok(!ids(plan).includes('vitest-front'), `${changed}: ${ids(plan)}`);
+		assert.ok(
+			!ids(plan).includes('vitest-front'),
+			`${changed}: ${ids(plan).join()}`,
+		);
 	}
 });
 
@@ -306,9 +288,13 @@ test('51 files -> FULL(all) by the shape rule', () => {
 });
 
 test('sized line budget exceeded -> FULL(all)', () => {
+	// 600 is the committed quality.config.json value, pinned literally on
+	// purpose: deriving the input and the message from the production constant
+	// would keep this green if the cap silently moved to 5000.
+	assert.equal(DIFF_LIMITS.maxSizedLines, 600);
 	const plan = buildPlan({
 		changed: ['apps/front/src/components/ui/avatar.tsx'],
-		sizedLines: DIFF_LIMITS.maxSizedLines + 1,
+		sizedLines: 601,
 	});
 	assert.equal(plan.mode, 'full');
 	assert.match(plan.reason ?? '', /non-test added lines > 600/);
@@ -367,12 +353,33 @@ test('deleted docs stay in the docs lane and take the prune walk', () => {
 	assert.deepEqual(plan.checks[0].command, ['just', 'ci-doc-links']);
 });
 
-test('a source with no co-located test resolves through git grep importers', () => {
+test('same-folder tests are selected for a changed source', () => {
+	const selection = selectTests(
+		['apps/front/src/lib/x/a.ts'],
+		[],
+		{
+			...defaultDeps,
+			listDir: () => ['a.ts', 'b.test.ts'],
+			findImporters: () => [],
+		},
+		isFrontTest,
+	);
+	assert.deepEqual(selection.tests, ['apps/front/src/lib/x/b.test.ts']);
+	assert.deepEqual(selection.related, []);
+});
+
+test('git grep importers are selected for a changed source', () => {
 	const source = 'apps/front/src/lib/testing/suppression-reason.ts';
 	const importer =
 		'apps/front/src/routes/authed/staff/no-fabricated-placeholder.test.ts';
 	assert.ok(defaultDeps.findImporters(source).includes(importer));
-	const selection = selectTests([source], [], defaultDeps, isFrontTest);
+	// The same-folder rule has its own test above; keep only the importer lookup.
+	const selection = selectTests(
+		[source],
+		[],
+		{ ...defaultDeps, listDir: () => [] },
+		isFrontTest,
+	);
 	assert.deepEqual(selection.tests, [importer]);
 	assert.deepEqual(selection.related, []);
 });
@@ -382,11 +389,11 @@ test('modified, renamed and untracked paths are all collected', () => {
 	try {
 		fs.writeFileSync(path.join(cwd, 'a.ts'), 'export const a = 1;\n');
 		fs.writeFileSync(path.join(cwd, 'b.ts'), 'export const b = 1;\n');
-		git(cwd, ['init', '-q']);
-		commitAll(cwd, 'initial');
+		gitFixture(cwd, ['init', '-q']);
+		commitFixture(cwd, 'initial');
 		fs.writeFileSync(path.join(cwd, 'a.ts'), 'export const a = 2;\n');
 		fs.writeFileSync(path.join(cwd, 'c.ts'), 'export const c = 1;\n');
-		git(cwd, ['mv', 'b.ts', 'd.ts']);
+		gitFixture(cwd, ['mv', 'b.ts', 'd.ts']);
 		const collected = collectChanged('HEAD', cwd);
 		assert.deepEqual([...collected.changed].sort(), ['a.ts', 'c.ts', 'd.ts']);
 		assert.deepEqual(collected.deleted, ['b.ts']);
@@ -545,7 +552,7 @@ const linkScratchDeps = (root: string, tree: string): string | null => {
 		}
 	}
 	// dotnet --no-restore needs each project's obj/ assets in the scratch tree.
-	for (const project of git(root, ['ls-files', '*.csproj'])
+	for (const project of gitFixture(root, ['ls-files', '*.csproj'])
 		.split('\n')
 		.filter(Boolean)) {
 		for (const artifact of ['obj', 'bin', '.artifacts']) {
@@ -656,6 +663,6 @@ test.skipIf(process.env.VERIFY_SELF_TEST !== '1')(
 	'red/green self-test replays every selector lane',
 	{ timeout: 40 * 60_000 },
 	() => {
-		assert.ok(runSelfTest(repoRoot));
+		assert.ok(runSelfTest(repoRoot()));
 	},
 );

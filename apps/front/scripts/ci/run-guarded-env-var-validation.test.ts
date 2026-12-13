@@ -122,11 +122,8 @@ describe('run-guarded.ts — GUARD_TIMEOUT_SECONDS env var validation', () => {
 		const numberEnvIndex = lines.findIndex((l) =>
 			l.includes('Number(process.env'),
 		);
-		if (numberEnvIndex === -1) {
-			// No Number(process.env) found — the env var would be unused.
-			expect(numberEnvIndex).not.toBe(-1);
-			return;
-		}
+		// No Number(process.env) found — the env var would be unused.
+		expect(numberEnvIndex).not.toBe(-1);
 		// Check the current line AND the next 2 lines for isFinite.
 		// The validation pattern spans up to 2 lines:
 		//   const parsedTimeoutSeconds = Number(process.env.GUARD_TIMEOUT_SECONDS ?? '300');

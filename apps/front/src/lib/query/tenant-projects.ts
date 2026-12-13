@@ -3,7 +3,7 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { FindProjectsForTenantResponse } from '@org/client-ts/models/index';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 export type TenantProjectListItem = {
 	id: string;
@@ -46,11 +46,12 @@ export const toTenantProjectItems = (
 	return items;
 };
 
-export const tenantProjectsQueryOptions = buildTenantQueryOptions<
+export const tenantProjectsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindProjectsForTenantResponse,
 	{ tenantId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PROJECTS_QUERY_KEY],
 		fetcher: async (client) => {

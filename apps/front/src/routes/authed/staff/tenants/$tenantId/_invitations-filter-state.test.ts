@@ -9,7 +9,7 @@ const selection = {
 } as Parameters<typeof buildInvitationsFilterState>[0]['selection'];
 
 const build = (search: Partial<InvitationRouteSearchParams> = {}) => {
-	const applySearch = vi.fn();
+	const applySearch = vi.fn<(next: InvitationRouteSearchParams) => void>();
 	const state = buildInvitationsFilterState({
 		search: search as InvitationRouteSearchParams,
 		t,

@@ -55,8 +55,8 @@ vi.mock('~/lib/query/provider-capabilities', async (importOriginal) => ({
 	useDisabledProviders: () => new Set<string>(),
 }));
 
-vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useCanManageSocialAccounts: () => true,
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'ready', can: () => true }),
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above

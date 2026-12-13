@@ -1,9 +1,8 @@
-import { IconLinkOff } from '@tabler/icons-react';
+import { IconLinkOff, type Icon as TablerIcon } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '~/components/ui/button.variants';
-import { StateView } from '~/components/ui/state-view';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 
 type InvalidLinkViewProps = {
 	/** One-line, context-specific reason (verify-email vs reset-password). */
@@ -16,7 +15,7 @@ type InvalidLinkViewProps = {
 	 */
 	requestNewLinkHref?: string;
 	/** Icon override — defaults to the dead-link glyph shared by verify-email/reset-password. */
-	icon?: ReactNode;
+	icon?: TablerIcon;
 	title?: string;
 	testId?: string;
 };
@@ -24,7 +23,7 @@ type InvalidLinkViewProps = {
 /**
  * Shared A6 "invalid or expired link" composition, reused by the verify-email
  * and reset-password token landings, and the accept-invitation invalid state.
- * Flat state-view family — no card, no backing disc (owner decision R3-1).
+ * Rendered through the shared state adapter (radan-ui ErrorState), no card.
  */
 export const InvalidLinkView = ({
 	description,
@@ -37,8 +36,8 @@ export const InvalidLinkView = ({
 
 	return (
 		<div data-testid={testId}>
-			<StateView
-				icon={icon ?? <IconLinkOff aria-hidden="true" className="size-7" />}
+			<ErrorStateSurface
+				icon={icon ?? IconLinkOff}
 				tone="warning"
 				scale="page"
 				title={title ?? t('invalid-link-title')}

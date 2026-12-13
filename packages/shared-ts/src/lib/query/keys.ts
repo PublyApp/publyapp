@@ -44,6 +44,33 @@ export type QueryKeySegment =
 
 type StringifySeen = Set<object>;
 
+const stringifyQueryRecord = (
+	record: QueryArgumentRecord,
+	seen: StringifySeen,
+): string => {
+	if (seen.has(record)) {
+		return '[circular]';
+	}
+
+	seen.add(record);
+	try {
+		const entries: string[] = [];
+		for (const key of Object.keys(record).sort()) {
+			entries.push(`${key}:${stringifyQueryArg(record[key], seen)}`);
+		}
+
+		for (const symbolKey of Object.getOwnPropertySymbols(record)) {
+			entries.push(
+				`${String(symbolKey)}:${stringifyQueryArg((record as SymbolKeyedArguments)[symbolKey], seen)}`,
+			);
+		}
+
+		return `{${entries.join(',')}}`;
+	} finally {
+		seen.delete(record);
+	}
+};
+
 const stringifyQueryArg = (arg: unknown, seen: StringifySeen): string => {
 	if (arg === undefined) {
 		return 'undefined';
@@ -79,33 +106,12 @@ const stringifyQueryArg = (arg: unknown, seen: StringifySeen): string => {
 	}
 
 	if (typeof arg === 'object') {
-		if (seen.has(arg)) {
-			return '[circular]';
-		}
-
-		seen.add(arg);
-		try {
-			const entries: string[] = [];
-			// `arg` is a plain object here; reading it as a bag of query
-			// arguments is the same contract `getQueryKey` accepts.
-			const record = arg as QueryArgumentRecord;
-			for (const key of Object.keys(record).sort()) {
-				entries.push(`${key}:${stringifyQueryArg(record[key], seen)}`);
-			}
-
-			for (const symbolKey of Object.getOwnPropertySymbols(record)) {
-				entries.push(
-					`${String(symbolKey)}:${stringifyQueryArg((record as SymbolKeyedArguments)[symbolKey], seen)}`,
-				);
-			}
-
-			return `{${entries.join(',')}}`;
-		} finally {
-			seen.delete(arg);
-		}
+		// `arg` is a plain object here; reading it as a bag of query
+		// arguments is the same contract `getQueryKey` accepts.
+		return stringifyQueryRecord(arg as QueryArgumentRecord, seen);
 	}
 
-	return String(arg);
+	return JSON.stringify(arg) ?? '';
 };
 
 export const getQueryKey = (segments: readonly QueryKeySegment[]): string[] => {

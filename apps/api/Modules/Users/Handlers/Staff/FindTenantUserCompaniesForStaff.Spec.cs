@@ -50,42 +50,31 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "created_at",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the cursor filter regresses.
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers exactly our memberships, each once, in CreatedAt
 		// ascending order (NOT insertion order).
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		var createdAtByTenantId = seededTenantIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
 			seededTenantIds.OrderBy(id => createdAtByTenantId[id]).ToList()
 		);
 
@@ -128,35 +117,23 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "tenant_name",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "tenant_name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		// Production orders by TenantName ascending, then by Id ascending (tiebreaker).
 		// Query the actual tenant names to build the expected order.
 		await using var db = this._Fixture.OpenDb();
@@ -170,7 +147,11 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.OrderBy(id => tenantNames[id])
 			.ThenBy(id => id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -195,35 +176,23 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		var (userId, seededTenantIds, seededOrder) =
 			await this._SeedUserWithCompaniesAsync(acmeTenantId, baseDate);
 
-		var visitedTenantIds = new List<Guid>();
-		string? cursor = null;
-		var pages = 0;
-		do {
-			var page = await this._Http.GetOkAsync<FindCompaniesResponse>(
-				FindTenantUserCompaniesForStaffSpec._GetUrl(
-					userId,
-					cursor: cursor,
-					limit: 1,
-					sortId: "status",
-					sortOrder: "asc"
-				),
-				staffToken
-			);
-			pages++;
-			visitedTenantIds.AddRange(
-				page.Data.Select(c => c.TenantId)
-			);
-			cursor = page.NextCursor;
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindCompaniesResponse,
+			TenantUserCompanyResponse
+		>(
+			this._Http,
+			staffToken,
+			cursor => FindTenantUserCompaniesForStaffSpec._GetUrl(
+				userId,
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
-			pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		visitedTenantIds.Should().OnlyHaveUniqueItems();
-		visitedTenantIds.Should().Contain(seededTenantIds);
-
-		var visitedOrder = visitedTenantIds
-			.Where(seededTenantIds.Contains)
-			.ToList();
 		// Production orders by Status ascending, then by Id ascending (tiebreaker).
 		// All three memberships are seeded with the default Status=Active, so the
 		// tiebreaker (Id ascending) determines the order.
@@ -231,7 +200,11 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.OrderBy(id => AccountStatus.Active)
 			.ThenBy(id => id)
 			.ToList();
-		visitedOrder.Should().Equal(expectedOrder);
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			items.Select(c => c.TenantId),
+			seededTenantIds,
+			expectedOrder
+		);
 	}
 
 	[Fact]
@@ -243,7 +216,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -311,7 +284,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -342,7 +315,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -381,7 +354,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 				staffToken,
 				SeedConstants.Tenants.GlobalName
 			);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			techStartTenantId,
 			SeedConstants.CrossTenant.BobEmail
@@ -432,7 +405,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -474,7 +447,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -502,7 +475,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -544,7 +517,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			staffToken,
 			SeedConstants.Tenants.AcmeName
 		);
-		var userId = await this._GetUserIdByEmailAsync(
+		var userId = await TenantUserTestHelper.GetUserIdByEmailAsync(this._Http,
 			staffToken,
 			acmeTenantId,
 			SeedConstants.CrossTenant.AliceEmail
@@ -578,9 +551,6 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		);
 		var queryParams = new List<string>();
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (limit is not null) {
 			queryParams.Add($"limit={limit}");
 		}
@@ -594,11 +564,10 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
 
-		if (queryParams.Count == 0) {
-			return basePath;
-		}
-
-		return $"{basePath}?{string.Join("&", queryParams)}";
+		var url = queryParams.Count == 0
+			? basePath
+			: $"{basePath}?{string.Join("&", queryParams)}";
+		return CursorWalkAssertions.AppendCursor(url, cursor);
 	}
 
 	private static string _GetRemoveUrl(
@@ -613,48 +582,6 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			)
 		);
 	}
-
-	private async Task<string> _GetUserIdByEmailAsync(
-		string staffToken,
-		Guid tenantId,
-		string email
-	) {
-		var url = PathUtils.Join(
-			Routes.Staff.Root,
-			Routes.Users.ForTenantAsStaff.RootFn(
-				tenantId.ToString()
-			),
-			Routes.Users.ForTenantAsStaff.Find
-		) + "?limit=50";
-
-		using var response = await this._Http.SendWithSessionAsync(HttpMethod.Get, url, staffToken);
-		response.EnsureSuccessStatusCode();
-
-		var result = await response.Content
-			.ReadFromJsonAsync<FindUsersResponse>();
-		if (result is null) {
-			throw new InvalidOperationException(
-				"Failed to deserialize tenant user list response"
-			);
-		}
-
-		var user = result.Data.FirstOrDefault(
-			u => string.Equals(
-				u.Email,
-				email,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (user is null) {
-			throw new InvalidOperationException(
-				$"User with email '{email}' not found in tenant"
-			);
-		}
-
-		return user.Id;
-	}
-
 	private async Task _RemoveTenantMembershipAsync(
 		string staffToken,
 		Guid tenantId,
@@ -705,7 +632,7 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 		// values are fully under our control (seed data may not be ordered).
 		var tenantIds = new List<Guid> { acmeTenantId };
 		for (var i = 0; i < 2; i++) {
-			var tenant = new Tenant {
+			var tenant = new Tenants.Entities.Tenant {
 				Name = $"Company Walk {i} {Guid.NewGuid():N}",
 				Code = Guid.NewGuid().ToString("N")[..10],
 				Status = TenantStatus.Active,
@@ -750,24 +677,9 @@ public sealed class FindTenantUserCompaniesForStaffSpec
 			.Where(a => a.TenantId == t && a.UserId == userId)
 			.Select(a => a.Id.HasValue ? a.Id.Value : Guid.Empty)
 			.First()).ToList();
-		await this._SwapUserAccountIdsAsync(accountIds[0], accountIds[2]);
+		await SpecDbHelper.SwapIdsAsync<UserAccount>(this._Fixture, accountIds[0], accountIds[2]);
 		return (userId.ToString(), tenantIds, order);
 	}
-
-	private async Task _SwapUserAccountIdsAsync(Guid idA, Guid idB) {
-		await using var db = this._Fixture.OpenDb();
-		var temp = Guid.NewGuid();
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			temp, idA);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			idA, idB);
-		await db.Context.Database.ExecuteSqlRawAsync(
-			"UPDATE user_accounts SET id = {0} WHERE id = {1}",
-			idB, temp);
-	}
-
 	private sealed record TenantUserCompanyResponse {
 		public Guid TenantId { get; init; }
 		public string TenantName { get; init; } = string.Empty;

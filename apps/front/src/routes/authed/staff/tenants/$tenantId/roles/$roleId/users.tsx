@@ -14,7 +14,7 @@ import {
 	staffTenantCrumbQuery,
 	toStaffTenantDetails,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -53,9 +53,7 @@ const StaffTenantRoleMembersPage = () => {
 	const search = Route.useSearch();
 	const { t, i18n } = useTranslation(['common', 'staff-tenant-roles']);
 
-	// Both URL writers wrap `Route.useNavigate()` in `useCallback` and are
-	// invoked exclusively from event handlers downstream — never during
-	// render (`react-doctor/navigate-in-render`).
+	// Only event handlers call these URL writers (`react-doctor/navigate-in-render`).
 	const setAssignDrawerOpen = useCallback(
 		(isOpen: boolean): void => {
 			void navigate({
@@ -69,17 +67,16 @@ const StaffTenantRoleMembersPage = () => {
 		},
 		[navigate],
 	);
-	const onMembersSearchChange = useCallback(
-		(next: TableSearchParams): void => {
-			void navigate({
-				search: serializeRoleMembersSearchParams({
-					...next,
-					assign: search.assign,
-				}),
-				replace: true,
-			});
-		},
-		[navigate, search.assign],
+	const handleListSearchNavigate = (navigateOptions: {
+		search: ReturnType<typeof serializeRoleMembersSearchParams>;
+		replace: boolean;
+	}) => void navigate(navigateOptions);
+
+	const onMembersSearchChange = useTableSearchNavigate(
+		handleListSearchNavigate,
+		search,
+		(next) =>
+			serializeRoleMembersSearchParams({ ...next, assign: search.assign }),
 	);
 
 	const members = useStaffTenantRoleMembers({

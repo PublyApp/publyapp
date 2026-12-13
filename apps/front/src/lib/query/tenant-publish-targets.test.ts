@@ -1,10 +1,13 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import type { GetPublishTargetsForTenantResponse } from '@org/client-ts/models/index';
 
+// Partial fake of the generated API client: each test wires only the branch it calls.
+
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -227,7 +230,13 @@ describe('toTenantPublishTargets', () => {
 
 describe('tenantPublishTargetsQueryOptions', () => {
 	test('fetcher passes the project scope filter to the publish-targets endpoint', async () => {
-		const get = vi.fn().mockResolvedValue({ items: [] });
+		const get = vi
+			.fn<
+				(config?: {
+					queryParameters?: { projectId?: string };
+				}) => Promise<GetPublishTargetsForTenantResponse>
+			>()
+			.mockResolvedValue({ items: [] });
 		mocks.getOrCreateClient.mockReturnValue({
 			publishing: { publishTargets: { get } },
 		});
@@ -246,7 +255,13 @@ describe('tenantPublishTargetsQueryOptions', () => {
 	});
 
 	test('fetcher omits the project filter for personal drafts', async () => {
-		const get = vi.fn().mockResolvedValue({ items: [] });
+		const get = vi
+			.fn<
+				(config?: {
+					queryParameters?: { projectId?: string };
+				}) => Promise<GetPublishTargetsForTenantResponse>
+			>()
+			.mockResolvedValue({ items: [] });
 		mocks.getOrCreateClient.mockReturnValue({
 			publishing: { publishTargets: { get } },
 		});

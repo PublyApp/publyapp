@@ -1,4 +1,14 @@
-import { expect, test, type Request } from '@playwright/test';
+import {
+	expect,
+	test,
+	type APIRequestContext,
+	type Browser,
+	type BrowserContext,
+	type Page,
+	type PlaywrightWorkerArgs,
+	type Request,
+	type TestInfo,
+} from '@playwright/test';
 
 import { SESSION_VALIDATION_TIMEOUT_MS } from '@org/shared-ts/lib/session-validation';
 
@@ -15,6 +25,47 @@ const AUTHED_CHROME_MARKERS = [
 	'data-testid="app-shell-rail"',
 	'data-testid="app-shell-topbar"',
 ];
+
+// Every element the neutral shell may serve for `/staff/staff-users`, as
+// `tag|sorted attribute names|data-*/aria-*/inert values`. Pinning the whole
+// inventory (not a count or a byte length) rejects any extra element or
+// attribute — an `<iframe>`, a tenant logo in `style`/`title`, a URL-derived
+// `data-*` — while staying robust to class-string length. 32 elements: the
+// shell gear plus 17 aria-hidden bones.
+const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
+	'div|aria-hidden,class,data-has-secondary-panel,data-panel-open,data-testid,inert|aria-hidden=true,data-has-secondary-panel=true,data-panel-open=true,data-testid=neutral-authed-shell,inert=',
+	'div|class,data-testid|data-testid=neutral-authed-shell-rail',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|class|',
+	'div|class|',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|class,data-testid|data-testid=neutral-authed-shell-topbar',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'main|class|',
+	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
+	'div|class|',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+	'div|aria-hidden,class|aria-hidden=true',
+] as const;
 
 type MatrixCase = {
 	name: string;
@@ -36,79 +87,631 @@ const isValidationRequest = (request: Request) =>
 	request.method() === 'GET' &&
 	new URL(request.url()).pathname.endsWith('/auth/redirect-code');
 
+type StaleCookieCase = { cookie?: string; name: string; path: string };
+
+type GeometryCase = { pathname: string; sidebarOpen: boolean; width: number };
+
+type FailureCase =
+	| 'aborted'
+	| 'server 500'
+	| 'malformed response'
+	| 'disconnected'
+	| 'held past timeout';
+
+type NeutralShellFacts = {
+	allHiddenWithFill: boolean;
+	count: number;
+	forbiddenElements: number;
+	inventory: string[];
+	text: string | null;
+};
+
+// #1641 r4: the `held past timeout` case uses a double bound to prove the
+// Retry button appeared because the production timeout fired, not because of
+// an immediate rejection. The floor (`SESSION_VALIDATION_FLOOR_MS` = 15s) is
+// well below the production timeout (`SESSION_VALIDATION_TIMEOUT_MS` = 20s,
+// imported from `@org/shared-ts/lib/session-validation`) but well above any
+// immediate rejection (<1s). The ceiling (`SESSION_VALIDATION_CEILING_MS` = 35s)
+// handles load variance while still distinguishing 20s from 1s.
+const SESSION_VALIDATION_FLOOR_MS = Math.max(
+	SESSION_VALIDATION_TIMEOUT_MS - 5_000,
+	5_000,
+);
+const SESSION_VALIDATION_CEILING_MS = SESSION_VALIDATION_TIMEOUT_MS + 15_000;
+const HELD_PAST_TIMEOUT_BUDGET_MS = 40_000;
+
+/** The `/staff` prefix matrix: none of these may serve authenticated chrome. */
+const runUnvalidatedCookieMatrix = async (request: APIRequestContext) => {
+	const cases: readonly MatrixCase[] = [
+		{
+			name: 'no cookie on a known authed route',
+			path: '/staff/staff-users',
+			status: 307,
+			location: /\/login\?rto=%2Fstaff%2Fstaff-users$/,
+		},
+		{
+			name: 'no cookie on an unknown staff path',
+			path: '/staff/users',
+			status: 404,
+		},
+		{
+			name: 'no cookie on another unknown staff path',
+			path: '/staff/not-a-route',
+			status: 404,
+		},
+		{
+			name: 'no cookie on a lookalike public path',
+			path: '/staffing',
+			status: 404,
+		},
+		{
+			name: 'forged staff token',
+			path: '/staff/staff-users',
+			cookie: 'publyapp-session_token=s:forged',
+			status: 200,
+		},
+		{
+			name: 'validly formatted forged staff and tenant hints',
+			path: '/staff/staff-users',
+			cookie: 'publyapp-session_token=s:forged-staff+t:forged-tenant',
+			status: 200,
+		},
+		{
+			name: 'expired token',
+			path: '/staff/staff-users',
+			cookie: 'publyapp-session_token=s:expired',
+			status: 200,
+		},
+		{
+			name: 'empty scoped token',
+			path: '/staff/staff-users',
+			cookie: 'publyapp-session_token=s:',
+			status: 200,
+		},
+		{
+			name: 'malformed raw legacy token',
+			path: '/staff/staff-users',
+			cookie: 'publyapp-session_token=forged-legacy',
+			status: 200,
+		},
+	];
+
+	for (const matrixCase of cases) {
+		const response = await request.get(matrixCase.path, {
+			headers: matrixCase.cookie ? { cookie: matrixCase.cookie } : undefined,
+			maxRedirects: 0,
+		});
+		const html = await response.text();
+
+		expect(response.status(), matrixCase.name).toBe(matrixCase.status);
+		if (matrixCase.location) {
+			expect(response.headers().location, matrixCase.name).toMatch(
+				matrixCase.location,
+			);
+		}
+		expectNoAuthedChrome(html);
+	}
+};
+
+/** A stale or junk cookie on an unknown authed-prefix path must never start a
+ * session validation: the 404 has to stay genuine. */
+const runStaleCookieCase = async (
+	context: BrowserContext,
+	page: Page,
+	matrixCase: StaleCookieCase,
+) => {
+	await context.clearCookies();
+	if (matrixCase.cookie) {
+		await context.addCookies([
+			{
+				name: 'publyapp-session_token',
+				url: FRONT_URL,
+				value: matrixCase.cookie,
+			},
+		]);
+	}
+
+	const validationRequests: string[] = [];
+	page.on('request', (request) => {
+		if (isValidationRequest(request)) {
+			validationRequests.push(request.url());
+		}
+	});
+
+	const response = await page.goto(matrixCase.path, {
+		waitUntil: 'domcontentloaded',
+	});
+	expect(response?.status(), matrixCase.name).toBe(404);
+
+	await expect(page.getByTestId('view-404'), matrixCase.name).toBeVisible();
+	await page.waitForLoadState('networkidle');
+
+	expect(validationRequests, matrixCase.name).toEqual([]);
+	expect(new URL(page.url()).pathname, matrixCase.name).toBe(matrixCase.path);
+	expectNoAuthedChrome(await page.content());
+};
+
+/** A genuine session cold-loads the authenticated shell without a hydration
+ * error. */
+const runGenuineSession = async (page: Page) => {
+	const pageErrors: string[] = [];
+	page.on('pageerror', (error) => {
+		pageErrors.push(error.message);
+	});
+
+	await loginAsStaffAdmin(page);
+	await page.goto('/staff/staff-users');
+
+	await expect(page).toHaveURL(/\/staff\/staff-users(?:[?#].*)?$/);
+	await expect(page.getByTestId('app-shell-shell')).toHaveAttribute(
+		'data-mode',
+		'authed',
+	);
+	await expect(page.getByTestId('app-shell-rail')).toBeVisible();
+	await expect(page.getByTestId('app-shell-topbar')).toBeVisible();
+	expect(pageErrors).toEqual([]);
+};
+
+/** Serialised inside the browser: no closure over this module. */
+const extractNeutralSubtreesInPage = ({
+	genuine,
+	junk,
+}: {
+	genuine: string;
+	junk: string;
+}) => {
+	const parser = new DOMParser();
+	const extractNeutralShell = (html: string) =>
+		parser
+			.parseFromString(html, 'text/html')
+			.querySelector('[data-testid="neutral-authed-shell"]')?.outerHTML;
+
+	return {
+		genuine: extractNeutralShell(genuine),
+		junk: extractNeutralShell(junk),
+	};
+};
+
+/** Serialised inside the browser: no closure over this module. */
+const readNeutralShellFactsInPage = (html: string): NeutralShellFacts => {
+	const shell = new DOMParser()
+		.parseFromString(html, 'text/html')
+		.querySelector('[data-testid="neutral-authed-shell"]');
+	const elements = shell ? [shell, ...shell.querySelectorAll('*')] : [];
+	const describe = (element: Element) => {
+		const attributes = Array.from(element.attributes);
+		const names = attributes.map((attribute) => attribute.name).sort();
+		const pinned = attributes
+			.filter(
+				(attribute) =>
+					attribute.name.startsWith('data-') ||
+					attribute.name.startsWith('aria-') ||
+					attribute.name === 'inert' ||
+					attribute.name === 'hidden',
+			)
+			.map((attribute) => `${attribute.name}=${attribute.value}`)
+			.sort();
+		return `${element.tagName.toLowerCase()}|${names.join(',')}|${pinned.join(',')}`;
+	};
+	const boneElements = Array.from(
+		shell?.querySelectorAll('div.animate-pulse') ?? [],
+	);
+	return {
+		inventory: elements.map(describe),
+		count: boneElements.length,
+		allHiddenWithFill: boneElements.every(
+			(bone) =>
+				bone.getAttribute('aria-hidden') === 'true' &&
+				bone.classList.contains('bg-foreground/10'),
+		),
+		text: shell?.textContent?.trim() ?? null,
+		forbiddenElements:
+			shell?.querySelectorAll('a,button,img,svg,nav,input,select,textarea')
+				.length ?? 0,
+	};
+};
+
+const expectNeutralShellStructure = (facts: NeutralShellFacts) => {
+	expect(facts.inventory).toEqual(EXPECTED_NEUTRAL_SHELL_INVENTORY);
+	expect(facts.count).toBe(17);
+	expect(facts.allHiddenWithFill).toBe(true);
+	expect(facts.text).toBe('');
+	expect(facts.forbiddenElements).toBe(0);
+};
+
+/** The neutral shell served to a genuine and to a junk cookie is byte-identical
+ * and carries no chrome. */
+const runNeutralSubtrees = async ({
+	context,
+	page,
+	playwright,
+}: {
+	context: BrowserContext;
+	page: Page;
+	playwright: PlaywrightWorkerArgs['playwright'];
+}) => {
+	await loginAsStaffAdmin(page);
+	const genuineResponse = await context.request.get('/staff/staff-users');
+	const genuineHtml = await genuineResponse.text();
+
+	const junkContext = await playwright.request.newContext({
+		baseURL: new URL(page.url()).origin,
+		extraHTTPHeaders: {
+			cookie: 'publyapp-session_token=s:forged',
+		},
+		ignoreHTTPSErrors: true,
+	});
+	const junkResponse = await junkContext.get('/staff/staff-users');
+	const junkHtml = await junkResponse.text();
+	await junkContext.dispose();
+
+	expect(genuineResponse.status()).toBe(200);
+	expect(junkResponse.status()).toBe(200);
+	expectNoAuthedChrome(genuineHtml);
+	expectNoAuthedChrome(junkHtml);
+	const neutralSubtrees = await page.evaluate(extractNeutralSubtreesInPage, {
+		genuine: genuineHtml,
+		junk: junkHtml,
+	});
+	expect(neutralSubtrees.genuine).toBeDefined();
+	expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
+	// The neutral shell is 17 aria-hidden bones: 13 from the shell (rail,
+	// secondary panel, top bar) and 4 from the route content skeleton. Pin
+	// the structure rather than a byte count, so a bone's markup change does
+	// not fail this security spec for the wrong reason.
+	const shellFacts = await page.evaluate(
+		readNeutralShellFactsInPage,
+		neutralSubtrees.genuine ?? '',
+	);
+	expectNeutralShellStructure(shellFacts);
+};
+
+/** A junk cookie redirects from neutral chrome without ever mounting the
+ * authenticated shell. */
+const runJunkRedirect = async (context: BrowserContext, page: Page) => {
+	await context.addCookies([
+		{
+			name: 'publyapp-session_token',
+			value: 's:forged',
+			url: FRONT_URL,
+		},
+	]);
+	await page.addInitScript(() => {
+		const mountedModes: string[] = [];
+		Object.defineProperty(window, '__publyMountedShellModes', {
+			configurable: true,
+			value: mountedModes,
+		});
+		const captureShellMode = () => {
+			const mode = document
+				.querySelector('[data-mode]')
+				?.getAttribute('data-mode');
+			if (mode) {
+				mountedModes.push(mode);
+			}
+		};
+		new MutationObserver(captureShellMode).observe(document, {
+			attributes: true,
+			childList: true,
+			subtree: true,
+		});
+		document.addEventListener('DOMContentLoaded', captureShellMode, {
+			once: true,
+		});
+	});
+
+	await page.goto('/staff/staff-users');
+
+	await expect(page).toHaveURL(
+		(url) =>
+			url.pathname === '/login' &&
+			url.searchParams.get('rto') === '/staff/staff-users',
+	);
+	const mountedModes = await page.evaluate(
+		() =>
+			(
+				window as typeof window & {
+					__publyMountedShellModes?: string[];
+				}
+			).__publyMountedShellModes ?? [],
+	);
+	expect(mountedModes).not.toContain('authed');
+};
+
+type FailureDispatch = {
+	failureCase: FailureCase;
+	firstRequestBlocked: Promise<void>;
+	isRecoveryEnabled: () => boolean;
+	onFailedAttempt: () => void;
+	onSuccessfulAttempt: () => void;
+};
+
+/** Deterministic route answers per failure case; recovery lets the real
+ * request through once the Retry button was activated. */
+const installFailureRoute = async (
+	context: BrowserContext,
+	dispatch: FailureDispatch,
+) => {
+	await context.route('**/auth/redirect-code**', async (route) => {
+		if (route.request().method() !== 'GET') {
+			await route.fallback();
+			return;
+		}
+
+		if (dispatch.isRecoveryEnabled()) {
+			dispatch.onSuccessfulAttempt();
+			await route.continue();
+			return;
+		}
+
+		dispatch.onFailedAttempt();
+		if (dispatch.failureCase === 'held past timeout') {
+			await dispatch.firstRequestBlocked;
+			await route.abort('timedout');
+			return;
+		}
+
+		if (dispatch.failureCase === 'aborted') {
+			await route.abort('aborted');
+			return;
+		}
+
+		if (dispatch.failureCase === 'server 500') {
+			await route.fulfill({
+				contentType: 'application/problem+json',
+				json: {
+					detail: 'Deterministic validation failure',
+					status: 500,
+					title: 'Internal Server Error',
+				},
+				status: 500,
+			});
+			return;
+		}
+
+		if (dispatch.failureCase === 'malformed response') {
+			await route.fulfill({
+				body: '{"redirectCode":',
+				contentType: 'application/json',
+				status: 200,
+			});
+			return;
+		}
+
+		await route.abort('internetdisconnected');
+	});
+};
+
+/** One session-validation failure shape: a neutral accessible Retry appears,
+ * recovers when the API returns, and never serves authenticated chrome. */
+const runFailureCase = async (
+	browser: Browser,
+	context: BrowserContext,
+	page: Page,
+	testInfo: TestInfo,
+	failureCase: FailureCase,
+) => {
+	// See the block-level comment above for why this single case gets
+	// a budget above the 30s default. The other four cases in this
+	// matrix inherit the default and are unchanged.
+	if (failureCase === 'held past timeout') {
+		testInfo.setTimeout(HELD_PAST_TIMEOUT_BUDGET_MS);
+	}
+	await loginAsStaffAdmin(page);
+	const authenticatedState = await context.storageState();
+	const baseURL = testInfo.project.use.baseURL;
+
+	const caseContext = await browser.newContext({
+		baseURL,
+		ignoreHTTPSErrors: true,
+		storageState: authenticatedState,
+	});
+	let failedAttemptCount = 0;
+	let successfulAttemptCount = 0;
+	let activeRequestCount = 0;
+	let maximumActiveRequestCount = 0;
+	let totalRequestCount = 0;
+	let isRecoveryEnabled = false;
+	let releaseFirstRequest: (() => void) | undefined;
+	const firstRequestBlocked = new Promise<void>((resolve) => {
+		releaseFirstRequest = resolve;
+	});
+
+	await installFailureRoute(caseContext, {
+		failureCase,
+		firstRequestBlocked,
+		isRecoveryEnabled: () => isRecoveryEnabled,
+		onFailedAttempt: () => {
+			failedAttemptCount += 1;
+		},
+		onSuccessfulAttempt: () => {
+			successfulAttemptCount += 1;
+		},
+	});
+	const casePage = await caseContext.newPage();
+	const activeRequests = new Set<Request>();
+	casePage.on('request', (request) => {
+		if (!isValidationRequest(request)) {
+			return;
+		}
+
+		totalRequestCount += 1;
+		activeRequests.add(request);
+		activeRequestCount = activeRequests.size;
+		maximumActiveRequestCount = Math.max(
+			maximumActiveRequestCount,
+			activeRequestCount,
+		);
+	});
+	const markRequestSettled = (request: Request) => {
+		if (!isValidationRequest(request)) {
+			return;
+		}
+
+		activeRequests.delete(request);
+		activeRequestCount = activeRequests.size;
+	};
+	casePage.on('requestfailed', markRequestSettled);
+	casePage.on('requestfinished', markRequestSettled);
+
+	await casePage.goto('/staff/staff-users', {
+		waitUntil: 'domcontentloaded',
+	});
+	await expect
+		.poll(() => failedAttemptCount, {
+			message: `${failureCase}: validation GET started`,
+		})
+		.toBe(1);
+
+	const retry = casePage.getByRole('button', { name: 'Retry' });
+
+	// #1641 r4: double bound for `held past timeout`. The Retry button
+	// must NOT appear before the floor, proving it appeared because the
+	// production timeout fired (20s), not because of an immediate
+	// rejection (aborted, 500, etc. would appear in <1s). The floor is
+	// well below the 20s timeout but well above any immediate rejection,
+	// so those would violate it. The ceiling must hold under load while
+	// still distinguishing 20s from 1s. For the other four cases, the
+	// button appears immediately (no timeout involved), so only the
+	// ceiling applies.
+	if (failureCase === 'held past timeout') {
+		const floorStart = Date.now();
+		while (Date.now() - floorStart < SESSION_VALIDATION_FLOOR_MS) {
+			await expect(
+				retry,
+				`${failureCase}: Retry must not appear before floor`,
+			).not.toBeVisible();
+			await casePage.waitForTimeout(200);
+		}
+	}
+
+	await expect(
+		retry,
+		`${failureCase}: Retry must appear after production timeout (${SESSION_VALIDATION_TIMEOUT_MS}ms)`,
+	).toBeVisible({
+		timeout: SESSION_VALIDATION_CEILING_MS,
+	});
+	// Release the route handler immediately after the Retry button appears.
+	// This proves the 20s production timeout fired (button appears at ~21s),
+	// not that the test manually released control early.
+	if (releaseFirstRequest) {
+		releaseFirstRequest();
+	}
+	await expect
+		.poll(() => activeRequestCount, {
+			message: `${failureCase}: failed validation request was cancelled`,
+		})
+		.toBe(0);
+	await expect(casePage.getByTestId('neutral-authed-recovery')).toBeVisible();
+	await expect(casePage.getByTestId('neutral-authed-shell')).toHaveCount(0);
+	await expect(casePage.getByTestId('app-shell-shell')).toHaveCount(0);
+	// The only link on this screen is the always-rendered "Back to home"
+	// control (PR #997 finding 3) — it must never be hidden, including
+	// during a goto-driven (not reload-driven) recovery flow like this one.
+	const homeLink = casePage.getByRole('link', { name: 'Back to home' });
+	await expect(casePage.getByRole('link')).toHaveCount(1);
+	await expect(homeLink).toBeVisible();
+	await expect(homeLink).toHaveAttribute('href', '/');
+	expect(
+		await retry.locator('xpath=ancestor-or-self::*[@inert]').count(),
+		failureCase,
+	).toBe(0);
+	expect(
+		await retry
+			.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]')
+			.count(),
+		failureCase,
+	).toBe(0);
+
+	await retry.focus();
+	await expect(retry).toBeFocused();
+
+	isRecoveryEnabled = true;
+	await casePage.keyboard.press('Enter');
+
+	await expect(casePage.getByTestId('app-shell-shell')).toBeVisible({
+		timeout: 15_000,
+	});
+	expect(failedAttemptCount, failureCase).toBe(1);
+	expect(successfulAttemptCount, failureCase).toBe(1);
+	expect(totalRequestCount, failureCase).toBe(2);
+	expect(maximumActiveRequestCount, failureCase).toBe(1);
+
+	await caseContext.close();
+};
+
+/** The neutral shell's geometry must match the hydrated shell's at every
+ * viewport and sidebar state. */
+const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
+	const sidebarLabel = matrixCase.sidebarOpen ? 'open' : 'closed';
+	await loginAsStaffAdmin(page);
+	await page.setViewportSize({
+		height: 900,
+		width: matrixCase.width,
+	});
+	await page.addInitScript((sidebarOpen) => {
+		window.localStorage.setItem(
+			'publyapp:sidebar-open',
+			JSON.stringify(sidebarOpen),
+		);
+	}, matrixCase.sidebarOpen);
+
+	let releaseValidation: (() => void) | undefined;
+	const validationBlocked = new Promise<void>((resolve) => {
+		releaseValidation = resolve;
+	});
+	const validationRequest = page.waitForRequest(
+		(request) => isValidationRequest(request),
+		{
+			timeout: 30_000,
+		},
+	);
+	await page.route('**/auth/redirect-code**', async (route) => {
+		await validationBlocked;
+		await route.continue();
+	});
+
+	await page.goto(matrixCase.pathname, {
+		waitUntil: 'domcontentloaded',
+	});
+	await expect(page.getByTestId('neutral-authed-shell')).toBeVisible();
+	await expect(
+		validationRequest,
+		`${matrixCase.pathname} ${matrixCase.width}px did not validate the session`,
+	).resolves.toBeTruthy();
+
+	const neutralGeometry = await page
+		.locator('.neutral-authed-shell > .app-shell-body')
+		.evaluate((element) => {
+			const bounds = element.getBoundingClientRect();
+			return { left: bounds.left, width: bounds.width };
+		});
+
+	if (!releaseValidation) {
+		throw new Error('the session-validation gate was not initialized');
+	}
+	releaseValidation();
+	await expect(page.getByTestId('app-shell-shell')).toBeVisible();
+	const hydratedGeometry = await page
+		.locator(
+			'.app-shell-workspace:not(.neutral-authed-shell) > .app-shell-body',
+		)
+		.evaluate((element) => {
+			const bounds = element.getBoundingClientRect();
+			return { left: bounds.left, width: bounds.width };
+		});
+
+	expect(
+		hydratedGeometry,
+		`${matrixCase.pathname} at ${matrixCase.width}px with sidebar ${sidebarLabel}`,
+	).toEqual(neutralGeometry);
+};
+
 test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 	test('SSR never serves authenticated chrome from an unvalidated cookie or a /staff prefix', async ({
 		request,
 	}) => {
-		const cases: readonly MatrixCase[] = [
-			{
-				name: 'no cookie on a known authed route',
-				path: '/staff/staff-users',
-				status: 307,
-				location: /\/login\?rto=%2Fstaff%2Fstaff-users$/,
-			},
-			{
-				name: 'no cookie on an unknown staff path',
-				path: '/staff/users',
-				status: 404,
-			},
-			{
-				name: 'no cookie on another unknown staff path',
-				path: '/staff/not-a-route',
-				status: 404,
-			},
-			{
-				name: 'no cookie on a lookalike public path',
-				path: '/staffing',
-				status: 404,
-			},
-			{
-				name: 'forged staff token',
-				path: '/staff/staff-users',
-				cookie: 'publyapp-session_token=s:forged',
-				status: 200,
-			},
-			{
-				name: 'validly formatted forged staff and tenant hints',
-				path: '/staff/staff-users',
-				cookie: 'publyapp-session_token=s:forged-staff+t:forged-tenant',
-				status: 200,
-			},
-			{
-				name: 'expired token',
-				path: '/staff/staff-users',
-				cookie: 'publyapp-session_token=s:expired',
-				status: 200,
-			},
-			{
-				name: 'empty scoped token',
-				path: '/staff/staff-users',
-				cookie: 'publyapp-session_token=s:',
-				status: 200,
-			},
-			{
-				name: 'malformed raw legacy token',
-				path: '/staff/staff-users',
-				cookie: 'publyapp-session_token=forged-legacy',
-				status: 200,
-			},
-		];
-
-		for (const matrixCase of cases) {
-			const response = await request.get(matrixCase.path, {
-				headers: matrixCase.cookie ? { cookie: matrixCase.cookie } : undefined,
-				maxRedirects: 0,
-			});
-			const html = await response.text();
-
-			expect(response.status(), matrixCase.name).toBe(matrixCase.status);
-			if (matrixCase.location) {
-				expect(response.headers().location, matrixCase.name).toMatch(
-					matrixCase.location,
-				);
-			}
-			expectNoAuthedChrome(html);
-		}
+		await runUnvalidatedCookieMatrix(request);
 	});
 
 	// #1641: each matrix case owns its own test so a future failure names the
@@ -118,7 +721,7 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 	// path. The matrix itself is unchanged (8 cookie/path shapes); only the
 	// loop that ran them inside one test has been lifted to generate one
 	// test() per case.
-	const staleCookieCases = [
+	const staleCookieCases: readonly StaleCookieCase[] = [
 		{
 			cookie: undefined,
 			name: 'no cookie on unknown staff path',
@@ -159,70 +762,21 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 			name: 'forged staff token on a lookalike public path',
 			path: '/staffing',
 		},
-	] as const;
+	];
 
 	for (const matrixCase of staleCookieCases) {
 		test(`hydration never validates stale cookies on unknown authed-prefix paths, so 404 stays genuine (${matrixCase.name})`, async ({
 			context,
 			page,
 		}) => {
-			await context.clearCookies();
-			if (matrixCase.cookie) {
-				await context.addCookies([
-					{
-						name: 'publyapp-session_token',
-						url: FRONT_URL,
-						value: matrixCase.cookie,
-					},
-				]);
-			}
-
-			const casePage = page;
-			const validationRequests: string[] = [];
-			casePage.on('request', (request) => {
-				if (isValidationRequest(request)) {
-					validationRequests.push(request.url());
-				}
-			});
-
-			const response = await casePage.goto(matrixCase.path, {
-				waitUntil: 'domcontentloaded',
-			});
-			expect(response?.status(), matrixCase.name).toBe(404);
-
-			await expect(
-				casePage.getByTestId('view-404'),
-				matrixCase.name,
-			).toBeVisible();
-			await casePage.waitForLoadState('networkidle');
-
-			expect(validationRequests, matrixCase.name).toEqual([]);
-			expect(new URL(casePage.url()).pathname, matrixCase.name).toBe(
-				matrixCase.path,
-			);
-			expectNoAuthedChrome(await casePage.content());
+			await runStaleCookieCase(context, page, matrixCase);
 		});
 	}
 
 	test('a genuine session cold-loads the authenticated shell without a hydration error', async ({
 		page,
 	}) => {
-		const pageErrors: string[] = [];
-		page.on('pageerror', (error) => {
-			pageErrors.push(error.message);
-		});
-
-		await loginAsStaffAdmin(page);
-		await page.goto('/staff/staff-users');
-
-		await expect(page).toHaveURL(/\/staff\/staff-users(?:[?#].*)?$/);
-		await expect(page.getByTestId('app-shell-shell')).toHaveAttribute(
-			'data-mode',
-			'authed',
-		);
-		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
-		await expect(page.getByTestId('app-shell-topbar')).toBeVisible();
-		expect(pageErrors).toEqual([]);
+		await runGenuineSession(page);
 	});
 
 	test('genuine and junk cookies receive byte-identical neutral served subtrees', async ({
@@ -230,97 +784,14 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 		page,
 		playwright,
 	}) => {
-		await loginAsStaffAdmin(page);
-		const genuineResponse = await context.request.get('/staff/staff-users');
-		const genuineHtml = await genuineResponse.text();
-
-		const junkContext = await playwright.request.newContext({
-			baseURL: new URL(page.url()).origin,
-			extraHTTPHeaders: {
-				cookie: 'publyapp-session_token=s:forged',
-			},
-			ignoreHTTPSErrors: true,
-		});
-		const junkResponse = await junkContext.get('/staff/staff-users');
-		const junkHtml = await junkResponse.text();
-		await junkContext.dispose();
-
-		expect(genuineResponse.status()).toBe(200);
-		expect(junkResponse.status()).toBe(200);
-		expectNoAuthedChrome(genuineHtml);
-		expectNoAuthedChrome(junkHtml);
-		const neutralSubtrees = await page.evaluate(
-			({ genuine, junk }) => {
-				const parser = new DOMParser();
-				const extractNeutralShell = (html: string) =>
-					parser
-						.parseFromString(html, 'text/html')
-						.querySelector('[data-testid="neutral-authed-shell"]')?.outerHTML;
-
-				return {
-					genuine: extractNeutralShell(genuine),
-					junk: extractNeutralShell(junk),
-				};
-			},
-			{ genuine: genuineHtml, junk: junkHtml },
-		);
-		expect(neutralSubtrees.genuine).toBeDefined();
-		expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
-		// 2875 since #2365: 17 skeleton bones, `bg-muted` → `bg-foreground/10` (+8 chars each).
-		expect(neutralSubtrees.genuine).toHaveLength(2875);
+		await runNeutralSubtrees({ context, page, playwright });
 	});
 
 	test('a junk session cookie redirects from neutral chrome without mounting the authenticated shell', async ({
 		context,
 		page,
 	}) => {
-		await context.addCookies([
-			{
-				name: 'publyapp-session_token',
-				value: 's:forged',
-				url: FRONT_URL,
-			},
-		]);
-		await page.addInitScript(() => {
-			const mountedModes: string[] = [];
-			Object.defineProperty(window, '__publyMountedShellModes', {
-				configurable: true,
-				value: mountedModes,
-			});
-			const captureShellMode = () => {
-				const mode = document
-					.querySelector('[data-mode]')
-					?.getAttribute('data-mode');
-				if (mode) {
-					mountedModes.push(mode);
-				}
-			};
-			new MutationObserver(captureShellMode).observe(document, {
-				attributes: true,
-				childList: true,
-				subtree: true,
-			});
-			document.addEventListener('DOMContentLoaded', captureShellMode, {
-				once: true,
-			});
-		});
-
-		await page.goto('/staff/staff-users');
-
-		await expect(page).toHaveURL(
-			(url) =>
-				url.pathname === '/login' &&
-				url.searchParams.get('rto') === '/staff/staff-users',
-		);
-		const mountedModes = await page.evaluate(
-			() =>
-				(
-					window as typeof window & {
-						__publyMountedShellModes?: string[];
-					}
-				).__publyMountedShellModes ?? [],
-		);
-		expect(mountedModes).not.toContain('authed');
+		await runJunkRedirect(context, page);
 	});
 
 	// #1641: each failure shape owns its own test so a future failure names
@@ -329,27 +800,13 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 	// has been lifted to generate one test() per case. The pre-existing
 	// `test.setTimeout(90_000)` is removed: once split, each case keeps the
 	// default 30s envelope for a single recovery flow.
-	//
-	// #1641 r4: the `held past timeout` case uses a double bound to prove the
-	// Retry button appeared because the production timeout fired, not because of
-	// an immediate rejection. The floor (`SESSION_VALIDATION_FLOOR_MS` = 15s) is
-	// well below the production timeout (`SESSION_VALIDATION_TIMEOUT_MS` = 20s,
-	// imported from `@org/shared-ts/lib/session-validation`) but well above any
-	// immediate rejection (<1s). The ceiling (`SESSION_VALIDATION_CEILING_MS` = 35s)
-	// handles load variance while still distinguishing 20s from 1s.
-	const failureCases = [
+	const failureCases: readonly FailureCase[] = [
 		'aborted',
 		'server 500',
 		'malformed response',
 		'disconnected',
 		'held past timeout',
-	] as const;
-	const SESSION_VALIDATION_FLOOR_MS = Math.max(
-		SESSION_VALIDATION_TIMEOUT_MS - 5_000,
-		5_000,
-	);
-	const SESSION_VALIDATION_CEILING_MS = SESSION_VALIDATION_TIMEOUT_MS + 15_000;
-	const HELD_PAST_TIMEOUT_BUDGET_MS = 40_000;
+	];
 
 	for (const failureCase of failureCases) {
 		test(`session-validation failures expose an accessible neutral Retry and recover when the API returns (${failureCase})`, async ({
@@ -357,195 +814,7 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 			context,
 			page,
 		}, testInfo) => {
-			// See the block-level comment above for why this single case gets
-			// a budget above the 30s default. The other four cases in this
-			// matrix inherit the default and are unchanged.
-			if (failureCase === 'held past timeout') {
-				testInfo.setTimeout(HELD_PAST_TIMEOUT_BUDGET_MS);
-			}
-			await loginAsStaffAdmin(page);
-			const authenticatedState = await context.storageState();
-			const baseURL = testInfo.project.use.baseURL;
-
-			const caseContext = await browser.newContext({
-				baseURL,
-				ignoreHTTPSErrors: true,
-				storageState: authenticatedState,
-			});
-			let failedAttemptCount = 0;
-			let successfulAttemptCount = 0;
-			let activeRequestCount = 0;
-			let maximumActiveRequestCount = 0;
-			let totalRequestCount = 0;
-			let isRecoveryEnabled = false;
-			let releaseFirstRequest: (() => void) | undefined;
-			const firstRequestBlocked = new Promise<void>((resolve) => {
-				releaseFirstRequest = resolve;
-			});
-
-			await caseContext.route('**/auth/redirect-code**', async (route) => {
-				if (route.request().method() !== 'GET') {
-					await route.fallback();
-					return;
-				}
-
-				if (isRecoveryEnabled) {
-					successfulAttemptCount += 1;
-					await route.continue();
-					return;
-				}
-
-				failedAttemptCount += 1;
-				if (failureCase === 'held past timeout') {
-					await firstRequestBlocked;
-					await route.abort('timedout');
-					return;
-				}
-
-				if (failureCase === 'aborted') {
-					await route.abort('aborted');
-					return;
-				}
-
-				if (failureCase === 'server 500') {
-					await route.fulfill({
-						contentType: 'application/problem+json',
-						json: {
-							detail: 'Deterministic validation failure',
-							status: 500,
-							title: 'Internal Server Error',
-						},
-						status: 500,
-					});
-					return;
-				}
-
-				if (failureCase === 'malformed response') {
-					await route.fulfill({
-						body: '{"redirectCode":',
-						contentType: 'application/json',
-						status: 200,
-					});
-					return;
-				}
-
-				await route.abort('internetdisconnected');
-			});
-			const casePage = await caseContext.newPage();
-			const activeRequests = new Set<Request>();
-			const isValidationRequest = (request: Request) =>
-				request.method() === 'GET' &&
-				new URL(request.url()).pathname.endsWith('/auth/redirect-code');
-			casePage.on('request', (request) => {
-				if (!isValidationRequest(request)) {
-					return;
-				}
-
-				totalRequestCount += 1;
-				activeRequests.add(request);
-				activeRequestCount = activeRequests.size;
-				maximumActiveRequestCount = Math.max(
-					maximumActiveRequestCount,
-					activeRequestCount,
-				);
-			});
-			const markRequestSettled = (request: Request) => {
-				if (!isValidationRequest(request)) {
-					return;
-				}
-
-				activeRequests.delete(request);
-				activeRequestCount = activeRequests.size;
-			};
-			casePage.on('requestfailed', markRequestSettled);
-			casePage.on('requestfinished', markRequestSettled);
-
-			await casePage.goto('/staff/staff-users', {
-				waitUntil: 'domcontentloaded',
-			});
-			await expect
-				.poll(() => failedAttemptCount, {
-					message: `${failureCase}: validation GET started`,
-				})
-				.toBe(1);
-
-			const retry = casePage.getByRole('button', { name: 'Retry' });
-
-			// #1641 r4: double bound for `held past timeout`. The Retry button
-			// must NOT appear before the floor, proving it appeared because the
-			// production timeout fired (20s), not because of an immediate
-			// rejection (aborted, 500, etc. would appear in <1s). The floor is
-			// well below the 20s timeout but well above any immediate rejection,
-			// so those would violate it. The ceiling must hold under load while
-			// still distinguishing 20s from 1s. For the other four cases, the
-			// button appears immediately (no timeout involved), so only the
-			// ceiling applies.
-			if (failureCase === 'held past timeout') {
-				const floorStart = Date.now();
-				while (Date.now() - floorStart < SESSION_VALIDATION_FLOOR_MS) {
-					await expect(
-						retry,
-						`${failureCase}: Retry must not appear before floor`,
-					).not.toBeVisible();
-					await casePage.waitForTimeout(200);
-				}
-			}
-
-			await expect(
-				retry,
-				`${failureCase}: Retry must appear after production timeout (${SESSION_VALIDATION_TIMEOUT_MS}ms)`,
-			).toBeVisible({
-				timeout: SESSION_VALIDATION_CEILING_MS,
-			});
-			// Release the route handler immediately after the Retry button appears.
-			// This proves the 20s production timeout fired (button appears at ~21s),
-			// not that the test manually released control early.
-			if (releaseFirstRequest) {
-				releaseFirstRequest();
-			}
-			await expect
-				.poll(() => activeRequestCount, {
-					message: `${failureCase}: failed validation request was cancelled`,
-				})
-				.toBe(0);
-			await expect(
-				casePage.getByTestId('neutral-authed-recovery'),
-			).toBeVisible();
-			await expect(casePage.getByTestId('neutral-authed-shell')).toHaveCount(0);
-			await expect(casePage.getByTestId('app-shell-shell')).toHaveCount(0);
-			// The only link on this screen is the always-rendered "Back to home"
-			// control (PR #997 finding 3) — it must never be hidden, including
-			// during a goto-driven (not reload-driven) recovery flow like this one.
-			const homeLink = casePage.getByRole('link', { name: 'Back to home' });
-			await expect(casePage.getByRole('link')).toHaveCount(1);
-			await expect(homeLink).toBeVisible();
-			await expect(homeLink).toHaveAttribute('href', '/');
-			expect(
-				await retry.locator('xpath=ancestor-or-self::*[@inert]').count(),
-				failureCase,
-			).toBe(0);
-			expect(
-				await retry
-					.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]')
-					.count(),
-				failureCase,
-			).toBe(0);
-
-			await retry.focus();
-			await expect(retry).toBeFocused();
-
-			isRecoveryEnabled = true;
-			await casePage.keyboard.press('Enter');
-
-			await expect(casePage.getByTestId('app-shell-shell')).toBeVisible({
-				timeout: 15_000,
-			});
-			expect(failedAttemptCount, failureCase).toBe(1);
-			expect(successfulAttemptCount, failureCase).toBe(1);
-			expect(totalRequestCount, failureCase).toBe(2);
-			expect(maximumActiveRequestCount, failureCase).toBe(1);
-
-			await caseContext.close();
+			await runFailureCase(browser, context, page, testInfo, failureCase);
 		});
 	}
 
@@ -554,7 +823,7 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 	// loads. The matrix itself is unchanged (3 widths × 2 paths × 2 sidebar
 	// states = 12 cases); only the loop that ran them inside one test has been
 	// lifted to generate one test() per case.
-	const geometryCases = [
+	const geometryCases: readonly GeometryCase[] = [
 		{ pathname: '/staff/roles', sidebarOpen: true, width: 390 },
 		{ pathname: '/staff/roles', sidebarOpen: false, width: 390 },
 		{ pathname: '/staff/staff-users', sidebarOpen: true, width: 390 },
@@ -567,75 +836,14 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 		{ pathname: '/staff/roles', sidebarOpen: false, width: 1440 },
 		{ pathname: '/staff/staff-users', sidebarOpen: true, width: 1440 },
 		{ pathname: '/staff/staff-users', sidebarOpen: false, width: 1440 },
-	] as const;
+	];
 
 	for (const matrixCase of geometryCases) {
 		const sidebarLabel = matrixCase.sidebarOpen ? 'open' : 'closed';
 		test(`neutral authenticated geometry matches the hydrated shell (${matrixCase.pathname}, ${matrixCase.width}px, sidebar ${sidebarLabel})`, async ({
 			page,
 		}) => {
-			await loginAsStaffAdmin(page);
-			const casePage = page;
-			await casePage.setViewportSize({
-				height: 900,
-				width: matrixCase.width,
-			});
-			await casePage.addInitScript((sidebarOpen) => {
-				window.localStorage.setItem(
-					'publyapp:sidebar-open',
-					JSON.stringify(sidebarOpen),
-				);
-			}, matrixCase.sidebarOpen);
-
-			let releaseValidation: (() => void) | undefined;
-			const validationBlocked = new Promise<void>((resolve) => {
-				releaseValidation = resolve;
-			});
-			const validationRequest = casePage.waitForRequest(
-				(request) => isValidationRequest(request),
-				{
-					timeout: 30_000,
-				},
-			);
-			await casePage.route('**/auth/redirect-code**', async (route) => {
-				await validationBlocked;
-				await route.continue();
-			});
-
-			await casePage.goto(matrixCase.pathname, {
-				waitUntil: 'domcontentloaded',
-			});
-			await expect(casePage.getByTestId('neutral-authed-shell')).toBeVisible();
-			await expect(
-				validationRequest,
-				`${matrixCase.pathname} ${matrixCase.width}px did not validate the session`,
-			).resolves.toBeTruthy();
-
-			const neutralGeometry = await casePage
-				.locator('.neutral-authed-shell > .app-shell-body')
-				.evaluate((element) => {
-					const bounds = element.getBoundingClientRect();
-					return { left: bounds.left, width: bounds.width };
-				});
-
-			if (!releaseValidation) {
-				throw new Error('the session-validation gate was not initialized');
-			}
-			releaseValidation();
-			await expect(casePage.getByTestId('app-shell-shell')).toBeVisible();
-			const hydratedGeometry = await casePage
-				.locator(
-					'.app-shell-workspace:not(.neutral-authed-shell) > .app-shell-body',
-				)
-				.evaluate((element) => {
-					const bounds = element.getBoundingClientRect();
-					return { left: bounds.left, width: bounds.width };
-				});
-
-			expect(
-				hydratedGeometry,
-				`${matrixCase.pathname} at ${matrixCase.width}px with sidebar ${sidebarLabel}`,
-			).toEqual(neutralGeometry);
+			await runGeometryCase(page, matrixCase);
 		});
 	}
 });

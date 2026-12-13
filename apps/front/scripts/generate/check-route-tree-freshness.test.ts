@@ -66,7 +66,7 @@ const buildFixtureRoot = async () => {
 	return root;
 };
 
-test('a freshly generated tree reports stale: false', async () => {
+void test('a freshly generated tree reports stale: false', async () => {
 	const root = await buildFixtureRoot();
 	try {
 		// Seed the "committed" state exactly as the repo carries it: a fresh
@@ -82,7 +82,7 @@ test('a freshly generated tree reports stale: false', async () => {
 	}
 });
 
-test('an edited route file without regeneration reports stale: true', async () => {
+void test('an edited route file without regeneration reports stale: true', async () => {
 	// The generator imports src/routes.ts as an ESM module, so Node caches it
 	// by absolute path for the lifetime of this process: re-running generation
 	// over the SAME tree after editing routes.ts would keep serving the cached
@@ -141,7 +141,7 @@ test('an edited route file without regeneration reports stale: true', async () =
 	}
 });
 
-test('a hand-edited generated file reports stale: true', async () => {
+void test('a hand-edited generated file reports stale: true', async () => {
 	const root = await buildFixtureRoot();
 	try {
 		await generateRouteTree(root);
@@ -160,7 +160,7 @@ test('a hand-edited generated file reports stale: true', async () => {
 	}
 });
 
-test('a missing generated file reports stale: true', async () => {
+void test('a missing generated file reports stale: true', async () => {
 	const root = await buildFixtureRoot();
 	try {
 		const result = await checkFreshness({ frontRoot: root });
@@ -173,7 +173,7 @@ test('a missing generated file reports stale: true', async () => {
 	}
 });
 
-test('the toolchain-injected SSR register footer alone does not read as stale', async () => {
+void test('the toolchain-injected SSR register footer alone does not read as stale', async () => {
 	// During `vite build` and `vitest run`, @tanstack/start-plugin-core appends
 	// an ephemeral `declare module '@tanstack/react-start'` registration footer
 	// to src/routeTree.gen.ts and never writes it back into the committed file
@@ -215,7 +215,7 @@ test('the toolchain-injected SSR register footer alone does not read as stale', 
 	}
 });
 
-test('a substantive edit under the injected footer still reports stale: true', async () => {
+void test('a substantive edit under the injected footer still reports stale: true', async () => {
 	// Tolerating the footer must not open a drift hole: real route drift with
 	// the plugin suffix on top remains stale.
 	const root = await buildFixtureRoot();

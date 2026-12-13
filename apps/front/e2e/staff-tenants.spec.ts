@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const STAFF_TENANTS_PATH = '/staff/tenants';
@@ -11,11 +11,6 @@ const TABLE = 'staff-tenants-table';
 // a table look empty while the test still passes — mocks must use real UUIDs.
 const ACTIVE_TENANT_ID = '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa';
 const SUSPENDED_TENANT_ID = '0197b8f0-2222-7bbb-8bbb-bbbbbbbbbbbb';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 /** The visible table row for an organisation (the mobile card repeats the
  * name in the same DOM, so scope to the table role). */

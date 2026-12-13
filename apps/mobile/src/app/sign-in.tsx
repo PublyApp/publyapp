@@ -17,6 +17,7 @@ import { toMessageSpec } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { messageText } from '@/lib/i18n';
 import type { MessageSpec } from '@/lib/i18n';
+import { runWithFlag } from '@org/shared-ts/lib/run-with-flag';
 
 const SignInScreen = () => {
 	const { t } = useTranslation();
@@ -31,15 +32,13 @@ const SignInScreen = () => {
 
 	const onSubmit = async () => {
 		setErrorMessage(null);
-		setIsSubmitting(true);
-		try {
-			await signIn(email.trim(), password);
-			router.replace('/');
-		} catch (error) {
-			setErrorMessage(toMessageSpec(error, 'mobile-sign-in-failed'));
-		} finally {
-			setIsSubmitting(false);
-		}
+		await runWithFlag(setIsSubmitting, () =>
+			signIn(email.trim(), password)
+				.then(() => router.replace('/'))
+				.catch((error: unknown) => {
+					setErrorMessage(toMessageSpec(error, 'mobile-sign-in-failed'));
+				}),
+		);
 	};
 
 	return (

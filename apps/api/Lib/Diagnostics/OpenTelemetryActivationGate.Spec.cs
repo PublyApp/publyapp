@@ -10,7 +10,7 @@ namespace PublyApp.Api.Lib.Diagnostics;
 /// Issue #1607: the OpenTelemetry activation gate must be GUARDED BY A TEST, not merely
 /// by code reading. <c>ConfigureOpenTelemetry()</c> attaches the SDK only when
 /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is present; without that early return, every boot
-/// (tests, doc-gen, production) would register OpenTelemetry providers. The original
+/// (tests, tooling, production) would register OpenTelemetry providers. The original
 /// guarantee — "without this variable, no OpenTelemetry component is registered" — rested
 /// on reading the code; this spec makes it load-bearing by observing the EFFECT.
 ///
@@ -57,7 +57,7 @@ public sealed class OpenTelemetryActivationGateSpec {
 			registeredOtelComponents.Should().BeEmpty(
 				because: "without OTEL_EXPORTER_OTLP_ENDPOINT, ConfigureOpenTelemetry() must attach " +
 				"nothing, so the post-configuration service collection carries no OpenTelemetry " +
-				"components and tests/doc-gen/production boot byte-stable. Unexpected descriptors: " +
+				"components and tests/tooling/production boot byte-stable. Unexpected descriptors: " +
 				string.Join(", ", registeredOtelComponents.Select(descriptor =>
 					descriptor.ImplementationType?.FullName
 					?? descriptor.ServiceType?.FullName

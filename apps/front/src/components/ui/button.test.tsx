@@ -1,5 +1,10 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 
+import { Button } from './button';
 import { buttonVariants } from './button.variants';
 
 const SIZE_RADIUS_TOKENS = [
@@ -39,4 +44,20 @@ describe('buttonVariants', () => {
 			expect(buttonVariants({ variant })).toContain(expectedFragment);
 		},
 	);
+});
+
+describe('Button loading (#2634)', () => {
+	test('a busy button keeps its label, is disabled and carries aria-busy', () => {
+		const { rerender } = render(<Button>Save</Button>);
+		const resting = screen.getByRole('button', { name: 'Save' });
+		expect(resting.getAttribute('aria-busy')).toBeNull();
+		expect(resting.querySelector('[data-spinner]')).toBeNull();
+
+		rerender(<Button loading>Save</Button>);
+		const busy = screen.getByRole('button', { name: 'Save' });
+		expect(busy.getAttribute('aria-busy')).toBe('true');
+		expect((busy as HTMLButtonElement).disabled).toBe(true);
+		expect(busy.textContent).toBe('Save');
+		expect(busy.querySelector('[data-spinner]')).not.toBeNull();
+	});
 });

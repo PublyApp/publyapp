@@ -1,10 +1,17 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import type { FindScheduledPublicationsResponse } from '@org/client-ts/models/index';
 
+type GetPublications = (config?: {
+	queryParameters?: Record<string, string>;
+}) => Promise<FindScheduledPublicationsResponse>;
+
+// Partial fake of the generated API client: each test wires only the branch it calls.
+
 const mocks = vi.hoisted(() => ({
-	getOrCreateClient: vi.fn(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -170,7 +177,9 @@ describe('scheduledPublicationsQueryOptions', () => {
 			scheduledPublicationsQueryOptions,
 			TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY,
 		} = await requireScheduledPublicationsModule();
-		const get = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
+		const get = vi
+			.fn<GetPublications>()
+			.mockResolvedValue({ data: [], nextCursor: null });
 		mocks.getOrCreateClient.mockReturnValue({
 			posts: { publications: { get } },
 		});
@@ -207,8 +216,10 @@ describe('postPublicationsQueryOptions', () => {
 			postPublicationsQueryOptions,
 			invalidateTenantScheduledPublications,
 		} = await requireScheduledPublicationsModule();
-		const get = vi.fn().mockResolvedValue({ data: [] });
-		const byPostId = vi.fn().mockReturnValue({ publications: { get } });
+		const get = vi.fn<GetPublications>().mockResolvedValue({ data: [] });
+		const byPostId = vi
+			.fn<(postId: string) => StubApiClient>()
+			.mockReturnValue({ publications: { get } });
 		mocks.getOrCreateClient.mockReturnValue({ posts: { byPostId } });
 		const variables = { tenantId: 'tenant-1', postId: 'post-1' };
 
@@ -279,7 +290,9 @@ describe('scheduledPublicationsInfiniteQueryOptions', () => {
 	test('fetcher narrows pageParam to the string cursor', async () => {
 		const { scheduledPublicationsInfiniteQueryOptions } =
 			await requireScheduledPublicationsModule();
-		const get = vi.fn().mockResolvedValue({ data: [], nextCursor: null });
+		const get = vi
+			.fn<GetPublications>()
+			.mockResolvedValue({ data: [], nextCursor: null });
 		mocks.getOrCreateClient.mockReturnValue({
 			posts: { publications: { get } },
 		});

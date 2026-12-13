@@ -67,12 +67,25 @@ public sealed class EndpointPermissionMetadataGuardSpec : IDisposable {
 				+ "auth filters (.WithSessionAuthentication()) but none require "
 				+ "PermissionFilter — session checks ≠ permission checks."
 		),
+		// Exact paths, never a prefix: the tenant-scope `GET /invitations/`
+		// list lives under the same first segment and MUST stay guarded.
 		new AllowlistedRoute(
-			PathMatch: RoutePathMatch.Prefix("/invitations/"),
+			PathMatch: RoutePathMatch.Exact("/invitations/{token}/details"),
 			Reason:
-				"Anonymous invitation endpoints (/invitations/{token}/details, "
-				+ "/invitations/{token}/accept, /invitations/check) are public "
-				+ "token-based flows used before a user has an active session."
+				"Anonymous invitation detail lookup is a public token-based flow "
+				+ "used before a user has an active session."
+		),
+		new AllowlistedRoute(
+			PathMatch: RoutePathMatch.Exact("/invitations/{token}/accept"),
+			Reason:
+				"Anonymous invitation accept is a public token-based flow used "
+				+ "before a user has an active session."
+		),
+		new AllowlistedRoute(
+			PathMatch: RoutePathMatch.Exact("/invitations/check"),
+			Reason:
+				"Anonymous invitation token check is a public token-based flow "
+				+ "used before a user has an active session."
 		),
 		new AllowlistedRoute(
 			PathMatch: RoutePathMatch.Exact("/notices/active"),

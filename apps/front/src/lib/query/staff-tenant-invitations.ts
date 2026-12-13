@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -11,8 +12,8 @@ import type {
 	StaffTenantInvitationListItem,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -104,20 +105,17 @@ const normalizeRoles = (
 	return normalizedRoles;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 export const buildFindStaffTenantInvitationsQueryParameters = (
 	variables: Omit<StaffTenantInvitationsQueryVariables, 'tenantId'>,
 ) => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	status: normalizeString(variables.status),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
 });
 
 export const toStaffTenantInvitationRows = (
@@ -163,11 +161,12 @@ export const isStaffTenantInvitationRevocable = ({
 }: Pick<StaffTenantInvitationRow, 'status'>): boolean =>
 	normalizeStatusToken(status) === 'pending';
 
-export const staffTenantInvitationsQueryOptions = buildStaffQueryOptions<
+export const staffTenantInvitationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindInvitationsForTenantAsStaffResult,
 	StaffTenantInvitationsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_INVITATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -188,11 +187,12 @@ export const staffTenantInvitationsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const revokeStaffTenantInvitationMutationOptions = buildStaffMutationOptions<
+const revokeStaffTenantInvitationMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffTenantInvitationActionVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'invitations', 'revoke'],
 		mutationFn: (client, variables) =>

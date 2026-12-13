@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import {
@@ -10,6 +9,9 @@ import {
 	parseUsesLine,
 	workflowsDir,
 } from './actions-scan-shared.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { toPosixPath } from './path-utils.ts';
+import { repoRoot } from './repo-root.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -422,7 +424,7 @@ const resolveLocalActionTarget = async (
 		};
 	}
 
-	const relBase = rel.split(path.sep).join('/');
+	const relBase = toPosixPath(rel);
 
 	for (const manifest of ['action.yml', 'action.yaml']) {
 		const candidate = `${relBase}/${manifest}`;
@@ -443,28 +445,11 @@ const resolveLocalActionTarget = async (
 };
 
 /**
- * Scans every *.yml/*.yaml under .github/workflows and .github/actions,
- * follows `uses: ./<path>` local references recursively (visited-set, cycle
- * safe), binds every 40-hex pin to its version comment through `resolver`,
- * and returns one finding per violation. Resolver throws propagate: an API
- * error FAILS the guard, never passes it silently. With no resolver passed,
- * the real `gh api` resolver runs with a per-run cache.
+ * Per-run cache: one resolution per distinct repo+tag pair, however many
+ * steps pin the same action version across the whole scan. With no resolver
+ * passed, the real `gh api` resolver runs.
  */
-export const findPinMismatches = async ({
-	rootDir = path.resolve(
-		path.dirname(fileURLToPath(import.meta.url)),
-		'../../..',
-	),
-	resolveTag,
-	scanStats,
-}: {
-	rootDir?: string;
-	resolveTag?: CommitResolver;
-	/** Test-only observation hook: receives the per-file scan counts. */
-	scanStats?: (stats: { filesScanned: number; pinnedLines: number }) => void;
-} = {}): Promise<PinFinding[]> => {
-	// Per-run cache: one resolution per distinct repo+tag pair, however many
-	// steps pin the same action version across the whole scan.
+const createCachedResolver = (resolveTag?: CommitResolver): CommitResolver => {
 	const cache = new Map<string, string | null>();
 	const baseResolver: CommitResolver =
 		resolveTag ??
@@ -477,7 +462,7 @@ export const findPinMismatches = async ({
 				})
 			)?.sha ?? null);
 
-	const cachedResolve: CommitResolver = async ({ repo, tag }) => {
+	return async ({ repo, tag }) => {
 		const key = `${repo}@${tag}`;
 		let resolved = cache.get(key);
 
@@ -488,6 +473,60 @@ export const findPinMismatches = async ({
 
 		return resolved;
 	};
+};
+
+/** The finding for one pinned entry once its tag is resolved; null when bound. */
+const judgeResolvedPin = (
+	entry: PinnedEntry,
+	resolved: string | null,
+): PinFinding | null => {
+	if (resolved === entry.sha) {
+		return null;
+	}
+
+	const pin = {
+		kind: 'mismatch' as const,
+		file: entry.file,
+		line: entry.line,
+		uses: entry.uses,
+		tag: entry.tag,
+		actual: entry.sha,
+	};
+
+	if (resolved === null) {
+		return {
+			...pin,
+			expected: '(missing)',
+			message: `tag ${entry.tag} does not exist on ${entry.repo} — the comment binds this pin to nothing`,
+		};
+	}
+
+	return {
+		...pin,
+		expected: resolved,
+		message: `comment claims ${entry.tag} but the pinned SHA does not match it: ${entry.tag} resolves to ${resolved}, pinned is ${entry.sha}`,
+	};
+};
+
+/**
+ * Scans every *.yml/*.yaml under .github/workflows and .github/actions,
+ * follows `uses: ./<path>` local references recursively (visited-set, cycle
+ * safe), binds every 40-hex pin to its version comment through `resolver`,
+ * and returns one finding per violation. Resolver throws propagate: an API
+ * error FAILS the guard, never passes it silently. With no resolver passed,
+ * the real `gh api` resolver runs with a per-run cache.
+ */
+export const findPinMismatches = async ({
+	rootDir = repoRoot(),
+	resolveTag,
+	scanStats,
+}: {
+	rootDir?: string;
+	resolveTag?: CommitResolver;
+	/** Test-only observation hook: receives the per-file scan counts. */
+	scanStats?: (stats: { filesScanned: number; pinnedLines: number }) => void;
+} = {}): Promise<PinFinding[]> => {
+	const cachedResolve = createCachedResolver(resolveTag);
 
 	const findings: PinFinding[] = [];
 	const pinnedEntries: PinnedEntry[] = [];
@@ -580,43 +619,21 @@ export const findPinMismatches = async ({
 	// Resolution happens after the scan so the report order is deterministic
 	// (scan order) even though resolutions hit the shared cache.
 	for (const entry of pinnedEntries) {
-		const resolved = await cachedResolve({ repo: entry.repo, tag: entry.tag });
+		const finding = judgeResolvedPin(
+			entry,
+			await cachedResolve({ repo: entry.repo, tag: entry.tag }),
+		);
 
-		if (resolved === entry.sha) {
-			continue;
+		if (finding !== null) {
+			findings.push(finding);
 		}
-
-		if (resolved === null) {
-			findings.push({
-				kind: 'mismatch',
-				file: entry.file,
-				line: entry.line,
-				uses: entry.uses,
-				tag: entry.tag,
-				expected: '(missing)',
-				actual: entry.sha,
-				message: `tag ${entry.tag} does not exist on ${entry.repo} — the comment binds this pin to nothing`,
-			});
-			continue;
-		}
-
-		findings.push({
-			kind: 'mismatch',
-			file: entry.file,
-			line: entry.line,
-			uses: entry.uses,
-			tag: entry.tag,
-			expected: resolved,
-			actual: entry.sha,
-			message: `comment claims ${entry.tag} but the pinned SHA does not match it: ${entry.tag} resolves to ${resolved}, pinned is ${entry.sha}`,
-		});
 	}
 
 	return findings;
 };
 
 // --- CLI entry point ---
-if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	// Network-dependent guard: the LOCAL just recipe may skip it explicitly
 	// (--offline, e.g. air-gapped work). CI never passes --offline.
 	if (process.argv.includes('--offline')) {

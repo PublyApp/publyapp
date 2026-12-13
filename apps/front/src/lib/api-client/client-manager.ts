@@ -11,6 +11,7 @@ import {
 	SESSION_TOKEN_COOKIE_KEY,
 	TENANT_ID_HEADER_KEY,
 } from '@org/shared-ts/lib/constants';
+import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 import type { ClientAccessor } from '@org/shared-ts/lib/query/types';
 import {
 	parseSessionCookie,
@@ -18,6 +19,7 @@ import {
 } from '@org/shared-ts/lib/session/parse';
 import type { ParsedSessionTokens } from '@org/shared-ts/lib/session/parse';
 
+import { readBrowserCookies } from '../browser-cookie/browser-cookie';
 import { getPublicEnv, getServerEnv } from '../env';
 
 type SessionScope = 'tenant' | 'staff';
@@ -67,25 +69,8 @@ type ClientManagerOptions = {
 	sessionTokenProvider?: SessionTokenProvider;
 };
 
-const getDefaultCookieValue = (): string | undefined => {
-	if (typeof document === 'undefined') {
-		return undefined;
-	}
-
-	return document.cookie;
-};
-
-const normalizeTenantId = (tenantId: string): string => {
-	const normalized = tenantId.trim();
-	if (!normalized) {
-		throw new Error('tenantId is required to create tenant-scoped client');
-	}
-
-	return normalized;
-};
-
 const defaultSessionTokenProvider: SessionTokenProvider = (scope) => {
-	const rawCookieValue = getDefaultCookieValue();
+	const rawCookieValue = readBrowserCookies();
 	if (!rawCookieValue) {
 		return undefined;
 	}
@@ -316,7 +301,7 @@ const getSessionTokensFromCookie = (
 };
 
 const getSessionTokensFromBrowser = (): ParsedSessionTokens =>
-	getSessionTokensFromCookie(getDefaultCookieValue);
+	getSessionTokensFromCookie(readBrowserCookies);
 
 class ClientManager implements ClientAccessor<ApiClient> {
 	private tenantClientMap = new Map<string, ApiClient>();
@@ -332,7 +317,7 @@ class ClientManager implements ClientAccessor<ApiClient> {
 	}
 
 	getOrCreateClient(tenantId: string): ApiClient {
-		const safeTenantId = normalizeTenantId(tenantId);
+		const safeTenantId = requireTenantId(tenantId);
 
 		const cached = this.tenantClientMap.get(safeTenantId);
 		if (cached) {

@@ -54,17 +54,15 @@ Both boot paths (web host api/all and worker) emit it, so an operator scanning c
 logs sees explicit proof the key works, not merely the absence of a crash. The fail-loud
 refusal paths are unchanged and stay silent about success.
 
-## What the build-time OpenAPI path skips
+## What the OpenAPI generation path skips
 
-`dotnet build` / `just build-api` / `just generate-client` RUN the app briefly to produce
-the OpenAPI document (`Microsoft.Extensions.ApiDescription.Server`'s doc-gen tool). That
-process has **no database**, so `Program.IsOpenApiGenerationProcess` detects it and passes
-`canaryStore: null`: only the parse/size contract runs, and **the canary is skipped — no
-canary pass line is logged either**.
-
-Do not assume a green CI build exercised the canary. It never has. Only a real boot of the
-api or worker role (local `just dev`, docker compose smoke, or the deployed
-services) performs and logs the verification.
+`pnpm openapi:generate` maps the endpoint graph from a minimal host and writes
+`apps/api/openapi.json`; it never calls `AppEnvironment.Initialize()` or the master-key
+witness, so it needs **no `SOCIAL_ACCOUNTS_MASTER_KEY`**, no database and no key ring, and
+logs no canary line. The xunit test host loads this assembly and runs `Main`, so it passes
+`canaryStore: null` (`Program.IsTestHostProcess`): only the parse/size contract runs.
+A plain `dotnet build` runs the same verb after Build, without booting the host, so do not
+assume a green CI build or generation exercised the canary; only a real api/worker boot does.
 
 ## The test-only boot-log probe (#1309/#1319)
 
@@ -168,7 +166,7 @@ instance host (only its SHA-256 is stored, in `oauth_states`).
 | `has the wrong size (...)` | Not exactly 32 bytes | Re-generate with `openssl rand -base64 32` |
 | `does not match the master-key canary stored beside the Data Protection key ring` | Key VALUE differs from the one credentials were protected under | Restore the original value on api+worker+migrate, or follow the deliberate rotation steps in the message (re-protect credentials, delete the stale canary row `social-accounts-master-key-canary`) |
 | `--emit-canary-boot-log was refused: ... PUBLYAPP_TEST_BOOT_PROBE is not set.` | The boot-log probe argument reached a normal/deployed boot; it is test-only (#1319) | Remove the argument from the container command. The flag itself must never be set in deployment |
-| No canary PASSED line in logs after deploy | Boot was refused earlier, OR you are looking at the doc-gen/build output (which never logs it) | Check the failing service's earlier log lines |
+| No canary PASSED line in logs after deploy | Boot was refused earlier, OR you are looking at OpenAPI generation output (which never logs it) | Check the failing service's earlier log lines |
 
 Related code: `apps/api/Modules/SocialAccounts/Infrastructure/SocialAccountsMasterKeyWitness.cs`
 (+ its `*.Spec.cs` files, including `SocialAccountsMasterKeyBootLog.Spec.cs`), the call

@@ -284,7 +284,7 @@ describe('toAssignedStaffRoles', () => {
 
 describe('invalidateStaffUsers', () => {
 	test('invalidates the shared staff-users scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffUsers({ invalidateQueries } satisfies Pick<
 			QueryClient,

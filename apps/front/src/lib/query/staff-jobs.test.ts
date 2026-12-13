@@ -1,6 +1,7 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
 import sharedEn from '@org/shared-ts/lib/i18n/locales/en';
 import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 
@@ -12,7 +13,7 @@ const I18N_KEYS_PER_LOCALE = {
 };
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => DeepPartial<ApiClient>>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -28,23 +29,10 @@ import {
 	buildFindStaffJobQueueQueryParameters,
 	buildFindStaffSystemJobDefinitionsQueryParameters,
 	invalidateStaffJobsQueries,
-	requeueDeadLetterMutationOptions,
-	staffDeadLetterDetailsQueryOptions,
-	staffDeadLettersQueryOptions,
-	staffJobQueueDetailsQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionDetailsQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
-	STAFF_DEAD_LETTERS_QUERY_KEY,
-	STAFF_JOB_QUEUE_QUERY_KEY,
-	STAFF_JOBS_QUERY_KEY,
-	STAFF_SYSTEM_JOBS_QUERY_KEY,
+	staffJobsApi,
 	toStaffDeadLetterRows,
 	toStaffJobQueueRows,
 	toStaffSystemJobDefinitionRows,
-	triggerSystemJobMutationOptions,
-	updateSystemJobCronMutationOptions,
-	updateSystemJobEnabledMutationOptions,
 } from '~/lib/query/staff-jobs';
 
 import type {
@@ -55,6 +43,12 @@ import type {
 	JobQueueListItem,
 	SystemJobDefinitionListItem,
 } from '@org/client-ts/models/index';
+
+type StaffJobs = ApiClient['staff']['jobs'];
+type StaffDeadLetterItem = ReturnType<
+	ApiClient['staff']['deadLetter']['byDeadLetterId']
+>;
+type StaffSystemJobItem = ReturnType<StaffJobs['systemJobs']['bySystemJobId']>;
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -127,7 +121,7 @@ describe('buildFindStaffSystemJobDefinitionsQueryParameters', () => {
 
 describe('list fetchers', () => {
 	test('queue list calls the generated builder with normalized parameters', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['queue']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindJobQueueItemsResponse);
@@ -135,7 +129,7 @@ describe('list fetchers', () => {
 			staff: { jobs: { queue: { get } } },
 		});
 
-		const result = await staffJobQueueQueryOptions.fetcher({
+		const result = await staffJobsApi.queue.fetcher({
 			status: 'pending',
 			size: 50,
 		});
@@ -147,7 +141,7 @@ describe('list fetchers', () => {
 	});
 
 	test('dead-letter list calls the generated builder', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['deadLetter']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindDeadLettersResponse);
@@ -155,7 +149,7 @@ describe('list fetchers', () => {
 			staff: { jobs: { deadLetter: { get } } },
 		});
 
-		await staffDeadLettersQueryOptions.fetcher({ cursor: 'cursor-9' });
+		await staffJobsApi.deadLetters.fetcher({ cursor: 'cursor-9' });
 
 		expect(get).toHaveBeenCalledWith({
 			queryParameters: { cursor: 'cursor-9' },
@@ -163,7 +157,7 @@ describe('list fetchers', () => {
 	});
 
 	test('system-jobs list calls the generated builder', async () => {
-		const get = vi.fn().mockResolvedValue({
+		const get = vi.fn<StaffJobs['systemJobs']['get']>().mockResolvedValue({
 			data: [],
 			nextCursor: undefined,
 		} as FindSystemJobDefinitionsResponse);
@@ -171,7 +165,7 @@ describe('list fetchers', () => {
 			staff: { jobs: { systemJobs: { get } } },
 		});
 
-		await staffSystemJobDefinitionsQueryOptions.fetcher({});
+		await staffJobsApi.systemJobs.fetcher({});
 
 		expect(get).toHaveBeenCalledWith({ queryParameters: {} });
 	});
@@ -179,13 +173,17 @@ describe('list fetchers', () => {
 
 describe('detail fetchers', () => {
 	test('queue item calls the generated item builder for the row id', async () => {
-		const get = vi.fn().mockResolvedValue({ id: 'job-1', status: 'pending' });
-		const byQueueItemId = vi.fn().mockReturnValue({ get });
+		const get = vi
+			.fn<ReturnType<StaffJobs['queue']['byQueueItemId']>['get']>()
+			.mockResolvedValue({ id: 'job-1', status: 'pending' });
+		const byQueueItemId = vi
+			.fn<(queueItemId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { queue: { byQueueItemId } } },
 		});
 
-		const result = await staffJobQueueDetailsQueryOptions.fetcher({
+		const result = await staffJobsApi.queueDetail.fetcher({
 			queueItemId: 'job-1',
 		});
 
@@ -195,13 +193,17 @@ describe('detail fetchers', () => {
 
 	test('dead-letter detail unwraps the envelope detail', async () => {
 		const detail = { id: 'dl-1', payload: '{"x":1}' };
-		const get = vi.fn().mockResolvedValue({ detail });
-		const byDeadLetterId = vi.fn().mockReturnValue({ get });
+		const get = vi
+			.fn<ReturnType<StaffJobs['deadLetter']['byDeadLetterId']>['get']>()
+			.mockResolvedValue({ detail });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { deadLetter: { byDeadLetterId } } },
 		});
 
-		const result = await staffDeadLetterDetailsQueryOptions.fetcher({
+		const result = await staffJobsApi.deadLetterDetail.fetcher({
 			deadLetterId: 'dl-1',
 		});
 
@@ -211,14 +213,16 @@ describe('detail fetchers', () => {
 
 	test('system-job detail calls the generated item builder', async () => {
 		const get = vi
-			.fn()
+			.fn<StaffSystemJobItem['get']>()
 			.mockResolvedValue({ id: 'sj-1', jobKey: 'email.retention' });
-		const bySystemJobId = vi.fn().mockReturnValue({ get });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
 
-		const result = await staffSystemJobDefinitionDetailsQueryOptions.fetcher({
+		const result = await staffJobsApi.systemJobDetail.fetcher({
 			systemJobId: 'sj-1',
 		});
 
@@ -227,16 +231,38 @@ describe('detail fetchers', () => {
 	});
 });
 
+describe('empty responses keep their specific cause', () => {
+	test('dead-letter detail without a detail names the dead letter', async () => {
+		const get = vi
+			.fn<ReturnType<StaffJobs['deadLetter']['byDeadLetterId']>['get']>()
+			.mockResolvedValue({});
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { jobs: { deadLetter: { byDeadLetterId } } },
+		});
+
+		await expect(
+			staffJobsApi.deadLetterDetail.fetcher({ deadLetterId: 'dl-1' }),
+		).rejects.toThrow('staff dead letter result was empty');
+	});
+});
+
 describe('mutations', () => {
 	test('requeue posts the optional note as an untyped string body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-8' });
+		const post = vi
+			.fn<StaffDeadLetterItem['requeue']['post']>()
+			.mockResolvedValue({ jobId: 'job-8' });
 		const requeue = { post };
-		const byDeadLetterId = vi.fn().mockReturnValue({ requeue });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { requeue: typeof requeue }>()
+			.mockReturnValue({ requeue });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { deadLetter: { byDeadLetterId } },
 		});
 
-		const result = await requeueDeadLetterMutationOptions.mutationFn({
+		const result = await staffJobsApi.requeueDeadLetter.mutationFn({
 			deadLetterId: 'dl-1',
 			note: ' retry after fix ',
 		});
@@ -249,14 +275,18 @@ describe('mutations', () => {
 	});
 
 	test('requeue without a note sends an empty body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-8' });
+		const post = vi
+			.fn<StaffDeadLetterItem['requeue']['post']>()
+			.mockResolvedValue({ jobId: 'job-8' });
 		const requeue = { post };
-		const byDeadLetterId = vi.fn().mockReturnValue({ requeue });
+		const byDeadLetterId = vi
+			.fn<(deadLetterId: string) => { requeue: typeof requeue }>()
+			.mockReturnValue({ requeue });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { deadLetter: { byDeadLetterId } },
 		});
 
-		await requeueDeadLetterMutationOptions.mutationFn({
+		await staffJobsApi.requeueDeadLetter.mutationFn({
 			deadLetterId: 'dl-1',
 			note: '   ',
 		});
@@ -265,14 +295,18 @@ describe('mutations', () => {
 	});
 
 	test('enabled toggle patches an untyped boolean body', async () => {
-		const patch = vi.fn().mockResolvedValue({ id: 'sj-1', isEnabled: false });
+		const patch = vi
+			.fn<StaffSystemJobItem['enabled']['patch']>()
+			.mockResolvedValue({ id: 'sj-1', isEnabled: false });
 		const enabled = { patch };
-		const bySystemJobId = vi.fn().mockReturnValue({ enabled });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { enabled: typeof enabled }>()
+			.mockReturnValue({ enabled });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
 
-		const result = await updateSystemJobEnabledMutationOptions.mutationFn({
+		const result = await staffJobsApi.updateSystemJobEnabled.mutationFn({
 			systemJobId: 'sj-1',
 			isEnabled: false,
 		});
@@ -285,14 +319,18 @@ describe('mutations', () => {
 	});
 
 	test('cron update patches a trimmed untyped string body', async () => {
-		const patch = vi.fn().mockResolvedValue({ id: 'sj-1' });
+		const patch = vi
+			.fn<StaffSystemJobItem['cron']['patch']>()
+			.mockResolvedValue({ id: 'sj-1' });
 		const cron = { patch };
-		const bySystemJobId = vi.fn().mockReturnValue({ cron });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { cron: typeof cron }>()
+			.mockReturnValue({ cron });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
 
-		await updateSystemJobCronMutationOptions.mutationFn({
+		await staffJobsApi.updateSystemJobCron.mutationFn({
 			systemJobId: 'sj-1',
 			cronExpression: ' 0 3 * * * ',
 		});
@@ -305,14 +343,18 @@ describe('mutations', () => {
 	});
 
 	test('trigger-now posts without a body', async () => {
-		const post = vi.fn().mockResolvedValue({ jobId: 'job-9' });
+		const post = vi
+			.fn<StaffSystemJobItem['trigger']['post']>()
+			.mockResolvedValue({ jobId: 'job-9' });
 		const trigger = { post };
-		const bySystemJobId = vi.fn().mockReturnValue({ trigger });
+		const bySystemJobId = vi
+			.fn<(systemJobId: string) => { trigger: typeof trigger }>()
+			.mockReturnValue({ trigger });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { jobs: { systemJobs: { bySystemJobId } } },
 		});
 
-		await triggerSystemJobMutationOptions.mutationFn({
+		await staffJobsApi.triggerSystemJob.mutationFn({
 			systemJobId: 'sj-1',
 		});
 
@@ -322,33 +364,39 @@ describe('mutations', () => {
 });
 
 describe('query keys', () => {
-	test('prefixes every list key with the staff scope and one stable jobs scope', () => {
-		expect(staffJobQueueQueryOptions.queryKey({})).toEqual([
+	test('prefixes every leaf key with the staff scope and one stable jobs family', () => {
+		expect(staffJobsApi.getKey()).toEqual(['staff', 'staff-jobs']);
+		expect(staffJobsApi.queue.getKey({})).toEqual([
 			'staff',
-			...STAFF_JOB_QUEUE_QUERY_KEY,
+			'staff-jobs',
+			'queue',
+			{},
 		]);
-		expect(STAFF_JOBS_QUERY_KEY).toEqual(['staff-jobs']);
-		expect(STAFF_JOB_QUEUE_QUERY_KEY).toEqual(['staff-jobs', 'queue']);
-		expect(STAFF_DEAD_LETTERS_QUERY_KEY).toEqual(['staff-jobs', 'dead-letter']);
-		expect(STAFF_SYSTEM_JOBS_QUERY_KEY).toEqual(['staff-jobs', 'system-jobs']);
+		expect(
+			staffJobsApi.deadLetterDetail.getKey({ deadLetterId: 'dl-1' }),
+		).toEqual([
+			'staff',
+			'staff-jobs',
+			'deadLetterDetail',
+			{ deadLetterId: 'dl-1' },
+		]);
 	});
 
 	test('changes when the filter changes, so switching filters never serves stale cached rows', () => {
-		const noFilter = staffJobQueueQueryOptions.queryKey({});
-		const filtered = staffJobQueueQueryOptions.queryKey({
-			status: 'pending',
-		});
+		const noFilter = staffJobsApi.queue.getKey({});
+		const filtered = staffJobsApi.queue.getKey({ status: 'pending' });
 
 		expect(filtered).not.toEqual(noFilter);
 		expect(filtered).toEqual([
 			'staff',
-			...STAFF_JOB_QUEUE_QUERY_KEY,
+			'staff-jobs',
+			'queue',
 			{ status: 'pending' },
 		]);
 	});
 
 	test('invalidation helper scopes to the whole staff-jobs subtree', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 		void invalidateStaffJobsQueries({ invalidateQueries } satisfies Pick<
 			QueryClient,
 			'invalidateQueries'
@@ -469,25 +517,25 @@ describe('row mappers', () => {
 
 describe('mutation feedback meta (#1627 r3 — success feedback must be visible)', () => {
 	test('enabled toggle mutation declares a successMessage key (not silentSuccess)', () => {
-		expect(updateSystemJobEnabledMutationOptions.meta).toHaveProperty(
-			'successMessage',
-		);
-		expect(updateSystemJobEnabledMutationOptions.meta).not.toHaveProperty(
-			'silentSuccess',
-		);
+		expect(
+			staffJobsApi.updateSystemJobEnabled.getOptions().meta,
+		).toHaveProperty('successMessage');
+		expect(
+			staffJobsApi.updateSystemJobEnabled.getOptions().meta,
+		).not.toHaveProperty('silentSuccess');
 	});
 
 	test('cron update mutation declares a successMessage key (not silentSuccess)', () => {
-		expect(updateSystemJobCronMutationOptions.meta).toHaveProperty(
+		expect(staffJobsApi.updateSystemJobCron.getOptions().meta).toHaveProperty(
 			'successMessage',
 		);
-		expect(updateSystemJobCronMutationOptions.meta).not.toHaveProperty(
-			'silentSuccess',
-		);
+		expect(
+			staffJobsApi.updateSystemJobCron.getOptions().meta,
+		).not.toHaveProperty('silentSuccess');
 	});
 
 	test('the toggle successMessage key exists in every locale', () => {
-		const key = updateSystemJobEnabledMutationOptions.meta;
+		const key = staffJobsApi.updateSystemJobEnabled.getOptions().meta;
 		expect(key).toHaveProperty('successMessage');
 		const successKey = (key as { successMessage: string }).successMessage;
 
@@ -500,7 +548,7 @@ describe('mutation feedback meta (#1627 r3 — success feedback must be visible)
 	});
 
 	test('the cron successMessage key exists in every locale', () => {
-		const key = updateSystemJobCronMutationOptions.meta;
+		const key = staffJobsApi.updateSystemJobCron.getOptions().meta;
 		expect(key).toHaveProperty('successMessage');
 		const successKey = (key as { successMessage: string }).successMessage;
 
@@ -519,7 +567,7 @@ describe('successMessage keys resolve in shared-ts common locale bundles (#1627 
 	// that every successMessage literal resolves in the shared common bundles.
 	// Replacing a real key with a non-existent one must turn this red.
 	test('the toggle successMessage key resolves in shared-ts common EN and FR', () => {
-		const meta = updateSystemJobEnabledMutationOptions.meta;
+		const meta = staffJobsApi.updateSystemJobEnabled.getOptions().meta;
 		expect(meta).toHaveProperty('successMessage');
 		const key = (meta as { successMessage: string }).successMessage;
 
@@ -534,7 +582,7 @@ describe('successMessage keys resolve in shared-ts common locale bundles (#1627 
 	});
 
 	test('the cron successMessage key resolves in shared-ts common EN and FR', () => {
-		const meta = updateSystemJobCronMutationOptions.meta;
+		const meta = staffJobsApi.updateSystemJobCron.getOptions().meta;
 		expect(meta).toHaveProperty('successMessage');
 		const key = (meta as { successMessage: string }).successMessage;
 
@@ -546,5 +594,21 @@ describe('successMessage keys resolve in shared-ts common locale bundles (#1627 
 			Object.hasOwn(sharedFr.common, key),
 			`successMessage key "${key}" is missing from shared-ts common.fr.json`,
 		).toBe(true);
+	});
+});
+
+describe('invalidateStaffJobsQueries scope', () => {
+	test('leaves the staff permission family alone (a requeue must not refetch grants)', async () => {
+		const { staffPermissionsApi } = await import('./permissions-api');
+		const queryClient = new QueryClient();
+		const grantsKey = staffPermissionsApi.effective.getKey();
+		const queueKey = staffJobsApi.queue.getKey({});
+		queryClient.setQueryData(grantsKey, { code: 'staff' });
+		queryClient.setQueryData(queueKey, { data: [] });
+
+		await invalidateStaffJobsQueries(queryClient);
+
+		expect(queryClient.getQueryState(queueKey)?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(grantsKey)?.isInvalidated).toBe(false);
 	});
 });

@@ -1,11 +1,17 @@
+import {
+	filterLabelOrAll,
+	toggleFilterValue,
+} from '~/components/list/list-types';
+import {
+	formatTenantInvitationStatusLabel,
+	type KnownInvitationStatus,
+} from '~/components/members/invitation-status';
 import type { useRowSelection } from '~/components/table/use-row-selection';
 
 import {
-	type KnownInvitationStatus,
 	parseInvitationStatusFilter,
 	serializeInvitationStatusFilter,
 } from '../../invitations/list-helpers';
-import { formatTenantInvitationStatusLabel } from './_invitation-columns';
 import type { InvitationRouteSearchParams } from './_invitations-route-search';
 
 /** Row-selection state returned by `useRowSelection`. */
@@ -62,21 +68,14 @@ export const buildInvitationsFilterState = ({
 		});
 	};
 
-	const toggleStatus = (status: KnownInvitationStatus): void => {
-		if (selectedStatuses.includes(status)) {
-			setStatuses(selectedStatuses.filter((value) => value !== status));
-			return;
-		}
+	const toggleStatus = (status: KnownInvitationStatus): void =>
+		setStatuses(toggleFilterValue(selectedStatuses, status));
 
-		setStatuses([...selectedStatuses, status]);
-	};
-
-	const statusFilterLabel =
-		selectedStatuses.length === 0
-			? t('all-statuses')
-			: selectedStatuses
-					.map((status) => formatTenantInvitationStatusLabel(status, t))
-					.join(', ');
+	const statusFilterLabel = filterLabelOrAll(
+		selectedStatuses,
+		t('all-statuses'),
+		(status) => formatTenantInvitationStatusLabel(status, t),
+	);
 
 	return {
 		selectedStatuses,
