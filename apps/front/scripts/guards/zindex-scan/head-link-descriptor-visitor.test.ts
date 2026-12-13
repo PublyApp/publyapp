@@ -17,6 +17,9 @@ const sourceFileFor = (source: string) =>
 		ts.ScriptKind.TSX,
 	);
 
+// Local stand-ins for the guard's module-const, unwrap and binding resolvers: simpler than the
+// real ones (no shadowing check, `let`/`var` accepted, fewer binding kinds). Sharing the real
+// resolvers is #2832.
 const moduleConstsFor = (
 	sourceFile: ts.SourceFile,
 ): Map<string, ts.Expression> => {
