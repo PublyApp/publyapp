@@ -231,6 +231,112 @@ const uniqueSorted = (values) => {
 	});
 };
 
+const assertMutantLegSilent = (
+	violationPath: string,
+	mutantConfigPath: string,
+) => {
+	// Mutant leg: oxlint either rejects the config outright
+	// ("Plugin 'anti-slop' not found" — the enabled anti-slop/*
+	// rules reference a plugin that is no longer loaded) or loads
+	// without the plugin and stays silent. Both outcomes prove the
+	// specifier is load-bearing; only a clean run WITH anti-slop
+	// diagnostics would be a miss.
+	let mutantRejectedConfig = false;
+	let unwiredDiagnostics: Array<{ code?: string }> = [];
+
+	try {
+		unwiredDiagnostics = runOxlint([violationPath], {
+			oxlintrcPath: mutantConfigPath,
+		}).diagnostics as Array<{ code?: string }>;
+	} catch {
+		mutantRejectedConfig = true;
+	}
+
+	if (mutantRejectedConfig) {
+		assert.ok(
+			true,
+			'removing the conventions extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
+		);
+	} else {
+		const unwiredAntiSlopCodes = unwiredDiagnostics
+			.map((diag) => {
+				return diag.code ?? '';
+			})
+			.filter((code) => {
+				return code.startsWith('anti-slop(');
+			});
+
+		assert.deepStrictEqual(
+			unwiredAntiSlopCodes,
+			[],
+			'removing the conventions extends must silence enabled anti-slop/* rules',
+		);
+	}
+};
+
+const assertAntiSlopWiring = () => {
+	const config = JSON.parse(readFileSync(OXLINTRC_PATH, 'utf8')) as {
+		extends?: string[];
+	};
+
+	// Fail BEFORE any temp file/dir is created so a missing extends
+	// cannot leave residue behind. The anti-slop plugin now comes from the
+	// shared conventions config pulled in through `extends`.
+	assert.ok(
+		(config.extends ?? []).some((entry) => {
+			return entry.includes('conventions');
+		}),
+		'.oxlintrc.json must extend the conventions oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
+	);
+
+	const fixtureDir = mkdtempSync(
+		join(WORKSPACE_ROOT, '.tmp', 'anti-slop-wiring-'),
+	);
+	const violationPath = join(fixtureDir, 'reflect-get-violation.ts');
+	writeFileSync(
+		violationPath,
+		"export const value = Reflect.get({ a: 1 }, 'a');\n",
+	);
+
+	// Control = byte-equivalent config; mutant = same config with the
+	// conventions `extends` removed (so the anti-slop plugin is not loaded). Both copies live at the
+	// workspace root so their relative jsPlugins specifiers resolve
+	// exactly like the real config's do.
+	const mutant = structuredClone(config);
+	delete mutant.extends;
+
+	const controlConfigPath = join(
+		WORKSPACE_ROOT,
+		'.oxlintrc.wiring-control.tmp.json',
+	);
+	const mutantConfigPath = join(
+		WORKSPACE_ROOT,
+		'.oxlintrc.wiring-mutant.tmp.json',
+	);
+	writeFileSync(controlConfigPath, JSON.stringify(config, null, '\t'));
+	writeFileSync(mutantConfigPath, JSON.stringify(mutant, null, '\t'));
+
+	try {
+		const wiredDiagnostics = runOxlint([violationPath], {
+			oxlintrcPath: controlConfigPath,
+		}).diagnostics as Array<{ code?: string }>;
+
+		const wiredCodes = wiredDiagnostics.map((diag) => {
+			return diag.code ?? '';
+		});
+		assert.ok(
+			wiredCodes.includes('anti-slop(no-reflect-get)'),
+			`enabled anti-slop rule must report while the shared plugin is wired, got ${JSON.stringify(wiredCodes)}`,
+		);
+
+		assertMutantLegSilent(violationPath, mutantConfigPath);
+	} finally {
+		rmSync(controlConfigPath, { force: true });
+		rmSync(mutantConfigPath, { force: true });
+		rmSync(fixtureDir, { force: true, recursive: true });
+	}
+};
+
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {
 		for (const { ruleName, rule } of RULE_SCOPING_CASES) {
@@ -321,103 +427,9 @@ describe('rule scoping matrix', () => {
 	});
 
 	describe('anti-slop plugin wiring (mutation guard)', () => {
-		it('reports an enabled anti-slop rule while the shared plugin is wired, and only then', () => {
-			const config = JSON.parse(readFileSync(OXLINTRC_PATH, 'utf8')) as {
-				extends?: string[];
-			};
-
-			// Fail BEFORE any temp file/dir is created so a missing extends
-			// cannot leave residue behind. The anti-slop plugin now comes from the
-			// shared conventions config pulled in through `extends`.
-			assert.ok(
-				(config.extends ?? []).some((entry) => {
-					return entry.includes('conventions');
-				}),
-				'.oxlintrc.json must extend the conventions oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
-			);
-
-			const fixtureDir = mkdtempSync(
-				join(WORKSPACE_ROOT, '.tmp', 'anti-slop-wiring-'),
-			);
-			const violationPath = join(fixtureDir, 'reflect-get-violation.ts');
-			writeFileSync(
-				violationPath,
-				"export const value = Reflect.get({ a: 1 }, 'a');\n",
-			);
-
-			// Control = byte-equivalent config; mutant = same config with the
-			// conventions `extends` removed (so the anti-slop plugin is not loaded). Both copies live at the
-			// workspace root so their relative jsPlugins specifiers resolve
-			// exactly like the real config's do.
-			const mutant = structuredClone(config);
-			delete mutant.extends;
-
-			const controlConfigPath = join(
-				WORKSPACE_ROOT,
-				'.oxlintrc.wiring-control.tmp.json',
-			);
-			const mutantConfigPath = join(
-				WORKSPACE_ROOT,
-				'.oxlintrc.wiring-mutant.tmp.json',
-			);
-			writeFileSync(controlConfigPath, JSON.stringify(config, null, '\t'));
-			writeFileSync(mutantConfigPath, JSON.stringify(mutant, null, '\t'));
-
-			try {
-				const wiredDiagnostics = runOxlint([violationPath], {
-					oxlintrcPath: controlConfigPath,
-				}).diagnostics as Array<{ code?: string }>;
-
-				const wiredCodes = wiredDiagnostics.map((diag) => {
-					return diag.code ?? '';
-				});
-				assert.ok(
-					wiredCodes.includes('anti-slop(no-reflect-get)'),
-					`enabled anti-slop rule must report while the shared plugin is wired, got ${JSON.stringify(wiredCodes)}`,
-				);
-
-				// Mutant leg: oxlint either rejects the config outright
-				// ("Plugin 'anti-slop' not found" — the enabled anti-slop/*
-				// rules reference a plugin that is no longer loaded) or loads
-				// without the plugin and stays silent. Both outcomes prove the
-				// specifier is load-bearing; only a clean run WITH anti-slop
-				// diagnostics would be a miss.
-				let mutantRejectedConfig = false;
-				let unwiredDiagnostics: Array<{ code?: string }> = [];
-
-				try {
-					unwiredDiagnostics = runOxlint([violationPath], {
-						oxlintrcPath: mutantConfigPath,
-					}).diagnostics as Array<{ code?: string }>;
-				} catch {
-					mutantRejectedConfig = true;
-				}
-
-				if (mutantRejectedConfig) {
-					assert.ok(
-						true,
-						'removing the conventions extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
-					);
-				} else {
-					const unwiredAntiSlopCodes = unwiredDiagnostics
-						.map((diag) => {
-							return diag.code ?? '';
-						})
-						.filter((code) => {
-							return code.startsWith('anti-slop(');
-						});
-
-					assert.deepStrictEqual(
-						unwiredAntiSlopCodes,
-						[],
-						'removing the conventions extends must silence enabled anti-slop/* rules',
-					);
-				}
-			} finally {
-				rmSync(controlConfigPath, { force: true });
-				rmSync(mutantConfigPath, { force: true });
-				rmSync(fixtureDir, { force: true, recursive: true });
-			}
-		});
+		it(
+			'reports an enabled anti-slop rule while the shared plugin is wired, and only then',
+			assertAntiSlopWiring,
+		);
 	});
 });
