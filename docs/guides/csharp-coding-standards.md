@@ -724,7 +724,7 @@ public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 - Inject `AppEnvironment` itself; do not create a settings record per need.
 - A fixed value (a page-size default, a limit) is a `const`, not a property and not an environment read: `AppEnvironment.DEFAULT_PAGE_LIMIT`.
 - `AppEnvironment.Instance` is for startup (`Program.cs`, `ServiceRegistration`) and OpenAPI generation only. Do not add new reads elsewhere; existing call sites move to injection module by module (issue #2743).
-- Specs pass their own instance (`AppEnvironment.Instance` once the test environment is initialized by the fixtures).
+- Specs pass the instance explicitly to the constructor (`AppEnvironment.Instance`, once the test fixtures have initialized the test environment); there is only one instance, so a spec cannot build another.
 
 **Available properties:**
 
@@ -745,7 +745,7 @@ public MyService(AppDbContext dbContext, AppEnvironment environment) { ... }
 
 **Why inject instead of the static `Instance`?**
 
-- A consumer states its configuration dependency in its constructor (SOLID D), and a spec can pass another instance
+- A consumer states its configuration dependency in its constructor (SOLID D), and a spec passes the instance explicitly instead of the consumer reaching for a global
 - The design-patterns rule forbids a static `Instance`: the DI container owns the singleton lifetime
 - Configuration stays immutable after startup, validated once with fail-fast behavior
 
