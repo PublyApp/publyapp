@@ -34,6 +34,21 @@ internal static class ApiRateLimitPartitionKeys {
 		return $"unauthenticated:{ApiRateLimitPartitionKeys.Hash(clientIp)}";
 	}
 
+	/// <summary>
+	/// One partition per validated user, whatever session carries the request.
+	/// Falls back to the session fingerprint (client address) when no session
+	/// was validated, which session authentication then refuses anyway.
+	/// </summary>
+	public static string GetValidatedUser(
+		HttpContext context
+	) {
+		var userId = ApiRateLimitPartitionKeys
+			.GetValidatedSessionData(context)?.User.Id;
+		return userId is Guid id
+			? $"user:{ApiRateLimitPartitionKeys.Hash(id.ToString("D"))}"
+			: ApiRateLimitPartitionKeys.GetSessionFingerprint(context);
+	}
+
 	public static void SetValidatedSession(
 		HttpContext context,
 		Guid sessionId

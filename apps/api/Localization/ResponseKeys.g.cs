@@ -80,6 +80,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CredentialsRefused = new("credentials-refused");
 
 	/// <summary>
+	/// The current password is incorrect
+	/// </summary>
+	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
+
+	/// <summary>
 	/// Dead-letter entry not found
 	/// </summary>
 	public static readonly TranslationKey DeadLetterNotFound = new("dead-letter-not-found");
@@ -285,6 +290,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");
 
 	/// <summary>
+	/// The new password must be different from the current password
+	/// </summary>
+	public static readonly TranslationKey NewPasswordSameAsCurrent = new("new-password-same-as-current");
+
+	/// <summary>
 	/// no {{item}} found
 	/// </summary>
 	public static readonly TranslationKey NoItemsFound = new("no-items-found");
@@ -298,6 +308,16 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// The password cannot be changed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey PasswordChangeImpersonationRefused = new("password-change-impersonation-refused");
+
+	/// <summary>
+	/// Password changed. Your other sessions have been signed out
+	/// </summary>
+	public static readonly TranslationKey PasswordChanged = new("password-changed");
 
 	/// <summary>
 	/// Password reset successfully

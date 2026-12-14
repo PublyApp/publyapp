@@ -39,6 +39,19 @@ public interface ISessionService {
 	/// expiry. Returns the number of deleted rows.
 	/// </summary>
 	Task<int> RevokeAllSessionsForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Physically deletes every ordinary (non-impersonation) session of the user
+	/// except <paramref name="keepSessionId"/>, in a single statement. Used when
+	/// the user changes their own password: the session that made the change
+	/// stays signed in, every other device is signed out. Impersonation sessions
+	/// are never touched. Returns the number of deleted rows.
+	/// </summary>
+	Task<int> RevokeOtherRegularSessionsForUserAsync(
+		Guid userId,
+		Guid keepSessionId,
+		CancellationToken cancellationToken = default
+	);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -141,6 +154,19 @@ public class SessionService : ISessionService {
 		// pre-change token survives in a row this delete already scanned.
 		return await this._DbContext.Session
 			.Where(s => s.UserId == userId)
+			.ExecuteDeleteAsync(cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public async Task<int> RevokeOtherRegularSessionsForUserAsync(
+		Guid userId,
+		Guid keepSessionId,
+		CancellationToken cancellationToken = default
+	) {
+		return await this._DbContext.Session
+			.Where(s => s.UserId == userId
+				&& s.Id != keepSessionId
+				&& !s.IsImpersonation)
 			.ExecuteDeleteAsync(cancellationToken);
 	}
 }

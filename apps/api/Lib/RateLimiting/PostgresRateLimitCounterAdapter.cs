@@ -92,6 +92,7 @@ internal sealed partial class PostgresRateLimitCounterAdapter
 			.Append(TimeSpan.FromSeconds(apiSettings.TenantExport.WindowSeconds))
 			.Append(TimeSpan.FromSeconds(apiSettings.Upload.WindowSeconds))
 			.Append(TimeSpan.FromSeconds(apiSettings.SocialConnect.WindowSeconds))
+			.Append(TimeSpan.FromSeconds(apiSettings.CredentialChange.WindowSeconds))
 			.Append(TimeSpan.FromSeconds(anonymousAuthSettings.PerIp.WindowSeconds))
 			.Append(TimeSpan.FromSeconds(anonymousAuthSettings.PerEmail.WindowSeconds))
 			.Append(TimeSpan.FromSeconds(

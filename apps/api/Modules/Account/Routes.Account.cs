@@ -12,6 +12,7 @@ public static partial class Routes {
 			public const string Root = "/account";
 			public const string Profile = "/profile";
 			public const string UpdateProfile = "/profile";
+			public const string ChangePassword = "/password";
 		}
 	}
 }
