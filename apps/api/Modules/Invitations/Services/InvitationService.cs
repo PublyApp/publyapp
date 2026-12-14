@@ -62,21 +62,27 @@ public abstract record CreateTenantInvitationResult {
 }
 
 /// <summary>
-/// One request to invite an e-mail to a tenant. The acting user and the tenant are explicit
-/// so any caller scope (staff today, tenant member later) goes through the same rules.
+/// One request to invite an e-mail to a tenant. The actor (who invites, and from which
+/// scope) and the tenant are explicit, so any caller scope (staff today, tenant member
+/// later) goes through the same rules, escalation check included.
 /// </summary>
 public sealed record IssueTenantInvitationArgs(
 	string Email,
 	Guid TenantId,
 	List<Guid> RoleIds,
-	Guid InvitedByUserId
+	RoleAssignmentActor Actor
 );
 
 /// <summary>
 /// Closed outcome of <see cref="IInvitationService.IssueTenantInvitationAsync"/>.
 /// </summary>
 public abstract record IssueTenantInvitationResult {
+	private IssueTenantInvitationResult() { }
+
 	public sealed record Success(Invitation Invitation, string Token) : IssueTenantInvitationResult;
+
+	// The actor may not hand out one of the requested roles (full access without being full access).
+	public sealed record Forbidden : IssueTenantInvitationResult;
 
 	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : IssueTenantInvitationResult;
 
@@ -122,9 +128,9 @@ public interface IInvitationService {
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// The single entry that issues a tenant invitation: role validity, tenant, identity
-	/// conflicts, pending duplicate and role cap, then creation. The caller still owns the
-	/// escalation guard, which depends on who is acting.
+	/// The single entry that issues a tenant invitation: escalation check for the acting
+	/// scope, role validity, tenant, identity conflicts, pending duplicate and role cap,
+	/// then creation.
 	/// </summary>
 	Task<IssueTenantInvitationResult> IssueTenantInvitationAsync(
 		IssueTenantInvitationArgs args,
@@ -378,6 +384,17 @@ public class InvitationService : IInvitationService {
 	) {
 		var tenantId = args.TenantId;
 
+		// Privilege escalation guard (#2289): inviting someone with the full-access role
+		// delivers it on acceptance, so only a full-access actor of this scope may issue it.
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			args.Actor,
+			args.RoleIds,
+			cancellationToken
+		)) {
+			return new IssueTenantInvitationResult.Forbidden();
+		}
+
 		var missingRoleIds = await this._FindMissingTenantRoleIdsAsync(
 			tenantId,
 			args.RoleIds,
@@ -418,7 +435,7 @@ public class InvitationService : IInvitationService {
 				args.Email,
 				tenantId,
 				args.RoleIds,
-				args.InvitedByUserId
+				args.Actor.UserId
 			),
 			cancellationToken
 		);

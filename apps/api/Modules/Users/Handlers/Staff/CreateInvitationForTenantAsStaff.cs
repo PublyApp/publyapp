@@ -84,7 +84,6 @@ public sealed class CreateInvitationForTenantAsStaff {
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationService invitationService,
 		[FromServices] IAuditLogService auditLogService,
-		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
 		CancellationToken cancellationToken = default
 	) {
 		// Validate tenantId
@@ -99,26 +98,13 @@ public sealed class CreateInvitationForTenantAsStaff {
 		var email = body.Email.GetValueAsString();
 		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 
-		// Privilege escalation guard (#2289): inviting someone with the tenant's full-access
-		// role delivers that role on acceptance, so only a full-access actor may issue it.
-		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
-			roleIds,
-			cancellationToken
-		)) {
-			return TypedProblems.Forbidden(
-				"Only a full-access staff member can assign the full-access role",
-				ResponseKeys.Forbidden
-			);
-		}
-
 		var account = authContext.GetRequiredStaffAccount();
 		var result = await invitationService.IssueTenantInvitationAsync(
 			new IssueTenantInvitationArgs(
 				Email: email,
 				TenantId: tenantIdGuid,
 				RoleIds: roleIds,
-				InvitedByUserId: account.UserId
+				Actor: RoleAssignmentActor.Staff(account.UserId)
 			),
 			cancellationToken
 		);
@@ -159,39 +145,53 @@ public sealed class CreateInvitationForTenantAsStaff {
 		AppValidationProblemHttpResult,
 		AppForbiddenHttpResult
 	> _MapRefusal(IssueTenantInvitationResult result) {
-		return result switch {
-			IssueTenantInvitationResult.InvalidRoles invalid => TypedProblems.ValidationProblem(
+		if (result is IssueTenantInvitationResult.Forbidden) {
+			return TypedProblems.Forbidden(
+				"Only a full-access staff member can assign the full-access role",
+				ResponseKeys.Forbidden
+			);
+		}
+		if (result is IssueTenantInvitationResult.InvalidRoles invalid) {
+			return TypedProblems.ValidationProblem(
 				"One or more roleIds are invalid for this tenant",
 				ResponseKeys.NotFound,
 				invalid.MissingRoleIds.ToDictionary(
 					id => id.ToString(),
 					id => new[] { $"{id} is not a valid tenant role id" }
 				)
-			),
-			IssueTenantInvitationResult.TenantNotFound => TypedProblems.BadRequest(
-				"Tenant not found",
-				ResponseKeys.TenantNotFound
-			),
-			IssueTenantInvitationResult.HasStaffAccount => TypedProblems.BadRequest(
+			);
+		}
+		if (result is IssueTenantInvitationResult.TenantNotFound) {
+			return TypedProblems.BadRequest("Tenant not found", ResponseKeys.TenantNotFound);
+		}
+		if (result is IssueTenantInvitationResult.HasStaffAccount) {
+			return TypedProblems.BadRequest(
 				"This user already has a Staff account. Staff and Tenant accounts are mutually exclusive.",
 				ResponseKeys.UserHasStaffAccount
-			),
-			IssueTenantInvitationResult.AlreadyMember => TypedProblems.BadRequest(
+			);
+		}
+		if (result is IssueTenantInvitationResult.AlreadyMember) {
+			return TypedProblems.BadRequest(
 				"User is already member of tenant",
 				ResponseKeys.UserAlreadyMemberOfTenant
-			),
-			IssueTenantInvitationResult.PendingExists => TypedProblems.BadRequest(
+			);
+		}
+		if (result is IssueTenantInvitationResult.PendingExists) {
+			return TypedProblems.BadRequest(
 				"Pending invitation exists for this tenant",
 				ResponseKeys.PendingInvitationExists
-			),
-			IssueTenantInvitationResult.TooManyRoles tooMany => TypedProblems.ValidationProblem(
+			);
+		}
+		if (result is IssueTenantInvitationResult.TooManyRoles tooMany) {
+			return TypedProblems.ValidationProblem(
 				tooMany.Reason,
 				tooMany.TranslationKey,
 				new Dictionary<string, string[]> { ["roleIds"] = [tooMany.Reason] }
-			),
-			_ => throw new InvalidOperationException(
-				"Tenant invitation issuance returned an unsupported result"
-			),
-		};
+			);
+		}
+
+		throw new InvalidOperationException(
+			"Tenant invitation issuance returned an unsupported result"
+		);
 	}
 }
