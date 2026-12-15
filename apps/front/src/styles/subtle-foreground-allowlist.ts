@@ -92,7 +92,7 @@ export const SUBTLE_FOREGROUND_ALLOWLIST: readonly SubtleAllowlistEntry[] = [
 		kind: 'label',
 		reason:
 			'11px permission count badge in the compact permission matrix group header — small label.',
-		file: 'src/components/permissions/permission-matrix.tsx',
+		file: 'src/components/permissions/permission-matrix-context.tsx',
 	},
 	{
 		selector: 'font-normal text-[var(--publy-foreground-subtle)]',
