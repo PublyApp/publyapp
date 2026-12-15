@@ -1,34 +1,142 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { routeComponent } from '~/__tests__/support/render-route';
+import {
+	routeComponent,
+	routeValidateSearch,
+} from '~/__tests__/support/render-route';
+import type {
+	StaffTenantPermissionGroup,
+	StaffTenantRoleRow,
+} from '~/lib/query/staff-tenant-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type RoleRow = StaffTenantRoleRow;
+type QueryData =
+	| { rows: RoleRow[]; nextCursor: string | null }
+	| { keys: string[] }
+	| StaffTenantPermissionGroup[];
+
+type QueryMock = {
+	isPending: boolean;
+	isLoading: boolean;
+	isFetching: boolean;
+	isError: boolean;
+	error: Error | null;
+	data: QueryData | undefined;
+	refetch: () => void;
+};
+
+const query = (patch: Partial<QueryMock>): QueryMock => ({
+	isPending: false,
+	isLoading: false,
+	isFetching: false,
+	isError: false,
+	error: null,
+	data: undefined,
+	refetch: vi.fn<() => void>(),
+	...patch,
+});
+const pending = query({ isPending: true, isLoading: true, isFetching: true });
+const settled = (data: QueryData) => query({ data });
+
+type MocksState = {
+	roles: QueryMock | undefined;
+	catalog: QueryMock | undefined;
+	keys: QueryMock | undefined;
+	search: { role?: string };
+	permissions: { status: string; can: () => boolean };
+	rolesVariables: { cursor?: string; size?: number }[];
+};
+
+const mocks = vi.hoisted(() => {
+	const state: MocksState = {
+		roles: undefined,
+		catalog: undefined,
+		keys: undefined,
+		search: {},
+		permissions: { status: 'ready', can: () => true },
+		rolesVariables: [],
+	};
+
+	return state;
+});
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
+		useSearch: () => mocks.search,
 	}),
+	useRouter: () => ({ navigate: vi.fn<() => void>() }),
+	Link: ({
+		children,
+		search,
+		...rest
+	}: {
+		children: ReactNode;
+		search?: { role: string };
+	}) => (
+		<a href={`?role=${search?.role}`} {...rest}>
+			{children}
+		</a>
+	),
 }));
+
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => mocks.permissions,
+}));
+
+vi.mock('~/lib/query/tenants-for-picker', async () => {
+	const actual = await vi.importActual<
+		typeof import('~/lib/query/tenants-for-picker')
+	>('~/lib/query/tenants-for-picker');
+	return { ...actual, useResolvedWorkspaceTenantId: () => 'tenant-1' };
+});
+
+vi.mock('~/lib/query/tenant-roles', async () => {
+	const actual = await vi.importActual<
+		typeof import('~/lib/query/tenant-roles')
+	>('~/lib/query/tenant-roles');
+	return {
+		...actual,
+		useTenantRolesQuery: (variables: { cursor?: string; size?: number }) => {
+			mocks.rolesVariables.push(variables);
+			return mocks.roles;
+		},
+		useTenantPermissionCatalogQuery: () => mocks.catalog,
+		useTenantRolePermissionKeysQuery: () => mocks.keys,
+	};
+});
 
 const EN_LABELS: TestLabelMap = {
 	'roles-and-permissions': 'Roles & permissions',
 	'common:roles': 'Roles',
 	'common:permissions': 'Permissions',
-	'roles-coming-later-title': 'Roles are coming later',
-	'roles-coming-later-description':
-		'Custom roles and their permissions will appear here once the roles API ships.',
-	'permissions-coming-later-title': 'The permission matrix is coming later',
-	'permissions-coming-later-description':
-		'The permission matrix editor will appear here once the roles API ships.',
+	'common:role': 'Role',
+	'common:description': 'Description',
+	'common:members': 'Members',
+	'common:access': 'Access',
+	'common:full-access': 'Full access',
+	'common:custom': 'Custom',
+	'common:no-description-provided': 'No description provided.',
+	'common:no-permissions-available': 'No permission keys are available.',
+	'common:no-access-title': 'Access denied',
+	'roles-empty-title': 'No roles yet',
+	'role-permissions-title': 'Permissions of {{name}}',
+	'role-permissions-total': 'granted',
+	'permission-granted': 'Granted',
+	'permission-not-granted': 'Not granted',
 	'read-only': 'Read only',
 };
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => EN_LABELS[key] ?? key,
+		t: (key: string, values?: { name?: string }) =>
+			(EN_LABELS[key] ?? key).replace('{{name}}', values?.name ?? ''),
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),
 }));
@@ -38,43 +146,179 @@ import { Route } from './roles';
 
 const TenantSettingsRolesPage = routeComponent(Route);
 
+const owner = {
+	id: 'role-1',
+	name: 'Owner',
+	description: 'Everything',
+	isDefault: false,
+	isFullAccess: true,
+	userAccountCount: 2,
+	permissionsCount: 14,
+};
+const editor = {
+	id: 'role-2',
+	name: 'Editor',
+	description: null,
+	isDefault: false,
+	isFullAccess: false,
+	userAccountCount: 5,
+	permissionsCount: 1,
+};
+
+const group = {
+	moduleKey: 'posts',
+	moduleLabel: 'Posts',
+	options: [
+		{ key: 'tenant.posts.view', label: 'View', description: null },
+		{ key: 'tenant.posts.publish', label: 'Publish', description: null },
+	],
+};
+
+const reset = () => {
+	mocks.roles = settled({ rows: [owner, editor], nextCursor: null });
+	mocks.catalog = settled([group]);
+	mocks.keys = settled({ keys: ['tenant.posts.view'] });
+	mocks.search = {};
+	mocks.permissions = { status: 'ready', can: () => true };
+	mocks.rolesVariables = [];
+};
+
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+	reset();
 });
 
 describe('TenantSettingsRolesPage', () => {
-	test('renders the two read-only roles cards', () => {
+	test('lists the roles with members, permissions and access', () => {
+		reset();
 		render(<TenantSettingsRolesPage />);
 
 		expect(
 			screen.getByRole('heading', { name: 'Roles & permissions' }),
 		).toBeTruthy();
-		expect(screen.getByText('Roles')).toBeTruthy();
-		expect(screen.getByText('Permissions')).toBeTruthy();
-		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(2);
+		expect(screen.getByText('Owner')).toBeTruthy();
+		expect(screen.getByText('Editor')).toBeTruthy();
+		expect(screen.getByText('Full access')).toBeTruthy();
+		expect(screen.getByText('Custom')).toBeTruthy();
+		expect(screen.getByText('14')).toBeTruthy();
+		expect(screen.getByText('No description provided.')).toBeTruthy();
+		expect(screen.queryByTestId('tenant-settings-role-permissions')).toBeNull();
+		expect(screen.getByTestId('tenant-role-link-role-2')).toBeTruthy();
 	});
 
-	test('shows an honest coming-later empty state per card', () => {
+	test('asks for the next cursor page', () => {
+		reset();
+		mocks.roles = settled({ rows: [owner], nextCursor: 'cursor-2' });
 		render(<TenantSettingsRolesPage />);
 
-		expect(screen.getByTestId('tenant-settings-roles-empty')).toBeTruthy();
+		fireEvent.click(
+			screen.getByTestId('tenant-settings-roles-table-next-page'),
+		);
+
+		expect(mocks.rolesVariables.at(-1)).toMatchObject({
+			cursor: 'cursor-2',
+			size: 50,
+		});
+	});
+
+	test('shows the empty state when the tenant has no role', () => {
+		reset();
+		mocks.roles = settled({ rows: [], nextCursor: null });
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByText('No roles yet')).toBeTruthy();
+	});
+
+	test('shows the shared table skeleton while the list loads', () => {
+		reset();
+		mocks.roles = pending;
+		render(<TenantSettingsRolesPage />);
+
 		expect(
-			screen.getByTestId('tenant-settings-permissions-empty'),
-		).toBeTruthy();
-		expect(screen.getByText('Roles are coming later')).toBeTruthy();
-		expect(
-			screen.getByText('The permission matrix is coming later'),
+			screen.getByTestId('tenant-settings-roles-table-loading'),
 		).toBeTruthy();
 	});
 
-	test('renders no mock role rows or pretend-to-work role controls', () => {
+	test('shows the error state with a retry when the list fails', () => {
+		reset();
+		const error = new Error('boom');
+		mocks.roles = query({ isError: true, error });
 		render(<TenantSettingsRolesPage />);
 
-		// No fake Owner/Admin/Editor/Viewer rows, no disabled create-role
-		// button, no search box that pretends to filter.
-		expect(screen.queryByText(/Viewer|Owner/i)).toBeNull();
-		expect(screen.queryAllByRole('button').length).toBe(0);
-		expect(screen.queryAllByRole('textbox').length).toBe(0);
+		expect(screen.queryByText('Owner')).toBeNull();
+		expect(screen.queryAllByRole('grid').length).toBe(0);
+	});
+
+	test('shows the access-denied view without the roles.view permission', () => {
+		reset();
+		mocks.permissions = { status: 'ready', can: () => false };
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByTestId('view-403')).toBeTruthy();
+		expect(screen.queryByTestId('tenant-settings-roles-page')).toBeNull();
+	});
+
+	test('renders the read-only matrix of the selected role', () => {
+		reset();
+		mocks.search = { role: 'role-2' };
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByText('Permissions of Editor')).toBeTruthy();
+		expect(
+			screen
+				.getByTestId('tenant-permission-row-tenant.posts.view')
+				.getAttribute('data-granted'),
+		).toBe('true');
+		expect(
+			screen
+				.getByTestId('tenant-permission-row-tenant.posts.publish')
+				.getAttribute('data-granted'),
+		).toBe('false');
+		expect(screen.getByText('1 / 2')).toBeTruthy();
+		// Read-only: nothing to toggle, save or clear.
+		expect(screen.queryAllByRole('checkbox').length).toBe(0);
+	});
+
+	test('a full-access role has every permission granted', () => {
+		reset();
+		mocks.search = { role: 'role-1' };
+		mocks.keys = settled({ keys: [] });
+		render(<TenantSettingsRolesPage />);
+
+		expect(
+			screen
+				.getByTestId('tenant-permission-row-tenant.posts.publish')
+				.getAttribute('data-granted'),
+		).toBe('true');
+		expect(screen.getByText('2 / 2')).toBeTruthy();
+	});
+
+	test('a role with no grant still shows the matrix, all not granted', () => {
+		reset();
+		mocks.search = { role: 'role-2' };
+		mocks.keys = settled({ keys: [] });
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByText('0 / 2')).toBeTruthy();
+	});
+
+	test('shows the empty catalog message', () => {
+		reset();
+		mocks.search = { role: 'role-2' };
+		mocks.catalog = settled([]);
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByText('No permission keys are available.')).toBeTruthy();
+	});
+});
+
+describe('tenant roles route search', () => {
+	test('keeps a non-empty role id and drops anything else', () => {
+		const validateSearch = routeValidateSearch(Route);
+
+		expect(validateSearch({ role: 'role-1' })).toEqual({ role: 'role-1' });
+		expect(validateSearch({ role: '' })).toEqual({});
+		expect(validateSearch({ role: 3 })).toEqual({});
 	});
 });
