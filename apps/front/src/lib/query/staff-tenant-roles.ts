@@ -8,6 +8,10 @@ import { useMutation } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import {
+	type PermissionGroup,
+	type PermissionOption,
+} from '~/lib/permissions/permission-group-columns';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import {
 	flattenPermissionCatalog,
@@ -201,18 +205,6 @@ export type StaffTenantRoleUserAssignmentResolutionQueryVariables = {
  * role, per `ResolveTenantRoleUserAssignmentsAsStaff` (#875). */
 type StaffTenantRoleUserAssignmentMap = Record<string, boolean>;
 
-export type StaffTenantPermissionOption = {
-	key: string;
-	label: string;
-	description: string | null;
-};
-
-export type StaffTenantPermissionGroup = {
-	moduleKey: string;
-	moduleLabel: string;
-	options: StaffTenantPermissionOption[];
-};
-
 /**
  * @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this (review-r3-users-auth.md F11); use
@@ -298,74 +290,6 @@ const TENANT_PERMISSION_MODULE_ORDER: readonly string[] = [
 	'modules',
 ];
 
-// Canonical two-column flow from design 02-standalone-permissions. The three
-// content groups lead the left column, while Channels/Approvals/Analytics lead
-// the right. Administrative groups then trail the column shown in the design.
-const TENANT_PERMISSION_LEFT_COLUMN_FLOW: readonly string[] = [
-	'posts',
-	'media',
-	'calendar',
-	'invitations',
-	'audit_logs',
-	'modules',
-];
-
-const TENANT_PERMISSION_RIGHT_COLUMN_FLOW: readonly string[] = [
-	'channels',
-	'approvals',
-	'analytics',
-	'members',
-	'settings',
-	'billing',
-	'roles',
-];
-
-const TENANT_PERMISSION_CANONICAL_COLUMN_MODULES = new Set([
-	...TENANT_PERMISSION_LEFT_COLUMN_FLOW,
-	...TENANT_PERMISSION_RIGHT_COLUMN_FLOW,
-]);
-
-/** Preserves the design's explicit canonical flow. Unknown/future modules
- * keep their catalog order and append one-by-one to the currently shorter
- * column (left wins ties), keeping growth deterministic and balanced. */
-export const buildStaffTenantPermissionGroupColumns = (
-	groups: StaffTenantPermissionGroup[],
-): readonly [StaffTenantPermissionGroup[], StaffTenantPermissionGroup[]] => {
-	const groupByModuleKey = new Map(
-		groups.map((group) => [group.moduleKey, group] as const),
-	);
-	const leftGroups = TENANT_PERMISSION_LEFT_COLUMN_FLOW.flatMap((moduleKey) => {
-		const group = groupByModuleKey.get(moduleKey);
-		if (group) {
-			return [group];
-		}
-		return [];
-	});
-	const rightGroups = TENANT_PERMISSION_RIGHT_COLUMN_FLOW.flatMap(
-		(moduleKey) => {
-			const group = groupByModuleKey.get(moduleKey);
-			if (group) {
-				return [group];
-			}
-			return [];
-		},
-	);
-
-	for (const group of groups) {
-		if (TENANT_PERMISSION_CANONICAL_COLUMN_MODULES.has(group.moduleKey)) {
-			continue;
-		}
-
-		if (leftGroups.length <= rightGroups.length) {
-			leftGroups.push(group);
-		} else {
-			rightGroups.push(group);
-		}
-	}
-
-	return [leftGroups, rightGroups];
-};
-
 /** Known permission modules and their canonical action order. `moduleKey`
  * arrives as a plain string from the API permission key, so lookup goes
  * through Map.get and an unknown future module falls back to name comparison
@@ -405,8 +329,8 @@ const getPermissionAction = (permissionKey: string): string =>
 
 const comparePermissionOptions = (
 	moduleKey: string,
-	left: StaffTenantPermissionOption,
-	right: StaffTenantPermissionOption,
+	left: PermissionOption,
+	right: PermissionOption,
 ): number => {
 	const actionOrder = TENANT_PERMISSION_ACTION_ORDER.get(moduleKey) ?? [];
 	const leftAction = getPermissionAction(left.key);
@@ -428,8 +352,8 @@ const comparePermissionOptions = (
 };
 
 const comparePermissionGroups = (
-	left: StaffTenantPermissionGroup,
-	right: StaffTenantPermissionGroup,
+	left: PermissionGroup,
+	right: PermissionGroup,
 ): number => {
 	const leftIndex = TENANT_PERMISSION_MODULE_ORDER.indexOf(left.moduleKey);
 	const rightIndex = TENANT_PERMISSION_MODULE_ORDER.indexOf(right.moduleKey);
@@ -449,8 +373,8 @@ const comparePermissionGroups = (
 
 export const buildStaffTenantPermissionCatalogOptions = (
 	catalog: unknown,
-): StaffTenantPermissionOption[] => {
-	const moduleEntries: StaffTenantPermissionOption[] = [];
+): PermissionOption[] => {
+	const moduleEntries: PermissionOption[] = [];
 
 	for (const permission of flattenPermissionCatalog(catalog)) {
 		const labelParts = [formatModuleLabel(permission.moduleKey)];
@@ -479,8 +403,8 @@ export const buildStaffTenantPermissionCatalogOptions = (
  * the create/edit-role drawers can render a checklist per module. */
 export const buildStaffTenantPermissionCatalogGroups = (
 	catalog: unknown,
-): StaffTenantPermissionGroup[] => {
-	const optionsByModule = new Map<string, StaffTenantPermissionOption[]>();
+): PermissionGroup[] => {
+	const optionsByModule = new Map<string, PermissionOption[]>();
 
 	for (const permission of flattenPermissionCatalog(catalog)) {
 		const options = optionsByModule.get(permission.moduleKey) ?? [];
@@ -493,7 +417,7 @@ export const buildStaffTenantPermissionCatalogGroups = (
 		optionsByModule.set(permission.moduleKey, options);
 	}
 
-	const groups: StaffTenantPermissionGroup[] = [];
+	const groups: PermissionGroup[] = [];
 
 	for (const [moduleKey, options] of optionsByModule) {
 		options.sort((left, right) =>

@@ -1,18 +1,19 @@
 import { IconChevronDown } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { SearchInput } from '~/components/ui/search-input';
 import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
-	buildStaffTenantPermissionGroupColumns,
-	type StaffTenantPermissionGroup,
-} from '~/lib/query/staff-tenant-roles';
+	buildPermissionGroupColumns,
+	type PermissionGroup,
+} from '~/lib/permissions/permission-group-columns';
 import { cn } from '~/lib/utils';
 
 type PermissionMatrixProps = {
-	groups: StaffTenantPermissionGroup[];
+	groups: PermissionGroup[];
 	value: string[];
 	onChange: (value: string[]) => void;
 	baselineValue?: string[];
@@ -34,7 +35,7 @@ const matchesFilter = (
 };
 
 type PermissionModuleGroupProps = {
-	group: StaffTenantPermissionGroup;
+	group: PermissionGroup;
 	selectedKeys: Set<string>;
 	baselineKeys: Set<string>;
 	filterNeedle: string;
@@ -68,11 +69,8 @@ const PermissionModuleGroup = ({
 	const expanded = !isCollapsed && visibleOptions.length > 0;
 
 	return (
-		<section
-			className="flex flex-col gap-0.5"
-			data-testid={`permission-module-${group.moduleKey}`}
-		>
-			<div className="flex items-center justify-between gap-3 rounded-[var(--publy-radius-sm)] bg-muted px-3 py-2">
+		<Matrix.Group data-testid={`permission-module-${group.moduleKey}`}>
+			<Matrix.GroupHeader>
 				<div className="flex min-w-0 items-center gap-2.5">
 					<Checkbox
 						checked={allChecked}
@@ -85,38 +83,40 @@ const PermissionModuleGroup = ({
 							onToggleModule(allKeys, Boolean(checked))
 						}
 					/>
-					<button
-						type="button"
-						className="flex min-w-0 items-center gap-1.5"
-						aria-expanded={expanded}
-						onClick={() => onToggleCollapsed(group.moduleKey)}
-					>
-						<IconChevronDown
-							aria-hidden="true"
-							className={cn(
-								'size-3.5 shrink-0 text-muted-foreground transition-transform',
-								expanded ? undefined : '-rotate-90',
-							)}
-						/>
-						<span className="publy-type-section-title truncate">
-							{group.moduleLabel}
-						</span>
-					</button>
+					<Matrix.GroupTitle className="min-w-0">
+						<button
+							type="button"
+							className="flex min-w-0 items-center gap-1.5"
+							aria-expanded={expanded}
+							onClick={() => onToggleCollapsed(group.moduleKey)}
+						>
+							<IconChevronDown
+								aria-hidden="true"
+								className={cn(
+									'size-3.5 shrink-0 text-muted-foreground transition-transform',
+									expanded ? undefined : '-rotate-90',
+								)}
+							/>
+							<span className="publy-type-section-title truncate">
+								{group.moduleLabel}
+							</span>
+						</button>
+					</Matrix.GroupTitle>
 				</div>
-				<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+				<Matrix.GroupCount>
 					{selectedCount} / {totalCount}
-				</span>
-			</div>
+				</Matrix.GroupCount>
+			</Matrix.GroupHeader>
 
 			{expanded ? (
-				<ul className="flex flex-col">
+				<Matrix.List>
 					{visibleOptions.map((option) => {
 						const checked = selectedKeys.has(option.key);
 						const isChanged = checked !== baselineKeys.has(option.key);
 						const changedDescriptionId = `permission-changed-${option.key}`;
 
 						return (
-							<li
+							<Matrix.Row
 								key={option.key}
 								data-testid={`permission-row-${option.key}`}
 								data-changed={isChanged ? 'true' : undefined}
@@ -127,7 +127,7 @@ const PermissionModuleGroup = ({
 										: undefined,
 								)}
 							>
-								<label className="flex items-center gap-2.5 text-sm">
+								<Matrix.EditableLine>
 									<Checkbox
 										checked={checked}
 										disabled={disabled}
@@ -150,16 +150,14 @@ const PermissionModuleGroup = ({
 											</span>
 										</>
 									) : null}
-									<code className="ml-auto font-mono text-xs text-muted-foreground">
-										{option.key}
-									</code>
-								</label>
-							</li>
+									<Matrix.Key>{option.key}</Matrix.Key>
+								</Matrix.EditableLine>
+							</Matrix.Row>
 						);
 					})}
-				</ul>
+				</Matrix.List>
 			) : null}
-		</section>
+		</Matrix.Group>
 	);
 };
 
@@ -190,8 +188,7 @@ const PermissionMatrix = ({
 	const visibleGroups = groups.filter((group) =>
 		group.options.some((option) => matchesFilter(option, filterNeedle)),
 	);
-	const [leftGroups, rightGroups] =
-		buildStaffTenantPermissionGroupColumns(visibleGroups);
+	const [leftGroups, rightGroups] = buildPermissionGroupColumns(visibleGroups);
 	const anyCollapsed = groups.some((group) =>
 		collapsedModules.has(group.moduleKey),
 	);
@@ -276,9 +273,9 @@ const PermissionMatrix = ({
 			</div>
 
 			{visibleGroups.length > 0 ? (
-				<div className="grid gap-4 lg:grid-cols-2">
+				<Matrix.Root>
 					{[leftGroups, rightGroups].map((columnGroups, columnIndex) => (
-						<div key={columnIndex} className="flex flex-col gap-4">
+						<Matrix.Column key={columnIndex}>
 							{columnGroups.map((group) => (
 								<PermissionModuleGroup
 									key={group.moduleKey}
@@ -293,9 +290,9 @@ const PermissionMatrix = ({
 									onToggleCollapsed={toggleCollapsed}
 								/>
 							))}
-						</div>
+						</Matrix.Column>
 					))}
-				</div>
+				</Matrix.Root>
 			) : null}
 
 			{groups.length > 0 &&
