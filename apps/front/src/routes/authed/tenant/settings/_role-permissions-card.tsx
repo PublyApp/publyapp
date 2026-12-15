@@ -116,7 +116,7 @@ const CatalogMatrix = ({
 			isEmpty={(groups) => groups.length === 0}
 			EmptySlot={
 				<p className="text-sm text-muted-foreground">
-					{t('no-permissions-available')}
+					{t('common:no-permissions-available')}
 				</p>
 			}
 		>
