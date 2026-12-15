@@ -49,7 +49,6 @@
 	"available-integrations-coming-later-description": "Le catalogue d'intégrations apparaîtra ici dès que les intégrations seront disponibles.",
 	"api-access-coming-later-title": "Les clés API et les webhooks arrivent plus tard",
 	"api-access-coming-later-description": "Les clés API et la configuration des webhooks apparaîtront ici dès que les intégrations seront disponibles.",
-	"roles-table-aria-label": "Rôles de l'organisation",
 	"roles-empty-title": "Aucun rôle pour le moment",
 	"roles-empty-description": "Les rôles de votre organisation apparaîtront ici.",
 	"role-permissions-title": "Permissions de {{name}}",

@@ -12,15 +12,18 @@ type Translate = (key: string) => string;
 /** The role's name opens its read-only permission matrix (`?role=<id>`). */
 const RoleNameCell = ({
 	role,
+	selected,
 	t,
 }: {
 	role: StaffTenantRoleRow;
+	selected: boolean;
 	t: Translate;
 }) => (
 	<Link
 		to="/tenant/settings/roles"
 		search={{ role: role.id }}
 		className="publy-record-link truncate text-[13px] font-medium"
+		aria-current={selected ? 'true' : undefined}
 		data-testid={`tenant-role-link-${role.id}`}
 	>
 		{displayRoleName(role, t)}
@@ -34,12 +37,19 @@ const CountCell = ({ value }: { value: number }) => (
 /** Read-only role list: name, description, members, permissions, access. */
 export const makeRoleColumns = (
 	t: Translate,
+	selectedRoleId: string | undefined,
 ): ColumnDef<StaffTenantRoleRow>[] => [
 	{
 		id: 'name',
 		header: t('common:role'),
 		enableSorting: false,
-		cell: ({ row }) => <RoleNameCell role={row.original} t={t} />,
+		cell: ({ row }) => (
+			<RoleNameCell
+				role={row.original}
+				selected={row.original.id === selectedRoleId}
+				t={t}
+			/>
+		),
 	},
 	{
 		id: 'description',

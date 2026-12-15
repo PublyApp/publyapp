@@ -125,7 +125,8 @@ test.describe(
 			page,
 		}) => {
 			await mockTenantJson(page, '/roles', rolesPayload);
-			await mockTenantJson(page, `/roles/${ROLE_ID}/permissions`, {
+			await mockTenantJson(page, `/roles/${ROLE_ID}`, {
+				role: rolesPayload.data[0],
 				permissionKeys: ['tenant.posts.view'],
 			});
 			await mockTenantJson(page, '/permissions/catalog', catalogPayload);
@@ -140,11 +141,40 @@ test.describe(
 			const matrix = page.getByTestId('tenant-settings-role-permissions');
 			await expect(matrix).toBeVisible();
 			await expect(
-				matrix.getByTestId('tenant-permission-row-tenant.posts.view'),
+				matrix
+					.getByTestId('tenant-permission-row-tenant.posts.view')
+					.locator('[data-granted]'),
 			).toHaveAttribute('data-granted', 'true');
 			await expect(
-				matrix.getByTestId('tenant-permission-row-tenant.posts.publish'),
+				matrix
+					.getByTestId('tenant-permission-row-tenant.posts.publish')
+					.locator('[data-granted]'),
 			).toHaveAttribute('data-granted', 'false');
+		});
+
+		test('a full-access role shows the full-access note, not a matrix', async ({
+			page,
+		}) => {
+			const owner = {
+				...rolesPayload.data[0],
+				name: 'Owner',
+				isFullAccess: true,
+			};
+			await mockTenantJson(page, '/roles', { data: [owner], nextCursor: null });
+			await mockTenantJson(page, `/roles/${ROLE_ID}`, {
+				role: owner,
+				permissionKeys: [],
+			});
+			await mockTenantJson(page, '/permissions/catalog', catalogPayload);
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(`${ROLES_PATH}?role=${ROLE_ID}`);
+
+			await expect(
+				page.getByTestId('tenant-role-full-access-note'),
+			).toBeVisible();
+			await expect(
+				page.getByTestId('tenant-permission-row-tenant.posts.view'),
+			).toHaveCount(0);
 		});
 	},
 );

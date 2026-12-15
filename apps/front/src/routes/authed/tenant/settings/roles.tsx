@@ -76,7 +76,7 @@ const TenantSettingsRolesPage = () => {
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-roles-page">
 			<WorkspacePageHeader titleKey="roles-and-permissions" />
-			<RolesListCard tenantId={tenantId} />
+			<RolesListCard tenantId={tenantId} selectedRoleId={role} />
 			{role === undefined ? null : (
 				<RolePermissionsCard tenantId={tenantId} roleId={role} />
 			)}

@@ -20,7 +20,13 @@ const NO_SORT = {
 };
 
 /** Read-only role list, cursor-paginated like the members lists. */
-export const RolesListCard = ({ tenantId }: { tenantId: string | null }) => {
+export const RolesListCard = ({
+	tenantId,
+	selectedRoleId,
+}: {
+	tenantId: string | null;
+	selectedRoleId: string | undefined;
+}) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const [size, setSize] = useState(TENANT_ROLES_PAGE_SIZE);
 	const cursor = useCursorPagination({
@@ -45,8 +51,8 @@ export const RolesListCard = ({ tenantId }: { tenantId: string | null }) => {
 			<CardContent>
 				<DataTable
 					testId="tenant-settings-roles-table"
-					ariaLabel={t('roles-table-aria-label')}
-					columns={makeRoleColumns(t)}
+					ariaLabel={t('common:tenant-roles-table-aria-label')}
+					columns={makeRoleColumns(t, selectedRoleId)}
 					rows={query.data?.rows ?? []}
 					query={query}
 					hasActiveSearch={false}

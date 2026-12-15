@@ -291,6 +291,16 @@ describe('TenantSettingsRolesPage', () => {
 		).toBeTruthy();
 		expect(grantedOf('tenant.posts.view')).toBe('true');
 		expect(grantedOf('tenant.posts.publish')).toBe('false');
+		expect(
+			screen
+				.getByTestId('tenant-role-link-role-2')
+				.getAttribute('aria-current'),
+		).toBe('true');
+		expect(
+			screen
+				.getByTestId('tenant-role-link-role-1')
+				.getAttribute('aria-current'),
+		).toBeNull();
 		expect(screen.getByText('1 / 2')).toBeTruthy();
 		// Read-only: nothing to toggle, save or clear.
 		expect(screen.queryAllByRole('checkbox').length).toBe(0);
