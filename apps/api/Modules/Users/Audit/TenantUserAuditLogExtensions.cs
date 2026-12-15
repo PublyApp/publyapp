@@ -3,11 +3,7 @@ using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Audit;
 
-/// <summary>
-/// The audit entries of the tenant member lifecycle (suspend, reactivate, remove), whoever acts:
-/// staff on behalf of a tenant or a member of that tenant. The entry carries the actor's user id,
-/// so one writer serves both audiences and the stored shape cannot drift between them.
-/// </summary>
+/// <summary>Audit entries of the member lifecycle, shared by staff and tenant callers.</summary>
 public static class TenantUserAuditLogExtensions {
 	public static Task LogTenantUserSuspendedAsync(
 		this IAuditLogService auditLogService,

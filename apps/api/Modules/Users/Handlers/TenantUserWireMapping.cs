@@ -3,11 +3,7 @@ using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers;
 
-/// <summary>
-/// Maps the member state returned by <see cref="ITenantUserMembershipService"/> to the wire
-/// results of the suspend and reactivate routes, so staff and tenant self-service answer with
-/// the same body.
-/// </summary>
+/// <summary>Wire results of the suspend and reactivate routes, shared by staff and tenant.</summary>
 public static class TenantUserWireMapping {
 	public static Staff.SuspendTenantUserResult ToSuspendedWire(this TenantUserData userData) {
 		return new Staff.SuspendTenantUserResult {

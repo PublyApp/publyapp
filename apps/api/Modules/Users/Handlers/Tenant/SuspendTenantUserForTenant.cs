@@ -12,13 +12,7 @@ using UserServices = PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
-/// <summary>
-/// Tenant self-service suspension of another member. The tenant id comes from the
-/// membership-verified auth context, never from the route. The self-action rule lives here and
-/// not in <see cref="ITenantUserMembershipService"/>: « the actor » exists only on this
-/// route, the shared service is keyed by tenant and target, and staff (who are never members)
-/// must keep their behaviour unchanged.
-/// </summary>
+/// <summary>Tenant self-service suspension; the self-action rule lives in the handlers.</summary>
 public sealed class SuspendTenantUserForTenant {
 	public static async Task<Results<
 		Ok<Staff.SuspendTenantUserResult>,

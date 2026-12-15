@@ -12,11 +12,7 @@ using UserServices = PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
-/// <summary>
-/// Tenant self-service reactivation of a suspended member. Gated by <c>members.suspend</c>:
-/// the catalog has no separate reactivate key, and lifting a suspension is the other half of
-/// the same decision. Same tenant-from-context and self-action rule as the suspend route.
-/// </summary>
+/// <summary>Tenant self-service reactivation, gated by <c>members.suspend</c>.</summary>
 public sealed class ReactivateTenantUserForTenant {
 	public static async Task<Results<
 		Ok<Staff.ReactivateTenantUserResult>,

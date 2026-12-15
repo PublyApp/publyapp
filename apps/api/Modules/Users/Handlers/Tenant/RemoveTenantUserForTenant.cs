@@ -10,10 +10,7 @@ using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
-/// <summary>
-/// Tenant self-service removal of another member. Same tenant-from-context and self-action rule
-/// as the suspend route; the last full-access holder cannot be removed.
-/// </summary>
+/// <summary>Tenant self-service removal of another member.</summary>
 public sealed class RemoveTenantUserForTenant {
 	public static async Task<Results<
 		NoContent,

@@ -65,11 +65,8 @@ public abstract record ReactivateTenantUserResult {
 }
 
 /// <summary>
-/// A member lifecycle action on one tenant member. A tenant <see cref="Actor"/> (built with
-/// <see cref="RoleAssignmentActor.InTenant"/>) may not act on a full-access holder unless it
-/// holds full access itself; a staff actor (<see cref="RoleAssignmentActor.Staff"/>) is not
-/// subject to that rule. A tenant actor of another tenant than <see cref="TenantId"/> is a
-/// programming error and throws.
+/// A lifecycle action on one member. A tenant actor needs full access to act on a full-access
+/// holder; a staff actor does not. A tenant actor of another tenant throws.
 /// </summary>
 public sealed record TenantMemberActionArgs {
 	public Guid TenantId { get; }

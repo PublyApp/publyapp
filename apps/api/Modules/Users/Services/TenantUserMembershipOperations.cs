@@ -380,8 +380,6 @@ internal static class TenantUserMembershipOperations {
 			return new ReactivateTenantUserResult.NotSuspended();
 		}
 
-		// Same tenant row lock as suspend and remove, so the Owner check below cannot be
-		// overtaken by a concurrent promotion or demotion between the check and the update.
 		await using var transaction =
 			await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -451,10 +449,8 @@ internal static class TenantUserMembershipOperations {
 		);
 	}
 
-	// A tenant actor without full access in this tenant may not act on a full-access holder
-	// (the Owner role is protected). Evaluated inside the tenant row lock, so promotion or
-	// demotion of either side cannot slip between the check and the change. Staff and
-	// system callers pass no tenant actor and are not subject to the rule.
+	// The Owner role is protected: a tenant actor without full access may not act on a holder.
+	// Runs inside the tenant row lock; a staff actor is not subject to it.
 	private static async Task<bool> _ActorMayActOnAsync(
 		AppDbContext dbContext,
 		Guid tenantId,

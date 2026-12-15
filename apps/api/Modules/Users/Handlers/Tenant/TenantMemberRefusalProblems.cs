@@ -3,11 +3,7 @@ using PublyApp.Api.Localization;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
-/// <summary>
-/// HTTP problems of the tenant self-service member lifecycle routes. Every state refusal is a
-/// 409 with its own cause, so the caller can tell « it is you » from « it is the last admin »
-/// from « nothing to do ».
-/// </summary>
+/// <summary>HTTP problems of the tenant self-service member lifecycle routes.</summary>
 public static class TenantMemberRefusalProblems {
 	public static AppNotFoundHttpResult NotAMember() {
 		return TypedProblems.NotFound("User not found in tenant", ResponseKeys.NotFound);
