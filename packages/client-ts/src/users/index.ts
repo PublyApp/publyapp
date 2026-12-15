@@ -6,6 +6,8 @@ import { createAppProblemDetailsFromDiscriminatorValue, createFindTenantUsersAsS
 // @ts-ignore
 import { InviteRequestBuilderRequestsMetadata, type InviteRequestBuilder } from './invite/index.js';
 // @ts-ignore
+import { type WithUserItemRequestBuilder, WithUserItemRequestBuilderNavigationMetadata, WithUserItemRequestBuilderRequestsMetadata } from './item/index.js';
+// @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
 /**
@@ -16,6 +18,12 @@ export interface UsersRequestBuilder extends BaseRequestBuilder<UsersRequestBuil
      * The invite property
      */
     get invite(): InviteRequestBuilder;
+    /**
+     * Gets an item from the PublyApp.Api.Client.users.item collection
+     * @param userId Unique identifier of the item
+     * @returns {WithUserItemRequestBuilder}
+     */
+     byUserId(userId: string) : WithUserItemRequestBuilder;
     /**
      * Find the members of the current tenant
      * @param requestConfiguration Configuration for the request such as headers, query parameters, and middleware options.
@@ -61,6 +69,11 @@ const UsersRequestBuilderGetQueryParametersMapper: Record<string, string> = {
  * Metadata for all the navigation properties in the request builder.
  */
 export const UsersRequestBuilderNavigationMetadata: Record<Exclude<keyof UsersRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
+    byUserId: {
+        requestsMetadata: WithUserItemRequestBuilderRequestsMetadata,
+        navigationMetadata: WithUserItemRequestBuilderNavigationMetadata,
+        pathParametersMappings: ["userId"],
+    },
     invite: {
         requestsMetadata: InviteRequestBuilderRequestsMetadata,
     },

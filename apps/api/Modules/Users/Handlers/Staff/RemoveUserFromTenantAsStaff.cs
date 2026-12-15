@@ -57,17 +57,10 @@ public sealed class RemoveUserFromTenantAsStaff {
 
 			var account = authContext.GetRequiredStaffAccount();
 
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: account.UserId,
-					Action: UserAuditActions.Tenant.User.Removed,
-					TargetId: userIdGuid,
-					Details: new {
-						TenantId = tenantIdGuid,
-						TenantUserId = userIdGuid,
-						RemovedByUserId = account.UserId
-					}
-				),
+			await auditLogService.LogTenantUserRemovedAsync(
+				account.UserId,
+				tenantIdGuid,
+				userIdGuid,
 				cancellationToken
 			);
 

@@ -97,37 +97,13 @@ public sealed class SuspendTenantUserAsStaff {
 			);
 		}
 
-		var userData = success.UserData;
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: UserAuditActions.Tenant.User.Suspended,
-				TargetId: userIdGuid,
-				Details: new {
-					TenantId = tenantIdGuid,
-					UserId = userIdGuid,
-					SuspendedByUserId = account.UserId,
-					UserEmail = userData.User.Email,
-					UserFullName = $"{userData.User.FirstName} {userData.User.LastName}".Trim()
-				}
-			),
+		await auditLogService.LogTenantUserSuspendedAsync(
+			account.UserId,
+			tenantIdGuid,
+			success.UserData,
 			cancellationToken
 		);
 
-		return TypedResults.Ok(new SuspendTenantUserResult {
-			Id = userData.User.GetRequiredId(),
-			Email = userData.User.Email,
-			FirstName = userData.User.FirstName,
-			LastName = userData.User.LastName,
-			AvatarUrl = userData.User.AvatarUrl,
-			IsFullAccess = userData.IsFullAccess,
-			Roles = userData.Roles,
-			Status = UserAccount.GetTenantStatus(
-				userData.User.Status,
-				userData.Account.Status
-			),
-			TenantId = userData.Account.TenantId,
-		});
+		return TypedResults.Ok(success.UserData.ToSuspendedWire());
 	}
 }
