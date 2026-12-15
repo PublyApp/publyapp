@@ -12,7 +12,6 @@ using UserServices = PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
-/// <summary>Tenant self-service suspension; the self-action rule lives in the handlers.</summary>
 public sealed class SuspendTenantUserForTenant {
 	public static async Task<Results<
 		Ok<Staff.SuspendTenantUserResult>,

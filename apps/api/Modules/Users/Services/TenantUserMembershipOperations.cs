@@ -449,8 +449,7 @@ internal static class TenantUserMembershipOperations {
 		);
 	}
 
-	// The Owner role is protected: a tenant actor without full access may not act on a holder.
-	// Runs inside the tenant row lock; a staff actor is not subject to it.
+	// Owner protection; call it inside the tenant row lock.
 	private static async Task<bool> _ActorMayActOnAsync(
 		AppDbContext dbContext,
 		Guid tenantId,
@@ -462,7 +461,6 @@ internal static class TenantUserMembershipOperations {
 			return true;
 		}
 
-		// Account-based, so a suspended Owner stays protected.
 		var targetAccountIds = await dbContext.UserAccount
 			.Where(UserAccount.IsLiveTenantMembership)
 			.Where(ua => ua.TenantId == tenantId && ua.UserId == targetUserId)
