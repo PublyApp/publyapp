@@ -114,19 +114,12 @@ public sealed class CreateInvitationForTenantAsStaff {
 		}
 		var createdInvitation = success.Invitation;
 
-		// Audit log
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: InvitationAuditActions.Invitation.Created,
-				TargetId: createdInvitation.GetRequiredId(),
-				Details: new {
-					Email = email,
-					TenantId = tenantIdGuid,
-					RoleIds = roleIds,
-					Scope = "Tenant"
-				}
-			),
+		await auditLogService.LogTenantInvitationCreatedAsync(
+			account.UserId,
+			createdInvitation.GetRequiredId(),
+			email,
+			tenantIdGuid,
+			roleIds,
 			cancellationToken
 		);
 
@@ -152,23 +145,13 @@ public sealed class CreateInvitationForTenantAsStaff {
 			);
 		}
 		if (result is IssueTenantInvitationResult.InvalidRoles invalid) {
-			return TypedProblems.ValidationProblem(
-				"One or more roleIds are invalid for this tenant",
-				ResponseKeys.NotFound,
-				invalid.MissingRoleIds.ToDictionary(
-					id => id.ToString(),
-					id => new[] { $"{id} is not a valid tenant role id" }
-				)
-			);
+			return TenantInvitationRefusalProblems.InvalidRoles(invalid);
 		}
 		if (result is IssueTenantInvitationResult.TenantNotFound) {
-			return TypedProblems.BadRequest("Tenant not found", ResponseKeys.TenantNotFound);
+			return TenantInvitationRefusalProblems.TenantNotFound();
 		}
 		if (result is IssueTenantInvitationResult.HasStaffAccount) {
-			return TypedProblems.BadRequest(
-				"This user already has a Staff account. Staff and Tenant accounts are mutually exclusive.",
-				ResponseKeys.UserHasStaffAccount
-			);
+			return TenantInvitationRefusalProblems.HasStaffAccount();
 		}
 		if (result is IssueTenantInvitationResult.AlreadyMember) {
 			return TypedProblems.BadRequest(
@@ -183,11 +166,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 			);
 		}
 		if (result is IssueTenantInvitationResult.TooManyRoles tooMany) {
-			return TypedProblems.ValidationProblem(
-				tooMany.Reason,
-				tooMany.TranslationKey,
-				new Dictionary<string, string[]> { ["roleIds"] = [tooMany.Reason] }
-			);
+			return TenantInvitationRefusalProblems.TooManyRoles(tooMany);
 		}
 
 		throw new InvalidOperationException(
