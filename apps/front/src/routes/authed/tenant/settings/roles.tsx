@@ -20,8 +20,6 @@ import { RolesListCard } from './_roles-list-card';
 
 type RolesSearch = { role?: string };
 
-const ROUTE_ID = '/_authed-layout/tenant/settings/roles';
-
 /** The page's queries; the loader warms the list's first page and, when a role
  * is selected in the URL, its matrix. */
 const tenantRolesPageQueries = ({
@@ -86,7 +84,7 @@ const TenantSettingsRolesPage = () => {
 	);
 };
 
-export const Route = createFileRoute(ROUTE_ID)({
+export const Route = createFileRoute('/_authed-layout/tenant/settings/roles')({
 	staticData: {
 		crumbs: () => [
 			{ kind: 'label', labelKey: 'settings', to: '/tenant/settings' },

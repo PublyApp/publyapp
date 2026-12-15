@@ -71,9 +71,9 @@ const ModuleSection = ({
 			data-testid={`tenant-permission-module-${group.moduleKey}`}
 		>
 			<div className="flex items-center justify-between gap-3 rounded-[var(--publy-radius-sm)] bg-muted px-3 py-2">
-				<span className="publy-type-section-title truncate">
+				<h3 className="publy-type-section-title truncate">
 					{group.moduleLabel}
-				</span>
+				</h3>
 				<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
 					{grantedCount} / {group.options.length}
 				</span>
@@ -156,9 +156,11 @@ export const RolePermissionsCard = ({
 		<Card data-testid="tenant-settings-role-permissions">
 			<CardHeader>
 				<CardTitle>
-					{role
-						? t('role-permissions-title', { name: displayRoleName(role, t) })
-						: t('common:permissions')}
+					<h2>
+						{role
+							? t('role-permissions-title', { name: displayRoleName(role, t) })
+							: t('common:permissions')}
+					</h2>
 				</CardTitle>
 				<ReadOnlyBadge />
 			</CardHeader>
@@ -179,7 +181,7 @@ export const RolePermissionsCard = ({
 								data-testid="tenant-role-permissions-total"
 							>
 								{t('role-permissions-total', {
-									granted: granted.size,
+									count: granted.size,
 									total: allKeys.length,
 								})}
 							</p>

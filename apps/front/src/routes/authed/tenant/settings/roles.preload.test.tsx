@@ -8,7 +8,10 @@ import { defineTenantPreloadSuite } from '~/__tests__/support/tenant-preload-sui
 import { Route as RolesRoute } from '~/routes/authed/tenant/settings/roles';
 
 /**
- * #2340 — the real tenant settings roles route preloads the list from the route's own query spec, (the selected role's matrix is warmed by the same loader when the URL names a role) (see `tenant-preload-suite.tsx` for the harness rationale).
+ * #2340: the real tenant settings roles route preloads the list from the
+ * route's own query spec. The same loader also warms the selected role's
+ * matrix when the URL names a role. See `tenant-preload-suite.tsx` for the
+ * harness rationale.
  */
 
 vi.mock('~/lib/api-client/client-manager', () =>

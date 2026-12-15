@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -246,8 +252,19 @@ describe('TenantSettingsRolesPage', () => {
 		mocks.roles = query({ isError: true, error });
 		render(<TenantSettingsRolesPage />);
 
+		expect(
+			screen.getByTestId('tenant-settings-roles-table-error'),
+		).toBeTruthy();
+		expect(screen.getByRole('alert')).toBeTruthy();
 		expect(screen.queryByText('Owner')).toBeNull();
-		expect(screen.queryAllByRole('grid').length).toBe(0);
+
+		fireEvent.click(
+			within(screen.getByTestId('tenant-settings-roles-table-error')).getByRole(
+				'button',
+			),
+		);
+
+		expect(mocks.roles?.refetch).toHaveBeenCalledTimes(1);
 	});
 
 	test('shows the access-denied view without the roles.view permission', () => {
