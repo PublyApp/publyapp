@@ -4,7 +4,7 @@
 // @ts-ignore
 import { createAppProblemDetailsFromDiscriminatorValue, createFindTenantRolesAsStaffResultFromDiscriminatorValue, createValidationProblemDetailsFromDiscriminatorValue, type AppProblemDetails, type FindTenantRolesAsStaffResult, type ValidationProblemDetails } from '../models/index.js';
 // @ts-ignore
-import { type WithRoleItemRequestBuilder, WithRoleItemRequestBuilderNavigationMetadata } from './item/index.js';
+import { type WithRoleItemRequestBuilder, WithRoleItemRequestBuilderNavigationMetadata, WithRoleItemRequestBuilderRequestsMetadata } from './item/index.js';
 // @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
@@ -65,6 +65,7 @@ const RolesRequestBuilderGetQueryParametersMapper: Record<string, string> = {
  */
 export const RolesRequestBuilderNavigationMetadata: Record<Exclude<keyof RolesRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
     byRoleId: {
+        requestsMetadata: WithRoleItemRequestBuilderRequestsMetadata,
         navigationMetadata: WithRoleItemRequestBuilderNavigationMetadata,
         pathParametersMappings: ["roleId"],
     },

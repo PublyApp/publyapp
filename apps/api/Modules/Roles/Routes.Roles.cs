@@ -102,6 +102,7 @@ public static partial class Routes {
 		public static class ForTenant {
 			public const string Root = "/roles";
 			public const string Find = "/";
+			public const string Get = "/{roleId}";
 			public const string Permissions = "/{roleId}/permissions";
 		}
 
