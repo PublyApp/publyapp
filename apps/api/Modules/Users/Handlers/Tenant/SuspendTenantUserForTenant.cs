@@ -12,6 +12,11 @@ using UserServices = PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 
+/// <summary>
+/// Tenant self-service suspension. The tenant id comes from the auth context, never the route. The
+/// self-action rule lives here, not in the service: only this route has an actor who is also the
+/// target; the service gets the actor and applies the Owner rule.
+/// </summary>
 public sealed class SuspendTenantUserForTenant {
 	public static async Task<Results<
 		Ok<Staff.SuspendTenantUserResult>,

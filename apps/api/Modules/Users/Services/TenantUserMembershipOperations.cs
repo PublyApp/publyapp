@@ -384,6 +384,7 @@ internal static class TenantUserMembershipOperations {
 			await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 		try {
+			// Not an admin-count change: the lock closes the race with role changes on Owners.
 			await TenantMembershipLockOrder.LockTenantRowsAsync(
 				dbContext,
 				[tenantId],
@@ -449,7 +450,8 @@ internal static class TenantUserMembershipOperations {
 		);
 	}
 
-	// Owner protection; call it inside the tenant row lock.
+	// Owner protection; call it inside the tenant row lock. Account-based on purpose, so a
+	// suspended Owner stays protected: never swap in IsFullAccessUserAsync, it ignores suspended accounts.
 	private static async Task<bool> _ActorMayActOnAsync(
 		AppDbContext dbContext,
 		Guid tenantId,

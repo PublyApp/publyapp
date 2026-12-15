@@ -74,6 +74,7 @@ public sealed record TenantMemberActionArgs {
 	public RoleAssignmentActor Actor { get; }
 
 	public TenantMemberActionArgs(Guid tenantId, Guid userId, RoleAssignmentActor actor) {
+		ArgumentNullException.ThrowIfNull(actor);
 		if (actor.TenantId is { } actorTenantId && actorTenantId != tenantId) {
 			throw new ArgumentException(
 				"The acting tenant member belongs to another tenant than the target",
