@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
 
@@ -74,13 +72,9 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 		RoleAssignmentActor actor,
 		CancellationToken cancellationToken = default
 	) {
-		// Reading the role graph here (instead of the permission service) keeps this a
-		// domain service with no other domain service injected. The query already knows
-		// both scopes: null tenant = staff accounts, a tenant id = live memberships of it.
-		return await FullAccessRoleQueries.IsFullAccessUserAsync(
+		return await RoleAssignmentQueries.ActorHasFullAccessAsync(
 			this._DbContext,
-			actor.UserId,
-			actor.TenantId,
+			actor,
 			cancellationToken
 		);
 	}
@@ -90,23 +84,11 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 		IReadOnlyCollection<Guid> roleIds,
 		CancellationToken cancellationToken = default
 	) {
-		if (roleIds.Count == 0) {
-			return true;
-		}
-
-		var ids = roleIds.Distinct().ToList();
-		var assignsFullAccess = await this._DbContext.Role
-			.AnyAsync(p =>
-				p.Id != null
-				&& ids.Contains(p.Id.Value)
-				&& p.IsFullAccess
-				&& !p.IsDeleted,
-				cancellationToken);
-
-		if (!assignsFullAccess) {
-			return true;
-		}
-
-		return await this.ActorHasFullAccessAsync(actor, cancellationToken);
+		return await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			actor,
+			roleIds,
+			cancellationToken
+		);
 	}
 }

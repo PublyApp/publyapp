@@ -150,6 +150,11 @@ public sealed class ServiceArgsRecordConventionSpec {
 			"CreateTenantInvitationArgs",
 			nameof(CancellationToken)
 		);
+		ServiceArgsRecordConventionSpec._AssertMethodParameterTypeNames<IInvitationService>(
+			"IssueTenantInvitationAsync",
+			"IssueTenantInvitationArgs",
+			nameof(CancellationToken)
+		);
 		ServiceArgsRecordConventionSpec._AssertMethodParameterTypeNames<IInvitationQueryService>(
 			"FindStaffInvitationsAsync",
 			"FindStaffInvitationsArgs",
