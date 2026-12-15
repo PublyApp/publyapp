@@ -10,6 +10,8 @@ export type PermissionGroup = {
 	options: PermissionOption[];
 };
 
+// Used by the catalog-driven matrices (staff tenant roles and the tenant page); the
+// staff role detail splits its own, label-sorted groups by line count instead.
 // Canonical two-column flow from design 02-standalone-permissions. The three
 // content groups lead the left column, while Channels/Approvals/Analytics lead
 // the right. Administrative groups then trail the column shown in the design.

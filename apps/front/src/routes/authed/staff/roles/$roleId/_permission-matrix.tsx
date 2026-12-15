@@ -1,4 +1,3 @@
-import { IconCheck } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import {
@@ -135,9 +134,9 @@ export const PermissionMatrix = ({
 		splitGroupsInTwoHalves(groups);
 
 	return (
-		<Matrix.Root className="publy-perm-matrix">
+		<Matrix.Root density="compact">
 			{[leftGroups, rightGroups].map((columnGroups, columnIndex) => (
-				<Matrix.Column key={columnIndex} className="publy-perm-matrix-col">
+				<Matrix.Column key={columnIndex}>
 					{columnGroups.map((group) => (
 						<PermGroup
 							key={group.key}
@@ -158,34 +157,22 @@ const PermGroup = ({
 	group: PermissionEntryGroup;
 	assignedKeySet: ReadonlySet<string>;
 }) => (
-	<Matrix.Group className="">
-		<Matrix.GroupHeader className="publy-perm-group-header">
-			<span className="text-[13px] font-semibold">{group.label}</span>
-			<Matrix.GroupCount className="text-[11px] text-[var(--publy-foreground-subtle)]">
-				{group.permissions.length}
-			</Matrix.GroupCount>
+	<Matrix.Group>
+		<Matrix.GroupHeader>
+			<Matrix.GroupTitle>{group.label}</Matrix.GroupTitle>
+			<Matrix.GroupCount>{group.permissions.length}</Matrix.GroupCount>
 		</Matrix.GroupHeader>
-		<Matrix.List className="">
-			{group.permissions.map((perm) => {
-				const isAssigned = assignedKeySet.has(perm.key);
-				return (
-					<Matrix.Row key={perm.key} className="publy-perm-row">
-						<div
-							className={`publy-perm-check ${
-								isAssigned ? 'publy-perm-check--granted' : ''
-							}`}
-						>
-							{isAssigned ? <IconCheck className="size-[10px]" /> : null}
-						</div>
-						<Matrix.Key
-							className="publy-perm-key"
-							title={perm.description ?? undefined}
-						>
+		<Matrix.List>
+			{group.permissions.map((perm) => (
+				<Matrix.Row key={perm.key}>
+					<Matrix.ReadOnlyLine>
+						<Matrix.GrantedState granted={assignedKeySet.has(perm.key)} />
+						<Matrix.Key title={perm.description ?? undefined}>
 							{perm.key}
 						</Matrix.Key>
-					</Matrix.Row>
-				);
-			})}
+					</Matrix.ReadOnlyLine>
+				</Matrix.Row>
+			))}
 		</Matrix.List>
 	</Matrix.Group>
 );

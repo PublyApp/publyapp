@@ -20,10 +20,8 @@ export const StaffRolePermissionsCardBody = ({
 	if (isFullAccess) {
 		return (
 			<Matrix.FullAccessNote
-				className="px-[18px] py-6 text-[13px]"
+				className="px-[18px] py-6"
 				data-testid="staff-role-full-access-note"
-				titleClassName="font-medium text-foreground"
-				descriptionClassName="mt-1 text-muted-foreground"
 			/>
 		);
 	}

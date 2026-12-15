@@ -160,12 +160,7 @@ export const RolePermissionsTab = ({
 					</h2>
 					<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
 				</div>
-				<Matrix.FullAccessNote
-					className="flex flex-col gap-1"
-					data-testid="role-full-access-note"
-					titleClassName="text-sm font-medium text-foreground"
-					descriptionClassName="text-sm text-muted-foreground"
-				/>
+				<Matrix.FullAccessNote data-testid="role-full-access-note" />
 			</div>
 		);
 	}

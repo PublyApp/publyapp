@@ -66,10 +66,7 @@ const PermissionOptionRow = ({
 		<Matrix.Row
 			data-testid={`permission-row-${option.key}`}
 			data-changed={isChanged ? 'true' : undefined}
-			className={cn(
-				'rounded-[var(--publy-radius-sm)] px-3 py-1.5',
-				isChanged ? 'bg-[color:var(--publy-primary-soft)]' : undefined,
-			)}
+			className={isChanged ? 'bg-[color:var(--publy-primary-soft)]' : undefined}
 		>
 			<Matrix.EditableLine>
 				<Checkbox
@@ -133,7 +130,7 @@ const PermissionModuleGroup = ({
 							onToggleModule(allKeys, Boolean(checked))
 						}
 					/>
-					<Matrix.GroupTitle className="min-w-0">
+					<Matrix.GroupTitle className="flex min-w-0">
 						<button
 							type="button"
 							className="flex min-w-0 items-center gap-1.5"
@@ -147,9 +144,7 @@ const PermissionModuleGroup = ({
 									expanded ? undefined : '-rotate-90',
 								)}
 							/>
-							<span className="publy-type-section-title truncate">
-								{group.moduleLabel}
-							</span>
+							<span className="truncate">{group.moduleLabel}</span>
 						</button>
 					</Matrix.GroupTitle>
 				</div>

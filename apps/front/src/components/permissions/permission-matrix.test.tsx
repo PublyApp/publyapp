@@ -91,29 +91,42 @@ describe('PermissionMatrix', () => {
 		expect(document.querySelector('label')).not.toBeNull();
 	});
 
-	test('a className replaces the default look of a part', () => {
-		render(
-			<PermissionMatrix.Root className="custom-root" data-testid="root" />,
-		);
-		render(<PermissionMatrix.Root data-testid="default-root" />);
+	test('a className is merged with the part look, never replacing it', () => {
+		render(<PermissionMatrix.Root className="mt-2" data-testid="root" />);
 
-		expect(screen.getByTestId('root').className).toBe('custom-root');
-		expect(screen.getByTestId('default-root').className).toContain(
-			'lg:grid-cols-2',
+		const { className } = screen.getByTestId('root');
+		expect(className).toContain('lg:grid-cols-2');
+		expect(className).toContain('mt-2');
+	});
+
+	test('the density is chosen once on the root and reaches every part', () => {
+		render(
+			<PermissionMatrix.Root density="compact" data-testid="root">
+				<PermissionMatrix.Column data-testid="column">
+					<PermissionMatrix.Row data-testid="row" className="extra" />
+				</PermissionMatrix.Column>
+			</PermissionMatrix.Root>,
 		);
+
+		expect(screen.getByTestId('root').dataset.density).toBe('compact');
+		expect(screen.getByTestId('root').className).toBe('publy-perm-matrix');
+		expect(screen.getByTestId('column').className).toBe(
+			'publy-perm-matrix-col',
+		);
+		expect(screen.getByTestId('row').className).toBe('publy-perm-row extra');
 	});
 
 	test('the full-access note explains the implicit access', () => {
 		render(
 			<PermissionMatrix.FullAccessNote
 				data-testid="note"
-				className="note"
-				titleClassName="title"
+				className="placement"
 			/>,
 		);
 
 		const note = screen.getByTestId('note');
-		expect(within(note).getByText('Full access').className).toBe('title');
+		expect(note.className).toContain('placement');
+		expect(within(note).getByText('Full access')).toBeTruthy();
 		expect(within(note).getByText('Implicit everywhere')).toBeTruthy();
 	});
 });
