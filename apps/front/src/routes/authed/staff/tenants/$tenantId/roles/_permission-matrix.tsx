@@ -46,6 +46,56 @@ type PermissionModuleGroupProps = {
 	onToggleCollapsed: (moduleKey: string) => void;
 };
 
+const PermissionOptionRow = ({
+	option,
+	checked,
+	isChanged,
+	disabled,
+	onToggleKey,
+}: {
+	option: PermissionGroup['options'][number];
+	checked: boolean;
+	isChanged: boolean;
+	disabled: boolean;
+	onToggleKey: (key: string, checked: boolean) => void;
+}) => {
+	const { t } = useTranslation('staff-tenant-roles');
+	const changedDescriptionId = `permission-changed-${option.key}`;
+
+	return (
+		<Matrix.Row
+			data-testid={`permission-row-${option.key}`}
+			data-changed={isChanged ? 'true' : undefined}
+			className={cn(
+				'rounded-[var(--publy-radius-sm)] px-3 py-1.5',
+				isChanged ? 'bg-[color:var(--publy-primary-soft)]' : undefined,
+			)}
+		>
+			<Matrix.EditableLine>
+				<Checkbox
+					checked={checked}
+					disabled={disabled}
+					aria-label={option.label}
+					aria-describedby={isChanged ? changedDescriptionId : undefined}
+					onCheckedChange={(next) => onToggleKey(option.key, Boolean(next))}
+				/>
+				<span className="text-foreground">{option.label}</span>
+				{isChanged ? (
+					<>
+						<span aria-hidden="true" className="text-primary">
+							•
+						</span>
+						<span id={changedDescriptionId} className="sr-only">
+							{t('permission-changed-indicator')}
+						</span>
+					</>
+				) : null}
+				<Matrix.Key>{option.key}</Matrix.Key>
+			</Matrix.EditableLine>
+		</Matrix.Row>
+	);
+};
+
 const PermissionModuleGroup = ({
 	group,
 	selectedKeys,
@@ -110,104 +160,48 @@ const PermissionModuleGroup = ({
 
 			{expanded ? (
 				<Matrix.List>
-					{visibleOptions.map((option) => {
-						const checked = selectedKeys.has(option.key);
-						const isChanged = checked !== baselineKeys.has(option.key);
-						const changedDescriptionId = `permission-changed-${option.key}`;
-
-						return (
-							<Matrix.Row
-								key={option.key}
-								data-testid={`permission-row-${option.key}`}
-								data-changed={isChanged ? 'true' : undefined}
-								className={cn(
-									'rounded-[var(--publy-radius-sm)] px-3 py-1.5',
-									isChanged
-										? 'bg-[color:var(--publy-primary-soft)]'
-										: undefined,
-								)}
-							>
-								<Matrix.EditableLine>
-									<Checkbox
-										checked={checked}
-										disabled={disabled}
-										aria-label={option.label}
-										aria-describedby={
-											isChanged ? changedDescriptionId : undefined
-										}
-										onCheckedChange={(next) =>
-											onToggleKey(option.key, Boolean(next))
-										}
-									/>
-									<span className="text-foreground">{option.label}</span>
-									{isChanged ? (
-										<>
-											<span aria-hidden="true" className="text-primary">
-												•
-											</span>
-											<span id={changedDescriptionId} className="sr-only">
-												{t('permission-changed-indicator')}
-											</span>
-										</>
-									) : null}
-									<Matrix.Key>{option.key}</Matrix.Key>
-								</Matrix.EditableLine>
-							</Matrix.Row>
-						);
-					})}
+					{visibleOptions.map((option) => (
+						<PermissionOptionRow
+							key={option.key}
+							option={option}
+							checked={selectedKeys.has(option.key)}
+							isChanged={
+								selectedKeys.has(option.key) !== baselineKeys.has(option.key)
+							}
+							disabled={disabled}
+							onToggleKey={onToggleKey}
+						/>
+					))}
 				</Matrix.List>
 			) : null}
 		</Matrix.Group>
 	);
 };
 
-const PermissionMatrix = ({
-	groups,
-	value,
-	onChange,
-	baselineValue,
-	disabled = false,
-}: PermissionMatrixProps) => {
-	const { t } = useTranslation('staff-tenant-roles');
-	const [filterDraft, setFilterDraft] = useState('');
+/** `value` with every key of `keys` added (checked) or removed (unchecked). */
+const withModuleKeys = (
+	value: string[],
+	keys: string[],
+	checked: boolean,
+): string[] => {
+	const next = new Set(value);
+	for (const key of keys) {
+		if (checked) {
+			next.add(key);
+		} else {
+			next.delete(key);
+		}
+	}
+	return [...next];
+};
+
+const useCollapsedModules = (groups: PermissionGroup[]) => {
 	const [collapsedModules, setCollapsedModules] = useState<Set<string>>(
 		() => new Set(),
 	);
-	const selectedKeys = useMemo(() => new Set(value), [value]);
-	const baselineKeys = useMemo(
-		() => new Set(baselineValue ?? value),
-		[baselineValue, value],
-	);
-	const catalogKeys = groups.flatMap((group) =>
-		group.options.map((option) => option.key),
-	);
-	const selectedCount = catalogKeys.filter((key) =>
-		selectedKeys.has(key),
-	).length;
-	const filterNeedle = filterDraft.trim().toLowerCase();
-	const visibleGroups = groups.filter((group) =>
-		group.options.some((option) => matchesFilter(option, filterNeedle)),
-	);
-	const [leftGroups, rightGroups] = buildPermissionGroupColumns(visibleGroups);
 	const anyCollapsed = groups.some((group) =>
 		collapsedModules.has(group.moduleKey),
 	);
-
-	const toggleKey = (key: string, checked: boolean): void => {
-		onChange([...toggleInSet(value, key, checked)]);
-	};
-
-	const toggleModule = (keys: string[], checked: boolean): void => {
-		const next = new Set(value);
-		for (const key of keys) {
-			if (checked) {
-				next.add(key);
-			} else {
-				next.delete(key);
-			}
-		}
-		onChange([...next]);
-	};
 
 	const toggleCollapsed = (moduleKey: string): void => {
 		setCollapsedModules((current) => {
@@ -227,6 +221,54 @@ const PermissionMatrix = ({
 				? new Set()
 				: new Set(groups.map((group) => group.moduleKey)),
 		);
+	};
+
+	return {
+		collapsedModules,
+		anyCollapsed,
+		toggleCollapsed,
+		toggleAllCollapsed,
+	};
+};
+
+const PermissionMatrix = ({
+	groups,
+	value,
+	onChange,
+	baselineValue,
+	disabled = false,
+}: PermissionMatrixProps) => {
+	const { t } = useTranslation('staff-tenant-roles');
+	const [filterDraft, setFilterDraft] = useState('');
+	const {
+		collapsedModules,
+		anyCollapsed,
+		toggleCollapsed,
+		toggleAllCollapsed,
+	} = useCollapsedModules(groups);
+	const selectedKeys = useMemo(() => new Set(value), [value]);
+	const baselineKeys = useMemo(
+		() => new Set(baselineValue ?? value),
+		[baselineValue, value],
+	);
+	const catalogKeys = groups.flatMap((group) =>
+		group.options.map((option) => option.key),
+	);
+	const selectedCount = catalogKeys.filter((key) =>
+		selectedKeys.has(key),
+	).length;
+	const filterNeedle = filterDraft.trim().toLowerCase();
+	const visibleGroups = groups.filter((group) =>
+		group.options.some((option) => matchesFilter(option, filterNeedle)),
+	);
+	const [leftGroups, rightGroups] = buildPermissionGroupColumns(visibleGroups);
+
+	const toggleKey = (key: string, checked: boolean): void => {
+		onChange([...toggleInSet(value, key, checked)]);
+	};
+
+	const toggleModule = (keys: string[], checked: boolean): void => {
+		onChange(withModuleKeys(value, keys, checked));
 	};
 
 	return (

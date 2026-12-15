@@ -21,7 +21,7 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
-import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
+import type { PermissionGroup as StaffTenantPermissionGroup } from '~/lib/permissions/permission-group-columns';
 import type {
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
@@ -243,7 +243,7 @@ export const RoleOverviewTab = ({
 	tenantId: string;
 	role: StaffTenantRoleDetails;
 	permissionKeys: string[];
-	permissionGroups: PermissionGroup[];
+	permissionGroups: StaffTenantPermissionGroup[];
 	isCatalogPending: boolean;
 	isCatalogError: boolean;
 	members: StaffTenantRoleMemberRow[];
