@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import type { StaffPermissionCatalog } from '~/lib/query/staff-roles';
 
 import { PermissionMatrix } from './_permission-matrix';
@@ -18,15 +19,10 @@ export const StaffRolePermissionsCardBody = ({
 
 	if (isFullAccess) {
 		return (
-			<div
-				className="px-[18px] py-6 text-[13px]"
+			<Matrix.FullAccessNote
+				className="px-[18px] py-6"
 				data-testid="staff-role-full-access-note"
-			>
-				<p className="font-medium text-foreground">{t('full-access')}</p>
-				<p className="mt-1 text-muted-foreground">
-					{t('system-role-full-access-description')}
-				</p>
-			</div>
+			/>
 		);
 	}
 

@@ -3011,23 +3011,6 @@ html.dark {
 		border-bottom: 0;
 	}
 
-	.publy-perm-check {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 15px;
-		height: 15px;
-		border-radius: 5px;
-		border: 1.5px solid var(--publy-border-strong);
-		background: var(--publy-surface);
-		flex-shrink: 0;
-	}
-
-	.publy-perm-check--granted {
-		background: var(--publy-primary);
-		border-color: var(--publy-primary);
-	}
-
 	.publy-perm-key {
 		min-width: 0;
 		font-size: 12px;
@@ -3154,10 +3137,6 @@ html.dark {
 		background: transparent;
 		border-top: none;
 		padding: 6px 0;
-	}
-
-	.publy-perm-check svg {
-		color: var(--publy-primary-foreground);
 	}
 }
 

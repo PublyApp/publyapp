@@ -21,8 +21,8 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
+import type { PermissionGroup as StaffTenantPermissionGroup } from '~/lib/permissions/permission-group-columns';
 import type {
-	StaffTenantPermissionGroup,
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
 } from '~/lib/query/staff-tenant-roles';

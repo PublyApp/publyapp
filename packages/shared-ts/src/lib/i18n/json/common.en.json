@@ -1349,6 +1349,8 @@
 	"tenant-user-removed-success": "Organization user removed successfully.",
 	"permission-assigned-success": "Permission assigned successfully.",
 	"permission-unassigned-success": "Permission removed successfully.",
+	"permission-granted": "Granted",
+	"permission-not-granted": "Not granted",
 	"role-member-assigned-success": "Member assigned successfully.",
 	"role-member-unassigned-success": "Member removed successfully.",
 	"image-uploaded-success": "Image uploaded successfully.",
