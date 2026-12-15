@@ -618,6 +618,16 @@ export interface BulkTenantActionResult extends AdditionalDataHolder, Parsable {
      */
     succeededCount?: number | null;
 }
+export interface ChangeOwnPasswordBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The currentPassword property
+     */
+    currentPassword?: UntypedNode | null;
+    /**
+     * The newPassword property
+     */
+    newPassword?: UntypedNode | null;
+}
 export interface CheckEmailVerificationTokenResult extends AdditionalDataHolder, Parsable {
     /**
      * The resetPasswordUrl property
@@ -1104,6 +1114,15 @@ export function createBulkTenantActionFailedItemFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createBulkTenantActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkTenantActionResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ChangeOwnPasswordBody}
+ */
+// @ts-ignore
+export function createChangeOwnPasswordBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoChangeOwnPasswordBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -4060,6 +4079,18 @@ export function deserializeIntoBulkTenantActionResult(bulkTenantActionResult: Pa
         "failedCount": n => { bulkTenantActionResult.failedCount = n.getNumberValue(); },
         "failedItems": n => { bulkTenantActionResult.failedItems = n.getCollectionOfObjectValues<BulkTenantActionFailedItem>(createBulkTenantActionFailedItemFromDiscriminatorValue); },
         "succeededCount": n => { bulkTenantActionResult.succeededCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param ChangeOwnPasswordBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoChangeOwnPasswordBody(changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "currentPassword": n => { changeOwnPasswordBody.currentPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "newPassword": n => { changeOwnPasswordBody.newPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
     }
 }
 /**
@@ -9720,6 +9751,19 @@ export function serializeBulkTenantActionResult(writer: SerializationWriter, bul
     writer.writeCollectionOfObjectValues<BulkTenantActionFailedItem>("failedItems", bulkTenantActionResult.failedItems, serializeBulkTenantActionFailedItem);
     writer.writeNumberValue("succeededCount", bulkTenantActionResult.succeededCount);
     writer.writeAdditionalData(bulkTenantActionResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param ChangeOwnPasswordBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeChangeOwnPasswordBody(writer: SerializationWriter, changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!changeOwnPasswordBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("currentPassword", changeOwnPasswordBody.currentPassword);
+    writer.writeObjectValue("newPassword", changeOwnPasswordBody.newPassword);
+    writer.writeAdditionalData(changeOwnPasswordBody.additionalData);
 }
 /**
  * Serializes information the current object

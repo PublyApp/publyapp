@@ -156,6 +156,12 @@ public sealed class EndpointPermissionMetadataGuardSpec : IDisposable {
 		// design; revisit only if a "profile" tenant permission is introduced.
 		"GET /account/profile",
 		"PATCH /account/profile",
+		// Same self-service reasoning for the signed-in user's OWN credential:
+		// any active tenant member may change their own password, and the proof
+		// of identity is the current password (checked by the handler, behind a
+		// per-user credential-change rate bucket), not a module permission.
+		// Impersonation sessions are refused by the handler.
+		"POST /account/password",
 	};
 
 	// ── Test factory (no real DB needed for route-metadata inspection) ──────

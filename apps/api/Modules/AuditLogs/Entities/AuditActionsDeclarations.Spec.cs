@@ -14,6 +14,7 @@ namespace PublyApp.Api.Modules.AuditLogs.Entities;
 public sealed class AuditActionsDeclarationsSpec {
 	// Frozen copy of every stored audit action value: persisted rows and filters rely on it.
 	private static readonly string[] _FrozenValues = [
+		"account.password.changed",
 		"aggregator.connection.removed",
 		"aggregator.connection.saved",
 		"aggregator.connection.tested",

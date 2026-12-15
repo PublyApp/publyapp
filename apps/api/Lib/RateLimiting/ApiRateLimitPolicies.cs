@@ -35,6 +35,7 @@ internal sealed class ApiRateLimiterStore
 			[ApiRateLimitPolicies.Upload] = settings.Upload,
 			[ApiRateLimitPolicies.SocialConnect] = settings.SocialConnect,
 			[ApiRateLimitPolicies.SystemJobTrigger] = settings.SystemJobTrigger,
+			[ApiRateLimitPolicies.CredentialChange] = settings.CredentialChange,
 		};
 	}
 
@@ -229,6 +230,13 @@ internal sealed class ApiRateLimiterOptionsSetup
 			ApiRateLimitPolicies.SystemJobTrigger,
 			ApiRateLimitPartitionKeys
 				.GetSessionFingerprint
+		);
+		// Partitioned per validated USER, not per session: opening more sessions
+		// must not multiply the number of guesses at the current password.
+		this._AddSinglePolicy(
+			options,
+			ApiRateLimitPolicies.CredentialChange,
+			ApiRateLimitPartitionKeys.GetValidatedUser
 		);
 	}
 

@@ -78,6 +78,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.Upload
 	)]
 	[InlineData(
+		"ChangeOwnPasswordForTenant",
+		ApiRateLimitPolicies.CredentialChange
+	)]
+	[InlineData(
 		"ResolveTenantRoleNamesAsStaff",
 		ApiRateLimitPolicies.HeavySearchList
 	)]

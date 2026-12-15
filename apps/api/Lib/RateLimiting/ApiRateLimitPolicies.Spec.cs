@@ -357,7 +357,8 @@ public sealed class ApiRateLimitPoliciesSpec {
 			TenantExport: generous,
 			Upload: generous,
 			SocialConnect: generous,
-			SystemJobTrigger: generous
+			SystemJobTrigger: generous,
+			CredentialChange: generous
 		);
 	}
 
