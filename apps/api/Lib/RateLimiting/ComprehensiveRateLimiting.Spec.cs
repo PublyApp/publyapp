@@ -1443,13 +1443,5 @@ public sealed class ComprehensiveRateLimitingSpec
 		) {
 			throw new NotSupportedException();
 		}
-
-		public Task<int> RevokeOtherRegularSessionsForUserAsync(
-			Guid userId,
-			Guid keepSessionId,
-			CancellationToken cancellationToken = default
-		) {
-			throw new NotSupportedException();
-		}
 	}
 }

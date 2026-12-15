@@ -148,10 +148,12 @@ public class UserService : IUserService {
 	}
 
 	public async Task<bool> UpgradePasswordHashAsync(UpgradePasswordHashArgs args, CancellationToken cancellationToken = default) {
-		var updated = await this._DbContext.User
-			.Where(u => u.Id == args.UserId && u.Password == args.OldHash)
-			.ExecuteUpdateAsync(setters => setters.SetProperty(u => u.Password, args.NewHash), cancellationToken);
-		return updated > 0;
+		return await this._DbContext.User.ReplacePasswordHashIfUnchangedAsync(
+			args.UserId,
+			args.OldHash,
+			args.NewHash,
+			cancellationToken
+		);
 	}
 
 	public async Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default) {

@@ -40,6 +40,7 @@ public sealed class ServiceAttributeRegistrationSpec
 		Type ServiceType,
 		Type ImplementationType
 	)[] _ExpectedServices = [
+		(typeof(IAccountPasswordService), typeof(AccountPasswordService)),
 		(typeof(IAccountProfileService), typeof(AccountProfileService)),
 		(typeof(IAccountService), typeof(AccountService)),
 		(typeof(IAuditLogQueryService), typeof(AuditLogQueryService)),

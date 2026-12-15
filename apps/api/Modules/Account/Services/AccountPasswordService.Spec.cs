@@ -1,14 +1,16 @@
+using System.Data.Common;
+
 using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Auth.Entities;
-using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
-using PublyApp.Api.Modules.Users.Services;
 
 using Xunit;
 
@@ -31,12 +33,13 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 			hashBefore = (await read.Context.User.SingleAsync(u => u.Id == userId)).Password;
 		}
 
-		await using (var handle = this._Fixture.OpenDb()) {
-			var service = new AccountPasswordService(
-				handle.Context,
-				new UserService(handle.Context),
-				new FailingRevocationSessionService()
-			);
+		var connectionString = await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture);
+		var options = new DbContextOptionsBuilder<AppDbContext>()
+			.UseNpgsql(connectionString)
+			.AddInterceptors(new FailSessionDeleteInterceptor())
+			.Options;
+		await using (var failing = new AppDbContext(options)) {
+			var service = new AccountPasswordService(failing);
 
 			var act = async () => await service.ChangeOwnPasswordAsync(
 				new ChangeOwnPasswordArgs(
@@ -85,29 +88,19 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		return (user.GetRequiredId(), current.Id ?? Guid.Empty, other.Token);
 	}
 
-	private sealed class FailingRevocationSessionService : ISessionService {
-		public Task<Session> CreateSessionForUser(UserNs.User user, CancellationToken cancellationToken = default) {
-			throw new NotSupportedException();
-		}
-
-		public Task<SessionData?> GetSessionByToken(string token, CancellationToken cancellationToken = default) {
-			throw new NotSupportedException();
-		}
-
-		public Task<bool> RevokeRegularSessionForTokenAsync(string token, CancellationToken cancellationToken = default) {
-			throw new NotSupportedException();
-		}
-
-		public Task<int> RevokeAllSessionsForUserAsync(Guid userId, CancellationToken cancellationToken = default) {
-			throw new NotSupportedException();
-		}
-
-		public Task<int> RevokeOtherRegularSessionsForUserAsync(
-			Guid userId,
-			Guid keepSessionId,
+	// Fails the session revocation only, after the password swap already ran in the
+	// same transaction: the swap must be rolled back with it.
+	private sealed class FailSessionDeleteInterceptor : DbCommandInterceptor {
+		public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
 			CancellationToken cancellationToken = default
 		) {
-			throw new InvalidOperationException("revocation failed");
+			if (command.CommandText.Contains("DELETE FROM sessions", StringComparison.Ordinal)) {
+				throw new InvalidOperationException("revocation failed");
+			}
+			return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
 		}
 	}
 }

@@ -1,4 +1,6 @@
 
+using Microsoft.EntityFrameworkCore;
+
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Auth.Services;
@@ -37,34 +39,26 @@ public interface IAccountPasswordService {
 }
 
 /// <summary>
-/// Composes the user store and the session store and owns the transaction around
-/// them (services own transactions, api-module-structure.md). The password lives on the shared <c>User</c> identity, so the same rule serves
+/// Reads the user and writes the password and the sessions through the shared
+/// query helpers (no other domain service is injected), and owns the transaction
+/// around both writes (services own transactions, api-module-structure.md). The password lives on the shared <c>User</c> identity, so the same rule serves
 /// every surface that lets a signed-in user change their own credential.
 /// </summary>
 [Service(ServiceLifetime.Scoped)]
 public class AccountPasswordService : IAccountPasswordService {
 	private readonly AppDbContext _DbContext;
-	private readonly IUserService _UserService;
-	private readonly ISessionService _SessionService;
 
-	public AccountPasswordService(
-		AppDbContext dbContext,
-		IUserService userService,
-		ISessionService sessionService
-	) {
+	public AccountPasswordService(AppDbContext dbContext) {
 		this._DbContext = dbContext;
-		this._UserService = userService;
-		this._SessionService = sessionService;
 	}
 
 	public async Task<ChangeOwnPasswordResult> ChangeOwnPasswordAsync(
 		ChangeOwnPasswordArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var user = await this._UserService.GetUserByIdAsync(
-			args.UserId,
-			cancellationToken
-		);
+		var user = await this._DbContext.User
+			.AsNoTracking()
+			.FirstOrDefaultAsync(u => u.Id == args.UserId, cancellationToken);
 		if (user is null) {
 			return new ChangeOwnPasswordResult.UserNotFound();
 		}
@@ -88,23 +82,19 @@ public class AccountPasswordService : IAccountPasswordService {
 
 		// Compare-and-swap on the stored hash: a concurrent reset or change makes the
 		// password the caller proved stale, and it must not be overwritten.
-		var swapped = await this._UserService.UpgradePasswordHashAsync(
-			new UpgradePasswordHashArgs(
-				args.UserId,
-				user.Password,
-				PasswordUtils.HashPassword(args.NewPassword)
-			),
+		var swapped = await this._DbContext.User.ReplacePasswordHashIfUnchangedAsync(
+			args.UserId,
+			user.Password,
+			PasswordUtils.HashPassword(args.NewPassword),
 			cancellationToken
 		);
 		if (!swapped) {
 			return new ChangeOwnPasswordResult.CurrentPasswordIncorrect();
 		}
 
-		var revoked = await this._SessionService.RevokeOtherRegularSessionsForUserAsync(
-			args.UserId,
-			args.CurrentSessionId,
-			cancellationToken
-		);
+		var revoked = await this._DbContext.Session
+			.WhereOtherRegularSessionsOfUser(args.UserId, args.CurrentSessionId)
+			.ExecuteDeleteAsync(cancellationToken);
 
 		await transaction.CommitAsync(cancellationToken);
 
