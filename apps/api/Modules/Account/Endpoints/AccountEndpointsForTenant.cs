@@ -30,6 +30,19 @@ public static class AccountEndpointsForTenant {
 			.WithSummary("Update the signed-in user's tenant-scoped profile")
 			.WithReqBodyValidation<UpdateAccountProfileBody>();
 
+		// Credential attempts get their own per-user bucket (stricter than the group
+		// default): the current password is checked here.
+		group.MapPost(
+			Routes.Account.ForTenant.ChangePassword,
+			ChangeOwnPasswordForTenant.Handle
+		)
+			.WithName("ChangeOwnPasswordForTenant")
+			.WithSummary(
+				"Change the signed-in user's password and sign out their other sessions"
+			)
+			.RequireRateLimiting(ApiRateLimitPolicies.CredentialChange)
+			.WithReqBodyValidation<ChangeOwnPasswordBody>();
+
 		return routes;
 	}
 }
