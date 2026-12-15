@@ -76,8 +76,12 @@ const GrantedMatrix = ({
 				{t('role-permissions-total', { count: keys.length, total })}
 			</p>
 			<PermissionMatrix.Root>
-				{buildPermissionGroupColumns(groups).map((columnGroups, index) => (
-					<PermissionMatrix.Column key={index}>
+				{buildPermissionGroupColumns(groups).map((columnGroups) => (
+					<PermissionMatrix.Column
+						key={
+							columnGroups.map((group) => group.moduleKey).join('+') || 'empty'
+						}
+					>
 						{columnGroups.map((group) => (
 							<ModuleSection
 								key={group.moduleKey}
