@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -19,6 +19,7 @@ public sealed class RemoveTenantUserForTenant {
 		NoContent,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
 		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string userId,
@@ -43,8 +44,11 @@ public sealed class RemoveTenantUserForTenant {
 		}
 
 		var result = await tenantUserMembershipService.RemoveUserFromTenantAsync(
-			tenantId,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantId,
+				userIdGuid,
+				RoleAssignmentActor.InTenant(actorUserId, tenantId)
+			),
 			cancellationToken
 		);
 
@@ -60,10 +64,9 @@ public sealed class RemoveTenantUserForTenant {
 			case RemoveUserFromTenantResult.NotFound:
 				return TenantMemberRefusalProblems.NotAMember();
 			case RemoveUserFromTenantResult.CannotRemoveLastAdmin:
-				return TenantMemberRefusalProblems.LastAdmin(
-					ResponseKeys.CannotRemoveLastAdmin,
-					"Cannot remove the last admin from the tenant"
-				);
+				return TenantMemberRefusalProblems.LastAdminRemove();
+			case RemoveUserFromTenantResult.ActorNotFullAccess:
+				return TenantMemberRefusalProblems.CannotActOnOwner();
 			default:
 				throw new InvalidOperationException(
 					$"Unknown remove tenant user result: {result.GetType().Name}"

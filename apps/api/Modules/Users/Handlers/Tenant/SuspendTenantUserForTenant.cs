@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -24,6 +24,7 @@ public sealed class SuspendTenantUserForTenant {
 		Ok<Staff.SuspendTenantUserResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
 		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string userId,
@@ -48,8 +49,11 @@ public sealed class SuspendTenantUserForTenant {
 		}
 
 		var result = await tenantUserMembershipService.SuspendTenantUserAsync(
-			tenantId,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantId,
+				userIdGuid,
+				RoleAssignmentActor.InTenant(actorUserId, tenantId)
+			),
 			cancellationToken
 		);
 
@@ -67,10 +71,9 @@ public sealed class SuspendTenantUserForTenant {
 			case UserServices.SuspendTenantUserResult.AlreadySuspended:
 				return TenantMemberRefusalProblems.AlreadySuspended();
 			case UserServices.SuspendTenantUserResult.CannotSuspendLastAdmin:
-				return TenantMemberRefusalProblems.LastAdmin(
-					ResponseKeys.CannotSuspendLastAdmin,
-					"Cannot suspend the last admin from the tenant"
-				);
+				return TenantMemberRefusalProblems.LastAdminSuspend();
+			case UserServices.SuspendTenantUserResult.ActorNotFullAccess:
+				return TenantMemberRefusalProblems.CannotActOnOwner();
 			default:
 				throw new InvalidOperationException(
 					$"Unknown suspend tenant user result: {result.GetType().Name}"

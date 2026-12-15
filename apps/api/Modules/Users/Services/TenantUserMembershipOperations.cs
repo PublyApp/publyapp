@@ -12,10 +12,10 @@ internal static class TenantUserMembershipOperations {
 
 	internal static async Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
 		AppDbContext dbContext,
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var (tenantId, userId, actor) = args;
 		// Find the user account for this tenant
 		var userAccount = await (
 			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
@@ -44,6 +44,13 @@ internal static class TenantUserMembershipOperations {
 				[tenantId],
 				cancellationToken
 			);
+
+			if (await TenantUserMembershipOperations._ActorMayNotActOnAsync(
+				dbContext, tenantId, userId, actor, cancellationToken
+			)) {
+				await transaction.RollbackAsync(cancellationToken);
+				return new RemoveUserFromTenantResult.ActorNotFullAccess();
+			}
 
 			// Check if this user is the last full-access role holder
 			if (await FullAccessRoleQueries.IsFullAccessAccountAsync(
@@ -226,10 +233,10 @@ internal static class TenantUserMembershipOperations {
 
 	internal static async Task<SuspendTenantUserResult> SuspendTenantUserAsync(
 		AppDbContext dbContext,
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var (tenantId, userId, actor) = args;
 		// Find the user account for this tenant
 		var userAccount = await (
 			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
@@ -265,6 +272,13 @@ internal static class TenantUserMembershipOperations {
 				[tenantId],
 				cancellationToken
 			);
+
+			if (await TenantUserMembershipOperations._ActorMayNotActOnAsync(
+				dbContext, tenantId, userId, actor, cancellationToken
+			)) {
+				await transaction.RollbackAsync(cancellationToken);
+				return new SuspendTenantUserResult.ActorNotFullAccess();
+			}
 
 			// Derive admin status after the lock instead of trusting the account loaded before
 			// this transaction: a concurrent promotion may have committed while we waited.
@@ -409,6 +423,41 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			)
 		);
+	}
+
+	// A tenant actor without full access in this tenant may not act on a full-access holder
+	// (the Owner role is protected). Evaluated inside the tenant row lock, so promotion or
+	// demotion of either side cannot slip between the check and the change. Staff and
+	// system callers pass no tenant actor and are not subject to the rule.
+	private static async Task<bool> _ActorMayNotActOnAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		Guid targetUserId,
+		RoleAssignmentActor? actor,
+		CancellationToken cancellationToken
+	) {
+		if (actor?.TenantId is null) {
+			return false;
+		}
+
+		// Account-based, so a suspended Owner stays protected.
+		var targetAccountIds = await dbContext.UserAccount
+			.Where(UserAccount.IsLiveTenantMembership)
+			.Where(ua => ua.TenantId == tenantId && ua.UserId == targetUserId)
+			.Select(ua => ua.Id)
+			.ToListAsync(cancellationToken);
+
+		foreach (var accountId in targetAccountIds.OfType<Guid>()) {
+			if (await FullAccessRoleQueries.IsFullAccessAccountAsync(
+				dbContext, accountId, cancellationToken
+			)) {
+				return !await RoleAssignmentQueries.ActorHasFullAccessAsync(
+					dbContext, actor, cancellationToken
+				);
+			}
+		}
+
+		return false;
 	}
 
 	internal static async Task<bool> IsActiveTenantAdminAsync(

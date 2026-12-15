@@ -24,8 +24,25 @@ public static class TenantMemberRefusalProblems {
 		);
 	}
 
-	public static AppConflictHttpResult LastAdmin(TranslationKey key, string detail) {
-		return TypedProblems.Conflict(detail, key);
+	public static AppConflictHttpResult LastAdminSuspend() {
+		return TypedProblems.Conflict(
+			"Cannot suspend the last admin from the tenant",
+			ResponseKeys.CannotSuspendLastAdmin
+		);
+	}
+
+	public static AppConflictHttpResult LastAdminRemove() {
+		return TypedProblems.Conflict(
+			"Cannot remove the last admin from the tenant",
+			ResponseKeys.CannotRemoveLastAdmin
+		);
+	}
+
+	public static AppForbiddenHttpResult CannotActOnOwner() {
+		return TypedProblems.Forbidden(
+			"Only a member with full access can suspend or remove an owner",
+			ResponseKeys.CannotActOnOwner
+		);
 	}
 
 	public static AppConflictHttpResult AlreadySuspended() {

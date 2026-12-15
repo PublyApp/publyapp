@@ -160,30 +160,34 @@ public sealed class TenantMemberLifecycleForTenantSpec : IClassFixture<ApiFixtur
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 	}
 
-	[Fact]
-	public async Task ItShouldRefuseSuspendingTheLastFullAccessHolder() {
+	[Theory]
+	[InlineData(LifecycleAction.Suspend)]
+	[InlineData(LifecycleAction.Remove)]
+	public async Task ItShouldRefuseAMemberWithoutFullAccessActingOnANonLastOwner(LifecycleAction action) {
 		var tenantId = await this._SeedTenantAsync();
-		var actor = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.SUSPEND.Key);
+		var actor = await this._SeedMemberAsync(tenantId, TenantMemberLifecycleForTenantSpec._KeyOf(action));
 		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
 
-		using var response = await this._SendAsync(LifecycleAction.Suspend, actor, tenantId, owner.UserId);
+		using var response = await this._SendAsync(action, actor, tenantId, owner.UserId);
 
-		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-		await response.ShouldBeProblemAsync(ResponseKeys.CannotSuspendLastAdmin.Value);
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwner.Value);
+		(await this._IsMemberAsync(tenantId, owner.UserId)).Should().BeTrue();
 		(await this._AccountStatusAsync(tenantId, owner.UserId)).Should().Be(AccountStatus.Active);
 	}
 
-	[Fact]
-	public async Task ItShouldRefuseRemovingTheLastFullAccessHolder() {
+	[Theory]
+	[InlineData(LifecycleAction.Suspend, HttpStatusCode.OK)]
+	[InlineData(LifecycleAction.Remove, HttpStatusCode.NoContent)]
+	public async Task ItShouldLetAnOwnerActOnAnotherOwner(LifecycleAction action, HttpStatusCode expected) {
 		var tenantId = await this._SeedTenantAsync();
-		var actor = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.REMOVE.Key);
-		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var actor = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var other = await this._SeedMemberAsync(tenantId, fullAccess: true);
 
-		using var response = await this._SendAsync(LifecycleAction.Remove, actor, tenantId, owner.UserId);
+		using var response = await this._SendAsync(action, actor, tenantId, other.UserId);
 
-		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-		await response.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastAdmin.Value);
-		(await this._IsMemberAsync(tenantId, owner.UserId)).Should().BeTrue();
+		response.StatusCode.Should().Be(expected);
 	}
 
 	[Fact]

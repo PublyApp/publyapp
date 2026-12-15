@@ -7,6 +7,7 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -16,6 +17,7 @@ public abstract record RemoveUserFromTenantResult {
 	public sealed record Success() : RemoveUserFromTenantResult;
 	public sealed record NotFound() : RemoveUserFromTenantResult;
 	public sealed record CannotRemoveLastAdmin() : RemoveUserFromTenantResult;
+	public sealed record ActorNotFullAccess() : RemoveUserFromTenantResult;
 }
 
 public sealed record BulkRemoveUsersFromTenantArgs(
@@ -52,6 +54,7 @@ public abstract record SuspendTenantUserResult {
 	public sealed record NotFound() : SuspendTenantUserResult;
 	public sealed record AlreadySuspended() : SuspendTenantUserResult;
 	public sealed record CannotSuspendLastAdmin() : SuspendTenantUserResult;
+	public sealed record ActorNotFullAccess() : SuspendTenantUserResult;
 }
 
 public abstract record ReactivateTenantUserResult {
@@ -60,7 +63,26 @@ public abstract record ReactivateTenantUserResult {
 	public sealed record NotSuspended() : ReactivateTenantUserResult;
 }
 
+/// <summary>
+/// A member lifecycle action on one tenant member. A tenant <see cref="Actor"/> (built with
+/// <see cref="RoleAssignmentActor.InTenant"/>) may not act on a full-access holder unless it
+/// holds full access itself; a null or staff actor is not subject to that rule.
+/// </summary>
+public sealed record TenantMemberActionArgs(
+	Guid TenantId,
+	Guid UserId,
+	RoleAssignmentActor? Actor
+);
+
 public interface ITenantUserMembershipService {
+	Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
+		TenantMemberActionArgs args,
+		CancellationToken cancellationToken = default
+	);
+	Task<SuspendTenantUserResult> SuspendTenantUserAsync(
+		TenantMemberActionArgs args,
+		CancellationToken cancellationToken = default
+	);
 	Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
 		Guid tenantId,
 		Guid userId,
@@ -109,10 +131,19 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 		Guid userId,
 		CancellationToken cancellationToken = default
 	) {
+		return await this.RemoveUserFromTenantAsync(
+			new TenantMemberActionArgs(tenantId, userId, null),
+			cancellationToken
+		);
+	}
+
+	public async Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
+		TenantMemberActionArgs args,
+		CancellationToken cancellationToken = default
+	) {
 		return await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}
@@ -247,10 +278,19 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 		Guid userId,
 		CancellationToken cancellationToken = default
 	) {
+		return await this.SuspendTenantUserAsync(
+			new TenantMemberActionArgs(tenantId, userId, null),
+			cancellationToken
+		);
+	}
+
+	public async Task<SuspendTenantUserResult> SuspendTenantUserAsync(
+		TenantMemberActionArgs args,
+		CancellationToken cancellationToken = default
+	) {
 		return await TenantUserMembershipOperations.SuspendTenantUserAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}

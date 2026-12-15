@@ -89,6 +89,7 @@
 	"cannot-demote-last-admin": "Impossible de rétrograder le dernier administrateur de l'organisation",
 	"cannot-suspend-last-admin": "Impossible de suspendre le dernier administrateur de l'organisation",
 	"cannot-act-on-yourself": "Vous ne pouvez pas faire cela sur votre propre compte",
+	"cannot-act-on-owner": "Seul un membre avec accès complet peut suspendre ou retirer un propriétaire",
 	"max-roles-per-user-exceeded": "Nombre maximal de rôles par utilisateur dépassé",
 	"too-many-roles-for-invitee": "Cette personne invitée a trop de rôles",
 	"role-not-staff-scope": "Le rôle doit être un rôle du staff",

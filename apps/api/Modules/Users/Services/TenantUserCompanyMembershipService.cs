@@ -206,8 +206,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				var result =
 					await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
 						this._DbContext,
-						tenantId,
-						userId,
+						new TenantMemberActionArgs(tenantId, userId, null),
 						token
 					);
 
@@ -232,8 +231,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				var result =
 					await TenantUserMembershipOperations.SuspendTenantUserAsync(
 						this._DbContext,
-						tenantId,
-						userId,
+						new TenantMemberActionArgs(tenantId, userId, null),
 						token
 					);
 
