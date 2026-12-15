@@ -1684,6 +1684,15 @@ export function createGetTenantRoleByIdResponseFromDiscriminatorValue(parseNode:
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {GetTenantRoleForTenantResponse}
+ */
+// @ts-ignore
+export function createGetTenantRoleForTenantResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoGetTenantRoleForTenantResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {GetTenantUsageAsStaffResult}
  */
 // @ts-ignore
@@ -4948,6 +4957,18 @@ export function deserializeIntoGetTenantRoleByIdResponse(getTenantRoleByIdRespon
 }
 /**
  * The deserialization information for the current model
+ * @param GetTenantRoleForTenantResponse The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoGetTenantRoleForTenantResponse(getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "permissionKeys": n => { getTenantRoleForTenantResponse.permissionKeys = n.getCollectionOfPrimitiveValues<string>("string"); },
+        "role": n => { getTenantRoleForTenantResponse.role = n.getObjectValue<TenantRoleItem>(createTenantRoleItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param GetTenantUsageAsStaffResult The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -7745,6 +7766,16 @@ export interface GetTenantAsStaffResult extends AdditionalDataHolder, Parsable {
     websiteUrl?: string | null;
 }
 export interface GetTenantRoleByIdResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * The role property
+     */
+    role?: TenantRoleItem | null;
+}
+export interface GetTenantRoleForTenantResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * Stored permission keys. Empty for the full-access role, which grantseverything without storing rows: read `Role.IsFullAccess` first.
+     */
+    permissionKeys?: string[] | null;
     /**
      * The role property
      */
@@ -10668,6 +10699,19 @@ export function serializeGetTenantRoleByIdResponse(writer: SerializationWriter, 
     if (!getTenantRoleByIdResponse || isSerializingDerivedType) { return; }
     writer.writeObjectValue<TenantRoleItem>("role", getTenantRoleByIdResponse.role, serializeTenantRoleItem);
     writer.writeAdditionalData(getTenantRoleByIdResponse.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param GetTenantRoleForTenantResponse The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeGetTenantRoleForTenantResponse(writer: SerializationWriter, getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!getTenantRoleForTenantResponse || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfPrimitiveValues<string>("permissionKeys", getTenantRoleForTenantResponse.permissionKeys);
+    writer.writeObjectValue<TenantRoleItem>("role", getTenantRoleForTenantResponse.role, serializeTenantRoleItem);
+    writer.writeAdditionalData(getTenantRoleForTenantResponse.additionalData);
 }
 /**
  * Serializes information the current object

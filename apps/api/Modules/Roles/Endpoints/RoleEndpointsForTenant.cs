@@ -30,6 +30,14 @@ public static class RoleEndpointsForTenant {
 			.WithTenantPermission([AppPermissions.Tenant.Roles.VIEW]);
 
 		group.MapGet(
+				Routes.Roles.ForTenant.Get,
+				GetTenantRoleForTenant.Handle
+			)
+			.WithName("GetTenantRoleForTenant")
+			.WithSummary("Get a role of the current tenant with its permission keys")
+			.WithTenantPermission([AppPermissions.Tenant.Roles.VIEW]);
+
+		group.MapGet(
 				Routes.Roles.ForTenant.Permissions,
 				FindTenantRolePermissionsForTenant.Handle
 			)
