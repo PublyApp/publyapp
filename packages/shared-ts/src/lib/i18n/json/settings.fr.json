@@ -55,8 +55,6 @@
 	"role-permissions-title": "Permissions de {{name}}",
 	"role-permissions-total_one": "{{count}} permission accordée sur {{total}}",
 	"role-permissions-total_other": "{{count}} permissions accordées sur {{total}}",
-	"permission-granted": "Accordée",
-	"permission-not-granted": "Non accordée",
 	"default-workspace-coming-later-title": "La configuration de l'espace de travail par défaut arrive plus tard",
 	"default-workspace-coming-later-description": "Le choix d'un espace de travail par défaut sera possible ici dès que les espaces de travail seront disponibles.",
 	"integrations-list-title": "Comptes connectés",

@@ -14,17 +14,15 @@ import {
 	routeComponent,
 	routeValidateSearch,
 } from '~/__tests__/support/render-route';
-import type {
-	StaffTenantPermissionGroup,
-	StaffTenantRoleRow,
-} from '~/lib/query/staff-tenant-roles';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
+import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 type RoleRow = StaffTenantRoleRow;
 type QueryData =
 	| { rows: RoleRow[]; nextCursor: string | null }
-	| { keys: string[] }
-	| StaffTenantPermissionGroup[];
+	| { role: RoleRow | null; keys: string[] }
+	| PermissionGroup[];
 
 type QueryMock = {
 	isPending: boolean;
@@ -52,7 +50,7 @@ const settled = (data: QueryData) => query({ data });
 type MocksState = {
 	roles: QueryMock | undefined;
 	catalog: QueryMock | undefined;
-	keys: QueryMock | undefined;
+	role: QueryMock | undefined;
 	search: { role?: string };
 	permissions: { status: string; can: () => boolean };
 	rolesVariables: { cursor?: string; size?: number }[];
@@ -62,7 +60,7 @@ const mocks = vi.hoisted(() => {
 	const state: MocksState = {
 		roles: undefined,
 		catalog: undefined,
-		keys: undefined,
+		role: undefined,
 		search: {},
 		permissions: { status: 'ready', can: () => true },
 		rolesVariables: [],
@@ -114,7 +112,7 @@ vi.mock('~/lib/query/tenant-roles', async () => {
 			return mocks.roles;
 		},
 		useTenantPermissionCatalogQuery: () => mocks.catalog,
-		useTenantRolePermissionKeysQuery: () => mocks.keys,
+		useTenantRoleQuery: () => mocks.role,
 	};
 });
 
@@ -130,12 +128,12 @@ const EN_LABELS: TestLabelMap = {
 	'common:custom': 'Custom',
 	'common:no-description-provided': 'No description provided.',
 	'common:no-permissions-available': 'No permission keys are available.',
+	'no-permissions-available': 'No permission keys are available.',
 	'common:no-access-title': 'Access denied',
 	'roles-empty-title': 'No roles yet',
+	'system-role-full-access-description': 'Grants every permission.',
 	'role-permissions-title': 'Permissions of {{name}}',
 	'role-permissions-total': 'granted',
-	'permission-granted': 'Granted',
-	'permission-not-granted': 'Not granted',
 	'read-only': 'Read only',
 };
 
@@ -180,10 +178,17 @@ const group = {
 	],
 };
 
+/** The `data-granted` flag sits on the state icon inside the row. */
+const grantedOf = (key: string) =>
+	screen
+		.getByTestId(`tenant-permission-row-${key}`)
+		.querySelector('[data-granted]')
+		?.getAttribute('data-granted');
+
 const reset = () => {
 	mocks.roles = settled({ rows: [owner, editor], nextCursor: null });
 	mocks.catalog = settled([group]);
-	mocks.keys = settled({ keys: ['tenant.posts.view'] });
+	mocks.role = settled({ role: editor, keys: ['tenant.posts.view'] });
 	mocks.search = {};
 	mocks.permissions = { status: 'ready', can: () => true };
 	mocks.rolesVariables = [];
@@ -281,43 +286,41 @@ describe('TenantSettingsRolesPage', () => {
 		mocks.search = { role: 'role-2' };
 		render(<TenantSettingsRolesPage />);
 
-		expect(screen.getByText('Permissions of Editor')).toBeTruthy();
 		expect(
-			screen
-				.getByTestId('tenant-permission-row-tenant.posts.view')
-				.getAttribute('data-granted'),
-		).toBe('true');
-		expect(
-			screen
-				.getByTestId('tenant-permission-row-tenant.posts.publish')
-				.getAttribute('data-granted'),
-		).toBe('false');
+			screen.getByRole('heading', { name: 'Permissions of Editor' }),
+		).toBeTruthy();
+		expect(grantedOf('tenant.posts.view')).toBe('true');
+		expect(grantedOf('tenant.posts.publish')).toBe('false');
 		expect(screen.getByText('1 / 2')).toBeTruthy();
 		// Read-only: nothing to toggle, save or clear.
 		expect(screen.queryAllByRole('checkbox').length).toBe(0);
 	});
 
-	test('a full-access role has every permission granted', () => {
+	test('a full-access role shows its name and the full-access note, not a ticked matrix, even when it is not on the list page', () => {
 		reset();
 		mocks.search = { role: 'role-1' };
-		mocks.keys = settled({ keys: [] });
+		// The list page holds only the editor: the role comes from its own query.
+		mocks.roles = settled({ rows: [editor], nextCursor: null });
+		mocks.role = settled({ role: owner, keys: [] });
 		render(<TenantSettingsRolesPage />);
 
 		expect(
-			screen
-				.getByTestId('tenant-permission-row-tenant.posts.publish')
-				.getAttribute('data-granted'),
-		).toBe('true');
-		expect(screen.getByText('2 / 2')).toBeTruthy();
+			screen.getByRole('heading', { name: 'Permissions of Owner' }),
+		).toBeTruthy();
+		expect(screen.getByTestId('tenant-role-full-access-note')).toBeTruthy();
+		expect(
+			screen.queryByTestId('tenant-permission-row-tenant.posts.view'),
+		).toBeNull();
 	});
 
 	test('a role with no grant still shows the matrix, all not granted', () => {
 		reset();
 		mocks.search = { role: 'role-2' };
-		mocks.keys = settled({ keys: [] });
+		mocks.role = settled({ role: editor, keys: [] });
 		render(<TenantSettingsRolesPage />);
 
 		expect(screen.getByText('0 / 2')).toBeTruthy();
+		expect(grantedOf('tenant.posts.view')).toBe('false');
 	});
 
 	test('shows the empty catalog message', () => {

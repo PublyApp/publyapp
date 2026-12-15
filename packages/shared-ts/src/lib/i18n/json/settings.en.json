@@ -55,8 +55,6 @@
 	"role-permissions-title": "Permissions of {{name}}",
 	"role-permissions-total_one": "{{count}} of {{total}} permission granted",
 	"role-permissions-total_other": "{{count}} of {{total}} permissions granted",
-	"permission-granted": "Granted",
-	"permission-not-granted": "Not granted",
 	"default-workspace-coming-later-title": "Default workspace configuration is coming later",
 	"default-workspace-coming-later-description": "Choosing a default workspace will be possible here once workspaces are available.",
 	"integrations-list-title": "Connected accounts",

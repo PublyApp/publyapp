@@ -9,8 +9,8 @@ import {
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
-	FindTenantRolePermissionsAsStaffResult,
 	FindTenantRolesAsStaffResult,
+	GetTenantRoleForTenantResponse,
 } from '@org/client-ts/models/index';
 import type { CatalogGetResponse } from '@org/client-ts/permissions/catalog/index';
 
@@ -38,7 +38,7 @@ export type TenantRolesQueryVariables = {
 	size?: number;
 };
 
-export type TenantRolePermissionsQueryVariables = {
+export type TenantRoleQueryVariables = {
 	tenantId: string;
 	roleId: string;
 };
@@ -65,13 +65,10 @@ export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
 				}),
 			}),
 	}),
-	permissionKeys: tenant.query<
-		FindTenantRolePermissionsAsStaffResult,
-		TenantRolePermissionsQueryVariables
-	>({
-		resource: 'tenant role permissions',
-		fetch: (client, variables) =>
-			client.roles.byRoleId(variables.roleId).permissions.get(),
+	/** One role with its stored permission keys (`GET /roles/{roleId}`). */
+	role: tenant.query<GetTenantRoleForTenantResponse, TenantRoleQueryVariables>({
+		resource: 'tenant role',
+		fetch: (client, variables) => client.roles.byRoleId(variables.roleId).get(),
 	}),
 	catalog: tenant.query<
 		CatalogGetResponse,
@@ -104,14 +101,17 @@ export const useTenantRolesQuery = ({
 		}),
 	});
 
-export const useTenantRolePermissionKeysQuery = ({
+export const useTenantRoleQuery = ({
 	tenantId,
 	roleId,
-}: WithNullableTenant<TenantRolePermissionsQueryVariables>) =>
-	tenantRolesApi.permissionKeys.useQuery({
+}: WithNullableTenant<TenantRoleQueryVariables>) =>
+	tenantRolesApi.role.useQuery({
 		variables: tenantId === null ? skipToken : { tenantId, roleId },
-		// An object, not the bare array: a role with no grants is data, not « empty ».
-		select: (result) => ({ keys: toStaffTenantRolePermissionKeys(result) }),
+		select: (result) => ({
+			// `toStaffTenantRoleRows` drops a malformed role: null, never a blank one.
+			role: toStaffTenantRoleRows(result.role ? [result.role] : [])[0] ?? null,
+			keys: toStaffTenantRolePermissionKeys(result),
+		}),
 	});
 
 export const useTenantPermissionCatalogQuery = ({

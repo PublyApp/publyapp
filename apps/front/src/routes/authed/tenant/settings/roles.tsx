@@ -48,8 +48,8 @@ const tenantRolesPageQueries = ({
 
 	return {
 		...list,
-		permissionKeys: {
-			options: tenantRolesApi.permissionKeys,
+		role: {
+			options: tenantRolesApi.role,
 			variables: { tenantId, roleId },
 		},
 		catalog: {

@@ -1,136 +1,128 @@
-import { IconCheck, IconMinus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { PermissionMatrix } from '~/components/permissions/permission-matrix';
 import QueryDisplay from '~/components/query-display';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import {
-	buildStaffTenantPermissionGroupColumns,
-	type StaffTenantPermissionGroup,
-} from '~/lib/query/staff-tenant-roles';
+	buildPermissionGroupColumns,
+	type PermissionGroup,
+} from '~/lib/permissions/permission-group-columns';
 import {
-	TENANT_ROLES_PAGE_SIZE,
-	TENANT_ROLES_SORT,
 	useTenantPermissionCatalogQuery,
-	useTenantRolePermissionKeysQuery,
-	useTenantRolesQuery,
+	useTenantRoleQuery,
 } from '~/lib/query/tenant-roles';
 import { displayRoleName } from '~/lib/roles/display-role';
-import { cn } from '~/lib/utils';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
-
-const PermissionRow = ({
-	label,
-	permissionKey,
-	granted,
-}: {
-	label: string;
-	permissionKey: string;
-	granted: boolean;
-}) => {
-	const { t } = useTranslation('settings');
-	const Icon = granted ? IconCheck : IconMinus;
-
-	return (
-		<li
-			data-testid={`tenant-permission-row-${permissionKey}`}
-			data-granted={granted ? 'true' : 'false'}
-			className="flex items-center gap-2.5 px-3 py-1.5 text-sm"
-		>
-			<Icon
-				aria-hidden="true"
-				className={cn(
-					'size-3.5 shrink-0',
-					granted ? 'text-primary' : 'text-muted-foreground',
-				)}
-			/>
-			<span className={granted ? 'text-foreground' : 'text-muted-foreground'}>
-				{label}
-			</span>
-			<span className="sr-only">
-				{granted ? t('permission-granted') : t('permission-not-granted')}
-			</span>
-			<code className="ml-auto font-mono text-xs text-muted-foreground">
-				{permissionKey}
-			</code>
-		</li>
-	);
-};
 
 const ModuleSection = ({
 	group,
 	granted,
 }: {
-	group: StaffTenantPermissionGroup;
+	group: PermissionGroup;
 	granted: ReadonlySet<string>;
 }) => {
 	const grantedCount = group.options.filter((o) => granted.has(o.key)).length;
 
 	return (
-		<section
-			className="flex flex-col gap-0.5"
+		<PermissionMatrix.Group
 			data-testid={`tenant-permission-module-${group.moduleKey}`}
 		>
-			<div className="flex items-center justify-between gap-3 rounded-[var(--publy-radius-sm)] bg-muted px-3 py-2">
-				<h3 className="publy-type-section-title truncate">
+			<PermissionMatrix.GroupHeader>
+				<PermissionMatrix.GroupTitle>
 					{group.moduleLabel}
-				</h3>
-				<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+				</PermissionMatrix.GroupTitle>
+				<PermissionMatrix.GroupCount>
 					{grantedCount} / {group.options.length}
-				</span>
-			</div>
-			<ul className="flex flex-col">
+				</PermissionMatrix.GroupCount>
+			</PermissionMatrix.GroupHeader>
+			<PermissionMatrix.List>
 				{group.options.map((option) => (
-					<PermissionRow
+					<PermissionMatrix.Row
 						key={option.key}
-						label={option.label}
-						permissionKey={option.key}
-						granted={granted.has(option.key)}
-					/>
+						data-testid={`tenant-permission-row-${option.key}`}
+					>
+						<PermissionMatrix.ReadOnlyLine>
+							<PermissionMatrix.GrantedState
+								granted={granted.has(option.key)}
+							/>
+							<span className="text-foreground">{option.label}</span>
+							<PermissionMatrix.Key>{option.key}</PermissionMatrix.Key>
+						</PermissionMatrix.ReadOnlyLine>
+					</PermissionMatrix.Row>
 				))}
-			</ul>
-		</section>
+			</PermissionMatrix.List>
+		</PermissionMatrix.Group>
 	);
 };
 
 /** The catalog grouped by module, two columns, with the granted keys checked. */
-const PermissionMatrix = ({
+const GrantedMatrix = ({
 	groups,
-	granted,
+	keys,
 }: {
-	groups: StaffTenantPermissionGroup[];
-	granted: ReadonlySet<string>;
+	groups: PermissionGroup[];
+	keys: readonly string[];
 }) => {
-	const columns = buildStaffTenantPermissionGroupColumns(groups);
+	const { t } = useTranslation('settings');
+	const granted = new Set(keys);
+	const total = groups.flatMap((group) => group.options).length;
 
 	return (
-		<div className="grid gap-4 lg:grid-cols-2">
-			{columns.map((columnGroups, index) => (
-				<div key={index} className="flex flex-col gap-4">
-					{columnGroups.map((group) => (
-						<ModuleSection
-							key={group.moduleKey}
-							group={group}
-							granted={granted}
-						/>
-					))}
-				</div>
-			))}
-		</div>
+		<>
+			<p
+				className="mb-4 text-sm font-semibold text-foreground"
+				data-testid="tenant-role-permissions-total"
+			>
+				{t('role-permissions-total', { count: keys.length, total })}
+			</p>
+			<PermissionMatrix.Root>
+				{buildPermissionGroupColumns(groups).map((columnGroups, index) => (
+					<PermissionMatrix.Column key={index}>
+						{columnGroups.map((group) => (
+							<ModuleSection
+								key={group.moduleKey}
+								group={group}
+								granted={granted}
+							/>
+						))}
+					</PermissionMatrix.Column>
+				))}
+			</PermissionMatrix.Root>
+		</>
 	);
 };
 
-/** The selected role's row, read from the first list page the loader warmed. */
-const useSelectedRole = (tenantId: string | null, roleId: string) => {
-	const { data } = useTenantRolesQuery({
+/** The granted keys against the catalog, once the catalog is loaded. */
+const CatalogMatrix = ({
+	tenantId,
+	keys,
+}: {
+	tenantId: string | null;
+	keys: readonly string[];
+}) => {
+	const { t, i18n } = useTranslation('common');
+	const catalogQuery = useTenantPermissionCatalogQuery({
 		tenantId,
-		size: TENANT_ROLES_PAGE_SIZE,
-		...TENANT_ROLES_SORT,
+		language: i18n.language,
 	});
 
-	return data?.rows.find((row) => row.id === roleId);
+	return (
+		<QueryDisplay
+			query={catalogQuery}
+			isEmpty={(groups) => groups.length === 0}
+			EmptySlot={
+				<p className="text-sm text-muted-foreground">
+					{t('no-permissions-available')}
+				</p>
+			}
+		>
+			{({ data: groups }) => <GrantedMatrix groups={groups} keys={keys} />}
+		</QueryDisplay>
+	);
 };
 
-/** Read-only permission matrix of the role chosen in the list. */
+/** Read-only permission matrix of the role chosen in the list. The name and
+ * the full-access flag come from the role itself, never from a list page. */
 export const RolePermissionsCard = ({
 	tenantId,
 	roleId,
@@ -138,19 +130,9 @@ export const RolePermissionsCard = ({
 	tenantId: string | null;
 	roleId: string;
 }) => {
-	const { t, i18n } = useTranslation(['settings', 'common']);
-	const role = useSelectedRole(tenantId, roleId);
-	const catalogQuery = useTenantPermissionCatalogQuery({
-		tenantId,
-		language: i18n.language,
-	});
-	const keysQuery = useTenantRolePermissionKeysQuery({ tenantId, roleId });
-	const grantedKeys = new Set(keysQuery.data?.keys ?? []);
-	const allKeys = (catalogQuery.data ?? []).flatMap((group) =>
-		group.options.map((option) => option.key),
-	);
-	// The system role grants every permission implicitly.
-	const granted = role?.isFullAccess ? new Set(allKeys) : grantedKeys;
+	const { t } = useTranslation(['settings', 'common']);
+	const roleQuery = useTenantRoleQuery({ tenantId, roleId });
+	const role = roleQuery.data?.role;
 
 	return (
 		<Card data-testid="tenant-settings-role-permissions">
@@ -165,29 +147,14 @@ export const RolePermissionsCard = ({
 				<ReadOnlyBadge />
 			</CardHeader>
 			<CardContent>
-				<QueryDisplay
-					query={catalogQuery}
-					isEmpty={(groups) => groups.length === 0}
-					EmptySlot={
-						<p className="text-sm text-muted-foreground">
-							{t('common:no-permissions-available')}
-						</p>
+				<QueryDisplay query={roleQuery} isEmpty={(data) => data.role === null}>
+					{({ data }) =>
+						data.role?.isFullAccess ? (
+							<PermissionMatrix.FullAccessNote data-testid="tenant-role-full-access-note" />
+						) : (
+							<CatalogMatrix tenantId={tenantId} keys={data.keys} />
+						)
 					}
-				>
-					{({ data: groups }) => (
-						<QueryDisplay query={keysQuery}>
-							<p
-								className="mb-4 text-sm font-semibold text-foreground"
-								data-testid="tenant-role-permissions-total"
-							>
-								{t('role-permissions-total', {
-									count: granted.size,
-									total: allKeys.length,
-								})}
-							</p>
-							<PermissionMatrix groups={groups} granted={granted} />
-						</QueryDisplay>
-					)}
 				</QueryDisplay>
 			</CardContent>
 		</Card>
