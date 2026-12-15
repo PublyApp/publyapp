@@ -37,6 +37,30 @@ public static class UserEndpointsForTenant {
 			.WithReqBodyValidation<CreateInvitationForTenantAsStaffBody>()
 			.WithTenantPermission([AppPermissions.Tenant.Invitations.CREATE]);
 
+		group.MapPost(
+				Routes.Users.ForTenant.Suspend,
+				SuspendTenantUserForTenant.Handle
+			)
+			.WithName("SuspendTenantUserForTenant")
+			.WithSummary("Suspend a member of the current tenant")
+			.WithTenantPermission([AppPermissions.Tenant.Members.SUSPEND]);
+
+		group.MapPost(
+				Routes.Users.ForTenant.Reactivate,
+				ReactivateTenantUserForTenant.Handle
+			)
+			.WithName("ReactivateTenantUserForTenant")
+			.WithSummary("Reactivate a suspended member of the current tenant")
+			.WithTenantPermission([AppPermissions.Tenant.Members.SUSPEND]);
+
+		group.MapDelete(
+				Routes.Users.ForTenant.Delete,
+				RemoveTenantUserForTenant.Handle
+			)
+			.WithName("RemoveTenantUserForTenant")
+			.WithSummary("Remove a member from the current tenant")
+			.WithTenantPermission([AppPermissions.Tenant.Members.REMOVE]);
+
 		return routes;
 	}
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -32,7 +33,7 @@ public sealed class BulkSuspendTenantUserCompaniesForStaff {
 			UserAuditActions.Tenant.User.Companies.Bulk.Suspended,
 			(id, ids, token) =>
 				tenantUserCompanyMembershipService
-					.BulkSuspendTenantUserCompaniesForStaffAsync(new(id, ids), token),
+					.BulkSuspendTenantUserCompaniesForStaffAsync(new(id, ids, RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)), token),
 			companyQueryService,
 			auditLogService,
 			authContext,

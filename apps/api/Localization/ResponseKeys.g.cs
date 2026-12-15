@@ -45,6 +45,16 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey BadRequest = new("bad-request");
 
 	/// <summary>
+	/// Only a member with full access can suspend or remove an owner
+	/// </summary>
+	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
+
+	/// <summary>
+	/// You cannot do this to your own account
+	/// </summary>
+	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
+
+	/// <summary>
 	/// Cannot demote the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
