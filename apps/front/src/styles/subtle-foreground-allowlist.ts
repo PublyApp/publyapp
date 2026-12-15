@@ -91,8 +91,8 @@ export const SUBTLE_FOREGROUND_ALLOWLIST: readonly SubtleAllowlistEntry[] = [
 		selector: 'text-[11px] text-[var(--publy-foreground-subtle)]',
 		kind: 'label',
 		reason:
-			'11px permission count badge inside PermGroup header — small label.',
-		file: 'src/routes/authed/staff/roles/$roleId/_permission-matrix.tsx',
+			'11px permission count badge in the compact permission matrix group header — small label.',
+		file: 'src/components/permissions/permission-matrix.tsx',
 	},
 	{
 		selector: 'font-normal text-[var(--publy-foreground-subtle)]',
