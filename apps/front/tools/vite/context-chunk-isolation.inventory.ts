@@ -7,6 +7,10 @@ export const contextChunkIsolationInventory: readonly ContextInventoryEntry[] =
 			sourceFile: 'src/lib/auth/auth-brand-context.tsx',
 		},
 		{
+			name: 'DensityContext',
+			sourceFile: 'src/components/permissions/permission-matrix-context.tsx',
+		},
+		{
 			name: 'SessionSurfaceValidationContext',
 			sourceFile: 'src/lib/session/session-surface-recovery-context.tsx',
 		},
