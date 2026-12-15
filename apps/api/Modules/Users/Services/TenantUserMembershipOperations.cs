@@ -15,7 +15,7 @@ internal static class TenantUserMembershipOperations {
 		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var (tenantId, userId, actor) = args;
+		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
 		// Find the user account for this tenant
 		var userAccount = await (
 			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
@@ -45,7 +45,7 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			);
 
-			if (await TenantUserMembershipOperations._ActorMayNotActOnAsync(
+			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
 				dbContext, tenantId, userId, actor, cancellationToken
 			)) {
 				await transaction.RollbackAsync(cancellationToken);
@@ -236,7 +236,7 @@ internal static class TenantUserMembershipOperations {
 		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var (tenantId, userId, actor) = args;
+		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
 		// Find the user account for this tenant
 		var userAccount = await (
 			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
@@ -273,7 +273,7 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			);
 
-			if (await TenantUserMembershipOperations._ActorMayNotActOnAsync(
+			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
 				dbContext, tenantId, userId, actor, cancellationToken
 			)) {
 				await transaction.RollbackAsync(cancellationToken);
@@ -355,10 +355,10 @@ internal static class TenantUserMembershipOperations {
 
 	internal static async Task<ReactivateTenantUserResult> ReactivateTenantUserAsync(
 		AppDbContext dbContext,
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
 		// Find the user account for this tenant
 		var userAccount = await (
 			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
@@ -380,21 +380,47 @@ internal static class TenantUserMembershipOperations {
 			return new ReactivateTenantUserResult.NotSuspended();
 		}
 
-		// Use atomic update for race-condition safety
-		var rowsAffected = await dbContext.UserAccount
-			.Where(UserAccount.IsLiveTenantMembership)
-			.Where(ua =>
-				ua.TenantId == tenantId
-				&& ua.UserId == userId
-				&& ua.Status == AccountStatus.Suspended
-			)
-			.ExecuteUpdateAsync(setters => setters
-				.SetProperty(ua => ua.Status, AccountStatus.Active)
-				.SetProperty(ua => ua.UpdatedAt, DateTime.UtcNow),
-				cancellationToken);
+		// Same tenant row lock as suspend and remove, so the Owner check below cannot be
+		// overtaken by a concurrent promotion or demotion between the check and the update.
+		await using var transaction =
+			await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-		if (rowsAffected == 0) {
-			return new ReactivateTenantUserResult.NotSuspended();
+		try {
+			await TenantMembershipLockOrder.LockTenantRowsAsync(
+				dbContext,
+				[tenantId],
+				cancellationToken
+			);
+
+			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
+				dbContext, tenantId, userId, actor, cancellationToken
+			)) {
+				await transaction.RollbackAsync(cancellationToken);
+				return new ReactivateTenantUserResult.ActorNotFullAccess();
+			}
+
+			// Use atomic update for race-condition safety
+			var rowsAffected = await dbContext.UserAccount
+				.Where(UserAccount.IsLiveTenantMembership)
+				.Where(ua =>
+					ua.TenantId == tenantId
+					&& ua.UserId == userId
+					&& ua.Status == AccountStatus.Suspended
+				)
+				.ExecuteUpdateAsync(setters => setters
+					.SetProperty(ua => ua.Status, AccountStatus.Active)
+					.SetProperty(ua => ua.UpdatedAt, DateTime.UtcNow),
+					cancellationToken);
+
+			if (rowsAffected == 0) {
+				await transaction.RollbackAsync(cancellationToken);
+				return new ReactivateTenantUserResult.NotSuspended();
+			}
+
+			await transaction.CommitAsync(cancellationToken);
+		} catch {
+			await transaction.RollbackAsync(cancellationToken);
+			throw;
 		}
 
 		// Re-fetch to return current state
@@ -429,15 +455,15 @@ internal static class TenantUserMembershipOperations {
 	// (the Owner role is protected). Evaluated inside the tenant row lock, so promotion or
 	// demotion of either side cannot slip between the check and the change. Staff and
 	// system callers pass no tenant actor and are not subject to the rule.
-	private static async Task<bool> _ActorMayNotActOnAsync(
+	private static async Task<bool> _ActorMayActOnAsync(
 		AppDbContext dbContext,
 		Guid tenantId,
 		Guid targetUserId,
-		RoleAssignmentActor? actor,
+		RoleAssignmentActor actor,
 		CancellationToken cancellationToken
 	) {
-		if (actor?.TenantId is null) {
-			return false;
+		if (actor.TenantId is null) {
+			return true;
 		}
 
 		// Account-based, so a suspended Owner stays protected.
@@ -451,13 +477,13 @@ internal static class TenantUserMembershipOperations {
 			if (await FullAccessRoleQueries.IsFullAccessAccountAsync(
 				dbContext, accountId, cancellationToken
 			)) {
-				return !await RoleAssignmentQueries.ActorHasFullAccessAsync(
+				return await RoleAssignmentQueries.ActorHasFullAccessAsync(
 					dbContext, actor, cancellationToken
 				);
 			}
 		}
 
-		return false;
+		return true;
 	}
 
 	internal static async Task<bool> IsActiveTenantAdminAsync(

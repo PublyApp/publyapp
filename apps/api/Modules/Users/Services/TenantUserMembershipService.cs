@@ -61,18 +61,34 @@ public abstract record ReactivateTenantUserResult {
 	public sealed record Success(TenantUserData UserData) : ReactivateTenantUserResult;
 	public sealed record NotFound() : ReactivateTenantUserResult;
 	public sealed record NotSuspended() : ReactivateTenantUserResult;
+	public sealed record ActorNotFullAccess() : ReactivateTenantUserResult;
 }
 
 /// <summary>
 /// A member lifecycle action on one tenant member. A tenant <see cref="Actor"/> (built with
 /// <see cref="RoleAssignmentActor.InTenant"/>) may not act on a full-access holder unless it
-/// holds full access itself; a null or staff actor is not subject to that rule.
+/// holds full access itself; a staff actor (<see cref="RoleAssignmentActor.Staff"/>) is not
+/// subject to that rule. A tenant actor of another tenant than <see cref="TenantId"/> is a
+/// programming error and throws.
 /// </summary>
-public sealed record TenantMemberActionArgs(
-	Guid TenantId,
-	Guid UserId,
-	RoleAssignmentActor? Actor
-);
+public sealed record TenantMemberActionArgs {
+	public Guid TenantId { get; }
+	public Guid UserId { get; }
+	public RoleAssignmentActor Actor { get; }
+
+	public TenantMemberActionArgs(Guid tenantId, Guid userId, RoleAssignmentActor actor) {
+		if (actor.TenantId is { } actorTenantId && actorTenantId != tenantId) {
+			throw new ArgumentException(
+				"The acting tenant member belongs to another tenant than the target",
+				nameof(actor)
+			);
+		}
+
+		this.TenantId = tenantId;
+		this.UserId = userId;
+		this.Actor = actor;
+	}
+}
 
 public interface ITenantUserMembershipService {
 	Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
@@ -81,11 +97,6 @@ public interface ITenantUserMembershipService {
 	);
 	Task<SuspendTenantUserResult> SuspendTenantUserAsync(
 		TenantMemberActionArgs args,
-		CancellationToken cancellationToken = default
-	);
-	Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
-		Guid tenantId,
-		Guid userId,
 		CancellationToken cancellationToken = default
 	);
 	Task<BulkTenantUserActionResult> BulkRemoveUsersFromTenantAsync(
@@ -98,14 +109,8 @@ public interface ITenantUserMembershipService {
 		UpdateTenantUserDocument document,
 		CancellationToken cancellationToken = default
 	);
-	Task<SuspendTenantUserResult> SuspendTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
-		CancellationToken cancellationToken = default
-	);
 	Task<ReactivateTenantUserResult> ReactivateTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -124,17 +129,6 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 		this._DbContext = dbContext;
 		this._UploadReferences = uploadReferences;
 		_ = logger;
-	}
-
-	public async Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
-		Guid tenantId,
-		Guid userId,
-		CancellationToken cancellationToken = default
-	) {
-		return await this.RemoveUserFromTenantAsync(
-			new TenantMemberActionArgs(tenantId, userId, null),
-			cancellationToken
-		);
 	}
 
 	public async Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
@@ -274,17 +268,6 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	}
 
 	public async Task<SuspendTenantUserResult> SuspendTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
-		CancellationToken cancellationToken = default
-	) {
-		return await this.SuspendTenantUserAsync(
-			new TenantMemberActionArgs(tenantId, userId, null),
-			cancellationToken
-		);
-	}
-
-	public async Task<SuspendTenantUserResult> SuspendTenantUserAsync(
 		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
@@ -296,14 +279,12 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	}
 
 	public async Task<ReactivateTenantUserResult> ReactivateTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		return await TenantUserMembershipOperations.ReactivateTenantUserAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}

@@ -5,6 +5,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
@@ -63,8 +64,11 @@ public sealed class ReactivateTenantUserAsStaff {
 		}
 
 		var result = await tenantUserMembershipService.ReactivateTenantUserAsync(
-			tenantIdGuid,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantIdGuid,
+				userIdGuid,
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)
+			),
 			cancellationToken
 		);
 

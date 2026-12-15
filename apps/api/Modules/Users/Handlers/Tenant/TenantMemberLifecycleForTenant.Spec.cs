@@ -191,6 +191,52 @@ public sealed class TenantMemberLifecycleForTenantSpec : IClassFixture<ApiFixtur
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseAMemberWithoutFullAccessReactivatingASuspendedOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.SUSPEND.Key);
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		await this._SuspendAsync(tenantId, owner.UserId);
+
+		using var response = await this._SendAsync(LifecycleAction.Reactivate, actor, tenantId, owner.UserId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwner.Value);
+		(await this._AccountStatusAsync(tenantId, owner.UserId)).Should().Be(AccountStatus.Suspended);
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnOwnerReactivateAnotherOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var other = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		await this._SuspendAsync(tenantId, other.UserId);
+
+		using var response = await this._SendAsync(LifecycleAction.Reactivate, actor, tenantId, other.UserId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await this._AccountStatusAsync(tenantId, other.UserId)).Should().Be(AccountStatus.Active);
+	}
+
+	// Suspending an already suspended Owner answers 409 already-suspended before any rule runs
+	// (nothing to change, nothing disclosed beyond the state), so only the removal applies.
+	[Fact]
+	public async Task ItShouldRefuseAMemberWithoutFullAccessRemovingASuspendedOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.REMOVE.Key);
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		await this._SuspendAsync(tenantId, owner.UserId);
+
+		using var response = await this._SendAsync(LifecycleAction.Remove, actor, tenantId, owner.UserId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwner.Value);
+		(await this._IsMemberAsync(tenantId, owner.UserId)).Should().BeTrue();
+		(await this._AccountStatusAsync(tenantId, owner.UserId)).Should().Be(AccountStatus.Suspended);
+	}
+
+	[Fact]
 	public async Task ItShouldAnswerConflictWhenTheMemberIsAlreadySuspended() {
 		var tenantId = await this._SeedTenantAsync();
 		var actor = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.SUSPEND.Key);

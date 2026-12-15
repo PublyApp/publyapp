@@ -3,13 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Users.Services;
 
 public sealed record TenantUserCompanyIdsArgs(
 	Guid UserId,
-	IReadOnlyCollection<Guid> TenantIds
+	IReadOnlyCollection<Guid> TenantIds,
+	RoleAssignmentActor Actor
 );
 
 public sealed record AssignTenantUserCompaniesArgs(
@@ -206,7 +208,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				var result =
 					await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
 						this._DbContext,
-						new TenantMemberActionArgs(tenantId, userId, null),
+						new TenantMemberActionArgs(tenantId, userId, args.Actor),
 						token
 					);
 
@@ -231,7 +233,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				var result =
 					await TenantUserMembershipOperations.SuspendTenantUserAsync(
 						this._DbContext,
-						new TenantMemberActionArgs(tenantId, userId, null),
+						new TenantMemberActionArgs(tenantId, userId, args.Actor),
 						token
 					);
 
@@ -256,8 +258,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				var result =
 					await TenantUserMembershipOperations.ReactivateTenantUserAsync(
 						this._DbContext,
-						tenantId,
-						userId,
+						new TenantMemberActionArgs(tenantId, userId, args.Actor),
 						token
 					);
 

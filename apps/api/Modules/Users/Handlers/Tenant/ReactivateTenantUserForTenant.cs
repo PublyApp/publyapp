@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -21,6 +22,7 @@ public sealed class ReactivateTenantUserForTenant {
 		Ok<Staff.ReactivateTenantUserResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
 		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string userId,
@@ -45,8 +47,11 @@ public sealed class ReactivateTenantUserForTenant {
 		}
 
 		var result = await tenantUserMembershipService.ReactivateTenantUserAsync(
-			tenantId,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantId,
+				userIdGuid,
+				RoleAssignmentActor.InTenant(actorUserId, tenantId)
+			),
 			cancellationToken
 		);
 
@@ -63,6 +68,8 @@ public sealed class ReactivateTenantUserForTenant {
 				return TenantMemberRefusalProblems.NotAMember();
 			case UserServices.ReactivateTenantUserResult.NotSuspended:
 				return TenantMemberRefusalProblems.NotSuspended();
+			case UserServices.ReactivateTenantUserResult.ActorNotFullAccess:
+				return TenantMemberRefusalProblems.CannotActOnOwner();
 			default:
 				throw new InvalidOperationException(
 					$"Unknown reactivate tenant user result: {result.GetType().Name}"
