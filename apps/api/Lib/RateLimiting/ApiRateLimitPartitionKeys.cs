@@ -42,8 +42,14 @@ internal static class ApiRateLimitPartitionKeys {
 	public static string GetValidatedUser(
 		HttpContext context
 	) {
-		var userId = ApiRateLimitPartitionKeys
-			.GetValidatedSessionData(context)?.User.Id;
+		var sessionData = ApiRateLimitPartitionKeys.GetValidatedSessionData(context);
+		// An impersonation session carries the target's user id: give it its own
+		// bucket so a staff member cannot spend the owner's attempts.
+		if (sessionData?.Session is { IsImpersonation: true, Id: Guid impersonationId }) {
+			return $"impersonation:{ApiRateLimitPartitionKeys.Hash(impersonationId.ToString("D"))}";
+		}
+
+		var userId = sessionData?.User.Id;
 		return userId is Guid id
 			? $"user:{ApiRateLimitPartitionKeys.Hash(id.ToString("D"))}"
 			: ApiRateLimitPartitionKeys.GetSessionFingerprint(context);

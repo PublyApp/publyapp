@@ -1,3 +1,5 @@
+
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
@@ -13,7 +15,7 @@ public sealed record ChangeOwnPasswordArgs(
 );
 
 public abstract record ChangeOwnPasswordResult {
-	public sealed record Success(int RevokedSessionCount) : ChangeOwnPasswordResult;
+	public sealed record Success(int RevokedSessionCount, string Email) : ChangeOwnPasswordResult;
 	public sealed record UserNotFound() : ChangeOwnPasswordResult;
 	public sealed record CurrentPasswordIncorrect() : ChangeOwnPasswordResult;
 	public sealed record NewPasswordSameAsCurrent() : ChangeOwnPasswordResult;
@@ -23,7 +25,10 @@ public interface IAccountPasswordService {
 	/// <summary>
 	/// Replaces the user's password once the current one is proven, then signs out
 	/// every other ordinary session of the user. The session that made the change
-	/// stays signed in.
+	/// stays signed in. The new hash and the revocation commit together or not at all.
+	/// Impersonation sessions that target the user are kept on purpose: they are
+	/// staff-owned, short-lived and bound to one tenant, and were not opened with
+	/// the user's credential.
 	/// </summary>
 	Task<ChangeOwnPasswordResult> ChangeOwnPasswordAsync(
 		ChangeOwnPasswordArgs args,
@@ -32,19 +37,22 @@ public interface IAccountPasswordService {
 }
 
 /// <summary>
-/// Composes the user store and the session store (no direct DbContext access):
-/// the password lives on the shared <c>User</c> identity, so the same rule serves
+/// Composes the user store and the session store and owns the transaction around
+/// them (services own transactions, api-module-structure.md). The password lives on the shared <c>User</c> identity, so the same rule serves
 /// every surface that lets a signed-in user change their own credential.
 /// </summary>
 [Service(ServiceLifetime.Scoped)]
 public class AccountPasswordService : IAccountPasswordService {
+	private readonly AppDbContext _DbContext;
 	private readonly IUserService _UserService;
 	private readonly ISessionService _SessionService;
 
 	public AccountPasswordService(
+		AppDbContext dbContext,
 		IUserService userService,
 		ISessionService sessionService
 	) {
+		this._DbContext = dbContext;
 		this._UserService = userService;
 		this._SessionService = sessionService;
 	}
@@ -74,6 +82,10 @@ public class AccountPasswordService : IAccountPasswordService {
 			return new ChangeOwnPasswordResult.NewPasswordSameAsCurrent();
 		}
 
+		// One transaction: if the revocation fails, the password must not change.
+		await using var transaction = await this._DbContext.Database
+			.BeginTransactionAsync(cancellationToken);
+
 		// Compare-and-swap on the stored hash: a concurrent reset or change makes the
 		// password the caller proved stale, and it must not be overwritten.
 		var swapped = await this._UserService.UpgradePasswordHashAsync(
@@ -94,6 +106,8 @@ public class AccountPasswordService : IAccountPasswordService {
 			cancellationToken
 		);
 
-		return new ChangeOwnPasswordResult.Success(revoked);
+		await transaction.CommitAsync(cancellationToken);
+
+		return new ChangeOwnPasswordResult.Success(revoked, user.Email);
 	}
 }

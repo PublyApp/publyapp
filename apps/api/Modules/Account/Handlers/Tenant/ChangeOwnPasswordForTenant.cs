@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
@@ -52,6 +53,8 @@ public sealed class ChangeOwnPasswordForTenant {
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IAccountPasswordService accountPasswordService,
 		[FromServices] IAuditLogService auditLogService,
+		[FromServices] IAuthEmailService emailService,
+		[FromServices] ILogger<ChangeOwnPasswordForTenant> logger,
 		CancellationToken cancellationToken
 	) {
 		if (authContext.UserId is not Guid userId
@@ -93,6 +96,11 @@ public sealed class ChangeOwnPasswordForTenant {
 					),
 					cancellationToken
 				);
+				ChangeOwnPasswordForTenant._NotifyBestEffort(
+					emailService,
+					logger,
+					success.Email
+				);
 				return TypedResults.Ok(
 					ApiResponse.Create(
 						"Password changed",
@@ -118,6 +126,31 @@ public sealed class ChangeOwnPasswordForTenant {
 					$"Unhandled ChangeOwnPasswordResult: {result.GetType().Name}"
 				);
 		}
+	}
+
+	// Best effort and not request-scoped, like the reset flow: a mail failure is
+	// logged and never fails a change that is already committed.
+	private static void _NotifyBestEffort(
+		IAuthEmailService emailService,
+		ILogger<ChangeOwnPasswordForTenant> logger,
+		string email
+	) {
+		_ = Task.Run(
+			async () => {
+				try {
+					await emailService.SendPasswordChangedNotificationEmailAsync(email);
+				} catch (Exception ex) {
+					if (logger.IsEnabled(LogLevel.Error)) {
+						logger.LogError(
+							ex,
+							"Error sending password changed notification email to {Email}",
+							email
+						);
+					}
+				}
+			},
+			CancellationToken.None
+		);
 	}
 
 	private static AppValidationProblemHttpResult _FieldProblem(

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -203,6 +204,58 @@ public sealed class ChangeOwnPasswordForTenantSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+	}
+
+	[Fact]
+	public async Task ItShouldSendThePasswordChangedNoticeInEnglishAndFrench() {
+		var (tenantId, email, _) = await this._SeedMemberAsync();
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+
+		using var response = await this._ChangeAsync(
+			token, tenantId, TestConstants.SeedPassword, ChangeOwnPasswordForTenantSpec._NewPassword
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var sent = await this._WaitForEmailAsync(email);
+		sent.Should().NotBeNull();
+		Assert.NotNull(sent);
+		sent.Subject.Should().Contain("password was changed").And.Contain("mot de passe a été modifié");
+		sent.HtmlBody.Should().NotContain(TestConstants.SeedPassword)
+			.And.NotContain(ChangeOwnPasswordForTenantSpec._NewPassword);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepTheChangeWhenTheNoticeCannotBeSent() {
+		var (tenantId, email, userId) = await this._SeedMemberAsync();
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+		var before = await this._GetPasswordHashAsync(userId);
+		var adapter = this._Fixture.GetMemoryEmailAdapter();
+		adapter.FailWith = request => request.To == email
+			? new EmailProviderPermanentException("provider_rejected:spec")
+			: null;
+
+		try {
+			using var response = await this._ChangeAsync(
+				token, tenantId, TestConstants.SeedPassword, ChangeOwnPasswordForTenantSpec._NewPassword
+			);
+
+			response.StatusCode.Should().Be(HttpStatusCode.OK);
+			(await this._GetPasswordHashAsync(userId)).Should().NotBe(before);
+		} finally {
+			adapter.FailWith = null;
+		}
+	}
+
+	private async Task<EmailRequest?> _WaitForEmailAsync(string to) {
+		var adapter = this._Fixture.GetMemoryEmailAdapter();
+		for (var attempt = 0; attempt < 50; attempt++) {
+			var sent = adapter.SentEmails.FirstOrDefault(e => e.To == to);
+			if (sent is not null) {
+				return sent;
+			}
+			await Task.Delay(100);
+		}
+		return null;
 	}
 
 	private async Task<HttpResponseMessage> _ChangeAsync(
