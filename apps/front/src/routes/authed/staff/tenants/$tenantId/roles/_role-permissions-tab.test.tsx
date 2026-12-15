@@ -191,46 +191,6 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
-	buildStaffTenantPermissionGroupColumns: (
-		groups: typeof PERMISSION_GROUPS,
-	) => {
-		const leftFlow = [
-			'posts',
-			'media',
-			'calendar',
-			'invitations',
-			'audit_logs',
-			'modules',
-		];
-		const rightFlow = [
-			'channels',
-			'approvals',
-			'analytics',
-			'members',
-			'settings',
-			'billing',
-			'roles',
-		];
-		const groupByModuleKey = new Map(
-			groups.map((group) => [group.moduleKey, group]),
-		);
-		return [
-			leftFlow.flatMap((moduleKey) => {
-				const group = groupByModuleKey.get(moduleKey);
-				if (group) {
-					return [group];
-				}
-				return [];
-			}),
-			rightFlow.flatMap((moduleKey) => {
-				const group = groupByModuleKey.get(moduleKey);
-				if (group) {
-					return [group];
-				}
-				return [];
-			}),
-		];
-	},
 	getStaffTenantRolePermissionKeysCacheSnapshot: (queryClient: {
 		getQueryData: () => { permissionKeys: string[] };
 		getQueryState: () => { dataUpdateCount: number };

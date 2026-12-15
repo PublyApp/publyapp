@@ -66,6 +66,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.TenantEmailOperation
 	)]
 	[InlineData(
+		"InviteTenantUserForTenant",
+		ApiRateLimitPolicies.TenantEmailOperation
+	)]
+	[InlineData(
 		"ExportAuditLogs",
 		ApiRateLimitPolicies.Export
 	)]
@@ -76,6 +80,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 	[InlineData(
 		"CreateStaffUpload",
 		ApiRateLimitPolicies.Upload
+	)]
+	[InlineData(
+		"ChangeOwnPasswordForTenant",
+		ApiRateLimitPolicies.CredentialChange
 	)]
 	[InlineData(
 		"ResolveTenantRoleNamesAsStaff",

@@ -618,6 +618,16 @@ export interface BulkTenantActionResult extends AdditionalDataHolder, Parsable {
      */
     succeededCount?: number | null;
 }
+export interface ChangeOwnPasswordBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The currentPassword property
+     */
+    currentPassword?: UntypedNode | null;
+    /**
+     * The newPassword property
+     */
+    newPassword?: UntypedNode | null;
+}
 export interface CheckEmailVerificationTokenResult extends AdditionalDataHolder, Parsable {
     /**
      * The resetPasswordUrl property
@@ -1104,6 +1114,15 @@ export function createBulkTenantActionFailedItemFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createBulkTenantActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkTenantActionResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ChangeOwnPasswordBody}
+ */
+// @ts-ignore
+export function createChangeOwnPasswordBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoChangeOwnPasswordBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1680,6 +1699,15 @@ export function createGetTenantAsStaffResultFromDiscriminatorValue(parseNode: Pa
 // @ts-ignore
 export function createGetTenantRoleByIdResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoGetTenantRoleByIdResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {GetTenantRoleForTenantResponse}
+ */
+// @ts-ignore
+export function createGetTenantRoleForTenantResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoGetTenantRoleForTenantResponse;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -4064,6 +4092,18 @@ export function deserializeIntoBulkTenantActionResult(bulkTenantActionResult: Pa
 }
 /**
  * The deserialization information for the current model
+ * @param ChangeOwnPasswordBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoChangeOwnPasswordBody(changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "currentPassword": n => { changeOwnPasswordBody.currentPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "newPassword": n => { changeOwnPasswordBody.newPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param CheckEmailVerificationTokenResult The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -4944,6 +4984,18 @@ export function deserializeIntoGetTenantAsStaffResult(getTenantAsStaffResult: Pa
 export function deserializeIntoGetTenantRoleByIdResponse(getTenantRoleByIdResponse: Partial<GetTenantRoleByIdResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "role": n => { getTenantRoleByIdResponse.role = n.getObjectValue<TenantRoleItem>(createTenantRoleItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param GetTenantRoleForTenantResponse The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoGetTenantRoleForTenantResponse(getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "permissionKeys": n => { getTenantRoleForTenantResponse.permissionKeys = n.getCollectionOfPrimitiveValues<string>("string"); },
+        "role": n => { getTenantRoleForTenantResponse.role = n.getObjectValue<TenantRoleItem>(createTenantRoleItemFromDiscriminatorValue); },
     }
 }
 /**
@@ -7750,6 +7802,16 @@ export interface GetTenantRoleByIdResponse extends AdditionalDataHolder, Parsabl
      */
     role?: TenantRoleItem | null;
 }
+export interface GetTenantRoleForTenantResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * Stored permission keys. Empty for the full-access role, which grantseverything without storing rows: read `Role.IsFullAccess` first.
+     */
+    permissionKeys?: string[] | null;
+    /**
+     * The role property
+     */
+    role?: TenantRoleItem | null;
+}
 export interface GetTenantUsageAsStaffResult extends AdditionalDataHolder, Parsable {
     /**
      * Freshness contract: the UTC instant this snapshot was computed at. TheUI renders it next to the numbers so a stale payload never poses asfresh data (transparent-failure/honesty product rule).
@@ -9723,6 +9785,19 @@ export function serializeBulkTenantActionResult(writer: SerializationWriter, bul
 }
 /**
  * Serializes information the current object
+ * @param ChangeOwnPasswordBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeChangeOwnPasswordBody(writer: SerializationWriter, changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!changeOwnPasswordBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("currentPassword", changeOwnPasswordBody.currentPassword);
+    writer.writeObjectValue("newPassword", changeOwnPasswordBody.newPassword);
+    writer.writeAdditionalData(changeOwnPasswordBody.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param CheckEmailVerificationTokenResult The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -10668,6 +10743,19 @@ export function serializeGetTenantRoleByIdResponse(writer: SerializationWriter, 
     if (!getTenantRoleByIdResponse || isSerializingDerivedType) { return; }
     writer.writeObjectValue<TenantRoleItem>("role", getTenantRoleByIdResponse.role, serializeTenantRoleItem);
     writer.writeAdditionalData(getTenantRoleByIdResponse.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param GetTenantRoleForTenantResponse The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeGetTenantRoleForTenantResponse(writer: SerializationWriter, getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!getTenantRoleForTenantResponse || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfPrimitiveValues<string>("permissionKeys", getTenantRoleForTenantResponse.permissionKeys);
+    writer.writeObjectValue<TenantRoleItem>("role", getTenantRoleForTenantResponse.role, serializeTenantRoleItem);
+    writer.writeAdditionalData(getTenantRoleForTenantResponse.additionalData);
 }
 /**
  * Serializes information the current object

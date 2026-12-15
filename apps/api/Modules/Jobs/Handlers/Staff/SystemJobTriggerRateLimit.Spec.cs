@@ -210,6 +210,9 @@ public sealed class SystemJobTriggerRateLimitSpec : IClassFixture<ApiFixture> {
 			// stays generous so login/setup traffic never trips anything else.
 			SystemJobTrigger: new RateLimitWindowSettings(
 				permitLimit, longWindowSeconds
+			),
+			CredentialChange: new RateLimitWindowSettings(
+				generousOtherLimits, longWindowSeconds
 			)
 		);
 

@@ -1349,6 +1349,8 @@
 	"tenant-user-removed-success": "Utilisateur retiré de l'organisation avec succès.",
 	"permission-assigned-success": "Autorisation attribuée avec succès.",
 	"permission-unassigned-success": "Autorisation retirée avec succès.",
+	"permission-granted": "Accordée",
+	"permission-not-granted": "Non accordée",
 	"role-member-assigned-success": "Membre attribué avec succès.",
 	"role-member-unassigned-success": "Membre retiré avec succès.",
 	"image-uploaded-success": "Image importée avec succès.",
