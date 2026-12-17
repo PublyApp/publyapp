@@ -97,16 +97,12 @@ public sealed class PasswordLogin {
 
 			// No actor exists for an unknown email: the event keeps the
 			// attempted email and the classified reason, never a credential.
-			await PasswordLogin._LogFailureAsync(
+			return await PasswordLogin._InvalidCredentialsAsync(
 				auditLogService,
 				userId: null,
 				email,
 				SignInFailureReasons.UnknownAccount,
 				cancellationToken
-			);
-			return TypedProblems.BadRequest(
-				"Invalid email or password",
-				ResponseKeys.InvalidEmailOrPassword
 			);
 		}
 
@@ -141,33 +137,36 @@ public sealed class PasswordLogin {
 		// Verify the password
 		var verification = PasswordUtils.VerifyPassword(password, user.Password);
 		if (!verification.Matches) {
-			await PasswordLogin._LogFailureAsync(
+			return await PasswordLogin._InvalidCredentialsAsync(
 				auditLogService,
 				user.Id,
 				email,
 				SignInFailureReasons.WrongPassword,
 				cancellationToken
 			);
-			return TypedProblems.BadRequest(
-				"Invalid email or password",
-				ResponseKeys.InvalidEmailOrPassword
-			);
 		}
 
-		// Upgrade an old-format or low-cost hash. Conditional on the stored hash
-		// being unchanged, so a concurrent password reset is never overwritten.
-		if (verification.NeedsRehash) {
-			_ = await userService.UpgradePasswordHashAsync(
-				new UpgradePasswordHashArgs(
-					user.GetRequiredId(),
-					user.Password,
-					PasswordUtils.HashPassword(password)
-				),
+		// The stored hash may have changed since it was read (a reset or an own-password
+		// change): the session is only opened while it is still the one just verified, and
+		// a lost race gets the very answer of a wrong password. An old-format or low-cost
+		// hash is upgraded in the same guarded write.
+		var session = await sessionService.CreateSessionForVerifiedPasswordAsync(
+			new VerifiedPasswordSessionArgs(
+				user.GetRequiredId(),
+				user.Password,
+				verification.NeedsRehash ? PasswordUtils.HashPassword(password) : null
+			),
+			cancellationToken
+		);
+		if (session is null) {
+			return await PasswordLogin._InvalidCredentialsAsync(
+				auditLogService,
+				user.Id,
+				email,
+				SignInFailureReasons.WrongPassword,
 				cancellationToken
 			);
 		}
-
-		var session = await sessionService.CreateSessionForUser(user, cancellationToken);
 
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
@@ -183,6 +182,20 @@ public sealed class PasswordLogin {
 			SessionExpiresAt = session.ExpiresAt,
 			SessionExpiresInMs = (session.ExpiresAt - DateTime.UtcNow).TotalMilliseconds
 		});
+	}
+
+	private static async Task<AppBadRequestHttpResult> _InvalidCredentialsAsync(
+		IAuditLogService auditLogService,
+		Guid? userId,
+		string email,
+		string reason,
+		CancellationToken cancellationToken
+	) {
+		await PasswordLogin._LogFailureAsync(auditLogService, userId, email, reason, cancellationToken);
+		return TypedProblems.BadRequest(
+			"Invalid email or password",
+			ResponseKeys.InvalidEmailOrPassword
+		);
 	}
 
 	private static async Task _LogFailureAsync(
