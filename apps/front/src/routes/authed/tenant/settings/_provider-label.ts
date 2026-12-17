@@ -14,6 +14,7 @@ const AGGREGATOR_NETWORK_NAMES: ReadonlyMap<string, string> = new Map([
 	['reddit', 'Reddit'],
 	['threads', 'Threads'],
 	['telegram', 'Telegram'],
+	['whatsapp', 'WhatsApp'],
 	['snapchat', 'Snapchat'],
 	['googlebusiness', 'Google Business Profile'],
 ]);
