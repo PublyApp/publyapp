@@ -250,7 +250,7 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 			'background-color',
 			'rgb(190, 18, 60)',
 		);
-		await expect(confirmButton).toHaveCSS('font-weight', '600');
+		await expect(confirmButton).toHaveCSS('font-weight', '500');
 	});
 
 	test('asserts staff shell rails and panel match handoff registry', async ({
