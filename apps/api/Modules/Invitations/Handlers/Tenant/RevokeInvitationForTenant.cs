@@ -33,9 +33,7 @@ public sealed class RevokeInvitationForTenant {
 		}
 
 		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
+			throw new InvalidOperationException($"{nameof(authContext.TenantId)} is not a GUID");
 		}
 
 		var actorUserId = authContext.GetRequiredTenantAccount().UserId;

@@ -7,9 +7,8 @@ namespace PublyApp.Api.Modules.Invitations.Services;
 
 /// <summary>
 /// The conditional UPDATEs (<c>WHERE status = pending</c>) that decide an accept against a
-/// revoke: when they race the database lets exactly one of them change the row and the loser
-/// sees zero rows. The accept methods still call <c>Invitation.Accept</c> afterwards; that save
-/// only repeats the values this UPDATE already wrote inside the locked transaction.
+/// revoke: the database lets exactly one change the row, the loser sees zero rows. The accept
+/// methods' later <c>Invitation.Accept</c> save only repeats what this UPDATE already wrote.
 /// </summary>
 internal static class InvitationStatusTransitions {
 	public static async Task<int> RevokePendingAsync(

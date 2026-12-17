@@ -22,20 +22,15 @@ public static class TenantInvitationActionProblems {
 	}
 
 	public static AppConflictHttpResult NotPending(InvitationNotPendingReason reason) {
-		return reason switch {
-			InvitationNotPendingReason.Accepted => TypedProblems.Conflict(
-				"This invitation has already been accepted",
-				ResponseKeys.InvitationTokenAlreadyAccepted
-			),
-			InvitationNotPendingReason.Revoked => TypedProblems.Conflict(
-				"This invitation has been revoked",
-				ResponseKeys.InvitationTokenRevoked
-			),
-			InvitationNotPendingReason.Expired => TypedProblems.Conflict(
-				"This invitation has expired",
-				ResponseKeys.InvitationTokenExpired
-			),
+		var (detail, key) = reason switch {
+			InvitationNotPendingReason.Accepted => (
+				"This invitation has already been accepted", ResponseKeys.InvitationTokenAlreadyAccepted),
+			InvitationNotPendingReason.Revoked => (
+				"This invitation has been revoked", ResponseKeys.InvitationTokenRevoked),
+			InvitationNotPendingReason.Expired => (
+				"This invitation has expired", ResponseKeys.InvitationTokenExpired),
 			_ => throw new InvalidOperationException("Unsupported invitation state"),
 		};
+		return TypedProblems.Conflict(detail, key);
 	}
 }

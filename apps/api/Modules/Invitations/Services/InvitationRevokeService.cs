@@ -22,10 +22,7 @@ public interface IInvitationRevokeService {
 		Guid invitationId,
 		CancellationToken cancellationToken = default);
 
-	/// <summary>
-	/// Tenant self-service revoke: only a pending, unexpired invitation of this tenant. Unlike
-	/// the staff paths, an already-revoked or expired invitation is refused, not a no-op.
-	/// </summary>
+	/// <summary>Tenant revoke: unlike staff, an already revoked or expired invitation is refused.</summary>
 	Task<TenantInvitationActionResult> RevokeInvitationForTenantAsync(
 		TenantInvitationActionArgs args,
 		CancellationToken cancellationToken = default);
@@ -96,11 +93,8 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 		);
 	}
 
-	// Bulk path is hand-rolled (one SELECT + one conditional UPDATE) rather than
-	// looping RevokeInvitationForStaffAsync because the per-item method round-trips
-	// the DB once per id. It shares _Classify and InvitationStatusTransitions with the
-	// per-item path; if revoke ever grows side effects (email, webhook, audit log),
-	// they must be replayed here too — they are currently invoked at the handler layer.
+	// Hand-rolled (one SELECT + one conditional UPDATE) to avoid a round trip per id; it shares
+	// _Classify with the per-item path. Side effects (audit log) stay at the handler layer.
 	public async Task<BulkStaffInvitationActionResult> BulkRevokeStaffInvitationsAsync(
 		IReadOnlyCollection<Guid> invitationIds,
 		CancellationToken cancellationToken = default

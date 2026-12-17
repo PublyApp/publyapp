@@ -9,10 +9,7 @@ using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Services;
 
-/// <summary>
-/// Resends the e-mail of a pending invitation of the caller's tenant. Revoking has no
-/// tenant-specific code: it is <see cref="IInvitationRevokeService"/>.
-/// </summary>
+/// <summary>Resends the e-mail of a pending invitation of the caller's tenant.</summary>
 public interface ITenantInvitationResendService {
 	Task<TenantInvitationActionResult> ResendAsync(
 		TenantInvitationActionArgs args,
@@ -29,8 +26,7 @@ public sealed class TenantInvitationResendService : ITenantInvitationResendServi
 		this._JobEnqueuer = jobEnqueuer;
 	}
 
-	// Resending is an explicit action: it re-sends the same invitation (same token, same
-	// expiry — like the staff resend) and each call enqueues one more e-mail. The job
+	// Same token and expiry as the staff resend; each call enqueues one more e-mail. The job
 	// rechecks eligibility under a row lock at send time, so a racing revoke is never mailed.
 	public async Task<TenantInvitationActionResult> ResendAsync(
 		TenantInvitationActionArgs args,
