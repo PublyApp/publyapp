@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
 	useRolePickerState,
@@ -71,5 +71,20 @@ describe('useRolePickerState', () => {
 		);
 		expect(failed.status).toBe('error');
 		expect(failed.error).toBeInstanceOf(Error);
+	});
+
+	test('offers a retry only while the page is in error', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		const refetch = vi.fn<() => void>();
+
+		const failed = result.current.view(
+			page([], null, { isError: true, error: new Error('boom'), refetch }),
+		);
+		failed.retry?.();
+
+		expect(refetch).toHaveBeenCalledTimes(1);
+		expect(
+			result.current.view(page(['a'], null, { refetch })).retry,
+		).toBeUndefined();
 	});
 });

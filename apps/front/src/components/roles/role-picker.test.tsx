@@ -13,6 +13,7 @@ const LABELS: TestLabelMap = {
 	'search-roles': 'Search roles',
 	'no-roles-available': 'No roles are available.',
 	'role-picker-load-more': 'Load more',
+	retry: 'Retry',
 	'role-picker-remove': 'Remove {{name}}',
 	'roles-selected-count': '{{count}} selected',
 };
@@ -161,6 +162,48 @@ describe('RolePicker', () => {
 		expect(screen.getByText('Unable to load roles.')).toBeTruthy();
 		expect(screen.getByRole('combobox').getAttribute('aria-invalid')).toBe(
 			'true',
+		);
+	});
+
+	test('a failed load shows the error with a retry and no empty list over it', async () => {
+		const onRetry = vi.fn<() => void>();
+		renderPicker({
+			options: [],
+			status: 'error',
+			error: 'Unable to load roles.',
+			onRetry,
+		});
+
+		await open();
+
+		expect(screen.getByText('Unable to load roles.')).toBeTruthy();
+		expect(screen.queryByRole('listbox')).toBeNull();
+		expect(screen.queryByText(/No roles are available/)).toBeNull();
+		await userEvent
+			.setup()
+			.click(screen.getByRole('button', { name: 'Retry' }));
+		expect(onRetry).toHaveBeenCalledTimes(1);
+	});
+
+	test('the list opens inside the field, so a drawer body scrolls it', async () => {
+		renderPicker();
+
+		await open();
+
+		expect(
+			screen.getByTestId('role-picker').contains(screen.getByRole('listbox')),
+		).toBe(true);
+	});
+
+	test('uses the shared menu highlight and the plain field background', async () => {
+		renderPicker();
+		await open();
+
+		expect(screen.getByTestId('role-picker-option-role-1').className).toContain(
+			'color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)',
+		);
+		expect(screen.getByRole('combobox').parentElement?.className).not.toContain(
+			'bg-input',
 		);
 	});
 });

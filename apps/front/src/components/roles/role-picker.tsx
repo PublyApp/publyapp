@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderFieldHelper } from '~/components/field/field-helper-text';
+import { Button } from '~/components/ui/button';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 
 import type { RolePickerOption } from './role-picker-options';
@@ -20,11 +21,14 @@ export type RolePickerProps = {
 	error?: string;
 	/** Set when the server has more roles for this search. */
 	onLoadMore?: () => void;
+	/** Set while the load failed: re-runs it. */
+	onRetry?: () => void;
 	isDisabled?: boolean;
 };
 
+// The highlight every other menu uses (dropdown-menu, select).
 const OPTION_CLASS =
-	'flex cursor-default flex-col rounded-md px-3 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:opacity-60';
+	'flex cursor-default flex-col rounded-[var(--publy-radius-menu-item)] px-3 py-1.5 text-sm outline-none data-highlighted:bg-[color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)] data-disabled:opacity-60';
 
 /**
  * Role autocomplete: the user types, the SERVER searches (an organisation can
@@ -43,15 +47,23 @@ export const RolePicker = ({
 	status,
 	error,
 	onLoadMore,
+	onRetry,
 	isDisabled = false,
 }: RolePickerProps) => {
 	const { t } = useTranslation('common');
 	const labelId = useId();
 	const helperId = `${labelId}-helper`;
 	const anchorRef = useRef<HTMLDivElement | null>(null);
+	// The list opens inside the field's own container, so a drawer body scrolls
+	// it instead of the list covering the drawer header.
+	const listHostRef = useRef<HTMLDivElement | null>(null);
 
 	return (
-		<div className="space-y-1.5" data-testid="role-picker">
+		<div
+			ref={listHostRef}
+			className="relative space-y-1.5"
+			data-testid="role-picker"
+		>
 			<p id={labelId} className="text-[13px] font-medium text-foreground">
 				{label}
 				{selected.length > 0 ? (
@@ -76,7 +88,7 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[var(--publy-radius-input)] border border-border bg-input/50 px-2 py-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive"
+					className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[var(--publy-radius-input)] bg-background px-2 py-1 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/40"
 				>
 					{selected.map((option) => (
 						<Combobox.Chip
@@ -101,56 +113,66 @@ export const RolePicker = ({
 					/>
 					{status === 'pending' ? <LoadingSpinner /> : null}
 				</Combobox.Chips>
-				<Combobox.Portal>
-					<Combobox.Positioner
-						anchor={anchorRef}
-						sideOffset={6}
-						className="isolate z-(--publy-z-menu) outline-none"
-					>
-						<Combobox.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-y-auto rounded-[10px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
-							<Combobox.List>
-								{(option: RolePickerOption) => (
-									<Combobox.Item
-										key={option.id}
-										value={option}
-										disabled={option.disabledReason !== undefined}
-										className={OPTION_CLASS}
-										data-testid={`role-picker-option-${option.id}`}
+				{status === 'error' && options.length === 0 ? null : (
+					<Combobox.Portal container={listHostRef}>
+						<Combobox.Positioner
+							anchor={anchorRef}
+							sideOffset={6}
+							collisionAvoidance={{ side: 'none', align: 'shift' }}
+							className="isolate z-(--publy-z-menu) outline-none"
+						>
+							<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-[10px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
+								<Combobox.List>
+									{(option: RolePickerOption) => (
+										<Combobox.Item
+											key={option.id}
+											value={option}
+											disabled={option.disabledReason !== undefined}
+											className={OPTION_CLASS}
+											data-testid={`role-picker-option-${option.id}`}
+										>
+											<span className="truncate font-medium">
+												{option.label}
+											</span>
+											<span className="truncate text-xs text-muted-foreground">
+												{option.disabledReason ?? option.description}
+											</span>
+										</Combobox.Item>
+									)}
+								</Combobox.List>
+								<Combobox.Empty>
+									{status === 'ready' ? (
+										<p className="px-3 py-2 text-[13px] text-muted-foreground">
+											{t('no-roles-available')}
+										</p>
+									) : null}
+								</Combobox.Empty>
+								{onLoadMore === undefined ? null : (
+									<button
+										type="button"
+										className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
+										// Keeps the input focused: the list must stay open.
+										onMouseDown={(event) => event.preventDefault()}
+										onClick={onLoadMore}
 									>
-										<span className="truncate font-medium">{option.label}</span>
-										<span className="truncate text-xs text-muted-foreground">
-											{option.disabledReason ?? option.description}
-										</span>
-									</Combobox.Item>
+										{t('role-picker-load-more')}
+									</button>
 								)}
-							</Combobox.List>
-							<Combobox.Empty>
-								{status === 'ready' ? (
-									<p className="px-3 py-2 text-[13px] text-muted-foreground">
-										{t('no-roles-available')}
-									</p>
-								) : null}
-							</Combobox.Empty>
-							{onLoadMore === undefined ? null : (
-								<button
-									type="button"
-									className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
-									// Keeps the input focused: the list must stay open.
-									onMouseDown={(event) => event.preventDefault()}
-									onClick={onLoadMore}
-								>
-									{t('role-picker-load-more')}
-								</button>
-							)}
-						</Combobox.Popup>
-					</Combobox.Positioner>
-				</Combobox.Portal>
+							</Combobox.Popup>
+						</Combobox.Positioner>
+					</Combobox.Portal>
+				)}
 			</Combobox.Root>
 			{renderFieldHelper({
 				helper: error,
 				isInvalid: error !== undefined,
 				helperId,
 			})}
+			{status === 'error' && onRetry !== undefined ? (
+				<Button type="button" variant="ghost" size="sm" onClick={onRetry}>
+					{t('retry')}
+				</Button>
+			) : null}
 		</div>
 	);
 };

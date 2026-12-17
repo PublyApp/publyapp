@@ -54,6 +54,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		isPending: rolesQuery.isPending,
 		isError: rolesQuery.isError,
 		error: rolesQuery.error,
+		refetch: rolesQuery.refetch,
 	});
 	const knownRoles = useKnownRoles(view.rows);
 	const toOption = (row: StaffTenantRoleRow) => toRolePickerOption(row, t);
@@ -65,6 +66,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		status: view.status,
 		error: toRoleLoadErrorMessage(view.error, t('unable-to-load-roles')),
 		onLoadMore: view.loadMore,
+		onRetry: view.retry,
 		// A session-killing failure bounces through the central 401 redirect
 		// instead of leaving a stale picker.
 		isFatal: rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error),
