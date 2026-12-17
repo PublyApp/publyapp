@@ -6,11 +6,9 @@ import { Button } from '~/components/ui/button';
 import type { RolePickerProps } from './role-picker';
 import type { RolePickerOption } from './role-picker-options';
 
-// The highlight every other menu uses (dropdown-menu, select).
 const OPTION_CLASS =
 	'flex cursor-default flex-col rounded-[var(--publy-radius-menu-item)] px-3 py-1.5 text-sm outline-none data-highlighted:bg-[color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)] data-disabled:opacity-60';
 
-// Keeps the input focused: the list must stay open.
 const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
