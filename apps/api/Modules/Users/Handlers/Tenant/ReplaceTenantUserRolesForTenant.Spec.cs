@@ -137,7 +137,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { own, bad } });
 
 			response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-			await response.ShouldBeValidationProblemAsync(ResponseKeys.NotFound.Value);
+			await response.ShouldBeValidationProblemAsync(ResponseKeys.MemberRolesGone.Value);
 			(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([old]);
 		}
 	}
@@ -154,7 +154,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = tooMany });
 
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-		await response.ShouldBeValidationProblemAsync(ResponseKeys.MaxRolesPerUserExceeded.Value);
+		await response.ShouldBeValidationProblemAsync(ResponseKeys.MemberRolesLimit.Value);
 	}
 
 	[Fact]
@@ -220,7 +220,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			using var response = await this._PutAsync(actor, tenantId, userId, new { roleIds = new[] { ownerRole } });
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-			await response.ShouldBeProblemAsync(ResponseKeys.Forbidden.Value);
+			await response.ShouldBeProblemAsync(ResponseKeys.MemberRolesOwnerReserved.Value);
 			(await this._RoleIdsAsync(tenantId, userId)).Should().NotContain(ownerRole);
 		}
 	}
@@ -271,7 +271,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 
 		using var refused = await this._PutAsync(sole, tenantId, sole.UserId, new { roleIds = new[] { plain } });
 		refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
-		await refused.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastAdmin.Value);
+		await refused.ShouldBeProblemAsync(ResponseKeys.CannotDemoteLastAdmin.Value);
 		(await this._RoleIdsAsync(tenantId, sole.UserId)).Should().BeEquivalentTo([ownerRole]);
 
 		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);

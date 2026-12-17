@@ -10,6 +10,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Users.Services;
 
 using Xunit;
 
@@ -93,7 +94,7 @@ public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
 			join role in check.Context.Role on link.RoleId equals role.Id
 			where link.UserAccountId == memberAccountId
 			orderby role.Name
-			select new TenantUserRoleItem(role.GetRequiredId(), role.Name, role.IsDefault, role.IsFullAccess)
+			select new TenantUserRoleData(role.GetRequiredId(), role.Name, role.IsDefault, role.IsFullAccess)
 		).ToListAsync();
 		expected.Should().HaveCount(2).And.Contain(r => r.IsFullAccess);
 		member.RoleItems.Should().Equal(expected);

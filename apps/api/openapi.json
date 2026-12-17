@@ -25776,12 +25776,12 @@
           "roleItems": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantUserRoleItem"
+              "$ref": "#/components/schemas/TenantUserRoleData"
             }
           }
         }
       },
-      "TenantUserRoleItem": {
+      "TenantUserRoleData": {
         "required": [
           "id",
           "name",
