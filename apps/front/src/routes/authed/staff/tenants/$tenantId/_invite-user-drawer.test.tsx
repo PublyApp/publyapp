@@ -410,15 +410,17 @@ describe('InviteTenantUserDrawer', () => {
 		);
 	});
 
-	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop —
-	// dirty edits must not be discarded silently.
-	test('Cancel closes immediately when the form is pristine', () => {
+	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop: the host's
+	// shared guard decides whether dirty edits may be discarded.
+	test('Cancel asks the host to close instead of closing by itself', () => {
 		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+		const onRequestClose = vi.fn<() => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
+				onRequestClose={onRequestClose}
 				onInvited={vi.fn<() => void>()}
 				onSessionExpired={vi.fn<() => void>()}
 			/>,
@@ -426,34 +428,9 @@ describe('InviteTenantUserDrawer', () => {
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-		expect(onOpenChange).toHaveBeenCalledWith(false);
-		expect(screen.queryByRole('alertdialog')).toBeNull();
-	});
-
-	test('Cancel on a dirty form asks for confirmation instead of discarding silently, and Leave page proceeds', () => {
-		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-		render(
-			<InviteTenantUserDrawer
-				tenantId="tenant-1"
-				isOpen
-				onOpenChange={onOpenChange}
-				onInvited={vi.fn<() => void>()}
-				onSessionExpired={vi.fn<() => void>()}
-			/>,
-		);
-
-		fireEvent.change(screen.getByLabelText('Email'), {
-			target: { value: 'someone@acme.com' },
-		});
-
-		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
+		expect(onRequestClose).toHaveBeenCalledTimes(1);
 		expect(onOpenChange).not.toHaveBeenCalled();
-		const dialog = screen.getByRole('alertdialog');
-
-		fireEvent.click(within(dialog).getByRole('button', { name: 'Leave page' }));
-
-		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
 	// Round 2 (#1264): the dirty-flag uplink is event-driven (form watch),

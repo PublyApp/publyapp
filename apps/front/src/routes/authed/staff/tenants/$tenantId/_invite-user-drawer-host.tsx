@@ -37,6 +37,7 @@ export const InviteTenantUserDrawerHost = ({
 				tenantId={tenantId}
 				isOpen={isOpen}
 				onOpenChange={guard.setOpen}
+				onRequestClose={guard.requestClose}
 				onInvited={handleInvited}
 				onSessionExpired={onSessionExpired}
 				onDirtyChange={setIsInviteFormDirty}

@@ -23,6 +23,8 @@ export const UnsavedChangesDialogs = ({
 		title: t('unsaved-changes-dialog-title'),
 		description: t('unsaved-changes-dialog-description'),
 		confirmLabel: t('leave-page'),
+		// « Cancel » would read as « close the drawer »: this one means stay.
+		cancelLabel: t('stay'),
 		tone: 'danger',
 	} as const;
 
