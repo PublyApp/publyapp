@@ -60,7 +60,11 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldChangeThePasswordConsumeTheTokenAndRevokeEverySessionOnSuccess() {
 		var (email, token, userId, sessionToken) = await this._SeedAsync();
-		var before = DateTime.UtcNow.AddSeconds(-1);
+		await using (var backdate = this._Fixture.OpenDb()) {
+			_ = await backdate.Context.Database.ExecuteSqlAsync(
+				$"UPDATE users SET updated_at = now() - interval '1 day' WHERE id = {userId}");
+		}
+		var before = DateTime.UtcNow.AddHours(-1);
 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var service = scope.ServiceProvider.GetRequiredService<IPasswordResetService>();
