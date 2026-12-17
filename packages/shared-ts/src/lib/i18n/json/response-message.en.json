@@ -157,6 +157,8 @@
 	"aggregator-connection-removed-success": "Aggregator key removed",
 	"aggregator-key-saved": "Key saved",
 	"aggregator-key-checked": "Key checked",
+	"aggregator-account-already-connected": "This page is already connected directly. Disconnect it first to import it through the aggregator.",
+	"aggregator-account-not-importable": "Some chosen accounts cannot be imported: they are not in your list on the aggregator, or cannot be imported yet.",
 	"social-account-connected": "Bluesky account connected",
 	"social-account-reconnected": "Bluesky account reconnected",
 	"social-account-projects-updated": "Project attachments updated",
