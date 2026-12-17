@@ -21,6 +21,8 @@ export type RolePickerProps = {
 	/** Set when the server has more roles for this search. */
 	onLoadMore?: () => void;
 	isDisabled?: boolean;
+	/** A neutral line under the field, replaced by `error` when there is one. */
+	hint?: string;
 };
 
 const OPTION_CLASS =
@@ -44,6 +46,7 @@ export const RolePicker = ({
 	error,
 	onLoadMore,
 	isDisabled = false,
+	hint,
 }: RolePickerProps) => {
 	const { t } = useTranslation('common');
 	const labelId = useId();
@@ -76,17 +79,17 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[var(--publy-radius-input)] border border-border bg-input/50 px-2 py-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive"
+					className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-[12px] bg-background px-2 py-1.5 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/60"
 				>
 					{selected.map((option) => (
 						<Combobox.Chip
 							key={option.id}
-							className="publy-detail-chip publy-detail-chip--outline gap-1"
+							className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap"
 						>
 							{option.label}
 							<Combobox.ChipRemove
 								aria-label={t('role-picker-remove', { name: option.label })}
-								className="inline-flex size-3.5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+								className="inline-flex size-[18px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
 							>
 								<IconX aria-hidden="true" className="size-3" />
 							</Combobox.ChipRemove>
@@ -94,10 +97,10 @@ export const RolePicker = ({
 					))}
 					<Combobox.Input
 						aria-labelledby={labelId}
-						aria-describedby={error ? helperId : undefined}
+						aria-describedby={(error ?? hint) ? helperId : undefined}
 						aria-invalid={error ? true : undefined}
 						placeholder={t('search-roles')}
-						className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-[13px] outline-none placeholder:text-muted-foreground"
+						className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
 					/>
 					{status === 'pending' ? <LoadingSpinner /> : null}
 				</Combobox.Chips>
@@ -146,6 +149,15 @@ export const RolePicker = ({
 					</Combobox.Positioner>
 				</Combobox.Portal>
 			</Combobox.Root>
+			{error === undefined && hint !== undefined ? (
+				<p
+					id={helperId}
+					data-slot="field-helper"
+					className="text-xs leading-[18px] text-muted-foreground"
+				>
+					{hint}
+				</p>
+			) : null}
 			{renderFieldHelper({
 				helper: error,
 				isInvalid: error !== undefined,

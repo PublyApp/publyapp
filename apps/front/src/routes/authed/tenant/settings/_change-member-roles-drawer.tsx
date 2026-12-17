@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { MemberIdentity } from '~/components/members/member-identity';
+import {
+	MEMBER_ROW_CLASS,
+	MemberIdentityBody,
+} from '~/components/members/member-identity';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { RolePickerOption } from '~/components/roles/role-picker-options';
 import { Button } from '~/components/ui/button';
@@ -149,9 +152,14 @@ const ChangeRolesForm = ({
 					</DrawerDescription>
 				</DrawerHeader>
 				<DrawerForm methods={methods} onSubmit={onSubmit}>
-					<DrawerBody className="space-y-5">
-						<div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-3">
-							<MemberIdentity person={member} />
+					<DrawerBody>
+						<div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+							<div className={MEMBER_ROW_CLASS}>
+								<MemberIdentityBody
+									person={member}
+									nameClassName="block truncate text-sm font-medium text-foreground"
+								/>
+							</div>
 							<MemberStatusPill
 								status={member.status}
 								t={(key) => t(`common:${key}`)}
@@ -162,10 +170,8 @@ const ChangeRolesForm = ({
 							name="roles"
 							label={t('common:roles')}
 							isActorFullAccess={isActorFullAccess}
+							hint={t('member-roles-required')}
 						/>
-						<p className="text-xs text-muted-foreground">
-							{t('member-roles-required')}
-						</p>
 					</DrawerBody>
 					<DrawerFooter>
 						<Button

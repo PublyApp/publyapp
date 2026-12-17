@@ -236,9 +236,9 @@ describe('InviteRoleSelect', () => {
 		});
 		await waitFor(() => expect(screen.getByText('Other')).toBeTruthy());
 
-		expect(document.querySelector('.publy-detail-chip')?.textContent).toContain(
-			'Kept Role',
-		);
+		expect(
+			document.querySelector('[role=toolbar] > div')?.textContent,
+		).toContain('Kept Role');
 	});
 
 	// Fatal-error render gate (tenants.tsx pattern): a session-killing failure

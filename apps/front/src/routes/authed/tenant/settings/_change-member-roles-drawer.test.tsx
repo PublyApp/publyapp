@@ -38,8 +38,10 @@ vi.mock('./_member-roles-field', async () => {
 	return {
 		MemberRolesField: ({
 			isActorFullAccess,
+			hint,
 		}: {
 			isActorFullAccess: boolean;
+			hint?: string;
 		}) => {
 			mocks.fieldActorFullAccess = isActorFullAccess;
 			const { setValue, control } = useFormContext();
@@ -47,6 +49,7 @@ vi.mock('./_member-roles-field', async () => {
 
 			return (
 				<div>
+					<p>{hint}</p>
 					<span data-testid="chips">{roles.map((r) => r.label).join(',')}</span>
 					<button
 						type="button"

@@ -37,7 +37,7 @@ export const makeMemberColumns = (
 				{row.original.roles.length > 0 ? (
 					<span
 						data-testid="member-roles-inline"
-						className="block truncate text-xs text-muted-foreground md:hidden"
+						className="block text-xs break-words text-muted-foreground md:hidden"
 					>
 						{row.original.roles.join(', ')}
 					</span>

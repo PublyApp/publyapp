@@ -12,11 +12,14 @@ export const MemberRolesField = ({
 	name,
 	label,
 	isActorFullAccess,
+	hint,
 }: {
 	tenantId: string;
 	name: string;
 	label: string;
 	isActorFullAccess: boolean;
+	/** A neutral line under the picker. */
+	hint?: string;
 }) => {
 	const { control } = useFormContext();
 	const roles = useMemberRoles({ tenantId, isActorFullAccess });
@@ -36,6 +39,7 @@ export const MemberRolesField = ({
 					status={roles.status}
 					error={fieldState.error?.message ?? roles.error}
 					onLoadMore={roles.onLoadMore}
+					hint={hint}
 				/>
 			)}
 		/>
