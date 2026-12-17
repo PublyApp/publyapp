@@ -226,10 +226,13 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 		enqueuer.Calls.Should().BeEmpty("nothing is due");
 	}
 
+	// #1488: the scan does not look at the organisation; the publish job decides (pauses or
+	// parks it), so an unresolved earlier write is never hidden by the scan. No loop: the row
+	// leaves Scheduled, so a second scan claims nothing.
 	[Theory]
 	[InlineData(TenantStatus.Suspended, false)]
 	[InlineData(TenantStatus.Active, true)]
-	public async Task ItShouldPauseADuePublicationOfAnUnusableTenantInsteadOfEnqueuingIt(
+	public async Task ItShouldEnqueueADuePublicationOfAnUnusableTenantOnceAndLeaveTheDecisionToTheJob(
 		TenantStatus tenantStatus,
 		bool tenantDeleted
 	) {
@@ -237,25 +240,16 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 		var unusable = await DispatchDuePostsSpec._SeedPublicationAsync(
 			db, PublicationStatus.Scheduled, DateTime.UtcNow.AddMinutes(-5), tenantStatus, tenantDeleted
 		);
-		var usable = await DispatchDuePostsSpec._SeedPublicationAsync(
-			db, PublicationStatus.Scheduled, DateTime.UtcNow.AddMinutes(-5)
-		);
 		var enqueuer = new RecordingEnqueuer();
 
-		var outcome = await DispatchDuePostsSpec._NewJob(db, enqueuer)
+		await DispatchDuePostsSpec._NewJob(db, enqueuer)
+			.HandleAsync(DispatchDuePostsSpec._NewContext(), CancellationToken.None);
+		await DispatchDuePostsSpec._NewJob(db, enqueuer)
 			.HandleAsync(DispatchDuePostsSpec._NewContext(), CancellationToken.None);
 
-		outcome.Should().Be(JobOutcome.Succeeded);
-		enqueuer.Calls.Select(c => c.PublicationId).Should().Contain(usable)
-			.And.NotContain(unusable, "nothing is sent for an unusable organisation");
-
+		enqueuer.Calls.Count(c => c.PublicationId == unusable).Should().Be(1, "claimed once, never again");
 		await using var verifyDb = this._Fixture.OpenDb();
-		var row = await verifyDb.Context.Publication.AsNoTracking().SingleAsync(p => p.Id == unusable);
-		row.Status.Should().Be(
-			PublicationStatus.Paused,
-			"left Scheduled it would all go out at once after reactivation"
-		);
-		row.FailureReason.Should().Be(PublicationFailureReason.OrganisationUnusable);
-		row.LastError.Should().BeNull();
+		(await verifyDb.Context.Publication.AsNoTracking().SingleAsync(p => p.Id == unusable))
+			.Status.Should().Be(PublicationStatus.InProgress);
 	}
 }

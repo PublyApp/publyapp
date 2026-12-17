@@ -5,7 +5,6 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
-using PublyApp.Api.Modules.Tenants.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Jobs;
 
@@ -66,28 +65,11 @@ public sealed class DispatchDuePostsJob : IJobHandler {
 				""")
 			.ToListAsync(cancellationToken);
 
-		var tenants = await this._TenantsOfAsync(claimedIds, cancellationToken);
 		foreach (var publicationId in claimedIds) {
 			cancellationToken.ThrowIfCancellationRequested();
 
-			var (tenantId, isUsable) = tenants[publicationId];
-			if (!isUsable) {
-				// #1488: nothing goes out for a suspended or deleted organisation. Paused, not
-				// left Scheduled: reactivation would otherwise send every late post at once.
-				_ = await this._Transitions.MarkPausedAsync(
-					new MarkPublicationPausedArgs(
-						publicationId,
-						tenantId,
-						null,
-						PublicationFailureCategory.RetryLater,
-						PublicationFailureReason.OrganisationUnusable
-					),
-					cancellationToken
-				);
-				continue;
-			}
-
 			var key = PublicationIdempotencyKey.For(publicationId);
+			var tenantId = await this._TenantOfAsync(publicationId, cancellationToken);
 			_ = await this._JobEnqueuer.EnqueueAsync(
 				PublishingJobs.PublishPublicationV1,
 				new PublishPublicationPayload {
@@ -111,29 +93,22 @@ public sealed class DispatchDuePostsJob : IJobHandler {
 
 	private const int _DueScanBatchSize = 200;
 
-	// One left join for the whole batch: each claimed publication's tenant and whether that
-	// tenant is usable (Tenant.IsUsable, the one rule). A publication that vanished after the
-	// claim is absent from the result, so the transaction rolls back.
-	private async Task<Dictionary<Guid, (Guid TenantId, bool IsUsable)>> _TenantsOfAsync(
-		List<Guid> publicationIds,
+	private async Task<Guid> _TenantOfAsync(
+		Guid publicationId,
 		CancellationToken cancellationToken
 	) {
-		var nullableIds = publicationIds.Select(id => (Guid?)id).ToList();
-		var rows = await (
+		var tenantId = await (
 			from p in this._DbContext.Publication.AsNoTracking()
-			where nullableIds.Contains(p.Id)
-			join t in this._DbContext.Tenant.AsNoTracking().Where(Tenant.IsUsable)
-				on p.TenantId equals t.Id into usable
-			select new { PublicationId = p.Id ?? Guid.Empty, p.TenantId, IsUsable = usable.Any() }
-		).ToListAsync(cancellationToken);
-		var missing = publicationIds.Except(rows.Select(row => row.PublicationId)).FirstOrDefault();
-		if (missing != Guid.Empty) {
+			where p.Id == publicationId
+			select p.TenantId
+		).FirstOrDefaultAsync(cancellationToken);
+		if (tenantId == Guid.Empty) {
 			throw new InvalidOperationException(
-				$"Claimed publication '{missing}' vanished before "
+				$"Claimed publication '{publicationId}' vanished before "
 					+ "MarkInProgress — the transaction must roll back."
 			);
 		}
 
-		return rows.ToDictionary(row => row.PublicationId, row => (row.TenantId, row.IsUsable));
+		return tenantId;
 	}
 }

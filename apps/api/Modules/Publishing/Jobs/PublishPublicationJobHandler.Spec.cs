@@ -512,6 +512,40 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		)).Should().Be(ReviewedPublishedResult.Published);
 	}
 
+	// #1488: parked as "may be online", then scheduled again, then the organisation is suspended when
+	// it comes due: still parked for review (warning and "mark as published" kept), nothing sent.
+	[Fact]
+	public async Task ItShouldKeepAParkedPostInReviewWhenItIsScheduledAgainAndComesDueDuringASuspension() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var first = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("502");
+		});
+		await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded, attempts: 4, maxAttempts: 5);
+		using var db2 = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var transitions = new PublicationStatusTransitionService(db2);
+		// Scheduled again with the earlier journal row still open (as a resume keeps it).
+		(await transitions.MarkScheduledAsync(
+			new MarkPublicationScheduledArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		)).Should().BeTrue();
+		await this._SetTenantStatusAsync(seeded.TenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended);
+		var second = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Published("at://r", "https://r");
+		});
+
+		await PublishPublicationJobHandlerSpec._RunAsync(db2, second, seeded);
+
+		second.Writes.Should().Be(0);
+		var row = await db2.Publication.AsNoTracking().SingleAsync(p => p.Id == seeded.PublicationId);
+		row.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		row.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		(await transitions.MarkReviewedPublishedAsync(
+			new MarkPublicationReviewedPublishedArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		)).Should().Be(ReviewedPublishedResult.Published);
+	}
+
 	// #1488: the organisation may be suspended or deleted between the due scan and the run.
 	[Theory]
 	[InlineData(PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended, false)]

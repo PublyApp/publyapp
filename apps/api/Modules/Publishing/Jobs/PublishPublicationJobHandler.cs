@@ -144,7 +144,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	/// provider call, so nothing goes out. Paused (not failed), so the member decides after
 	/// reactivation. When an earlier write is unresolved (the post may already be online) the
 	/// row is parked for review instead, as every other stop is: the member can then mark it
-	/// as published, and a retry still reconciles before any write.
+	/// as published. A retry of a parked row is the member's confirmed choice (#2176) and is
+	/// sent without a new lookup; a retry of a plain paused row reconciles first.
 	/// </summary>
 	private async Task<JobOutcome?> _PauseIfOrganisationUnusableAsync(
 		_Run run,
@@ -153,6 +154,13 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var tenantId = run.Publication.TenantId;
 		if (await this._Db.Tenant.Where(Tenant.IsUsable).AnyAsync(t => t.Id == tenantId, cancellationToken)) {
 			return null;
+		}
+
+		// Every segment is already stored (the worker died before MarkPublished): nothing is left to send.
+		if (run.Completed.Count >= run.Total && run.Completed.Find(segment => segment.Position == 0) is { } root) {
+			return await this._SucceedAsync(
+				run.Publication, root.RecordId, root.RecordUrl, run.Publication.AggregatorPostId, cancellationToken
+			);
 		}
 
 		var progress = PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total);
