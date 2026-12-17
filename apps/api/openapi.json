@@ -19106,7 +19106,8 @@
           "id",
           "displayHandle",
           "provider",
-          "lastError"
+          "lastError",
+          "failureReason"
         ],
         "type": "object",
         "properties": {
@@ -19121,6 +19122,12 @@
             "type": "string"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failureReason": {
             "type": [
               "null",
               "string"

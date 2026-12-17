@@ -28,6 +28,10 @@ export interface AccountItem extends AdditionalDataHolder, Parsable {
      */
     displayHandle?: string | null;
     /**
+     * The failureReason property
+     */
+    failureReason?: string | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -3570,6 +3574,7 @@ export function deserializeIntoAcceptInvitationBody(acceptInvitationBody: Partia
 export function deserializeIntoAccountItem(accountItem: Partial<AccountItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "displayHandle": n => { accountItem.displayHandle = n.getStringValue(); },
+        "failureReason": n => { accountItem.failureReason = n.getStringValue(); },
         "id": n => { accountItem.id = n.getGuidValue(); },
         "lastError": n => { accountItem.lastError = n.getStringValue(); },
         "provider": n => { accountItem.provider = n.getStringValue(); },
@@ -9320,6 +9325,7 @@ export function serializeAcceptInvitationBody(writer: SerializationWriter, accep
 export function serializeAccountItem(writer: SerializationWriter, accountItem: Partial<AccountItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!accountItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("displayHandle", accountItem.displayHandle);
+    writer.writeStringValue("failureReason", accountItem.failureReason);
     writer.writeGuidValue("id", accountItem.id);
     writer.writeStringValue("lastError", accountItem.lastError);
     writer.writeStringValue("provider", accountItem.provider);
