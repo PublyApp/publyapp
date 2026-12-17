@@ -93,3 +93,10 @@ export const labelOfFilterValue = <T>(
 	value: string,
 ): string =>
 	filter?.choices.find((choice) => choice.value === value)?.label ?? value;
+
+/** The open handler of one row, or `undefined` when `canOpen` rejects it: a row
+ * that cannot be opened carries no open affordance at all. */
+export const openerFor =
+	<T>(onOpen: (row: T) => void, canOpen?: (row: T) => boolean) =>
+	(row: T): (() => void) | undefined =>
+		canOpen?.(row) === false ? undefined : () => onOpen(row);

@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
@@ -124,6 +125,7 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 				description={spec.description}
 				confirmLabel={spec.label}
 				isPending={spec.isPending}
+				tone={confirmToneForVariant(spec.tone)}
 				onConfirm={() => void perform()}
 				onOpenChange={setIsOpen}
 			/>
