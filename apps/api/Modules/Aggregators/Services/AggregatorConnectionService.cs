@@ -289,6 +289,7 @@ public sealed class AggregatorConnectionService {
 		var imported = await this._Db.SocialAccount.AsNoTracking()
 			.Where(account => account.AggregatorKind == kind
 				&& account.AggregatorAccountId != null
+				&& account.Status != SocialAccountStatus.Revoked
 				&& !account.IsDeleted)
 			.Select(account => account.AggregatorAccountId)
 			.ToListAsync(cancellationToken);

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -32,7 +33,7 @@ public record ImportAggregatorAccountsBody {
 public class ImportAggregatorAccountsBodyValidator : AbstractValidator<ImportAggregatorAccountsBody> {
 	public ImportAggregatorAccountsBodyValidator() {
 		this.RuleFor(x => x.AggregatorAccountIds)
-			.MustBeRequiredStringArrayAllowingEmpty(
+			.MustBeRequiredStringArray(
 				"AggregatorAccountIds", "account id", ImportAggregatorAccountsBody.MaxAccounts
 			);
 	}
@@ -61,6 +62,7 @@ public sealed class ImportAggregatorAccountsForTenant {
 		[FromServices] AggregatorConnectionService connectionService,
 		[FromServices] IProviderAvailability providerAvailability,
 		[FromServices] IAuditLogService auditLogService,
+		[FromServices] ILogger<ImportAggregatorAccountsForTenant> logger,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
@@ -100,7 +102,7 @@ public sealed class ImportAggregatorAccountsForTenant {
 				);
 			case ImportAggregatorAccountsResult.Imported imported:
 				await ImportAggregatorAccountsForTenant._AuditAsync(
-					auditLogService, account.UserId, tenantId, kind, imported, cancellationToken
+					auditLogService, logger, account.UserId, tenantId, kind, imported, cancellationToken
 				);
 				return TypedResults.Ok(new ImportAggregatorAccountsForTenantResponse {
 					Accounts = [.. imported.Accounts.Select(item => SocialAccountService.ToListItem(item.Account))],
@@ -122,32 +124,37 @@ public sealed class ImportAggregatorAccountsForTenant {
 		);
 	}
 
-	// Ids, handle and platform only: nothing about the key ever reaches an audit row.
-	private static async Task _AuditAsync(
+	// Ids, handle and platform only: nothing about the key ever reaches an audit row. One
+	// INSERT for the batch, best effort: the accounts are already committed, so a logging
+	// failure must not turn a successful import into a 500.
+	private static Task _AuditAsync(
 		IAuditLogService auditLogService,
+		ILogger logger,
 		Guid userId,
 		Guid tenantId,
 		string kind,
 		ImportAggregatorAccountsResult.Imported imported,
 		CancellationToken cancellationToken
 	) {
-		foreach (var item in imported.Accounts) {
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: userId,
-					Action: AggregatorAuditActions.Aggregator.Account.Imported,
-					TargetId: item.Account.GetRequiredId(),
-					Details: new {
-						TenantId = tenantId,
-						Kind = kind,
-						Provider = SocialAccountWire.FormatProvider(item.Account.Provider),
-						item.Account.DisplayHandle,
-						AggregatorAccountId = item.Account.AggregatorAccountId,
-						item.Created,
-					}
-				),
-				cancellationToken
-			);
-		}
+		var byId = imported.Accounts.ToDictionary(item => item.Account.GetRequiredId());
+		return BulkActionAudits.WriteManyBestEffortAsync(
+			auditLogService,
+			userId,
+			AggregatorAuditActions.Aggregator.Account.Imported,
+			[.. byId.Keys],
+			id => new {
+				TenantId = tenantId,
+				Kind = kind,
+				Provider = SocialAccountWire.FormatProvider(byId[id].Account.Provider),
+				byId[id].Account.DisplayHandle,
+				byId[id].Account.AggregatorAccountId,
+				byId[id].Created,
+			},
+			(log, exception, _, count) => log.LogError(
+				exception, "Failed to write {Count} aggregator import audit rows", count
+			),
+			logger,
+			cancellationToken
+		);
 	}
 }
