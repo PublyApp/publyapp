@@ -35,6 +35,7 @@ import {
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
+	isBrokenAggregated,
 	socialAccountsQueryOptions,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
@@ -55,7 +56,6 @@ import { formatDateTime } from '~/utils/format-time';
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
 import {
 	AggregatedFailureCause,
-	isBrokenAggregated,
 	ResyncAccountItem,
 } from './_aggregator-account-recovery';
 import { AggregatorByKind } from './_aggregator-delivery';

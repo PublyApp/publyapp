@@ -2,11 +2,10 @@ import { IconRefresh } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { useImportAggregatorAccountsMutation } from '~/lib/query/aggregators';
-import type { SocialAccountRow } from '~/lib/query/social-accounts';
-
-/** Only an imported account whose delivery broke needs the way out below. */
-export const isBrokenAggregated = (row: SocialAccountRow): boolean =>
-	row.deliveryRoute === 'aggregator' && row.statusWire === 'needs_reconnect';
+import {
+	isBrokenAggregated,
+	type SocialAccountRow,
+} from '~/lib/query/social-accounts';
 
 /** « Re-synchroniser »: re-importing the one account refreshes it and clears the
  * failure when the aggregator still lists it. An aggregated account never

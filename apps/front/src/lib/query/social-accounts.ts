@@ -62,6 +62,10 @@ export type SocialAccountRow = {
 	lastError: string | null;
 };
 
+/** Only an imported account whose delivery broke needs the re-sync way out. */
+export const isBrokenAggregated = (row: SocialAccountRow): boolean =>
+	row.deliveryRoute === 'aggregator' && row.statusWire === 'needs_reconnect';
+
 /**
  * Wide read-side view of GET /social-accounts on C2: the wrapper is
  * `CursorPaginatedResult<SocialAccountListItem>` serialising as
