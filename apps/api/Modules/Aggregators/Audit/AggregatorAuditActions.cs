@@ -14,5 +14,10 @@ public static class AggregatorAuditActions {
 			public const string Tested = "aggregator.connection.tested";
 			public const string Removed = "aggregator.connection.removed";
 		}
+
+		public static class Account {
+			// A platform account imported or refreshed through an aggregator: ids and handle only.
+			public const string Imported = "aggregator.account.imported";
+		}
 	}
 }

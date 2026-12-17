@@ -206,6 +206,33 @@ export const buildTenantTotals =
 		return map;
 	};
 
+/** What the archived choice adds to the footer: `only` when « archived » is the
+ * sole status filter, `count` the archived organisations matching the search. */
+export type ArchivedTotals = { only: boolean; count: number };
+
+/** The footer while archived organisations are listed: the live figures
+ * (members, seats, projects…) do not describe those rows, so only the
+ * organisation count and the archived count are shown. */
+export const buildArchivedTenantTotals =
+	(
+		t: Translate,
+		counts: TenantListCountsResponse | null,
+		archived: ArchivedTotals,
+	) =>
+	(): Map<string, string> => {
+		const live = archived.only ? 0 : (counts?.total ?? 0);
+		// Every column of the live footer, dashed: one source for the column ids.
+		const map = new Map<string, string>(
+			[...buildTenantTotals(t, null)().keys()].map((id) => [id, DASH]),
+		);
+		map.set(
+			'name',
+			t('list-total-organisations', { count: live + archived.count }),
+		);
+		map.set('status', t('list-total-archived', { count: archived.count }));
+		return map;
+	};
+
 /** The mobile card's data, from the API row only. */
 export const buildTenantMobileCard =
 	(t: Translate, locale: string) => (row: StaffTenantRow) => {

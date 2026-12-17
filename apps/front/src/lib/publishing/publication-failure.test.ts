@@ -165,6 +165,7 @@ describe('failureCauseText', () => {
 			'provider_not_supported',
 			'posts:publication-reason-provider-not-supported',
 		],
+		['organisation_unusable', 'posts:publication-reason-organisation-unusable'],
 	])('the job handler reason %s has its own sentence', (reason, messageKey) => {
 		expect(failureCauseText({ ...base, reason, cause: 'text' })).toEqual({
 			messageKey,

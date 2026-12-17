@@ -145,7 +145,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 			);
 		}
 		if (result is IssueTenantInvitationResult.InvalidRoles invalid) {
-			return TenantInvitationRefusalProblems.InvalidRoles(invalid);
+			return TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds);
 		}
 		if (result is IssueTenantInvitationResult.TenantNotFound) {
 			return TenantInvitationRefusalProblems.TenantNotFound();
