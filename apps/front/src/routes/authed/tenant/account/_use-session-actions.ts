@@ -34,7 +34,7 @@ export const useSessionActions = (tenantId: string | null) => {
 	};
 
 	const settle = async (
-		call: (id: string) => Promise<unknown>,
+		call: (id: string) => Promise<object>,
 		success: string,
 	) => {
 		if (tenantId === null) {
