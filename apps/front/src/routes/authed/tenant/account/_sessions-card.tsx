@@ -31,7 +31,7 @@ const DEVICE_ICONS = {
 	unknown: IconDevices,
 } as const;
 
-/** The mock-up's destructive outline: red border and text, soft red hover. */
+/** The mock-up's destructive outline, from the suspended-chip tokens. */
 const CLOSE_BUTTON =
 	'border border-(--publy-chip-suspended-border) text-(--publy-chip-suspended-text) hover:bg-(--publy-chip-suspended-bg)';
 
