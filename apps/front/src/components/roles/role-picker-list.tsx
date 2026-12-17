@@ -23,7 +23,10 @@ const RoleListError = ({
 	const { t } = useTranslation('common');
 
 	return (
-		<div className="space-y-1 border-b px-3 py-2 text-[13px]">
+		<div
+			ref={(row) => row?.scrollIntoView?.({ block: 'nearest' })}
+			className="space-y-1 border-t px-3 py-2 text-[13px]"
+		>
 			<p className="text-destructive">{error}</p>
 			{onRetry === undefined ? null : (
 				<Button
@@ -63,9 +66,6 @@ export const RoleList = ({
 
 	return (
 		<>
-			{status === 'error' && hasOptions ? (
-				<RoleListError error={error} onRetry={onRetry} />
-			) : null}
 			<Combobox.List>
 				{(option: RolePickerOption) => (
 					<Combobox.Item
@@ -96,6 +96,9 @@ export const RoleList = ({
 					</p>
 				) : null}
 			</Combobox.Empty>
+			{status === 'error' && hasOptions ? (
+				<RoleListError error={error} onRetry={onRetry} />
+			) : null}
 			{onLoadMore !== undefined || status === 'more' ? (
 				<button
 					type="button"

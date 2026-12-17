@@ -191,7 +191,7 @@ export const RolePicker = ({
 							collisionAvoidance={{ side: 'none', align: 'shift' }}
 							className="isolate z-(--publy-z-menu) outline-none"
 						>
-							<Combobox.Popup className="max-h-[25rem] w-(--anchor-width) overflow-y-auto rounded-[12px] bg-popover p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
+							<Combobox.Popup className="max-h-[25rem] w-(--anchor-width) overflow-y-auto rounded-[12px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
 								<RoleList
 									options={options}
 									status={status}

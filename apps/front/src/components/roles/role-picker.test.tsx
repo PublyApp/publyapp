@@ -403,7 +403,9 @@ describe('RolePicker', () => {
 		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
 
-	test('the error and Retry come before the options, so they are seen without scrolling', async () => {
+	test('the error and Retry take the place of « Load more » and are scrolled into view', async () => {
+		const scrollIntoView = vi.fn<() => void>();
+		Element.prototype.scrollIntoView = scrollIntoView;
 		renderPicker({
 			status: 'error',
 			error: 'Unable to load',
@@ -415,7 +417,8 @@ describe('RolePicker', () => {
 		const retry = screen.getByRole('button', { name: 'Retry' });
 		const list = screen.getByRole('listbox');
 		expect(
-			retry.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+			list.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+		expect(scrollIntoView).toHaveBeenCalled();
 	});
 });
