@@ -80,7 +80,14 @@ public sealed class ImportAggregatorAccountsForTenant {
 		}
 
 		var result = await connectionService.ImportAccountsAsync(
-			aggregatorKind, body.GetAggregatorAccountIds(), providerAvailability.IsEnabled, cancellationToken
+			aggregatorKind,
+			body.GetAggregatorAccountIds(),
+			providerAvailability.IsEnabled,
+			// A page that works again resumes its paused posts like a native reconnect.
+			accountId => ReconnectSocialAccountForTenant.ResumeQueueAsync(
+				publicationQueueService, transitions, tenantId, accountId, cancellationToken
+			),
+			cancellationToken
 		);
 		switch (result) {
 			case ImportAggregatorAccountsResult.NotFound:
@@ -105,17 +112,6 @@ public sealed class ImportAggregatorAccountsForTenant {
 					ResponseKeys.AggregatorAccountAlreadyConnected
 				);
 			case ImportAggregatorAccountsResult.Imported imported:
-				// A page that works again resumes its paused posts like a native reconnect.
-				foreach (var revived in imported.Accounts.Where(item => item.Revived)) {
-					await connectionService.WithAccountLockAsync(
-						revived.Account.GetRequiredId(),
-						() => ReconnectSocialAccountForTenant.ResumeQueueAsync(
-							publicationQueueService, transitions, tenantId, revived.Account.GetRequiredId(), cancellationToken
-						),
-						cancellationToken
-					);
-				}
-
 				await ImportAggregatorAccountsForTenant._AuditAsync(
 					auditLogService, logger, account.UserId, tenantId, kind, imported, cancellationToken
 				);
