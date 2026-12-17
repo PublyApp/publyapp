@@ -34,6 +34,7 @@ import {
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
+	isBrokenAggregated,
 	socialAccountsQueryOptions,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
@@ -53,12 +54,14 @@ import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
 import { AccountNetwork } from './_account-network';
+import { AccountStatus } from './_account-status';
+import { ResyncAccountItem } from './_aggregator-account-recovery';
+import { AggregatorByKind } from './_aggregator-delivery';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
-import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
@@ -99,19 +102,39 @@ type IntegrationsColumnContext = {
 	onDisconnect: (account: SocialAccountRow) => void;
 };
 
-/** Aggregated rows have no re-sync action until slice 3, and never open the
- * native app-password drawers. */
+/** A native row reconnects through its own drawer; an imported one, once
+ * broken, re-syncs from its aggregator and never opens those drawers. */
 const reconnectAction = (
 	row: SocialAccountRow,
+	tenantId: string,
 	onReconnect: (account: SocialAccountRow) => void,
 	t: IntegrationsColumnContext['t'],
-) =>
-	row.deliveryRoute === 'aggregator' ? null : (
+) => {
+	if (row.deliveryRoute === 'aggregator') {
+		if (!isBrokenAggregated(row)) {
+			return null;
+		}
+
+		return (
+			<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
+				{(aggregator) => (
+					<ResyncAccountItem
+						row={row}
+						tenantId={tenantId}
+						aggregatorName={aggregator.displayName}
+					/>
+				)}
+			</AggregatorByKind>
+		);
+	}
+
+	return (
 		<DropdownMenuItem onClick={() => onReconnect(row)}>
 			<IconRefresh />
 			{t('reconnect')}
 		</DropdownMenuItem>
 	);
+};
 
 const buildColumns = (
 	context: IntegrationsColumnContext,
@@ -146,7 +169,7 @@ const buildColumns = (
 						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
 							<AccountNetwork account={account} tenantId={tenantId} t={t} />
-							<IntegrationsStatusPill row={account} />
+							<AccountStatus row={account} />
 						</span>
 					</>
 				);
@@ -168,7 +191,11 @@ const buildColumns = (
 			header: t('common:status'),
 			enableSorting: false,
 			meta: { width: '200px', hideBelow: 768 },
-			cell: ({ row }) => <IntegrationsStatusPill row={row.original} />,
+			cell: ({ row }) => (
+				<span className="flex flex-col items-start gap-1">
+					<AccountStatus row={row.original} />
+				</span>
+			),
 		},
 		{
 			id: 'visibility',
@@ -227,7 +254,7 @@ const buildColumns = (
 				>
 					{disabledProviders.has(row.original.provider)
 						? null
-						: reconnectAction(row.original, onReconnect, t)}
+						: reconnectAction(row.original, tenantId, onReconnect, t)}
 					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
@@ -303,6 +330,8 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	aggregatorAccountId: null,
+	lastError: null,
 };
 
 type IntegrationsDrawersProps = {
