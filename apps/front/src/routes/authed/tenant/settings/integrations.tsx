@@ -120,13 +120,20 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { width: '190px' },
-			cell: ({ getValue }) => {
+			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
 				return (
-					<span className="block truncate font-normal" title={handle}>
-						{handle}
-					</span>
+					<>
+						<span className="block truncate font-normal" title={handle}>
+							{handle}
+						</span>
+						{/* Below 768 px the network and status columns are hidden: they
+						 * go under the name, so two accounts stay tellable apart. */}
+						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
+							<span>{t(providerLabelKey(row.original.provider))}</span>
+							<IntegrationsStatusPill row={row.original} />
+						</span>
+					</>
 				);
 			},
 		},
@@ -134,21 +141,21 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '110px' },
+			meta: { width: '110px', hideBelow: 768 },
 			cell: ({ row }) => t(providerLabelKey(row.original.provider)),
 		},
 		{
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '140px' },
+			meta: { width: '200px', hideBelow: 768 },
 			cell: ({ row }) => <IntegrationsStatusPill row={row.original} />,
 		},
 		{
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 1024 },
+			meta: { width: '150px', hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -160,7 +167,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '180px', hideBelow: 768 },
+			meta: { width: '180px', hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
