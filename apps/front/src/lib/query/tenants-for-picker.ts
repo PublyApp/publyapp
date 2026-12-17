@@ -92,9 +92,10 @@ export const useResolvedWorkspaceTenant = (
 		readSelectedTenantId(),
 	);
 
-	return query.isSuccess
-		? (resolveWorkspaceTenant(query.data, selectedTenantId) ?? null)
-		: null;
+	if (!query.isSuccess) {
+		return null;
+	}
+	return resolveWorkspaceTenant(query.data, selectedTenantId) ?? null;
 };
 
 export const useResolvedWorkspaceTenantId = (

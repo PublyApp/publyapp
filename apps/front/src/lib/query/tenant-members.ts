@@ -111,8 +111,7 @@ export const invalidateTenantMembers = (
 /** The three row actions; each refreshes the roster once it succeeded. */
 export const useTenantMemberActionMutations = () => {
 	const queryClient = useQueryClient();
-	const onSuccess = (_data: unknown, variables: TenantMemberActionVariables) =>
-		invalidateTenantMembers(queryClient, variables.tenantId);
+	const onSuccess = () => invalidateTenantMembers(queryClient);
 
 	return {
 		suspend: tenantMembersApi.suspend.useMutation({ onSuccess }),

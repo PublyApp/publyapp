@@ -262,10 +262,13 @@ const memberRowAction = (action: MemberActionKind) => () => {
 const MemberRowSeparator = () => {
 	const { availability } = useMemberRowActions();
 
-	return availability.remove &&
-		(availability.suspend || availability.reactivate) ? (
-		<DropdownMenuSeparator />
-	) : null;
+	if (
+		!availability.remove ||
+		!(availability.suspend || availability.reactivate)
+	) {
+		return null;
+	}
+	return <DropdownMenuSeparator />;
 };
 
 MemberRowActions.Suspend = memberRowAction('suspend');

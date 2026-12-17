@@ -3,7 +3,13 @@ import {
 	type EffectivePermissions,
 } from '~/lib/permissions/effective-permissions';
 
-export type MemberActionKind = 'suspend' | 'reactivate' | 'remove';
+export type Availability = {
+	suspend: boolean;
+	reactivate: boolean;
+	remove: boolean;
+};
+
+export type MemberActionKind = keyof Availability;
 
 export type MemberTarget = {
 	id: string;
@@ -20,13 +26,11 @@ export type MemberActor = {
 	can: EffectivePermissions['can'];
 };
 
-export type Availability = Record<MemberActionKind, boolean>;
-
-const NOTHING: Availability = {
+const NOTHING = {
 	suspend: false,
 	reactivate: false,
 	remove: false,
-};
+} as const;
 
 export const isSelf = (member: MemberTarget, actor: MemberActor) =>
 	actor.userId !== null && member.id === actor.userId;
