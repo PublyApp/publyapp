@@ -125,7 +125,7 @@ export const ConfirmDialog = ({
 						<Button
 							type="button"
 							variant={style.confirmVariant}
-							className={`${footerButtonClass} font-semibold ${style.confirmClass}`}
+							className={`${footerButtonClass} ${style.confirmClass}`}
 							onClick={onConfirm}
 							loading={isPending}
 							disabled={isConfirmDisabled}
