@@ -220,8 +220,8 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 				new TenantInvitationActionResult.NotPending(InvitationNotPendingReason.Revoked),
 			InvitationRevokeOutcome.Expired =>
 				new TenantInvitationActionResult.NotPending(InvitationNotPendingReason.Expired),
-			InvitationRevokeOutcome.NotFound => throw new NotImplementedException(),
-			_ => new TenantInvitationActionResult.NotFound()
+			InvitationRevokeOutcome.NotFound => new TenantInvitationActionResult.NotFound(),
+			_ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unhandled revoke outcome")
 		};
 	}
 
@@ -234,10 +234,10 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 		return outcome switch {
 			InvitationRevokeOutcome.NotFound => new RevokeInvitationForStaffResult.NotFound(),
 			InvitationRevokeOutcome.AlreadyAccepted => new RevokeInvitationForStaffResult.AlreadyAccepted(),
-			InvitationRevokeOutcome.Revoked => throw new NotImplementedException(),
-			InvitationRevokeOutcome.AlreadyRevoked => throw new NotImplementedException(),
-			InvitationRevokeOutcome.Expired => throw new NotImplementedException(),
-			_ => new RevokeInvitationForStaffResult.Success()
+			InvitationRevokeOutcome.Revoked
+				or InvitationRevokeOutcome.AlreadyRevoked
+				or InvitationRevokeOutcome.Expired => new RevokeInvitationForStaffResult.Success(),
+			_ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unhandled revoke outcome")
 		};
 	}
 
