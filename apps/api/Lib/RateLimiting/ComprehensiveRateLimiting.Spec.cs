@@ -802,6 +802,40 @@ public sealed class ComprehensiveRateLimitingSpec
 
 	[Fact]
 	public async Task
+	ItShouldChargeTheTenantBudgetWhenAMemberRepeatsTheTenantHeader() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var member = await auth.LoginAsAcmeAdminAsync();
+
+		// The auth filters read the first header value (Acme), so this request is
+		// authorized and must spend Acme's budget, not an unverified private one.
+		using var repeated = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId,
+			secondHeaderValue: "not-a-tenant"
+		);
+		using var next = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+
+		repeated.StatusCode.Should().Be(HttpStatusCode.Created);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			next
+		);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldNotSpendATenantBudgetThroughAStaffRouteWithoutBeingStaff() {
 		await using var factory = this._CreateFactory(
 			tenantEmailPermitLimit: 2
@@ -1505,7 +1539,8 @@ public sealed class ComprehensiveRateLimitingSpec
 		_SendTenantInviteAsync(
 			HttpClient client,
 			string token,
-			Guid tenantId
+			Guid tenantId,
+			string? secondHeaderValue = null
 		) {
 		using var request = new HttpRequestMessage(
 			HttpMethod.Post,
@@ -1520,6 +1555,13 @@ public sealed class ComprehensiveRateLimitingSpec
 					$"budget-{Guid.NewGuid():N}@example.com",
 			}),
 		}.WithSessionToken(token).WithTenantId(tenantId);
+		if (secondHeaderValue is not null) {
+			request.Headers.TryAddWithoutValidation(
+				TestConstants.TenantIdHeader,
+				secondHeaderValue
+			);
+		}
+
 		return await client.SendAsync(request);
 	}
 

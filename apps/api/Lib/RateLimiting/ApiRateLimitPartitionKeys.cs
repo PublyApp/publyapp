@@ -3,6 +3,7 @@ using System.Text;
 
 using Microsoft.AspNetCore.RateLimiting;
 
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -244,10 +245,16 @@ internal static class TenantClaimVerifier {
 		var routeTenant = context.Request.RouteValues[
 			"tenantId"
 		]?.ToString();
+		// Same single read as the auth filters (first header value), never the
+		// comma-joined repeated header: a mismatch would let a real member
+		// authorize on the first value while the limiter sees an unverified key.
 		var claimed = string.IsNullOrWhiteSpace(routeTenant)
-			? context.Request.Headers[
-				AppEnvironment.Instance.TENANT_ID_HEADER_KEY
-			].ToString()
+			? CheckRequiredHeaderFilter.ResolveValue(
+				context,
+				context.RequestServices.GetRequiredService<IRequestAuthContext>(),
+				AppEnvironment.Instance.TENANT_ID_HEADER_KEY,
+				auth => auth.TenantId
+			)
 			: routeTenant;
 		if (
 			!Guid.TryParse(claimed?.Trim(), out var tenantId)
@@ -260,16 +267,16 @@ internal static class TenantClaimVerifier {
 			.GetRequiredService<IAccountService>();
 		var isVerified = string.IsNullOrWhiteSpace(routeTenant)
 			? sessionData.Session.IsUsableForTenant(tenantId)
-				&& await accounts.GetUserTenantAccountAsync(
+				&& await accounts.IsUserMemberOfTenantAsync(
 					userId,
 					tenantId,
 					context.RequestAborted
-				) is not null
-			: !sessionData.Session.IsImpersonation
-				&& await accounts.GetUserStaffAccountAsync(
+				)
+			: sessionData.Session.IsUsableOnStaffSurface()
+				&& await accounts.IsUserStaffUserAsync(
 					userId,
 					context.RequestAborted
-				) is not null;
+				);
 		if (isVerified) {
 			ApiRateLimitPartitionKeys.SetVerifiedTenant(
 				context,
