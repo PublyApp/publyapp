@@ -73,7 +73,7 @@ const AccountsError = ({
 		>
 			<p>
 				{unreachable
-					? t('aggregator-accounts-unreachable', { name })
+					? t('common:aggregator-accounts-unreachable', { name })
 					: getFailureMessage(toApiFailure(error), {
 							translate,
 							fallback: t('common:an-error-occurred'),
@@ -148,7 +148,7 @@ const AccountRow = ({
 						className="text-muted-foreground text-sm"
 						data-testid={`aggregator-account-health-${row.id}`}
 					>
-						{t(reason.sentenceKey)}
+						{t(reason.sentenceKey, { name })}
 					</p>
 				) : null}
 			</div>

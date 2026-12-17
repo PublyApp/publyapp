@@ -44,7 +44,7 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 
 const EN_LABELS = {
 	'aggregator-accounts-title': '{{name}} accounts',
-	'aggregator-accounts-unreachable': '{{name}} could not be reached.',
+	'common:aggregator-accounts-unreachable': '{{name}} could not be reached.',
 	'aggregator-key-refused': 'This key was refused.',
 	'provider-unreachable': 'Nothing was stored.',
 	'common:try-again': 'Try again',

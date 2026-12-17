@@ -263,8 +263,8 @@ type ImportWording = {
 	name: string;
 	notImportable: string;
 	alreadyConnected: string;
-	/** Toast when every chosen page comes back usable. */
-	done: { key: string; namespace: 'common' | 'settings' };
+	/** Toast for the chosen pages that come back usable. */
+	done: string;
 };
 
 const PROVIDER_UNREACHABLE_PROBLEM = 'provider-unreachable';
@@ -328,7 +328,7 @@ const namedFailureToast = (
 			? variables.accounts.map((account) => account.label)
 			: refusedLabels(failure, variables.accounts);
 	// Which accounts is unknown: say "at least one" rather than blame them all.
-	toastTranslated('error', labels ? textKey : `${textKey}-some`, 'settings', {
+	toastTranslated('error', labels ? textKey : `${textKey}-some`, 'common', {
 		name: variables.aggregatorName,
 		accounts: (labels ?? []).join(', '),
 	});
@@ -351,19 +351,22 @@ const OUTCOME_KEYS = new Map([
 	['aggregator_cannot_post', 'aggregator-outcome-cannot-post'],
 ]);
 
-/** The API answers with the state of each page it imported: success is told only
- * for the pages that are usable, the others say why, grouped by reason. A page
- * missing from the answer is never taken for a working one. */
+/** The API answers with the state of each page it imported. The usable pages
+ * are told as such; the others say why, grouped by reason, and a page missing
+ * from the answer is never taken for a usable one. All texts are in `common`: the
+ * answer can arrive after the member left the page. */
 const reportOutcome = (
 	answer: SocialAccountListItem[],
 	variables: ImportVariables,
 	wording: ImportWording,
 ): void => {
 	const byId = new Map(answer.map((item) => [item.externalAccountId, item]));
+	const usable: string[] = [];
 	const failing = new Map<string, string[]>();
 	for (const target of variables.accounts) {
 		const found = byId.get(target.id);
 		if (found?.status === 'active') {
+			usable.push(target.label);
 			continue;
 		}
 		const key =
@@ -372,18 +375,14 @@ const reportOutcome = (
 		failing.set(key, [...(failing.get(key) ?? []), target.label]);
 	}
 	const name = variables.aggregatorName;
-	if (failing.size === 0) {
-		const accounts = variables.accounts
-			.map((target) => target.label)
-			.join(', ');
-		toastTranslated('success', wording.done.key, wording.done.namespace, {
+	if (usable.length > 0) {
+		toastTranslated('success', wording.done, 'common', {
 			name,
-			accounts,
+			accounts: usable.join(', '),
 		});
-		return;
 	}
 	for (const [key, labels] of failing) {
-		toastTranslated('error', key, 'settings', {
+		toastTranslated('error', key, 'common', {
 			name,
 			accounts: labels.join(', '),
 		});
@@ -437,15 +436,15 @@ export const useImportAggregatorAccountsMutation = () =>
 		name: 'import',
 		notImportable: 'aggregator-import-not-importable',
 		alreadyConnected: 'aggregator-import-already-connected',
-		done: { key: 'aggregator-accounts-imported', namespace: 'common' },
+		done: 'aggregator-accounts-imported',
 	});
 
 /** « Re-synchroniser » on one broken account: the same import, its own words.
- * It is told as working only when the answer says the page is usable again. */
+ * It says only what is known: Zernio no longer reports a problem. */
 export const useResyncAggregatorAccountMutation = () =>
 	useImportMutation({
 		name: 'resync',
 		notImportable: 'aggregator-resync-not-listed',
 		alreadyConnected: 'aggregator-import-already-connected',
-		done: { key: 'aggregator-resync-works', namespace: 'settings' },
+		done: 'aggregator-resync-no-problem',
 	});

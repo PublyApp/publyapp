@@ -33,18 +33,32 @@ import { Route as TenantRoute } from '~/routes/authed/tenant';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as IntegrationsRoute } from '~/routes/authed/tenant/settings/integrations';
 
+vi.mock('./_aggregator-delivery', () => ({
+	AggregatorByKind: ({
+		children,
+	}: {
+		children: (aggregator: { displayName: string }) => React.ReactNode;
+	}) => children({ displayName: 'Zernio' }),
+}));
+
 // eslint-disable-next-line import/first
 import { AccountStatus } from './_account-status';
 
 afterEach(cleanup);
 
+// Toasts can arrive after the member left the page: their texts are in `common`.
 const TOAST_KEYS = [
-	['settings', 'aggregator-resync-works'],
-	['settings', 'aggregator-outcome-needs-reconnection'],
-	['settings', 'aggregator-outcome-cannot-post'],
-	['settings', 'aggregator-outcome-unknown'],
-	['settings', 'banner-imported-cannot-post-single'],
-	['common', 'aggregator-accounts-imported'],
+	'aggregator-resync-no-problem',
+	'aggregator-outcome-needs-reconnection',
+	'aggregator-outcome-cannot-post',
+	'aggregator-outcome-unknown',
+	'aggregator-accounts-imported',
+	'aggregator-accounts-unreachable',
+	'aggregator-resync-not-listed',
+	'aggregator-import-not-importable',
+	'aggregator-import-not-importable-some',
+	'aggregator-import-already-connected',
+	'aggregator-import-already-connected-some',
 ] as const;
 
 const renderStatus = (
@@ -87,7 +101,7 @@ const renderStatus = (
 			I18nextProvider,
 			{ i18n },
 			createElement('div', { 'data-testid': 'cell' }, [
-				createElement(AccountStatus, { row, key: 'status' }),
+				createElement(AccountStatus, { row, tenantId: 't1', key: 'status' }),
 			]),
 		),
 	).container;
@@ -103,8 +117,12 @@ describe('the table status and cause on the Integrations route namespaces', () =
 			expect(cell.textContent).not.toContain('reason-aggregator');
 			expect(cell.textContent).not.toContain('aggregator_needs_reconnection');
 			expect(cell.textContent).toContain(
-				locale === 'en' ? 'reconnected there' : 'reconnecté',
+				locale === 'en'
+					? 'Zernio reports that this account must be reconnected there. Reconnect it in Zernio, then click “Re-sync”.'
+					: 'Zernio signale que ce compte doit y être reconnecté. Reconnectez-le dans Zernio, puis cliquez sur « Re-synchroniser ».',
 			);
+			expect(cell.textContent).not.toContain('agrégateur');
+			expect(cell.textContent).not.toContain('aggregator reports');
 		},
 	);
 
@@ -139,12 +157,10 @@ describe('the table status and cause on the Integrations route namespaces', () =
 	});
 
 	test.each(['en', 'fr'] as const)(
-		'ItShouldHaveEveryOutcomeToastInTheLanguageOfTheRoute (%s)',
+		'ItShouldHaveEveryToastTextWhereverTheMemberWentBeforeTheAnswer (%s)',
 		(locale) => {
-			const namespaces = collectI18nNamespaces([
-				{ staticData: TenantRoute.options.staticData },
-				{ staticData: IntegrationsRoute.options.staticData },
-			]);
+			// A page that declares no namespace of its own: only the globals.
+			const namespaces = collectI18nNamespaces([]);
 			const catalogue = locale === 'en' ? resourceEN : resourceFR;
 			const i18n = createI18nFromResources(locale, namespaces, {
 				[locale]: Object.fromEntries(
@@ -152,16 +168,18 @@ describe('the table status and cause on the Integrations route namespaces', () =
 				),
 			});
 
-			for (const [namespace, key] of TOAST_KEYS) {
-				expect(i18n.exists(key, { ns: namespace })).toBe(true);
+			for (const key of TOAST_KEYS) {
+				expect(i18n.exists(key, { ns: 'common' })).toBe(true);
 			}
-			expect(
-				i18n.t('aggregator-outcome-cannot-post', {
-					ns: 'settings',
-					name: 'Zernio',
-					accounts: 'Acme',
-				}),
-			).toContain('Acme');
+			const text = i18n.t('aggregator-resync-no-problem', {
+				ns: 'common',
+				name: 'Zernio',
+				accounts: 'Acme',
+			});
+			expect(text).toContain('Zernio');
+			expect(text).toContain('Acme');
+			expect(text.toLowerCase()).not.toContain('paused');
+			expect(text.toLowerCase()).not.toContain('publie de nouveau');
 		},
 	);
 });

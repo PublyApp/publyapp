@@ -11,6 +11,8 @@ import {
 } from '~/lib/query/social-accounts';
 import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 
+import { AggregatorByKind } from './_aggregator-delivery';
+
 /** « Re-synchroniser »: re-imports the one account; never a native drawer. */
 export const ResyncAccountItem = ({
 	row,
@@ -52,25 +54,42 @@ export const ResyncAccountItem = ({
 	);
 };
 
-export const AggregatedFailureCause = ({ row }: { row: SocialAccountRow }) => {
+const CauseText = ({ row, text }: { row: SocialAccountRow; text: string }) => (
+	<span
+		className="text-muted-foreground block basis-full text-xs whitespace-normal"
+		data-testid={`failure-cause-${row.id}`}
+	>
+		{text}
+	</span>
+);
+
+export const AggregatedFailureCause = ({
+	row,
+	tenantId,
+}: {
+	row: SocialAccountRow;
+	tenantId: string;
+}) => {
 	const { t } = useTranslation(['settings', 'social-accounts']);
 	if (!isBrokenAggregated(row)) {
 		return null;
 	}
-	// A cause we wrote ships as a code (read in the user's language); the
-	// provider's own text stays as the fallback, e.g. after a refused post.
+	// A cause we wrote ships as a code, read in the user's language and with the
+	// service name the screen shows; the provider's own text is the fallback,
+	// e.g. after a refused post.
 	const reason = socialAccountFailureReason(row.failureReason);
-	const cause = reason ? t(reason.sentenceKey) : row.lastError;
-	if (!cause) {
-		return null;
+	if (!reason) {
+		return row.lastError ? <CauseText row={row} text={row.lastError} /> : null;
 	}
 
 	return (
-		<span
-			className="text-muted-foreground block basis-full text-xs whitespace-normal"
-			data-testid={`failure-cause-${row.id}`}
-		>
-			{cause}
-		</span>
+		<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
+			{({ displayName: name }) => (
+				<CauseText
+					row={row}
+					text={`${t(reason.sentenceKey, { name })} ${t(reason.fixKey, { name })}`}
+				/>
+			)}
+		</AggregatorByKind>
 	);
 };

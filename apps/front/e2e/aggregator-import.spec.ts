@@ -151,7 +151,7 @@ test.describe(
 			await expect(submit).toHaveText('Importer (1)');
 			await submit.click();
 
-			await expect(page.getByText('Comptes importés')).toBeVisible();
+			await expect(page.getByText('Importé : Page Acme.')).toBeVisible();
 			expect(importedIds).toEqual([PAGE_ID]);
 			await expect(drawer.getByText('Déjà importé')).toBeVisible();
 			await expect(
