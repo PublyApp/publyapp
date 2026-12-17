@@ -9,13 +9,11 @@ import {
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-/** What the picker shows for one role. A `disabledReason` keeps the role
- * visible but not selectable and says why. */
+/** One role as shown; a `disabledReason` keeps it visible but not selectable. */
 export type RolePickerOption = {
 	id: string;
 	label: string;
 	description: string | null;
-	/** The organisation's default role: shown with a « Default » badge. */
 	isDefault?: boolean;
 	disabledReason?: string;
 };

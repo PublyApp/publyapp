@@ -67,8 +67,6 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: toRoleLoadErrorMessage(view.error, t('unable-to-load-roles')),
 		onLoadMore: view.loadMore,
 		onRetry: view.retry,
-		// A session-killing failure bounces through the central 401 redirect
-		// instead of leaving a stale picker.
 		isFatal: rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error),
 		toSelected: (ids: string[]): RolePickerOption[] =>
 			ids.map((id) => {

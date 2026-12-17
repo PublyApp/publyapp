@@ -15,27 +15,6 @@ const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
 type ListStatus = RolePickerProps['status'];
-const RoleListEmpty = ({
-	status,
-	search,
-}: {
-	status: ListStatus;
-	search: string;
-}) => {
-	const { t } = useTranslation('common');
-	if (status !== 'ready') {
-		return <Combobox.Empty />;
-	}
-
-	return (
-		<Combobox.Empty>
-			<p className="px-3 py-2 text-[13px] text-muted-foreground">
-				{search.trim() === '' ? t('no-roles-available') : t('no-roles-match')}
-			</p>
-		</Combobox.Empty>
-	);
-};
-
 const RoleListError = ({
 	error,
 	onRetry,
@@ -111,7 +90,15 @@ export const RoleList = ({
 					</Combobox.Item>
 				)}
 			</Combobox.List>
-			<RoleListEmpty status={status} search={search} />
+			<Combobox.Empty>
+				{status === 'ready' ? (
+					<p className="px-3 py-2 text-[13px] text-muted-foreground">
+						{search.trim() === ''
+							? t('no-roles-available')
+							: t('no-roles-match')}
+					</p>
+				) : null}
+			</Combobox.Empty>
 			{onLoadMore !== undefined || status === 'more' ? (
 				<button
 					type="button"

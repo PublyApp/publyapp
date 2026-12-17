@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createDebouncer } from '~/components/table/debouncer';
 
-/** How long typing must pause before the server is asked (the table search's). */
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** One page of a role search, whatever query produced it. */
@@ -16,9 +15,7 @@ export type RolePageQuery<TRow> = {
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
-	/** Re-runs the failed request. */
 	refetch?: () => void;
-	/** True while the previous page is shown in place of the one loading. */
 	isPlaceholderData?: boolean;
 };
 

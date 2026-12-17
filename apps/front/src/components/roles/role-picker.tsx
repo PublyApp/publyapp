@@ -12,20 +12,15 @@ import type { RolePickerOption } from './role-picker-options';
 
 export type RolePickerProps = {
 	label: string;
-	/** The current page(s) of the server search: never the whole catalogue. */
 	options: RolePickerOption[];
 	selected: RolePickerOption[];
 	onSelectedChange: (selected: RolePickerOption[]) => void;
 	search: string;
 	onSearchChange: (search: string) => void;
-	/** `pending`: the typed text is being searched (the rows shown are stale);
-	 * `more`: the next page is loading. */
+	/** `pending`: the typed text is being searched; `more`: the next page loads. */
 	status: 'pending' | 'more' | 'ready' | 'error';
-	/** A form error or the failure of the roles query, under the field. */
 	error?: string;
-	/** Set when the server has more roles for this search. */
 	onLoadMore?: () => void;
-	/** Set while the load failed: re-runs it. */
 	onRetry?: () => void;
 	isDisabled?: boolean;
 	/** A neutral line under the field, replaced by `error` when there is one. */
@@ -51,17 +46,16 @@ const toValueChangeHandler =
 		onSelectedChange(next);
 	};
 
-// Enter never submits the form, and never picks from a list that is stale
-// while the typed text is still being searched.
-const blockEnterSubmit = (event: KeyboardEvent<HTMLElement>) => {
-	if (event.key === 'Enter') {
-		event.preventDefault();
-	}
-};
+// Enter never submits the form, nor picks from a list still stale while the
+// typed text is being searched.
 const toInputKeyDown =
 	(status: RolePickerProps['status']) =>
 	(event: BaseUIEvent<KeyboardEvent<HTMLElement>>) => {
-		if (event.key === 'Enter' && status === 'pending') {
+		if (event.key !== 'Enter') {
+			return;
+		}
+		event.preventDefault();
+		if (status === 'pending') {
 			event.preventBaseUIHandler();
 		}
 	};
@@ -175,7 +169,6 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					onKeyDown={blockEnterSubmit}
 					className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-[12px] bg-background px-2 py-1.5 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/60"
 				>
 					{selected.map((option) => (
