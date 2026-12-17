@@ -9,6 +9,7 @@ import {
 	createContext,
 	type ReactNode,
 	useContext,
+	useId,
 	useMemo,
 	useState,
 } from 'react';
@@ -96,6 +97,10 @@ const useMemberRowActions = () => {
 const SelfRowHint = ({ name }: { name: string }) => {
 	const { t } = useTranslation('common');
 	const { t: tSettings } = useTranslation('settings');
+	const hintId = useId();
+	const hint = tSettings('member-self-action-hint');
+	const hintId = useId();
+	const hint = tSettings('member-self-action-hint');
 
 	return (
 		<Tooltip>
@@ -107,13 +112,18 @@ const SelfRowHint = ({ name }: { name: string }) => {
 						size="icon-sm"
 						aria-label={t('actions-for', { name })}
 						aria-disabled
-						className="publy-row-action-trigger text-muted-foreground"
+						aria-describedby={hintId}
+						className="publy-row-action-trigger text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 					/>
 				}
 			>
 				<IconDots className="size-4" />
+				{/* The tooltip is not an accessible description: say why here too. */}
+				<span id={hintId} className="sr-only">
+					{hint}
+				</span>
 			</TooltipTrigger>
-			<TooltipContent>{tSettings('member-self-action-hint')}</TooltipContent>
+			<TooltipContent>{hint}</TooltipContent>
 		</Tooltip>
 	);
 };

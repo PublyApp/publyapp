@@ -37,7 +37,7 @@ const tenantMembersPageQueries = ({ tenantId }: { tenantId: string }) => ({
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 
-/** Read-only org members: the roster and the pending invitations. */
+/** Org members: the roster (with row actions for those who may) and the pending invitations. */
 const TenantSettingsMembersPage = () => {
 	const tenant = useResolvedWorkspaceTenant();
 	const tenantId = tenant?.id ?? null;

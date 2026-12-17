@@ -1,28 +1,11 @@
+import {
+	getMembershipActionLabel,
+	getNormalizedTenantUserStatus,
+} from '~/components/members/member-status-rule';
+
 const TENANT_USER_STATUS_ACTIVE = 'active';
 const TENANT_USER_STATUS_GLOBALLY_SUSPENDED = 'globally_suspended';
 const TENANT_USER_STATUS_SUSPENDED = 'suspended';
-
-// The API surface is currently explicit for ACTIVE/SUSPENDED transitions on
-// tenant memberships. Any other status value is treated as ambiguous to avoid
-// accidental lifecycle actions we cannot confidently support.
-
-export const getNormalizedTenantUserStatus = (
-	value: string | null | undefined,
-): string => value?.trim().toLowerCase() ?? '';
-
-export const getMembershipActionLabel = (
-	status: string,
-): 'suspend' | 'reactivate' | null => {
-	if (status === TENANT_USER_STATUS_ACTIVE) {
-		return 'suspend';
-	}
-
-	if (status === TENANT_USER_STATUS_SUSPENDED) {
-		return 'reactivate';
-	}
-
-	return null;
-};
 
 export type TenantUserDetailsActionState = {
 	canChangeStatus: boolean;

@@ -17,6 +17,8 @@ export type PermissionKey =
 
 /** Value object: the effective permission set of one scope. */
 export type EffectivePermissions = {
+	/** The `*` grant: the actor is a full-access member (an owner). */
+	hasFullAccess: boolean;
 	/** True only when EVERY key is granted (same rule as the server filter). */
 	can: (...keys: readonly [PermissionKey, ...PermissionKey[]]) => boolean;
 };
@@ -50,6 +52,7 @@ export const toEffectivePermissions = (
 	const hasFullAccess = granted.has(FULL_ACCESS);
 
 	return {
+		hasFullAccess,
 		can: (...keys) => keys.every((key) => hasFullAccess || granted.has(key)),
 	};
 };

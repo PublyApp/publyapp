@@ -139,7 +139,7 @@ describe('getMemberActionAvailability', () => {
 		expect(Object.values(result)).toEqual([false, false, false]);
 	});
 
-	test('an owner row is closed to a known non-owner, open when unknown', () => {
+	test('an owner row is closed to a non-owner, open to an owner', () => {
 		const owner = memberOf({ isFullAccess: true });
 
 		expect(
@@ -147,10 +147,6 @@ describe('getMemberActionAvailability', () => {
 				getMemberActionAvailability(owner, actorOf({ isFullAccess: false })),
 			),
 		).toEqual([false, false, false]);
-		expect(
-			getMemberActionAvailability(owner, actorOf({ isFullAccess: undefined }))
-				.remove,
-		).toBe(true);
 		expect(
 			getMemberActionAvailability(owner, actorOf({ isFullAccess: true }))
 				.remove,
@@ -221,6 +217,10 @@ describe('MemberRowActions', () => {
 				queryKey: ['tenant', 'tenant-members', 'members'],
 			}),
 		);
+		// The Roles page counts members per role: it is refreshed too.
+		expect(invalidate).toHaveBeenCalledWith({
+			queryKey: ['tenant', 'tenant-roles', 'roles'],
+		});
 		expect(mocks.display).toHaveBeenCalledWith(
 			expect.objectContaining({ kind: 'success' }),
 		);
@@ -245,7 +245,7 @@ describe('MemberRowActions', () => {
 		await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
 	});
 
-	test('an API refusal is shown with its cause and the roster is not refreshed', async () => {
+	test('an API refusal is shown with its cause and the roster is refreshed', async () => {
 		mocks.remove.mockRejectedValue({
 			responseStatusCode: 409,
 			translationKey: 'cannot-remove-last-admin',
@@ -265,7 +265,8 @@ describe('MemberRowActions', () => {
 				translationKey: 'cannot-remove-last-admin',
 			}),
 		);
-		expect(invalidate).not.toHaveBeenCalled();
+		// Refused: the roster is refreshed so the row shows its real state.
+		await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
 	});
 
 	test('the own row has a disabled trigger with a reason and no menu', () => {
