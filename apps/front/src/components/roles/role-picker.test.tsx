@@ -425,7 +425,7 @@ describe('RolePicker', () => {
 	test('a re-render while the error shows does not scroll the list down again', async () => {
 		const scrollIntoView = vi.fn<() => void>();
 		Element.prototype.scrollIntoView = scrollIntoView;
-		const props = {
+		const props: Omit<RolePickerProps, 'selected'> = {
 			label: 'Roles',
 			options: [editors],
 			search: '',
@@ -434,7 +434,7 @@ describe('RolePicker', () => {
 			onRetry: vi.fn<() => void>(),
 			onSelectedChange: vi.fn<RolePickerProps['onSelectedChange']>(),
 			onSearchChange: vi.fn<RolePickerProps['onSearchChange']>(),
-		} as const;
+		};
 		const view = render(<RolePicker {...props} selected={[]} />);
 		await open();
 		expect(scrollIntoView).toHaveBeenCalledTimes(1);

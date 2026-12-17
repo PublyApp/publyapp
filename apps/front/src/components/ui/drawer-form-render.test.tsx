@@ -448,16 +448,6 @@ const renderDrawerByCallSiteId = {
 			/>,
 		);
 	},
-	'tenant-member-invite': () => {
-		render(
-			<InviteMemberDrawer
-				tenantId="tenant-1"
-				tenantName="Acme"
-				isOpen
-				onOpenChange={noop}
-			/>,
-		);
-	},
 	'social-account-visibility': () => {
 		render(
 			<VisibilityDrawer
