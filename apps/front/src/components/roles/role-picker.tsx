@@ -9,6 +9,7 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 
 import { RoleList } from './role-picker-list';
 import type { RolePickerOption } from './role-picker-options';
+import type { RolePickerStatus } from './use-role-picker-source';
 
 export type RolePickerProps = {
 	label: string;
@@ -17,8 +18,7 @@ export type RolePickerProps = {
 	onSelectedChange: (selected: RolePickerOption[]) => void;
 	search: string;
 	onSearchChange: (search: string) => void;
-	/** `pending`: the typed text is being searched; `more`: the next page loads. */
-	status: 'pending' | 'more' | 'ready' | 'error';
+	status: RolePickerStatus;
 	error?: string;
 	onLoadMore?: () => void;
 	onRetry?: () => void;
