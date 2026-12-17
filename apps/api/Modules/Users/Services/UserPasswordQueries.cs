@@ -25,4 +25,31 @@ public static class UserPasswordQueries {
 			);
 		return updated > 0;
 	}
+
+	/// <summary>
+	/// Single-statement consume of a password-reset token: sets the new hash and
+	/// clears the token only while the token is still the stored one and unexpired,
+	/// so of two concurrent submissions of the same token exactly one updates a row.
+	/// </summary>
+	public static async Task<bool> ConsumeResetTokenAndSetPasswordAsync(
+		this IQueryable<User> source,
+		Guid userId,
+		string token,
+		string newHash,
+		CancellationToken cancellationToken = default
+	) {
+		var now = DateTime.UtcNow;
+		var updated = await source
+			.Where(u => u.Id == userId
+				&& u.PasswordResetToken == token
+				&& (u.PasswordResetTokenExpiresAt == null || u.PasswordResetTokenExpiresAt >= now))
+			.ExecuteUpdateAsync(
+				setters => setters
+					.SetProperty(u => u.Password, newHash)
+					.SetProperty(u => u.PasswordResetToken, (string?)null)
+					.SetProperty(u => u.PasswordResetTokenExpiresAt, (DateTime?)null),
+				cancellationToken
+			);
+		return updated > 0;
+	}
 }

@@ -140,7 +140,7 @@ public class SessionService : ISessionService {
 		// and is issued under the new password — there is no window where a
 		// pre-change token survives in a row this delete already scanned.
 		return await this._DbContext.Session
-			.Where(s => s.UserId == userId)
+			.WhereSessionsOfUser(userId)
 			.ExecuteDeleteAsync(cancellationToken);
 	}
 }
