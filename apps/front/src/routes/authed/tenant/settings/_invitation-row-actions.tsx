@@ -16,7 +16,7 @@ import {
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import { useTenantInvitationActionMutations } from '~/lib/query/tenant-members';
 
-import { invitationDisplayStatus } from './_invitation-expiry';
+import { invitationEffectiveStatus } from './_invitation-expiry';
 
 /** Who is acting; `hasFullAccess` is the `*` grant (an Owner). */
 export type InvitationActor = Pick<
@@ -24,22 +24,19 @@ export type InvitationActor = Pick<
 	'can' | 'hasFullAccess'
 >;
 
-/** An invitation granting the Owner role is closed to anyone who is not an
- * Owner, like the Owner row of the roster. */
+/** An invitation granting Owner is closed to a non-Owner, like the roster's Owner row. */
 const isClosedToActor = (
 	invitation: StaffTenantInvitationRow,
 	actor: InvitationActor,
 ) => invitation.roles.some((role) => role.isFullAccess) && !actor.hasFullAccess;
 
-/** One entry of the row: data, so the buttons (desktop) and the menu (phone) read the same list. */
+/** One entry of the row: the desktop buttons and the phone menu read the same list. */
 type InvitationEntry = {
 	key: 'resend' | 'cancel';
 	icon: TablerIcon;
-	/** The short visible label of the desktop button. */
 	label: string;
-	/** The full label of the phone menu entry. */
 	menuLabel: string;
-	/** The accessible name: the action and who it is for. */
+	/** The action and who it is for. */
 	ariaLabel: string;
 	/** Why the entry is closed to this actor, else null. */
 	reason: string | null;
@@ -47,17 +44,13 @@ type InvitationEntry = {
 	onSelect: () => void;
 };
 
-/** The row buttons are the compact 28 px size of the design. */
 const BUTTON_CLASS = 'h-7 px-2.5 text-xs';
-/** The cancel button: outline, red text and border (the design's breached tone). */
 const CANCEL_CLASS =
 	'border-(--radan-ui-status-breached-border) text-(--radan-ui-status-breached-foreground) hover:bg-(--radan-ui-status-breached-background)';
 const buttonClass = (key: string) =>
 	key === 'cancel' ? `${BUTTON_CLASS} ${CANCEL_CLASS}` : BUTTON_CLASS;
 
-/** Desktop: the two visible buttons of the design. A closed one keeps its
- * tooltip, and the reason is also written under the buttons: a touch screen
- * (a tablet) opens no tooltip. */
+/** Desktop: the two buttons; a closed one's reason is also written under them (no tooltip on touch). */
 const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => {
 	const reason = entries.find((entry) => entry.reason !== null)?.reason;
 
@@ -109,7 +102,7 @@ const InvitationButton = ({ entry }: { entry: InvitationEntry }) => {
 	);
 };
 
-/** Phone: the same entries in the compact row menu; a closed one shows its reason under it. */
+/** Phone: the same entries in the row menu, a closed one with its reason. */
 const InvitationMenu = ({
 	entries,
 	email,
@@ -153,15 +146,10 @@ const InvitationMenu = ({
 	);
 };
 
-/**
- * Row actions of the pending invitations: resend (at once) and cancel (after a
- * confirmation). Each entry needs its own permission; both are closed, with
- * their reason, on an invitation granting the Owner role when the actor is not
- * an Owner (the API refuses it too, with 403 `cannot-act-on-owner-invitation`,
- * which is toasted with its cause like any refusal). An invitation whose end
- * has passed offers neither: the API refuses both with 409
- * `invitation-token-expired`.
- */
+/** Row actions of a pending invitation: resend (at once) and cancel (after a
+ * confirmation), each with its own permission, both closed with their reason on
+ * an Owner invitation for a non-Owner. An expired one offers neither (the API
+ * refuses both, 409 `invitation-token-expired`). */
 export const InvitationRowActions = ({
 	tenantId,
 	invitation,
@@ -206,7 +194,7 @@ export const InvitationRowActions = ({
 	}
 	if (
 		entries.length === 0 ||
-		invitationDisplayStatus(invitation).status === 'expired'
+		invitationEffectiveStatus(invitation) === 'expired'
 	) {
 		return null;
 	}
@@ -224,8 +212,7 @@ export const InvitationRowActions = ({
 				tone="danger"
 				isPending={revoke.isPending}
 				onConfirm={() =>
-					// Refusals are toasted by the MutationCache; the dialog closes
-					// either way so the row can be retried.
+					// Refusals are toasted by the MutationCache; the dialog closes either way.
 					revoke.mutate(variables, { onSettled: () => setIsCancelOpen(false) })
 				}
 				onOpenChange={setIsCancelOpen}

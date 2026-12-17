@@ -7,10 +7,9 @@ import {
 } from '~/components/ui/tooltip';
 import { cn } from '~/lib/utils';
 
-/** A button that stays visible but closed, and says why: `aria-disabled` keeps
- * it focusable, the reason is read by screen readers (`aria-describedby`) and
- * shown in a tooltip on hover or keyboard focus. A touch screen opens no
- * tooltip: where that matters, also write the reason next to the button. */
+/** A button that stays visible but closed, and says why: `aria-disabled` keeps it
+ * focusable, the reason is read by screen readers and shown in a tooltip (none
+ * opens on a touch screen: also write it next to the button where that matters). */
 export const ClosedActionButton = ({
 	reason,
 	className,

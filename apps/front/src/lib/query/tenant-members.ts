@@ -160,8 +160,7 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			}),
 		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
-	/** Cancel a pending invitation; resend its e-mail. Refusals (not pending
-	 * any more, rate limit) are toasted with their API cause. */
+	/** Cancel a pending invitation; resend its e-mail (refusals toasted with their cause). */
 	revokeInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
 		run: (client, { invitationId }) =>
 			client.invitations.byInvitationId(invitationId).delete(),
@@ -227,17 +226,16 @@ export const useTenantInviteMutation = () => {
 };
 
 const isAcceptedMeanwhile = (error: unknown) => {
-	const failure = error === null ? null : toApiFailure(error);
+	const failure = toApiFailure(error);
 
 	return (
-		failure?.kind === 'problem' &&
+		failure.kind === 'problem' &&
 		failure.translationKey === 'invitation-token-already-accepted'
 	);
 };
 
-/** The two invitation row actions; each refreshes the list once settled, so a
- * refusal (already accepted, already cancelled) also shows the real state. An
- * invitation accepted meanwhile has also added a member: the roster refreshes too. */
+/** The two invitation row actions; each refreshes the list once settled (the real
+ * state after a refusal), and the roster too when it was accepted meanwhile. */
 export const useTenantInvitationActionMutations = () => {
 	const queryClient = useQueryClient();
 	const onSettled = (_data: unknown, error: unknown) =>

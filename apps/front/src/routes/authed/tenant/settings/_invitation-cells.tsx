@@ -6,7 +6,8 @@ import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitati
 import { displayRoleName } from '~/lib/roles/display-role';
 
 import {
-	invitationDisplayStatus,
+	invitationDaysLeft,
+	invitationEffectiveStatus,
 	invitationExpiryLabel,
 	invitationSentLine,
 	type Translate,
@@ -20,8 +21,10 @@ export const InvitationStatusPill = ({
 	invitation: StaffTenantInvitationRow;
 	t: Translate;
 }) => {
-	const { status, expiry } = invitationDisplayStatus(invitation);
-	if (expiry === null) {
+	const days = invitationDaysLeft(invitation);
+	if (days === null) {
+		const status = invitationEffectiveStatus(invitation);
+
 		return (
 			<StatusPill tone={statusPillTone(status)}>
 				{formatTenantInvitationStatusLabel(status, (key) => t(`common:${key}`))}
@@ -30,14 +33,13 @@ export const InvitationStatusPill = ({
 	}
 
 	return (
-		<StatusPill tone={expiry.kind === 'days' ? 'info' : 'warning'}>
-			{invitationExpiryLabel(expiry, t)}
+		<StatusPill tone={days >= 2 ? 'info' : 'warning'}>
+			{invitationExpiryLabel(days, t)}
 		</StatusPill>
 	);
 };
 
-/** The invitee cell: e-mail and the sent line under it. Below 768 px the roles
- * and status columns are hidden: they fold under it, in that order. */
+/** The invitee cell; below 768 px the roles and status columns fold under it. */
 export const InvitationIdentity = ({
 	invitation,
 	t,
