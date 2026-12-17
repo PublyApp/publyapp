@@ -20,6 +20,7 @@ import type {
 	ReplaceTenantUserRolesBody,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { tenant } from './kit';
 import { tenantPermissionsApi } from './permissions-api';
@@ -39,6 +40,11 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
+
+export type TenantInvitationActionVariables = {
+	tenantId: string;
+	invitationId: string;
+};
 
 export type TenantMemberRolesVariables = TenantMemberActionVariables & {
 	roleIds: string[];
@@ -163,6 +169,17 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			}),
 		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
+	/** Cancel a pending invitation; resend its e-mail (refusals toasted with their cause). */
+	revokeInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
+		run: (client, { invitationId }) =>
+			client.invitations.byInvitationId(invitationId).delete(),
+		meta: { successMessage: 'tenant-invitation-cancelled-success' },
+	}),
+	resendInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
+		run: (client, { invitationId }) =>
+			client.invitations.byInvitationId(invitationId).resend.post(),
+		meta: { successMessage: 'resend-invitation-success' },
+	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
 		meta: { successMessage: 'tenant-user-removed-success' },
@@ -211,6 +228,40 @@ export const useTenantInviteMutation = () => {
 				queryKey: tenantMembersApi.invitations.getKey(),
 			}),
 	});
+};
+
+const invalidateTenantPendingInvitations = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: tenantMembersApi.invitations.getKey(),
+	});
+
+const isAcceptedMeanwhile = (error: unknown) => {
+	const failure = toApiFailure(error);
+
+	return (
+		failure.kind === 'problem' &&
+		failure.translationKey === 'invitation-token-already-accepted'
+	);
+};
+
+/** The two invitation row actions; each refreshes the list once settled (the real
+ * state after a refusal), and the roster too when it was accepted meanwhile. */
+export const useTenantInvitationActionMutations = () => {
+	const queryClient = useQueryClient();
+	const onSettled = (_data: unknown, error: unknown) =>
+		Promise.all([
+			invalidateTenantPendingInvitations(queryClient),
+			isAcceptedMeanwhile(error)
+				? invalidateTenantMembers(queryClient)
+				: undefined,
+		]);
+
+	return {
+		revoke: tenantMembersApi.revokeInvitation.useMutation({ onSettled }),
+		resend: tenantMembersApi.resendInvitation.useMutation({ onSettled }),
+	};
 };
 
 /** The three row actions; each refreshes the roster once settled, so a refusal

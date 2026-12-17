@@ -91,6 +91,7 @@
 	"cannot-suspend-last-admin": "Impossible de suspendre le dernier administrateur de l'organisation",
 	"cannot-act-on-yourself": "Vous ne pouvez pas faire cela sur votre propre compte",
 	"cannot-act-on-owner": "Seul un membre avec accès complet peut modifier, suspendre ou retirer un propriétaire",
+	"cannot-act-on-owner-invitation": "Seul un membre avec accès complet peut annuler ou renvoyer une invitation qui donne l'accès complet",
 	"member-roles-changed": "Les rôles de ce membre ont changé pendant votre modification. Les rôles à jour sont affichés : vérifiez-les, puis enregistrez à nouveau.",
 	"member-roles-gone": "L'un de ces rôles n'existe plus. Retirez-le de la liste, puis enregistrez à nouveau.",
 	"member-roles-owner-reserved": "Seul un propriétaire peut donner le rôle Propriétaire. Vos accès ont peut-être changé : rechargez la page.",

@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
 	post: vi.fn<(body: unknown) => Promise<object | undefined>>(),
 	put: vi.fn<(body: unknown) => Promise<void>>(),
 	byUserId: vi.fn<(userId: string) => object>(),
+	byInvitationId: vi.fn<(id: string) => object>(),
+	del: vi.fn<() => Promise<void>>(),
+	resendPost: vi.fn<() => Promise<void>>(),
 	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
@@ -39,7 +42,7 @@ const client = {
 		invite: { post: mocks.post },
 		byUserId: mocks.byUserId,
 	},
-	invitations: { get: mocks.get },
+	invitations: { get: mocks.get, byInvitationId: mocks.byInvitationId },
 };
 
 beforeEach(() => {
@@ -47,6 +50,11 @@ beforeEach(() => {
 	mocks.post.mockReset();
 	mocks.put.mockReset();
 	mocks.byUserId.mockReset();
+	mocks.byInvitationId.mockReset();
+	mocks.byInvitationId.mockReturnValue({
+		delete: mocks.del,
+		resend: { post: mocks.resendPost },
+	});
 	mocks.byUserId.mockReturnValue({ roles: { put: mocks.put } });
 	mocks.getOrCreateClient.mockReset();
 	mocks.getOrCreateClient.mockReturnValue(client);
@@ -249,6 +257,40 @@ describe('tenantMembersApi.changeRoles', () => {
 		});
 		expect(tenantMembersApi.changeRoles.getOptions().meta).toMatchObject({
 			successMessage: 'tenant-user-roles-changed-success',
+		});
+	});
+});
+
+describe('tenantMembersApi invitation actions', () => {
+	const run = (
+		options: ReturnType<typeof tenantMembersApi.revokeInvitation.getOptions>,
+	) =>
+		new MutationObserver(new QueryClient(), options).mutate({
+			tenantId: 'tenant-42',
+			invitationId: 'inv-1',
+		});
+
+	test('cancel deletes that invitation through the tenant client', async () => {
+		mocks.del.mockResolvedValue(undefined);
+
+		await run(tenantMembersApi.revokeInvitation.getOptions());
+
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
+		expect(mocks.byInvitationId).toHaveBeenCalledWith('inv-1');
+		expect(mocks.del).toHaveBeenCalledOnce();
+	});
+
+	test('resend posts to that invitation and each action toasts its success', async () => {
+		mocks.resendPost.mockResolvedValue(undefined);
+
+		await run(tenantMembersApi.resendInvitation.getOptions());
+
+		expect(mocks.resendPost).toHaveBeenCalledOnce();
+		expect(tenantMembersApi.revokeInvitation.getOptions().meta).toMatchObject({
+			successMessage: 'tenant-invitation-cancelled-success',
+		});
+		expect(tenantMembersApi.resendInvitation.getOptions().meta).toMatchObject({
+			successMessage: 'resend-invitation-success',
 		});
 	});
 });

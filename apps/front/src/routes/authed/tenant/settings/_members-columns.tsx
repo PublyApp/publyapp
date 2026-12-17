@@ -1,28 +1,25 @@
 import type { ReactNode } from 'react';
-import {
-	formatTenantInvitationStatusLabel,
-	normalizeInvitationStatus,
-} from '~/components/members/invitation-status';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberIdentity } from '~/components/members/member-identity';
 import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { ColumnDef } from '~/components/table/column-type';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { displayRoleName } from '~/lib/roles/display-role';
-import { formatShortDate } from '~/utils/format-time';
 
+import { InvitationIdentity, InvitationStatusPill } from './_invitation-cells';
 import { MEMBERS_FOLD_BELOW } from './_members-fold';
 
 type Translate = (key: string) => string;
+type InvitationTranslate = (
+	key: string,
+	options?: Record<string, unknown>,
+) => string;
 
 /** Renders a row's menu; absent while the user holds no member permission. */
 export type RenderMemberActions = (member: StaffTenantUserRow) => ReactNode;
-
-const NO_VALUE = <span className="text-muted-foreground">—</span>;
 
 /** Roster columns: member, roles, full access, status, then the row menu. */
 export const makeMemberColumns = (
@@ -101,63 +98,51 @@ export const makeMemberColumns = (
 		: []),
 ];
 
-/** Read-only pending invitation columns: e-mail, invited by, expiry, status. */
+/** Renders an invitation's menu; absent while the user holds no invitation permission. */
+export type RenderInvitationActions = (
+	invitation: StaffTenantInvitationRow,
+) => ReactNode;
+
+/** Pending invitation columns: invitee (e-mail and who sent it), roles, status
+ * (the expiry), then the row actions. */
 export const makeInvitationColumns = (
-	t: Translate,
-	locale: string,
+	t: InvitationTranslate,
+	renderActions?: RenderInvitationActions,
 ): ColumnDef<StaffTenantInvitationRow>[] => [
 	{
 		id: 'email',
-		header: t('common:invitee'),
+		header: t('common:invitation'),
 		enableSorting: false,
-		cell: ({ row }) => (
-			<span
-				className="block min-w-0 truncate text-[13px] font-medium text-foreground"
-				title={row.original.email}
-			>
-				{row.original.email}
-			</span>
-		),
+		cell: ({ row }) => <InvitationIdentity invitation={row.original} t={t} />,
 	},
 	{
-		id: 'invited_by',
-		header: t('common:invited-by'),
+		id: 'roles',
+		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '180px', hideBelow: MEMBERS_FOLD_BELOW },
-		cell: ({ row }) => (
-			<span className="text-[13px] text-muted-foreground">
-				{row.original.invitedByName}
-			</span>
-		),
-	},
-	{
-		id: 'expires_at',
-		header: t('common:expires'),
-		enableSorting: false,
-		meta: { width: '150px', hideBelow: MEMBERS_FOLD_BELOW },
-		cell: ({ row }) =>
-			row.original.expiresAt ? (
-				<span className="text-[13px] text-muted-foreground">
-					{formatShortDate(row.original.expiresAt, locale)}
-				</span>
-			) : (
-				NO_VALUE
-			),
+		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '130px' },
-		cell: ({ row }) => (
-			<StatusPill
-				tone={statusPillTone(normalizeInvitationStatus(row.original.status))}
-			>
-				{formatTenantInvitationStatusLabel(
-					normalizeInvitationStatus(row.original.status),
-					(key) => t(`common:${key}`),
-				)}
-			</StatusPill>
-		),
+		meta: { width: '170px', hideBelow: MEMBERS_FOLD_BELOW },
+		cell: ({ row }) => <InvitationStatusPill invitation={row.original} t={t} />,
 	},
+	...(renderActions
+		? [
+				{
+					id: 'actions',
+					header: () => <span className="sr-only">{t('common:actions')}</span>,
+					enableSorting: false,
+					// Two buttons from 1024 px; below, the compact menu in a 48 px cell.
+					meta: {
+						width: '200px',
+						pinWidthAbove: MEMBERS_FOLD_BELOW,
+						widthBelowPin: '48px',
+					},
+					cell: ({ row }) => renderActions(row.original),
+				} satisfies ColumnDef<StaffTenantInvitationRow>,
+			]
+		: []),
 ];

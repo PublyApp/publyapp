@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
+import type { StaffTenantUserRole } from '~/lib/query/staff-tenant-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -33,7 +34,7 @@ export type StaffTenantInvitationRow = {
 	status: InvitationEffectiveStatus | null;
 	scope: string | null;
 	roleName: string | null;
-	roles: Array<{ id: string; name: string }>;
+	roles: StaffTenantUserRole[];
 	roleNames: string[];
 	invitedByName: string;
 	acceptedAt: Date | null;
@@ -87,8 +88,8 @@ const normalizeStatusToken = (
 
 const normalizeRoles = (
 	roles: StaffTenantInvitationListItem['roles'],
-): Array<{ id: string; name: string }> => {
-	const normalizedRoles: Array<{ id: string; name: string }> = [];
+): StaffTenantInvitationRow['roles'] => {
+	const normalizedRoles: StaffTenantInvitationRow['roles'] = [];
 	const seenIds = new Set<string>();
 
 	for (const role of roles ?? []) {
@@ -98,7 +99,12 @@ const normalizeRoles = (
 			continue;
 		}
 
-		normalizedRoles.push({ id, name });
+		normalizedRoles.push({
+			id,
+			name,
+			isFullAccess: role.isFullAccess === true,
+			isDefault: role.isDefault === true,
+		});
 		seenIds.add(id);
 	}
 

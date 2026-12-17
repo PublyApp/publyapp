@@ -136,9 +136,7 @@ const EN_LABELS: TestLabelMap = {
 	'common:list-roles': 'Roles',
 	'common:access': 'Access',
 	'common:status': 'Status',
-	'common:invitee': 'Invitee',
-	'common:invited-by': 'Invited by',
-	'common:expires': 'Expires',
+	'common:invitation': 'Invitation',
 	'common:pending': 'Pending',
 	'team-members-empty-title': 'No team members yet',
 	'pending-invitations-empty-title': 'No pending invitations',
@@ -181,7 +179,7 @@ const invitationItem = {
 	roles: [],
 	// The API serializes the enum: the real wire casing is the PascalCase name.
 	status: 'Pending',
-	expiresAt: new Date('2026-12-31T00:00:00Z'),
+	expiresAt: null,
 	createdAt: new Date('2026-12-01T00:00:00Z'),
 	invitedByName: 'Staff Admin',
 };
@@ -214,11 +212,11 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('Reviewer')).toBeTruthy();
 		expect(screen.getByTestId('member-roles-inline')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
-		// The inviter and the expiry have their own columns.
-		expect(screen.getByText('Staff Admin')).toBeTruthy();
-		expect(screen.getByText(/2026/)).toBeTruthy();
-		// The PascalCase wire status is normalized before translation.
-		expect(screen.getByText('Pending')).toBeTruthy();
+		// Under the e-mail: when it was sent, and by whom.
+		expect(screen.getByText(/invitation-sent-by/)).toBeTruthy();
+		// The PascalCase wire status is normalized before translation (shown in
+		// its column, and under the name on a phone).
+		expect(screen.getAllByText('Pending')).toHaveLength(2);
 	});
 
 	test('renders both lists as data tables with their columns', () => {
@@ -235,9 +233,8 @@ describe('TenantSettingsMembersPage', () => {
 			'Roles',
 			'Access',
 			'Status',
-			'Invitee',
-			'Invited by',
-			'Expires',
+			'Invitation',
+			'Roles',
 			'Status',
 		]);
 	});
