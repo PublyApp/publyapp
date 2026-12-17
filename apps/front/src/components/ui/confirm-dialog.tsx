@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { useStickyTone } from '~/components/ui/confirm-tone';
 
 /**
  * Centered modals are reserved for confirmation dialogs (handoff 2e):
@@ -44,6 +45,7 @@ export const ConfirmDialog = ({
 }: ConfirmDialogProps) => {
 	const { t } = useTranslation('common');
 	const resolvedCancelLabel = cancelLabel ?? t('cancel');
+	const effectiveTone = useStickyTone(isOpen, tone);
 
 	return (
 		<DialogPrimitive.Root
@@ -61,7 +63,7 @@ export const ConfirmDialog = ({
 				<DialogPrimitive.Popup
 					role="alertdialog"
 					data-slot="confirm-dialog"
-					data-tone={tone}
+					data-tone={effectiveTone}
 					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex w-[min(480px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-0 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
 					<div
@@ -110,7 +112,7 @@ export const ConfirmDialog = ({
 						</Button>
 						<Button
 							type="button"
-							variant={tone === 'danger' ? 'destructive' : 'default'}
+							variant={effectiveTone === 'danger' ? 'destructive' : 'default'}
 							className={`${footerButtonClass} font-semibold`}
 							onClick={onConfirm}
 							loading={isPending}

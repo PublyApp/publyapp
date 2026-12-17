@@ -47,7 +47,7 @@ public sealed class SuspendTenantUserIdentityForStaff {
 		if (result is SuspendTenantUserIdentityResult.AlreadySuspended) {
 			return TypedProblems.Conflict(
 				"Tenant user is already globally suspended",
-				ResponseKeys.UserSuspended
+				ResponseKeys.UserAlreadySuspended
 			);
 		}
 

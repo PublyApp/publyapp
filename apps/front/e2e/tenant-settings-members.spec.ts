@@ -176,5 +176,48 @@ test.describe(
 				page.getByTestId('tenant-permission-row-tenant.posts.view'),
 			).toHaveCount(0);
 		});
+		test('a member can be suspended from the row menu, a refusal shows its cause', async ({
+			page,
+		}) => {
+			const member = membersPayload.data[0];
+			const suspendPath = `/users/${member.id}/suspend`;
+			let calls = 0;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route(`**${suspendPath}`, async (route) => {
+				calls += 1;
+				await (calls === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Cannot suspend the last admin from the tenant',
+								translationKey: 'cannot-suspend-last-admin',
+							}),
+						})
+					: route.fulfill({
+							status: 200,
+							contentType: 'application/json',
+							body: JSON.stringify({ id: member.id, status: 'Suspended' }),
+						}));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			const suspendOnce = async () => {
+				await page.getByTestId(`tenant-member-actions-${member.id}`).click();
+				await page.getByTestId('tenant-member-action-suspend').click();
+				await page
+					.getByRole('alertdialog')
+					.getByRole('button', { name: 'Suspend', exact: true })
+					.click();
+			};
+
+			await suspendOnce();
+			await expect(page.getByText(/last admin/i).first()).toBeVisible();
+			await suspendOnce();
+			await expect.poll(() => calls).toBe(2);
+		});
 	},
 );

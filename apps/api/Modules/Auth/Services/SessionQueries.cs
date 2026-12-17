@@ -17,4 +17,15 @@ public static class SessionQueries {
 			&& s.Id != keepSessionId
 			&& !s.IsImpersonation);
 	}
+
+	/// <summary>
+	/// Every session of the user, impersonation ones included: a password reset is
+	/// anonymous, so nothing is kept and a stolen token must not outlive it (#1498).
+	/// </summary>
+	public static IQueryable<Session> WhereSessionsOfUser(
+		this IQueryable<Session> source,
+		Guid userId
+	) {
+		return source.Where(s => s.UserId == userId);
+	}
 }
