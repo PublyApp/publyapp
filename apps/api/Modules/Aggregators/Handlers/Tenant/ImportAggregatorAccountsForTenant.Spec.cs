@@ -13,8 +13,11 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Fakes;
+using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
@@ -185,33 +188,257 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		publication.ExternalUrl.Should().StartWith("https://facebook.example/");
 	}
 
+	// A disconnected aggregated page has no secret to erase, so the session itself must refuse it:
+	// a post queued before the disconnect, one waiting to retry, and a publish-now after it.
+	[Fact]
+	public async Task ItShouldNeverPostToAPageDisconnectedAfterItsPublishNowWasQueued() {
+		var page = await this._ImportedPageAsync("queued-page");
+		var postId = await this._SeedPostAsync(page.TenantId, page.Text);
+		await this._PublishNowAsync(page, postId);
+		await this._DisconnectAsync(page);
+
+		await this._RunQueuedPublishJobAsync(page.TenantId, postId);
+
+		await this._AssertNothingPostedAsync(page, postId);
+	}
+
+	[Fact]
+	public async Task ItShouldNeverPostToAPageDisconnectedWhileItsPostWaitedToRetry() {
+		var page = await this._ImportedPageAsync("retry-page");
+		var postId = await this._SeedPostAsync(page.TenantId, page.Text);
+		await this._PublishNowAsync(page, postId);
+		await this._MarkInProgressAsync(page.TenantId, postId);
+		await this._DisconnectAsync(page);
+
+		await this._RunQueuedPublishJobAsync(page.TenantId, postId, attempts: 1);
+
+		await this._AssertNothingPostedAsync(page, postId);
+	}
+
+	[Fact]
+	public async Task ItShouldNeverPostWhenPublishNowNamesAPageDisconnectedBefore() {
+		var page = await this._ImportedPageAsync("gone-page");
+		var postId = await this._SeedPostAsync(page.TenantId, page.Text);
+		await this._DisconnectAsync(page);
+		await this._PublishNowAsync(page, postId);
+
+		await this._RunQueuedPublishJobAsync(page.TenantId, postId);
+
+		await this._AssertNothingPostedAsync(page, postId);
+	}
+
+	[Fact]
+	public async Task ItShouldNotListADisconnectedPageAsAlreadyImported() {
+		var page = await this._ImportedPageAsync("flag-page");
+		await this._DisconnectAsync(page);
+
+		using var listing = await this._SendAsync(
+			HttpMethod.Get, "/aggregators/zernio/accounts", page.TenantId, page.Token
+		);
+
+		var listed = JsonElement.Parse(await listing.Content.ReadAsStringAsync()).GetProperty("accounts")
+			.EnumerateArray().Single(a => a.GetProperty("aggregatorAccountId").GetString() == page.AggregatorAccountId);
+		listed.GetProperty("alreadyImported").GetBoolean().Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task ItShouldAnswer422ForAnEmptySelectionWithoutCallingTheAggregator() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var calls = this._Fake().Requests.Count;
+
+		using var response = await this._ImportAsync(tenantId, token);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		this._Fake().Requests.Count.Should().Be(calls);
+	}
+
+	// schedule -> due -> publish: the scheduled path reaches the aggregator too.
+	[Fact]
+	public async Task ItShouldPublishAScheduledPostThatBecameDueToAnImportedPage() {
+		var page = await this._ImportedPageAsync("scheduled-page");
+		var postId = await this._SeedPostAsync(page.TenantId, page.Text);
+		using var scheduled = await this._SendAsync(
+			HttpMethod.Post, $"/posts/{postId}/schedule", page.TenantId, page.Token,
+			new { accountIds = new[] { page.AccountId }, scheduledAtLocal = "2099-08-26T07:00:00Z", timeZone = "Europe/Paris" }
+		);
+		scheduled.IsSuccessStatusCode.Should().BeTrue(await scheduled.Content.ReadAsStringAsync());
+		await this._MakePublicationDueAsync(page.TenantId, postId);
+
+		await this._RunDispatchAsync();
+		var outcome = await this._RunQueuedPublishJobAsync(page.TenantId, postId);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		this._Fake().Posts.Should().ContainSingle(post => post.Body.Contains(page.Text));
+		(await this._PublicationAsync(page.TenantId, postId)).Status.Should().Be(PublicationStatus.Published);
+	}
+
+	// Two imports of the same new page overlap on the unique index: the loser becomes a refresh.
+	[Fact]
+	public async Task ItShouldTurnALosingConcurrentInsertIntoARefreshOfTheWinnersRow() {
+		var (tenantId, _, _) = await this._ReadyAsync();
+		var id = $"z-facebook-{Guid.NewGuid():N}";
+		await using var winnerScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var winnerDb = winnerScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		winnerDb.ScopeToTenant(tenantId);
+		await using var winnerTx = await winnerDb.Database.BeginTransactionAsync();
+		winnerDb.SocialAccount.Add(SocialAccount.ImportedFromAggregator(
+			tenantId, SocialProvider.Facebook, AggregatorKind.Zernio, id, "winner", DateTime.UtcNow
+		));
+		await winnerDb.SaveChangesAsync();
+		var winnerPid = await PostgresLockBarrier.GetBackendPidAsync(winnerDb);
+		var loser = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			db.ScopeToTenant(tenantId);
+			return await AggregatorAccountImporter.UpsertAsync(
+				db, tenantId, AggregatorKind.Zernio,
+				[new ChosenAggregatorAccount(id, SocialProvider.Facebook, "loser")], CancellationToken.None
+			);
+		});
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, winnerPid);
+
+		await winnerTx.CommitAsync();
+
+		var done = (await loser).Should().BeOfType<UpsertImportResult.Done>().Subject;
+		done.Accounts.Should().ContainSingle().Which.Created.Should().BeFalse();
+		(await this._RowsAsync(tenantId, id)).Should().ContainSingle().Which.DisplayHandle.Should().Be("loser");
+	}
+
+	[Fact]
+	public async Task ItShouldImportForOneTenantWithoutTouchingAnotherTenantsRowOfTheSameAggregatorId() {
+		var (tenantA, tokenA, _) = await this._ReadyAsync();
+		var id = this._ListOnFake("facebook", "a-handle");
+		var (_, tenantB) = await this._AuthClient.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.TechStartName);
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			db.SocialAccount.Add(SocialAccount.ImportedFromAggregator(
+				tenantB, SocialProvider.Facebook, AggregatorKind.Zernio, id, "b-original", DateTime.UtcNow
+			));
+			await db.SaveChangesAsync();
+		}
+
+		using var response = await this._ImportAsync(tenantA, tokenA, id);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await this._RowsAsync(tenantB, id)).Should().ContainSingle().Which.DisplayHandle.Should().Be("b-original");
+		var own = (await this._RowsAsync(tenantA, id)).Should().ContainSingle().Subject;
+		own.TenantId.Should().Be(tenantA);
+		own.DisplayHandle.Should().Be("a-handle");
+	}
+
 	private sealed class FacebookOff : IProviderAvailability {
 		public bool IsEnabled(SocialProvider provider) {
 			return provider != SocialProvider.Facebook;
 		}
 	}
 
-	private async Task<JobOutcome> _RunQueuedPublishJobAsync(Guid tenantId, Guid postId) {
+	// Null when publish-now queued nothing (the destination was refused up front).
+	private async Task<JobOutcome?> _RunQueuedPublishJobAsync(Guid tenantId, Guid postId, int attempts = 0) {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 		db.ScopeToTenant(tenantId);
-		var publicationId = (await db.Publication.SingleAsync(p => p.PostId == postId)).GetRequiredId();
+		var publication = await db.Publication.SingleOrDefaultAsync(p => p.PostId == postId);
+		if (publication is null) {
+			return null;
+		}
+
 		// Payload is jsonb: match it in memory.
 		var job = (await db.JobQueue
 			.Where(item => item.JobType == PublishingJobs.PublishPublicationV1JobType)
-			.ToListAsync()).Single(item => item.Payload.Contains(publicationId.ToString()));
+			.ToListAsync()).SingleOrDefault(item => item.Payload.Contains(publication.GetRequiredId().ToString()));
+		if (job is null) {
+			return null;
+		}
+
 		return await scope.ServiceProvider.GetRequiredService<PublishPublicationJobHandler>().HandleAsync(
 			new JobContext {
 				JobId = job.Id ?? Guid.NewGuid(),
 				JobType = job.JobType,
 				Payload = job.Payload,
-				Attempts = 0,
+				Attempts = attempts,
 				MaxAttempts = 3,
 				TenantId = tenantId,
 			},
 			CancellationToken.None
 		);
 	}
+
+	private async Task _RunDispatchAsync() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		// Facts of this class run one after another on their own database: earlier publish-now
+		// jobs would collide with the dispatcher's keyed enqueue of the same due publications.
+		await scope.ServiceProvider.GetRequiredService<AppDbContext>().JobQueue
+			.Where(item => item.JobType == PublishingJobs.PublishPublicationV1JobType)
+			.ExecuteDeleteAsync();
+		await scope.ServiceProvider.GetRequiredService<DispatchDuePostsJob>().HandleAsync(
+			new JobContext {
+				JobId = Guid.NewGuid(),
+				JobType = DispatchDuePostsJob.JobKey,
+				Payload = "{}",
+				Attempts = 0,
+				MaxAttempts = 3,
+			},
+			CancellationToken.None
+		);
+	}
+
+	private async Task _MakePublicationDueAsync(Guid tenantId, Guid postId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(tenantId);
+		var publication = await db.Publication.SingleAsync(p => p.PostId == postId);
+		publication.ScheduledAtUtc = DateTime.UtcNow.AddMinutes(-5);
+		await db.SaveChangesAsync();
+	}
+
+	// The run that is now waiting to retry: in progress, written through the transition service.
+	private async Task _MarkInProgressAsync(Guid tenantId, Guid postId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(tenantId);
+		var publication = await db.Publication.AsNoTracking().SingleAsync(p => p.PostId == postId);
+		(await scope.ServiceProvider.GetRequiredService<IPublicationStatusTransitionService>().MarkInProgressAsync(
+			new MarkPublicationInProgressArgs(publication.GetRequiredId(), tenantId), CancellationToken.None
+		)).Should().BeTrue();
+	}
+
+	private async Task<ImportedPage> _ImportedPageAsync(string handle) {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = this._ListOnFake("facebook", handle);
+		using var imported = await this._ImportAsync(tenantId, token, id);
+		var accountId = JsonElement.Parse(await imported.Content.ReadAsStringAsync())
+			.GetProperty("accounts")[0].GetProperty("id").GetGuid();
+		return new ImportedPage(tenantId, token, accountId, id, $"hello from the import spec {Guid.NewGuid():N}");
+	}
+
+	private async Task _PublishNowAsync(ImportedPage page, Guid postId) {
+		using var _ = await this._SendAsync(
+			HttpMethod.Post, $"/posts/{postId}/publish-now", page.TenantId, page.Token,
+			new { accountIds = new[] { page.AccountId } }
+		);
+	}
+
+	private async Task _DisconnectAsync(ImportedPage page) {
+		using var response = await this._SendAsync(
+			HttpMethod.Post, $"/social-accounts/{page.AccountId}/disconnect", page.TenantId, page.Token
+		);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	private async Task _AssertNothingPostedAsync(ImportedPage page, Guid postId) {
+		this._Fake().Posts.Should().NotContain(post => post.Body.Contains(page.Text));
+		(await this._PublicationsAsync(page.TenantId, postId)).Should()
+			.NotContain(p => p.Status == PublicationStatus.Published);
+	}
+
+	private async Task<List<Publication>> _PublicationsAsync(Guid tenantId, Guid postId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(tenantId);
+		return await db.Publication.AsNoTracking().Where(p => p.PostId == postId).ToListAsync();
+	}
+
+	private sealed record ImportedPage(Guid TenantId, string Token, Guid AccountId, string AggregatorAccountId, string Text);
 
 	private async Task<Publication> _PublicationAsync(Guid tenantId, Guid postId) {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();

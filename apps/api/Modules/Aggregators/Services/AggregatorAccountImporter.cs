@@ -20,7 +20,12 @@ public sealed record ImportedAccount(SocialAccount Account, bool Created);
 public abstract record UpsertImportResult {
 	public sealed record Done(IReadOnlyList<ImportedAccount> Accounts) : UpsertImportResult;
 
-	/// <summary>These pages are already connected directly: nothing was changed.</summary>
+	/// <summary>
+	/// A row with the same provider and id is not delivered through this aggregator: nothing was
+	/// changed. KNOWN GAP (#2343): the id compared is the aggregator's own, so a native Facebook
+	/// page, which will carry the platform's page id, is not detected until the provider-plus-handle
+	/// match of the spec exists. Unreachable today: no native Facebook connection yet.
+	/// </summary>
 	public sealed record Conflict(IReadOnlyList<string> AggregatorAccountIds) : UpsertImportResult;
 }
 
