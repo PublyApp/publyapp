@@ -4,6 +4,7 @@ import {
 } from '@microsoft/kiota-abstractions';
 import {
 	type QueryClient,
+	useIsMutating,
 	useMutation,
 	useQuery,
 	useQueryClient,
@@ -18,6 +19,7 @@ import type {
 	ListAggregatorAccountsForTenantResponse,
 } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -275,23 +277,47 @@ const namedFailureTextKey = (
 	}
 };
 
+/** The ticked accounts a refusal is about. The API names the ids it refuses in
+ * `errors.aggregatorAccountIds` (each message starts with the quoted id); with a
+ * single account there is nothing to tell apart. Undefined when it does not say. */
+const refusedLabels = (
+	failure: ApiFailure,
+	accounts: ImportTarget[],
+): string[] | undefined => {
+	if (accounts.length === 1) {
+		return [accounts[0].label];
+	}
+	if (failure.kind !== 'validation') {
+		return undefined;
+	}
+	const messages = failure.fieldErrors.aggregatorAccountIds ?? [];
+	const named = accounts.filter((account) =>
+		messages.some((message) => message.startsWith(`'${account.id}' `)),
+	);
+	return named.length > 0 ? named.map((account) => account.label) : undefined;
+};
+
 const namedFailureToast = (
-	error: unknown,
+	failure: ApiFailure,
 	variables: ImportVariables,
 	wording: ImportWording,
 ): void => {
-	const failure = toApiFailure(error);
 	if (failure.kind !== 'problem' && failure.kind !== 'validation') {
 		return;
 	}
-	const values = {
-		name: variables.aggregatorName,
-		accounts: variables.accounts.map((account) => account.label).join(', '),
-	};
 	const textKey = namedFailureTextKey(failure.translationKey, wording);
-	if (textKey) {
-		toastTranslated('error', textKey, 'settings', values);
+	if (!textKey) {
+		return;
 	}
+	const labels =
+		textKey === 'aggregator-accounts-unreachable'
+			? variables.accounts.map((account) => account.label)
+			: refusedLabels(failure, variables.accounts);
+	// Which accounts is unknown: say "at least one" rather than blame them all.
+	toastTranslated('error', labels ? textKey : `${textKey}-some`, 'settings', {
+		name: variables.aggregatorName,
+		accounts: (labels ?? []).join(', '),
+	});
 };
 
 /** Import (or re-import: a refresh, never a duplicate) the chosen accounts. The
@@ -299,6 +325,21 @@ const namedFailureToast = (
  * the listing, the accounts table, the Integrations banner and the composer's
  * destinations; a refusal reloads the listing and says which accounts and which
  * aggregator it is about. The other refusals use the shared failure toast. */
+const importMutationKey = (name: string) => [...AGGREGATORS_QUERY_KEY, name];
+
+/** True while a re-sync of this account is in flight, wherever it started: a
+ * menu that closed and reopened still sees it, and a second request is refused.
+ * Read from the mutation cache, so a later "still broken" answer from the API
+ * only has to be shown by whoever calls the hook. */
+export const useIsResyncing = (aggregatorAccountId: string): boolean =>
+	useIsMutating({
+		mutationKey: importMutationKey('resync'),
+		predicate: (mutation) =>
+			(mutation.state.variables as ImportVariables | undefined)?.accounts.some(
+				(account) => account.id === aggregatorAccountId,
+			) ?? false,
+	}) > 0;
+
 const useImportMutation = (
 	wording: ImportWording,
 	meta: MutationFeedbackMeta,
@@ -307,7 +348,7 @@ const useImportMutation = (
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationKey: [...AGGREGATORS_QUERY_KEY, wording.name],
+		mutationKey: importMutationKey(wording.name),
 		mutationFn: async ({ tenantId, kind, accounts }: ImportVariables) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
 			await client.aggregators.byKind(kind).importEscaped.post({
@@ -327,10 +368,18 @@ const useImportMutation = (
 			});
 			onDone?.(variables);
 		},
-		// The listing may have changed under the member: reload it either way.
+		// Reload the listing only when a page is gone from it: any other refusal
+		// leaves it as it is, and a reload would spend one more call of the same
+		// rate limit, and could fail too.
 		onError: (error, variables) => {
-			invalidateAggregators(queryClient, variables.tenantId);
-			namedFailureToast(error, variables, wording);
+			const failure = toApiFailure(error);
+			if (
+				(failure.kind === 'problem' || failure.kind === 'validation') &&
+				failure.translationKey === NOT_IMPORTABLE_PROBLEM
+			) {
+				invalidateAggregators(queryClient, variables.tenantId);
+			}
+			namedFailureToast(failure, variables, wording);
 		},
 		meta: { ...meta, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
 	});

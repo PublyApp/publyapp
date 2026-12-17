@@ -41,6 +41,7 @@ import {
 	aggregatorAccountsQueryOptions,
 	aggregatorsQueryOptions,
 	useImportAggregatorAccountsMutation,
+	useIsResyncing,
 	useResyncAggregatorAccountMutation,
 } from './aggregators';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -64,8 +65,27 @@ const input = (ids: string[] = ['a1']) => ({
 	accounts: ids.map((id) => ({ id, label: `Page ${id}` })),
 });
 
-const problem = (status: number, translationKey: string) =>
-	Object.assign(new Error(translationKey), { status, translationKey });
+const problem = (
+	status: number,
+	translationKey: string,
+	extra: Record<string, unknown> = {},
+) =>
+	Object.assign(new Error(translationKey), {
+		status,
+		translationKey,
+		...extra,
+	});
+
+// What the API sends for a ticked page that is gone: the ids it refuses.
+const refusing = (...ids: string[]) =>
+	problem(422, 'aggregator-account-not-importable', {
+		errors: {
+			aggregatorAccountIds: ids.map(
+				(id) =>
+					`'${id}' is not in this organisation's list, or cannot be imported yet.`,
+			),
+		},
+	});
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -133,18 +153,30 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(queryClient.getQueryState(composerKey)?.isInvalidated).toBe(true);
 	});
 
-	test('ItShouldRefreshNothingWhenTheImportIsRefusedExceptTheListing', async () => {
-		const spy = vi.spyOn(queryClient, 'invalidateQueries');
-		mocks.post.mockRejectedValue(new Error('refused'));
-		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
-			wrapper,
+	test('ItShouldNotReloadTheListAfterARefusalThatLeavesItUnchanged', async () => {
+		const listKey = aggregatorAccountsQueryOptions.queryKey({
+			tenantId,
+			kind: 'zernio',
 		});
+		queryClient.setQueryData(listKey, { accounts: [] });
+		const spy = vi.spyOn(queryClient, 'invalidateQueries');
+		for (const failure of [
+			problem(429, 'too-many-requests'),
+			problem(503, 'provider-unreachable'),
+			problem(400, 'aggregator-key-refused'),
+			problem(409, 'aggregator-account-already-connected'),
+		]) {
+			mocks.post.mockRejectedValueOnce(failure);
+			const { result } = renderHook(
+				() => useImportAggregatorAccountsMutation(),
+				{ wrapper },
+			);
+			result.current.mutate(input());
+			await waitFor(() => expect(result.current.isError).toBe(true));
+		}
 
-		result.current.mutate(input());
-
-		await waitFor(() => expect(result.current.isError).toBe(true));
-		const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
-		expect(keys).toEqual([aggregatorsQueryOptions.queryKey({ tenantId })]);
+		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(false);
+		expect(spy).not.toHaveBeenCalled();
 	});
 
 	test('ItShouldNameTheAggregatorWhenItCannotBeReached', async () => {
@@ -170,6 +202,25 @@ describe('useImportAggregatorAccountsMutation', () => {
 			kind: 'zernio',
 		});
 		queryClient.setQueryData(listKey, { accounts: [] });
+		mocks.post.mockRejectedValue(refusing('a2'));
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input(['a1', 'a2']));
+
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		// Only the page the API names is accused, not every ticked one.
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-import-not-importable',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a2' },
+		);
+		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+	});
+
+	test('ItShouldNotAccuseEveryPageWhenTheApiDoesNotSayWhichIsGone', async () => {
 		mocks.post.mockRejectedValue(
 			problem(422, 'aggregator-account-not-importable'),
 		);
@@ -182,11 +233,10 @@ describe('useImportAggregatorAccountsMutation', () => {
 		await waitFor(() => expect(result.current.isError).toBe(true));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
-			'aggregator-import-not-importable',
+			'aggregator-import-not-importable-some',
 			'settings',
-			{ name: 'Zernio', accounts: 'Page a1, Page a2' },
+			{ name: 'Zernio', accounts: '' },
 		);
-		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
 	});
 
 	test('ItShouldNameTheAccountsAlreadyConnectedDirectly', async () => {
@@ -197,14 +247,14 @@ describe('useImportAggregatorAccountsMutation', () => {
 			wrapper,
 		});
 
-		result.current.mutate(input());
+		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
-			'aggregator-import-already-connected',
+			'aggregator-import-already-connected-some',
 			'settings',
-			{ name: 'Zernio', accounts: 'Page a1' },
+			{ name: 'Zernio', accounts: '' },
 		);
 	});
 });
@@ -227,9 +277,7 @@ describe('useResyncAggregatorAccountMutation', () => {
 	});
 
 	test('ItShouldTellToReconnectInTheAggregatorWhenThePageIsNoLongerListed', async () => {
-		mocks.post.mockRejectedValue(
-			problem(422, 'aggregator-account-not-importable'),
-		);
+		mocks.post.mockRejectedValue(refusing('a1'));
 		const { result } = renderHook(() => useResyncAggregatorAccountMutation(), {
 			wrapper,
 		});
@@ -242,6 +290,37 @@ describe('useResyncAggregatorAccountMutation', () => {
 			'aggregator-resync-not-listed',
 			'settings',
 			{ name: 'Zernio', accounts: 'Page a1' },
+		);
+	});
+
+	test('ItShouldKeepTheProgressOfAReSyncWhenTheMenuThatStartedItIsGone', async () => {
+		let release: () => void = () => undefined;
+		mocks.post.mockReturnValue(
+			new Promise((resolve) => {
+				release = () => resolve({});
+			}),
+		);
+		const starter = renderHook(() => useResyncAggregatorAccountMutation(), {
+			wrapper,
+		});
+		starter.result.current.mutate(input(['a1']));
+		starter.unmount();
+
+		// A fresh menu, opened later, still sees the account as being re-synced.
+		const reopened = renderHook(
+			() => ({ a1: useIsResyncing('a1'), a2: useIsResyncing('a2') }),
+			{ wrapper },
+		);
+
+		await waitFor(() => expect(reopened.result.current.a1).toBe(true));
+		expect(reopened.result.current.a2).toBe(false);
+		release();
+		await waitFor(() => expect(reopened.result.current.a1).toBe(false));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'success',
+			'aggregator-resync-done',
+			'settings',
+			{ name: 'Zernio' },
 		);
 	});
 });

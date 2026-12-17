@@ -13,7 +13,7 @@ import type { AggregatorRow } from '~/lib/query/aggregators';
 
 const mocks = vi.hoisted(() => ({
 	accounts: [] as unknown[],
-	state: 'data' as 'data' | 'pending' | 'error',
+	state: 'data' as 'data' | 'pending' | 'error' | 'reload-failed',
 	error: null as Error | { status: number; translationKey: string } | null,
 	refetch: vi.fn<() => void>(),
 	mutate:
@@ -32,12 +32,18 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 		isPending: false,
 	}),
 	useAggregatorAccountsQuery: () => ({
-		data: mocks.state === 'data' ? { accounts: mocks.accounts } : undefined,
+		data:
+			mocks.state === 'data' || mocks.state === 'reload-failed'
+				? { accounts: mocks.accounts }
+				: undefined,
 		isPending: mocks.state === 'pending',
 		isLoading: mocks.state === 'pending',
 		isFetching: mocks.state === 'pending',
-		isError: mocks.state === 'error',
-		error: mocks.state === 'error' ? mocks.error : null,
+		isError: mocks.state === 'error' || mocks.state === 'reload-failed',
+		error:
+			mocks.state === 'error' || mocks.state === 'reload-failed'
+				? mocks.error
+				: null,
 		refetch: mocks.refetch,
 	}),
 }));
@@ -299,6 +305,17 @@ describe('aggregator import drawer', () => {
 
 		const button = screen.getByRole('button', { name: 'Import (0)' });
 		expect((button as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	test('ItShouldKeepTheListAlreadyShownWhenAReloadFails', () => {
+		mocks.accounts = [FACEBOOK_PAGE];
+		mocks.state = 'reload-failed';
+		mocks.error = { status: 429, translationKey: 'too-many-requests' };
+
+		renderDrawer();
+
+		expect(screen.getByText('Acme page')).toBeTruthy();
+		expect(screen.queryByTestId('aggregator-import-error')).toBeNull();
 	});
 
 	test('ItShouldShowALoadingStateWhileTheAccountsLoad', () => {

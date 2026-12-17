@@ -89,6 +89,7 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 		mutate: mocks.importAccounts,
 		isPending: mocks.resyncPending,
 	}),
+	useIsResyncing: () => mocks.resyncPending,
 	useAggregatorsQuery: () => ({
 		data:
 			mocks.aggregatorsPending || mocks.aggregatorsError

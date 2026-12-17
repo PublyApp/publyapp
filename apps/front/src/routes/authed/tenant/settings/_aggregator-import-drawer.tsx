@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import QueryDisplay from '~/components/query-display';
+import QueryDisplay, {
+	type QueryDisplayQuery,
+} from '~/components/query-display';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -174,6 +176,13 @@ const NO_SELECTION: ReadonlySet<string> = new Set();
  * and not-yet-imported ones ticked into one import; the others show their
  * reason. Without the right to import (`canImport` false) it is the read-only
  * « Voir les comptes » listing. */
+/** A failed reload (after a refused import, say) keeps the list already shown:
+ * the refusal's own toast says why. Only a first load shows the error. */
+const keepingShownList = <T,>(query: QueryDisplayQuery<T>) =>
+	query.isError && query.data !== undefined
+		? { ...query, isError: false, error: null }
+		: query;
+
 export const AggregatorImportDrawer = ({
 	aggregator,
 	tenantId,
@@ -241,7 +250,7 @@ export const AggregatorImportDrawer = ({
 						{t('aggregator-import-billing-note', { name })}
 					</p>
 					<QueryDisplay
-						query={query}
+						query={keepingShownList(query)}
 						ErrorSlot={
 							isAggregatorFailure(query.error) ? (
 								<AccountsError
