@@ -54,7 +54,6 @@ import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
 import { AggregatorByKind } from './_aggregator-delivery';
-import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
@@ -267,10 +266,6 @@ type DrawerUiState = {
 	disconnectAccount: SocialAccountRow | null;
 	/** Non-null while the default-visibility drawer targets a row (#2186). */
 	visibilityAccount: SocialAccountRow | null;
-	/** The aggregator kind whose account listing is open, else null. The row is
-	 * resolved through `AggregatorByKind`, so no name is invented before it
-	 * resolves. */
-	importAggregatorKind: string | null;
 };
 
 const IDLE_DRAWER_UI: DrawerUiState = {
@@ -281,7 +276,6 @@ const IDLE_DRAWER_UI: DrawerUiState = {
 	reconnectAccount: null,
 	disconnectAccount: null,
 	visibilityAccount: null,
-	importAggregatorKind: null,
 };
 
 /** Which fediverse network the shared drawer targets: the reconnecting row's
@@ -384,17 +378,6 @@ const IntegrationsDrawers = ({
 				tenantId={tenantId}
 				onOpenChange={closeWhenClosed}
 			/>
-			{ui.importAggregatorKind === null ? null : (
-				<AggregatorByKind tenantId={tenantId} kind={ui.importAggregatorKind}>
-					{(aggregator) => (
-						<AggregatorImportDrawer
-							aggregator={aggregator}
-							tenantId={tenantId}
-							onOpenChange={closeWhenClosed}
-						/>
-					)}
-				</AggregatorByKind>
-			)}
 			<ReconnectMismatchDialog
 				mismatch={reconnectMismatch}
 				tenantId={tenantId}

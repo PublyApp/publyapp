@@ -26,6 +26,23 @@ import {
 import { providerLabel } from './_provider-label';
 
 const UNREACHABLE_KEY = 'provider-unreachable';
+const AGGREGATOR_KEYS: ReadonlySet<string> = new Set([
+	'aggregator-key-refused',
+	UNREACHABLE_KEY,
+]);
+
+/** The API's own aggregator answers (key refused, aggregator unreachable) are
+ * the only failures this drawer words itself; anything else (offline, 403,
+ * 500) keeps the shared, translated error state. */
+const isAggregatorFailure = (error: unknown): boolean => {
+	const failure = toApiFailure(error);
+
+	return (
+		failure.kind === 'problem' &&
+		failure.translationKey !== undefined &&
+		AGGREGATOR_KEYS.has(failure.translationKey)
+	);
+};
 
 /** The real cause of a failed listing: a refused key says so, an unreachable
  * aggregator names it (the shared « nothing was stored » text would mislead
@@ -149,13 +166,15 @@ export const AggregatorImportDrawer = ({
 					</p>
 					<QueryDisplay
 						query={query}
-						ErrorSlot={({ error }) => (
-							<AccountsError
-								error={error}
-								name={name}
-								onRetry={() => void query.refetch()}
-							/>
-						)}
+						ErrorSlot={
+							isAggregatorFailure(query.error) ? (
+								<AccountsError
+									error={query.error}
+									name={name}
+									onRetry={() => void query.refetch()}
+								/>
+							) : undefined
+						}
 						isEmpty={(data) => toAggregatorAccountRows(data).length === 0}
 						EmptySlot={
 							<p

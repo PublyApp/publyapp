@@ -219,20 +219,6 @@ vi.mock('./_reconnect-mismatch-dialog', () => ({
 				)
 			: null,
 }));
-vi.mock('./_aggregator-import-drawer', () => ({
-	AggregatorImportDrawer: ({
-		aggregator,
-	}: {
-		aggregator: { displayName: string } | null;
-	}) =>
-		aggregator
-			? createElement(
-					'div',
-					{ 'data-testid': 'aggregator-import-drawer-stub' },
-					aggregator.displayName,
-				)
-			: null,
-}));
 vi.mock('./_disconnect-dialog', () => ({
 	DisconnectDialog: ({
 		isOpen,

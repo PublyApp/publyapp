@@ -8,7 +8,7 @@ import type { AggregatorRow } from '~/lib/query/aggregators';
 const mocks = vi.hoisted(() => ({
 	accounts: [] as unknown[],
 	state: 'data' as 'data' | 'pending' | 'error',
-	error: null as { status: number; translationKey: string } | null,
+	error: null as Error | { status: number; translationKey: string } | null,
 	refetch: vi.fn<() => void>(),
 }));
 
@@ -51,6 +51,10 @@ const translate = (key: string, options?: Record<string, unknown>): string => {
 		typeof options[name] === 'string' ? options[name] : `{{${name}}}`,
 	);
 };
+
+vi.mock('~/components/error-views/error-kind-state', () => ({
+	ErrorKindState: () => <div role="alert" data-testid="shared-error-state" />,
+}));
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
@@ -219,5 +223,16 @@ describe('aggregator import drawer', () => {
 		expect(screen.queryByText('Nothing was stored.')).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 		expect(mocks.refetch).toHaveBeenCalledTimes(1);
+	});
+
+	test('ItShouldKeepTheSharedOfflineStateWhenTheNetworkIsCut', () => {
+		mocks.state = 'error';
+		mocks.error = new TypeError('Failed to fetch');
+
+		renderDrawer();
+
+		expect(screen.queryByTestId('aggregator-import-error')).toBeNull();
+		expect(screen.queryByText('Failed to fetch')).toBeNull();
+		expect(screen.getByTestId('shared-error-state')).toBeTruthy();
 	});
 });
