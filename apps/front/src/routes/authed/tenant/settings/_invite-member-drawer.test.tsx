@@ -101,7 +101,7 @@ import { InviteMemberDrawer } from './_invite-member-drawer';
 
 const renderDrawer = () => {
 	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-	render(
+	const view = render(
 		<InviteMemberDrawer
 			tenantId="t1"
 			tenantName="Acme"
@@ -109,8 +109,17 @@ const renderDrawer = () => {
 			onOpenChange={onOpenChange}
 		/>,
 	);
+	const setOpen = (isOpen: boolean) =>
+		view.rerender(
+			<InviteMemberDrawer
+				tenantId="t1"
+				tenantName="Acme"
+				isOpen={isOpen}
+				onOpenChange={onOpenChange}
+			/>,
+		);
 
-	return onOpenChange;
+	return Object.assign(onOpenChange, { setOpen });
 };
 
 const send = async (email: string, withRole = false) => {
@@ -308,6 +317,59 @@ describe('InviteMemberDrawer', () => {
 
 			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 			expect(screen.queryByText('Leave without saving?')).toBeNull();
+		});
+	});
+
+	describe('closing and reopening', () => {
+		test('a drawer left dirty by the URL (Back, Leave) opens empty again', async () => {
+			const drawer = renderDrawer();
+			await userEvent
+				.setup()
+				.type(screen.getByLabelText('Email address'), 'pi');
+
+			drawer.setOpen(false);
+			drawer.setOpen(true);
+
+			expect(
+				(screen.getByLabelText('Email address') as HTMLInputElement).value,
+			).toBe('');
+		});
+
+		test('nothing closes the drawer while the invitation is on its way', async () => {
+			let finish: (value: InviteResult) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const onOpenChange = renderDrawer();
+			await send('pierre@acme.example');
+
+			await userEvent.setup().keyboard('{Escape}');
+
+			expect(onOpenChange).not.toHaveBeenCalled();
+			expect(screen.queryByText('Leave without saving?')).toBeNull();
+			finish({ invitationId: 'i1' });
+			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		});
+
+		test('a late success never closes a drawer opened again meanwhile', async () => {
+			let finish: (value: InviteResult) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const drawer = renderDrawer();
+			await send('pierre@acme.example');
+
+			drawer.setOpen(false);
+			drawer.setOpen(true);
+			finish({ invitationId: 'i1' });
+			await Promise.resolve();
+			await Promise.resolve();
+
+			expect(drawer).not.toHaveBeenCalledWith(false);
 		});
 	});
 });

@@ -21,6 +21,8 @@ export const useUnsavedChangesGuard = ({
 	const blocker = useBlocker({
 		shouldBlockFn: () => isOpen && isDirty && !bypassRef.current,
 		withResolver: true,
+		// The browser's « Leave site? » prompt too, but only with something to lose.
+		enableBeforeUnload: () => isOpen && isDirty && !bypassRef.current,
 	});
 
 	useEffect(() => {

@@ -4,10 +4,15 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
-type BlockerOptions = { shouldBlockFn: () => boolean };
+type BlockerOptions = {
+	shouldBlockFn: () => boolean;
+	enableBeforeUnload?: () => boolean;
+};
 
 const mocks = vi.hoisted(() => ({
-	options: undefined as { shouldBlockFn: () => boolean } | undefined,
+	options: undefined as
+		| { shouldBlockFn: () => boolean; enableBeforeUnload?: () => boolean }
+		| undefined,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -58,5 +63,13 @@ describe('useUnsavedChangesGuard', () => {
 		act(() => dirty.result.current.setOpen(false));
 
 		expect(mocks.options?.shouldBlockFn()).toBe(false);
+	});
+
+	test('the browser asks « Leave site? » only while the open form is dirty', () => {
+		setup(false);
+		expect(mocks.options?.enableBeforeUnload?.()).toBe(false);
+
+		setup(true);
+		expect(mocks.options?.enableBeforeUnload?.()).toBe(true);
 	});
 });

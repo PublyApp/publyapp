@@ -48,6 +48,15 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-has-staff-account',
 ] as const;
 
+/** Refusals about the picked roles: the invite drawer tells them on the roles
+ * field in plain words (the bare « Not found » / « Forbidden » of their keys
+ * would not say that a role is the problem). */
+export const INVITE_ROLE_FAILURE_KEYS = [
+	'not-found',
+	'forbidden',
+	'too-many-roles-for-invitee',
+] as const;
+
 export type TenantMembersQueryVariables = {
 	tenantId: string;
 	sortId?: string;
@@ -108,7 +117,10 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 		meta: {
 			successMessage: 'invitation-sent-success',
 			validationHandledByForm: true,
-			silentFailureKeys: INVITE_EMAIL_FAILURE_KEYS,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
 		},
 	}),
 	/** Success toasts come from `meta.successMessage`, failures from the

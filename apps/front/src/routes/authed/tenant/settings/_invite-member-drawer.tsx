@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSend } from '@tabler/icons-react';
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -32,21 +32,38 @@ type InviteFormValues = { email: string; roles: RolePickerOption[] };
 
 const EMPTY_FORM: InviteFormValues = { email: '', roles: [] };
 
-/** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
- * Open state lives in the URL (`?invite=1`), owned by the page. */
-export const InviteMemberDrawer = ({
-	tenantId,
-	tenantName,
-	isOpen,
-	onOpenChange,
-	finalFocusRef,
-}: {
+type InviteMemberDrawerProps = {
 	tenantId: string;
 	tenantName: string;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
-}) => {
+};
+
+/** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
+ * Open state lives in the URL (`?invite=1`), owned by the page. Each opening
+ * mounts a fresh form (an abandoned one never comes back, whichever way the
+ * drawer was left) and a request still in flight belongs to its own opening. */
+export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
+	const [sessionKey, setSessionKey] = useState(0);
+	const [wasOpen, setWasOpen] = useState(props.isOpen);
+	if (wasOpen !== props.isOpen) {
+		setWasOpen(props.isOpen);
+		if (props.isOpen) {
+			setSessionKey((key) => key + 1);
+		}
+	}
+
+	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
+};
+
+const InviteMemberDrawerSession = ({
+	tenantId,
+	tenantName,
+	isOpen,
+	onOpenChange,
+	finalFocusRef,
+}: InviteMemberDrawerProps) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const translateFieldError = useFieldErrorTranslator();
 	const translateResponseMessage = useResponseMessageTranslator();
@@ -67,16 +84,26 @@ export const InviteMemberDrawer = ({
 		defaultValues: EMPTY_FORM,
 	});
 
+	const isSending = methods.formState.isSubmitting;
+	const isCurrentSession = useRef(true);
+	useEffect(() => {
+		isCurrentSession.current = true;
+
+		return () => {
+			isCurrentSession.current = false;
+		};
+	}, []);
 	const guard = useUnsavedChangesGuard({
 		isOpen,
 		isDirty: methods.formState.isDirty,
-		onOpenChange: (next) => {
-			if (!next) {
-				methods.reset(EMPTY_FORM);
-			}
-			onOpenChange(next);
-		},
+		onOpenChange,
 	});
+	// Nothing closes the drawer while the invitation is on its way.
+	const requestClose = () => {
+		if (!isSending) {
+			guard.requestClose();
+		}
+	};
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -88,13 +115,24 @@ export const InviteMemberDrawer = ({
 		} catch (error) {
 			await showInviteFailure(error, {
 				setEmailError: (emailError) => methods.setError('email', emailError),
+				setRolesError: (rolesError) =>
+					methods.setError(canViewRoles ? 'roles' : 'email', rolesError),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
+				messages: {
+					staffAccount: t('invite-staff-account-refusal'),
+					roleGone: t('invite-role-gone'),
+					notAllowed: t('invite-role-forbidden'),
+					tooManyRoles: (max) => t('invite-roles-limit', { max }),
+				},
 			});
 			return;
 		}
-		guard.setOpen(false);
+		// A later opening is not this one: it keeps its own form.
+		if (isCurrentSession.current) {
+			guard.setOpen(false);
+		}
 	});
 
 	return (
@@ -105,7 +143,7 @@ export const InviteMemberDrawer = ({
 					guard.setOpen(true);
 					return;
 				}
-				guard.requestClose();
+				requestClose();
 			}}
 		>
 			<DrawerContent
@@ -143,14 +181,10 @@ export const InviteMemberDrawer = ({
 						)}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={guard.requestClose}
-						>
+						<Button type="button" variant="outline" onClick={requestClose}>
 							{t('common:cancel')}
 						</Button>
-						<Button type="submit" loading={invite.isPending}>
+						<Button type="submit" loading={isSending}>
 							<IconSend aria-hidden="true" className="size-4" />
 							{t('common:send-invitation')}
 						</Button>

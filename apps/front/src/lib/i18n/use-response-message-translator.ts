@@ -33,7 +33,6 @@ const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 	// The invite drawer's refusals about the address itself (#1477).
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
-	'user-has-staff-account',
 	'provider-unreachable',
 ]);
 
