@@ -38,6 +38,16 @@ describe('toOwnSessions', () => {
 		]);
 	});
 
+	test('puts the current session first and keeps the order of the others', () => {
+		const ids = toOwnSessions([
+			result({ id: 'a' }),
+			result({ id: 'b' }),
+			result({ id: 'c', isCurrent: true }),
+			result({ id: 'd' }),
+		]).map((session) => session.id);
+		expect(ids).toEqual(['c', 'a', 'b', 'd']);
+	});
+
 	test('drops a row without an id; no list is an empty list', () => {
 		expect(toOwnSessions([result({ id: null })])).toEqual([]);
 		expect(toOwnSessions(undefined)).toEqual([]);

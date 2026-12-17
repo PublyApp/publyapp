@@ -17,22 +17,28 @@ export type OwnSession = {
 	userAgent: string | null;
 };
 
-/** A row without an id cannot be closed or keyed: it is not a session to show. */
+/**
+ * A row without an id cannot be closed or keyed: it is not a session to show.
+ * The current session comes first (the mock-up's order); the API's order
+ * (most recently active first) is kept for the others.
+ */
 export const toOwnSessions = (
 	results: readonly OwnSessionResult[] | null | undefined,
 ): OwnSession[] =>
-	(results ?? []).flatMap((result) =>
-		result.id
-			? [
-					{
-						id: result.id.toString(),
-						isCurrent: result.isCurrent === true,
-						lastActivityAt: result.lastSeenAt ?? result.createdAt ?? null,
-						userAgent: result.userAgent ?? null,
-					},
-				]
-			: [],
-	);
+	(results ?? [])
+		.flatMap((result) =>
+			result.id
+				? [
+						{
+							id: result.id.toString(),
+							isCurrent: result.isCurrent === true,
+							lastActivityAt: result.lastSeenAt ?? result.createdAt ?? null,
+							userAgent: result.userAgent ?? null,
+						},
+					]
+				: [],
+		)
+		.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
 
 /** The `tenant-account-sessions` family: the signed-in user's own sessions, listed and closed. */
 export const tenantAccountSessionsApi = router(

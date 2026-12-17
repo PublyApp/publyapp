@@ -92,7 +92,7 @@ const SessionRow = ({
 				<Icon className="size-[18px]" />
 			</span>
 			<span className="min-w-0 flex-1">
-				<span className="block truncate text-sm font-medium text-foreground">
+				<span className="block text-sm font-medium text-foreground sm:truncate">
 					{name}
 				</span>
 				<span className="block text-xs leading-4 text-muted-foreground">
@@ -150,6 +150,9 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 						: t('active-sessions')
 				}
 				icon={<IconDeviceDesktop aria-hidden="true" />}
+				// Keeps the header's height when « close all » steps aside (no layout
+				// shift); wraps the action under the label on a narrow screen.
+				headerClassName="min-h-10 flex-wrap"
 				action={
 					others.length > 0 ? (
 						<Button
