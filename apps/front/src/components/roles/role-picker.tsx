@@ -29,8 +29,7 @@ export type RolePickerProps = {
 	hint?: string;
 };
 
-// Escape on a closed list would empty the selection: leave the roles alone and
-// let the key reach the host (the drawer's own close rule).
+// Escape on a closed list must keep the roles and reach the host's close rule.
 const toValueChangeHandler =
 	(onSelectedChange: (selected: RolePickerOption[]) => void) =>
 	(
@@ -49,8 +48,7 @@ const toValueChangeHandler =
 		onSelectedChange(next);
 	};
 
-// An invitation must never leave because Enter was pressed in the search box
-// (the list picks on Enter itself).
+// Enter in the search box never submits the form (the list picks on Enter).
 const blockEnterSubmit = (event: KeyboardEvent<HTMLElement>) => {
 	if (event.key === 'Enter') {
 		event.preventDefault();
@@ -73,8 +71,7 @@ const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	);
 };
 
-/** Under the field: the hint (replaced by an error), the error, and Retry when
- * the roles failed to load and there is no list to carry it. */
+/** Under the field: hint or error, and Retry when no list carries it. */
 const RolePickerFooter = ({
 	error,
 	hint,
@@ -113,13 +110,8 @@ const RolePickerFooter = ({
 	);
 };
 
-/**
- * Role autocomplete: the user types, the SERVER searches (an organisation can
- * hold any number of roles), each pick becomes a removable chip. Presentational:
- * the host owns the query (`options`, `status`, `onLoadMore`) and the selection,
- * so the staff invite, the tenant invite and a later « change a member's roles »
- * drawer all reuse it by supplying only their own data.
- */
+/** Role autocomplete: the SERVER searches, each pick is a removable chip.
+ * Presentational: the host owns the query and the selection. */
 export const RolePicker = ({
 	label,
 	options,
@@ -138,8 +130,7 @@ export const RolePicker = ({
 	const labelId = useId();
 	const helperId = `${labelId}-helper`;
 	const anchorRef = useRef<HTMLDivElement | null>(null);
-	// The list opens inside the field's own container, so a drawer body scrolls
-	// it instead of the list covering the drawer header.
+	// The list opens inside the field, so a drawer body scrolls it.
 	const listHostRef = useRef<HTMLDivElement | null>(null);
 
 	return (
