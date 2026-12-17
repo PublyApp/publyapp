@@ -87,10 +87,11 @@ const memberOf = (overrides = {}) => ({
 const ROLES = new Set<string>([
 	TENANT_PERMISSION.membersManage,
 	TENANT_PERMISSION.rolesAssignMembers,
+	TENANT_PERMISSION.rolesView,
 ]);
 
 describe('canChangeMemberRoles', () => {
-	test('needs both gates of the API route', () => {
+	test('needs both gates of the API route and the roles list the picker reads', () => {
 		const only = (key: string) => actorOf({ can: canOf(new Set([key])) });
 
 		expect(
@@ -103,6 +104,15 @@ describe('canChangeMemberRoles', () => {
 			canChangeMemberRoles(
 				memberOf(),
 				only(TENANT_PERMISSION.rolesAssignMembers),
+			),
+		).toBe(false);
+		// Without roles.view the picker could not list a role: no entry.
+		const withoutRolesView = new Set(ROLES);
+		withoutRolesView.delete(TENANT_PERMISSION.rolesView);
+		expect(
+			canChangeMemberRoles(
+				memberOf(),
+				actorOf({ can: canOf(withoutRolesView) }),
 			),
 		).toBe(false);
 	});

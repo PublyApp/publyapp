@@ -263,7 +263,7 @@ const buildUserRow = (
 	firstName: null,
 	lastName: null,
 	roles: [],
-	roleIds: [],
+	roleItems: [],
 	status: 'Active',
 	avatarUrl: null,
 	...overrides,

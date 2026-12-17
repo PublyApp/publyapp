@@ -42,6 +42,8 @@ export type TenantMemberActionVariables = { tenantId: string; userId: string };
 
 export type TenantMemberRolesVariables = TenantMemberActionVariables & {
 	roleIds: string[];
+	/** The roles the editor opened with: the API refuses the save (409) if they moved since. */
+	expectedRoleIds: string[];
 };
 
 export type TenantInviteVariables = {
@@ -57,6 +59,16 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 	'pending-invitation-exists',
 ] as const;
 
+/** Refusals of the roles PUT whose key says less than the cause (the bare
+ * « Not found », « Forbidden », « Max roles per user exceeded »): the drawer
+ * tells them in plain words instead of the shared toast. */
+export const CHANGE_ROLES_LOCAL_FAILURE_KEYS = [
+	'not-found',
+	'forbidden',
+	'max-roles-per-user-exceeded',
+	'cannot-remove-last-admin',
+] as const;
+
 export type TenantMembersQueryVariables = {
 	tenantId: string;
 	sortId?: string;
@@ -65,14 +77,21 @@ export type TenantMembersQueryVariables = {
 	size?: number;
 };
 
-const buildRolesBody = (roleIds: string[]): ReplaceTenantUserRolesBody => {
-	const body: ReplaceTenantUserRolesBody = {};
-	body.roleIds = createUntypedArray(
-		roleIds.map((roleId) => createUntypedString(roleId)),
-	) as typeof body.roleIds;
+const toUntypedIds = (ids: string[]) =>
+	createUntypedArray(ids.map((id) => createUntypedString(id))) as NonNullable<
+		ReplaceTenantUserRolesBody['roleIds']
+	>;
 
-	return body;
-};
+const buildRolesBody = ({
+	roleIds,
+	expectedRoleIds,
+}: Pick<
+	TenantMemberRolesVariables,
+	'roleIds' | 'expectedRoleIds'
+>): ReplaceTenantUserRolesBody => ({
+	roleIds: toUntypedIds(roleIds),
+	expectedRoleIds: toUntypedIds(expectedRoleIds),
+});
 
 const withPageSize = (variables: TenantMembersQueryVariables) => ({
 	cursor: variables.cursor,
@@ -146,12 +165,18 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).reactivate.post(),
 		meta: { successMessage: 'tenant-user-reactivated-success' },
 	}),
-	/** The member's whole new role set; every refusal (last Owner, Owner role
-	 * reserved, ...) is toasted with its API cause by the MutationCache. */
+	/** The member's whole new role set. The MutationCache toasts every refusal
+	 * (roles changed meanwhile, Owner role reserved, ...) except the ones whose
+	 * key says less than the cause: the drawer tells those in plain words. */
 	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
-		run: (client, { userId, roleIds }) =>
-			client.users.byUserId(userId).roles.put(buildRolesBody(roleIds)),
-		meta: { successMessage: 'tenant-user-roles-changed-success' },
+		run: (client, variables) =>
+			client.users
+				.byUserId(variables.userId)
+				.roles.put(buildRolesBody(variables)),
+		meta: {
+			successMessage: 'tenant-user-roles-changed-success',
+			silentFailureKeys: CHANGE_ROLES_LOCAL_FAILURE_KEYS,
+		},
 	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
@@ -174,15 +199,16 @@ export const invalidateTenantMembers = async (
 };
 
 /** One member's roles changed: the roster and the role counts are stale, and
- * so are the actor's own cached permissions when the row is their own. */
-export const useTenantChangeRolesMutation = (isOwnRow: boolean) => {
+ * so are the actor's own cached permissions when the member is the actor
+ * (decided from the saved member, not from what the page shows by then). */
+export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.changeRoles.useMutation({
-		onSettled: () =>
+		onSettled: (_data, _error, { userId }) =>
 			Promise.all([
 				invalidateTenantMembers(queryClient),
-				isOwnRow
+				userId === actorUserId
 					? queryClient.invalidateQueries({
 							queryKey: tenantPermissionsApi.effective.getKey(),
 						})

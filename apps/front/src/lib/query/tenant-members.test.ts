@@ -18,6 +18,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
+	CHANGE_ROLES_LOCAL_FAILURE_KEYS,
 	INVITE_EMAIL_FAILURE_KEYS,
 	TENANT_MEMBERS_PAGE_SIZE,
 	type TenantMembersQueryVariables,
@@ -226,15 +227,18 @@ describe('tenantMembersApi.changeRoles', () => {
 			tenantId: 'tenant-42',
 			userId: 'user-1',
 			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
 		});
 
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
 		expect(mocks.byUserId).toHaveBeenCalledWith('user-1');
 		expect(untypedToJson(mocks.put.mock.calls[0]?.[0])).toEqual({
 			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
 		});
 		expect(tenantMembersApi.changeRoles.getOptions().meta).toMatchObject({
 			successMessage: 'tenant-user-roles-changed-success',
+			silentFailureKeys: CHANGE_ROLES_LOCAL_FAILURE_KEYS,
 		});
 	});
 });

@@ -115,7 +115,7 @@ const ROW: StaffTenantUserRow = {
 	status: TenantUserStatusObject.Active,
 	isFullAccess: false,
 	roles: [],
-	roleIds: [],
+	roleItems: [],
 	displayName: 'Ada Lovelace',
 };
 

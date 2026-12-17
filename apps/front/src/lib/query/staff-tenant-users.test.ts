@@ -274,7 +274,16 @@ describe('toStaffTenantUserRows', () => {
 				email: ' alex@example.com ',
 				isFullAccess: true,
 				roles: ['Owner'],
-				roleIds: ['role-owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+					// An entry without an id or a name is not a role the UI can address.
+					{ id: '', name: 'Ghost' },
+				],
 				status: TenantUserStatusObject.Active,
 				avatarUrl: ' https://example.com/alex.png ',
 			},
@@ -310,7 +319,14 @@ describe('toStaffTenantUserRows', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
-				roleIds: ['role-owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: TenantUserStatusObject.Active,
 				avatarUrl: 'https://example.com/alex.png',
 				displayName: 'Alex Johnson',
@@ -323,7 +339,7 @@ describe('toStaffTenantUserRows', () => {
 				email: 'second@example.com',
 				isFullAccess: false,
 				roles: [],
-				roleIds: [],
+				roleItems: [],
 				status: null,
 				avatarUrl: null,
 				displayName: 'second@example.com',

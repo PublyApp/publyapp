@@ -42,3 +42,29 @@ describe('default system role display (#2291 M9)', () => {
 		);
 	});
 });
+
+describe('seeded Owner role display', () => {
+	test('translates the seeded full-access role', () => {
+		const owner = { name: 'Owner', isDefault: false, isFullAccess: true };
+
+		expect(displayRoleName(owner, t)).toBe('t(common:owner-chip-label)');
+	});
+
+	test('keeps a renamed full-access role and a customer role named Owner', () => {
+		expect(
+			displayRoleName(
+				{ name: 'Direction', isDefault: false, isFullAccess: true },
+				t,
+			),
+		).toBe('Direction');
+		expect(
+			displayRoleName(
+				{ name: 'Owner', isDefault: false, isFullAccess: false },
+				t,
+			),
+		).toBe('Owner');
+		expect(displayRoleName({ name: 'Owner', isDefault: false }, t)).toBe(
+			'Owner',
+		);
+	});
+});

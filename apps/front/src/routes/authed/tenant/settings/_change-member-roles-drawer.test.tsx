@@ -8,21 +8,31 @@ import type { RolePickerOption } from '~/components/roles/role-picker-options';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
-type ChangeInput = { tenantId: string; userId: string; roleIds: string[] };
+type ChangeInput = {
+	tenantId: string;
+	userId: string;
+	roleIds: string[];
+	expectedRoleIds: string[];
+};
 
 const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
-	isOwnRow: undefined as boolean | undefined,
+	toastError: vi.fn<(message: string) => void>(),
+	actorUserId: undefined as string | null | undefined,
 	fieldActorFullAccess: undefined as boolean | undefined,
 }));
 
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	useTenantChangeRolesMutation: (isOwnRow: boolean) => {
-		mocks.isOwnRow = isOwnRow;
+	useTenantChangeRolesMutation: (actorUserId: string | null) => {
+		mocks.actorUserId = actorUserId;
 
 		return { mutateAsync: mocks.change, isPending: false };
 	},
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastLocalMutationResult: { error: mocks.toastError },
 }));
 
 const REVIEWERS: RolePickerOption = {
@@ -72,6 +82,10 @@ vi.mock('./_member-roles-field', async () => {
 });
 
 const LABELS: TestLabelMap = {
+	'common:owner-chip-label': 'Propriétaire',
+	'member-roles-gone': 'A role is gone.',
+	'member-roles-forbidden': 'Not allowed.',
+	'member-roles-limit-unknown': 'Too many roles.',
 	'member-change-roles': 'Change roles',
 	'member-roles-required': 'At least one role is required.',
 	'common:save': 'Save',
@@ -81,7 +95,10 @@ const LABELS: TestLabelMap = {
 };
 
 vi.mock('react-i18next', () => ({
-	useTranslation: () => ({ t: (key: string) => LABELS[key] ?? key }),
+	useTranslation: () => ({
+		t: (key: string, options?: { max?: string }) =>
+			`${LABELS[key] ?? key}${options?.max === undefined ? '' : ` ${options.max}`}`,
+	}),
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -95,31 +112,59 @@ const MEMBER: StaffTenantUserRow = {
 	email: 'ada@acme.example',
 	isFullAccess: false,
 	roles: ['Editors'],
-	roleIds: ['role-1'],
+	roleItems: [
+		{ id: 'role-1', name: 'Editors', isDefault: false, isFullAccess: false },
+	],
 	status: 'Active',
 	avatarUrl: null,
 	displayName: 'Ada Lovelace',
 };
 
-const renderDrawer = (isOwnRow = false, isActorFullAccess = true) => {
-	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-	render(
-		<ChangeMemberRolesDrawer
-			member={MEMBER}
-			tenantId="t1"
-			tenantName="Acme"
-			isOwnRow={isOwnRow}
-			isActorFullAccess={isActorFullAccess}
-			onOpenChange={onOpenChange}
-		/>,
-	);
+type DrawerProps = Parameters<typeof ChangeMemberRolesDrawer>[0];
 
-	return onOpenChange;
+const baseProps = (overrides: Partial<DrawerProps> = {}): DrawerProps => ({
+	userId: MEMBER.id,
+	member: MEMBER,
+	isRosterReady: true,
+	onUnavailable: vi.fn<() => void>(),
+	tenantId: 't1',
+	tenantName: 'Acme',
+	actorUserId: 'actor-1',
+	isActorFullAccess: true,
+	onOpenChange: vi.fn<(isOpen: boolean) => void>(),
+	...overrides,
+});
+
+const renderDrawer = (overrides: Partial<DrawerProps> = {}) => {
+	const props = baseProps(overrides);
+	const view = render(<ChangeMemberRolesDrawer {...props} />);
+
+	return {
+		onOpenChange: props.onOpenChange,
+		onUnavailable: props.onUnavailable,
+		update: (next: Partial<DrawerProps>) =>
+			view.rerender(<ChangeMemberRolesDrawer {...props} {...next} />),
+	};
+};
+
+const refusal = (
+	status: number,
+	translationKey: string,
+	errors?: Record<string, string[]>,
+) => ({ status, translationKey, detail: 'x', errors });
+
+const OWNER_MEMBER: StaffTenantUserRow = {
+	...MEMBER,
+	roleItems: [
+		{ id: 'role-o', name: 'Owner', isDefault: false, isFullAccess: true },
+		{ id: 'role-x', name: 'Owner', isDefault: false, isFullAccess: false },
+	],
 };
 
 afterEach(() => {
 	cleanup();
 	mocks.change.mockReset();
+	mocks.toastError.mockReset();
 });
 
 describe('ChangeMemberRolesDrawer', () => {
@@ -129,9 +174,15 @@ describe('ChangeMemberRolesDrawer', () => {
 		expect(screen.getByTestId('chips').textContent).toBe('Editors');
 	});
 
-	test('saves the whole new role set in one call, then closes', async () => {
+	test("names the seeded Owner role in the viewer's language, never a customer role", () => {
+		renderDrawer({ member: OWNER_MEMBER });
+
+		expect(screen.getByTestId('chips').textContent).toBe('Propriétaire,Owner');
+	});
+
+	test('saves the whole new role set with the roles it started from, then closes', async () => {
 		mocks.change.mockResolvedValue(undefined);
-		const onOpenChange = renderDrawer();
+		const { onOpenChange } = renderDrawer();
 		const user = userEvent.setup();
 
 		await user.click(screen.getByRole('button', { name: 'pick' }));
@@ -142,11 +193,12 @@ describe('ChangeMemberRolesDrawer', () => {
 			tenantId: 't1',
 			userId: 'user-1',
 			roleIds: ['role-2'],
+			expectedRoleIds: ['role-1'],
 		});
 	});
 
 	test('refuses an empty selection without calling the API', async () => {
-		const onOpenChange = renderDrawer();
+		const { onOpenChange } = renderDrawer();
 		const user = userEvent.setup();
 
 		await user.click(screen.getByRole('button', { name: 'clear' }));
@@ -161,17 +213,74 @@ describe('ChangeMemberRolesDrawer', () => {
 
 	test('a refused save keeps the drawer open', async () => {
 		mocks.change.mockRejectedValue(new Error('refused'));
-		const onOpenChange = renderDrawer();
+		const { onOpenChange } = renderDrawer();
 		const user = userEvent.setup();
 
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
 		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
 		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		[refusal(422, 'not-found', { 'r-1': ['bad'] }), 'A role is gone.'],
+		[refusal(403, 'forbidden'), 'Not allowed.'],
+		[
+			refusal(422, 'max-roles-per-user-exceeded', {
+				roleIds: ['Cannot assign more than 5 roles'],
+			}),
+			'member-roles-limit 5',
+		],
+	])('tells a refusal its true cause (%#)', async (error, expected) => {
+		mocks.change.mockRejectedValue(error);
+		renderDrawer();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+
+		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+		expect(mocks.toastError).toHaveBeenCalledWith(expected);
+	});
+
+	test('roles changed meanwhile: nothing is overwritten and the fresh roles replace the form', async () => {
+		mocks.change.mockRejectedValue(refusal(409, 'member-roles-changed'));
+		const { update } = renderDrawer();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
+		// The shared handler toasts this key; the roster refetch then brings the fresh row.
+		update({
+			member: {
+				...MEMBER,
+				roleItems: [
+					{
+						id: 'role-3',
+						name: 'Analysts',
+						isDefault: false,
+						isFullAccess: false,
+					},
+				],
+			},
+		});
+
+		await waitFor(() =>
+			expect(screen.getByTestId('chips').textContent).toBe('Analysts'),
+		);
+		mocks.change.mockResolvedValue(undefined);
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() =>
+			expect(mocks.change).toHaveBeenLastCalledWith(
+				expect.objectContaining({ expectedRoleIds: ['role-3'] }),
+			),
+		);
+		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
 
 	test('cancel closes at once when nothing changed, and asks first when dirty', async () => {
-		const onOpenChange = renderDrawer();
+		const { onOpenChange } = renderDrawer();
 		const user = userEvent.setup();
 
 		await user.click(screen.getByRole('button', { name: 'pick' }));
@@ -183,21 +292,58 @@ describe('ChangeMemberRolesDrawer', () => {
 		cleanup();
 		const clean = renderDrawer();
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
-		expect(clean).toHaveBeenCalledWith(false);
+		expect(clean.onOpenChange).toHaveBeenCalledWith(false);
 	});
 
-	test('a non-Owner editing their own roles gets the Owner role locked, like on any row', () => {
-		renderDrawer(true, false);
+	test('a non-Owner gets the Owner role locked, the own row included', () => {
+		renderDrawer({ isActorFullAccess: false });
 		expect(mocks.fieldActorFullAccess).toBe(false);
 		cleanup();
 
-		renderDrawer(true, true);
+		renderDrawer({ isActorFullAccess: true });
 		expect(mocks.fieldActorFullAccess).toBe(true);
 	});
 
-	test("tells the mutation when the row is the actor's own", () => {
-		renderDrawer(true);
+	test('tells the mutation who the actor is', () => {
+		renderDrawer();
 
-		expect(mocks.isOwnRow).toBe(true);
+		expect(mocks.actorUserId).toBe('actor-1');
+	});
+
+	test('a refetch that moves the member off the page keeps the open drawer and its draft', async () => {
+		const { update } = renderDrawer();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+
+		update({ member: null });
+
+		expect(screen.getByTestId('change-member-roles-drawer')).toBeTruthy();
+		expect(screen.getByTestId('chips').textContent).toBe('Reviewers');
+	});
+
+	test('a member that is not on the loaded page is reported once, and nothing opens', () => {
+		const { update, onUnavailable } = renderDrawer({
+			member: null,
+			isRosterReady: false,
+		});
+		expect(onUnavailable).not.toHaveBeenCalled();
+
+		update({ member: null, isRosterReady: true });
+		update({ member: null, isRosterReady: true });
+
+		expect(onUnavailable).toHaveBeenCalledTimes(1);
+		expect(screen.queryByTestId('change-member-roles-drawer')).toBeNull();
+	});
+
+	test('a member who appears once the roster has loaded opens the drawer', () => {
+		const { update, onUnavailable } = renderDrawer({
+			member: null,
+			isRosterReady: false,
+		});
+
+		update({ member: MEMBER, isRosterReady: true });
+
+		expect(screen.getByTestId('chips').textContent).toBe('Editors');
+		expect(onUnavailable).not.toHaveBeenCalled();
 	});
 });
