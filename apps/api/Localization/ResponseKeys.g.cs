@@ -95,6 +95,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
 
 	/// <summary>
+	/// The current session cannot be closed here; sign out instead
+	/// </summary>
+	public static readonly TranslationKey CurrentSessionCannotBeClosed = new("current-session-cannot-be-closed");
+
+	/// <summary>
 	/// Dead-letter entry not found
 	/// </summary>
 	public static readonly TranslationKey DeadLetterNotFound = new("dead-letter-not-found");
@@ -318,6 +323,11 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// Sessions cannot be managed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey OwnSessionsImpersonationRefused = new("own-sessions-impersonation-refused");
 
 	/// <summary>
 	/// The password cannot be changed during an impersonation session

@@ -662,6 +662,12 @@ export interface CheckResetPasswordTokenResult extends AdditionalDataHolder, Par
      */
     status?: string | null;
 }
+export interface CloseOtherSessionsResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The closedCount property
+     */
+    closedCount?: number | null;
+}
 export interface CompleteMastodonConnectBody extends AdditionalDataHolder, Parsable {
     /**
      * The code property
@@ -1150,6 +1156,15 @@ export function createCheckInvitationTokenResultFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createCheckResetPasswordTokenResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoCheckResetPasswordTokenResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {CloseOtherSessionsResult}
+ */
+// @ts-ignore
+export function createCloseOtherSessionsResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoCloseOtherSessionsResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1862,6 +1877,15 @@ export function createListAggregatorAccountsForTenantResponseFromDiscriminatorVa
 // @ts-ignore
 export function createMastodonConnectStartedFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoMastodonConnectStarted;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {OwnSessionResult}
+ */
+// @ts-ignore
+export function createOwnSessionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoOwnSessionResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -4141,6 +4165,17 @@ export function deserializeIntoCheckResetPasswordTokenResult(checkResetPasswordT
 }
 /**
  * The deserialization information for the current model
+ * @param CloseOtherSessionsResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoCloseOtherSessionsResult(closeOtherSessionsResult: Partial<CloseOtherSessionsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "closedCount": n => { closeOtherSessionsResult.closedCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param CompleteMastodonConnectBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5242,6 +5277,21 @@ export function deserializeIntoListAggregatorAccountsForTenantResponse(listAggre
 export function deserializeIntoMastodonConnectStarted(mastodonConnectStarted: Partial<MastodonConnectStarted> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "authorizeUrl": n => { mastodonConnectStarted.authorizeUrl = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param OwnSessionResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoOwnSessionResult(ownSessionResult: Partial<OwnSessionResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "createdAt": n => { ownSessionResult.createdAt = n.getDateValue(); },
+        "id": n => { ownSessionResult.id = n.getGuidValue(); },
+        "isCurrent": n => { ownSessionResult.isCurrent = n.getBooleanValue(); },
+        "lastSeenAt": n => { ownSessionResult.lastSeenAt = n.getDateValue(); },
+        "userAgent": n => { ownSessionResult.userAgent = n.getStringValue(); },
     }
 }
 /**
@@ -8189,6 +8239,28 @@ export interface MastodonConnectStarted extends AdditionalDataHolder, Parsable {
      */
     authorizeUrl?: string | null;
 }
+export interface OwnSessionResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The createdAt property
+     */
+    createdAt?: Date | null;
+    /**
+     * The id property
+     */
+    id?: Guid | null;
+    /**
+     * The isCurrent property
+     */
+    isCurrent?: boolean | null;
+    /**
+     * The lastSeenAt property
+     */
+    lastSeenAt?: Date | null;
+    /**
+     * Raw, bounded User-Agent of the request that opened the session. Untrusted text.
+     */
+    userAgent?: string | null;
+}
 export interface PasswordLoginBody extends AdditionalDataHolder, Parsable {
     /**
      * The email property
@@ -9838,6 +9910,18 @@ export function serializeCheckResetPasswordTokenResult(writer: SerializationWrit
 }
 /**
  * Serializes information the current object
+ * @param CloseOtherSessionsResult The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeCloseOtherSessionsResult(writer: SerializationWriter, closeOtherSessionsResult: Partial<CloseOtherSessionsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!closeOtherSessionsResult || isSerializingDerivedType) { return; }
+    writer.writeNumberValue("closedCount", closeOtherSessionsResult.closedCount);
+    writer.writeAdditionalData(closeOtherSessionsResult.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param CompleteMastodonConnectBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -11018,6 +11102,22 @@ export function serializeMastodonConnectStarted(writer: SerializationWriter, mas
     if (!mastodonConnectStarted || isSerializingDerivedType) { return; }
     writer.writeStringValue("authorizeUrl", mastodonConnectStarted.authorizeUrl);
     writer.writeAdditionalData(mastodonConnectStarted.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param OwnSessionResult The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeOwnSessionResult(writer: SerializationWriter, ownSessionResult: Partial<OwnSessionResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!ownSessionResult || isSerializingDerivedType) { return; }
+    writer.writeDateValue("createdAt", ownSessionResult.createdAt);
+    writer.writeGuidValue("id", ownSessionResult.id);
+    writer.writeBooleanValue("isCurrent", ownSessionResult.isCurrent);
+    writer.writeDateValue("lastSeenAt", ownSessionResult.lastSeenAt);
+    writer.writeStringValue("userAgent", ownSessionResult.userAgent);
+    writer.writeAdditionalData(ownSessionResult.additionalData);
 }
 /**
  * Serializes information the current object

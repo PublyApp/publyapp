@@ -17,4 +17,19 @@ public static class SessionQueries {
 			&& s.Id != keepSessionId
 			&& !s.IsImpersonation);
 	}
+
+	/// <summary>
+	/// The single rule for "the sessions a user may see and close themselves": their
+	/// ordinary (non-impersonation) sessions that have not expired. Impersonation
+	/// sessions belong to staff and are never matched.
+	/// </summary>
+	public static IQueryable<Session> WhereLiveRegularSessionsOfUser(
+		this IQueryable<Session> source,
+		Guid userId,
+		DateTime utcNow
+	) {
+		return source.Where(s => s.UserId == userId
+			&& !s.IsImpersonation
+			&& s.ExpiresAt > utcNow);
+	}
 }
