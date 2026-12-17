@@ -10,13 +10,10 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement, type ReactNode } from 'react';
+import { createElement } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type {
-	StaffTenantRoleRow,
-	useStaffTenantRolesQuery,
-} from '~/lib/query/staff-tenant-roles';
+import type { useStaffTenantRolesQuery } from '~/lib/query/staff-tenant-roles';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
@@ -65,10 +62,7 @@ vi.mock('~/lib/should-logout-for-failure', () => ({
 }));
 
 import { InviteRoleSelect } from './_invite-role-select';
-import {
-	KnownRolesContext,
-	useInviteRoleSource,
-} from './_use-invite-role-source';
+import { useInviteRoleSource } from './_use-invite-role-source';
 
 type RolesQueryResult = ReturnType<typeof useStaffTenantRolesQuery>;
 
@@ -306,18 +300,13 @@ describe('InviteRoleSelect', () => {
 	});
 
 	test('a role found in one picker keeps its name in the pickers of rows added later', () => {
-		const known = new Map<string, StaffTenantRoleRow>();
-		const wrapper = ({ children }: { children: ReactNode }) =>
-			createElement(KnownRolesContext.Provider, { value: known }, children);
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			pageOf([{ id: 'zebra-id', name: 'Zebra', isDefault: false }]),
 		);
-		renderHook(() => useInviteRoleSource('tenant-1'), { wrapper });
+		renderHook(() => useInviteRoleSource('tenant-1'));
 
 		mocks.useStaffTenantRolesQuery.mockReturnValue(pageOf([]));
-		const { result } = renderHook(() => useInviteRoleSource('tenant-1'), {
-			wrapper,
-		});
+		const { result } = renderHook(() => useInviteRoleSource('tenant-1'));
 
 		expect(result.current.toSelected(['zebra-id'])[0]?.label).toBe('Zebra');
 	});

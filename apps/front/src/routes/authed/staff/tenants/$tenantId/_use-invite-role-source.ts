@@ -1,4 +1,3 @@
-import { createContext, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	toRoleLoadErrorMessage,
@@ -16,20 +15,13 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { inviteRolesQuery } from './_queries';
 
-/** Every role seen by any picker of the drawer, by id. The drawer provides one
- * map to all its pickers, so a row added later (pasted e-mails) shows the name
- * of a role found by search in another picker, never its id. */
-export const KnownRolesContext = createContext<Map<
-	string,
-	StaffTenantRoleRow
-> | null>(null);
+/** Roles seen by any picker of this session, per tenant: a row added later (pasted
+ * e-mails) names a role found in another picker, never its id. */
+const knownRolesByTenant = new Map<string, Map<string, StaffTenantRoleRow>>();
 
-/** The staff invite forms keep role ids; the picker needs labelled options. */
-const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
-	const [own] = useState(() => new Map<string, StaffTenantRoleRow>());
-	const known = useContext(KnownRolesContext) ?? own;
-	// Remembered while rendering (a ref-like cache, no state): a chip never
-	// lags a render behind, and no picker has to re-render the others.
+const useKnownRoles = (tenantId: string, rows: StaffTenantRoleRow[]) => {
+	const known = knownRolesByTenant.get(tenantId) ?? new Map();
+	knownRolesByTenant.set(tenantId, known);
 	for (const row of rows) {
 		known.set(row.id, row);
 	}
@@ -58,7 +50,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,
 	});
-	const knownRoles = useKnownRoles(view.rows);
+	const knownRoles = useKnownRoles(tenantId, view.rows);
 	const toOption = (row: StaffTenantRoleRow) => toRolePickerOption(row, t);
 
 	return {

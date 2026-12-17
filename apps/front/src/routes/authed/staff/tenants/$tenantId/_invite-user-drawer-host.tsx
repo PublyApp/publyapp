@@ -3,7 +3,6 @@ import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 
 import { InviteTenantUserDrawer } from './_invite-user-drawer';
-import { KnownRolesProvider } from './_known-roles-provider';
 
 export const InviteTenantUserDrawerHost = ({
 	tenantId,
@@ -34,17 +33,15 @@ export const InviteTenantUserDrawerHost = ({
 
 	return (
 		<>
-			<KnownRolesProvider>
-				<InviteTenantUserDrawer
-					tenantId={tenantId}
-					isOpen={isOpen}
-					onOpenChange={guard.setOpen}
-					onInvited={handleInvited}
-					onSessionExpired={onSessionExpired}
-					onDirtyChange={setIsInviteFormDirty}
-					finalFocusRef={finalFocusRef}
-				/>
-			</KnownRolesProvider>
+			<InviteTenantUserDrawer
+				tenantId={tenantId}
+				isOpen={isOpen}
+				onOpenChange={guard.setOpen}
+				onInvited={handleInvited}
+				onSessionExpired={onSessionExpired}
+				onDirtyChange={setIsInviteFormDirty}
+				finalFocusRef={finalFocusRef}
+			/>
 			<UnsavedChangesDialogs {...guard.dialogs} />
 		</>
 	);
