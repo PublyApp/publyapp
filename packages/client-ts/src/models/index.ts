@@ -2168,6 +2168,15 @@ export function createReorderPostImagesBodyFromDiscriminatorValue(parseNode: Par
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ReplaceTenantUserRolesBody}
+ */
+// @ts-ignore
+export function createReplaceTenantUserRolesBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoReplaceTenantUserRolesBody;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {RequestPasswordResetBody}
  */
 // @ts-ignore
@@ -5715,6 +5724,17 @@ export function deserializeIntoReorderPostImagesBody(reorderPostImagesBody: Part
 }
 /**
  * The deserialization information for the current model
+ * @param ReplaceTenantUserRolesBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoReplaceTenantUserRolesBody(replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "roleIds": n => { replaceTenantUserRolesBody.roleIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param RequestPasswordResetBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -8867,6 +8887,12 @@ export interface ReorderPostImagesBody extends AdditionalDataHolder, Parsable {
      */
     assetIds?: UntypedNode | null;
 }
+export interface ReplaceTenantUserRolesBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The roleIds property
+     */
+    roleIds?: UntypedNode | null;
+}
 export interface RequestPasswordResetBody extends AdditionalDataHolder, Parsable {
     /**
      * The email property
@@ -11516,6 +11542,18 @@ export function serializeReorderPostImagesBody(writer: SerializationWriter, reor
     if (!reorderPostImagesBody || isSerializingDerivedType) { return; }
     writer.writeObjectValue("assetIds", reorderPostImagesBody.assetIds);
     writer.writeAdditionalData(reorderPostImagesBody.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param ReplaceTenantUserRolesBody The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeReplaceTenantUserRolesBody(writer: SerializationWriter, replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!replaceTenantUserRolesBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("roleIds", replaceTenantUserRolesBody.roleIds);
+    writer.writeAdditionalData(replaceTenantUserRolesBody.additionalData);
 }
 /**
  * Serializes information the current object

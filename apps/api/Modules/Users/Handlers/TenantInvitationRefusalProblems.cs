@@ -10,13 +10,11 @@ namespace PublyApp.Api.Modules.Users.Handlers;
 /// status, one detail and one translation key wherever it is raised.
 /// </summary>
 public static class TenantInvitationRefusalProblems {
-	public static AppValidationProblemHttpResult InvalidRoles(
-		IssueTenantInvitationResult.InvalidRoles refusal
-	) {
+	public static AppValidationProblemHttpResult InvalidRoles(IReadOnlyList<Guid> missingRoleIds) {
 		return TypedProblems.ValidationProblem(
 			"One or more roleIds are invalid for this tenant",
 			ResponseKeys.NotFound,
-			refusal.MissingRoleIds.ToDictionary(
+			missingRoleIds.ToDictionary(
 				id => id.ToString(),
 				id => new[] { $"{id} is not a valid tenant role id" }
 			)
