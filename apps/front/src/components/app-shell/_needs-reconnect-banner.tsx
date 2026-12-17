@@ -64,7 +64,6 @@ const BannerAction = ({ manage, label }: { manage: boolean; label: string }) =>
  * message plus a link to the Integrations page. */
 export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 	const { t } = useTranslation('settings');
-	// On Integrations itself the link would lead nowhere: the page's own rows act.
 	const onIntegrations =
 		useLocation({ select: (l) => l.pathname }) === INTEGRATIONS_PATH;
 	// preload-exempt: app-shell widget on a resolved workspace tenant; the layout has no loader and Integrations declares the same factory
@@ -89,7 +88,6 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 					return null;
 				}
 
-				// Text and button follow what can be done on each kind of account.
 				const kind = kindOf(stalled);
 				const handles = stalled.map((row) => row.displayHandle).join(', ');
 
