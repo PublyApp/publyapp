@@ -26,7 +26,6 @@ import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
 
 import {
-	type ChangeRolesMessages,
 	isRolesChangedMeanwhile,
 	showChangeRolesFailure,
 } from './_change-roles-failure';
@@ -179,14 +178,6 @@ const ChangeRolesForm = ({
 		defaultValues: { roles: baseline },
 	});
 	const { isDirty } = methods.formState;
-	const messages: ChangeRolesMessages = {
-		roleGone: t('member-roles-gone'),
-		notMember: t('member-roles-not-member'),
-		notAllowed: t('member-roles-forbidden'),
-		tooManyRoles: (max) => t('member-roles-limit', { max }),
-		tooManyRolesUnknown: t('member-roles-limit-unknown'),
-		lastOwner: t('member-roles-last-owner'),
-	};
 
 	// After a refusal for outdated roles, take the roster's fresh ones once it has refetched.
 	if (isOutdated && liveMember !== null) {
@@ -220,7 +211,7 @@ const ChangeRolesForm = ({
 		} catch (error) {
 			// The drawer stays open so the roles can be adjusted.
 			setIsOutdated(isRolesChangedMeanwhile(error));
-			showChangeRolesFailure(error, messages);
+			showChangeRolesFailure(error, t);
 			return;
 		}
 		onOpenChange(false);

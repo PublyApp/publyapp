@@ -3,56 +3,41 @@ import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
-export type ChangeRolesMessages = {
-	roleGone: string;
-	notMember: string;
-	notAllowed: string;
-	tooManyRoles: (max: string) => string;
-	tooManyRolesUnknown: string;
-	lastOwner: string;
-};
-
+type Translate = (key: string, options?: Record<string, string>) => string;
 type Refusal = Extract<ApiFailure, { kind: 'problem' | 'validation' }>;
 
-/** 422: a role of the list is gone; 404: the person left the organisation. */
-const toNotFoundMessage = (failure: Refusal, messages: ChangeRolesMessages) => {
-	if (failure.kind === 'validation') {
-		return messages.roleGone;
-	}
-
-	return messages.notMember;
-};
-
 /** The API names the limit in its field error (« Cannot assign more than 5 roles »). */
-const toLimitMessage = (failure: Refusal, messages: ChangeRolesMessages) => {
+const toLimitMessage = (failure: Refusal, t: Translate) => {
 	const detail =
 		failure.kind === 'validation'
 			? failure.fieldErrors.roleIds?.[0]
 			: undefined;
 	const max = /\d+/.exec(detail ?? '')?.[0];
 	if (max === undefined) {
-		return messages.tooManyRolesUnknown;
+		return t('member-roles-limit-unknown');
 	}
 
-	return messages.tooManyRoles(max);
+	return t('member-roles-limit', { max });
 };
 
-const toMessage = (
-	failure: ApiFailure,
-	messages: ChangeRolesMessages,
-): string | undefined => {
+const toMessage = (failure: ApiFailure, t: Translate): string | undefined => {
 	if (failure.kind !== 'problem' && failure.kind !== 'validation') {
 		return undefined;
 	}
 	switch (failure.translationKey) {
 		case 'not-found':
-			return toNotFoundMessage(failure, messages);
+			// 422: a role of the list is gone; 404: the person left the organisation.
+			return t(
+				failure.kind === 'validation'
+					? 'member-roles-gone'
+					: 'member-roles-not-member',
+			);
 		case 'forbidden':
-			return messages.notAllowed;
+			return t('member-roles-forbidden');
 		case 'max-roles-per-user-exceeded':
-			return toLimitMessage(failure, messages);
+			return toLimitMessage(failure, t);
 		case 'cannot-remove-last-admin':
-			return messages.lastOwner;
+			return t('member-roles-last-owner');
 		default:
 			return undefined;
 	}
@@ -61,11 +46,8 @@ const toMessage = (
 /** Tells a refused roles change in plain words when its response key says less
  * than the cause (`CHANGE_ROLES_LOCAL_FAILURE_KEYS`, which the mutation does not
  * toast). Every other refusal was already toasted by the shared handler. */
-export const showChangeRolesFailure = (
-	error: unknown,
-	messages: ChangeRolesMessages,
-): void => {
-	const message = toMessage(toApiFailure(error), messages);
+export const showChangeRolesFailure = (error: unknown, t: Translate): void => {
+	const message = toMessage(toApiFailure(error), t);
 	if (message !== undefined) {
 		toastLocalMutationResult.error(message);
 	}

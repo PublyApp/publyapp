@@ -14,14 +14,8 @@ import {
 	showChangeRolesFailure,
 } from './_change-roles-failure';
 
-const messages = {
-	roleGone: 'role gone',
-	notMember: 'not a member',
-	notAllowed: 'not allowed',
-	tooManyRoles: (max: string) => `at most ${max}`,
-	tooManyRolesUnknown: 'too many',
-	lastOwner: 'last owner',
-};
+const t = (key: string, options?: Record<string, string>) =>
+	options?.max === undefined ? key : `${key} ${options.max}`;
 
 const refusal = (
 	status: number,
@@ -31,24 +25,24 @@ const refusal = (
 
 describe('showChangeRolesFailure', () => {
 	test.each([
-		[refusal(422, 'not-found', { 'r-1': ['bad'] }), 'role gone'],
-		[refusal(404, 'not-found'), 'not a member'],
-		[refusal(403, 'forbidden'), 'not allowed'],
+		[refusal(422, 'not-found', { 'r-1': ['bad'] }), 'member-roles-gone'],
+		[refusal(404, 'not-found'), 'member-roles-not-member'],
+		[refusal(403, 'forbidden'), 'member-roles-forbidden'],
 		[
 			refusal(422, 'max-roles-per-user-exceeded', {
 				roleIds: ['Cannot assign more than 5 roles'],
 			}),
-			'at most 5',
+			'member-roles-limit 5',
 		],
 		[
 			refusal(422, 'max-roles-per-user-exceeded', { roleIds: ['too many'] }),
-			'too many',
+			'member-roles-limit-unknown',
 		],
-		[refusal(409, 'cannot-remove-last-admin'), 'last owner'],
+		[refusal(409, 'cannot-remove-last-admin'), 'member-roles-last-owner'],
 	])('%# says its cause', (error, expected) => {
 		mocks.toastError.mockClear();
 
-		showChangeRolesFailure(error, messages);
+		showChangeRolesFailure(error, t);
 
 		expect(mocks.toastError).toHaveBeenCalledWith(expected);
 	});
@@ -56,8 +50,8 @@ describe('showChangeRolesFailure', () => {
 	test('leaves every other refusal to the shared toast', () => {
 		mocks.toastError.mockClear();
 
-		showChangeRolesFailure(refusal(409, 'member-roles-changed'), messages);
-		showChangeRolesFailure(new Error('network'), messages);
+		showChangeRolesFailure(refusal(409, 'member-roles-changed'), t);
+		showChangeRolesFailure(new Error('network'), t);
 
 		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
