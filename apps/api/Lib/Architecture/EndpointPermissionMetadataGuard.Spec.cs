@@ -162,6 +162,12 @@ public sealed class EndpointPermissionMetadataGuardSpec : IDisposable {
 		// per-user credential-change rate bucket), not a module permission.
 		// Impersonation sessions are refused by the handler.
 		"POST /account/password",
+		// Same self-service reasoning for the user's OWN sessions: every statement is scoped
+		// to the caller's user id in the service, so no permission can widen or narrow it.
+		// Impersonation sessions are refused by the handler.
+		"GET /account/sessions",
+		"DELETE /account/sessions/{sessionId}",
+		"POST /account/sessions/revoke-others",
 	};
 
 	// ── Test factory (no real DB needed for route-metadata inspection) ──────

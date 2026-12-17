@@ -105,6 +105,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
 
 	/// <summary>
+	/// The current session cannot be closed here; sign out instead
+	/// </summary>
+	public static readonly TranslationKey CurrentSessionCannotBeClosed = new("current-session-cannot-be-closed");
+
+	/// <summary>
 	/// Dead-letter entry not found
 	/// </summary>
 	public static readonly TranslationKey DeadLetterNotFound = new("dead-letter-not-found");
@@ -305,6 +310,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MaxRolesPerUserExceeded = new("max-roles-per-user-exceeded");
 
 	/// <summary>
+	/// This member&apos;s roles changed while you were editing. The up-to-date roles are shown: check them, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesChanged = new("member-roles-changed");
+
+	/// <summary>
 	/// Method not allowed
 	/// </summary>
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");
@@ -328,6 +338,11 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// Sessions cannot be managed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey OwnSessionsImpersonationRefused = new("own-sessions-impersonation-refused");
 
 	/// <summary>
 	/// The password cannot be changed during an impersonation session

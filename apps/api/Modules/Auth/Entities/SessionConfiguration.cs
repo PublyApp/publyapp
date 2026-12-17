@@ -19,6 +19,10 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session> {
 		builder.Property(session => session.ImpersonatingStaffUserId).HasColumnName("impersonating_staff_user_id");
 		builder.Property(session => session.ImpersonationReason).HasColumnName("impersonation_reason");
 		builder.Property(session => session.ImpersonationExpiresAt).HasColumnName("impersonation_expires_at");
+		builder.Property(session => session.UserAgent)
+			.HasColumnName("user_agent")
+			.HasMaxLength(Session.UserAgentMaxLength);
+		builder.Property(session => session.LastSeenAt).HasColumnName("last_seen_at");
 
 		builder.HasIndex(session => session.Token).IsUnique();
 		builder.HasIndex(session => new { session.ExpiresAt, session.Id }).HasDatabaseName("ix_sessions_expires_at_id");
