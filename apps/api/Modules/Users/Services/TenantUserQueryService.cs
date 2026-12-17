@@ -40,6 +40,8 @@ public class TenantUserData {
 	public required UserAccount Account { get; set; }
 	public bool IsFullAccess { get; set; }
 	public List<string> Roles { get; set; } = [];
+	// Same order as Roles: the change-roles drawer prefills its picker from the ids.
+	public List<Guid> RoleIds { get; set; } = [];
 }
 
 public class TenantUserDetailsData {
@@ -150,6 +152,13 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
 					select p.Name
+				).ToList(),
+				RoleIds = (
+					from uap in this._DbContext.UserAccountRole
+					join p in this._DbContext.Role on uap.RoleId equals p.Id
+					where uap.UserAccountId == ua.Id && !p.IsDeleted
+					orderby p.Name
+					select p.Id
 				).ToList()
 			})
 			.Take(effectiveLimit + 1)
@@ -240,6 +249,13 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
 					select p.Name
+				).ToList(),
+				RoleIds = (
+					from uap in this._DbContext.UserAccountRole
+					join p in this._DbContext.Role on uap.RoleId equals p.Id
+					where uap.UserAccountId == ua.Id && !p.IsDeleted
+					orderby p.Name
+					select p.Id
 				).ToList()
 			}
 		).FirstOrDefaultAsync(cancellationToken);

@@ -64,6 +64,19 @@ public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldReturnOneRoleIdPerRoleName() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?limit=100");
+
+		var result = await response.Content.ReadFromJsonAsync<FindTenantUsersAsStaffResult>();
+		Assert.NotNull(result);
+		result.Data.Should().OnlyContain(d => d.RoleIds.Count == d.Roles.Count);
+		result.Data.Should().Contain(d => d.RoleIds.Count > 0);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseAForgedTenantHeaderPointingAtAnotherTenant() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var techStartToken = await this._AuthClient.LoginAsync(

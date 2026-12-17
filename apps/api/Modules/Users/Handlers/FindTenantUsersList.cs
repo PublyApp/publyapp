@@ -26,6 +26,8 @@ public class TenantUserItem {
 	public TenantUserStatus Status { get; set; }
 	public bool IsFullAccess { get; set; }
 	public List<string> Roles { get; set; } = [];
+	// Same order as Roles.
+	public List<Guid> RoleIds { get; set; } = [];
 }
 
 public class FindTenantUsersAsStaffResult
@@ -210,6 +212,7 @@ public static class FindTenantUsersList {
 								),
 								IsFullAccess = tu.IsFullAccess,
 								Roles = tu.Roles,
+								RoleIds = tu.RoleIds,
 							}
 						)
 						.ToList(),
