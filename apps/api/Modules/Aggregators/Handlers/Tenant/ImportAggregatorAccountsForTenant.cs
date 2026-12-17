@@ -14,6 +14,8 @@ using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Publishing.Services;
+using PublyApp.Api.Modules.SocialAccounts.Handlers.Tenant;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
@@ -60,6 +62,8 @@ public sealed class ImportAggregatorAccountsForTenant {
 		[FromBody] ImportAggregatorAccountsBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] AggregatorConnectionService connectionService,
+		[FromServices] IPublicationQueueService publicationQueueService,
+		[FromServices] IPublicationStatusTransitionService transitions,
 		[FromServices] IProviderAvailability providerAvailability,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<ImportAggregatorAccountsForTenant> logger,
@@ -101,6 +105,17 @@ public sealed class ImportAggregatorAccountsForTenant {
 					ResponseKeys.AggregatorAccountAlreadyConnected
 				);
 			case ImportAggregatorAccountsResult.Imported imported:
+				// A page that works again resumes its paused posts like a native reconnect.
+				foreach (var revived in imported.Accounts.Where(item => item.Revived)) {
+					await connectionService.WithAccountLockAsync(
+						revived.Account.GetRequiredId(),
+						() => ReconnectSocialAccountForTenant.ResumeQueueAsync(
+							publicationQueueService, transitions, tenantId, revived.Account.GetRequiredId(), cancellationToken
+						),
+						cancellationToken
+					);
+				}
+
 				await ImportAggregatorAccountsForTenant._AuditAsync(
 					auditLogService, logger, account.UserId, tenantId, kind, imported, cancellationToken
 				);

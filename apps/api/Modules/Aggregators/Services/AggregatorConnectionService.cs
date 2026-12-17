@@ -286,6 +286,23 @@ public sealed class AggregatorConnectionService {
 		};
 	}
 
+	/// <summary>
+	/// Runs <paramref name="action"/> in one transaction holding the account row's lock, so two
+	/// re-syncs of the same repaired page resume its paused posts one after the other.
+	/// </summary>
+	public async Task WithAccountLockAsync(
+		Guid accountId,
+		Func<Task> action,
+		CancellationToken cancellationToken
+	) {
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
+		await this._Db.Database
+			.SqlQuery<Guid>($"""SELECT id AS "Value" FROM social_accounts WHERE id = {accountId} FOR UPDATE""")
+			.ToListAsync(cancellationToken);
+		await action();
+		await transaction.CommitAsync(cancellationToken);
+	}
+
 	private async Task<IReadOnlyList<AggregatorAccountItem>> _EnrichAsync(
 		AggregatorKind kind,
 		IReadOnlyList<ListedAccount> listed,
