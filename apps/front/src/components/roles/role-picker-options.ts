@@ -9,13 +9,11 @@ import {
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-/** What the picker shows for one role. A `disabledReason` keeps the role
- * visible but not selectable and says why. */
+/** One role as shown; a `disabledReason` keeps it visible but not selectable. */
 export type RolePickerOption = {
 	id: string;
 	label: string;
 	description: string | null;
-	/** The organisation's default role: shown with a « Default » badge. */
 	isDefault?: boolean;
 	disabledReason?: string;
 };
@@ -43,11 +41,17 @@ export const toRolePickerOption = (
 	return option;
 };
 
-/** The picker's line for a failed roles query: the API cause, else `fallback`. */
+/** The picker's line for a failed roles query: a refusal's own cause (403...),
+ * else `fallback`, the translated sentence (never a server's English status). */
 export const toRoleLoadErrorMessage = (
 	error: unknown,
 	fallback: string,
-): string | undefined =>
-	error === null
-		? undefined
-		: getFailureMessage(toApiFailure(error), { fallback });
+): string | undefined => {
+	if (error === null) {
+		return undefined;
+	}
+	const failure = toApiFailure(error);
+	const isServerSide = 'status' in failure ? failure.status >= 500 : true;
+
+	return isServerSide ? fallback : getFailureMessage(failure, { fallback });
+};

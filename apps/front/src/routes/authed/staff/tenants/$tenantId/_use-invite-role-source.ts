@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	toRoleLoadErrorMessage,
@@ -6,27 +8,44 @@ import {
 } from '~/components/roles/role-picker-options';
 import { useRolePickerState } from '~/components/roles/use-role-picker-source';
 import {
+	STAFF_TENANT_ROLES_QUERY_KEY,
 	toStaffTenantRoleRows,
 	useStaffTenantRolesQuery,
 	type StaffTenantRoleRow,
+	type staffTenantRolesQueryOptions,
 } from '~/lib/query/staff-tenant-roles';
 
+import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { inviteRolesQuery } from './_queries';
 
-/** Roles seen by any picker of this session, per tenant: a row added later (pasted
- * e-mails) names a role found in another picker, never its id. */
-const knownRolesByTenant = new Map<string, Map<string, StaffTenantRoleRow>>();
+type StaffRolesPage = Awaited<
+	ReturnType<typeof staffTenantRolesQueryOptions.fetcher>
+>;
 
-const useKnownRoles = (tenantId: string, rows: StaffTenantRoleRow[]) => {
-	const known = knownRolesByTenant.get(tenantId) ?? new Map();
-	knownRolesByTenant.set(tenantId, known);
-	for (const row of rows) {
-		known.set(row.id, row);
+/** Roles by id for the chips: every staff roles page in the query cache (any
+ * picker's, so a row added from pasted e-mails names a role found elsewhere;
+ * the cache dies with the session, a later page wins), then this picker's own,
+ * then its current page. */
+const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
+	const queryClient = useQueryClient();
+	const [seen, setSeen] = useState(() => new Map<string, StaffTenantRoleRow>());
+	const cached = queryClient
+		.getQueriesData<StaffRolesPage>({
+			queryKey: scopedKey('staff', STAFF_TENANT_ROLES_QUERY_KEY),
+		})
+		.flatMap(([, page]) => toStaffTenantRoleRows(page?.data ?? []));
+	const merged = new Map(
+		[...seen.values(), ...cached, ...rows].map((row) => [row.id, row] as const),
+	);
+	// Remembered while rendering: a chip never lags a render behind, and keeps
+	// its name after its page leaves the cache.
+	if (merged.size !== seen.size) {
+		setSeen(merged);
 	}
 
-	return known;
+	return merged;
 };
 
 /** The staff side of the shared role picker: only its query differs. */
@@ -50,7 +69,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,
 	});
-	const knownRoles = useKnownRoles(tenantId, view.rows);
+	const knownRoles = useKnownRoles(view.rows);
 	const toOption = (row: StaffTenantRoleRow) => toRolePickerOption(row, t);
 
 	return {
@@ -61,8 +80,6 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: toRoleLoadErrorMessage(view.error, t('unable-to-load-roles')),
 		onLoadMore: view.loadMore,
 		onRetry: view.retry,
-		// A session-killing failure bounces through the central 401 redirect
-		// instead of leaving a stale picker.
 		isFatal: rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error),
 		toSelected: (ids: string[]): RolePickerOption[] =>
 			ids.map((id) => {

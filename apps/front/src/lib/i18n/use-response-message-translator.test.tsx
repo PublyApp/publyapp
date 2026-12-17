@@ -157,6 +157,20 @@ describe('useResponseMessageTranslator in French', () => {
 		).toBeUndefined();
 	});
 
+	test('names the roles limit from the API detail, in both languages', () => {
+		const detail = { detail: 'Cannot assign more than 5 roles' };
+
+		expect(translatorFor('fr')('too-many-roles-for-invitee', detail)).toContain(
+			'au plus 5 rôles',
+		);
+		expect(translatorFor('en')('too-many-roles-for-invitee', detail)).toContain(
+			'at most 5 roles',
+		);
+		expect(
+			translatorFor('fr')('too-many-roles-for-invitee', {}),
+		).toBeUndefined();
+	});
+
 	test('builds the publish-time provider-disabled refusal in French from the structured provider name', () => {
 		const translate = translatorFor('fr');
 

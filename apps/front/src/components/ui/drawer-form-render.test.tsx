@@ -27,7 +27,8 @@ import {
 } from './__tests__/drawer-form-guard-support';
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({}),
+	// The staff role picker reads the roles pages already in the cache.
+	useQueryClient: () => ({ getQueriesData: () => [] }),
 	// The create-post drawer's image hooks call useMutation; without it the
 	// drawer surface guard cannot render the real component.
 	useMutation: () => ({

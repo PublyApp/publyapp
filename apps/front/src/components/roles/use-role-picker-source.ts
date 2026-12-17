@@ -1,24 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createDebouncer } from '~/components/table/debouncer';
 
-/** How long typing must pause before the server is asked (the table search's). */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** One page of a role search, whatever query produced it. */
-type RolePage<TRow> = {
-	rows: TRow[];
-	nextCursor: string | null;
-};
+/** `pending`: the typed text is being searched; `more`: the next page loads. */
+export type RolePickerStatus = 'pending' | 'more' | 'ready' | 'error';
 
 /** The slice of a page query the picker reads. */
 export type RolePageQuery<TRow> = {
-	data: RolePage<TRow> | undefined;
+	data: { rows: TRow[]; nextCursor: string | null } | undefined;
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
-	/** Re-runs the failed request. */
 	refetch?: () => void;
-	/** True while the previous page is shown in place of the one loading. */
 	isPlaceholderData?: boolean;
 };
 
@@ -33,12 +27,25 @@ const mergeById = <TRow extends { id: string }>(
 	return [...loaded, ...page.filter((row) => !seen.has(row.id))];
 };
 
+const toStatus = (
+	isError: boolean,
+	isBusy: boolean,
+	isLoadingMore: boolean,
+): RolePickerStatus => {
+	if (isError) {
+		return 'error';
+	}
+	if (!isBusy) {
+		return 'ready';
+	}
+
+	return isLoadingMore ? 'more' : 'pending';
+};
+
 /** Search + « load more » state: the host calls its OWN page query with `q` and
  * `cursor`, then reads `view(page)`. A new search restarts at the first page. */
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
-	// Typing never fires a request per keystroke: the query follows the text once
-	// typing pauses, and a pending run is dropped by the next keystroke.
 	const [settled, setSettled] = useState('');
 	const trimmed = search.trim();
 	useEffect(() => {
@@ -54,12 +61,12 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
 		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
-		let status: 'pending' | 'ready' | 'error' = 'ready';
-		if (page.isError) {
-			status = 'error';
-		} else if (page.isPending || isSettling) {
-			status = 'pending';
-		}
+		const isLoadingMore = base !== null && trimmed === settled;
+		const status = toStatus(
+			page.isError,
+			page.isPending || isSettling,
+			isLoadingMore,
+		);
 
 		return {
 			rows,
