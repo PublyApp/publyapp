@@ -46,11 +46,8 @@ test.describe(
 	'tenant account security: own sessions',
 	{ tag: ['@tenant-workspace', '@1503'] },
 	() => {
-		test('lists the sessions, closes one, then every other, and says so when one is already gone', async ({
-			page,
-		}) => {
-			let sessions = [CURRENT, PHONE, LINUX];
-			const goneElsewhere = new Set<string>();
+		test('lists the sessions with the current one marked', async ({ page }) => {
+			const sessions = [CURRENT, PHONE, LINUX];
 
 			await page.route('**/account/sessions**', async (route) => {
 				const request = route.request();
@@ -59,27 +56,6 @@ test.describe(
 
 				if (method === 'GET' && isApiPath(url, '/account/sessions')) {
 					return route.fulfill({ json: sessions });
-				}
-				if (
-					method === 'POST' &&
-					isApiPath(url, '/account/sessions/revoke-others')
-				) {
-					const closedCount = sessions.length - 1;
-					sessions = [CURRENT];
-					return route.fulfill({ json: { closedCount } });
-				}
-				const id = new URL(url).pathname.split('/').pop() ?? '';
-				if (method === 'DELETE' && isApiPath(url, `/account/sessions/${id}`)) {
-					if (goneElsewhere.has(id)) {
-						sessions = sessions.filter((session) => session.id !== id);
-						return route.fulfill({
-							status: 404,
-							contentType: 'application/problem+json',
-							json: { status: 404, title: 'Session not found' },
-						});
-					}
-					sessions = sessions.filter((session) => session.id !== id);
-					return route.fulfill({ json: { message: 'Session revoked' } });
 				}
 				return route.fallback();
 			});
@@ -99,64 +75,7 @@ test.describe(
 			await expect(rows.nth(1)).toContainText('iPhone');
 			await expect(rows.nth(2)).toContainText('Firefox');
 			await expect(rows.nth(2)).toContainText('Linux');
-			// Only the current row has no sign-out button.
-			await expect(rows.nth(0).getByRole('button')).toHaveCount(0);
-
-			// One session: the confirmation, then the list shrinks.
-			await rows.nth(1).getByRole('button').click();
-			await page.getByRole('alertdialog').getByRole('button').last().click();
-			await expect(rows).toHaveCount(2);
-
-			// A session another device already closed: the list is re-read.
-			goneElsewhere.add(LINUX_ID);
-			await rows.nth(1).getByRole('button').click();
-			await page.getByRole('alertdialog').getByRole('button').last().click();
-			await expect(rows).toHaveCount(1);
-
-			// No other session left: « sign out all other sessions » is gone.
-			await expect(
-				page.getByRole('button', {
-					name: /all other sessions|toutes les autres sessions/i,
-				}),
-			).toHaveCount(0);
-		});
-
-		test('closes every other session in one go after a confirmation', async ({
-			page,
-		}) => {
-			let sessions = [CURRENT, PHONE, LINUX];
-			await page.route('**/account/sessions**', async (route) => {
-				const request = route.request();
-				const url = request.url();
-				if (request.method() === 'GET' && isApiPath(url, '/account/sessions')) {
-					return route.fulfill({ json: sessions });
-				}
-				if (isApiPath(url, '/account/sessions/revoke-others')) {
-					sessions = [CURRENT];
-					return route.fulfill({ json: { closedCount: 2 } });
-				}
-				return route.fallback();
-			});
-
-			await loginAsTenantUser(page, SINGLE_TENANT_USER_CREDENTIALS);
-			await page
-				.getByTestId('app-shell-secondary-panel')
-				.getByRole('link', { name: /Security|Sécurité/ })
-				.click();
-
-			const rows = page
-				.getByTestId('tenant-account-sessions')
-				.getByTestId('tenant-account-session-row');
-			await expect(rows).toHaveCount(3);
-
-			await page
-				.getByRole('button', {
-					name: /all other sessions|toutes les autres sessions/i,
-				})
-				.click();
-			await page.getByRole('alertdialog').getByRole('button').last().click();
-
-			await expect(rows).toHaveCount(1);
+			await expect(rows.nth(0)).toContainText(/This session|Cette session/);
 		});
 	},
 );

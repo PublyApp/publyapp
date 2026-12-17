@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
 	displayLocalMutationFailure:
 		vi.fn<(error: unknown, fallback?: string) => void>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
-	refreshSessions: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -42,10 +41,6 @@ vi.mock('~/lib/query/tenant-account-security', () => ({
 			}),
 		},
 	},
-}));
-
-vi.mock('~/lib/query/tenant-account-sessions', () => ({
-	useRefreshOwnSessions: () => mocks.refreshSessions,
 }));
 
 // The sessions card has its own tests (`_sessions-card.test.tsx`).
@@ -215,8 +210,6 @@ describe('AccountSecurityPage', () => {
 			newPassword: A_NEW_PASSWORD,
 		});
 		expect(mocks.reset).toHaveBeenCalledTimes(1);
-		// The API closed the other sessions: the list on this page is re-read.
-		expect(mocks.refreshSessions).toHaveBeenCalledTimes(1);
 		for (const label of [
 			'Current password',
 			'New password',
@@ -237,7 +230,6 @@ describe('AccountSecurityPage', () => {
 		).toBeTruthy();
 		expect(screen.getByText('Passwords do not match')).toBeTruthy();
 		expect(mocks.mutateAsync).not.toHaveBeenCalled();
-		expect(mocks.refreshSessions).not.toHaveBeenCalled();
 	});
 
 	test('a missing current password is refused locally', async () => {

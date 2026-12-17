@@ -8,7 +8,6 @@ import {
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
 import { tenantAccountSecurityApi } from '~/lib/query/tenant-account-security';
-import { useRefreshOwnSessions } from '~/lib/query/tenant-account-sessions';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import {
@@ -33,8 +32,6 @@ export const useChangePassword = (
 	const translateFieldError = useFieldErrorTranslator();
 	const changePassword = tenantAccountSecurityApi.changePassword.useMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
-	// The API closes the other sessions on a password change: the list is stale.
-	const refreshSessions = useRefreshOwnSessions(tenantId);
 
 	// A refusal the API built by hand carries a message key but no field code:
 	// say it in the viewer's language rather than in the API's English.
@@ -92,7 +89,6 @@ export const useChangePassword = (
 			changePassword.reset();
 			methods.reset();
 			toastLocalMutationResult.success(t('password-changed-success'));
-			void refreshSessions();
 		},
 	);
 
