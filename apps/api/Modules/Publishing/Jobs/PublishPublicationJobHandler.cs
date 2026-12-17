@@ -96,8 +96,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	) {
 		var run = new _Run();
 		var stop = await this._StartAsync(run, context, cancellationToken);
-		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._ResolveContentAsync(run, cancellationToken);
+		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._PrecheckAsync(run, cancellationToken);
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
@@ -140,10 +140,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 	/// <summary>
 	/// #1488: the organisation may have been suspended or deleted between the due scan and
-	/// this run. Checked before any session, reconcile or provider call, so nothing goes
-	/// out. Paused (not failed): the journal and stored segments stay as they are, so a
-	/// member's retry after reactivation still reconciles an uncertain earlier write and
-	/// never posts twice.
+	/// this run. Checked after the database reads and before any session, reconcile or
+	/// provider call, so nothing goes out. Paused (not failed), so the member decides after
+	/// reactivation. When an earlier write is unresolved (the post may already be online) the
+	/// row is parked for review instead, as every other stop is: the member can then mark it
+	/// as published, and a retry still reconciles before any write.
 	/// </summary>
 	private async Task<JobOutcome?> _PauseIfOrganisationUnusableAsync(
 		_Run run,
@@ -154,12 +155,27 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return null;
 		}
 
+		var progress = PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total);
+		if (await this._FindUnresolvedAsync(run.PublicationId, cancellationToken) is not null) {
+			await this._ParkForReviewAsync(
+				run.PublicationId,
+				tenantId,
+				null,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				PublishPublicationJobHandler._ParkedDetail(progress)
+			);
+			return JobOutcome.Succeeded;
+		}
+
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
 				run.PublicationId,
 				tenantId,
-				PublicationPauseCauses.OrganisationUnusable,
-				PublicationFailureCategory.RetryLater
+				null,
+				PublicationFailureCategory.RetryLater,
+				PublicationFailureReason.OrganisationUnusable,
+				progress
 			),
 			cancellationToken
 		);

@@ -23,6 +23,7 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.LeftAggregator => "left_aggregator",
 			PublicationFailureReason.CannotConfirm => "cannot_confirm",
 			PublicationFailureReason.ProviderNotSupported => "provider_not_supported",
+			PublicationFailureReason.OrganisationUnusable => "organisation_unusable",
 			_ => throw new ArgumentOutOfRangeException(
 				nameof(reason), reason, "Unhandled PublicationFailureReason"
 			),
@@ -272,7 +273,8 @@ public static class PublicationFailureCategoryWire {
 			PublicationFailureReason.ProviderNotSupported => PublicationFailureCategory.Unsupported,
 			PublicationFailureReason.MissedWhilePaused
 				or PublicationFailureReason.AttemptsExhausted
-				or PublicationFailureReason.OperatorDisabled => PublicationFailureCategory.RetryLater,
+				or PublicationFailureReason.OperatorDisabled
+				or PublicationFailureReason.OrganisationUnusable => PublicationFailureCategory.RetryLater,
 			PublicationFailureReason.AlreadyMaybePublished
 				or PublicationFailureReason.LeftAggregator
 				or PublicationFailureReason.CannotConfirm

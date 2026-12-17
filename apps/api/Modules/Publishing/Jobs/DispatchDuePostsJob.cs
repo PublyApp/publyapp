@@ -78,8 +78,9 @@ public sealed class DispatchDuePostsJob : IJobHandler {
 					new MarkPublicationPausedArgs(
 						publicationId,
 						tenantId,
-						PublicationPauseCauses.OrganisationUnusable,
-						PublicationFailureCategory.RetryLater
+						null,
+						PublicationFailureCategory.RetryLater,
+						PublicationFailureReason.OrganisationUnusable
 					),
 					cancellationToken
 				);

@@ -255,6 +255,7 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 			PublicationStatus.Paused,
 			"left Scheduled it would all go out at once after reactivation"
 		);
-		row.LastError.Should().Be(PublicationPauseCauses.OrganisationUnusable);
+		row.FailureReason.Should().Be(PublicationFailureReason.OrganisationUnusable);
+		row.LastError.Should().BeNull();
 	}
 }
