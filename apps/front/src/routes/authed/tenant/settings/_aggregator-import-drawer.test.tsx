@@ -202,10 +202,7 @@ describe('aggregator import drawer', () => {
 		renderDrawer();
 
 		expect(screen.getByText('Already imported')).toBeTruthy();
-		// An imported page is not told « import not available yet ».
-		expect(
-			screen.queryByText(EN_LABELS['aggregator-import-supported']),
-		).toBeNull();
+		expect(screen.queryByText(/not available yet/i)).toBeNull();
 	});
 
 	test('ItShouldShowTheEmptyStateWhenTheAggregatorListsNoAccount', () => {
