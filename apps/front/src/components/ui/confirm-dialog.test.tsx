@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { IconTrash } from '@tabler/icons-react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -134,12 +135,42 @@ describe('ConfirmDialog', () => {
 		).toBe(true);
 	});
 
-	test('isPending disables the header close button', () => {
-		render(<ConfirmDialog {...baseProps} isOpen isPending />);
+	test('has no close cross and no footer rule (validated mock-up)', () => {
+		render(<ConfirmDialog {...baseProps} isOpen />);
 
+		expect(screen.queryByRole('button', { name: 'close' })).toBeNull();
+		const popup = screen.getByRole('alertdialog');
+		expect(popup.className).toContain('w-[min(440px');
+		const footer = popup.querySelector('[data-slot="confirm-dialog-footer"]');
+		expect(footer?.className).not.toContain('border-t');
+	});
+
+	test('shows the tone icon tile, or the icon a caller composes in', () => {
+		const { rerender } = render(<ConfirmDialog {...baseProps} isOpen />);
+		const tile = () =>
+			screen
+				.getByRole('alertdialog')
+				.querySelector('[data-slot="confirm-dialog-icon"]');
+		expect(tile()?.className).toContain('--publy-danger-tile-bg');
+		expect(tile()?.querySelector('.tabler-icon-alert-triangle')).not.toBeNull();
+
+		rerender(<ConfirmDialog {...baseProps} isOpen tone="primary" />);
+		expect(tile()?.querySelector('.tabler-icon-info-circle')).not.toBeNull();
+
+		rerender(<ConfirmDialog {...baseProps} isOpen icon={IconTrash} />);
+		expect(tile()?.querySelector('.tabler-icon-trash')).not.toBeNull();
+	});
+
+	test('the danger confirm is solid red, the primary confirm is not', () => {
+		const { rerender } = render(<ConfirmDialog {...baseProps} isOpen />);
+		expect(screen.getByRole('button', { name: 'Delete' }).className).toContain(
+			'bg-(--publy-destructive-solid)',
+		);
+
+		rerender(<ConfirmDialog {...baseProps} isOpen tone="primary" />);
 		expect(
-			screen.getByRole('button', { name: 'close' }).hasAttribute('disabled'),
-		).toBe(true);
+			screen.getByRole('button', { name: 'Delete' }).className,
+		).not.toContain('--publy-destructive-solid');
 	});
 
 	// F2: Escape must not dismiss a pending confirm dialog — a mutation is in flight.
@@ -178,24 +209,6 @@ describe('ConfirmDialog', () => {
 			fireEvent.pointerUp(backdrop);
 			fireEvent.click(backdrop);
 		}
-
-		expect(onOpenChange).not.toHaveBeenCalled();
-	});
-
-	// F2: clicking the header ✕ while isPending does not call onOpenChange
-	// (belt-and-suspenders on top of the `disabled` attribute).
-	test('clicking the header close button while isPending does not call onOpenChange', () => {
-		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-		render(
-			<ConfirmDialog
-				{...baseProps}
-				isOpen
-				isPending
-				onOpenChange={onOpenChange}
-			/>,
-		);
-
-		fireEvent.click(screen.getByRole('button', { name: 'close' }));
 
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});

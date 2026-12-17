@@ -1,13 +1,18 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { IconX } from '@tabler/icons-react';
+import {
+	IconAlertTriangle,
+	IconInfoCircle,
+	type TablerIcon,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 
 /**
- * Centered modals are reserved for confirmation dialogs (handoff 2e):
- * 480px, radius 28, blurred backdrop, ghost cancel + soft-destructive
- * confirm. Every other overlay must use the right-side Drawer.
+ * Centered modals are reserved for confirmation dialogs (validated mock-up,
+ * #2881): icon tile on top, 440px, radius 16, no close cross, no footer rule,
+ * outline cancel + solid confirm. Every other overlay must use the
+ * right-side Drawer.
  */
 export type ConfirmDialogProps = {
 	isOpen: boolean;
@@ -18,6 +23,8 @@ export type ConfirmDialogProps = {
 	isPending?: boolean;
 	isConfirmDisabled?: boolean;
 	tone?: 'danger' | 'primary';
+	/** Replaces the tone's default icon (e.g. a more specific glyph). */
+	icon?: TablerIcon;
 	/** Extra confirmation content (user inset card, type-to-confirm field). */
 	children?: ReactNode;
 	onConfirm: () => void;
@@ -29,6 +36,22 @@ export type ConfirmDialogProps = {
 const footerButtonClass =
 	'h-auto min-h-9 max-w-full py-1.5 text-center whitespace-normal';
 
+const toneStyle = {
+	danger: {
+		Icon: IconAlertTriangle,
+		tile: 'bg-(--publy-danger-tile-bg) text-(--publy-danger-tile-fg)',
+		confirmVariant: 'destructive',
+		confirmClass:
+			'bg-(--publy-destructive-solid) text-(color:--publy-destructive-solid-foreground) hover:bg-(--publy-destructive-solid) hover:opacity-90',
+	},
+	primary: {
+		Icon: IconInfoCircle,
+		tile: 'bg-muted text-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+		confirmVariant: 'default',
+		confirmClass: '',
+	},
+} as const;
+
 export const ConfirmDialog = ({
 	isOpen,
 	title,
@@ -38,12 +61,15 @@ export const ConfirmDialog = ({
 	isPending = false,
 	isConfirmDisabled = false,
 	tone = 'danger',
+	icon,
 	children,
 	onConfirm,
 	onOpenChange,
 }: ConfirmDialogProps) => {
 	const { t } = useTranslation('common');
 	const resolvedCancelLabel = cancelLabel ?? t('cancel');
+	const style = toneStyle[tone];
+	const Icon = icon ?? style.Icon;
 
 	return (
 		<DialogPrimitive.Root
@@ -62,46 +88,34 @@ export const ConfirmDialog = ({
 					role="alertdialog"
 					data-slot="confirm-dialog"
 					data-tone={tone}
-					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex w-[min(480px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-0 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
+					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex max-h-[calc(100dvh-2rem)] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-5 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
-					<div
-						className={
-							children
-								? 'flex items-start justify-between gap-3 px-6 pt-5'
-								: 'flex items-start justify-between gap-3 px-6 pt-5 pb-5'
-						}
+					<span
+						aria-hidden="true"
+						data-slot="confirm-dialog-icon"
+						className={`mb-3 flex size-9 shrink-0 items-center justify-center rounded-[var(--publy-radius-small-control)] ${style.tile}`}
 					>
-						<div className="flex min-w-0 flex-col gap-1">
-							<DialogPrimitive.Title
-								data-slot="confirm-dialog-title"
-								className="text-[17px] font-semibold text-foreground"
-							>
-								{title}
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Description className="text-[13px] text-muted-foreground">
-								{description}
-							</DialogPrimitive.Description>
-						</div>
-						<DialogPrimitive.Close
-							aria-label={t('close')}
-							disabled={isPending}
-							className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--publy-radius-small-control)] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-						>
-							<IconX className="size-[18px]" aria-hidden="true" />
-						</DialogPrimitive.Close>
-					</div>
+						<Icon className="size-[18px]" aria-hidden="true" />
+					</span>
+					<DialogPrimitive.Title
+						data-slot="confirm-dialog-title"
+						className="text-base font-semibold tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]"
+					>
+						{title}
+					</DialogPrimitive.Title>
+					<DialogPrimitive.Description className="mt-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+						{description}
+					</DialogPrimitive.Description>
 					{children ? (
-						<div className="flex flex-col gap-3.5 px-6 pt-4 pb-5">
-							{children}
-						</div>
+						<div className="mt-4 flex flex-col gap-3.5">{children}</div>
 					) : null}
 					<div
 						data-slot="confirm-dialog-footer"
-						className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[color:var(--publy-row-border)] px-6 py-3.5"
+						className="mt-5 flex flex-wrap items-center justify-end gap-2"
 					>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="outline"
 							className={footerButtonClass}
 							onClick={() => onOpenChange(false)}
 							disabled={isPending}
@@ -110,8 +124,8 @@ export const ConfirmDialog = ({
 						</Button>
 						<Button
 							type="button"
-							variant={tone === 'danger' ? 'destructive' : 'default'}
-							className={`${footerButtonClass} font-semibold`}
+							variant={style.confirmVariant}
+							className={`${footerButtonClass} font-semibold ${style.confirmClass}`}
 							onClick={onConfirm}
 							loading={isPending}
 							disabled={isConfirmDisabled}
