@@ -5,6 +5,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
@@ -63,8 +64,11 @@ public sealed class ReactivateTenantUserAsStaff {
 		}
 
 		var result = await tenantUserMembershipService.ReactivateTenantUserAsync(
-			tenantIdGuid,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantIdGuid,
+				userIdGuid,
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)
+			),
 			cancellationToken
 		);
 
@@ -90,37 +94,13 @@ public sealed class ReactivateTenantUserAsStaff {
 			);
 		}
 
-		var userData = success.UserData;
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: UserAuditActions.Tenant.User.Reactivated,
-				TargetId: userIdGuid,
-				Details: new {
-					TenantId = tenantIdGuid,
-					UserId = userIdGuid,
-					ReactivatedByUserId = account.UserId,
-					UserEmail = userData.User.Email,
-					UserFullName = $"{userData.User.FirstName} {userData.User.LastName}".Trim()
-				}
-			),
+		await auditLogService.LogTenantUserReactivatedAsync(
+			account.UserId,
+			tenantIdGuid,
+			success.UserData,
 			cancellationToken
 		);
 
-		return TypedResults.Ok(new ReactivateTenantUserResult {
-			Id = userData.User.GetRequiredId(),
-			Email = userData.User.Email,
-			FirstName = userData.User.FirstName,
-			LastName = userData.User.LastName,
-			AvatarUrl = userData.User.AvatarUrl,
-			IsFullAccess = userData.IsFullAccess,
-			Roles = userData.Roles,
-			Status = UserAccount.GetTenantStatus(
-				userData.User.Status,
-				userData.Account.Status
-			),
-			TenantId = userData.Account.TenantId,
-		});
+		return TypedResults.Ok(success.UserData.ToReactivatedWire());
 	}
 }

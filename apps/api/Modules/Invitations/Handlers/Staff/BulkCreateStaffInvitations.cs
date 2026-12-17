@@ -274,7 +274,7 @@ public sealed class BulkCreateStaffInvitations {
 		// Batch validate all roles (1 query total, not N queries)
 		var actor = authContext.GetRequiredStaffAccount();
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			actor.UserId,
+			RoleAssignmentActor.Staff(actor.UserId),
 			allRoleIds,
 			cancellationToken
 		)) {

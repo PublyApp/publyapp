@@ -112,7 +112,7 @@ setup. The previous husky-generated `.husky/_` scheme silently left fresh
 worktrees with no hooks at all (three PRs went red on it); do not reintroduce a
 generated hooks directory. The hook files stay shell scripts on purpose (owner, 07/11): git runs them from IDEs and GUIs
 where Node may not be on `PATH`, so `pre-commit` looks for pnpm itself. The installer fails loudly when it cannot wire the
-hooks. CI wires hooks explicitly via the `Install Git hooks` step
+hooks. `commit-msg` also refuses a commit whose author, committer or `Co-authored-by` e-mail is not on `packages/scripts-ts/src/commit-identity-allow-list.json` (#2811; the same check runs in CI on the PR's own commits). CI wires hooks explicitly via the `Install Git hooks` step
 (`pnpm run prepare`) in every verification job of `ci.yml`.
 
 ### Database Operations
@@ -480,6 +480,8 @@ assertion.
 
 **Admission (usable rule guard).** `apps/api/Lib/Architecture/UsableRuleGuard.Spec.cs` (issue [#2737](https://github.com/PublyApp/publyapp/issues/2737)), same owner-mandated duplication rule as the live tenant membership guard (the issue asks for the guard). Critical invariant: who may act in a tenant. The usable-account rule (`UserAccount.IsUsable`) and the usable-tenant rule (`Tenant.IsUsable`) live on the entities only; a forgotten term in an inline copy is exactly [#2685](https://github.com/PublyApp/publyapp/issues/2685) (a deleted membership picked for impersonation). Red/green proof put `&& ua.Status != AccountStatus.Suspended` back in the `AccountProfileService` tenant-member query: `ItShouldFindNoUnlistedHandWrittenUsableAccountComparison` fails; replace `.Where(Tenant.IsUsable)` by `.Where(t => !t.IsDeleted && t.Status == TenantStatus.Active && ...)` in the single suspend of `TenantAsStaffService`: `ItShouldFindNoUnlistedHandWrittenUsableTenantShape` fails (both run observed 10/12/2026); reverted, the whole `UsableRuleGuardSpec` passes. Replay: `dotnet test --filter FullyQualifiedName~UsableRuleGuardSpec` in `apps/api/Tests`. Maintenance cost: one ~200-line Roslyn syntactic scan plus an exact per-file allow-list (file, count, reason; five account entries today, none for the tenant shape), updated when a justified comparison is added or removed. Allow-list justification (admission rule 5, not staging): the `PermissionService` and `FullAccessRoleQueries` entries are owner-scoped to [#2689](https://github.com/PublyApp/publyapp/issues/2689) in the issue itself; the three others test the account term alone (a conflict check, an atomic suspend precondition, the effective-status filter) and would change behaviour if the user terms were added. Why not an existing tool: no analyzer knows this domain rule, and a behavioural test cannot forbid a copy. Named blind spots: patterns (`is not AccountStatus.Suspended`), `using static`, a tenant shape split over two `where` clauses, and raw SQL. Retirement condition: an analyzer in `packages/lint-cs` enforces it, then this spec is deleted.
 
+**Admission (commit identity guard).** `packages/scripts-ts/src/check-commit-identities.ts` with its allow-list `commit-identity-allow-list.json`, wired into `.husky/commit-msg` and the `Reject commit identities off the allow-list` step of the `gate` job in `ci.yml` (issue [#2811](https://github.com/PublyApp/publyapp/issues/2811)); owner request 11/12/2026, after an agent committed as `x <x@x>` and the squash of [#2627](https://github.com/PublyApp/publyapp/pull/2627) turned that author into a `Co-authored-by` trailer on develop. Critical invariant: only identities on the allow-list may be the author, committer or co-author of a commit that reaches develop, because the repository is public and GitHub lists the account behind an unknown e-mail as a contributor of the project, in a history that cannot be rewritten. Red/green proof (tests in `check-commit-identities.test.ts`, temporary git repositories): a fixture commit authored by `x@x`, committed by `x@x` or carrying `Co-authored-by: x <x@x>` fails with exit 3 and the fix text; an identity with two `<...>` is refused; the owner, Claude, Dependabot and the GitHub web committer pass. Replay: `pnpm --filter scripts-ts exec vitest run src/check-commit-identities.test.ts`. Maintenance cost: a ~200-line script, a ~135-line pure policy module, a ~370-line test file and a five-entry JSON list (e-mail or `*` pattern, with a reason), edited when a new person or bot legitimately commits. Why not an existing tool: the GitHub ruleset rule « Restrict commit metadata » (author and committer e-mail patterns) is documented as available to organizations on a GitHub Enterprise plan only, and this repository is on the Free plan; no maintained action was found that checks author, committer and trailers against a list, and a hook alone is skipped by `git commit --no-verify`. Named blind spots: an e-mail is not authenticated (anyone can set the owner's e-mail; only signed commits would fix that); the step runs on `pull_request` only, so `merge_group` and `push` runs rely on the PR run being required first; the PR title and body, which become the squash message, are not checked by this guard (the `Co-Authored-By` trailer step covers the trailer part). Retirement condition: the repository moves to a plan with the ruleset rule, which then replaces both the hook and the CI step (delete the script, the list, the step and this paragraph).
+
 ## C# Coding Standards
 
 For the complete C# coding standards (null checking, LINQ, async/await, handler architecture,
@@ -557,17 +559,17 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 **Quick reference:**
 - After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
-- New permission: add to `Seeder.cs`, use `PermissionFilter` on endpoint, check via `AuthContext.HasPermission()`
+- New permission: checklist in [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md) ("Adding a Permission")
 
 ## Project Conventions
 
-For detailed conventions (route naming, API response format with JSON examples, validation, error handling, logger rules), see:
+For detailed conventions (route naming, API response format, validation, error handling, logger rules), see:
 [`docs/guides/project-conventions.md`](docs/guides/project-conventions.md)
 
 **Key rules (always apply):**
 For the complete list of custom lint rules with severity and source, see [`docs/guides/lint-rules.md`](docs/guides/lint-rules.md).
 
-- Backend routes use kebab-case; constants in `RoutePath.cs` (backend) and `constants.ts` (frontend)
+- Backend routes use kebab-case; constants in `apps/api/Lib/Routes/Routes.cs` + per-module `Routes.<Domain>.cs` (backend), `apps/front/src/routes.ts` (frontend routes)
 - Errors: `AppProblemDetails` (400/401/403/404/500) + `ValidationProblemDetails` (422) — both RFC 7807
 - **Transparent failure causes (owner product rule, 2026-08-22):** every failure the backend persists or returns carries a human-readable cause and, where one exists, the next action — a `Failed`/`Paused`/`NeedsReconnect` row stores a sanitised `LastError`/cause (never a secret, never a stack trace), a job failure records the provider's classified reason, and a problem response names what went wrong in plain words. Never `Failed` with an empty reason, never a generic "something went wrong". Spec: `docs/records/2026-08-22-spec-epic-d-publishing-scheduling.md` §1.7; UI counterpart in `DESIGN.md` (error states).
 - Frontend/Node: use `logger` from `@org/shared-ts/lib/logger` (not `console.*`) (enforced by `publy/no-console-in-source`)
@@ -600,6 +602,10 @@ Dockerfile, target `migrate`), and `front` (from `apps/front/Dockerfile`). They 
 declared services: the long-running `publyapp-api`, `publyapp-worker` (the **same API image** with
 `APP_ROLE=worker`), and `publyapp-front`, plus the one-shot `publyapp-migrate`, which remains
 exited after it finishes.
+
+Production follows the `production` branch: after the owner approves the GitHub `production`
+environment, `.github/workflows/deploy-production.yml` pushes `dokploy.yml` from a develop commit,
+pinned to its SHA, over SSH with the environment secret `PRODUCTION_DEPLOY_KEY` (a ruleset lets only that deploy key write the branch), and Dokploy deploys the push (#2821). Never hand-edit that branch.
 
 Operational docs: [`docs/deployment/production-deployment-design.md`](docs/deployment/production-deployment-design.md)
 (why it is shaped this way), [`docs/deployment/production-deploy-runbook.md`](docs/deployment/production-deploy-runbook.md)

@@ -19,7 +19,7 @@ import {
 const TOTAL = 8;
 const SHARDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-/** The fixed-cost model that chose the matrix width (#2615): test phase + 139 s. */
+/** The fixed-cost model that chose the matrix width (#2615): test phase + the fixed cost. */
 const modeledJobSeconds = (
 	suite: Suite,
 	total: number,

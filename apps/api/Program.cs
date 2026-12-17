@@ -282,6 +282,8 @@ public class Program {
 		tenantGroup.MapSettingsEndpointsForTenant();
 		tenantGroup.MapUserEndpointsForTenant();
 		tenantGroup.MapInvitationEndpointsForTenant();
+		tenantGroup.MapRoleEndpointsForTenant();
+		tenantGroup.MapPermissionEndpointsForTenant();
 		tenantGroup.MapPostEndpointsForTenant();
 		tenantGroup.MapProjectEndpointsForTenant();
 		tenantGroup.MapSocialAccountEndpointsForTenant();

@@ -44,9 +44,11 @@ public interface ISessionService {
 [Service(ServiceLifetime.Scoped)]
 public class SessionService : ISessionService {
 	private readonly AppDbContext _DbContext;
+	private readonly AppEnvironment _Environment;
 
-	public SessionService(AppDbContext dbContext) {
+	public SessionService(AppDbContext dbContext, AppEnvironment environment) {
 		this._DbContext = dbContext;
+		this._Environment = environment;
 	}
 
 	public async Task<Session> CreateSessionForUser(UserNs.User user, CancellationToken cancellationToken = default) {
@@ -57,7 +59,7 @@ public class SessionService : ISessionService {
 		var session = new Session {
 			UserId = user.Id.Value,
 			Token = CryptoUtils.RandomString(32),
-			ExpiresAt = DateTime.UtcNow.AddDays(AppEnvironment.Instance.SESSION_EXPIRY_DAYS),
+			ExpiresAt = DateTime.UtcNow.AddDays(this._Environment.SESSION_EXPIRY_DAYS),
 		};
 
 		var result = await this._DbContext.Session.AddAsync(session, cancellationToken);

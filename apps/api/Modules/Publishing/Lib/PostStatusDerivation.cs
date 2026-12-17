@@ -5,9 +5,8 @@ namespace PublyApp.Api.Modules.Publishing.Lib;
 /// <summary>
 /// Post status DERIVED from its publications (Epic D §2): draft if none; failed if
 /// any failed; published if all published; scheduled if all scheduled; partial if
-/// mixed. Deliberately a SEPARATE enum from Posts' stored PostStatus: B2 stores
-/// Post.Status and D1 changes nothing about it — D2 switches the read paths to this
-/// derivation and retires the stored column writes (stated in the PR body).
+/// mixed. The ONE source of the post status on every read path (posts list/detail/update
+/// and the publishing lists); the legacy stored Post.Status is never read.
 /// </summary>
 public static class PostStatusDerivation {
 	/// <summary>

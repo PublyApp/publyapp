@@ -3,8 +3,8 @@ import { untypedToJson } from '~/lib/testing/untyped-node-json';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import {
-	accountProfileQueryOptions,
 	buildUpdateAccountProfileBody,
+	tenantAccountProfileApi,
 	toAccountProfile,
 } from './tenant-account-profile';
 
@@ -106,10 +106,15 @@ describe('buildUpdateAccountProfileBody', () => {
 	});
 });
 
-describe('accountProfileQueryOptions', () => {
-	test('factory key is the key the hook built before extraction', () => {
+describe('tenantAccountProfileApi', () => {
+	test('the profile leaf is keyed under the family and the tenant', () => {
 		expect(
-			accountProfileQueryOptions.queryKey({ tenantId: 'tenant-42' }),
-		).toEqual(['tenant', 'account-profile', 'tenant-42']);
+			tenantAccountProfileApi.profile.getKey({ tenantId: 'tenant-42' }),
+		).toEqual([
+			'tenant',
+			'tenant-account-profile',
+			'profile',
+			{ tenantId: 'tenant-42' },
+		]);
 	});
 });

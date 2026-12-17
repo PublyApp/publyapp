@@ -19,7 +19,13 @@ export type TenantsForPickerResponse = {
 	hasSuspendedTenants: boolean;
 };
 
-export type PostStatus = 'draft' | 'scheduled' | 'published';
+// Derived from the post's publications (API: PostStatusDerivation), never stored.
+export type PostStatus =
+	| 'draft'
+	| 'scheduled'
+	| 'published'
+	| 'partial'
+	| 'failed';
 
 export type PostSummary = {
 	id: string;

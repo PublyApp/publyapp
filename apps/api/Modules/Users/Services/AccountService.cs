@@ -246,56 +246,12 @@ public class AccountService : IAccountService {
 		Guid tenantId,
 		CancellationToken cancellationToken = default
 	) {
-		var normalizedEmail = email.ToLowerInvariant();
-
-		// Resolve the invitation target in one database roundtrip.
-		// We first locate the existing user by normalized email, then project the two
-		// business-rule checks the handler cares about:
-		// 1. does this identity already have a staff account?
-		// 2. is this identity already a member of the target tenant?
-		//
-		// Keeping this in one query makes the handler branch on one explicit result
-		// instead of orchestrating several separate existence checks.
-		var result = await (
-			from u in this._DbContext.User
-			where u.Email == normalizedEmail
-				&& !u.IsDeleted
-			select new {
-				User = u,
-				HasStaffAccount = (
-					from ua in this._DbContext.UserAccount
-					where ua.UserId == u.Id
-						&& ua.Scope == AccountScope.Staff
-						&& !ua.IsDeleted
-					select ua
-				).Any(),
-				IsAlreadyMemberOfTenant = (
-					from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
-					where ua.UserId == u.Id
-						&& ua.TenantId == tenantId
-					select ua
-				).Any(),
-			}
-		).FirstOrDefaultAsync(cancellationToken);
-
-		// No user with that email exists yet, so the invitation can proceed as a
-		// brand-new tenant invitation target.
-		if (result is null) {
-			return new ResolveTenantInvitationTargetByEmailResult.UserNotFound();
-		}
-
-		// Staff and tenant/project identities are mutually exclusive.
-		if (result.HasStaffAccount) {
-			return new ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount();
-		}
-
-		// Prevent creating a duplicate membership invitation for the same tenant.
-		if (result.IsAlreadyMemberOfTenant) {
-			return new ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant();
-		}
-
-		// Existing non-staff users from another tenant are valid invitation targets.
-		return new ResolveTenantInvitationTargetByEmailResult.EligibleExistingUser(result.User);
+		return await UserAccountQueries.ResolveTenantInvitationTargetAsync(
+			this._DbContext,
+			email,
+			tenantId,
+			cancellationToken
+		);
 	}
 
 	public async Task<bool> HasTenantAccountByEmailAsync(
@@ -421,7 +377,7 @@ public class AccountService : IAccountService {
 		int? limit = null,
 		CancellationToken cancellationToken = default
 	) {
-		var effectiveLimit = limit ?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+		var effectiveLimit = limit ?? AppEnvironment.DEFAULT_PAGE_LIMIT;
 
 		var query =
 			from ua in this._DbContext.UserAccount.WhereUsableTenantMembership()

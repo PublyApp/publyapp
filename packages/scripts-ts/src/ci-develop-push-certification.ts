@@ -27,6 +27,9 @@ export type WorkflowRun = {
 	head_sha: string;
 	id: number;
 	path: string;
+	run_attempt: number;
+	/** Base branches of the pull requests the run belongs to (empty for non-PR runs). */
+	pull_request_base_refs: readonly string[];
 };
 
 /** One page of the run list; `total_count` detects a truncated page. */
@@ -45,7 +48,8 @@ export type PushCertification =
 /** A verdict that reads as a sentence, for the CI log. */
 export type PushSkipVerdict = { ok: boolean; reason: string };
 
-const COMMIT_SHA = /^[0-9a-f]{40}$/;
+/** A full 40-hex commit SHA. */
+export const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 /** Runs listed per request; a bigger reported total means the page is incomplete. */
 const RUNS_PER_PAGE = 100;
@@ -59,24 +63,43 @@ const notCertified = (reason: string): PushCertification => ({
 export const isDevelopPush = (eventName: string, ref: string): boolean =>
 	eventName === 'push' && ref === DEVELOP_REF;
 
+const isStringArray = (value: JsonValue): value is string[] =>
+	Array.isArray(value) && value.every((item) => typeof item === 'string');
+
 /** Decodes one listed run; throws on any missing field, never skips it. */
 export const parseWorkflowRun = (value: JsonValue): WorkflowRun => {
 	if (!isRecord(value)) {
 		throw new Error('a workflow-run entry is not a JSON object');
 	}
-	const { conclusion, event, head_branch, head_sha, id, path } = value;
+	const { conclusion, event, head_branch, head_sha, id, path, run_attempt } =
+		value;
 	if (
 		typeof id !== 'number' ||
 		typeof head_sha !== 'string' ||
 		typeof head_branch !== 'string' ||
 		typeof path !== 'string' ||
 		typeof event !== 'string' ||
+		typeof run_attempt !== 'number' ||
 		(conclusion !== null && typeof conclusion !== 'string')
 	) {
 		throw new Error('a workflow-run entry is malformed');
 	}
 
-	return { conclusion, event, head_branch, head_sha, id, path };
+	const bases = value.pull_request_base_refs;
+	if (bases !== undefined && !isStringArray(bases)) {
+		throw new Error('a workflow-run entry is malformed');
+	}
+
+	return {
+		conclusion,
+		event,
+		head_branch,
+		head_sha,
+		id,
+		path,
+		run_attempt,
+		pull_request_base_refs: bases ?? [],
+	};
 };
 
 /** Decodes the `{total_count, workflow_runs}` payload `gh api` returns. */
@@ -158,7 +181,7 @@ export const createGhWorkflowRunsReader =
 			[
 				`repos/${repository}/actions/runs?head_sha=${sha}&per_page=${RUNS_PER_PAGE}`,
 				'--jq',
-				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion}]}',
+				'{total_count, workflow_runs: [.workflow_runs[] | {id, head_sha, head_branch, path, event, conclusion, run_attempt, pull_request_base_refs: [.pull_requests[]?.base.ref]}]}',
 			],
 			undefined,
 			run,
