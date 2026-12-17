@@ -3,7 +3,8 @@
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import { RolePicker, type RolePickerProps } from './role-picker';
@@ -306,12 +307,6 @@ describe('RolePicker', () => {
 		).toBeTruthy();
 	});
 
-	test('« Load more » stays in the list while the next page loads', async () => {
-		renderPicker({ onLoadMore: vi.fn<() => void>() });
-		await open();
-		expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
-	});
-
 	test('a hint sits under the field until an error replaces it', () => {
 		const { unmount } = render(
 			<RolePicker
@@ -341,5 +336,86 @@ describe('RolePicker', () => {
 			/>,
 		);
 		expect(screen.queryByText('At least one role is required.')).toBeNull();
+	});
+
+	describe('Enter while the typed text is still being searched', () => {
+		const StatefulPicker = ({ selected }: { selected: RolePickerOption[] }) => {
+			const [search, setSearch] = useState('');
+
+			return (
+				<RolePicker
+					label="Roles"
+					options={[editors, owner]}
+					selected={selected}
+					onSelectedChange={onSelectedChange}
+					search={search}
+					onSearchChange={setSearch}
+					status="pending"
+				/>
+			);
+		};
+		const onSelectedChange = vi.fn<RolePickerProps['onSelectedChange']>();
+		beforeEach(() => onSelectedChange.mockReset());
+
+		test('picks nothing from the old list', async () => {
+			render(<StatefulPicker selected={[]} />);
+			const user = userEvent.setup();
+
+			await user.click(screen.getByRole('combobox'));
+			await user.keyboard('com{Enter}');
+
+			expect(onSelectedChange).not.toHaveBeenCalled();
+		});
+
+		test('removes nothing when the old first role is already chosen', async () => {
+			render(<StatefulPicker selected={[editors]} />);
+			const user = userEvent.setup();
+
+			await user.click(screen.getByRole('combobox'));
+			await user.keyboard('com{Enter}');
+
+			expect(onSelectedChange).not.toHaveBeenCalled();
+		});
+	});
+
+	test('« Load more » stays in the list only while the next page loads, not during a search', async () => {
+		const { unmount } = render(
+			<RolePicker
+				label="Roles"
+				options={[editors]}
+				selected={[]}
+				onSelectedChange={vi.fn<RolePickerProps['onSelectedChange']>()}
+				search=""
+				onSearchChange={vi.fn<RolePickerProps['onSearchChange']>()}
+				status="more"
+			/>,
+		);
+		await open();
+		expect(
+			screen
+				.getByRole('button', { name: 'Load more' })
+				.getAttribute('aria-disabled'),
+		).toBe('true');
+		unmount();
+
+		renderPicker({ status: 'pending' });
+		await open();
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+	});
+
+	test('the error and Retry come before the options, so they are seen without scrolling', async () => {
+		renderPicker({
+			status: 'error',
+			error: 'Unable to load',
+			onRetry: vi.fn<() => void>(),
+		});
+
+		await open();
+
+		const retry = screen.getByRole('button', { name: 'Retry' });
+		const list = screen.getByRole('listbox');
+		expect(
+			retry.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 	});
 });

@@ -43,11 +43,19 @@ export const toRolePickerOption = (
 	return option;
 };
 
-/** The picker's line for a failed roles query: the API cause, else `fallback`. */
+/** The picker's line for a failed roles query: a refusal's own cause (403...),
+ * else `fallback`, the translated sentence (never a server's English status). */
 export const toRoleLoadErrorMessage = (
 	error: unknown,
 	fallback: string,
-): string | undefined =>
-	error === null
-		? undefined
-		: getFailureMessage(toApiFailure(error), { fallback });
+): string | undefined => {
+	if (error === null) {
+		return undefined;
+	}
+	const failure = toApiFailure(error);
+	const isRefusal =
+		(failure.kind === 'problem' || failure.kind === 'validation') &&
+		failure.status < 500;
+
+	return isRefusal ? getFailureMessage(failure, { fallback }) : fallback;
+};

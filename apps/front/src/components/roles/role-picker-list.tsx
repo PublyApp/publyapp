@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 
+import type { RolePickerProps } from './role-picker';
 import type { RolePickerOption } from './role-picker-options';
 
 // The highlight every other menu uses (dropdown-menu, select).
@@ -13,7 +14,7 @@ const OPTION_CLASS =
 const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
-type ListStatus = 'pending' | 'ready' | 'error';
+type ListStatus = RolePickerProps['status'];
 const RoleListEmpty = ({
 	status,
 	search,
@@ -45,7 +46,7 @@ const RoleListError = ({
 	const { t } = useTranslation('common');
 
 	return (
-		<div className="space-y-1 border-t px-3 py-2 text-[13px]">
+		<div className="space-y-1 border-b px-3 py-2 text-[13px]">
 			<p className="text-destructive">{error}</p>
 			{onRetry === undefined ? null : (
 				<Button
@@ -83,10 +84,12 @@ export const RoleList = ({
 }: RoleListProps) => {
 	const { t } = useTranslation('common');
 	const hasOptions = options.length > 0;
-	const isLoadingMore = status === 'pending' && hasOptions;
 
 	return (
 		<>
+			{status === 'error' && hasOptions ? (
+				<RoleListError error={error} onRetry={onRetry} />
+			) : null}
 			<Combobox.List>
 				{(option: RolePickerOption) => (
 					<Combobox.Item
@@ -109,10 +112,7 @@ export const RoleList = ({
 				)}
 			</Combobox.List>
 			<RoleListEmpty status={status} search={search} />
-			{status === 'error' && hasOptions ? (
-				<RoleListError error={error} onRetry={onRetry} />
-			) : null}
-			{onLoadMore !== undefined || isLoadingMore ? (
+			{onLoadMore !== undefined || status === 'more' ? (
 				<button
 					type="button"
 					className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"

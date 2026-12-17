@@ -54,11 +54,12 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
 		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
-		let status: 'pending' | 'ready' | 'error' = 'ready';
+		let status: 'pending' | 'more' | 'ready' | 'error' = 'ready';
 		if (page.isError) {
 			status = 'error';
 		} else if (page.isPending || isSettling) {
-			status = 'pending';
+			// Rows already loaded for this text: the next page is what is loading.
+			status = base !== null && trimmed === settled ? 'more' : 'pending';
 		}
 
 		return {

@@ -117,4 +117,21 @@ describe('useRolePickerState', () => {
 			result.current.view(page(['a'], null, { refetch })).retry,
 		).toBeUndefined();
 	});
+
+	test('reports « more » while a next page loads, and plain pending during a search', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
+
+		expect(
+			result.current.view(
+				page(['a'], null, { isPending: true, data: undefined }),
+			).status,
+		).toBe('more');
+
+		act(() => result.current.setSearch('x'));
+		expect(
+			result.current.view(page([], null, { isPending: true, data: undefined }))
+				.status,
+		).toBe('pending');
+	});
 });

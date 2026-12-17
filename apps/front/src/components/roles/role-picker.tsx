@@ -1,4 +1,5 @@
 import { Combobox } from '@base-ui/react/combobox';
+import type { BaseUIEvent } from '@base-ui/react/types';
 import { IconX } from '@tabler/icons-react';
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +18,9 @@ export type RolePickerProps = {
 	onSelectedChange: (selected: RolePickerOption[]) => void;
 	search: string;
 	onSearchChange: (search: string) => void;
-	status: 'pending' | 'ready' | 'error';
+	/** `pending`: the typed text is being searched (the rows shown are stale);
+	 * `more`: the next page is loading. */
+	status: 'pending' | 'more' | 'ready' | 'error';
 	/** A form error or the failure of the roles query, under the field. */
 	error?: string;
 	/** Set when the server has more roles for this search. */
@@ -48,18 +51,26 @@ const toValueChangeHandler =
 		onSelectedChange(next);
 	};
 
-// Enter in the search box never submits the form (the list picks on Enter).
+// Enter never submits the form, and never picks from a list that is stale
+// while the typed text is still being searched.
 const blockEnterSubmit = (event: KeyboardEvent<HTMLElement>) => {
 	if (event.key === 'Enter') {
 		event.preventDefault();
 	}
 };
+const toInputKeyDown =
+	(status: RolePickerProps['status']) =>
+	(event: BaseUIEvent<KeyboardEvent<HTMLElement>>) => {
+		if (event.key === 'Enter' && status === 'pending') {
+			event.preventBaseUIHandler();
+		}
+	};
 
 const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	const { t } = useTranslation('common');
 
 	return (
-		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap">
+		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-full border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap">
 			{option.label}
 			<Combobox.ChipRemove
 				aria-label={t('role-picker-remove', { name: option.label })}
@@ -174,10 +185,13 @@ export const RolePicker = ({
 						aria-labelledby={labelId}
 						aria-describedby={(error ?? hint) ? helperId : undefined}
 						aria-invalid={error ? true : undefined}
+						onKeyDown={toInputKeyDown(status)}
 						placeholder={t('search-roles')}
 						className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
 					/>
-					{status === 'pending' ? <LoadingSpinner /> : null}
+					{status === 'pending' || status === 'more' ? (
+						<LoadingSpinner />
+					) : null}
 				</Combobox.Chips>
 				{status === 'error' && options.length === 0 ? null : (
 					<Combobox.Portal container={listHostRef}>
@@ -187,7 +201,7 @@ export const RolePicker = ({
 							collisionAvoidance={{ side: 'none', align: 'shift' }}
 							className="isolate z-(--publy-z-menu) outline-none"
 						>
-							<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-[10px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
+							<Combobox.Popup className="max-h-[25rem] w-(--anchor-width) overflow-y-auto rounded-[12px] bg-popover p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
 								<RoleList
 									options={options}
 									status={status}

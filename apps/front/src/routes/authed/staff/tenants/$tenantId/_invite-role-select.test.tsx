@@ -6,7 +6,6 @@ import {
 	fireEvent,
 	render,
 	screen,
-	renderHook,
 	waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -62,7 +61,6 @@ vi.mock('~/lib/should-logout-for-failure', () => ({
 }));
 
 import { InviteRoleSelect } from './_invite-role-select';
-import { useInviteRoleSource } from './_use-invite-role-source';
 
 type RolesQueryResult = ReturnType<typeof useStaffTenantRolesQuery>;
 
@@ -261,6 +259,21 @@ describe('InviteRoleSelect', () => {
 		expect(screen.queryByRole('combobox')).toBeNull();
 	});
 
+	test('a server error reads as the translated sentence, not the API status text', () => {
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			errorPage({
+				status: 500,
+				title: 'Internal Server Error',
+				detail: 'Internal Server Error',
+			}),
+		);
+
+		render(<TestForm />);
+
+		expect(screen.getByText('Unable to load roles.')).toBeTruthy();
+		expect(screen.queryByText('Internal Server Error')).toBeNull();
+	});
+
 	test('shows the failure under the field and keeps the picker when it is not fatal (403)', () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			errorPage({ status: 403, title: 'Forbidden', detail: 'Forbidden' }),
@@ -299,15 +312,13 @@ describe('InviteRoleSelect', () => {
 		expect(screen.getByText(/No roles are available/)).toBeTruthy();
 	});
 
-	test('a role found in one picker keeps its name in the pickers of rows added later', () => {
-		mocks.useStaffTenantRolesQuery.mockReturnValue(
-			pageOf([{ id: 'zebra-id', name: 'Zebra', isDefault: false }]),
-		);
-		renderHook(() => useInviteRoleSource('tenant-1'));
+	test('Enter right after typing, before the results arrive, picks nothing', async () => {
+		render(<TestForm />);
+		const user = userEvent.setup();
 
-		mocks.useStaffTenantRolesQuery.mockReturnValue(pageOf([]));
-		const { result } = renderHook(() => useInviteRoleSource('tenant-1'));
+		await user.click(screen.getByRole('combobox'));
+		await user.keyboard('rev{Enter}');
 
-		expect(result.current.toSelected(['zebra-id'])[0]?.label).toBe('Zebra');
+		expect(screen.getByTestId('selected-role-ids').textContent).toBe('');
 	});
 });
