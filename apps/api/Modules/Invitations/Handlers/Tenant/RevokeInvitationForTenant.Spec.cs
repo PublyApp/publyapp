@@ -61,7 +61,7 @@ public sealed class RevokeInvitationForTenantSpec : IClassFixture<ApiFixture> {
 		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwnerInvitation);
 		await this._AssertStillPendingAsync(invitationId);
 	}
 

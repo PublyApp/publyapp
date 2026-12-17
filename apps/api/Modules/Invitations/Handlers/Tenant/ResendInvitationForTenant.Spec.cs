@@ -65,7 +65,7 @@ public sealed class ResendInvitationForTenantSpec : IClassFixture<ApiFixture> {
 		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwnerInvitation);
 		await this._AssertStillPendingAsync(invitationId);
 		await using var jobDb = this._Fixture.OpenDb();
 		var jobs = await jobDb.Context.JobQueue.AsNoTracking()
