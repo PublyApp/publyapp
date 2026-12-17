@@ -139,6 +139,14 @@ const reconnectAction = (
 	);
 };
 
+/** Status pill and failure cause, in the column and folded under the name. */
+const AccountStatus = ({ row }: { row: SocialAccountRow }) => (
+	<>
+		<IntegrationsStatusPill row={row} />
+		<AggregatedFailureCause row={row} />
+	</>
+);
+
 const buildColumns = (
 	context: IntegrationsColumnContext,
 ): ColumnDef<SocialAccountRow>[] => {
@@ -181,7 +189,7 @@ const buildColumns = (
 								tenantId={tenantId}
 								t={t}
 							/>
-							<IntegrationsStatusPill row={account} />
+							<AccountStatus row={account} />
 						</span>
 					</>
 				);
@@ -214,8 +222,7 @@ const buildColumns = (
 			meta: { width: '200px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
-					<IntegrationsStatusPill row={row.original} />
-					<AggregatedFailureCause row={row.original} />
+					<AccountStatus row={row.original} />
 				</span>
 			),
 		},

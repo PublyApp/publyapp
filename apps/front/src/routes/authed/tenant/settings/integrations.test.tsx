@@ -431,6 +431,40 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(within(second).queryByText('Facebook')).toBeNull();
 	});
 
+	test('ItShouldShowTheFailureCauseUnderTheNameOnAPhone', () => {
+		setViewportWidth(390);
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f9',
+				provider: 'facebook',
+				externalAccountId: 'zr-9',
+				displayHandle: 'Acme page',
+				status: 'needs_reconnect',
+				lastError: 'Zernio says the page was disconnected',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const cause = screen.getByTestId('failure-cause-f9');
+		expect(cause.textContent).toBe('Zernio says the page was disconnected');
+		// The status column is hidden: the cause sits in the line under the name.
+		expect(cause.closest('td')).toBe(
+			screen.getByText('Acme page').closest('td'),
+		);
+	});
+
 	test('ItShouldFoldSecondaryColumnsOnALaptopToKeepVisibleInReadable', () => {
 		setViewportWidth(1280);
 		socialAccountsWire = [activeAccount];

@@ -84,7 +84,6 @@ export const getImagePickerFlags = ({
 }) => ({
 	capImages: Number.isFinite(maxImages) ? maxImages : null,
 	isFull: count >= maxImages,
-	// A destination that cannot carry images yet advertises a cap of 0.
 	textOnly: maxImages === 0,
 	limitReached: limitNotice && count > 0,
 	hasNoCommonType:

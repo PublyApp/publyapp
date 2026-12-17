@@ -54,7 +54,7 @@ export const ResyncAccountItem = ({
 export const AggregatedFailureCause = ({ row }: { row: SocialAccountRow }) =>
 	isBrokenAggregated(row) && row.lastError ? (
 		<span
-			className="text-muted-foreground block text-xs whitespace-normal"
+			className="text-muted-foreground block basis-full text-xs whitespace-normal"
 			data-testid={`failure-cause-${row.id}`}
 		>
 			{row.lastError}

@@ -194,8 +194,7 @@ export const AggregatorImportDrawer = ({
 		enabled: aggregator !== null,
 	});
 	const rows = toAggregatorAccountRows(query.data);
-	// Only what is still on offer counts: a ticked page that left the list after
-	// a reload is neither counted nor sent.
+	// A ticked page that left the list is neither counted nor sent.
 	const chosen = rows.filter(
 		(row) => selected.has(row.id) && rowKindOf(row) === 'importable',
 	);

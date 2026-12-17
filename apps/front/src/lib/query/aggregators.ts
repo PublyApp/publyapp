@@ -177,8 +177,7 @@ export const useAggregatorAccountsQuery = (variables: {
 			}),
 		enabled: variables.enabled,
 	});
-	// A failed reload (after a refused import, say) keeps the list already
-	// shown: only a first load fails visibly.
+	// A failed reload keeps the list already shown.
 	if (query.isRefetchError) {
 		return { ...query, isError: false, error: null };
 	}
@@ -244,7 +243,6 @@ export const useRemoveAggregatorKeyMutation = () => {
 	});
 };
 
-/** One account of an import, with the name the member knows it by. */
 export type ImportTarget = { id: string; label: string };
 
 type ImportVariables = KeyInput & {
@@ -325,8 +323,7 @@ const namedFailureToast = (
 	});
 };
 
-/** Import (or re-import: a refresh, never a duplicate) the chosen accounts.
- * Success refreshes the listing, the table, the banner and the composer. */
+/** Import (or re-import: a refresh) the chosen accounts. */
 const importMutationKey = (name: string) => [...AGGREGATORS_QUERY_KEY, name];
 
 /** True while a re-sync of this account is in flight, wherever it started. */
