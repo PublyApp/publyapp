@@ -401,14 +401,10 @@ test.describe(
 			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
 			await page.goto(MEMBERS_PATH);
 
-			const openMenu = () =>
-				page.getByTestId(`tenant-invitation-actions-${invitation.id}`).click();
-			await openMenu();
 			await page.getByTestId('tenant-invitation-action-resend').click();
 			await expect.poll(() => resent).toBe(1);
 
 			const cancelOnce = async () => {
-				await openMenu();
 				await page.getByTestId('tenant-invitation-action-cancel').click();
 				await page
 					.getByRole('alertdialog')

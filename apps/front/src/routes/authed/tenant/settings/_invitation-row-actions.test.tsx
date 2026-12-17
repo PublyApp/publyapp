@@ -6,7 +6,13 @@ import {
 	QueryClient,
 	QueryClientProvider,
 } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
@@ -40,9 +46,9 @@ vi.mock('~/lib/session/session-invalidation-channel', () => ({
 
 const LABELS: TestLabelMap = {
 	'common:resend': 'Resend',
-	'invitation-cancel': 'Cancel invitation',
-	'invitation-cancel-title': 'Cancel the invitation?',
-	'invitation-owner-action-reason': 'Only an Owner can do this',
+	'settings:invitation-cancel': 'Cancel invitation',
+	'settings:invitation-cancel-title': 'Cancel the invitation?',
+	'settings:invitation-owner-action-reason': 'Only an Owner can do this',
 };
 
 vi.mock('react-i18next', () => ({
@@ -104,9 +110,6 @@ const renderRow = (invitation = invitationOf(), actor = actorOf()) => {
 	return { invalidate };
 };
 
-const openMenu = () =>
-	fireEvent.click(screen.getByRole('button', { name: 'common:actions-for' }));
-
 beforeEach(() => {
 	mocks.byInvitationId.mockReturnValue({
 		delete: mocks.remove,
@@ -124,10 +127,7 @@ afterEach(() => {
 describe('InvitationRowActions', () => {
 	test('resend calls its endpoint at once, refreshes the list and toasts', async () => {
 		const { invalidate } = renderRow();
-		openMenu();
-		fireEvent.click(
-			await screen.findByTestId('tenant-invitation-action-resend'),
-		);
+		fireEvent.click(screen.getByTestId('tenant-invitation-action-resend'));
 
 		await vi.waitFor(() => expect(mocks.resend).toHaveBeenCalledTimes(1));
 		expect(mocks.byInvitationId).toHaveBeenCalledWith('inv-1');
@@ -143,50 +143,48 @@ describe('InvitationRowActions', () => {
 
 	test('cancel asks first, then deletes the invitation', async () => {
 		renderRow();
-		openMenu();
-		fireEvent.click(
-			await screen.findByTestId('tenant-invitation-action-cancel'),
-		);
+		fireEvent.click(screen.getByTestId('tenant-invitation-action-cancel'));
 
 		expect(mocks.remove).not.toHaveBeenCalled();
 		fireEvent.click(
-			await screen.findByRole('button', { name: 'Cancel invitation' }),
+			within(await screen.findByRole('alertdialog')).getByRole('button', {
+				name: 'Cancel invitation',
+			}),
 		);
 		await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
 	});
 
 	test('a refusal is shown with its cause and the list is refreshed', async () => {
 		mocks.remove.mockRejectedValue({
-			responseStatusCode: 409,
-			translationKey: 'invitation-token-already-accepted',
-			title: 'This invitation has already been accepted',
+			responseStatusCode: 403,
+			translationKey: 'cannot-act-on-owner-invitation',
+			title: 'Only a member with full access can cancel or resend',
 		});
 		const { invalidate } = renderRow();
-		openMenu();
+		fireEvent.click(screen.getByTestId('tenant-invitation-action-cancel'));
 		fireEvent.click(
-			await screen.findByTestId('tenant-invitation-action-cancel'),
-		);
-		fireEvent.click(
-			await screen.findByRole('button', { name: 'Cancel invitation' }),
+			within(await screen.findByRole('alertdialog')).getByRole('button', {
+				name: 'Cancel invitation',
+			}),
 		);
 
 		await vi.waitFor(() => expect(mocks.display).toHaveBeenCalledTimes(1));
 		expect(mocks.display).toHaveBeenCalledWith(
 			expect.objectContaining({
 				kind: 'error',
-				translationKey: 'invitation-token-already-accepted',
+				translationKey: 'cannot-act-on-owner-invitation',
 			}),
 		);
 		await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
 	});
 
-	test('each entry needs its own permission, none means no menu', () => {
+	test('each entry needs its own permission, none means nothing at all', () => {
 		renderRow(
 			invitationOf(),
 			actorOf(new Set([TENANT_PERMISSION.invitationsResend])),
 		);
-		openMenu();
 
+		expect(screen.getByTestId('tenant-invitation-action-resend')).toBeTruthy();
 		expect(screen.queryByTestId('tenant-invitation-action-cancel')).toBeNull();
 		cleanup();
 
@@ -194,25 +192,34 @@ describe('InvitationRowActions', () => {
 		expect(screen.queryByRole('button')).toBeNull();
 	});
 
-	test('an invitation granting Owner is disabled with its reason for a non-Owner', async () => {
+	test('an invitation granting Owner stays visible but closed, with its reason, for a non-Owner', () => {
 		renderRow(invitationOf(true), actorOf(ALL, false));
-		openMenu();
 
-		const resend = await screen.findByTestId('tenant-invitation-action-resend');
+		const resend = screen.getByTestId('tenant-invitation-action-resend');
 		const cancel = screen.getByTestId('tenant-invitation-action-cancel');
 		expect(resend.getAttribute('aria-disabled')).toBe('true');
 		expect(cancel.getAttribute('aria-disabled')).toBe('true');
-		expect(screen.getAllByText('Only an Owner can do this')).toHaveLength(2);
+		expect(resend.textContent).toContain('Only an Owner can do this');
 		fireEvent.click(resend);
+		fireEvent.click(cancel);
 		expect(mocks.resend).not.toHaveBeenCalled();
+		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
-	test('an Owner may act on an invitation granting Owner', async () => {
+	test('an Owner may act on an invitation granting Owner', () => {
 		renderRow(invitationOf(true), actorOf(ALL, true));
-		openMenu();
 
-		const resend = await screen.findByTestId('tenant-invitation-action-resend');
+		const resend = screen.getByTestId('tenant-invitation-action-resend');
 		expect(resend.getAttribute('aria-disabled')).not.toBe('true');
 		expect(screen.queryByText('Only an Owner can do this')).toBeNull();
+	});
+
+	test('on a phone the same entries are in the row menu, a closed one with its reason', async () => {
+		renderRow(invitationOf(true), actorOf(ALL, false));
+		fireEvent.click(screen.getByRole('button', { name: 'actions-for' }));
+
+		const item = await screen.findByTestId('tenant-invitation-menu-resend');
+		expect(item.getAttribute('aria-disabled')).toBe('true');
+		expect(item.textContent).toContain('Only an Owner can do this');
 	});
 });

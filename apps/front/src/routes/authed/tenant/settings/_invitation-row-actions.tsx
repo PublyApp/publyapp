@@ -1,12 +1,18 @@
-import { IconMailForward, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { IconMailForward, IconX, type TablerIcon } from '@tabler/icons-react';
+import { Fragment, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
+import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '~/components/ui/tooltip';
 import {
 	TENANT_PERMISSION,
 	type EffectivePermissions,
@@ -32,18 +38,127 @@ export const canActOnInvitations = (can: InvitationActor['can']) =>
 	can(TENANT_PERMISSION.invitationsResend) ||
 	can(TENANT_PERMISSION.invitationsRevoke);
 
-/** An entry that stays visible but disabled, with the reason written under it. */
-const ClosedReason = ({ reason }: { reason: string }) => (
-	<span className="block text-xs font-normal text-muted-foreground">
-		{reason}
-	</span>
+/** One entry of the row: data, so the buttons (desktop) and the menu (phone) read the same list. */
+type InvitationEntry = {
+	key: 'resend' | 'cancel';
+	icon: TablerIcon;
+	label: string;
+	/** Why the entry is closed to this actor, else null. */
+	reason: string | null;
+	isPending: boolean;
+	onSelect: () => void;
+};
+
+/** An entry that stays visible but closed, with its reason (desktop tooltip + screen reader). */
+const ClosedButtonHint = ({
+	entry,
+	reason,
+}: {
+	entry: InvitationEntry;
+	reason: string;
+}) => {
+	const hintId = useId();
+
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<Button
+						type="button"
+						variant={entry.key === 'cancel' ? 'destructive' : 'outline'}
+						size="sm"
+						aria-disabled
+						aria-describedby={hintId}
+						data-testid={`tenant-invitation-action-${entry.key}`}
+						className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+					/>
+				}
+			>
+				<entry.icon className="size-[14px]" />
+				{entry.label}
+				<span id={hintId} className="sr-only">
+					{reason}
+				</span>
+			</TooltipTrigger>
+			<TooltipContent>{reason}</TooltipContent>
+		</Tooltip>
+	);
+};
+
+/** Desktop: the two visible buttons of the design. */
+const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => (
+	<div className="flex items-center justify-end gap-2 px-3 max-md:hidden">
+		{entries.map((entry) =>
+			entry.reason === null ? (
+				<Button
+					key={entry.key}
+					type="button"
+					variant={entry.key === 'cancel' ? 'destructive' : 'outline'}
+					size="sm"
+					loading={entry.isPending}
+					data-testid={`tenant-invitation-action-${entry.key}`}
+					onClick={entry.onSelect}
+				>
+					<entry.icon className="size-[14px]" />
+					{entry.label}
+				</Button>
+			) : (
+				<ClosedButtonHint key={entry.key} entry={entry} reason={entry.reason} />
+			),
+		)}
+	</div>
 );
 
+/** Phone: the same entries in the compact row menu; a closed one shows its reason under it. */
+const InvitationMenu = ({
+	entries,
+	email,
+	id,
+}: {
+	entries: InvitationEntry[];
+	email: string;
+	id: string;
+}) => {
+	const { t } = useTranslation('common');
+
+	return (
+		<div className="md:hidden">
+			<DataTableRowActions
+				ariaLabel={t('actions-for', { name: email })}
+				testId={`tenant-invitation-actions-${id}`}
+			>
+				{entries.map((entry, index) => (
+					<Fragment key={entry.key}>
+						{index > 0 ? <DropdownMenuSeparator /> : null}
+						<DropdownMenuItem
+							variant={entry.key === 'cancel' ? 'destructive' : undefined}
+							disabled={entry.reason !== null || entry.isPending}
+							data-testid={`tenant-invitation-menu-${entry.key}`}
+							onClick={entry.onSelect}
+						>
+							<entry.icon className="size-[15px]" />
+							<span>
+								{entry.label}
+								{entry.reason === null ? null : (
+									<span className="block text-xs font-normal text-muted-foreground">
+										{entry.reason}
+									</span>
+								)}
+							</span>
+						</DropdownMenuItem>
+					</Fragment>
+				))}
+			</DataTableRowActions>
+		</div>
+	);
+};
+
 /**
- * Row menu of the pending invitations: resend (at once) and cancel (after a
- * confirmation). Each entry needs its own permission; both are disabled with
- * their reason on an invitation granting the Owner role when the actor is not
- * an Owner.
+ * Row actions of the pending invitations: resend (at once) and cancel (after a
+ * confirmation). Each entry needs its own permission; both are closed, with
+ * their reason, on an invitation granting the Owner role when the actor is not
+ * an Owner (the API refuses it too, with 403 `cannot-act-on-owner-invitation`,
+ * which is toasted with its cause like any refusal).
  */
 export const InvitationRowActions = ({
 	tenantId,
@@ -57,62 +172,56 @@ export const InvitationRowActions = ({
 	const { t } = useTranslation(['settings', 'common']);
 	const [isCancelOpen, setIsCancelOpen] = useState(false);
 	const { revoke, resend } = useTenantInvitationActionMutations();
-	const canResend = actor.can(TENANT_PERMISSION.invitationsResend);
-	const canCancel = actor.can(TENANT_PERMISSION.invitationsRevoke);
-	if (!canResend && !canCancel) {
+	const reason = isClosedToActor(invitation, actor)
+		? t('settings:invitation-owner-action-reason')
+		: null;
+	const variables = { tenantId, invitationId: invitation.id };
+	const entries: InvitationEntry[] = [];
+	if (actor.can(TENANT_PERMISSION.invitationsResend)) {
+		entries.push({
+			key: 'resend',
+			icon: IconMailForward,
+			label: t('common:resend'),
+			reason,
+			isPending: resend.isPending,
+			onSelect: () => resend.mutate(variables),
+		});
+	}
+	if (actor.can(TENANT_PERMISSION.invitationsRevoke)) {
+		entries.push({
+			key: 'cancel',
+			icon: IconX,
+			label: t('settings:invitation-cancel'),
+			reason,
+			isPending: revoke.isPending,
+			onSelect: () => setIsCancelOpen(true),
+		});
+	}
+	if (entries.length === 0) {
 		return null;
 	}
 
-	const isClosed = isClosedToActor(invitation, actor);
-	const reason = isClosed ? t('invitation-owner-action-reason') : null;
-	const variables = { tenantId, invitationId: invitation.id };
-
 	return (
 		<>
-			<DataTableRowActions
-				ariaLabel={t('common:actions-for', { name: invitation.email })}
-				testId={`tenant-invitation-actions-${invitation.id}`}
-			>
-				{canResend ? (
-					<DropdownMenuItem
-						disabled={isClosed || resend.isPending}
-						data-testid="tenant-invitation-action-resend"
-						onClick={() => resend.mutate(variables)}
-					>
-						<IconMailForward className="size-[15px]" />
-						<span>
-							{t('common:resend')}
-							{reason === null ? null : <ClosedReason reason={reason} />}
-						</span>
-					</DropdownMenuItem>
-				) : null}
-				{canResend && canCancel ? <DropdownMenuSeparator /> : null}
-				{canCancel ? (
-					<DropdownMenuItem
-						variant="destructive"
-						disabled={isClosed}
-						data-testid="tenant-invitation-action-cancel"
-						onClick={() => setIsCancelOpen(true)}
-					>
-						<IconX className="size-[15px]" />
-						<span>
-							{t('invitation-cancel')}
-							{reason === null ? null : <ClosedReason reason={reason} />}
-						</span>
-					</DropdownMenuItem>
-				) : null}
-			</DataTableRowActions>
+			<InvitationButtons entries={entries} />
+			<InvitationMenu
+				entries={entries}
+				email={invitation.email}
+				id={invitation.id}
+			/>
 			<ConfirmDialog
 				isOpen={isCancelOpen}
-				title={t('invitation-cancel-title', { email: invitation.email })}
+				title={t('settings:invitation-cancel-title', {
+					email: invitation.email,
+				})}
 				description={t('common:revoke-invitation-confirm-description')}
-				confirmLabel={t('invitation-cancel')}
-				cancelLabel={t('invitation-cancel-keep')}
+				confirmLabel={t('settings:invitation-cancel')}
+				cancelLabel={t('settings:invitation-cancel-keep')}
 				tone="danger"
 				isPending={revoke.isPending}
 				onConfirm={() =>
 					// Refusals are toasted by the MutationCache; the dialog closes
-					// either way so the row can be retried from the menu.
+					// either way so the row can be retried.
 					revoke.mutate(variables, { onSettled: () => setIsCancelOpen(false) })
 				}
 				onOpenChange={setIsCancelOpen}
