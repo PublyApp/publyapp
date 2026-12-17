@@ -62,6 +62,25 @@ public sealed class OwnSessionsForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldShowTheUserAgentSentOnTheRealLoginRoute() {
+		var (tenantId, email, _) = await this._SeedMemberAsync();
+		using var login = new HttpRequestMessage(HttpMethod.Post, Routes.Auth.Login) {
+			Content = JsonContent.Create(new { email, password = TestConstants.SeedPassword }),
+		};
+		login.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (iPhone) Safari/604.1");
+		using var loginResponse = await this._Http.SendAsync(login);
+		loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		using var loginJson = JsonDocument.Parse(await loginResponse.Content.ReadAsStringAsync());
+		var token = loginJson.RootElement.GetProperty("sessionToken").GetString().Required();
+
+		using var response = await this._SendAsync(HttpMethod.Get, Routes.Account.ForTenant.Sessions, token, tenantId);
+
+		using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		json.RootElement.EnumerateArray().Should().ContainSingle()
+			.Which.GetProperty("userAgent").GetString().Should().Be("Mozilla/5.0 (iPhone) Safari/604.1");
+	}
+
+	[Fact]
 	public async Task ItShouldCloseOneOfMySessionsSoItStopsAuthenticatingAtOnce() {
 		var (tenantId, email, userId) = await this._SeedMemberAsync();
 		var current = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
@@ -130,6 +149,7 @@ public sealed class OwnSessionsForTenantSpec : IClassFixture<ApiFixture> {
 		var otherB = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
 		var bystander = await this._AuthClient.LoginAsync(otherEmail, TestConstants.SeedPassword);
 		var impersonationId = await this._SeedSessionAsync(userId, tenantId, impersonation: true);
+		_ = await this._SeedSessionAsync(userId, tenantId, expired: true);
 		var startedAt = DateTime.UtcNow.AddSeconds(-1);
 
 		using var response = await this._SendAsync(
@@ -138,7 +158,7 @@ public sealed class OwnSessionsForTenantSpec : IClassFixture<ApiFixture> {
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-		json.RootElement.GetProperty("closedCount").GetInt32().Should().Be(2);
+		json.RootElement.GetProperty("closedCount").GetInt32().Should().Be(2, "an already expired session is not counted");
 		(await this._StatusOfAsync(otherA, tenantId)).Should().Be(HttpStatusCode.Unauthorized);
 		(await this._StatusOfAsync(otherB, tenantId)).Should().Be(HttpStatusCode.Unauthorized);
 		(await this._StatusOfAsync(current, tenantId)).Should().Be(HttpStatusCode.OK);

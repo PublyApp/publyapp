@@ -53,7 +53,16 @@ public class Session : INoTenantEntity {
 			return null;
 		}
 
-		return trimmed.Length > Session.UserAgentMaxLength ? trimmed[..Session.UserAgentMaxLength] : trimmed;
+		if (trimmed.Length <= Session.UserAgentMaxLength) {
+			return trimmed;
+		}
+
+		// Never end on the first half of a surrogate pair: a lone surrogate is not valid
+		// UTF-8 and would make the insert (and so the sign-in) fail.
+		var cut = char.IsHighSurrogate(trimmed[Session.UserAgentMaxLength - 1])
+			? Session.UserAgentMaxLength - 1
+			: Session.UserAgentMaxLength;
+		return trimmed[..cut];
 	}
 
 	/// <summary>Whether the last-seen stamp is old enough to be written again.</summary>

@@ -23,6 +23,7 @@ import {
 	readSessionCookieValue,
 	readSessionTokensFromCookie,
 } from './session-cookie-utils';
+import { createSessionOpeningClient } from './session-opening-client';
 
 type LoginInput = {
 	email: string;
@@ -78,7 +79,7 @@ export const login = createServerFn({ method: 'POST' })
 	.handler(async ({ data }) => {
 		let result: LoginClientResult | undefined;
 		try {
-			const client = createClient({ getSessionToken: () => undefined });
+			const client = createSessionOpeningClient(() => undefined);
 			const body = {
 				email: createUntypedString(data.email),
 				password: createUntypedString(data.password),

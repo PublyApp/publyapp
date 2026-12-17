@@ -107,8 +107,10 @@ public class AccountSessionService : IAccountSessionService {
 		Guid currentSessionId,
 		CancellationToken cancellationToken = default
 	) {
+		// Same live rule as the list, so the count matches the rows the user saw.
 		return await this._DbContext.Session
-			.WhereOtherRegularSessionsOfUser(userId, currentSessionId)
+			.WhereLiveRegularSessionsOfUser(userId, DateTime.UtcNow)
+			.Where(s => s.Id != currentSessionId)
 			.ExecuteDeleteAsync(cancellationToken);
 	}
 }

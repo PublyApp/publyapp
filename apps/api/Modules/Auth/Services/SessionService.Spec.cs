@@ -1,7 +1,10 @@
+using System.Data.Common;
+
 using FluentAssertions;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
@@ -99,6 +102,66 @@ public sealed class SessionServiceSpec : IClassFixture<ApiFixture> {
 		await this._SetLastSeenAsync(session.Token, DateTime.UtcNow.AddMinutes(-10));
 		_ = await service.GetSessionByToken(session.Token);
 		(await this._LastSeenAsync(session.Token)).Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(30));
+	}
+
+	[Fact]
+	public void ItShouldNeverCutAUserAgentInTheMiddleOfASurrogatePair() {
+		// 255 ASCII units then one emoji (two units): a cut at 256 would keep a lone high surrogate.
+		var raw = new string('a', Session.UserAgentMaxLength - 1) + "\U0001F600tail";
+
+		var bounded = Session.BoundUserAgent(raw);
+
+		bounded.Should().Be(new string('a', Session.UserAgentMaxLength - 1));
+		Session.BoundUserAgent(new string('a', 255) + "\U0001F600").Should().HaveLength(255);
+	}
+
+	[Fact]
+	public async Task ItShouldNeverStampAnImpersonationSession() {
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var user = await SessionServiceSpec._SeedUserAsync(dbContext);
+		var service = SessionServiceSpec._NewService(dbContext, null);
+		var session = await service.CreateSessionForUser(user);
+		await using (var db = SpecDbHelper.CreateDbContext(this._Fixture)) {
+			_ = await db.Session.Where(s => s.Token == session.Token)
+				.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.IsImpersonation, true));
+		}
+
+		// A fresh context: the first one still tracks the row as an ordinary session.
+		await using var freshContext = SpecDbHelper.CreateDbContext(this._Fixture);
+		var found = await SessionServiceSpec._NewService(freshContext, null).GetSessionByToken(session.Token);
+
+		found.Should().NotBeNull();
+		(await this._LastSeenAsync(session.Token)).Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldStillAuthenticateWhenTheLastSeenRefreshFails() {
+		await using var seedContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var user = await SessionServiceSpec._SeedUserAsync(seedContext);
+		var session = await SessionServiceSpec._NewService(seedContext, null).CreateSessionForUser(user);
+		var connectionString = await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture);
+		await using var failingContext = new AppDbContext(
+			new DbContextOptionsBuilder<AppDbContext>()
+				.UseNpgsql(connectionString)
+				.AddInterceptors(new FailingSessionUpdateInterceptor())
+				.Options
+		);
+
+		var found = await SessionServiceSpec._NewService(failingContext, null).GetSessionByToken(session.Token);
+
+		found.Should().NotBeNull("a refresh failure must never fail the authenticated request");
+		(await this._LastSeenAsync(session.Token)).Should().BeNull();
+	}
+
+	private sealed class FailingSessionUpdateInterceptor : DbCommandInterceptor {
+		public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
+			CancellationToken cancellationToken = default
+		) {
+			throw new InvalidOperationException("simulated session update failure");
+		}
 	}
 
 	private static SessionService _NewService(AppDbContext dbContext, string? userAgent) {
