@@ -93,6 +93,19 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
+	// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
+	const translateRolesLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
+
+		if (max === undefined) {
+			return undefined;
+		}
+
+		return t('common:invite-roles-limit', { max });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -120,14 +133,8 @@ export const useResponseMessageTranslator = () => {
 			);
 		}
 
-		// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
 		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
-			const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
-			if (max === undefined) {
-				return undefined;
-			}
-
-			return t('common:invite-roles-limit', { max });
+			return translateRolesLimit(extensions);
 		}
 
 		if (isEnglish) {

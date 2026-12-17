@@ -8,7 +8,6 @@ import {
 	render,
 	screen,
 	waitFor,
-	within,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
@@ -602,11 +601,13 @@ describe('InviteTenantUserDrawer', () => {
 
 		const onDirtyChange = vi.fn<(isDirty: boolean) => void>();
 		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+		const onRequestClose = vi.fn<() => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
+				onRequestClose={onRequestClose}
 				onInvited={vi.fn<() => void>()}
 				onSessionExpired={vi.fn<() => void>()}
 				onDirtyChange={onDirtyChange}
@@ -645,8 +646,9 @@ describe('InviteTenantUserDrawer', () => {
 		await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
+		// The host's shared guard asks (its own test); the drawer never closes alone.
+		expect(onRequestClose).toHaveBeenCalledTimes(1);
 		expect(onOpenChange).not.toHaveBeenCalled();
-		expect(screen.getByRole('alertdialog')).toBeTruthy();
 	});
 
 	test('blocks submission when an email is locally invalid and shows the offending row', async () => {
