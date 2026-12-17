@@ -124,7 +124,7 @@ export const AggregatorKeyDrawer = ({
 						) : null}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="submit" disabled={saveMutation.isPending}>
+						<Button type="submit" loading={saveMutation.isPending}>
 							{t('aggregator-key-submit')}
 						</Button>
 					</DrawerFooter>

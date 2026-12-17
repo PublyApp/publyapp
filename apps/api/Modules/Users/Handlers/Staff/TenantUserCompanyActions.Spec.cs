@@ -1,6 +1,6 @@
 
 using System.Net;
-using System.Net.Http.Json;
+using System.Text.Json;
 
 using FluentAssertions;
 
@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -183,6 +184,7 @@ public sealed class TenantUserCompanyActionsSpec
 	ItShouldBulkRemoveTenantUserCompaniesWithoutDeletingTenantUserIdentity() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var seeded = await this._SeedTenantUserCompanyScenarioAsync();
+		var startedAt = DateTime.UtcNow;
 
 		using var response = await this._Http.SendAsync(
 			TenantUserCompanyActionsSpec._CreateJsonRequest(
@@ -227,6 +229,12 @@ public sealed class TenantUserCompanyActionsSpec
 			)
 		);
 		detailsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		await this._AssertBulkRemoveAuditAsync(
+			seeded.UserId,
+			startedAt,
+			[seeded.PrimaryTenantId, seeded.SecondaryTenantId]
+		);
 	}
 
 	[Theory]
@@ -449,8 +457,8 @@ public sealed class TenantUserCompanyActionsSpec
 		);
 	}
 
-	private static Tenant _CreateTenant(string name) {
-		return new Tenant {
+	private static Tenants.Entities.Tenant _CreateTenant(string name) {
+		return new Tenants.Entities.Tenant {
 			Name = name,
 			Code = Guid.NewGuid().ToString("N")[..12],
 			Status = TenantStatus.Active,
@@ -554,6 +562,48 @@ public sealed class TenantUserCompanyActionsSpec
 
 		roles.Should().ContainSingle();
 		roles[0].IsDefault.Should().BeTrue();
+	}
+
+	// The shared single-audit writer writes one row targeted at the tenant user, with
+	// the requested and result accounting in its details payload.
+	private async Task _AssertBulkRemoveAuditAsync(
+		Guid tenantUserId,
+		DateTime startedAt,
+		IReadOnlyCollection<Guid> expectedTenantIds
+	) {
+		await using var db = this._Fixture.OpenDb();
+
+		var staffUserId = await StaffUserTestHelper.GetUserIdByEmailAsync(
+			db.Context,
+			TestConstants.StaffAdminEmail
+		);
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			UserAuditActions.Tenant.User.Companies.Bulk.Removed,
+			startedAt,
+			staffUserId
+		);
+
+		auditLog.TargetId.Should().Be(tenantUserId);
+		auditLog.Details.Should().NotBeNull();
+		Assert.NotNull(auditLog.Details);
+		using var document = JsonDocument.Parse(auditLog.Details);
+		var details = document.RootElement;
+
+		details.GetProperty("TenantUserId").GetGuid().Should().Be(tenantUserId);
+		details.GetProperty("RequestedCount").GetInt32()
+			.Should()
+			.Be(expectedTenantIds.Count);
+		details.GetProperty("SucceededCount").GetInt32()
+			.Should()
+			.Be(expectedTenantIds.Count);
+		details.GetProperty("FailedCount").GetInt32().Should().Be(0);
+		details.GetProperty("RequestedTenantIds").EnumerateArray()
+			.Select(item => item.GetGuid())
+			.Should()
+			.Equal(expectedTenantIds);
+		details.GetProperty("FailedItems").GetArrayLength().Should().Be(0);
+		details.GetProperty("PerformedByUserId").GetGuid().Should().Be(staffUserId);
 	}
 
 	private static async Task<UserAccount?> _FindTenantMembershipAsync(

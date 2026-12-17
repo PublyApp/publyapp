@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using FluentValidation;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Utils;
 
 namespace PublyApp.Api.Lib.Validation;
@@ -87,14 +88,10 @@ public static class JsonElementRules {
 				if (e.ValueKind != JsonValueKind.String) {
 					return false;
 				}
-				var email = e.GetString();
-				if (string.IsNullOrWhiteSpace(email)) {
-					return false;
-				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return e.GetString().IsValidEmailAddress();
 			})
-			.WithMessage("Invalid email address");
+			.WithMessage("Invalid email address")
+			.WithErrorCode(ValidationErrorCodes.Email);
 	}
 
 	/// <summary>
@@ -113,17 +110,50 @@ public static class JsonElementRules {
 			.WithMessage("Password is required")
 			.Must(e => e.ValueKind == JsonValueKind.String)
 			.WithMessage("Password must be a string")
-			.Must(e => {
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String) {
 					return false;
 				}
 				var str = e.GetString();
 				return str is not null
 					&& str.Length >= minLen;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLen
+			)
 			.WithMessage(
 				"Password must be at least "
 				+ $"{minLen} characters long"
+			);
+	}
+
+	/// <summary>
+	/// Length bound on the string read from a field, reported with the stable
+	/// <see cref="ValidationErrorCodes.MaxLength"/> code. Raw (untrimmed) length unless
+	/// <paramref name="trim"/>. No bound or no string value: always valid.
+	/// </summary>
+	private static IRuleBuilderOptions<T, TProperty>
+		_MustBeAtMostLength<T, TProperty>(
+			this IRuleBuilder<T, TProperty> ruleBuilder,
+			Func<TProperty, string?> readString,
+			string fieldName,
+			int? maxLength,
+			bool trim = false
+	) {
+		return ruleBuilder
+			.MustRespectLimit(
+				e => {
+					var text = readString(e);
+					var length = (trim ? text?.Trim() : text)?.Length ?? 0;
+					return maxLength is null || length <= maxLength.Value;
+				},
+				ValidationErrorCodes.MaxLength,
+				ValidationErrorCodes.MaxLengthPlaceholder,
+				maxLength ?? int.MaxValue
+			)
+			.WithMessage(
+				$"{fieldName} must be at most {maxLength} characters long"
 			);
 	}
 
@@ -134,7 +164,8 @@ public static class JsonElementRules {
 	public static IRuleBuilderOptions<T, JsonElement>
 		MustBeRequiredString<T>(
 			this IRuleBuilder<T, JsonElement> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.NotEmpty()
@@ -150,6 +181,12 @@ public static class JsonElementRules {
 			})
 			.WithMessage(
 				$"{fieldName} must not be empty"
+			)
+			.WithErrorCode(ValidationErrorCodes.Required)
+			._MustBeAtMostLength(
+				e => e.ValueKind == JsonValueKind.String ? e.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
@@ -186,7 +223,8 @@ public static class JsonElementRules {
 	public static IRuleBuilderOptions<T, JsonElement?>
 		MustBeNullableNonEmptyString<T>(
 			this IRuleBuilder<T, JsonElement?> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.Must(e => {
@@ -206,6 +244,11 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a non-empty "
 				+ "string or null"
+			)
+			._MustBeAtMostLength(
+				e => e?.ValueKind == JsonValueKind.String ? e.Value.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
@@ -216,7 +259,8 @@ public static class JsonElementRules {
 	public static IRuleBuilderOptions<T, JsonElement?>
 		MustBeNullableUrl<T>(
 			this IRuleBuilder<T, JsonElement?> ruleBuilder,
-			string fieldName
+			string fieldName,
+			int? maxLength = null
 	) {
 		return ruleBuilder
 			.Must(e => {
@@ -244,13 +288,18 @@ public static class JsonElementRules {
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid URL"
+			)
+			._MustBeAtMostLength(
+				e => e?.ValueKind == JsonValueKind.String ? e.Value.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
 	/// <summary>
 	/// Validates a nullable JsonElement? URL field where blank/whitespace-only
 	/// input is treated as a clear (valid), for fields whose handler getter
-	/// normalizes blank to null before persisting (e.g. NormalizeClearableString).
+	/// normalizes blank to null before persisting (e.g. ToTrimmedOrNull).
 	/// Do not use this for fields whose getter does no such normalization —
 	/// use <see cref="MustBeNullableUrl{T}"/> there instead.
 	/// </summary>
@@ -354,7 +403,7 @@ public static class JsonElementRules {
 	/// Validates a non-nullable JsonElement URL field for PatchField pattern where
 	/// blank/whitespace-only input is treated as a clear (valid), for fields whose
 	/// handler getter normalizes blank to null before persisting (e.g.
-	/// NormalizeClearableString). Do not use this for fields whose getter does no
+	/// ToTrimmedOrNull). Do not use this for fields whose getter does no
 	/// such normalization — use <see cref="MustBePatchFieldUrl{T}"/> there instead.
 	/// </summary>
 	public static IRuleBuilderOptions<T, JsonElement>
@@ -431,14 +480,10 @@ public static class JsonElementRules {
 			.WithMessage(
 				$"{fieldName} must be a non-empty string, null, or omitted"
 			)
-			.Must(e => {
-				if (e.ValueKind is not JsonValueKind.String || maxLength is null) {
-					return true;
-				}
-				return (e.GetString()?.Length ?? 0) <= maxLength.Value;
-			})
-			.WithMessage(
-				$"{fieldName} must be at most {maxLength} characters long"
+			._MustBeAtMostLength(
+				e => e.ValueKind == JsonValueKind.String ? e.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
@@ -512,12 +557,7 @@ public static class JsonElementRules {
 				if (kind != JsonValueKind.String) {
 					return false;
 				}
-				var email = e.Value.GetString();
-				if (string.IsNullOrWhiteSpace(email)) {
-					return false;
-				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return e.Value.GetString().IsValidEmailAddress();
 			})
 			.WithMessage(
 				"Email must be a valid email address"
@@ -549,24 +589,19 @@ public static class JsonElementRules {
 				}
 				var email = e.Value.GetString();
 				// Whitespace-only is treated as a clear, matching the handler's
-				// NormalizeClearableString mapping to null — not a validation failure.
+				// ToTrimmedOrNull mapping to null — not a validation failure.
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address"
 			)
-			.Must(e => {
-				if (e is null || e.Value.ValueKind != JsonValueKind.String) {
-					return true;
-				}
-				return (e.Value.GetString()?.Length ?? 0) <= maxLength;
-			})
-			.WithMessage(
-				$"{fieldName} must be at most {maxLength} characters long"
+			._MustBeAtMostLength(
+				e => e?.ValueKind == JsonValueKind.String ? e.Value.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
@@ -592,24 +627,19 @@ public static class JsonElementRules {
 				}
 				var email = e.GetString();
 				// Whitespace-only is treated as a clear, matching the handler's
-				// NormalizeClearableString mapping to null — not a validation failure.
+				// ToTrimmedOrNull mapping to null — not a validation failure.
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return System.Net.Mail.MailAddress
-					.TryCreate(email, out _);
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address, null, or omitted"
 			)
-			.Must(e => {
-				if (e.ValueKind != JsonValueKind.String) {
-					return true;
-				}
-				return (e.GetString()?.Length ?? 0) <= maxLength;
-			})
-			.WithMessage(
-				$"{fieldName} must be at most {maxLength} characters long"
+			._MustBeAtMostLength(
+				e => e.ValueKind == JsonValueKind.String ? e.GetString() : null,
+				fieldName,
+				maxLength
 			);
 	}
 
@@ -883,23 +913,24 @@ public static class JsonElementRules {
 				return !string.IsNullOrWhiteSpace(e.GetString());
 			})
 			.WithMessage($"{fieldName} must not be empty")
-			.Must(e => {
+			.WithErrorCode(ValidationErrorCodes.Required)
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String || minLength <= 1) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) >= minLength;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at least {minLength} characters long"
 			)
-			.Must(e => {
-				if (e.ValueKind != JsonValueKind.String) {
-					return true;
-				}
-				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) <= maxLength;
-			})
-			.WithMessage(
-				$"{fieldName} must be at most {maxLength} characters long"
+			._MustBeAtMostLength(
+				e => e.ValueKind == JsonValueKind.String ? e.GetString() : null,
+				fieldName,
+				maxLength, trim
 			);
 	}
 
@@ -930,23 +961,24 @@ public static class JsonElementRules {
 				return !string.IsNullOrWhiteSpace(e.GetString());
 			})
 			.WithMessage($"{fieldName} cannot be empty")
-			.Must(e => {
+			.WithErrorCode(ValidationErrorCodes.Required)
+			.MustRespectLimit(e => {
 				if (e.ValueKind != JsonValueKind.String || minLength <= 1) {
 					return true;
 				}
 				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) >= minLength;
-			})
+			},
+				ValidationErrorCodes.MinLength,
+				ValidationErrorCodes.MinLengthPlaceholder,
+				minLength
+			)
 			.WithMessage(
 				$"{fieldName} must be at least {minLength} characters long"
 			)
-			.Must(e => {
-				if (e.ValueKind != JsonValueKind.String) {
-					return true;
-				}
-				return (trim ? (e.GetString()?.Trim().Length ?? 0) : (e.GetString()?.Length ?? 0)) <= maxLength;
-			})
-			.WithMessage(
-				$"{fieldName} must be at most {maxLength} characters long"
+			._MustBeAtMostLength(
+				e => e.ValueKind == JsonValueKind.String ? e.GetString() : null,
+				fieldName,
+				maxLength, trim
 			);
 	}
 

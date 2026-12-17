@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 
 using FluentAssertions;
@@ -17,7 +16,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Uploads.Audit;
 
 using Xunit;
 
@@ -124,7 +123,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		);
 		await using var db = this._Fixture.OpenDb();
 		var auditLogExists = await db.Context.AuditLog.AnyAsync(a =>
-			a.Action == AuditActions.UploadCreated
+			a.Action == UploadAuditActions.Upload.Created
 			&& a.UserId == uploaderUserId
 				&& a.Details != null
 				&& a.Details.Contains(resultValue.Path)
@@ -270,7 +269,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldReturn413WhenFileExceedsMaxSize() {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
-		// Stays under the transport-level RequestSizeLimitAttribute buffer
+		// Stays under the transport-level ConfiguredRequestSizeLimitMetadata buffer
 		// (UPLOAD_MAX_BYTES + UploadLimits.MultipartHeaderHeadroomBytes) so this
 		// exercises the handler's own size check, not Kestrel's earlier rejection.
 		var oversized = new byte[AppEnvironment.Instance.UPLOAD_MAX_BYTES + 1];
@@ -286,7 +285,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		problem.GetProperty("maxBytes").GetInt64().Should().Be(AppEnvironment.Instance.UPLOAD_MAX_BYTES);
 		problem.GetProperty("detail").GetString().Should().Be(
 			"File exceeds the maximum size of "
-			+ PublyApp.Api.Modules.Uploads.UploadLimits.FormatLimit(AppEnvironment.Instance.UPLOAD_MAX_BYTES)
+			+ ByteSizeFormatter.Format(AppEnvironment.Instance.UPLOAD_MAX_BYTES, ByteRounding.Floor)
 		);
 	}
 
@@ -297,7 +296,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		// actually configures at runtime), and any body under Kestrel's 30 MB
 		// default reaches the handler's own size check regardless, which returns
 		// the same 413. Reading the endpoint metadata directly is the only way
-		// this test fails when the RequestSizeLimitAttribute is dropped or its
+		// this test fails when the ConfiguredRequestSizeLimitMetadata is dropped or its
 		// value drifts.
 		using var scope = this._Fixture.Factory.Services.CreateScope();
 		var dataSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();
@@ -312,7 +311,7 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 
 		sizeLimit.Should().NotBeNull(
 			"the CreateStaffUpload endpoint must declare a transport-level "
-			+ "RequestSizeLimitAttribute so an unauthenticated or over-quota "
+			+ "ConfiguredRequestSizeLimitMetadata so an unauthenticated or over-quota "
 			+ "caller cannot force a full oversized multipart body to be "
 			+ "spooled to disk before being rejected"
 		);
@@ -436,7 +435,13 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturn403ForStaffWithoutUploadPermission() {
-		var token = await this._CreateUnprivilegedStaffUserTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"upload-no-permission",
+			"Staff",
+			"User"
+		);
 
 		using var response = await this._Http.SendAsync(
 			CreateStaffUploadSpec._BuildUploadRequest(token, CreateStaffUploadSpec._PngBytes, "logo.png", "image/png")
@@ -477,11 +482,5 @@ public sealed partial class CreateStaffUploadSpec : IClassFixture<ApiFixture> {
 		return new HttpRequestMessage(HttpMethod.Post, CreateStaffUploadSpec._UploadUrl) {
 			Content = content
 		}.WithSessionToken(token);
-	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var email = $"upload-no-permission-{Guid.NewGuid():N}@example.com";
-		await StaffUserTestHelper.SeedStaffUserAsync(this._Fixture, email);
-		return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
 	}
 }

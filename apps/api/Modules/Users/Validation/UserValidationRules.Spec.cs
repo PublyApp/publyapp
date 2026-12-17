@@ -79,8 +79,8 @@ public sealed class UserValidationRulesSpec {
 	[Fact]
 	public void ItShouldFailUserStatusWhenJsonNull() {
 		var model = new UserStatusModel {
-			Status = JsonDocument
-				.Parse("null").RootElement,
+			Status = JsonElement
+				.Parse("null"),
 		};
 		var result = new UserStatusValidator()
 			.Validate(model);

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import {
 	hasE2eTransportContract,
 	isE2eTransportStep,
@@ -9,18 +10,29 @@ import {
 } from './ci-lane-result.ts';
 import type { LaneResultMode } from './ci-lane-result.ts';
 import { NON_VITEST_COMMANDS } from './ci-non-vitest-manifest.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { isRecord, jsonText } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
 
-export const CLASSIFIER_LANES = [
-	'quality',
-	'front',
-	'api',
-	'e2e',
-	'docs',
-	'react',
-] as const;
+/** The classifier's lane set; aliased to the one lane source, never re-listed. */
+export const CLASSIFIER_LANES = LANE_OUTPUTS;
 
 export type ClassifierLane = (typeof CLASSIFIER_LANES)[number];
+
+/**
+ * The complete set of events the central workflow may subscribe to: the two
+ * required-check events and the optional post-merge `push`. This is the single
+ * source of truth for the gate's known-event set, the structure guard's
+ * trigger allow-list, and the exact `on:` check, so adding or renaming a
+ * trigger cannot update one of them and leave another stale.
+ */
+export const CENTRAL_CI_EVENTS = [
+	'pull_request',
+	'merge_group',
+	'push',
+] as const;
+
+export type CentralCiEvent = (typeof CENTRAL_CI_EVENTS)[number];
 
 /**
  * The parallel jobs that replace the retired serial `verification` job
@@ -56,6 +68,12 @@ export const EXPECTED_UPSTREAM_JOB_KEYS = [
 	'api/2',
 	'api/3',
 	'api/4',
+	'api/5',
+	'api/6',
+	'api/7',
+	'api/8',
+	'api-build',
+	'api-contract',
 	'front-vitest/1',
 	'front-vitest/2',
 	'front-vitest/3',
@@ -139,17 +157,29 @@ export type CiLaneResultContext = {
 	workflowRef: string;
 };
 
-const CENTRAL_PARENT_KEYS = [
+export const CENTRAL_PARENT_KEYS = [
 	...EXPECTED_VERIFICATION_JOB_KEYS,
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-build',
+	'api-contract',
 	'front-vitest',
 	'e2e-build',
 	'e2e-smoke',
 	'e2e-test',
 	'e2e-cleanup',
 ] as const;
+
+/**
+ * A parent job owns its own key or any `<parent>/<shard>` key, so a sharded
+ * lane makes its parent expected without listing every shard here.
+ */
+export const parentIsExpected = (
+	parent: string,
+	expectedKeys: readonly string[],
+): boolean =>
+	expectedKeys.some((key) => key === parent || key.startsWith(`${parent}/`));
 
 export type AggregateResult = {
 	ok: boolean;
@@ -158,17 +188,50 @@ export type AggregateResult = {
 	failures: string[];
 };
 
-type JobContract = {
+export type ClassifierEvent = Exclude<CentralCiEvent, 'push'>;
+
+/**
+ * The two e2e lanes are event-scoped (#2260): the twelve-spec smoke lane runs
+ * on every pull request, the full suite runs in the merge queue. This table is
+ * the single source of truth for both the workflow's step/job conditions and
+ * the gate's expected-key set — `classifierCondition` below renders the
+ * positive predicate, the structure guard renders the negative one for the
+ * `not_applicable` sentinel.
+ */
+export const CENTRAL_EVENT_SCOPED_LANES = {
+	'e2e-smoke': {
+		event: 'pull_request',
+		positive: "github.event_name == 'pull_request'",
+		negative: "github.event_name != 'pull_request'",
+	},
+	'e2e-test': {
+		event: 'merge_group',
+		positive: "github.event_name == 'merge_group'",
+		negative: "github.event_name != 'merge_group'",
+	},
+} as const satisfies Record<
+	string,
+	{ event: ClassifierEvent; positive: string; negative: string }
+>;
+
+export type JobContract = {
 	id: string;
 	lane: string;
 	classifierLane?: ClassifierLane;
 	/**
-	 * The one event that owns this lane (#2267): the full e2e lane runs only in
-	 * the merge queue, the smoke lane only on pull requests. On any other event
-	 * the classifier boolean cannot make the lane relevant, so the workflow
-	 * scopes it away and the only valid mode is `not_applicable`.
+	 * The one event that owns this lane (#2267), derived from
+	 * `CENTRAL_EVENT_SCOPED_LANES`. On any other event the classifier boolean
+	 * cannot make the lane relevant, so the workflow scopes it away and the only
+	 * valid mode is `not_applicable`.
 	 */
-	classifierEvent?: 'pull_request' | 'merge_group';
+	classifierEvent?: ClassifierEvent;
+	/**
+	 * A support lane (`setup`) carries only the job's prerequisite steps: it
+	 * always executes when its job executes and never decides whether the job
+	 * starts. Every other lane without a `classifierLane` is always applicable,
+	 * so its job may never be skipped.
+	 */
+	support?: boolean;
 	expectedSteps: string[];
 	sentinel: string;
 };
@@ -180,7 +243,6 @@ const contract = (
 	lane: string,
 	expectedSteps: string[],
 	classifierLane?: ClassifierLane,
-	classifierEvent?: 'pull_request' | 'merge_group',
 ): JobContract => {
 	const sentinel =
 		expectedSteps.find((step) => step.endsWith('.not-applicable')) ??
@@ -189,11 +251,18 @@ const contract = (
 		id,
 		lane,
 		classifierLane,
-		classifierEvent,
+		classifierEvent:
+			CENTRAL_EVENT_SCOPED_LANES[id as keyof typeof CENTRAL_EVENT_SCOPED_LANES]
+				?.event,
 		expectedSteps,
 		sentinel,
 	};
 };
+
+const supportContract = (id: string, expectedSteps: string[]): JobContract => ({
+	...contract(id, 'setup', expectedSteps),
+	support: true,
+});
 
 const baseJobLaneContracts = {
 	classify: [
@@ -205,11 +274,10 @@ const baseJobLaneContracts = {
 		]),
 	],
 	'quality-js': [
-		contract('quality-js', 'setup', [
+		supportContract('quality-js', [
 			'quality-js.checkout',
 			'quality-js.install_pnpm',
 			'quality-js.setup_node',
-			'quality-js.setup_dotnet',
 			'quality-js.setup_just',
 			'quality-js.install_workspace',
 			'quality-js.trusted_postinstall',
@@ -230,13 +298,12 @@ const baseJobLaneContracts = {
 				'quality-js.knip',
 				'quality-js.shared_typecheck',
 				'quality-js.shared_test',
-				'quality-js.quality.not-applicable',
 			],
 			'quality',
 		),
 	],
 	'quality-dotnet': [
-		contract('quality-dotnet', 'setup', [
+		supportContract('quality-dotnet', [
 			'quality-dotnet.checkout',
 			'quality-dotnet.install_pnpm',
 			'quality-dotnet.setup_node',
@@ -245,7 +312,6 @@ const baseJobLaneContracts = {
 			'quality-dotnet.install_workspace',
 			'quality-dotnet.trusted_postinstall',
 			'quality-dotnet.prepare_hooks',
-			'quality-dotnet.materialize_env',
 		]),
 		contract(
 			'quality-dotnet',
@@ -256,17 +322,15 @@ const baseJobLaneContracts = {
 				'quality-dotnet.nuget_audit',
 				'quality-dotnet.nuget_fixtures',
 				'quality-dotnet.analyzers',
-				'quality-dotnet.quality.not-applicable',
 			],
 			'quality',
 		),
 	],
 	guards: [
-		contract('guards', 'setup', [
+		supportContract('guards', [
 			'guards.checkout',
 			'guards.install_pnpm',
 			'guards.setup_node',
-			'guards.setup_dotnet',
 			'guards.setup_just',
 			'guards.install_workspace',
 			'guards.trusted_postinstall',
@@ -300,17 +364,16 @@ const baseJobLaneContracts = {
 			'guards.api-paths-tests',
 			'guards.api-paths',
 		]),
-		contract('guards', 'quality-ratchet', [
-			'guards.quality_ratchet_tests',
+		contract('guards', 'quality-gates', [
 			'guards.quality_ratchet',
+			'guards.catalog',
 		]),
 	],
 	'docs-react': [
-		contract('docs-react', 'setup', [
+		supportContract('docs-react', [
 			'docs-react.checkout',
 			'docs-react.install_pnpm',
 			'docs-react.setup_node',
-			'docs-react.setup_dotnet',
 			'docs-react.setup_just',
 			'docs-react.install_workspace',
 			'docs-react.trusted_postinstall',
@@ -352,11 +415,10 @@ const baseJobLaneContracts = {
 		),
 	],
 	'front-build': [
-		contract('front-build', 'setup', [
+		supportContract('front-build', [
 			'front-build.checkout',
 			'front-build.install_pnpm',
 			'front-build.setup_node',
-			'front-build.setup_dotnet',
 			'front-build.setup_just',
 			'front-build.install_workspace',
 			'front-build.trusted_postinstall',
@@ -373,36 +435,28 @@ const baseJobLaneContracts = {
 				'front-build.front_smoke',
 				'front-build.front_react_compiler',
 				'front-build.front_runtime_env',
-				'front-build.front.not-applicable',
 			],
 			'front',
 		),
 	],
 	'front-guards': [
-		contract('front-guards', 'setup', [
+		supportContract('front-guards', [
 			'front-guards.checkout',
 			'front-guards.install_pnpm',
 			'front-guards.setup_node',
-			'front-guards.setup_dotnet',
 			'front-guards.setup_just',
 			'front-guards.install_workspace',
 			'front-guards.trusted_postinstall',
 			'front-guards.prepare_hooks',
 			'front-guards.materialize_env',
 		]),
-		contract(
-			'front-guards',
-			'front',
-			['front-guards.front', 'front-guards.front.not-applicable'],
-			'front',
-		),
+		contract('front-guards', 'front', ['front-guards.front'], 'front'),
 	],
 	'front-quality': [
-		contract('front-quality', 'setup', [
+		supportContract('front-quality', [
 			'front-quality.checkout',
 			'front-quality.install_pnpm',
 			'front-quality.setup_node',
-			'front-quality.setup_dotnet',
 			'front-quality.setup_just',
 			'front-quality.install_workspace',
 			'front-quality.trusted_postinstall',
@@ -420,7 +474,6 @@ const baseJobLaneContracts = {
 				'front-quality.front_static',
 				'front-quality.front_proofs',
 				'front-quality.front_vitest_coverage',
-				'front-quality.front.not-applicable',
 			],
 			'front',
 		),
@@ -436,7 +489,6 @@ const baseJobLaneContracts = {
 				'audit-development.install_workspace',
 				'audit-development.audit',
 				'audit-development.fixtures',
-				'audit-development.not-applicable',
 			],
 			'quality',
 		),
@@ -452,9 +504,45 @@ const baseJobLaneContracts = {
 				'audit-production.install_workspace',
 				'audit-production.audit',
 				'audit-production.fixtures',
-				'audit-production.not-applicable',
 			],
 			'quality',
+		),
+	],
+	'api-build': [
+		contract(
+			'api-build',
+			'api',
+			[
+				'api-build.checkout',
+				'api-build.setup_dotnet',
+				'api-build.setup_node',
+				'api-build.dotnet_restore',
+				'api-build.api_test_build',
+				'api-build.api_test_stamp',
+				'api-build.api_test_upload',
+			],
+			'api',
+		),
+	],
+	'api-contract': [
+		contract(
+			'api-contract',
+			'api',
+			[
+				'api-contract.checkout',
+				'api-contract.setup_dotnet',
+				'api-contract.install_pnpm',
+				'api-contract.setup_node',
+				'api-contract.setup_just',
+				'api-contract.install_workspace',
+				'api-contract.restore_tools',
+				'api-contract.build_api',
+				'api-contract.openapi_drift',
+				'api-contract.generate_client',
+				'api-contract.client_drift',
+				'api-contract.shard_partition',
+			],
+			'api',
 		),
 	],
 	'e2e-build': [
@@ -476,9 +564,12 @@ const baseJobLaneContracts = {
 				'e2e-build.login',
 				'e2e-build.image_reuse',
 				'e2e-build.images',
+				'e2e-build.trivy_api',
+				'e2e-build.trivy_migrate',
+				'e2e-build.trivy_front',
+				'e2e-build.trivy_report',
 				'e2e-build.runtime_guard',
 				'e2e-build.upload_images',
-				'e2e-build.not-applicable',
 			],
 			'e2e',
 		),
@@ -504,10 +595,8 @@ const baseJobLaneContracts = {
 				'e2e-smoke.playwright',
 				'e2e-smoke.report_upload',
 				'e2e-smoke.teardown',
-				'e2e-smoke.not-applicable',
 			],
 			'e2e',
-			'pull_request',
 		),
 	],
 	'e2e-cleanup': [
@@ -521,15 +610,20 @@ const baseJobLaneContracts = {
 				'e2e-cleanup.record_durations',
 				'e2e-cleanup.upload_durations',
 				'e2e-cleanup.cleanup',
-				'e2e-cleanup.not-applicable',
 			],
 			'e2e',
 		),
 	],
 };
 
-const matrixJobLaneContracts = Object.fromEntries(
-	[1, 2, 3, 4].flatMap((shard) => [
+const API_SHARD_COUNT = 8;
+const FRONT_VITEST_SHARD_COUNT = 4;
+const shardNumbers = (count: number): number[] =>
+	Array.from({ length: count }, (_, index) => index + 1);
+
+/** One matrix lane's contract per shard: lane `<id>` needs exactly these steps. */
+const matrixJobLaneContracts = Object.fromEntries([
+	...shardNumbers(API_SHARD_COUNT).flatMap((shard) => [
 		[
 			`api/${shard}`,
 			[
@@ -539,25 +633,19 @@ const matrixJobLaneContracts = Object.fromEntries(
 					[
 						'api.checkout',
 						'api.setup_dotnet',
-						'api.install_pnpm',
 						'api.setup_node',
 						'api.setup_just',
-						'api.install_workspace',
+						'api.download_build',
 						'api.materialize_env',
-						'api.restore_tools',
-						'api.build_api',
-						'api.openapi_drift',
-						'api.generate_client',
-						'api.client_drift',
-						'api.shard_partition',
 						'api.suite',
 						'api.test_results',
-						'api.not-applicable',
 					],
 					'api',
 				),
 			],
 		],
+	]),
+	...shardNumbers(FRONT_VITEST_SHARD_COUNT).flatMap((shard) => [
 		[
 			`front-vitest/${shard}`,
 			[
@@ -573,19 +661,18 @@ const matrixJobLaneContracts = Object.fromEntries(
 						'front-vitest.prepare_hooks',
 						'front-vitest.vitest',
 						'front-vitest.report_upload',
-						'front-vitest.not-applicable',
 					],
 					'front',
 				),
 			],
 		],
 	]),
-) satisfies JobLaneContracts;
+]) satisfies JobLaneContracts;
 
 /**
  * The full e2e lane shards six ways (#2494: a planned partition over a single
  * e2e stack image), and the smoke lane is a single job. The shard contracts
- * are matrix-shaped like the four-shard lanes above, so the artifact key set
+ * are matrix-shaped like the API and front-vitest lanes above, so the artifact key set
  * is derived the same way rather than hand-listed.
  */
 const e2eMatrixJobLaneContracts = Object.fromEntries(
@@ -614,10 +701,8 @@ const e2eMatrixJobLaneContracts = Object.fromEntries(
 						'e2e-test.report_upload',
 						'e2e-test.evidence_upload',
 						'e2e-test.teardown',
-						'e2e-test.not-applicable',
 					],
 					'e2e',
-					'merge_group',
 				),
 			],
 		]),
@@ -635,21 +720,179 @@ export const getExpectedJobLanes = (
 ): JobContract[] | undefined =>
 	EXPECTED_JOB_LANES[jobKey as keyof typeof EXPECTED_JOB_LANES];
 
-// 13 central jobs with a fixed contract + four api shards + four front-vitest
-// shards + six full-e2e shards (the smoke lane is one of the thirteen).
-const expectedJobLaneContractCount = 13 + 4 + 4 + 6;
+/**
+ * The classifier lanes and event scope that decide whether a job starts at
+ * all, derived from the same per-lane contracts the gate validates. The
+ * workflow's job-level `if:` and the gate's expected-artifact set are both
+ * generated from this map, so a lane cannot be skipped while the gate still
+ * expects its evidence (or vice versa).
+ */
+type JobClassifierGate = {
+	lanes: ClassifierLane[];
+	event?: ClassifierEvent;
+	/**
+	 * A job that owns at least one lane without a classifier (and outside the
+	 * prerequisite `setup` support lane) has work that is always applicable, so
+	 * it may never be skipped: doing so would silently drop that work.
+	 */
+	alwaysApplicable: boolean;
+};
+
+const buildJobClassifierGates = () => {
+	const gates: Record<string, JobClassifierGate> = {};
+	for (const [key, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
+		[string, JobContract[]]
+	>) {
+		const jobId = key.split('/')[0];
+		const gate = gates[jobId] ?? { lanes: [], alwaysApplicable: false };
+		gates[jobId] = gate;
+		for (const contractForLane of contracts) {
+			if (
+				contractForLane.classifierLane !== undefined &&
+				!gate.lanes.includes(contractForLane.classifierLane)
+			) {
+				gate.lanes.push(contractForLane.classifierLane);
+			}
+			if (
+				contractForLane.classifierLane === undefined &&
+				contractForLane.support !== true
+			) {
+				gate.alwaysApplicable = true;
+			}
+			if (contractForLane.classifierEvent !== undefined) {
+				gate.event = contractForLane.classifierEvent;
+			}
+		}
+	}
+	return gates;
+};
+
+const JOB_CLASSIFIER_GATES = buildJobClassifierGates();
+
+/**
+ * The single classifier predicate builder. The structure guard uses it to pin
+ * every classifier-gated workflow step and job, so the workflow and the gate
+ * cannot drift about which lanes or event scope make a lane applicable.
+ */
+export const classifierCondition = (
+	jobId: string,
+	lanes: string | readonly string[],
+	terms: string[] = [],
+): string => {
+	const eventScope =
+		CENTRAL_EVENT_SCOPED_LANES[
+			jobId as keyof typeof CENTRAL_EVENT_SCOPED_LANES
+		];
+	const laneList = typeof lanes === 'string' ? [lanes] : lanes;
+	const laneTerms = laneList.map(
+		(lane) => `needs.classify.outputs.${lane} == 'true'`,
+	);
+	const laneCondition =
+		laneTerms.length === 1 ? laneTerms[0] : `(${laneTerms.join(' || ')})`;
+	return [
+		'always()',
+		...(eventScope === undefined ? [] : [eventScope.positive]),
+		"needs.classify.result == 'success'",
+		laneCondition,
+		...terms,
+	].join(' && ');
+};
+
+/**
+ * The exact job-level `if:` a lane job must carry. The structure guard pins
+ * the workflow against this string, so moving a gate back to a step (or
+ * widening it to `always()`) fails loudly instead of quietly re-running the
+ * lane on every event. A job owning an always-applicable lane is unconditional.
+ */
+export const expectedJobIfExpression = (jobId: string): string => {
+	const gate = JOB_CLASSIFIER_GATES[jobId];
+	if (gate === undefined || gate.lanes.length === 0 || gate.alwaysApplicable) {
+		return 'always()';
+	}
+	return classifierCondition(jobId, gate.lanes);
+};
+
+const KNOWN_EVENTS: ReadonlySet<string> = new Set(CENTRAL_CI_EVENTS);
+
+/**
+ * The single relevance rule shared by the gate's expected-key set and the
+ * per-artifact lane-mode validation. A lane pinned to one event is
+ * `not_applicable` on every other event even when the classifier says its specs
+ * are relevant, because the workflow scopes the classifier boolean the same way
+ * (#2267).
+ */
+const classifierLaneMode = (
+	lane: ClassifierLane,
+	classifierEvent: ClassifierEvent | undefined,
+	classifierOutputs: Record<string, unknown>,
+	eventName: string | undefined,
+): LaneResultMode | undefined => {
+	const output = classifierOutputs[lane];
+	if (output === undefined) {
+		return undefined;
+	}
+	// An unknown event falls back to the classifier boolean (fail closed): only a
+	// KNOWN other event may exempt a pinned lane.
+	if (
+		classifierEvent !== undefined &&
+		eventName !== undefined &&
+		eventName !== '' &&
+		eventName !== classifierEvent
+	) {
+		return 'not_applicable';
+	}
+	return output === 'true' ? 'relevant' : 'not_applicable';
+};
+
+/**
+ * The upstream job keys a run must produce evidence for. A lane whose
+ * classifier boolean is false (or whose event does not own it) is skipped at
+ * job level, so its artifact is absent by design and its parent result is
+ * `skipped`; every other key remains required. A job owning an
+ * always-applicable lane is always required. Unknown classifier outputs or an
+ * unknown event fail closed to the full key set.
+ */
+export const expectedUpstreamJobKeys = (
+	outputs: Record<string, unknown>,
+	eventName: string | undefined,
+): readonly string[] => {
+	const outputsAreLiterals = CLASSIFIER_LANES.every(
+		(lane) => outputs[lane] === 'true' || outputs[lane] === 'false',
+	);
+	if (
+		!outputsAreLiterals ||
+		eventName === undefined ||
+		!KNOWN_EVENTS.has(eventName)
+	) {
+		return [...EXPECTED_UPSTREAM_JOB_KEYS];
+	}
+	return EXPECTED_UPSTREAM_JOB_KEYS.filter((key) => {
+		const gate = JOB_CLASSIFIER_GATES[key.split('/')[0]];
+		if (
+			gate === undefined ||
+			gate.lanes.length === 0 ||
+			gate.alwaysApplicable
+		) {
+			return true;
+		}
+		if (gate.event !== undefined && gate.event !== eventName) {
+			return false;
+		}
+		return gate.lanes.some(
+			(lane) =>
+				classifierLaneMode(lane, gate.event, outputs, eventName) === 'relevant',
+		);
+	});
+};
+
+// 15 central jobs with a fixed contract (the API build job, the API contract
+// job and the thirteen others) + the api shards + four front-vitest shards +
+// six full-e2e shards (the smoke lane is one of the fifteen).
+const expectedJobLaneContractCount =
+	15 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }
-
-/**
- * Narrows anything object-shaped to a JSON object. Generic over the caller's
- * own type so a typed value keeps its declared properties after narrowing
- * (`T & JsonObject`) — the runtime data behind it was decoded from JSON, so the
- * check is a real boundary assertion, not a redundant one.
- */
-const isRecord = <T>(value: T | undefined): value is T & JsonObject =>
-	value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const push = (failures: string[], message: string): void => {
 	if (!failures.includes(message)) {
@@ -877,6 +1120,82 @@ const validateFrontReport = (
 	}
 };
 
+const validateStrictProvenance = (
+	value: JsonObject,
+	context: CiLaneResultContext,
+	failures: string[],
+): void => {
+	for (const field of [
+		'workflow_path',
+		'workflow_ref',
+		'workflow_event',
+		'artifact_name',
+		'artifact_filename',
+	] as const) {
+		if (typeof value[field] !== 'string' || value[field].length === 0) {
+			push(failures, `result artifact has malformed ${field}`);
+		}
+	}
+	if (value.workflow_path !== context.workflowPath) {
+		push(failures, 'result artifact workflow path does not match');
+	}
+	if (value.workflow_ref !== context.workflowRef) {
+		push(failures, 'result artifact workflow ref does not match');
+	}
+	if (value.workflow_event !== context.eventName) {
+		push(failures, 'result artifact workflow event does not match');
+	}
+};
+
+const validateStrictJobIdentity = (
+	value: JsonObject,
+	job: JsonObject,
+	jobKey: string,
+	jobId: string,
+	context: CiLaneResultContext,
+	failures: string[],
+): void => {
+	const runAttempt = value.run_attempt;
+	validateExactKeys(
+		job,
+		['key', 'id', 'conclusion', 'lanes'],
+		['matrix', 'report'],
+		`${jobKey}: job`,
+		failures,
+	);
+	const expectedArtifactKey = jobKey.replace('/', '-');
+	if (value.artifact_filename !== `${expectedArtifactKey}.json`) {
+		push(failures, `${jobKey}: artifact filename does not match job key`);
+	}
+	if (
+		value.artifact_name !==
+		`ci-lane-result-${context.runId}-${jsonText(runAttempt)}-${expectedArtifactKey}`
+	) {
+		push(failures, `${jobKey}: artifact name does not match job key`);
+	}
+	if (typeof job.conclusion !== 'string') {
+		push(failures, `${jobKey}: malformed conclusion`);
+	} else if (!['success', 'failure'].includes(job.conclusion)) {
+		push(failures, `${jobKey}: unsupported conclusion`);
+	}
+	if (jobId !== jobKey.split('/')[0]) {
+		push(failures, `${jobKey}: job id does not match job key`);
+	}
+	if (job.matrix !== undefined) {
+		if (!jobKey.includes('/') || !isRecord(job.matrix)) {
+			push(failures, `${jobKey}: malformed matrix identity`);
+		} else {
+			validateExactKeys(
+				job.matrix,
+				['shard'],
+				[],
+				`${jobKey}: matrix`,
+				failures,
+			);
+		}
+	}
+};
+
 export function validateCiLaneResult(
 	value: JsonValue,
 	context: CiLaneResultContext,
@@ -967,26 +1286,7 @@ export function validateCiLaneResult(
 		push(failures, 'result artifact has no event_sha');
 	}
 	if (strict) {
-		for (const field of [
-			'workflow_path',
-			'workflow_ref',
-			'workflow_event',
-			'artifact_name',
-			'artifact_filename',
-		] as const) {
-			if (typeof value[field] !== 'string' || value[field].length === 0) {
-				push(failures, `result artifact has malformed ${field}`);
-			}
-		}
-		if (value.workflow_path !== context.workflowPath) {
-			push(failures, 'result artifact workflow path does not match');
-		}
-		if (value.workflow_ref !== context.workflowRef) {
-			push(failures, 'result artifact workflow ref does not match');
-		}
-		if (value.workflow_event !== context.eventName) {
-			push(failures, 'result artifact workflow event does not match');
-		}
+		validateStrictProvenance(value, context, failures);
 	}
 	const job = value.job;
 	if (
@@ -998,44 +1298,7 @@ export function validateCiLaneResult(
 		return false;
 	}
 	if (strict) {
-		validateExactKeys(
-			job,
-			['key', 'id', 'conclusion', 'lanes'],
-			['matrix', 'report'],
-			`${job.key}: job`,
-			failures,
-		);
-		const expectedArtifactKey = job.key.replace('/', '-');
-		if (value.artifact_filename !== `${expectedArtifactKey}.json`) {
-			push(failures, `${job.key}: artifact filename does not match job key`);
-		}
-		if (
-			value.artifact_name !==
-			`ci-lane-result-${context.runId}-${String(runAttempt)}-${expectedArtifactKey}`
-		) {
-			push(failures, `${job.key}: artifact name does not match job key`);
-		}
-		if (typeof job.conclusion !== 'string') {
-			push(failures, `${job.key}: malformed conclusion`);
-		} else if (!['success', 'failure'].includes(job.conclusion)) {
-			push(failures, `${job.key}: unsupported conclusion`);
-		}
-		if (job.id !== job.key.split('/')[0]) {
-			push(failures, `${job.key}: job id does not match job key`);
-		}
-		if (job.matrix !== undefined) {
-			if (!job.key.includes('/') || !isRecord(job.matrix)) {
-				push(failures, `${job.key}: malformed matrix identity`);
-			} else {
-				validateExactKeys(
-					job.matrix,
-					['shard'],
-					[],
-					`${job.key}: matrix`,
-					failures,
-				);
-			}
-		}
+		validateStrictJobIdentity(value, job, job.key, job.id, context, failures);
 	}
 	if (job.report !== undefined && job.id !== FRONT_REPORT_JOB_ID) {
 		push(
@@ -1134,21 +1397,12 @@ const expectedClassifierMode = (
 	if (classifierLane === undefined) {
 		return undefined;
 	}
-	const output = classifierOutputs[classifierLane];
-	if (output === undefined) {
-		return undefined;
-	}
-	// An unknown event falls back to the classifier boolean (fail closed): only a
-	// KNOWN other event may exempt a pinned lane.
-	if (
-		contractForLane.classifierEvent !== undefined &&
-		eventName !== undefined &&
-		eventName !== '' &&
-		eventName !== contractForLane.classifierEvent
-	) {
-		return 'not_applicable';
-	}
-	return output === 'true' ? 'relevant' : 'not_applicable';
+	return classifierLaneMode(
+		classifierLane,
+		contractForLane.classifierEvent,
+		classifierOutputs,
+		eventName,
+	);
 };
 
 const validateLaneMode = (
@@ -1305,9 +1559,59 @@ export const selectLatestAttemptArtifacts = (
 	return observations.filter((observation) => kept.has(observation?.container));
 };
 
+/**
+ * The artifact keys a run must supply: derived from the classifier when it is
+ * healthy, and the full key set otherwise so a broken classifier can never
+ * shrink the evidence the gate demands.
+ */
+const expectedKeysForRun = (
+	classifier: AggregateInput['classifier'],
+	eventName: string | undefined,
+): readonly string[] =>
+	classifier.result === 'success'
+		? expectedUpstreamJobKeys(classifier.outputs, eventName)
+		: EXPECTED_UPSTREAM_JOB_KEYS;
+
+/**
+ * Each parent job result must agree with the derived expectations: a relevant
+ * lane is `success`, a classifier-inapplicable lane is `skipped`. Anything
+ * else (including a skipped relevant lane) fails closed.
+ */
+const validateCentralParentResults = (
+	centralResults: Record<string, string>,
+	expectedKeys: readonly string[],
+	failures: string[],
+): void => {
+	for (const key of CENTRAL_PARENT_KEYS) {
+		const expected = parentIsExpected(key, expectedKeys);
+		const actual = centralResults[key];
+		if (expected && actual !== 'success') {
+			push(
+				failures,
+				`central parent ${key} must be success (found ${actual ?? 'missing'})`,
+			);
+		}
+		if (!expected && actual !== 'skipped') {
+			push(
+				failures,
+				`central parent ${key} must be skipped because the classifier made it not applicable (found ${actual ?? 'missing'})`,
+			);
+		}
+	}
+	for (const key of Object.keys(centralResults)) {
+		if (
+			!CENTRAL_PARENT_KEYS.includes(key as (typeof CENTRAL_PARENT_KEYS)[number])
+		) {
+			push(failures, `unknown central parent result ${key}`);
+		}
+	}
+};
+
 export const aggregateCiGate = (input: AggregateInput): AggregateResult => {
 	const failures: string[] = [];
-	const expectedKeys = [...EXPECTED_UPSTREAM_JOB_KEYS];
+	const expectedKeys = [
+		...expectedKeysForRun(input.classifier, input.event_name),
+	];
 	const records = input.records;
 	const observations =
 		input.observed_artifacts === undefined
@@ -1413,23 +1717,7 @@ export const aggregateCiGate = (input: AggregateInput): AggregateResult => {
 		);
 	}
 	if (input.central_results !== undefined) {
-		for (const key of CENTRAL_PARENT_KEYS) {
-			if (input.central_results[key] !== 'success') {
-				push(
-					failures,
-					`central parent ${key} must be success (found ${input.central_results[key] ?? 'missing'})`,
-				);
-			}
-		}
-		for (const key of Object.keys(input.central_results)) {
-			if (
-				!CENTRAL_PARENT_KEYS.includes(
-					key as (typeof CENTRAL_PARENT_KEYS)[number],
-				)
-			) {
-				push(failures, `unknown central parent result ${key}`);
-			}
-		}
+		validateCentralParentResults(input.central_results, expectedKeys, failures);
 	}
 	for (const lane of CLASSIFIER_LANES) {
 		if (
@@ -1637,12 +1925,7 @@ export const readRecords = (directory: string, runId: number): ArtifactRead => {
 	return { records, filenames, observed_artifacts, failures };
 };
 
-const isDirectRun =
-	process.argv[1]
-		?.replaceAll('\\', '/')
-		.endsWith('packages/scripts-ts/src/check-ci-gate-aggregation.ts') ?? false;
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const directory = process.argv[2] ?? 'ci-results';
 	const runId = Number(process.env.GITHUB_RUN_ID ?? 0);
 	const read = readRecords(directory, runId);

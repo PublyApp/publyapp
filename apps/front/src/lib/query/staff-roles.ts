@@ -6,6 +6,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import {
+	flattenPermissionCatalog,
+	formatModuleLabel,
+	getPermissionGroupKey,
+} from '~/lib/query/staff-permission-format';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
@@ -23,8 +28,8 @@ import type {
 } from '@org/client-ts/models/index';
 import type { StaffGetResponse } from '@org/client-ts/staff/permissions/scopes/staff/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -64,7 +69,7 @@ export type StaffPermissionCatalogQueryVariables = {
 	language?: string;
 };
 
-export type StaffPermissionCatalogEntry = {
+type StaffPermissionCatalogEntry = {
 	key?: string | null;
 	name?: string | null;
 	description?: string | null;
@@ -167,22 +172,6 @@ const toRoleCardStyle = (
 	const style = deriveRoleCardStyle(name, icon, tone);
 	return { icon: style.icon, iconTone: style.tone };
 };
-const formatModuleLabel = (moduleKey: string): string =>
-	moduleKey
-		.trim()
-		.replace(/[_-]+/g, ' ')
-		.replace(/\b\w/g, (value) => value.toUpperCase());
-
-const getPermissionGroupKey = (permissionKey: string): string => {
-	for (const separator of ['.', ':']) {
-		const separatorIndex = permissionKey.indexOf(separator);
-		if (separatorIndex > 0) {
-			return permissionKey.slice(0, separatorIndex);
-		}
-	}
-
-	return permissionKey;
-};
 
 export const toStaffRoleRows = (
 	items: StaffRoleItem[] | null | undefined,
@@ -269,33 +258,13 @@ export const toAssignedStaffPermissionGroups = (
 		}
 	>();
 
-	for (const [moduleKey, permissions] of Object.entries(catalog ?? {})) {
-		const normalizedModuleKey = normalizeOptionalString(moduleKey);
-		if (
-			!normalizedModuleKey ||
-			typeof permissions !== 'object' ||
-			permissions === null
-		) {
-			continue;
-		}
-
-		for (const permission of Object.values(permissions)) {
-			if (typeof permission !== 'object' || permission === null) {
-				continue;
-			}
-
-			const permissionKey = normalizeOptionalString(permission.key);
-			if (!permissionKey) {
-				continue;
-			}
-
-			catalogEntriesByKey.set(permissionKey, {
-				groupKey: normalizedModuleKey,
-				groupLabel: formatModuleLabel(normalizedModuleKey),
-				label: normalizeOptionalString(permission.name) ?? permissionKey,
-				description: normalizeOptionalString(permission.description) ?? null,
-			});
-		}
+	for (const entry of flattenPermissionCatalog(catalog)) {
+		catalogEntriesByKey.set(entry.key, {
+			groupKey: entry.moduleKey,
+			groupLabel: formatModuleLabel(entry.moduleKey),
+			label: entry.name ?? entry.key,
+			description: entry.description,
+		});
 	}
 
 	const groupsByKey = new Map<string, StaffAssignedPermissionGroup>();
@@ -429,11 +398,12 @@ export const buildUpdateStaffRoleBody = (
 	return body;
 };
 
-export const staffRolesQueryOptions = buildStaffQueryOptions<
+export const staffRolesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffRolesResult,
 	StaffRolesQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_ROLES_QUERY_KEY],
 		fetcher: async (client, vars) => {
@@ -458,11 +428,12 @@ export const staffRolesQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const createStaffRoleMutationOptions = buildStaffMutationOptions<
+const createStaffRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	StaffRoleCreated | undefined,
 	CreateStaffRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'create'],
 		mutationFn: (client, variables) =>
@@ -475,11 +446,12 @@ const createStaffRoleMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffRoleDetailsQueryOptions = buildStaffQueryOptions<
+export const staffRoleDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetStaffRoleByIdResult,
 	StaffRoleDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-roles', 'details'],
 		fetcher: async (client, variables) => {
@@ -495,11 +467,12 @@ export const staffRoleDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffRolePermissionKeysQueryOptions = buildStaffQueryOptions<
+export const staffRolePermissionKeysQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffRolePermissionsResult,
 	StaffRolePermissionKeysQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-roles', 'permission-keys'],
 		fetcher: async (client, variables) => {
@@ -517,11 +490,12 @@ export const staffRolePermissionKeysQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffPermissionCatalogQueryOptions = buildStaffQueryOptions<
+export const staffPermissionCatalogQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	StaffGetResponse,
 	StaffPermissionCatalogQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => ['staff-permissions', 'catalog'],
 		fetcher: async (client, variables) => {
@@ -550,11 +524,12 @@ export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
 export const useCreateStaffRoleMutation = () =>
 	useMutation(createStaffRoleMutationOptions);
 
-const updateStaffRoleMutationOptions = buildStaffMutationOptions<
+const updateStaffRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffRoleByIdResult | undefined,
 	UpdateStaffRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-roles', 'update'],
 		mutationFn: (client, variables) =>
@@ -636,11 +611,12 @@ const buildBulkDeleteStaffRolesBody = (
 	),
 });
 
-const bulkDeleteStaffRolesMutationOptions = buildStaffMutationOptions<
+const bulkDeleteStaffRolesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkRoleActionResult | undefined,
 	BulkStaffRoleActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_ROLES_QUERY_KEY, 'bulk-delete'],
 		mutationFn: (client, variables) =>

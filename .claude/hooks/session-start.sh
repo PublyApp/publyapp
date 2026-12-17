@@ -13,14 +13,14 @@ cd "${CLAUDE_PROJECT_DIR:-$(pwd)}"
 
 log() { echo "[session-start] $*" >&2; }
 
-# .NET SDK: global.json pins 10.0.1xx with rollForward latestPatch. The
+# .NET SDK: global.json pins 11.0.1xx with rollForward latestPatch. The
 # dot.net installer host is not reachable from cloud sessions; the Ubuntu
-# archive package is (10.0.1xx band, so it satisfies the pin).
+# archive package is (11.0.1xx band, so it satisfies the pin).
 if ! command -v dotnet >/dev/null 2>&1; then
-	log "installing dotnet-sdk-10.0 (apt)"
+	log "installing dotnet-sdk-11.0 (apt)"
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -qq
-	apt-get install -y -qq dotnet-sdk-10.0 >/dev/null
+	apt-get install -y -qq dotnet-sdk-11.0 >/dev/null
 fi
 
 # just: the justfile needs a recent just (the apt package is too old to parse

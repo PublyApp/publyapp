@@ -1,7 +1,6 @@
 
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 using System.Reflection;
 
 using FluentAssertions;
@@ -10,6 +9,12 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Impersonations.Audit;
+using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.SystemNotices.Audit;
+using PublyApp.Api.Modules.Tenants.Audit;
 
 using Xunit;
 
@@ -26,9 +31,9 @@ public sealed class FindAuditLogsSpec
 		get {
 			return new() {
 			",",
-			$"{AuditActions.LoginSucceeded},",
-			$"{AuditActions.LoginSucceeded},,"
-				+ AuditActions.InvitationCreated,
+			$"{AuthAuditActions.Auth.Login.Succeeded},",
+			$"{AuthAuditActions.Auth.Login.Succeeded},,"
+				+ InvitationAuditActions.Invitation.Created,
 		};
 		}
 	}
@@ -88,7 +93,7 @@ public sealed class FindAuditLogsSpec
 				.SeedAuditLogAsync(
 					this._Fixture.Factory,
 					userId,
-					AuditActions.InvitationCreated
+					InvitationAuditActions.Invitation.Created
 				);
 
 		var url = AuditLogTestHelper.GetFindUrl();
@@ -115,7 +120,7 @@ public sealed class FindAuditLogsSpec
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				userId,
-				AuditActions.LoginSucceeded
+				AuthAuditActions.Auth.Login.Succeeded
 			);
 		}
 
@@ -148,7 +153,7 @@ public sealed class FindAuditLogsSpec
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				actorId,
-				AuditActions.LoginFailed
+				AuthAuditActions.Auth.Login.Failed
 			);
 		}
 
@@ -165,7 +170,7 @@ public sealed class FindAuditLogsSpec
 		result.Counts.ByAction
 			.Should()
 			.Contain(count =>
-				count.Action == AuditActions.LoginFailed
+				count.Action == AuthAuditActions.Auth.Login.Failed
 				&& count.Count >= 2
 			);
 		var actorRow = result.Counts.ByActor
@@ -195,13 +200,13 @@ public sealed class FindAuditLogsSpec
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				actorId,
-				AuditActions.LoginFailed
+				AuthAuditActions.Auth.Login.Failed
 			);
 		var unknownActorRowId =
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				userId: null,
-				AuditActions.LoginFailed
+				AuthAuditActions.Auth.Login.Failed
 			);
 
 		var result = await this._Http.GetOkAsync<FindResponse>(
@@ -233,7 +238,7 @@ public sealed class FindAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			actorId,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			createdAt: new DateTime(
 				2019, 5, 2, 12, 0, 0, DateTimeKind.Utc
 			)
@@ -241,7 +246,7 @@ public sealed class FindAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			actorId,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			createdAt: new DateTime(
 				2019, 5, 10, 12, 0, 0, DateTimeKind.Utc
 			)
@@ -257,7 +262,7 @@ public sealed class FindAuditLogsSpec
 		var scopedRow = scoped.ByAction
 			.Should()
 			.ContainSingle(count =>
-				count.Action == AuditActions.PostCreated
+				count.Action == PostAuditActions.Post.Created
 			)
 			.Subject;
 		scopedRow.Count.Should().Be(1);
@@ -269,7 +274,7 @@ public sealed class FindAuditLogsSpec
 		var unscopedRow = unscoped.ByAction
 			.Should()
 			.ContainSingle(count =>
-				count.Action == AuditActions.PostCreated
+				count.Action == PostAuditActions.Post.Created
 			)
 			.Subject;
 		unscopedRow.Count.Should().BeGreaterOrEqualTo(2);
@@ -314,21 +319,21 @@ public sealed class FindAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.TenantSuspended
+			TenantAuditActions.Tenant.Suspended
 		);
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.TenantReactivated
+			TenantAuditActions.Tenant.Reactivated
 		);
 
 		var url = AuditLogTestHelper.GetFindUrl(
-			actions: [AuditActions.TenantSuspended]
+			actions: [TenantAuditActions.Tenant.Suspended]
 		);
 		var result = await this._Http.GetOkAsync<FindResponse>(url, token);
 		result.Data.Should().AllSatisfy(
 					a => a.Action.Should()
-						.Be(AuditActions.TenantSuspended)
+						.Be(TenantAuditActions.Tenant.Suspended)
 				);
 	}
 
@@ -348,25 +353,25 @@ public sealed class FindAuditLogsSpec
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				userId,
-				AuditActions.LoginSucceeded
+				AuthAuditActions.Auth.Login.Succeeded
 			);
 		var secondLogId =
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				userId,
-				AuditActions.InvitationCreated
+				InvitationAuditActions.Invitation.Created
 			);
 		var thirdLogId =
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				userId,
-				AuditActions.TenantSuspended
+				TenantAuditActions.Tenant.Suspended
 			);
 
 		var url = AuditLogTestHelper.GetFindUrl(
 			actions: [
-				AuditActions.LoginSucceeded,
-				AuditActions.InvitationCreated,
+				AuthAuditActions.Auth.Login.Succeeded,
+				InvitationAuditActions.Invitation.Created,
 			]
 		);
 		var result = await this._Http.GetOkAsync<FindResponse>(url, token);
@@ -389,7 +394,7 @@ public sealed class FindAuditLogsSpec
 
 		var url = AuditLogTestHelper.GetFindUrl(
 			actions: [
-				AuditActions.LoginSucceeded,
+				AuthAuditActions.Auth.Login.Succeeded,
 				"totally.fake",
 			]
 		);
@@ -454,7 +459,7 @@ public sealed class FindAuditLogsSpec
 		// already list more than the old fixed 50 (#2286).
 		var actions = new List<string>();
 		for (var i = 0; i <= AuditActionsRegistry.All.Count; i++) {
-			actions.Add(AuditActions.LoginSucceeded);
+			actions.Add(AuthAuditActions.Auth.Login.Succeeded);
 		}
 
 		var url = AuditLogTestHelper.GetFindUrl(
@@ -525,7 +530,7 @@ public sealed class FindAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.SystemNoticeCreated
+			SystemNoticeAuditActions.System.Notice.Created
 		);
 
 		var url = AuditLogTestHelper.GetFindUrl(
@@ -552,7 +557,7 @@ public sealed class FindAuditLogsSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			userId,
-			AuditActions.ImpersonationStarted
+			ImpersonationAuditActions.Impersonation.Started
 		);
 
 		var now = DateTime.UtcNow;
@@ -586,7 +591,7 @@ public sealed class FindAuditLogsSpec
 				.SeedAuditLogAsync(
 					this._Fixture.Factory,
 					userId,
-					AuditActions.ImpersonationStarted
+					ImpersonationAuditActions.Impersonation.Started
 				);
 
 		// The dashboard sends a date-only start_date (its wire form). It must

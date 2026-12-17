@@ -20,6 +20,10 @@ import {
 	DrawerTrigger,
 } from './drawer';
 
+type OnOpenChange = NonNullable<
+	React.ComponentProps<typeof Drawer>['onOpenChange']
+>;
+
 const noop = () => undefined;
 
 const renderDrawer = ({
@@ -27,7 +31,7 @@ const renderDrawer = ({
 	onOpenChange = noop,
 }: {
 	isOpen?: boolean;
-	onOpenChange?: (isOpen: boolean) => void;
+	onOpenChange?: OnOpenChange;
 } = {}) =>
 	render(
 		<Drawer open={isOpen} onOpenChange={onOpenChange}>
@@ -139,7 +143,7 @@ describe('Drawer', () => {
 	});
 
 	test('header close button requests dismissal through onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<OnOpenChange>();
 		renderDrawer({ onOpenChange });
 
 		fireEvent.click(screen.getByRole('button', { name: 'close' }));
@@ -150,7 +154,7 @@ describe('Drawer', () => {
 	});
 
 	test('pressing Escape requests dismissal through onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<OnOpenChange>();
 		render(
 			<Drawer open={true} onOpenChange={onOpenChange}>
 				<DrawerContent>
@@ -170,7 +174,7 @@ describe('Drawer', () => {
 	});
 
 	test('clicking backdrop requests dismissal through onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<OnOpenChange>();
 		renderDrawer({ onOpenChange });
 
 		const backdrop = document.querySelector('.publy-overlay-backdrop');

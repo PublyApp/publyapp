@@ -46,15 +46,17 @@ import { TOUR_TABS, type TourTabId } from './landing-tour-tabs';
 export const LandingTour = () => {
 	const { t } = useTranslation('landing');
 	const [activeTab, setActiveTab] = useState<TourTabId>('calendar');
-	const [ringPulsing, setRingPulsing] = useState(false);
+	// The tab whose ring pulse has finished: the ring pulses while the active
+	// tab differs from it, and a timer settles it 240 ms after each change.
+	const [settledTab, setSettledTab] = useState<TourTabId>('calendar');
+	const ringPulsing = settledTab !== activeTab;
 	const tabRefs = useRef<Partial<Record<TourTabId, HTMLButtonElement | null>>>(
 		{},
 	);
 	const activeIndex = TOUR_TABS.findIndex((tab) => tab.id === activeTab);
 
 	useEffect(() => {
-		setRingPulsing(true);
-		const timeout = setTimeout(() => setRingPulsing(false), 240);
+		const timeout = setTimeout(() => setSettledTab(activeTab), 240);
 		return () => clearTimeout(timeout);
 	}, [activeTab]);
 

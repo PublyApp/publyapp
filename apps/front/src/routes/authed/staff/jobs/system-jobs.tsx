@@ -7,19 +7,21 @@ import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import { DataTableCursorFooter } from '~/components/table/data-table';
 import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
+import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffDeadLettersQueryOptions,
-	staffJobPermissionsQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
 	toStaffSystemJobDefinitionRows,
 	useStaffSystemJobDefinitionsQuery,
+	staffJobsApi,
 } from '~/lib/query/staff-jobs';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { jobLabel } from './_job-catalogue';
 import {
@@ -71,7 +73,7 @@ const staffSystemJobsQueries = ({
 
 	return {
 		systemJobs: {
-			options: staffSystemJobDefinitionsQueryOptions,
+			options: staffJobsApi.systemJobs,
 			variables: {
 				q: search.q,
 				isEnabled: serverEnabled,
@@ -79,20 +81,20 @@ const staffSystemJobsQueries = ({
 			},
 		},
 		systemJobsOverview: {
-			options: staffSystemJobDefinitionsQueryOptions,
+			options: staffJobsApi.systemJobs,
 			variables: { size: 1 },
 		},
 		queue: {
-			options: staffJobQueueQueryOptions,
+			options: staffJobsApi.queue,
 			variables: { size: 1 },
 		},
 		deadLetters: {
-			options: staffDeadLettersQueryOptions,
+			options: staffJobsApi.deadLetters,
 			variables: { size: 1 },
 		},
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffPermissionsApi.effective,
+			variables: undefined,
 		},
 	};
 };
@@ -115,12 +117,11 @@ const StaffJobsSystemJobsPage = () => {
 		Route.useSearch() as StaffJobsListSearchParamInput,
 	);
 	const navigate = Route.useNavigate();
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffJobsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -174,14 +175,10 @@ const StaffJobsSystemJobsPage = () => {
 	});
 
 	const setFilters = (next: ListFiltersValue): void => {
-		void navigate({
-			search: serializeStaffJobsListSearchParams({
-				...search,
-				isEnabled: (next.state ?? []).join(',') || undefined,
-				family: (next.family ?? []).join(',') || undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			isEnabled: (next.state ?? []).join(',') || undefined,
+			family: (next.family ?? []).join(',') || undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -214,20 +211,12 @@ const StaffJobsSystemJobsPage = () => {
 			columns={columns}
 			defaultColumns={['type', 'what', 'state', 'cron', 'last', 'updatedAt']}
 			lockedColumn="type"
-			sorting={[
-				{ id: controller.sort.id, desc: controller.sort.order === 'desc' },
-			]}
+			sorting={toSortingState(controller.sort)}
 			onSortingChange={(next) =>
-				controller.onSortChange(
-					next[0]
-						? { id: next[0].id, order: next[0].desc ? 'desc' : 'asc' }
-						: undefined,
-				)
+				controller.onSortChange(fromSortingState(next))
 			}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			filters={systemJobFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}

@@ -1,17 +1,21 @@
 import { expect, test, vi } from 'vitest';
 
+import type { LogMeta } from '@org/shared-ts/lib/logger/logger.types';
+
+type LogFn = (message: string, meta?: LogMeta) => void;
+
 const { warnSpy, errorSpy } = vi.hoisted(() => {
-	const warnSpy = vi.fn();
-	const errorSpy = vi.fn();
+	const warnSpy = vi.fn<LogFn>();
+	const errorSpy = vi.fn<LogFn>();
 	return { warnSpy, errorSpy };
 });
 
 vi.mock('@org/shared-ts/lib/logger', () => ({
 	logger: {
-		warn: (...args: unknown[]) => warnSpy(...args),
-		info: vi.fn(),
-		error: (...args: unknown[]) => errorSpy(...args),
-		debug: vi.fn(),
+		warn: (...args: Parameters<LogFn>) => warnSpy(...args),
+		info: vi.fn<LogFn>(),
+		error: (...args: Parameters<LogFn>) => errorSpy(...args),
+		debug: vi.fn<LogFn>(),
 	},
 	toLogError: (error: unknown) =>
 		error instanceof Error ? error : new Error(String(error)),
@@ -29,7 +33,9 @@ test('tryCatchWrapper returns the sync handler value when it returns one', () =>
 });
 
 test('tryCatchWrapper routes a sync handler throw through the onError handler and returns its result', () => {
-	const onError = vi.fn().mockReturnValue('recovered');
+	const onError = vi
+		.fn<(error: unknown) => string>()
+		.mockReturnValue('recovered');
 	const handler = () => {
 		throw new Error('boom');
 	};
@@ -53,7 +59,9 @@ test('tryCatchWrapper awaits the async handler resolution and returns the resolv
 });
 
 test('tryCatchWrapper routes an async handler rejection through the onError handler', async () => {
-	const onError = vi.fn().mockReturnValue('async-recovered');
+	const onError = vi
+		.fn<(error: unknown) => string>()
+		.mockReturnValue('async-recovered');
 	const handler = async () => {
 		throw new Error('async-boom');
 	};
@@ -76,7 +84,9 @@ test('tryCatchWrapper attaches .catch to a sync handler that returned a rejectin
 	// collapses sync-vs-promise into one branch would return the pending
 	// promise here, the test would receive a pending promise where it
 	// expects a value, and every caller would silently hang.
-	const onError = vi.fn().mockReturnValue('sync-promise-recovered');
+	const onError = vi
+		.fn<(error: unknown) => string>()
+		.mockReturnValue('sync-promise-recovered');
 	const handler = (): Promise<never> => {
 		return Promise.reject(new Error('sync-promise-boom'));
 	};

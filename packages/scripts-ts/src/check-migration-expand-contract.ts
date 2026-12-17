@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -570,10 +571,7 @@ export const hasBlockingExpandContractIssues = async (options) =>
 		(issue) => issue.level === 'error',
 	).length > 0;
 
-if (
-	process.argv[1] &&
-	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isDirectRun(import.meta.url)) {
 	const findings = await findMigrationExpandContractIssues({
 		rootDir: process.cwd(),
 	});

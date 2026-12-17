@@ -13,6 +13,11 @@ export const toSortingState = (sort: SortState): SortingState => [
 	{ id: sort.id, desc: sort.order === 'desc' },
 ];
 
+export const fromSortingState = (
+	sorting: SortingState,
+): SortState | undefined =>
+	fromTableSortDescriptor(toTableSortDescriptor(sorting));
+
 /** TanStack `SortingState` → local table-sort descriptor. */
 export const toTableSortDescriptor = (
 	sorting: SortingState,

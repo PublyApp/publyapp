@@ -7,8 +7,6 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Jobs.Entities;
 
-using Quartz;
-
 namespace PublyApp.Api.Modules.Jobs.Services;
 
 public record FindSystemJobDefinitionsArgs(
@@ -171,7 +169,7 @@ public class SystemJobDefinitionQueryService(
 		CancellationToken cancellationToken = default
 	) {
 		var effectiveLimit = args.Limit
-			?? AppEnvironment.Instance.PAGINATION_DEFAULT_LIMIT;
+			?? AppEnvironment.DEFAULT_PAGE_LIMIT;
 
 		var query =
 			from definition in dbContext.SystemJobDefinition.AsNoTracking()

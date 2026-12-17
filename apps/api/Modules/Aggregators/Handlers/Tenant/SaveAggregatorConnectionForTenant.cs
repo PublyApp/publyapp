@@ -10,9 +10,9 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Handlers.Tenant;
@@ -89,7 +89,7 @@ public sealed class SaveAggregatorConnectionForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.AggregatorConnectionSaved,
+				Action: AggregatorAuditActions.Aggregator.Connection.Saved,
 				TargetId: saved.Connection.Id,
 				Details: new { TenantId = tenantId, Kind = kind, saved.Connection.KeyHint }
 			),

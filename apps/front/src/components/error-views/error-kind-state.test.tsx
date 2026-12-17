@@ -5,7 +5,9 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-const routerMock = vi.hoisted(() => ({ invalidate: vi.fn() }));
+const routerMock = vi.hoisted(() => ({
+	invalidate: vi.fn<() => Promise<void>>(),
+}));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
 	const actual =
@@ -32,10 +34,17 @@ afterEach(() => {
 	routerMock.invalidate.mockReset();
 });
 
+const TONE_CLASS = {
+	info: 'status-open',
+	neutral: 'status-closed',
+	warning: 'status-pending',
+	danger: 'status-breached',
+} as const;
+
 type Expected = {
 	kind: 'offline' | 'not_found' | 'forbidden' | 'server' | 'unknown';
 	icon: string;
-	tone: string;
+	tone: keyof typeof TONE_CLASS;
 	role: 'status' | 'alert';
 	links: number;
 	buttons: number;
@@ -92,12 +101,9 @@ describe('ErrorKindState — ShopKart per-kind mapping', () => {
 
 			const root = screen.getByTestId('state');
 			expect(root.getAttribute('role')).toBe(role);
-			expect(root.getAttribute('data-presentation')).toBe('status');
-			expect(root.querySelector('.publy-status-ring')).not.toBeNull();
-			expect(root.querySelector('.publy-empty-ring')).toBeNull();
-			expect(
-				root.querySelector('.publy-state-icon')?.getAttribute('data-tone'),
-			).toBe(tone);
+			expect(root.querySelector('[aria-hidden="true"]')?.innerHTML).toContain(
+				TONE_CLASS[tone],
+			);
 			expect(root.querySelector(`svg.tabler-icon-${icon}`)).not.toBeNull();
 			expect(within(root).queryAllByRole('link')).toHaveLength(links);
 			expect(within(root).queryAllByRole('button')).toHaveLength(buttons);
@@ -123,8 +129,6 @@ describe('ErrorKindState — inline panel', () => {
 
 		const root = screen.getByTestId('panel');
 		expect(screen.getByText('not-found-sentence')).toBeTruthy();
-		expect(root.getAttribute('data-presentation')).toBe('status');
-		expect(root.querySelector('.publy-empty-ring')).toBeNull();
 		expect(within(root).getAllByRole('button')).toHaveLength(1);
 		expect(within(root).queryAllByRole('link')).toHaveLength(0);
 	});

@@ -98,6 +98,14 @@ public static partial class Routes {
 			}
 		}
 
+		/// <summary>Tenant API routes (tenant self-service, read-only)</summary>
+		public static class ForTenant {
+			public const string Root = "/roles";
+			public const string Find = "/";
+			public const string Get = "/{roleId}";
+			public const string Permissions = "/{roleId}/permissions";
+		}
+
 		/// <summary>Tenant role routes (staff viewing tenant roles)</summary>
 		public static class ForTenantAsStaff {
 			public const string Root = "/tenants/{tenantId}/roles";

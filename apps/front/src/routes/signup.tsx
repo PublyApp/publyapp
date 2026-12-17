@@ -3,7 +3,7 @@ import { IconAlertCircle, IconInfoCircle } from '@tabler/icons-react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AuthAlert } from '~/components/auth/auth-alert';
@@ -13,7 +13,12 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { FEATURES } from '~/lib/flags';
+import {
+	applyValidationFailure,
+	type TranslateFieldError,
+} from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { registerAndRequestEmailVerification } from '~/lib/server/auth-actions';
 
 import {
@@ -22,6 +27,7 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
+import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type SignUpFormValues = {
 	firstName: string;
@@ -36,10 +42,7 @@ const getSignUpFormSchema = (t: Translate) =>
 	z.object({
 		firstName: z.string().trim().min(1, t('first-name-required')),
 		lastName: z.string().trim().min(1, t('last-name-required')),
-		email: z
-			.string()
-			.max(120)
-			.pipe(z.email(t('enter-valid-email-address'))),
+		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
 		password: z
 			.string()
 			.min(
@@ -65,9 +68,38 @@ const SignUpTermsFooter = () => {
 	);
 };
 
+type SignupFailureHandlers = {
+	fallbackMessage: string;
+	translateFieldError: TranslateFieldError;
+	setError: UseFormSetError<SignUpFormValues>;
+	setErrorMessage: (message: string) => void;
+};
+
+const SIGNUP_FIELDS = ['firstName', 'lastName', 'email', 'password'] as const;
+
+const handleSignupFailure = (
+	error: unknown,
+	handlers: SignupFailureHandlers,
+) => {
+	const failure = toApiFailure(error);
+
+	const mappedToField = applyValidationFailure(
+		failure,
+		SIGNUP_FIELDS,
+		handlers.setError,
+		handlers.translateFieldError,
+	);
+	if (!mappedToField) {
+		handlers.setErrorMessage(
+			getFailureMessage(failure, { fallback: handlers.fallbackMessage }),
+		);
+	}
+};
+
 const SignUpRoute = () => {
 	const navigate = useNavigate();
 	const { t } = useTranslation(['auth', 'common']);
+	const translateFieldError = useFieldErrorTranslator();
 	const [errorMessage, setErrorMessage] = useState('');
 	const signupsEnabled = FEATURES.auth.signupsEnabled;
 	const isHydrated = useHydrated();
@@ -125,38 +157,12 @@ const SignUpRoute = () => {
 				});
 			}
 		} catch (error) {
-			const failure = toApiFailure(error);
-
-			if (failure.kind === 'validation') {
-				const formFields: Array<keyof SignUpFormValues> = [
-					'firstName',
-					'lastName',
-					'email',
-					'password',
-				];
-				let mappedToField = false;
-				for (const field of formFields) {
-					const message = failure.fieldErrors[field]?.[0];
-					if (message) {
-						setError(field, { message });
-						mappedToField = true;
-					}
-				}
-				if (!mappedToField) {
-					setErrorMessage(
-						getFailureMessage(failure, {
-							fallback: t('common:an-error-occurred'),
-						}),
-					);
-				}
-				return;
-			}
-
-			setErrorMessage(
-				getFailureMessage(failure, {
-					fallback: t('common:an-error-occurred'),
-				}),
-			);
+			handleSignupFailure(error, {
+				fallbackMessage: t('common:an-error-occurred'),
+				translateFieldError,
+				setError,
+				setErrorMessage,
+			});
 		}
 	};
 

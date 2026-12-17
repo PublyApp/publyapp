@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
@@ -85,7 +85,7 @@ public sealed class AssignTenantRolePermissionAsStaff {
 				await auditLogService.LogAsync(
 					new CreateAuditLogArgs(
 						UserId: account.UserId,
-						Action: AuditActions.TenantRolePermissionsAssigned,
+						Action: RoleAuditActions.Tenant.Role.Permissions.Assigned,
 						TargetId: roleIdGuid,
 						Details: new {
 							TenantId = tenantIdGuid,

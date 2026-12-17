@@ -1,0 +1,132 @@
+using System.Net;
+
+using FluentAssertions;
+
+using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
+
+using Xunit;
+
+namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
+
+// Reads the shared seeded Acme/TechStart tenants; joins the Acme collection so
+// it never races the classes that suspend or mutate them.
+[Collection("AcmeTenantMutation")]
+public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
+	private readonly HttpClient _Http;
+	private readonly TestAuthClient _AuthClient;
+
+	public FindTenantUsersForTenantSpec(ApiFixture fixture) {
+		this._Http = fixture.HttpClient;
+		this._AuthClient = new TestAuthClient(this._Http);
+	}
+
+	private static string _Url(string query = "") {
+		return PathUtils.Join(
+			Routes.Tenant.Root,
+			Routes.Users.ForTenant.Root,
+			Routes.Users.ForTenant.Find
+		) + query;
+	}
+
+	private async Task<HttpResponseMessage> _GetAsync(
+		string? token,
+		Guid? tenantId,
+		string query = ""
+	) {
+		using var request = new HttpRequestMessage(HttpMethod.Get, FindTenantUsersForTenantSpec._Url(query));
+		if (token is not null) {
+			_ = request.WithSessionToken(token);
+		}
+		if (tenantId is { } id) {
+			_ = request.WithTenantId(id);
+		}
+		return await this._Http.SendAsync(request);
+	}
+
+	[Fact]
+	public async Task ItShouldListOnlyItsOwnTenantMembers() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?limit=100");
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var result = await response.Content.ReadFromJsonAsync<FindTenantUsersAsStaffResult>();
+		Assert.NotNull(result);
+		var emails = result.Data.Select(d => d.Email).ToList();
+		emails.Should().Contain(TestConstants.AcmeAdminEmail);
+		emails.Should().Contain(TestConstants.AcmeUserEmail);
+		emails.Should().NotContain(TestConstants.TechStartAdminEmail);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAForgedTenantHeaderPointingAtAnotherTenant() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var techStartToken = await this._AuthClient.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var response = await this._GetAsync(techStartToken, acmeId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync("forbidden");
+	}
+
+	[Fact]
+	public async Task ItShouldReturnForbiddenForAMemberWithoutMembersView() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsync(
+			TestConstants.AcmeUserEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var response = await this._GetAsync(token, acmeId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+	}
+
+	[Fact]
+	public async Task ItShouldReturnUnauthorizedWhenAnonymous() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		using var response = await this._GetAsync(null, acmeId);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectAMalformedCursorWithBadRequest() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?cursor=not-a-guid");
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectAnUnknownSortIdWithBadRequest() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?sort_id=not_real");
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		await response.ShouldBeProblemAsync(ResponseKeys.BadRequest);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectAnUnknownStatusWithValidationProblem() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?status=bogus");
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+}

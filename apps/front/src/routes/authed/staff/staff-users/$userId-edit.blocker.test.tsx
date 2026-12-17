@@ -1,3 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router';
+import type { AnyRouter } from '@tanstack/react-router';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
 /**
  * #1314-r1 MAJOR regression guard: the both-dirty save→redirect path driven
@@ -23,24 +41,10 @@
  * change-email dialog. Nothing about the blocker predicate is re-implemented
  * or re-declared here.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+	addChildrenOf,
+	widenOptions,
+} from '~/__tests__/support/preload-harness';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
@@ -51,16 +55,31 @@ const DETAIL_ROUTE_PATH = '/staff/staff-users/$userId';
 const editUrl = (userId: string) => `/staff/staff-users/${userId}/edit`;
 const detailUrl = (userId: string) => `/staff/staff-users/${userId}`;
 
+type StaffUsersQueryModule = typeof import('~/lib/query/staff-users');
+type MutationToastModule =
+	typeof import('~/lib/mutation-feedback/mutation-toast');
+type UpdateStaffUserFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserMutation']
+>['mutateAsync'];
+type UpdateStaffUserRolesFn = ReturnType<
+	StaffUsersQueryModule['useUpdateStaffUserRolesMutation']
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	toStaffUserDetails: vi.fn(),
-	toAssignedStaffRoles: vi.fn(),
-	useUpdateStaffUserMutation: vi.fn(),
-	useUpdateStaffUserRolesMutation: vi.fn(),
-	updateStaffUser: vi.fn(),
-	updateStaffUserRoles: vi.fn(),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
+	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
+	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
+	useUpdateStaffUserMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserFn; isPending: boolean }>(),
+	useUpdateStaffUserRolesMutation:
+		vi.fn<() => { mutateAsync: UpdateStaffUserRolesFn; isPending: boolean }>(),
+	updateStaffUser: vi.fn<UpdateStaffUserFn>(),
+	updateStaffUserRoles: vi.fn<UpdateStaffUserRolesFn>(),
+	toastSuccess:
+		vi.fn<MutationToastModule['toastLocalMutationResult']['success']>(),
+	toastError: vi.fn<MutationToastModule['toastLocalMutationResult']['error']>(),
+	displayLocalMutationFailure: vi
+		.fn<MutationToastModule['displayLocalMutationFailure']>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -189,17 +208,9 @@ vi.mock('./_change-email-dialog', () => ({
 	ChangeStaffUserEmailDialog: () => null,
 }));
 
-import { Route as StaffUserEditRoute } from './$userId-edit';
+import { settledQuery } from '~/test-helpers/build-query-result';
 
-const settledQuery = (data: unknown) => ({
-	data,
-	error: null,
-	isPending: false,
-	isError: false,
-	isFetching: false,
-	isSuccess: true,
-	refetch: () => Promise.resolve(),
-});
+import { Route as StaffUserEditRoute } from './$userId-edit';
 
 /**
  * `createFileRoute(...)(options)` does not attach id/path/parent — the
@@ -210,9 +221,6 @@ const settledQuery = (data: unknown) => ({
 // from the exported `options` union; the helper is the ONE widening point
 // (a single assert through a named shape), matching the repo's other
 // real-route suites.
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
 const mountRealRoute = <TRoute,>(
 	route: TRoute,
 	options: Record<string, unknown>,
@@ -227,13 +235,10 @@ const mountRealRoute = <TRoute,>(
 /** Browser histories leak window-level listeners across tests; every
  * harness registers here and is destroyed on teardown. Memory history never
  * registers one, but uniform teardown keeps the harness honest. */
-const openHistories: { destroy: () => void }[] = [];
-
-const destroyOpenHistories = (): void => {
-	while (openHistories.length > 0) {
-		openHistories.pop()?.destroy();
-	}
-};
+import {
+	destroyOpenHistories,
+	registerOpenHistory,
+} from '~/test-helpers/history-tracker';
 
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
@@ -266,10 +271,6 @@ const buildHarness = () => {
 		),
 	});
 
-	const addChildrenOf = (route: unknown) => {
-		return widenOptions<{ addChildren: (children: unknown[]) => void }>(route)
-			.addChildren;
-	};
 	const routeTree = addChildrenOf(rootRoute)([
 		addChildrenOf(layoutRoute)([editRoute, detailStubRoute]),
 	]);
@@ -302,7 +303,7 @@ const buildHarness = () => {
 
 const renderAtEdit = async () => {
 	const harness = buildHarness();
-	openHistories.push(harness.history);
+	registerOpenHistory(harness.history);
 
 	render(
 		<QueryClientProvider client={harness.queryClient}>
@@ -330,14 +331,16 @@ describe('#1314-r1 staff-user edit nav guard (real router)', () => {
 			isFullAccess: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
+			createdAt: null,
+			updatedAt: null,
+			displayName: 'Alex User',
 		}));
-		mocks.toAssignedStaffRoles.mockImplementation(
-			(payload: { assignedRoles?: Array<{ id: string }> } | undefined | null) =>
-				(payload?.assignedRoles ?? []).map((role) => ({
-					id: role.id,
-					name: role.id === 'role-1' ? 'Publishing' : 'Billing',
-					description: null,
-				})),
+		mocks.toAssignedStaffRoles.mockImplementation((payload) =>
+			(payload?.assignedRoles ?? []).map((role) => ({
+				id: role.id ?? '',
+				name: role.id === 'role-1' ? 'Publishing' : 'Billing',
+				description: null,
+			})),
 		);
 		mocks.useUpdateStaffUserMutation.mockReturnValue({
 			mutateAsync: mocks.updateStaffUser,
@@ -348,9 +351,7 @@ describe('#1314-r1 staff-user edit nav guard (real router)', () => {
 			isPending: false,
 		});
 		mocks.updateStaffUser.mockResolvedValue({ id: USER_A });
-		mocks.updateStaffUserRoles.mockResolvedValue({
-			assignedRoles: [{ id: 'role-1' }],
-		});
+		mocks.updateStaffUserRoles.mockResolvedValue({ id: USER_A });
 	});
 
 	afterEach(() => {

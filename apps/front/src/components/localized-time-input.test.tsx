@@ -8,7 +8,7 @@ import { LocalizedTimeInput } from './localized-time-input';
 
 afterEach(cleanup);
 
-const renderInput = (locale: string, onInvalid = vi.fn()) =>
+const renderInput = (locale: string, onInvalid = vi.fn<() => void>()) =>
 	render(
 		<LocalizedTimeInput
 			locale={locale}
@@ -16,7 +16,7 @@ const renderInput = (locale: string, onInvalid = vi.fn()) =>
 			ariaLabel="Time"
 			errorMessage="Invalid time"
 			testId="time"
-			onChange={vi.fn()}
+			onChange={vi.fn<(value: string | undefined) => void>()}
 			onInvalid={onInvalid}
 		/>,
 	);
@@ -35,7 +35,7 @@ describe('LocalizedTimeInput (#2410)', () => {
 	});
 
 	test('an invalid entry shows its message and calls onInvalid', () => {
-		const onInvalid = vi.fn();
+		const onInvalid = vi.fn<() => void>();
 		renderInput('fr', onInvalid);
 		const field = screen.getByTestId('time');
 		fireEvent.change(field, { target: { value: '25:99' } });
@@ -54,7 +54,7 @@ describe('LocalizedTimeInput (#2410)', () => {
 				testId="time-en"
 				// @ts-expect-error inputMode is not a prop of the time field
 				inputMode="numeric"
-				onChange={vi.fn()}
+				onChange={vi.fn<(value: string | undefined) => void>()}
 			/>,
 		);
 		expect(screen.getByTestId('time-en').getAttribute('inputmode')).toBe(
@@ -72,7 +72,7 @@ describe('LocalizedTimeInput (#2410)', () => {
 				errorMessage="Invalid time"
 				testId="time-invalid"
 				invalid
-				onChange={vi.fn()}
+				onChange={vi.fn<(value: string | undefined) => void>()}
 			/>,
 		);
 		expect(screen.getByTestId('time-invalid')).toBeTruthy();

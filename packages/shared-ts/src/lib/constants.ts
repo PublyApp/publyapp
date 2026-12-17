@@ -433,9 +433,8 @@ export const MAX_ROLES_PER_ACCOUNT = 5;
 /**
  * Max items per staff/tenant bulk action (revoke / suspend / reactivate /
  * delete invitations, users, roles, tenant-user company associations).
- * Mirrors the C# validator `MustBeRequiredGuidArray(maxCount: 100)` used in
- * every Bulk*StaffInvitations / BulkSuspend / BulkReactivate / BulkDelete /
- * TenantUserCompanyActionsForStaff handler. Keep the two values in sync.
+ * Mirrors `BulkGuidIdsValidator.MaxCount` (apps/api/Lib/Validation), the base
+ * of every bulk action validator. Keep the two values in sync.
  */
 export const BULK_ACTION_MAX_COUNT = 100;
 

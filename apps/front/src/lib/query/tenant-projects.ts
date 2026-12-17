@@ -1,17 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type { FindProjectsForTenantResponse } from '@org/client-ts/models/index';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+
+import { tenant } from './kit';
 
 export type TenantProjectListItem = {
 	id: string;
 	name: string;
 };
-
-/** @internal Unscoped — use via `scopedKey('tenant', …)`. */
-const TENANT_PROJECTS_QUERY_KEY = ['tenant-projects'] as const;
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -46,28 +42,14 @@ export const toTenantProjectItems = (
 	return items;
 };
 
-export const tenantProjectsQueryOptions = buildTenantQueryOptions<
-	ApiClient,
-	FindProjectsForTenantResponse,
-	{ tenantId: string }
->(
-	{
-		queryKeyFn: () => [...TENANT_PROJECTS_QUERY_KEY],
-		fetcher: async (client) => {
-			const result = await client.projects.get();
-
-			if (!result) {
-				throw new Error('tenant projects result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+/** The `tenant-projects` family (#2766): the tenant's project list, read
+ * through the client of the tenant the variables name. */
+export const tenantProjectsApi = router(['tenant', 'tenant-projects'], {
+	list: tenant.query<FindProjectsForTenantResponse, { tenantId: string }>({
+		resource: 'tenant projects',
+		fetch: (client) => client.projects.get(),
+	}),
+});
 
 export const useTenantProjectsQuery = (variables: { tenantId: string }) =>
-	useQuery({
-		queryKey: tenantProjectsQueryOptions.queryKey(variables),
-		queryFn: () => tenantProjectsQueryOptions.fetcher(variables),
-	});
+	tenantProjectsApi.list.useQuery({ variables });

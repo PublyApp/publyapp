@@ -24,11 +24,14 @@ import type { PostStatus, PostSummary, PostsResponse } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { messageText } from '@/lib/i18n';
 import type { MessageSpec } from '@/lib/i18n';
+import { runWithFlag } from '@org/shared-ts/lib/run-with-flag';
 
 const STATUS_LABEL_KEY = {
 	draft: 'mobile-status-draft',
 	scheduled: 'mobile-status-scheduled',
 	published: 'mobile-status-published',
+	partial: 'mobile-status-partial',
+	failed: 'mobile-status-failed',
 } as const satisfies Record<PostStatus, string>;
 
 const STATUS_CLASS = {
@@ -38,6 +41,11 @@ const STATUS_CLASS = {
 	},
 	scheduled: { pill: 'bg-chip-pending-bg', text: 'text-chip-pending-text' },
 	published: { pill: 'bg-chip-active-bg', text: 'text-chip-active-text' },
+	partial: { pill: 'bg-chip-pending-bg', text: 'text-chip-pending-text' },
+	failed: {
+		pill: 'bg-card border border-destructive',
+		text: 'text-destructive',
+	},
 } satisfies Record<PostStatus, { pill: string; text: string }>;
 
 const formatDate = (isoDate: string, language: string): string => {
@@ -99,19 +107,23 @@ const PostsScreen = () => {
 		return `/posts?${params.toString()}`;
 	}, []);
 
-	const load = useCallback(async () => {
-		setErrorMessage(null);
-		nextCursorRef.current = null;
-		setLoadMoreError(false);
-		try {
-			const result = await request<PostsResponse>(buildUrl(null));
-			setPosts(result.data);
-			nextCursorRef.current = result.nextCursor;
-		} catch (error) {
-			setPosts([]);
-			setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
-		}
-	}, [request, buildUrl]);
+	// Starts from the initial state (no error, no cursor); `restart` resets it
+	// from the retry handler, so nothing here sets state before its first await.
+	// A promise chain, not an async body: state is only set from its callbacks.
+	const load = useCallback(
+		() =>
+			request<PostsResponse>(buildUrl(null)).then(
+				(result) => {
+					setPosts(result.data);
+					nextCursorRef.current = result.nextCursor;
+				},
+				(error: unknown) => {
+					setPosts([]);
+					setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
+				},
+			),
+		[request, buildUrl],
+	);
 
 	useEffect(() => {
 		void load();
@@ -127,21 +139,23 @@ const PostsScreen = () => {
 		) {
 			return;
 		}
-		loadingMoreRef.current = true;
-		setIsLoadingMore(true);
-		setLoadMoreError(false);
-		try {
-			const result = await request<PostsResponse>(buildUrl(nextCursor));
-			setPosts((prev) =>
-				prev === null ? result.data : [...prev, ...result.data],
-			);
-			nextCursorRef.current = result.nextCursor;
-		} catch {
-			setLoadMoreError(true);
-		} finally {
-			setIsLoadingMore(false);
-			loadingMoreRef.current = false;
-		}
+		await runWithFlag(
+			(isOn) => {
+				loadingMoreRef.current = isOn;
+				setIsLoadingMore(isOn);
+			},
+			async () => {
+				setLoadMoreError(false);
+				await request<PostsResponse>(buildUrl(nextCursor))
+					.then((result) => {
+						setPosts((prev) =>
+							prev === null ? result.data : [...prev, ...result.data],
+						);
+						nextCursorRef.current = result.nextCursor;
+					})
+					.catch(() => setLoadMoreError(true));
+			},
+		);
 	}, [posts, request, buildUrl]);
 
 	if (posts === null) {
@@ -153,6 +167,9 @@ const PostsScreen = () => {
 			<ErrorState
 				message={messageText(errorMessage)}
 				onRetry={() => {
+					setErrorMessage(null);
+					nextCursorRef.current = null;
+					setLoadMoreError(false);
 					setPosts(null);
 					void load();
 				}}

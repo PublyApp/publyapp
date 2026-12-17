@@ -14,6 +14,10 @@ public sealed class SocialAdapterRegistry : ISocialAdapterRegistry {
 		this._Publishers = SocialAdapterRegistry._Index(publishers, publisher => publisher.Networks);
 	}
 
+	public bool Supports(SocialProvider network) {
+		return this._Publishers.ContainsKey(network);
+	}
+
 	public ISocialPublisher Publisher(SocialProvider network) {
 		return this._Publishers.TryGetValue(network, out var publisher)
 			? publisher

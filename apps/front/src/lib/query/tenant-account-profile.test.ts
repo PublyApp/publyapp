@@ -1,39 +1,19 @@
 import { describe, expect, test, vi } from 'vitest';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import {
-	accountProfileQueryOptions,
 	buildUpdateAccountProfileBody,
+	tenantAccountProfileApi,
 	toAccountProfile,
 } from './tenant-account-profile';
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
-		getOrCreateClient: vi.fn(),
+		getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
-
-/** A Kiota payload with its `getValue()` wrappers recursively stripped. */
-type Unwrapped =
-	| string
-	| number
-	| boolean
-	| null
-	| Unwrapped[]
-	| { [key: string]: Unwrapped };
-
-const unwrapUntyped = (value: unknown): Unwrapped => {
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'getValue' in value &&
-		typeof (value as { getValue: unknown }).getValue === 'function'
-	) {
-		return (value as { getValue: () => Unwrapped }).getValue() as Unwrapped;
-	}
-
-	return value as Unwrapped;
-};
 
 describe('toAccountProfile', () => {
 	test('normalizes a full role result', () => {
@@ -91,7 +71,7 @@ describe('buildUpdateAccountProfileBody', () => {
 
 	test('strips the API origin off a same-origin /files/ avatar before sending', () => {
 		expect(
-			unwrapUntyped(
+			untypedToJson(
 				buildUpdateAccountProfileBody({
 					tenantId: 't-1',
 					avatarUrl:
@@ -103,7 +83,7 @@ describe('buildUpdateAccountProfileBody', () => {
 
 	test('leaves an externally hosted avatar URL untouched', () => {
 		expect(
-			unwrapUntyped(
+			untypedToJson(
 				buildUpdateAccountProfileBody({
 					tenantId: 't-1',
 					avatarUrl: 'https://cdn.example.com/avatar.png',
@@ -126,10 +106,15 @@ describe('buildUpdateAccountProfileBody', () => {
 	});
 });
 
-describe('accountProfileQueryOptions', () => {
-	test('factory key is the key the hook built before extraction', () => {
+describe('tenantAccountProfileApi', () => {
+	test('the profile leaf is keyed under the family and the tenant', () => {
 		expect(
-			accountProfileQueryOptions.queryKey({ tenantId: 'tenant-42' }),
-		).toEqual(['tenant', 'account-profile', 'tenant-42']);
+			tenantAccountProfileApi.profile.getKey({ tenantId: 'tenant-42' }),
+		).toEqual([
+			'tenant',
+			'tenant-account-profile',
+			'profile',
+			{ tenantId: 'tenant-42' },
+		]);
 	});
 });

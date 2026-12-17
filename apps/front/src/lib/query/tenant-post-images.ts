@@ -10,7 +10,7 @@ import { resolveApiFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { PostImageAttached } from '@org/client-ts/models/index';
 import {
-	buildTenantMutationOptions,
+	buildScopedMutationOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -114,11 +114,12 @@ export const buildAttachPostImageBody = async (
 	input: AttachPostImageInput,
 ): Promise<MultipartBody> => buildMultipart({ file: input.file });
 
-const attachPostImageMutationOptions = buildTenantMutationOptions<
+const attachPostImageMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	PostImageAttached | undefined,
 	AttachPostImageInput
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_POST_IMAGE_MUTATION_KEY, 'attach'],
 		mutationFn: async (client, variables) =>
@@ -143,11 +144,12 @@ export const useAttachPostImageMutation = () =>
 
 // ── Remove one image (DELETE by asset id) ──────────────────────────
 
-const removePostImageMutationOptions = buildTenantMutationOptions<
+const removePostImageMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{ postId: string; tenantId: string; assetId: string; segmentId?: string }
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_POST_IMAGE_MUTATION_KEY, 'remove'],
 		mutationFn: async (client, variables) =>
@@ -162,7 +164,7 @@ export const useRemovePostImageMutation = () =>
 
 // ── Alt text (PATCH one image by asset id) ─────────────────────────
 
-const updatePostImageAltMutationOptions = buildTenantMutationOptions<
+const updatePostImageAltMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{
@@ -173,6 +175,7 @@ const updatePostImageAltMutationOptions = buildTenantMutationOptions<
 		segmentId?: string;
 	}
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_POST_IMAGE_MUTATION_KEY, 'alt'],
 		mutationFn: async (client, variables) =>
@@ -194,7 +197,7 @@ export const buildReorderPostImagesBody = (assetIds: string[]) => ({
 	assetIds: createUntypedArray(assetIds.map((id) => createUntypedString(id))),
 });
 
-const reorderPostImagesMutationOptions = buildTenantMutationOptions<
+const reorderPostImagesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	unknown,
 	{
@@ -204,6 +207,7 @@ const reorderPostImagesMutationOptions = buildTenantMutationOptions<
 		segmentId?: string;
 	}
 >(
+	'tenant',
 	{
 		mutationKeyFn: () => [...TENANT_POST_IMAGE_MUTATION_KEY, 'reorder'],
 		mutationFn: async (client, variables) =>

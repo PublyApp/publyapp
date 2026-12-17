@@ -22,7 +22,6 @@
 	"event": "Événement",
 	"export": "Exporter",
 	"export-audit-logs-current-filters": "Exporter tous les journaux d'audit correspondant aux filtres actuels.",
-	"exporting": "Exportation…",
 	"failed-to-load-activity": "Impossible de charger l'activité récente",
 	"failed-to-load-activity-description": "Les derniers événements d'audit n'ont pas pu être chargés. Réessayez.",
 	"format": "Format d'export",

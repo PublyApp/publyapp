@@ -9,10 +9,10 @@ import { test } from 'vitest';
 
 const execFileAsync = promisify(execFile);
 
-// Absolute path to the script. Resolved from repo root (../../ from packages/scripts-ts).
-const repoRoot = path.resolve(process.cwd(), '../..');
+import { repoRoot } from './repo-root.ts';
+
 const scriptPath = path.resolve(
-	repoRoot,
+	repoRoot(),
 	'packages/scripts-ts/src/gen-reason-ref.ts',
 );
 
@@ -493,7 +493,7 @@ test('malformed confession: missing steps array fails loudly', async () => {
 // is the standing proof that the r13 defect (a covered step sitting unpinned)
 // cannot return: the test goes red the moment a manifest step lacks a pin.
 test('reads the REAL reason-guard-ref.json from disk and verifies integrity', async () => {
-	const realRefPath = path.join(repoRoot, outputPath);
+	const realRefPath = path.join(repoRoot(), outputPath);
 	const raw = await readFile(realRefPath, 'utf8');
 	const ref = JSON.parse(raw) as {
 		pinned_step_ids?: string[];
@@ -519,7 +519,10 @@ test('reads the REAL reason-guard-ref.json from disk and verifies integrity', as
 	}
 
 	// #1809 r13 completeness: every reconciled manifest step must be pinned.
-	const manifestRaw = await readFile(path.join(repoRoot, manifestPath), 'utf8');
+	const manifestRaw = await readFile(
+		path.join(repoRoot(), manifestPath),
+		'utf8',
+	);
 	const manifest = JSON.parse(manifestRaw) as {
 		steps?: Record<string, unknown>;
 	};
@@ -539,7 +542,7 @@ test('reads the REAL reason-guard-ref.json from disk and verifies integrity', as
 // reads the REAL committed reference and pins the truth, so a regeneration
 // that reintroduces the false claim goes red.
 test('reads the REAL reason-guard-ref.json $comment and verifies it does not claim a HEAD fallback', async () => {
-	const realRefPath = path.join(repoRoot, outputPath);
+	const realRefPath = path.join(repoRoot(), outputPath);
 	const raw = await readFile(realRefPath, 'utf8');
 	const ref = JSON.parse(raw) as { $comment?: string[] };
 

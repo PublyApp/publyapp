@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	getRequestHeader: vi.fn(),
-	setCookie: vi.fn(),
-	isProductionRuntime: vi.fn(),
+	getRequestHeader: vi.fn<(name: string) => string | undefined>(),
+	setCookie: vi.fn<(name: string, value: string) => void>(),
+	isProductionRuntime: vi.fn<() => boolean>(),
 }));
 
 vi.mock('@tanstack/react-start/server', () => ({

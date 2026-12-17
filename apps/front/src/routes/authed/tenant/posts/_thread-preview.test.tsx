@@ -14,26 +14,20 @@ vi.mock('react-i18next', () => ({
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { ComposerThreadPreview } from './_composer-thread-preview';
+import { destinationLimits } from './_thread-preview-fixtures';
 import type { SelectedDestination } from './_use-publish-selection';
 
 afterEach(cleanup);
 
-const limits = (max: number, maxImages: number) => ({
-	textLimits: [{ unit: 'graphemes', max }],
-	maxImages,
-	maxImageBytes: 1_000_000,
-	acceptedImageContentTypes: ['image/png'],
-});
-
 const BIG: SelectedDestination = {
 	id: 'big',
 	label: 'Big',
-	limits: limits(300, 4),
+	limits: destinationLimits(300, 4),
 };
 const SMALL: SelectedDestination = {
 	id: 'small',
 	label: 'Small',
-	limits: limits(300, 1),
+	limits: destinationLimits(300, 1),
 };
 
 const img = (key: string) => ({

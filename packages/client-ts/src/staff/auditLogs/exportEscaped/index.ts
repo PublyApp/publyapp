@@ -39,6 +39,9 @@ export interface ExportRequestBuilderGetQueryParameters {
     q?: string;
     startDate?: string;
     targetId?: string;
+    /**
+     * Narrows the export to the events that have no actor, like the    list's « (unknown) » actor facet.
+     */
     unknownActor?: string;
     userId?: string;
 }

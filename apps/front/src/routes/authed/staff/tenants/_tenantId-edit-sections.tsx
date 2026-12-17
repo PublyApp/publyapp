@@ -246,7 +246,7 @@ export const TenantEditActionBar = ({
 		>
 			{t('cancel')}
 		</Button>
-		<Button type="submit" disabled={isPending || !isDirty}>
+		<Button type="submit" loading={isPending} disabled={!isDirty}>
 			{t('save-changes')}
 		</Button>
 	</FormActionBar>

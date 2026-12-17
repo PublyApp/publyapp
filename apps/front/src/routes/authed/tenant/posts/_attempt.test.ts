@@ -71,30 +71,26 @@ describe('createAttemptRegistry', () => {
 		expect(vi.getTimerCount()).toBe(0);
 
 		const cancelled = attempt.run(new Promise<number>(() => undefined));
-		const cancelledAssertion = expect(cancelled).rejects.toBeInstanceOf(
-			AttemptCancelledError,
-		);
+		const cancelledOutcome = cancelled.catch((error: unknown) => error);
 		expect(vi.getTimerCount()).toBe(1);
 		registry.invalidate();
-		await cancelledAssertion;
+		expect(await cancelledOutcome).toBeInstanceOf(AttemptCancelledError);
 		expect(vi.getTimerCount()).toBe(0);
 
 		const timed = registry.begin().run(new Promise<number>(() => undefined));
-		const timedAssertion =
-			expect(timed).rejects.toBeInstanceOf(AttemptTimedOutError);
+		const timedOutcome = timed.catch((error: unknown) => error);
 		await vi.advanceTimersByTimeAsync(1001);
-		await timedAssertion;
+		expect(await timedOutcome).toBeInstanceOf(AttemptTimedOutError);
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	test('run gives up after the time limit', async () => {
 		const attempt = createAttemptRegistry(1000).begin();
 		const waiting = attempt.run(new Promise<number>(() => undefined));
-		const assertion =
-			expect(waiting).rejects.toBeInstanceOf(AttemptTimedOutError);
+		const outcome = waiting.catch((error: unknown) => error);
 
 		await vi.advanceTimersByTimeAsync(1001);
 
-		await assertion;
+		expect(await outcome).toBeInstanceOf(AttemptTimedOutError);
 	});
 });

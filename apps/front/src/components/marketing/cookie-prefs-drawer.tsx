@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -58,14 +58,16 @@ export const CookiePrefsDrawer = ({
 	);
 	const rejectAll = useCookieConsentStore((state) => state.rejectAll);
 	const [draft, setDraft] = useState<CookieConsent>(storedConsent);
-
 	// Re-seed the draft from the stored decision every time the drawer opens:
 	// an abandoned edit must never leak into the next visit to this surface.
-	useEffect(() => {
+	// Done during render (adjusting state on a prop change), not in an effect.
+	const [seed, setSeed] = useState({ open, storedConsent });
+	if (seed.open !== open || seed.storedConsent !== storedConsent) {
+		setSeed({ open, storedConsent });
 		if (open) {
 			setDraft(storedConsent);
 		}
-	}, [open, storedConsent]);
+	}
 
 	return (
 		<Drawer open={open} onOpenChange={onOpenChange}>

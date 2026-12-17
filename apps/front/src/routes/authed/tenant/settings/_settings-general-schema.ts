@@ -1,11 +1,8 @@
 import { z } from 'zod';
+import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import {
-	isAbsoluteHttpUrl,
-	isValidEmailAddress,
-} from '../../staff/tenants/tenant-organization-profile-fields';
+import { isValidEmailAddress } from '../../staff/tenants/tenant-organization-profile-fields';
 
-const ALLOWED_LOGO_URL_PROTOCOLS = ['http:', 'https:'] as const;
 const API_FILES_PREFIX = '/files/';
 
 export const getSettingsGeneralSchema = (t: (key: string) => string) =>
@@ -19,21 +16,14 @@ export const getSettingsGeneralSchema = (t: (key: string) => string) =>
 			.string()
 			.trim()
 			.max(2048, { message: t('settings:logo-url-max-length') })
-			.refine((value) => {
-				if (!value) {
-					return true;
-				}
-
-				try {
-					return ALLOWED_LOGO_URL_PROTOCOLS.includes(
-						new URL(value)
-							.protocol as (typeof ALLOWED_LOGO_URL_PROTOCOLS)[number],
-					);
-				} catch {
+			.refine(
+				(value) =>
+					!value ||
+					isAbsoluteHttpUrl(value) ||
 					// Root-relative served-upload paths are valid logo values.
-					return value.startsWith(API_FILES_PREFIX);
-				}
-			}, t('settings:invalid-logo-url')),
+					value.startsWith(API_FILES_PREFIX),
+				t('settings:invalid-logo-url'),
+			),
 		legalName: z
 			.string()
 			.trim()

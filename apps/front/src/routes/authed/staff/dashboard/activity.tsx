@@ -33,7 +33,7 @@ import {
 	useStaffTenantsQuery,
 	type StaffTenantsQueryVariables,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import type { GetAuditLogActionsResponse } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -48,6 +48,7 @@ import {
 	auditLogPeriodStart,
 	buildAuditLogsCursorResetKey,
 	parseAuditLogCategories,
+	parseAuditLogPeriod,
 	parseAuditLogsListSearchParams,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
@@ -168,12 +169,11 @@ const Activity = () => {
 		Route.useSearch() as AuditLogsListSearchParamInput,
 	);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeAuditLogsListSearchParams({ ...search, ...next }),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeAuditLogsListSearchParams,
+	);
 
 	const controller = useTableController({
 		search,
@@ -234,24 +234,15 @@ const Activity = () => {
 	};
 
 	const applyFilters = (next: ListFiltersValue): void => {
-		const nextPeriod = (next.period ?? []).at(-1);
-		const preset =
-			nextPeriod === 'today' || nextPeriod === 'week' || nextPeriod === 'month'
-				? nextPeriod
-				: undefined;
-		void navigate({
-			search: serializeAuditLogsListSearchParams({
-				...search,
-				category: serializeAuditLogCategories(
-					(next.category ?? []) as HistoryCategory[],
-				),
-				period: preset,
-				sensitivity: (next.sensitivity ?? []).includes('sensitive')
-					? 'sensitive'
-					: undefined,
-				cursor: undefined,
-			}),
-			replace: true,
+		onSearchChange({
+			category: serializeAuditLogCategories(
+				(next.category ?? []) as HistoryCategory[],
+			),
+			period: parseAuditLogPeriod((next.period ?? []).at(-1)),
+			sensitivity: (next.sensitivity ?? []).includes('sensitive')
+				? 'sensitive'
+				: undefined,
+			cursor: undefined,
 		});
 	};
 
@@ -278,9 +269,7 @@ const Activity = () => {
 			totalCount={totalCount}
 			searchPlaceholder={tCommon('history-search-placeholder')}
 			q={search.q ?? ''}
-			onSearch={(next) =>
-				onSearchChange({ ...search, q: next, cursor: undefined })
-			}
+			onSearch={(next) => onSearchChange({ q: next, cursor: undefined })}
 			searchTestId="staff-dashboard-activity-search"
 			events={events}
 			locale={locale}

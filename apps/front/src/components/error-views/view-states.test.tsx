@@ -1,3 +1,4 @@
+import { IconAlertCircle } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */
@@ -14,7 +15,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
 		),
-		useRouter: () => ({ invalidate: vi.fn() }),
+		useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	};
 });
 
@@ -62,7 +63,7 @@ describe('no eyebrow, raw cause folded', () => {
 	test('the code never renders as a visible line above the title', () => {
 		render(
 			<AppErrorView
-				icon={<span />}
+				icon={IconAlertCircle}
 				code="500 — Erreur serveur"
 				title="Un problème est survenu"
 				testId="error"
@@ -93,7 +94,7 @@ describe('no eyebrow, raw cause folded', () => {
 		});
 		render(
 			<AppErrorView
-				icon={<span />}
+				icon={IconAlertCircle}
 				title="Un problème est survenu"
 				error={error}
 				testId="error"

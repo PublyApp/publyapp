@@ -10,42 +10,18 @@ public class BillingPermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE { get; }
 
 	public BillingPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View billing",
-					Description = "View billing and invoices"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir la facturation",
-					Description = "Consulter la facturation et les factures"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View billing", "View billing and invoices"),
+			fr: ("Voir la facturation", "Consulter la facturation et les factures")
+		);
 
-		this.MANAGE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "manage" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Manage billing",
-					Description = "Manage the subscription and payment methods"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Gérer la facturation",
-					Description = "Gérer l'abonnement et les moyens de paiement"
-				}
-			);
+		this.MANAGE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"manage",
+			en: ("Manage billing", "Manage the subscription and payment methods"),
+			fr: ("Gérer la facturation", "Gérer l'abonnement et les moyens de paiement")
+		);
 	}
 }

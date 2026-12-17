@@ -1,13 +1,14 @@
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import {
 	discoverScanFiles,
 	parseUsesLine,
 	workflowsDir,
 } from './actions-scan-shared.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { toPosixPath } from './path-utils.ts';
 
 // Supply-chain guard: fails when any scanned `uses:` reference is not pinned
 // to an immutable reference:
@@ -160,7 +161,7 @@ const resolveLocalActionTarget = async (
 		};
 	}
 
-	const relBase = relToRoot.split(path.sep).join('/');
+	const relBase = toPosixPath(relToRoot);
 
 	for (const manifest of ['action.yml', 'action.yaml']) {
 		const rel = `${relBase}/${manifest}`;
@@ -302,7 +303,7 @@ export const findUnpinnedActions = async ({
 };
 
 // --- CLI entry point ---
-if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	const findings = await findUnpinnedActions();
 
 	if (findings.length > 0) {

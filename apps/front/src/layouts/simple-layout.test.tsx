@@ -10,7 +10,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('~/lib/hooks/use-switch-locale', () => ({
-	useSwitchLocale: () => ({ switchLocale: vi.fn(), isSwitching: false }),
+	useSwitchLocale: () => ({
+		switchLocale: vi.fn<(locale: string) => void>(),
+		isSwitching: false,
+	}),
 }));
 
 import { SimpleLayout } from './simple-layout';

@@ -6,6 +6,7 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import {
 	toTenantPostImage,
 	toTenantPostImages,
@@ -23,7 +24,7 @@ import type {
 	UpdatePostBody,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -124,22 +125,18 @@ const normalizeDate = (
 	return null;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): boolean =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 // ── Query parameter builder ────────────────────────────────────────
 
 export const buildFindTenantPostsQueryParameters = (
 	variables: TenantPostsQueryVariables,
-) => ({
-	q: normalizeString(variables.q),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
-});
+) =>
+	toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	});
 
 // ── Row / detail mappers ───────────────────────────────────────────
 
@@ -209,11 +206,12 @@ const toUntypedSegments = (segments: string[]) =>
 
 // ── Query options ──────────────────────────────────────────────────
 
-export const tenantPostsQueryOptions = buildTenantQueryOptions<
+export const tenantPostsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPostsForTenantResponse,
 	TenantPostsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_POSTS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -239,11 +237,12 @@ export const useTenantPostsQuery = (
 		queryFn: () => tenantPostsQueryOptions.fetcher(variables),
 	});
 
-export const tenantPostDetailsQueryOptions = buildTenantQueryOptions<
+export const tenantPostDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	PostDetail,
 	{ postId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_POST_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {

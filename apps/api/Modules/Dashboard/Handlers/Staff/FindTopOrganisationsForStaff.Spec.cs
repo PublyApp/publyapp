@@ -1,19 +1,13 @@
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
-using Microsoft.Extensions.DependencyInjection;
-
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Tenants.Entities;
-using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.Tenants.Audit;
 
 using Xunit;
 
@@ -57,54 +51,23 @@ public sealed class FindTopOrganisationsForStaffSpec
 	private async Task<Guid> _SeedTenantAsync(
 		string namePrefix
 	) {
-		await using var scope =
-			this._Fixture.Factory.Services
-				.CreateAsyncScope();
-		var dbContext = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>();
-
-		var tenant = new Tenant {
-			Name = $"{namePrefix} {Guid.NewGuid():N}",
-			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = TenantStatus.Active,
-			MaxUsers = 20,
-		};
-		await dbContext.Tenant.AddAsync(tenant);
-		await dbContext.SaveChangesAsync();
-
-		return tenant.GetRequiredId();
+		return await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"{namePrefix} {Guid.NewGuid():N}",
+			maxUsers: 20
+		);
 	}
 
 	private async Task<Guid> _SeedTenantMemberAsync(
 		Guid tenantId
 	) {
-		await using var scope =
-			this._Fixture.Factory.Services
-				.CreateAsyncScope();
-		var dbContext = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>();
-
-		var user = new User {
-			Email = $"top-orgs-{Guid.NewGuid():N}@example.com",
-			Password = PasswordUtils.HashPassword(
-				TestConstants.SeedPassword
-			),
-			FirstName = "Top",
-			LastName = "Orgs",
-			Status = UserStatus.Active,
-			IsVerified = true,
-		};
-		await dbContext.User.AddAsync(user);
-		await dbContext.SaveChangesAsync();
-
-		var account = UserAccount.CreateTenantAccount(
-			user.GetRequiredId(),
-			tenantId
+		return await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			$"top-orgs-{Guid.NewGuid():N}@example.com",
+			"Top",
+			"Orgs"
 		);
-		await dbContext.UserAccount.AddAsync(account);
-		await dbContext.SaveChangesAsync();
-
-		return user.GetRequiredId();
 	}
 
 	private async Task<Guid> _StaffUserIdAsync() {
@@ -165,38 +128,38 @@ public sealed class FindTopOrganisationsForStaffSpec
 		// must count once, not twice.
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostUpdated,
+			PostAuditActions.Post.Updated,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantAlpha,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostDeleted,
+			PostAuditActions.Post.Deleted,
 			tenantAlpha,
 			inWindow
 		);
 		// Beta: one member entry inside the window, one outside it.
 		await this._SeedEntryAsync(
 			memberBeta,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberBeta,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			new DateTime(
 				2020, 5, 31, 12, 0, 0, DateTimeKind.Utc
@@ -248,20 +211,20 @@ public sealed class FindTopOrganisationsForStaffSpec
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantAlpha,
 			day
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantBeta,
 			day
 		);
 		for (var index = 0; index < 2; index++) {
 			await this._SeedEntryAsync(
 				staffUserId,
-				AuditActions.TenantUpdated,
+				TenantAuditActions.Tenant.Updated,
 				tenantGamma,
 				day
 			);
@@ -309,7 +272,7 @@ public sealed class FindTopOrganisationsForStaffSpec
 				);
 			await this._SeedEntryAsync(
 				staffUserId,
-				AuditActions.TenantUpdated,
+				TenantAuditActions.Tenant.Updated,
 				tenantId,
 				day
 			);

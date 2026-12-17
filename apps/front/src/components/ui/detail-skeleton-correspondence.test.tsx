@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  *
@@ -25,11 +26,18 @@
  * asserts the two fingerprints correspond. A surface that cannot render
  * in one of the two states is a permanent blind spot and fails loud.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { renderWithQueryClient } from '~/test-helpers/create-query-wrapper';
+
+type ToastFn = (
+	message: string,
+	description?: string,
+	durationMs?: number,
+) => void;
 
 // ---- Surface 1: TenantSettingsGeneralPage ----------------------------------
 
@@ -39,7 +47,7 @@ const generalMocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<object>>(),
 	},
 	workspaceTenantId: 'tenant-1',
 }));
@@ -78,16 +86,21 @@ vi.mock('~/lib/query/tenant-settings-general', async () => {
 		...actual,
 		useTenantSettingsGeneralQuery: () => generalMocks.settingsQuery,
 		useUpdateTenantSettingsGeneralMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<(body: unknown) => Promise<object>>(),
 			isPending: false,
 		}),
-		invalidateTenantSettingsGeneralQuery: vi.fn(),
+		invalidateTenantSettingsGeneralQuery:
+			vi.fn<(queryClient: QueryClient, tenantId: string) => Promise<void>>(),
 	};
 });
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn(),
-	toastLocalMutationResult: { success: vi.fn(), error: vi.fn() },
+	displayLocalMutationFailure:
+		vi.fn<(error: unknown, fallbackMessage?: string) => Promise<void>>(),
+	toastLocalMutationResult: {
+		success: vi.fn<ToastFn>(),
+		error: vi.fn<ToastFn>(),
+	},
 }));
 
 const GENERAL_LABELS: TestLabelMap = {
@@ -125,7 +138,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as GeneralRoute } from '~/routes/authed/tenant/settings/general';
 
-const GeneralSettingsPage = GeneralRoute.options.component as ComponentType;
+const GeneralSettingsPage = routeComponent(GeneralRoute);
 
 const markGeneralQueryLoaded = () => {
 	generalMocks.settingsQuery = {
@@ -166,7 +179,7 @@ const profileMocks = vi.hoisted(() => ({
 		isPending: false,
 		isError: false,
 		isSuccess: false,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => Promise<object>>(),
 	},
 	workspaceTenantId: 'tenant-1',
 }));
@@ -191,10 +204,11 @@ vi.mock('~/lib/query/tenant-account-profile', async () => {
 		...actual,
 		useAccountProfileQuery: () => profileMocks.profileQuery,
 		useUpdateAccountProfileMutation: () => ({
-			mutateAsync: vi.fn(),
+			mutateAsync: vi.fn<(body: unknown) => Promise<object>>(),
 			isPending: false,
 		}),
-		invalidateAccountProfileQuery: vi.fn(),
+		invalidateAccountProfileQuery:
+			vi.fn<(queryClient: QueryClient, tenantId: string) => Promise<void>>(),
 	};
 });
 
@@ -227,8 +241,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as AccountProfileRoute } from '~/routes/authed/tenant/account/profile';
 
-const AccountProfilePage = AccountProfileRoute.options
-	.component as ComponentType;
+const AccountProfilePage = routeComponent(AccountProfileRoute);
 
 const markRoleQueryLoaded = () => {
 	profileMocks.profileQuery = {
@@ -258,13 +271,6 @@ const markRoleQueryPending = () => {
 
 // ---- Render helpers --------------------------------------------------------
 
-const renderWithQueryClient = (ui: React.ReactElement) => {
-	const queryClient = new QueryClient();
-	return render(
-		<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
-	);
-};
-
 // Capture the loading-state structural fingerprint: total row count across
 // every FieldRowsSkeleton, and the line count + orientation of every
 // EntityHeaderSkeleton.
@@ -282,7 +288,7 @@ const captureLoadingFingerprint = (
 	);
 	let rowCount = 0;
 	for (const rowSlot of Array.from(rowSlots)) {
-		rowCount += rowSlot.querySelectorAll('[data-slot="skeleton"]').length;
+		rowCount += rowSlot.querySelectorAll('div.animate-pulse').length;
 	}
 
 	const headerSlots = container.querySelectorAll(
@@ -295,7 +301,7 @@ const captureLoadingFingerprint = (
 			: 'inline';
 		// The header always renders 1 tile + N line skeletons. The tile is
 		// the first skeleton descendant; lines are the rest.
-		const allSkeletons = slot.querySelectorAll('[data-slot="skeleton"]');
+		const allSkeletons = slot.querySelectorAll('div.animate-pulse');
 		const lines = Math.max(0, allSkeletons.length - 1);
 		return { lines, orientation };
 	});
@@ -461,11 +467,11 @@ describe('detail skeleton ↔ content correspondence (#1558)', () => {
 				<RoleCard
 					tenantId="tenant-1"
 					role={sampleRole}
-					onEditRequest={vi.fn()}
-					onDeleteRequest={vi.fn()}
+					onEditRequest={vi.fn<(role: unknown) => void>()}
+					onDeleteRequest={vi.fn<(role: unknown) => void>()}
 					isSelected={false}
 					isSelectionMode={false}
-					onToggleSelect={vi.fn()}
+					onToggleSelect={vi.fn<(roleId: string) => void>()}
 				/>,
 			);
 			// 3 text blocks (name + description + member/permission meta)

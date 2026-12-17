@@ -5,10 +5,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
+
 const mocks = vi.hoisted(() => ({
-	pickerGet: vi.fn(),
-	postGet: vi.fn(),
-	clientFor: vi.fn(),
+	pickerGet: vi.fn<ApiClient['auth']['tenantsForPicker']['get']>(),
+	postGet: vi.fn<ReturnType<ApiClient['posts']['byPostId']>['get']>(),
+	clientFor: vi.fn<(tenantId: string) => void>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({

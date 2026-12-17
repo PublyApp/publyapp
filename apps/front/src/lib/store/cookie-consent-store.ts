@@ -55,8 +55,6 @@ type PersistedConsent = {
 	consent?: unknown;
 };
 
-const isBrowser = typeof window !== 'undefined';
-
 const parseConsent = (raw: string | null): CookieConsent | null => {
 	if (!raw) {
 		return null;
@@ -93,18 +91,10 @@ const parseConsent = (raw: string | null): CookieConsent | null => {
 };
 
 const readStoredConsent = (): CookieConsent | null => {
-	if (!isBrowser) {
-		return null;
-	}
-
 	return parseConsent(browserStorage.get(COOKIE_CONSENT_STORAGE_KEY));
 };
 
 const writeStoredConsent = (consent: CookieConsent) => {
-	if (!isBrowser) {
-		return;
-	}
-
 	// Storage can be unavailable (private mode, quota, blocked): the
 	// in-memory decision still applies to this page view, and the band
 	// asks again next time — failing closed, as above. The service drops

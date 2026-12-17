@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Services;
 
@@ -35,14 +38,39 @@ public class FindTenantsAsStaffQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "status")]
 	public string? Status { get; set; }
 
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
+	/// <summary>
+	/// When set, each row reports whether this user already has a live tenant
+	/// membership in it (<c>isLinkedToUser</c>); rows are not filtered.
+	/// </summary>
+	[FromQuery(Name = "linked_user_id")]
+	public Guid? LinkedUserId { get; set; }
 
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
+	/// <summary>
+	/// Archived (soft-deleted) organisations are hidden unless this is true.
+	/// They are not filtered out by an index: the partial indexes exclude deleted
+	/// rows, which is acceptable at archive volumes (plan #365, phase B).
+	/// </summary>
+	[FromQuery(Name = "include_deleted")]
+	public bool? IncludeDeleted { get; set; }
+
+	/// <summary>
+	/// <c>status=archived</c> lists archived organisations (together with the
+	/// other asked statuses); <c>include_deleted=true</c> lists them next to
+	/// every live row. Otherwise archived organisations stay hidden.
+	/// </summary>
+	public TenantArchiveScope GetArchiveScope() {
+		var asksArchived = (this.Status ?? string.Empty)
+			.Split(',', StringSplitOptions.TrimEntries)
+			.Any(part => string.Equals(part, FindTenantsAsStaffQuery.ArchivedStatusToken, StringComparison.OrdinalIgnoreCase));
+		if (asksArchived) {
+			return TenantArchiveScope.Archived;
+		}
+		return this.IncludeDeleted is true
+			? TenantArchiveScope.WithArchived
+			: TenantArchiveScope.Live;
 	}
+
+	public const string ArchivedStatusToken = "archived";
 
 	public IReadOnlySet<TenantStatus>? GetStatusesOrNull() {
 		if (this.Status is null) {
@@ -79,6 +107,7 @@ public class FindTenantsAsStaffQueryValidator
 		nameof(TenantStatus.Pending),
 		nameof(TenantStatus.Active),
 		nameof(TenantStatus.Suspended),
+		FindTenantsAsStaffQuery.ArchivedStatusToken,
 	];
 
 	private static readonly HashSet<string> _AllowedStatusSet =
@@ -139,6 +168,7 @@ public class TenantStatusPanelCountsResponse {
 	public int Active { get; set; }
 	public int Pending { get; set; }
 	public int Suspended { get; set; }
+	public int Archived { get; set; }
 }
 
 public class TenantSeatsPanelCountsResponse {
@@ -164,12 +194,45 @@ public class FindTenantsAsStaffResponse : CursorPaginatedResult<TenantAsStaffLis
 }
 
 public sealed class FindTenantsAsStaff {
-	public static async Task<Results<Ok<FindTenantsAsStaffResponse>, AppBadRequestHttpResult>>
+	private static async Task<bool> _CanReadUserMembershipsAsync(
+		IRequestAuthContext authContext,
+		IPermissionService permissionService
+	) {
+		if (authContext.AccountStaff is not { } staff) {
+			return false;
+		}
+
+		var permissions = await permissionService.GetPermissionsAsync(staff.UserId);
+		return PermissionLogic.IsGranted(
+			permissions,
+			PermissionLogic.AllOf(AppPermissions.Staff.Users.GET_FOR_TENANT)
+		);
+	}
+
+	public static async Task<Results<Ok<FindTenantsAsStaffResponse>, AppBadRequestHttpResult, AppForbiddenHttpResult>>
 	Handle(
 		[AsParameters] FindTenantsAsStaffQuery findTenantsAsStaffQuery,
 		[FromServices] ITenantAsStaffService tenantAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IPermissionService permissionService,
 		CancellationToken cancellationToken
 	) {
+		// The membership flag exposes another user's organisations: the same
+		// permission as the users endpoints, not just Tenants.LIST. A denied
+		// request is refused, never silently stripped of the parameter.
+		if (
+			findTenantsAsStaffQuery.LinkedUserId is not null
+			&& !await FindTenantsAsStaff._CanReadUserMembershipsAsync(
+				authContext,
+				permissionService
+			)
+		) {
+			return TypedProblems.Forbidden(
+				"User does not have the necessary permissions",
+				ResponseKeys.UserDoesNotHaveTheNecessaryPermissions
+			);
+		}
+
 		// Parse cursor - Guid.Empty means first page
 		var cursorStr = findTenantsAsStaffQuery.GetCursor();
 		var cursorGuid = Guid.Empty;
@@ -190,8 +253,10 @@ public sealed class FindTenantsAsStaff {
 			SortId: sortId,
 			SortOrder: sortOrder,
 			Filters: new FindTenantsAsStaffFilters(
-				Search: findTenantsAsStaffQuery.GetSearchNormalized(),
-				Status: findTenantsAsStaffQuery.GetStatusesOrNull()
+				Search: findTenantsAsStaffQuery.Search.ToTrimmedOrNull(),
+				Status: findTenantsAsStaffQuery.GetStatusesOrNull(),
+				LinkedUserId: findTenantsAsStaffQuery.LinkedUserId,
+				ArchiveScope: findTenantsAsStaffQuery.GetArchiveScope()
 			)
 		);
 
@@ -225,6 +290,7 @@ public sealed class FindTenantsAsStaff {
 						Active = success.PanelCounts.Status.Active,
 						Pending = success.PanelCounts.Status.Pending,
 						Suspended = success.PanelCounts.Status.Suspended,
+						Archived = success.PanelCounts.Status.Archived,
 					},
 					Seats = new TenantSeatsPanelCountsResponse {
 						Full = success.PanelCounts.Seats.Full,

@@ -12,7 +12,9 @@ import {
  */
 
 /** The one fake Kiota call recorder every preload suite asserts against. */
-export const respond = vi.fn((_call: FakeClientCall): FakeResponse => ({}));
+export const respond = vi.fn<(call: FakeClientCall) => FakeResponse>(
+	() => ({}),
+);
 
 export const clientManagerModule = async () => {
 	const actual = await vi.importActual<

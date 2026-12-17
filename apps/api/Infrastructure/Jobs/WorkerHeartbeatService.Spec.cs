@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 
 using Xunit;
 
@@ -75,7 +76,11 @@ public sealed class WorkerHeartbeatServiceSpec : IClassFixture<ApiFixture> {
 	public async Task ItShouldExitHealthyFromTheWorkerHealthCliWhenTheHeartbeatIsFresh() {
 		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
 
-		WorkerHeartbeatServiceSpec._RunWorkerHealthCli().Should().Be(WorkerHealthCli.HealthyExitCode);
+		var exitCode = CliExitCode.Run(
+			() => WorkerHealthCli.TryRun([WorkerHealthCli.HealthArg])
+		);
+
+		exitCode.Should().Be(WorkerHealthCli.HealthyExitCode);
 	}
 
 	[Fact]
@@ -87,14 +92,22 @@ public sealed class WorkerHeartbeatServiceSpec : IClassFixture<ApiFixture> {
 			DateTime.UtcNow - WorkerHeartbeat.FreshnessWindow - TimeSpan.FromSeconds(5)
 		);
 
-		WorkerHeartbeatServiceSpec._RunWorkerHealthCli().Should().Be(WorkerHealthCli.UnhealthyExitCode);
+		var exitCode = CliExitCode.Run(
+			() => WorkerHealthCli.TryRun([WorkerHealthCli.HealthArg])
+		);
+
+		exitCode.Should().Be(WorkerHealthCli.UnhealthyExitCode);
 	}
 
 	[Fact]
 	public void ItShouldExitUnhealthyFromTheWorkerHealthCliWhenTheHeartbeatFileIsMissing() {
 		this._DeleteHeartbeatFile();
 
-		WorkerHeartbeatServiceSpec._RunWorkerHealthCli().Should().Be(WorkerHealthCli.UnhealthyExitCode);
+		var exitCode = CliExitCode.Run(
+			() => WorkerHealthCli.TryRun([WorkerHealthCli.HealthArg])
+		);
+
+		exitCode.Should().Be(WorkerHealthCli.UnhealthyExitCode);
 	}
 
 	[Fact]
@@ -104,21 +117,36 @@ public sealed class WorkerHeartbeatServiceSpec : IClassFixture<ApiFixture> {
 		WorkerHealthCli.TryRun([]).Should().BeFalse();
 	}
 
-	// --- helpers -------------------------------------------------------------------
+	// --- heartbeat file: created once, then only the timestamp moves --------------
 
-	// Runs the probe exactly as Program.Main dispatches it and returns the exit code it
-	// set, restoring Environment.ExitCode so a probe result never leaks into the test
-	// runner's own exit status.
-	private static int _RunWorkerHealthCli() {
-		var originalExitCode = Environment.ExitCode;
-		try {
-			WorkerHealthCli.TryRun([WorkerHealthCli.HealthArg])
-				.Should().BeTrue("--worker-health must be handled by the CLI");
-			return Environment.ExitCode;
-		} finally {
-			Environment.ExitCode = originalExitCode;
-		}
+	[Fact]
+	public async Task ItShouldCreateTheHeartbeatFileWhenItIsMissing() {
+		this._DeleteHeartbeatFile();
+
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+
+		File.Exists(this._HeartbeatPath).Should().BeTrue();
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeTrue();
 	}
+
+	[Fact]
+	public async Task ItShouldOnlyMoveTheTimestampWhenTheHeartbeatFileAlreadyExists() {
+		this._DeleteHeartbeatFile();
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+		var bodyBefore = await File.ReadAllTextAsync(this._HeartbeatPath);
+		File.SetLastWriteTimeUtc(
+			this._HeartbeatPath,
+			DateTime.UtcNow - WorkerHeartbeat.FreshnessWindow - TimeSpan.FromSeconds(5)
+		);
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeFalse();
+
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+
+		(await File.ReadAllTextAsync(this._HeartbeatPath)).Should().Be(bodyBefore, "a beat must not rewrite the file");
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeTrue();
+	}
+
+	// --- helpers -------------------------------------------------------------------
 
 	private void _DeleteHeartbeatFile() {
 		if (File.Exists(this._HeartbeatPath)) {

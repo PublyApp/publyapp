@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -13,8 +12,8 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -46,7 +45,11 @@ public sealed class FindTenantsAsStaffSpec
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var token = await this._CreateUnprivilegedStaffUserTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-tenants"
+		);
 
 		var url = TenantTestHelper.GetFindUrl();
 		var request = new HttpRequestMessage(
@@ -60,7 +63,11 @@ public sealed class FindTenantsAsStaffSpec
 
 	[Fact]
 	public async Task ItShouldNotGrantPermissionsFromSoftDeletedRoleAssignments() {
-		var (staffToken, staffUserId) = await this._CreateUnprivilegedStaffUserAsync();
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-tenants"
+		);
 		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		var roleId = await this._CreateStaffRoleAsync(
@@ -70,7 +77,7 @@ public sealed class FindTenantsAsStaffSpec
 
 		await this._UpdateStaffUserRolesAsync(
 			adminToken,
-			staffUserId,
+			staffUserId.ToString(),
 			roleIds: [roleId]
 		);
 
@@ -85,7 +92,7 @@ public sealed class FindTenantsAsStaffSpec
 		// Unassign: Update endpoint soft-deletes the join rows.
 		await this._UpdateStaffUserRolesAsync(
 			adminToken,
-			staffUserId,
+			staffUserId.ToString(),
 			roleIds: []
 		);
 
@@ -351,39 +358,6 @@ public sealed class FindTenantsAsStaffSpec
 			}
 		}
 	}
-
-	private async Task<(string token, string userId)> _CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-tenants-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "User",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId.ToString());
-	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var (token, _) = await this._CreateUnprivilegedStaffUserAsync();
-		return token;
-	}
-
 	private async Task<Guid> _SeedTenantWithSoftDeletedUserForFindAsync(
 		string tenantName
 	) {
@@ -523,15 +497,28 @@ public sealed class FindTenantsAsStaffSpec
 		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "created_at"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in order.
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
@@ -592,15 +579,28 @@ public sealed class FindTenantsAsStaffSpec
 		// green. After the swap, the tiebreaker is actually exercised.
 		await TenantTestHelper.SwapIdsAsync(this._Fixture, seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		var visitedIds = (await this._WalkAllPagesAsync(token, "updated_at"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "updated_at",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once, in order.
 		var updatedAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		var visitedOrder = StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			seededIds.OrderBy(id => updatedAtById[id]).ThenBy(id => id).ToList()
@@ -656,12 +656,25 @@ public sealed class FindTenantsAsStaffSpec
 			.Select(x => x.id)
 			.ToList();
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "name"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "name",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once.
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
@@ -697,9 +710,22 @@ public sealed class FindTenantsAsStaffSpec
 			seededIds.Add(id);
 		}
 
-		var visitedIds = (await this._WalkAllPagesAsync(token, "status"))
-			.Select(t => t.Id)
-			.ToList();
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			TenantListItem
+		>(
+			this._Http,
+			token,
+			cursor => TenantTestHelper.GetFindUrl(
+				cursor: cursor,
+				limit: 1,
+				sortId: "status",
+				sortOrder: "asc"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(t => t.Id).ToList();
 
 		// The walk covers exactly our rows, each once.
 		var expectedOrder = seededIds
@@ -708,29 +734,10 @@ public sealed class FindTenantsAsStaffSpec
 			.ThenBy(x => x.id)
 			.Select(x => x.id)
 			.ToList();
-		StaffListWalkTestHelper.ShouldVisitEachOnceInOrder(
+		CursorWalkAssertions.ShouldVisitEachOnceInOrder(
 			visitedIds,
 			seededIds,
 			expectedOrder
-		);
-	}
-
-	private async Task<List<TenantListItem>> _WalkAllPagesAsync(
-		string token, string sortId
-	) {
-		return await StaffListWalkTestHelper.WalkAllPagesAsync<TenantListItem>(
-			async cursor => {
-				var page = await this._Http.GetOkAsync<FindResponse>(
-					TenantTestHelper.GetFindUrl(
-						cursor: cursor,
-						limit: 1,
-						sortId: sortId,
-						sortOrder: "asc"
-					),
-					token
-				);
-				return (page.Data, page.NextCursor);
-			}
 		);
 	}
 
@@ -813,6 +820,281 @@ public sealed class FindTenantsAsStaffSpec
 		result.Counts.ExpiringInvitations.Should().Be(1);
 	}
 
+	[Fact]
+	public async Task
+	ItShouldFlagTenantsAlreadyLinkedToTheNamedUser() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			staffToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId);
+
+		var linkedUrl = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var linked = await this._Http.GetOkAsync<FindResponse>(linkedUrl, staffToken);
+		linked.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeTrue();
+		linked.Data.Where(t => t.Id != acmeTenantId)
+			.Should().OnlyContain(t => t.IsLinkedToUser == false);
+
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(limit: 50),
+			staffToken
+		);
+		plain.Data.Should().OnlyContain(t => t.IsLinkedToUser == null);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldNotFlagASoftDeletedMembership() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			staffToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId, isDeleted: true);
+
+		var url = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
+		result.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldRefuseLinkedUserIdWithoutTheUsersPermission() {
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"tenants-list-only"
+		);
+		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var roleId = await this._CreateStaffRoleAsync(
+			adminToken,
+			permissions: [AppPermissions.Staff.Tenants.LIST.Key]
+		);
+		await this._UpdateStaffUserRolesAsync(adminToken, staffUserId.ToString(), roleIds: [roleId]);
+
+		var url = TenantTestHelper.GetFindUrl(linkedUserId: Guid.NewGuid());
+		using var request = new HttpRequestMessage(HttpMethod.Get, url).WithSessionToken(staffToken);
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+		// The plain list stays allowed for the same role.
+		using var plainRequest = new HttpRequestMessage(HttpMethod.Get, TenantTestHelper.GetFindUrl())
+			.WithSessionToken(staffToken);
+		using var plainResponse = await this._Http.SendAsync(plainRequest);
+		plainResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldFlagMembershipsWhenTheStaffRoleHoldsTheUsersPermission() {
+		var (staffToken, staffUserId) = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"tenants-list-and-users"
+		);
+		var adminToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var roleId = await this._CreateStaffRoleAsync(
+			adminToken,
+			permissions: [
+				AppPermissions.Staff.Tenants.LIST.Key,
+				AppPermissions.Staff.Users.GET_FOR_TENANT.Key,
+			]
+		);
+		await this._UpdateStaffUserRolesAsync(adminToken, staffUserId.ToString(), roleIds: [roleId]);
+		var acmeTenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			this._Http,
+			adminToken,
+			SeedConstants.Tenants.AcmeName
+		);
+		var userId = await this._SeedUserLinkedToTenantAsync(acmeTenantId);
+
+		var url = TenantTestHelper.GetFindUrl(
+			limit: 50,
+			sortId: "name",
+			sortOrder: "asc",
+			linkedUserId: userId
+		);
+		var result = await this._Http.GetOkAsync<FindResponse>(url, staffToken);
+		result.Data.Should().ContainSingle(t => t.Id == acmeTenantId)
+			.Which.IsLinkedToUser.Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldHideArchivedTenantsUnlessIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-hidden-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+
+		var hidden = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker),
+			token
+		);
+		var hiddenExplicit = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "false"),
+			token
+		);
+
+		hidden.Data.Should().BeEmpty();
+		hiddenExplicit.Data.Should().BeEmpty();
+		archivedId.Should().NotBeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldListArchivedTenantsWithDeletedAtWhenIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-shown-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "true"),
+			token
+		);
+
+		result.Data.Should().HaveCount(2);
+		result.Data.Should().ContainSingle(t => t.DeletedAt != null)
+			.Which.Id.Should().Be(archivedId);
+		result.Data.Should().ContainSingle(t => t.DeletedAt == null);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectANonBooleanIncludeDeleted() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			TenantTestHelper.GetFindUrl(includeDeleted: "maybe")
+		).WithSessionToken(token);
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
+	public async Task ItShouldListOnlyArchivedTenantsWhenStatusIsArchived() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-only-{Guid.NewGuid():N}";
+		for (var i = 0; i < 4; i++) {
+			_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live-{i}");
+		}
+		var archivedId = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "archived", limit: 2),
+			token
+		);
+
+		result.Data.Should().ContainSingle().Which.Id.Should().Be(archivedId);
+		result.NextCursor.Should().BeNull();
+		result.PanelCounts.Status.Archived.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepStatCardsAndPanelCountsLiveOnlyAndCountArchivedApart() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-counts-{Guid.NewGuid():N}";
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live",
+			status: TenantStatus.Suspended
+		);
+		_ = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker), token
+		);
+		var withArchived = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "true"), token
+		);
+		var onlyArchived = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "archived"), token
+		);
+
+		plain.Counts.Suspended.Should().Be(1);
+		withArchived.Counts.Suspended.Should().Be(1);
+		onlyArchived.Counts.Suspended.Should().Be(1);
+		withArchived.Counts.Total.Should().Be(plain.Counts.Total);
+		plain.PanelCounts.Status.Suspended.Should().Be(1);
+		plain.PanelCounts.Status.Archived.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldUnionLiveStatusesWithArchivedWhenBothAreAsked() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-union-{Guid.NewGuid():N}";
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-active");
+		var suspendedId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-susp",
+			status: TenantStatus.Suspended
+		);
+		var archivedId = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "suspended,archived"), token
+		);
+
+		result.Data.Select(t => t.Id).Should().BeEquivalentTo([suspendedId, archivedId]);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepTheDefaultListPredicateAPlainNotDeletedFilter() {
+		await using var db = this._Fixture.OpenDb();
+
+		var sql = db.Context.Tenant
+			.Where(TenantAsStaffService.ListPredicate(TenantArchiveScope.Live, null))
+			.ToQueryString();
+
+		// No captured flag: the partial indexes on NOT is_deleted stay usable.
+		sql.Should().NotContain("@");
+		sql.Should().Contain("is_deleted");
+	}
+
+	private async Task<Guid> _SeedArchivedTenantAsync(string name) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: TenantStatus.Suspended
+		);
+		await using var db = this._Fixture.OpenDb();
+		var tenant = await db.Context.Tenant.Where(t => t.Id == tenantId).FirstAsync();
+		tenant.IsDeleted = true;
+		tenant.DeletedAt = DateTime.UtcNow;
+		await db.Context.SaveChangesAsync();
+		return tenantId;
+	}
+
+	private async Task<Guid> _SeedUserLinkedToTenantAsync(Guid tenantId, bool isDeleted = false) {
+		await using var db = this._Fixture.OpenDb();
+		var user = new User {
+			Email = $"linked-flag-{Guid.NewGuid():N}@example.com",
+			Password = "unused",
+			FirstName = "Linked",
+			LastName = "Flag",
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+		await db.Context.User.AddAsync(user);
+		await db.Context.SaveChangesAsync();
+		var userId = user.GetRequiredId();
+		var account = UserAccount.CreateTenantAccount(userId, tenantId);
+		account.IsDeleted = isDeleted;
+		await db.Context.UserAccount.AddAsync(account);
+		await db.Context.SaveChangesAsync();
+		return userId;
+	}
+
 	private record StaffRoleCreatedResponse {
 		public Guid RoleId { get; init; }
 	}
@@ -822,6 +1104,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string? NextCursor { get; init; }
 		public int TotalCount { get; init; }
 		public TenantCountsDto Counts { get; init; } = new();
+		public PanelCountsDto PanelCounts { get; init; } = new();
 	}
 
 	private record TenantCountsDto {
@@ -841,6 +1124,15 @@ public sealed class FindTenantsAsStaffSpec
 		public int ActiveThisWeek { get; init; }
 	}
 
+	private record PanelCountsDto {
+		public StatusPanelCountsDto Status { get; init; } = new();
+	}
+
+	private record StatusPanelCountsDto {
+		public int Suspended { get; init; }
+		public int Archived { get; init; }
+	}
+
 	private record TenantLocaleCountDto {
 		public string Locale { get; init; } = string.Empty;
 		public int Count { get; init; }
@@ -852,6 +1144,8 @@ public sealed class FindTenantsAsStaffSpec
 		public string Code { get; init; } = string.Empty;
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
+		public bool? IsLinkedToUser { get; init; }
+		public DateTime? DeletedAt { get; init; }
 		public string Status { get; init; } = string.Empty;
 	}
 }

@@ -7,6 +7,7 @@
  * the table must not treat it as a component type (a remount per render).
  */
 import { IconBuilding } from '@tabler/icons-react';
+import type { SortingState } from '@tanstack/react-table';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { QueryDisplayQuery } from '~/components/query-display';
@@ -14,7 +15,7 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 
 import { ListPage } from './list-page';
-import type { ListColumn } from './list-types';
+import type { ListColumn, ListFiltersValue } from './list-types';
 
 afterEach(() => {
 	cleanup();
@@ -41,7 +42,7 @@ const query: QueryDisplayQuery = {
 	isError: false,
 	error: null,
 	data: undefined,
-	refetch: vi.fn(),
+	refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 };
 
 const Page = ({ pending }: { pending: boolean }) => (
@@ -57,14 +58,14 @@ const Page = ({ pending }: { pending: boolean }) => (
 			defaultColumns={['name']}
 			lockedColumn="name"
 			sorting={[]}
-			onSortingChange={vi.fn()}
+			onSortingChange={vi.fn<(next: SortingState) => void>()}
 			q=""
-			onSearch={vi.fn()}
+			onSearch={vi.fn<(q: string | undefined) => void>()}
 			filters={[]}
 			filtersValue={{}}
-			onFiltersChange={vi.fn()}
+			onFiltersChange={vi.fn<(next: ListFiltersValue) => void>()}
 			totals={() => new Map()}
-			onOpen={vi.fn()}
+			onOpen={vi.fn<(row: Row) => void>()}
 			openLabel={(row) => `Open ${row.name}`}
 			mobileCard={(row) => ({ code: row.id, title: row.name })}
 			query={query}

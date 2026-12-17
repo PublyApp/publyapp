@@ -18,7 +18,7 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 		isFetching: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	}),
 }));
 
@@ -68,7 +68,7 @@ const renderDrawer = () =>
 		<AggregatorImportDrawer
 			aggregator={ROW}
 			tenantId="t1"
-			onOpenChange={vi.fn()}
+			onOpenChange={vi.fn<(open: boolean) => void>()}
 		/>,
 	);
 

@@ -358,3 +358,92 @@ test('does not classify an unrelated TypeError as a network failure', () => {
 		'network',
 	);
 });
+
+describe('toApiFailure field errors in Kiota shape', () => {
+	test('reads errors held under additionalData like the plain shape', () => {
+		const kiota = toApiFailure({
+			responseStatusCode: 422,
+			errors: { additionalData: { FirstName: ['required'] } },
+		});
+		const plain = toApiFailure({
+			responseStatusCode: 422,
+			errors: { FirstName: ['required'] },
+		});
+
+		expect(kiota).toMatchObject({
+			kind: 'validation',
+			fieldErrors: { firstName: ['required'] },
+		});
+		expect(plain).toMatchObject({ kind: 'validation' });
+	});
+});
+
+describe('toApiFailure field error codes', () => {
+	const codes = [{ code: 'min_length', params: { min: '12' } }];
+
+	test('reads errorCodes next to errors, under camelCase field names', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Password: ['Password must be at least 12 characters long'] },
+			errorCodes: { Password: codes },
+		});
+
+		expect(failure).toMatchObject({
+			kind: 'validation',
+			fieldErrorCodes: { password: codes },
+		});
+	});
+
+	test('reads errorCodes held under additionalData (Kiota shape)', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { additionalData: { Password: ['too short'] } },
+			errorCodes: { additionalData: { Password: codes } },
+		});
+
+		expect(failure).toMatchObject({
+			kind: 'validation',
+			fieldErrorCodes: { password: codes },
+		});
+	});
+
+	test('keeps numeric params as text and drops entries without a code', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Name: ['too long'] },
+			errorCodes: {
+				Name: [{ code: 'max_length', params: { max: 128 } }, { params: {} }],
+			},
+		});
+
+		expect(failure).toMatchObject({
+			fieldErrorCodes: {
+				name: [{ code: 'max_length', params: { max: '128' } }],
+			},
+		});
+	});
+
+	test('has no codes when the API sent none', () => {
+		const failure = toApiFailure({
+			responseStatusCode: 422,
+			errors: { Name: ['too long'] },
+		});
+
+		expect(failure).toMatchObject({ kind: 'validation' });
+		expect(failure).toHaveProperty('fieldErrorCodes', undefined);
+	});
+});
+
+test('an Error with a responseStatusCode never copies its message into detail', () => {
+	const error = Object.assign(
+		new Error('connect ECONNREFUSED internal-db:5432'),
+		{
+			responseStatusCode: 502,
+		},
+	);
+
+	const failure = toApiFailure(error);
+
+	expect(failure).toMatchObject({ kind: 'problem', status: 502 });
+	expect(JSON.stringify(failure)).not.toContain('internal-db');
+});

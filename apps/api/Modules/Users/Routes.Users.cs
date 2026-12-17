@@ -195,6 +195,9 @@ public static partial class Routes {
 			public const string Find = "/";
 			public const string GetById = "/{userId}";
 			public const string Invite = "/invite";
+			public const string Suspend = "/{userId}/suspend";
+			public const string Reactivate = "/{userId}/reactivate";
+			public const string Delete = "/{userId}";
 		}
 	}
 }

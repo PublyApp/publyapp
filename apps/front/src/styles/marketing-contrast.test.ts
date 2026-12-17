@@ -15,6 +15,7 @@ import { describe, expect, test } from 'vitest';
 import { renderMarketing } from '~/components/marketing/marketing.test-helper';
 import { MarketingLayout } from '~/layouts/marketing-layout';
 
+import { contrastRatio, parseHex } from './contrast-test-support';
 import { resolveEffectiveDeclarations } from './css-cascade-test-support';
 import { resolveThemeToken } from './theme-token-test-support';
 
@@ -29,34 +30,6 @@ const AA_NORMAL_TEXT = 4.5;
 const resolve = (name: string, theme: 'light' | 'dark'): string =>
 	// #2360: PublyApp tokens alias radan-ui's, resolved through both sheets.
 	resolveThemeToken(name, theme);
-
-const toRgb = (value: string): [number, number, number] => {
-	const hex = /^#([0-9a-fA-F]{6})$/.exec(value.trim());
-	if (hex) {
-		return [
-			Number.parseInt(hex[1].slice(0, 2), 16),
-			Number.parseInt(hex[1].slice(2, 4), 16),
-			Number.parseInt(hex[1].slice(4, 6), 16),
-		];
-	}
-	throw new Error(`Unsupported colour for contrast maths: ${value}`);
-};
-
-const channel = (value: number): number => {
-	const c = value / 255;
-	if (c <= 0.03928) {
-		return c / 12.92;
-	}
-	return ((c + 0.055) / 1.055) ** 2.4;
-};
-
-const luminance = ([r, g, b]: [number, number, number]): number =>
-	0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-
-const contrast = (a: string, b: string): number => {
-	const [l1, l2] = [luminance(toRgb(a)), luminance(toRgb(b))];
-	return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-};
 
 const tokenFromColorDeclaration = (declaration: string | undefined): string => {
 	if (declaration === undefined) {
@@ -139,6 +112,7 @@ const renderMarketingShell = () =>
 		createElement(MarketingLayout, {
 			pathname: '/',
 			// react-doctor-disable-next-line react-doctor/no-children-prop -- children is a required prop of MarketingLayout; passing positionally fails createElement's overload check.
+			// eslint-disable-next-line react/no-children-prop -- same required prop.
 			children: createElement('p', null, 'page body'),
 		}),
 	);
@@ -193,7 +167,7 @@ describe('marketing shell text contrast', () => {
 
 			for (const theme of ['light', 'dark'] as const) {
 				expect(
-					contrast(
+					contrastRatio(
 						resolve(foregroundToken, theme),
 						resolve(backgroundToken, theme),
 					),
@@ -253,18 +227,22 @@ describe('landing night band', () => {
 	const landingRoot = declarationsFor('.publy-landing');
 
 	const mix = (top: string, pct: number, under: string): string => {
-		const a = toRgb(top);
-		const b = toRgb(under);
-		return (
-			'#' +
-			[0, 1, 2]
-				.map((i) =>
-					Math.round((a[i] * pct) / 100 + (b[i] * (100 - pct)) / 100)
-						.toString(16)
-						.padStart(2, '0'),
+		const topRgb = parseHex(top);
+		const underRgb = parseHex(under);
+		const channels = [
+			[topRgb.r, underRgb.r],
+			[topRgb.g, underRgb.g],
+			[topRgb.b, underRgb.b],
+		] as const;
+		return `#${channels
+			.map(([topChannel, underChannel]) =>
+				Math.round(
+					(topChannel * pct) / 100 + (underChannel * (100 - pct)) / 100,
 				)
-				.join('')
-		);
+					.toString(16)
+					.padStart(2, '0'),
+			)
+			.join('')}`;
 	};
 
 	const resolveInNight = (
@@ -306,8 +284,10 @@ describe('landing night band', () => {
 			const text = resolveInNight('--radan-ui-foreground', night, theme);
 			const ring = resolveInNight('--radan-ui-ring', night, theme);
 
-			expect(contrast(text, canvas)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-			expect(contrast(ring, canvas)).toBeGreaterThanOrEqual(3);
+			expect(contrastRatio(text, canvas)).toBeGreaterThanOrEqual(
+				AA_NORMAL_TEXT,
+			);
+			expect(contrastRatio(ring, canvas)).toBeGreaterThanOrEqual(3);
 		}
 	});
 });

@@ -12,9 +12,12 @@ import type {
 } from '@org/shared-ts/lib/i18n/shared';
 
 const mocks = vi.hoisted(() => ({
-	createBackendI18n: vi.fn(),
-	loadI18nContext: vi.fn(),
-	loadI18nForRequest: vi.fn(),
+	createBackendI18n:
+		vi.fn<typeof import('@org/shared-ts/lib/i18n/backend').createBackendI18n>(),
+	loadI18nContext:
+		vi.fn<typeof import('@org/shared-ts/lib/i18n/backend').loadI18nContext>(),
+	loadI18nForRequest:
+		vi.fn<typeof import('~/server/i18n-locale').loadI18nForRequest>(),
 }));
 
 vi.mock('@org/shared-ts/lib/i18n/backend', () => ({
@@ -24,7 +27,7 @@ vi.mock('@org/shared-ts/lib/i18n/backend', () => ({
 
 vi.mock('~/server/i18n-locale', () => ({
 	loadI18nForRequest: mocks.loadI18nForRequest,
-	setLocale: vi.fn(),
+	setLocale: vi.fn<typeof import('~/server/i18n-locale').setLocale>(),
 }));
 
 import { Route as RootRoute } from './__root';
@@ -56,12 +59,18 @@ const stubDocument = (cookie: string, language: string): void => {
 	});
 };
 
+const stubBrowserLanguages = (...languages: string[]): void => {
+	vi.stubGlobal('navigator', { languages });
+};
+
 const authMatches = [
 	{ staticData: undefined },
 	{ staticData: { i18nNamespaces: ['auth'] as const } },
 ];
 
-mocks.createBackendI18n.mockResolvedValue({});
+mocks.createBackendI18n.mockResolvedValue(
+	{} as Awaited<ReturnType<typeof mocks.createBackendI18n>>,
+);
 mocks.loadI18nContext.mockImplementation(
 	async (
 		_instance: unknown,
@@ -92,7 +101,6 @@ describe('root i18n context on the client', () => {
 			resources: {
 				fr: {
 					common: { retry: 'Réessayer' },
-					zod: {},
 					'response-message': {},
 				},
 			},
@@ -115,7 +123,7 @@ describe('root i18n context on the client', () => {
 		expect(mocks.loadI18nContext).toHaveBeenCalledWith(
 			expect.anything(),
 			'fr',
-			['common', 'response-message', 'auth'],
+			['common', 'response-message', 'validation', 'auth'],
 		);
 		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
 	});
@@ -126,7 +134,9 @@ describe('root i18n context on the client', () => {
 		await runRootBeforeLoad(authMatches);
 
 		expect(mocks.loadI18nForRequest).toHaveBeenCalledWith({
-			data: { namespaces: ['common', 'response-message', 'auth'] },
+			data: {
+				namespaces: ['common', 'response-message', 'validation', 'auth'],
+			},
 		});
 	});
 
@@ -149,8 +159,19 @@ describe('root i18n context on the client', () => {
 		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
 	});
 
-	test('falls back to English when the cookie and document language are unsupported', async () => {
+	test('uses the browser language when the cookie and document language are unsupported', async () => {
 		stubDocument(`${LOCALE_COOKIE_KEY}=de`, 'es');
+		stubBrowserLanguages('fr-FR', 'fr');
+
+		const context = await runRootBeforeLoad([]);
+
+		expect(context.locale).toBe('fr');
+		expect(mocks.loadI18nForRequest).not.toHaveBeenCalled();
+	});
+
+	test('falls back to English when the browser prefers an unsupported language', async () => {
+		stubDocument(`${LOCALE_COOKIE_KEY}=de`, 'es');
+		stubBrowserLanguages('es-ES', 'es');
 
 		const context = await runRootBeforeLoad([]);
 

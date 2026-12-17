@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
+type SetLocaleFn = (opts: {
+	data: { locale: SupportedLanguage };
+}) => Promise<{ locale: SupportedLanguage }>;
+
 const mocks = vi.hoisted(() => ({
-	postBroadcast: vi.fn(),
+	postBroadcast: vi.fn<(channelName: string, data: unknown) => void>(),
 }));
 
 vi.mock('~/lib/tab-sync/broadcast-sync', () => ({
@@ -17,7 +23,9 @@ import {
 
 describe('applyLocale', () => {
 	test('invalidates the router', async () => {
-		const invalidate = vi.fn().mockResolvedValue(undefined);
+		const invalidate = vi
+			.fn<() => Promise<void>>()
+			.mockResolvedValue(undefined);
 		await applyLocale({ invalidate });
 		expect(invalidate).toHaveBeenCalledTimes(1);
 	});
@@ -33,8 +41,12 @@ describe('switchLocale', () => {
 	});
 
 	test('persists the cookie, broadcasts once, then invalidates the router', async () => {
-		const invalidate = vi.fn().mockResolvedValue(undefined);
-		const setLocaleFn = vi.fn().mockResolvedValue({ locale: 'fr' });
+		const invalidate = vi
+			.fn<() => Promise<void>>()
+			.mockResolvedValue(undefined);
+		const setLocaleFn = vi
+			.fn<SetLocaleFn>()
+			.mockResolvedValue({ locale: 'fr' });
 
 		await switchLocale('fr', { invalidate }, setLocaleFn);
 
@@ -46,9 +58,11 @@ describe('switchLocale', () => {
 	});
 
 	test('broadcasts only after the server-side cookie write settles, before invalidating', async () => {
-		const invalidate = vi.fn().mockResolvedValue(undefined);
+		const invalidate = vi
+			.fn<() => Promise<void>>()
+			.mockResolvedValue(undefined);
 		let resolveSetLocale: () => void = () => {};
-		const setLocaleFn = vi.fn().mockReturnValue(
+		const setLocaleFn = vi.fn<SetLocaleFn>().mockReturnValue(
 			new Promise((resolve) => {
 				resolveSetLocale = () => resolve({ locale: 'fr' });
 			}),

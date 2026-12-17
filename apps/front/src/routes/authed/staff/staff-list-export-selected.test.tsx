@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { downloadFile } from '~/utils/download-file';
 
 const mocks = vi.hoisted(() => ({
-	downloadFile: vi.fn(),
+	downloadFile: vi.fn<typeof downloadFile>(),
 }));
 
 vi.mock('~/utils/download-file', () => ({

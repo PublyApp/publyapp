@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import { findCoAuthorTrailers } from './check-no-coauthor-trailer.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Issue #2347: the predicate is line-anchored, case-insensitive and tolerant
 // of leading whitespace, so prose mentions and `Signed-off-by:` trailers pass
@@ -18,7 +19,7 @@ import { findCoAuthorTrailers } from './check-no-coauthor-trailer.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.join(here, 'check-no-coauthor-trailer.ts');
-const hookPath = path.join(here, '../../../.husky/commit-msg');
+const hookPath = path.join(repoRoot(), '.husky/commit-msg');
 
 type RunResult = { code: number; stdout: string; stderr: string };
 

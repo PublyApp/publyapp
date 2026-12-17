@@ -1,9 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
-import { useTableController } from '~/components/table/use-table-controller';
+import {
+	useFreezeSearchOnSelection,
+	useTableController,
+} from '~/components/table/use-table-controller';
 import {
 	toStaffTenantRoleRows,
 	useDeleteStaffTenantRoleMutation,
@@ -14,7 +17,6 @@ import {
 	invalidateAllStaffTenantScopes,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -45,6 +47,48 @@ type UseStaffTenantRolesListArgs = {
 	 * renders `createMethods.formState.isDirty` and hands it down so this
 	 * hook's nav guard reads dirtiness synchronously during render. */
 	isCreateFormDirty: boolean;
+};
+
+type DrawerGuard = { isOpen: boolean; isDirty: boolean; hasBypass: boolean };
+
+type GuardedLocation = { pathname: string; search: unknown };
+
+const isDraftAtRisk = (guard: DrawerGuard): boolean =>
+	guard.isOpen && guard.isDirty && !guard.hasBypass;
+
+/** Whether a transition must raise the discard prompt: a dirty draft in
+ * either drawer that the app did not itself close or submit. */
+const isDrawerNavigationBlocked = ({
+	create,
+	edit,
+	editRoleId,
+	current,
+	next,
+}: {
+	create: DrawerGuard;
+	edit: DrawerGuard;
+	editRoleId: string | undefined;
+	current: GuardedLocation;
+	next: GuardedLocation;
+}): boolean => {
+	if (isDraftAtRisk(create)) {
+		return true;
+	}
+
+	if (!isDraftAtRisk(edit)) {
+		return false;
+	}
+
+	// Mirrors the detail page's guard: a transition that keeps this exact
+	// list route AND the same `?edit=<id>` (a filter change, a sort, a
+	// page size) leaves the drawer open with its draft intact, so a
+	// discard prompt there would be misleading. Only block transitions
+	// that actually leave the open drawer.
+	const staysOnOpenDrawer =
+		next.pathname === current.pathname &&
+		(next.search as StaffTenantRolesSearchParams).edit === editRoleId;
+
+	return !staysOnOpenDrawer;
 };
 
 /**
@@ -92,10 +136,6 @@ export const useStaffTenantRolesList = ({
 	// a `replace` instead.
 	const editDrawerPushedHistoryRef = useRef(false);
 	const router = useRouter();
-
-	const onSearchChange = (next: TableSearchParams): void => {
-		applySearch(next);
-	};
 
 	const setCreateDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
@@ -180,7 +220,7 @@ export const useStaffTenantRolesList = ({
 
 	const controller = useTableController({
 		search,
-		onSearchChange,
+		onSearchChange: applySearch,
 		defaultSort: ROLES_DEFAULT_SORT,
 		defaultSize: ROLES_DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.is_full_access ?? ''}`,
@@ -200,7 +240,11 @@ export const useStaffTenantRolesList = ({
 		},
 	);
 
-	const rows = toStaffTenantRoleRows(rolesQuery.data?.data);
+	// Stable row identity: the drawer-open effect below re-arms on it.
+	const rows = useMemo(
+		() => toStaffTenantRoleRows(rolesQuery.data?.data),
+		[rolesQuery.data?.data],
+	);
 	const selection = useRowSelection(rows.map((row) => row.id));
 
 	// The drawer edits a row this list already carries — its whole contract is
@@ -221,11 +265,9 @@ export const useStaffTenantRolesList = ({
 	// during render makes React Compiler skip the whole component.
 	const [lastEditedRole, setLastEditedRole] =
 		useState<StaffTenantRoleRow | null>(null);
-	useEffect(() => {
-		if (editingRole) {
-			setLastEditedRole(editingRole);
-		}
-	}, [editingRole]);
+	if (editingRole && editingRole !== lastEditedRole) {
+		setLastEditedRole(editingRole);
+	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
 	// The open transition (no `?edit=<id>` -> one) re-arms the close guard and
@@ -250,34 +292,22 @@ export const useStaffTenantRolesList = ({
 	// dirty draft silently (tenants-r1-F2). One blocker owns both, so a
 	// transition can never raise two competing confirm dialogs.
 	const drawerBlocker = useBlocker({
-		shouldBlockFn: ({ current, next }) => {
-			if (
-				isCreateDrawerOpen &&
-				isCreateFormDirty &&
-				!createDrawerNavBypassRef.current
-			) {
-				return true;
-			}
-
-			if (
-				!isEditDrawerOpen ||
-				!isEditFormDirty ||
-				editDrawerNavBypassRef.current
-			) {
-				return false;
-			}
-
-			// Mirrors the detail page's guard: a transition that keeps this exact
-			// list route AND the same `?edit=<id>` (a filter change, a sort, a
-			// page size) leaves the drawer open with its draft intact, so a
-			// discard prompt there would be misleading. Only block transitions
-			// that actually leave the open drawer.
-			const staysOnOpenDrawer =
-				next.pathname === current.pathname &&
-				(next.search as StaffTenantRolesSearchParams).edit === editRoleId;
-
-			return !staysOnOpenDrawer;
-		},
+		shouldBlockFn: ({ current, next }) =>
+			isDrawerNavigationBlocked({
+				create: {
+					isOpen: isCreateDrawerOpen,
+					isDirty: isCreateFormDirty,
+					hasBypass: createDrawerNavBypassRef.current,
+				},
+				edit: {
+					isOpen: isEditDrawerOpen,
+					isDirty: isEditFormDirty,
+					hasBypass: editDrawerNavBypassRef.current,
+				},
+				editRoleId,
+				current,
+				next,
+			}),
 		withResolver: true,
 	});
 	const view = parseStaffTenantRolesViewMode(search.view);
@@ -287,11 +317,7 @@ export const useStaffTenantRolesList = ({
 	// invitations/index.tsx, staff-users.tsx, staff/roles.tsx); the type
 	// filter trigger below is disabled for the same reason.
 	const { resetDraftToCommitted } = controller.search;
-	useEffect(() => {
-		if (selection.isSelectionMode) {
-			resetDraftToCommitted();
-		}
-	}, [selection.isSelectionMode, resetDraftToCommitted]);
+	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
 
 	// `onEditRequest` is a plain function handed straight to
 	// `makeTenantRoleColumns` — no manual memoisation anywhere. The React

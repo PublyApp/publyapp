@@ -107,6 +107,17 @@ describe('QueryDisplay', () => {
 		);
 	});
 
+	test('default loading state is a sized, announced block spinner, not a bare inline span', () => {
+		render(<QueryDisplay query={pendingQuery} />);
+
+		const status = screen.getByRole('status');
+		expect(status.getAttribute('aria-label')).toBe('Loading…');
+		// An inline `<span>` ignores width/height and collapses to a thin bar.
+		expect(status.className).toContain('inline-block');
+		expect(status.className).toContain('size-6');
+		expect(screen.getByTestId('query-display-page-loading')).toBeTruthy();
+	});
+
 	test('routes the default error fallback text through t()', () => {
 		render(<QueryDisplay query={errorQuery} />);
 
@@ -123,9 +134,9 @@ describe('QueryDisplay', () => {
 		render(<QueryDisplay query={errorQuery} />);
 
 		const announcement = screen.getByRole('alert');
-		expect(announcement.className).toContain('publy-state-surface');
+		expect(announcement.getAttribute('aria-live')).toBe('assertive');
 		expect(
-			announcement.querySelector('.publy-state-icon-cluster'),
+			announcement.querySelector('[aria-hidden="true"] svg'),
 		).not.toBeNull();
 	});
 
@@ -451,11 +462,13 @@ describe('QueryDisplay variants', () => {
 		expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 		// No « Retour à l'accueil » link and no 240 px state surface inside the widget.
 		expect(screen.queryByRole('link')).toBeNull();
-		expect(document.querySelector('.publy-state-surface')).toBeNull();
+		expect(document.querySelector('.min-h-60')).toBeNull();
 	});
 
 	test('inline error retry calls refetch', () => {
-		const refetch = vi.fn().mockResolvedValue(errorQuery);
+		const refetch = vi
+			.fn<typeof errorQuery.refetch>()
+			.mockResolvedValue(errorQuery);
 		render(
 			<QueryDisplay query={{ ...errorQuery, refetch }} variant="inline">
 				{() => 'data'}

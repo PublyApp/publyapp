@@ -27,82 +27,124 @@ public class UserPermissionsForStaff : ISlicePermissions {
 
 	public UserPermissionsForStaff() {
 		// ==== FOR STAFF ====
-		this.LIST_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List for staff", Description = "List users for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les utilisateurs du staff", Description = "Lister les utilisateurs du staff" });
+		this.LIST_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_staff",
+			en: ("List for staff", "List users for staff"),
+			fr: ("Lister les utilisateurs du staff", "Lister les utilisateurs du staff")
+		);
 
-		this.GET_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "View a user for staff", Description = "View a user for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir un utilisateur du staff", Description = "Voir un utilisateur du staff" });
+		this.GET_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get_for_staff",
+			en: ("View a user for staff", "View a user for staff"),
+			fr: ("Voir un utilisateur du staff", "Voir un utilisateur du staff")
+		);
 
-		this.CREATE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Create a user for staff", Description = "Create a new user for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Créer un utilisateur du staff", Description = "Créer un nouvel utilisateur du staff" });
+		this.CREATE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"create_for_staff",
+			en: ("Create a user for staff", "Create a new user for staff"),
+			fr: ("Créer un utilisateur du staff", "Créer un nouvel utilisateur du staff")
+		);
 
-		this.UPDATE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update a user for staff", Description = "Update a user for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour un utilisateur du staff", Description = "Mettre à jour un utilisateur du staff" });
+		this.UPDATE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update_for_staff",
+			en: ("Update a user for staff", "Update a user for staff"),
+			fr: ("Mettre à jour un utilisateur du staff", "Mettre à jour un utilisateur du staff")
+		);
 
-		this.UPDATE_EMAIL_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update_email_for_staff" }))
-			// Keep email change separate from the general update permission. This operation is
-			// security-sensitive and should be granted intentionally.
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update staff user email", Description = "Update a staff user's email (high risk)" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour l'email d'un utilisateur du staff", Description = "Mettre à jour l'email d'un utilisateur du staff (risque élevé)" });
+		// Keep email change separate from the general update permission. This operation is
+		// security-sensitive and should be granted intentionally.
+		this.UPDATE_EMAIL_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update_email_for_staff",
+			en: (
+				"Update staff user email",
+				"Update a staff user's email (high risk)"
+			),
+			fr: (
+				"Mettre à jour l'email d'un utilisateur du staff",
+				"Mettre à jour l'email d'un utilisateur du staff (risque élevé)"
+			)
+		);
 
-		this.SUSPEND_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "suspend_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Suspend a staff user", Description = "Suspend a staff user" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Suspendre un utilisateur du staff", Description = "Suspendre un utilisateur du staff" });
+		this.SUSPEND_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"suspend_for_staff",
+			en: ("Suspend a staff user", "Suspend a staff user"),
+			fr: ("Suspendre un utilisateur du staff", "Suspendre un utilisateur du staff")
+		);
 
-		this.REACTIVATE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "reactivate_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Reactivate a staff user", Description = "Reactivate a suspended staff user" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Réactiver un utilisateur du staff", Description = "Réactiver un utilisateur du staff suspendu" });
+		this.REACTIVATE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"reactivate_for_staff",
+			en: ("Reactivate a staff user", "Reactivate a suspended staff user"),
+			fr: ("Réactiver un utilisateur du staff", "Réactiver un utilisateur du staff suspendu")
+		);
 
-		this.DELETE_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Delete a user for staff", Description = "Delete a user for staff" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Supprimer un utilisateur du staff", Description = "Supprimer un utilisateur du staff" });
+		this.DELETE_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"delete_for_staff",
+			en: ("Delete a user for staff", "Delete a user for staff"),
+			fr: ("Supprimer un utilisateur du staff", "Supprimer un utilisateur du staff")
+		);
 
-		this.GET_ROLES_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get_roles_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "View staff user roles", Description = "View roles assigned to a staff user" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir les profils d'un utilisateur du staff", Description = "Voir les profils assignés à un utilisateur du staff" });
+		this.GET_ROLES_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get_roles_for_staff",
+			en: ("View staff user roles", "View roles assigned to a staff user"),
+			fr: (
+				"Voir les profils d'un utilisateur du staff",
+				"Voir les profils assignés à un utilisateur du staff"
+			)
+		);
 
-		this.UPDATE_ROLES_FOR_STAFF = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update_roles_for_staff" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update staff user roles", Description = "Assign or remove roles for a staff user" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour les profils d'un utilisateur du staff", Description = "Assigner ou retirer des profils à un utilisateur du staff" });
+		this.UPDATE_ROLES_FOR_STAFF = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update_roles_for_staff",
+			en: ("Update staff user roles", "Assign or remove roles for a staff user"),
+			fr: (
+				"Mettre à jour les profils d'un utilisateur du staff",
+				"Assigner ou retirer des profils à un utilisateur du staff"
+			)
+		);
 
 		// ==== FOR TENANT ====
-		this.LIST_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List for tenant", Description = "List users for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les utilisateurs d'un tenant", Description = "Lister les utilisateurs d'un tenant" });
+		this.LIST_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list_for_tenant",
+			en: ("List for tenant", "List users for tenant"),
+			fr: ("Lister les utilisateurs d'un tenant", "Lister les utilisateurs d'un tenant")
+		);
 
-		this.GET_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "View a user for tenant", Description = "View a user for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir un utilisateur d'un tenant", Description = "Voir un utilisateur d'un tenant" });
+		this.GET_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get_for_tenant",
+			en: ("View a user for tenant", "View a user for tenant"),
+			fr: ("Voir un utilisateur d'un tenant", "Voir un utilisateur d'un tenant")
+		);
 
-		this.CREATE_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Create a user for tenant", Description = "Create a new user for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Créer un utilisateur d'un tenant", Description = "Créer un nouvel utilisateur d'un tenant" });
+		this.CREATE_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"create_for_tenant",
+			en: ("Create a user for tenant", "Create a new user for tenant"),
+			fr: ("Créer un utilisateur d'un tenant", "Créer un nouvel utilisateur d'un tenant")
+		);
 
-		this.UPDATE_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update a user for tenant", Description = "Update a user for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour un utilisateur d'un tenant", Description = "Mettre à jour un utilisateur d'un tenant" });
+		this.UPDATE_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update_for_tenant",
+			en: ("Update a user for tenant", "Update a user for tenant"),
+			fr: ("Mettre à jour un utilisateur d'un tenant", "Mettre à jour un utilisateur d'un tenant")
+		);
 
-		this.DELETE_FOR_TENANT = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete_for_tenant" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Delete a user for tenant", Description = "Delete a user for tenant" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Supprimer un utilisateur d'un tenant", Description = "Supprimer un utilisateur d'un tenant" });
+		this.DELETE_FOR_TENANT = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"delete_for_tenant",
+			en: ("Delete a user for tenant", "Delete a user for tenant"),
+			fr: ("Supprimer un utilisateur d'un tenant", "Supprimer un utilisateur d'un tenant")
+		);
 	}
 }

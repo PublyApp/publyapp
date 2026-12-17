@@ -16,7 +16,12 @@ import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StateSurface } from '~/components/ui/state-surface';
-import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import {
+	providerHasVisibility,
+	reconnectFlowOf,
+} from '~/lib/providers/provider-descriptors';
 import {
 	type AggregatorRow,
 	aggregatorsQueryOptions,
@@ -40,7 +45,7 @@ import {
 	type SocialVisibility,
 } from '~/lib/query/social-accounts';
 import {
-	tenantProjectsQueryOptions,
+	tenantProjectsApi,
 	useTenantProjectsQuery,
 } from '~/lib/query/tenant-projects';
 import {
@@ -76,10 +81,6 @@ import { VisibilityDrawer } from './_visibility-drawer';
 // size is the parity-contract default.
 const DEFAULT_SORT = { id: 'handle', order: 'asc' as const };
 const DEFAULT_SIZE = 100;
-
-/** Only Mastodon and Pixelfed posts have a visibility (#2186). */
-const hasVisibility = (provider: string): boolean =>
-	provider === 'mastodon' || provider === 'pixelfed';
 
 const visibilityLabelKey = (visibility: SocialVisibility): string => {
 	switch (visibility) {
@@ -209,7 +210,7 @@ const buildColumns = (
 			enableSorting: false,
 			meta: { width: '150px', hideBelow: 1024 },
 			cell: ({ row }) =>
-				hasVisibility(row.original.provider) ? (
+				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
 				) : (
 					<span aria-hidden="true">—</span>
@@ -261,7 +262,7 @@ const buildColumns = (
 					{disabledProviders.has(row.original.provider)
 						? null
 						: reconnectAction(row.original, tenantId, onReconnect, onReSync, t)}
-					{hasVisibility(row.original.provider) ? (
+					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
 							{t('visibility-action')}
@@ -315,8 +316,11 @@ const fediverseProviderOf = (
 	ui: DrawerUiState,
 	reconnectProvider: string | undefined,
 ): FediverseProvider | null => {
-	if (reconnectProvider === 'mastodon' || reconnectProvider === 'pixelfed') {
-		return reconnectProvider;
+	if (
+		reconnectProvider !== undefined &&
+		reconnectFlowOf(reconnectProvider) === 'fediverse'
+	) {
+		return reconnectProvider as FediverseProvider;
 	}
 	if (ui.pixelfedOpen) {
 		return 'pixelfed';
@@ -363,10 +367,13 @@ const IntegrationsDrawers = ({
 	const nativeReconnect =
 		reconnectAccount?.deliveryRoute === 'native' ? reconnectAccount : null;
 	const fediverseProvider = fediverseProviderOf(ui, nativeReconnect?.provider);
-	const isDiscordReconnect = nativeReconnect?.provider === 'discord_webhook';
+	const reconnectFlow = nativeReconnect
+		? reconnectFlowOf(nativeReconnect.provider)
+		: null;
+	const isDiscordReconnect = reconnectFlow === 'discord';
 	const isFediverseReconnect =
 		nativeReconnect !== null && fediverseProvider !== null;
-	const isBlueskyReconnect = nativeReconnect?.provider === 'bluesky';
+	const isBlueskyReconnect = reconnectFlow === 'bluesky';
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();
@@ -450,7 +457,7 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: socialAccountsQueryOptions,
 		variables: { tenantId },
 	},
-	projects: { options: tenantProjectsQueryOptions, variables: { tenantId } },
+	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	capabilities: {
 		options: providerCapabilitiesQueryOptions,
 		variables: { tenantId },
@@ -462,7 +469,9 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 const TenantSettingsIntegrationsPage = () => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
 	// preload-exempt: session-stable permission gate mounted by the app shell, fetched once per workspace tenant
-	const canManage = useCanManageSocialAccounts();
+	const canManage = usePermissions().can(
+		TENANT_PERMISSION.socialAccountsManage,
+	);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
 	const socialAccountsQuery = useSocialAccountsQuery(
@@ -479,6 +488,7 @@ const TenantSettingsIntegrationsPage = () => {
 	).filter((account) => !disabledProviders.has(account.provider));
 
 	const rows = toSocialAccountRows(socialAccountsQuery.data);
+	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const columns = useMemo(
 		() =>
 			buildColumns({
@@ -523,7 +533,6 @@ const TenantSettingsIntegrationsPage = () => {
 		isPending: tenantId === null || accountsPending,
 	};
 
-	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const closeDrawerUi = () => setDrawerUi(IDLE_DRAWER_UI);
 
 	// The instance sends the browser back here with `code` and `state` (#2174).

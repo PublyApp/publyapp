@@ -3,17 +3,18 @@ import { describe, expect, test, vi } from 'vitest';
 import {
 	PostHogNodeAnalyticsAdapter,
 	type PostHogNodeClient,
+	type PostHogNodeClientFactory,
 } from './posthog-node-analytics-adapter';
 
 const createClient = (): PostHogNodeClient => ({
-	capture: vi.fn(),
-	identify: vi.fn(),
-	captureException: vi.fn(),
+	capture: vi.fn<PostHogNodeClient['capture']>(),
+	identify: vi.fn<PostHogNodeClient['identify']>(),
+	captureException: vi.fn<PostHogNodeClient['captureException']>(),
 });
 
 const createAdapter = () => {
 	const client = createClient();
-	const factory = vi.fn(async () => client);
+	const factory = vi.fn<PostHogNodeClientFactory>(async () => client);
 	return {
 		adapter: new PostHogNodeAnalyticsAdapter('server-token', factory),
 		client,

@@ -4,12 +4,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	redirect: vi.fn((opts: Record<string, unknown>) => ({
-		isRedirect: true,
-		...opts,
-	})),
-	getSessionTokensFromBrowser: vi.fn(),
-	resolveWorkspacePath: vi.fn(),
+	redirect: vi.fn<(opts: Record<string, unknown>) => Record<string, unknown>>(
+		(opts) => ({
+			isRedirect: true,
+			...opts,
+		}),
+	),
+	getSessionTokensFromBrowser: vi.fn<() => Record<string, unknown>>(),
+	resolveWorkspacePath: vi.fn<() => Promise<object>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

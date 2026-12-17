@@ -6,7 +6,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.OpenApi;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Health;
@@ -15,8 +14,10 @@ using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.RateLimiting;
+using PublyApp.Api.Modules.Aggregators.Adapters;
 using PublyApp.Api.Modules.Aggregators.Adapters.Zernio;
 using PublyApp.Api.Modules.Aggregators.Fakes;
+using PublyApp.Api.Modules.Aggregators.Infrastructure;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -83,26 +84,9 @@ public static class ServiceRegistration {
 		// Add Response Compression
 		builder.Services.AddResponseCompressionServices();
 
-		// Add EndpointsApiExplorer and OpenApi
+		// Add EndpointsApiExplorer and the shared OpenApi document registration
 		builder.Services.AddEndpointsApiExplorer();
-		builder.Services.AddOpenApi(options => {
-			// Fix for .NET 10 OpenAPI generation producing ["integer", "string"] union types
-			options.AddSchemaTransformer((schema, context, cancellationToken) => {
-				if (schema.Type.HasValue) {
-					var schemaType = schema.Type.Value;
-
-					if (schemaType.HasFlag(JsonSchemaType.Integer)
-						&& schemaType.HasFlag(JsonSchemaType.String)) {
-						schema.Type = JsonSchemaType.Integer;
-					} else if (schemaType.HasFlag(JsonSchemaType.Number)
-							&& schemaType.HasFlag(JsonSchemaType.String)) {
-						schema.Type = JsonSchemaType.Number;
-					}
-				}
-				return Task.CompletedTask;
-			});
-			options.AddDocumentTransformer<OpenApiDocumentNormalizer>();
-		});
+		builder.Services.AddAppOpenApi();
 
 		// CORS configuration
 		var env = AppEnvironment.Instance;
@@ -126,14 +110,15 @@ public static class ServiceRegistration {
 		});
 
 		// Caps multipart form bodies (the upload endpoint) at a bound above
-		// RequestSizeLimitAttribute's threshold on that endpoint (UPLOAD_MAX_BYTES + 8192).
+		// ConfiguredRequestSizeLimitMetadata's threshold on that endpoint (UPLOAD_MAX_BYTES + 8192).
 		// Deliberately set higher, not equal: FormOptions' own limit is enforced by the
 		// multipart reader during form binding and throws a 400 InvalidDataException,
-		// which would otherwise race Kestrel's IHttpMaxRequestBodySizeFeature check (413)
-		// for a body sized right at the shared threshold — RequestSizeLimitAttribute must
-		// be the one that trips first so oversize uploads consistently get 413, not 400.
-		// This is purely defense-in-depth against non-upload multipart abuse; the
-		// endpoint-level RequestSizeLimitAttribute is the authoritative cap here.
+		// which would otherwise race the endpoint-routing middleware's max-body-size check
+		// (413, from that metadata) for a body sized right at the shared threshold —
+		// ConfiguredRequestSizeLimitMetadata must be the one that trips first so oversize
+		// uploads consistently get 413, not 400. This is purely defense-in-depth against
+		// non-upload multipart abuse; the endpoint-level ConfiguredRequestSizeLimitMetadata
+		// is the authoritative cap here.
 		builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options => {
 			options.MultipartBodyLengthLimit =
 				AppEnvironment.Instance.UPLOAD_MAX_BYTES + UploadLimits.FormOptionsHeadroomBytes;
@@ -157,6 +142,11 @@ public static class ServiceRegistration {
 
 		builder.Services.AddSingleton<IDatabaseMigrationReadiness, DatabaseMigrationReadiness>();
 		builder.Services.AddSingleton<HealthCheckLogGate>();
+
+		// The validated configuration is injected, not read through the static
+		// Instance. Factory form: OpenAPI generation registers services before
+		// AppEnvironment.Initialize() runs, and Instance throws until then.
+		builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 		builder.Services.AddHealthChecks()
 			.AddCheck<DatabaseMigrationHealthCheck>(
 				HealthCheckMessages.DatabaseMigrationRegistrationName,
@@ -222,8 +212,12 @@ public static class ServiceRegistration {
 				return fake;
 			});
 		}
-		builder.Services.AddScoped<IAggregatorAdapter, ZernioAggregatorAdapter>();
+		// Aggregator adapters are STATELESS singletons (the scoped publisher above takes them).
+		builder.Services.AddSingleton<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
+		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
+		// worker reads/refuses one key without taking the drawer's actor surface.
+		builder.Services.AddScoped<IAggregatorKeyStore, PostgresAggregatorKeyStoreAdapter>();
 		builder.Services.AddSingleton<IEmailSender, ResendEmailAdapter>();
 		// Business code depends on the domain email services; the job handlers also send
 		// through the generic IEmailService. Everyone depends on interfaces only.
@@ -277,14 +271,17 @@ public static class ServiceRegistration {
 	/// Targets IHostApplicationBuilder (design §3.2, F17): producers and domain services
 	/// run in every role, including the worker Generic Host.
 	/// </summary>
-	public static IHostApplicationBuilder AddAppServices(this IHostApplicationBuilder builder) {
+	public static IHostApplicationBuilder AddAppServices(
+		this IHostApplicationBuilder builder,
+		bool readDiManifestSetting = true
+	) {
 		// Validate [Service] attributed classes up front (fail-fast).
 		var discoveredServices = ServiceRegistration.ValidateServiceAttributes();
 
 		// Optional DI manifest logging (gated by config).
 		// Important: do not build a temporary ServiceProvider here. We only capture the formatted manifest into DI;
 		// the actual log write happens after builder.Build() via Program.cs so the configured logging pipeline is active.
-		if (AppEnvironment.Instance.DI_MANIFEST_ENABLED) {
+		if (readDiManifestSetting && AppEnvironment.Instance.DI_MANIFEST_ENABLED) {
 			var manifest = ServiceValidator.FormatManifest(discoveredServices);
 			if (manifest is not null) {
 				builder.Services.AddSingleton(new DiManifest(manifest));
@@ -330,9 +327,11 @@ public static class ServiceRegistration {
 		builder.Services.AddSocialAdapter<MastodonSocialAdapter>();
 		builder.Services.AddSocialAdapter<BlueskySocialAdapter>();
 		builder.Services.AddSocialAdapter<DiscordWebhookSocialAdapter>();
-		// Facebook and Instagram have no native integration yet: the adapter table still
-		// covers them, with a refusal instead of an unhandled network lookup.
-		builder.Services.AddSocialAdapter<Modules.SocialAccounts.Adapters.UnsupportedPlatformPublisher>();
+		// Facebook and Instagram have no native integration yet: the registry does not serve them
+		// and SocialPublishService refuses them at lookup (#2739). An aggregated write skips the
+		// table: SocialPublishService routes it to the aggregator publisher (#2343).
+		// Scoped: it reads the key through the tenant-scoped IAggregatorKeyStore of the job's scope.
+		builder.Services.AddScoped<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
 

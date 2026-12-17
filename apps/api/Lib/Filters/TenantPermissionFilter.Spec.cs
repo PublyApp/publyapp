@@ -10,14 +10,10 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
-using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
-
-using AppRoutes = PublyApp.Api.Lib.Routes.Routes;
 
 namespace PublyApp.Api.Lib.Filters;
 
@@ -133,16 +129,20 @@ public sealed class TenantPermissionFilterSpec
 		var createdRoleIds = new List<Guid>();
 
 		try {
-			var roleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Posts.CREATE.Key]
+				[AppPermissions.Tenant.Posts.CREATE.Key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter permission assertions"
 			);
 			createdRoleIds.Add(roleId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				email,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for permission-filter test"
 			);
 
 			var memberToken = await this._AuthClient.LoginAsync(
@@ -171,6 +171,60 @@ public sealed class TenantPermissionFilterSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturn403WhenTheOnlyGrantIsASoftDeletedPermission() {
+		// A permission removed from the catalogue keeps its role_permissions rows; the
+		// filter must not honour it. The class fixture owns its database, and the
+		// permission is restored in the finally block.
+		var (acmeId, email, _) = await this._CreateBareAcmeMemberAsync();
+		var key = AppPermissions.Tenant.Posts.VIEW.Key;
+		var createdRoleIds = new List<Guid>();
+
+		try {
+			createdRoleIds.Add(await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+				this._Fixture,
+				acmeId,
+				[key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter soft-deleted permission assertions"
+			));
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
+				email,
+				acmeId,
+				createdRoleIds,
+				"Expected tenant user account to exist for permission-filter test"
+			);
+			await this._SetPermissionDeletedAsync(key, isDeleted: true);
+
+			var memberToken = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+			using var request = new HttpRequestMessage(
+				HttpMethod.Get,
+				TenantPermissionFilterSpec._PostsEndpoint
+			)
+				.WithSessionToken(memberToken)
+				.WithTenantId(acmeId);
+
+			using var response = await this._Http.SendAsync(request);
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+			await response.ShouldBeProblemAsync("user-does-not-have-the-necessary-permissions");
+		} finally {
+			await this._SetPermissionDeletedAsync(key, isDeleted: false);
+			await RoleTestHelper.CleanupTenantRoleArtifactsAsync(this._Fixture, createdRoleIds);
+		}
+	}
+
+	private async Task _SetPermissionDeletedAsync(string key, bool isDeleted) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		_ = await db.Permission
+			.IgnoreQueryFilters()
+			.Where(p => p.Key == key)
+			.ExecuteUpdateAsync(set => set.SetProperty(p => p.IsDeleted, isDeleted));
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturn200ForTenantMemberWithRequiredRolePermission() {
 		// Regression guard: role-derived permissions must still grant access for
 		// members without the full-access role exactly as before the bypass existed.
@@ -181,16 +235,20 @@ public sealed class TenantPermissionFilterSpec
 		var createdRoleIds = new List<Guid>();
 
 		try {
-			var roleId = await this._CreateTenantRoleWithPermissionsAsync(
+			var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture,
 				acmeId,
-				[AppPermissions.Tenant.Posts.VIEW.Key]
+				[AppPermissions.Tenant.Posts.VIEW.Key],
+				"Tenant Permission Filter Spec",
+				"Created for TenantPermissionFilter permission assertions"
 			);
 			createdRoleIds.Add(roleId);
 
-			await this._AssignRoleToTenantUserAsync(
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				this._Fixture,
 				TestConstants.AcmeUserEmail,
 				acmeId,
-				createdRoleIds
+				createdRoleIds,
+				"Expected tenant user account to exist for permission-filter test"
 			);
 
 			var acmeUserToken = await this._AuthClient.LoginAsync(
@@ -274,11 +332,7 @@ public sealed class TenantPermissionFilterSpec
 		// full-access bypass cannot cross into staff-scope enforcement.
 		var acmeAdminToken = await this._AuthClient.LoginAsAcmeAdminAsync();
 
-		var url = PathUtils.Join(
-			AppRoutes.Staff.Root,
-			AppRoutes.Users.ForStaff.Root,
-			AppRoutes.Users.ForStaff.Find
-		);
+		var url = StaffUserTestHelper.GetFindUrl();
 
 		using var request = new HttpRequestMessage(
 			HttpMethod.Get,
@@ -293,89 +347,4 @@ public sealed class TenantPermissionFilterSpec
 
 		await response.ShouldBeProblemAsync("not-a-staff-user");
 	}
-
-	private async Task<Guid> _CreateTenantRoleWithPermissionsAsync(
-		Guid tenantId,
-		IEnumerable<string> permissionKeys
-	) {
-		await using var db = this._Fixture.OpenDb();
-
-		var role = Role.CreateTenantRole(
-			tenantId,
-			"Tenant Permission Filter Spec " + Guid.NewGuid().ToString("N")[..8],
-			"Created for TenantPermissionFilter permission assertions"
-		);
-		role.ValidateRoleType();
-
-		_ = await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		var roleId = role.GetRequiredId();
-
-		foreach (var permissionKey in permissionKeys) {
-			_ = await db.Context.RolePermission.AddAsync(
-				new RolePermission {
-					RoleId = roleId,
-					PermissionKey = permissionKey
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-
-		return roleId;
-	}
-
-	private async Task _AssignRoleToTenantUserAsync(
-		string email,
-		Guid tenantId,
-		IReadOnlyCollection<Guid> roleIds
-	) {
-		var trimmedEmail = email.Trim();
-
-		await using var db = this._Fixture.OpenDb();
-
-		var tenantUserAccounts = await (
-			from ua in db.Context.UserAccount
-			where ua.Scope == AccountScope.Tenant
-				&& ua.TenantId == tenantId
-				&& !ua.IsDeleted
-				&& !ua.User.IsDeleted
-			select new TenantUserAccountLookup(
-				ua.Id,
-				ua.User.Email
-			)
-		).ToListAsync();
-
-		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(
-			account => string.Equals(
-				account.Email,
-				trimmedEmail,
-				StringComparison.OrdinalIgnoreCase
-			)
-		);
-
-		if (tenantUserAccount is null || tenantUserAccount.Id is null) {
-			throw new InvalidOperationException(
-				"Expected tenant user account to exist for permission-filter test"
-			);
-		}
-
-		foreach (var roleId in roleIds) {
-			_ = await db.Context.UserAccountRole.AddAsync(
-				new UserAccountRole {
-					UserAccountId = tenantUserAccount.Id.Value,
-					RoleId = roleId
-				}
-			);
-		}
-
-		await db.Context.SaveChangesAsync();
-	}
-
-
-	private sealed record TenantUserAccountLookup(
-		Guid? Id,
-		string Email
-	);
 }

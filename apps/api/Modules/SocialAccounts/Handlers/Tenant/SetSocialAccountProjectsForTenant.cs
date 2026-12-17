@@ -6,22 +6,18 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.SocialAccounts.Audit;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Handlers.Tenant;
 
 public record SetSocialAccountProjectsBody {
 	public required JsonElement ProjectIds { get; init; }
-
-	/// <summary>Empty array is valid: the account becomes visible everywhere.</summary>
-	public IReadOnlyList<Guid> GetProjectIds() {
-		return [.. this.ProjectIds.EnumerateArray().Select(e => e.GetGuid())];
-	}
 }
 
 public class SetSocialAccountProjectsBodyValidator
@@ -63,7 +59,7 @@ public sealed class SetSocialAccountProjectsForTenant {
 			);
 		}
 
-		var projectIds = body.GetProjectIds();
+		var projectIds = body.ProjectIds.ToGuidArray();
 
 		var serviceResult = await socialAccountService.SetProjectsForTenantAsync(
 			accountId, projectIds, cancellationToken
@@ -95,7 +91,7 @@ public sealed class SetSocialAccountProjectsForTenant {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.SocialAccountProjectsSet,
+					Action: SocialAccountAuditActions.Socialaccount.Projects.Set,
 					TargetId: accountId,
 					Details: new {
 						TenantId = tenantId,

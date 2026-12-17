@@ -11,8 +11,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
 
@@ -274,7 +274,7 @@ public sealed class CreateStaffRole {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: currentUserId,
-				Action: AuditActions.StaffRoleCreated,
+				Action: RoleAuditActions.Staff.Role.Created,
 				TargetId: roleId,
 				Details: new {
 					Name = success.Role.Name,

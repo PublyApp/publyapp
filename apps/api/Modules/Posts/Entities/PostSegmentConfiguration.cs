@@ -5,6 +5,11 @@ namespace PublyApp.Api.Modules.Posts.Entities;
 
 public sealed class PostSegmentConfiguration : IEntityTypeConfiguration<PostSegment> {
 	public void Configure(EntityTypeBuilder<PostSegment> builder) {
+		builder.ToTable("post_segments");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.PostId).HasColumnName("post_id");
+		builder.Property(entity => entity.Position).HasColumnName("position");
+		builder.Property(entity => entity.Body).HasColumnName("body");
 		// One live row per (post, position): the order is never ambiguous.
 		builder
 			.HasIndex(segment => new { segment.PostId, segment.Position })

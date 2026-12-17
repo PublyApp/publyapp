@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
 import { parseSkipInventoryPaths } from './react-compiler-skip-inventory.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Guard against dangling script-path references in the gate configuration
 // surfaces (workflows, justfile, root package.json, AGENTS.md).
@@ -40,20 +40,16 @@ import { parseSkipInventoryPaths } from './react-compiler-skip-inventory.ts';
 // in front of a suffix that DOES exist, and a suffix-only match would have
 // blessed it.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'..',
-	'..',
-	'..',
-);
-
 // Config surfaces whose script references must actually resolve. Workflows are
 // discovered rather than enumerated so a new workflow is covered by default.
 const staticSurfaces = ['AGENTS.md', 'justfile', 'package.json'];
 
-const workflowSurfaces = readdirSync(path.join(repoRoot, '.github/workflows'), {
-	withFileTypes: true,
-})
+const workflowSurfaces = readdirSync(
+	path.join(repoRoot(), '.github/workflows'),
+	{
+		withFileTypes: true,
+	},
+)
 	.filter((entry) => entry.isFile())
 	.filter(
 		(entry) => entry.name.endsWith('.yml') || entry.name.endsWith('.yaml'),
@@ -76,7 +72,7 @@ test('every script path referenced by gate config surfaces exists', () => {
 	const dangling = [];
 
 	for (const surface of [...staticSurfaces, ...workflowSurfaces]) {
-		const contents = readFileSync(path.join(repoRoot, surface), 'utf8');
+		const contents = readFileSync(path.join(repoRoot(), surface), 'utf8');
 
 		for (const pattern of referencedPathPatterns) {
 			for (const match of contents.matchAll(pattern)) {
@@ -86,7 +82,7 @@ test('every script path referenced by gate config surfaces exists', () => {
 					continue;
 				}
 
-				if (!existsSync(path.join(repoRoot, referenced))) {
+				if (!existsSync(path.join(repoRoot(), referenced))) {
 					dangling.push(`${surface}: ${match[0]}`);
 				}
 			}
@@ -139,7 +135,7 @@ const reactCompilerDocPath = 'docs/guides/front/react-compiler.md';
 
 test('every skip-inventory path in react-compiler.md exists', () => {
 	const contents = readFileSync(
-		path.join(repoRoot, reactCompilerDocPath),
+		path.join(repoRoot(), reactCompilerDocPath),
 		'utf8',
 	);
 
@@ -153,7 +149,7 @@ test('every skip-inventory path in react-compiler.md exists', () => {
 
 	const dangling = inventoryPaths.filter(
 		(inventoryPath) =>
-			!existsSync(path.join(repoRoot, 'apps/front', inventoryPath)),
+			!existsSync(path.join(repoRoot(), 'apps/front', inventoryPath)),
 	);
 
 	assert.deepEqual(

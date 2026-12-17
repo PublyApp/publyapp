@@ -2,7 +2,6 @@ using System.Text;
 
 using FluentAssertions;
 
-using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -114,7 +113,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldExcludeOldPausedRowsWhenNoStatusFilterIsSent() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		// Carryover is opt-in: a Paused row scheduled months before FromUtc must
 		// NOT bleed into a window that did not ask for it. The calendar sends no
@@ -144,7 +143,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldExcludeOldInProgressRowsWhenNoStatusFilterIsSent() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		// Same carryover rule: the InProgress row is not opted in when the
 		// caller sends no status filter, so it stays out of the strict window.
@@ -173,7 +172,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldKeepCarryoverInProgressRowsWhenStatusFilterIncludesThem() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		// The queue filter asks for in_progress; carryover must therefore apply
 		// and the row the worker has not finished yet must stay visible past
@@ -207,8 +206,44 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 	}
 
 	[Fact]
+	public async Task ItShouldSendTheCategoryAndNoCauseForALegacyDefaultSentence() {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
+		var scheduledAt = new DateTime(2100, 1, 10, 10, 0, 0, DateTimeKind.Utc);
+		var publication = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
+			db,
+			tenantId,
+			accountId,
+			userId,
+			scheduledAt,
+			seedStatus: PublicationStatus.Failed
+		);
+		publication.FailureCategory = PublicationFailureCategory.NeedsReview;
+		publication.LastError =
+			"it may already be on the provider; check the role, then mark it published or retry";
+		await db.SaveChangesAsync();
+		db.ScopeToTenant(tenantId);
+		var service = PublicationServiceFindScheduledSpec._NewService(db);
+
+		var result = await service.FindScheduledAsync(
+			new FindScheduledPublicationsArgs(
+				FromUtc: new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+				ToUtc: new DateTime(2100, 1, 31, 0, 0, 0, DateTimeKind.Utc),
+				Statuses: null,
+				Cursor: null,
+				Limit: 50
+			)
+		);
+
+		var page = ((FindScheduledResult.Success)result).Page;
+		page.Data.Should().ContainSingle();
+		page.Data[0].FailureCategory.Should().Be("needs_review");
+		page.Data[0].LastError.Should().BeNull();
+	}
+
+	[Fact]
 	public async Task ItShouldHideStaleLastErrorForNonFailureRows() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var scheduledAt = new DateTime(2100, 1, 10, 10, 0, 0, DateTimeKind.Utc);
 		var publication = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
@@ -245,7 +280,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldKeepCarryoverPausedRowsWhenStatusFilterIncludesThem() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		// Mirror of the InProgress case: Paused carryover requires the caller to
 		// include Paused in `Statuses`. The queue filter does; the calendar
@@ -280,7 +315,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldExcludeCarryoverInProgressRowsWhenStatusFilterOmitsThem() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		// Opt-out path: a caller that filters on Scheduled only must NOT receive
 		// old InProgress rows even though they are temporally before FromUtc.
@@ -310,7 +345,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldExcludeScheduledRowsWhenScheduledAtUtcIsBeforeFromUtc() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		_ = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
 			db, tenantId, accountId, userId,
@@ -344,7 +379,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 		// FromUtc boundary for a row that races the page open:
 		//   - row due seconds before the page opens, FromUtc = now      => excluded
 		//   - row due seconds before the page opens, FromUtc = now - 24h => included
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var pageOpen = new DateTime(2099, 6, 15, 12, 0, 0, DateTimeKind.Utc);
 		var dueSecondsBeforePageOpen = pageOpen.AddSeconds(-5);
@@ -394,7 +429,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 		// The queue sends exactly the 32-day API maximum (24h past + 31d future).
 		// The service rejects only strictly-wider windows; the exact-32-day
 		// boundary must answer Success, not InvalidWindow.
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var from = new DateTime(2099, 6, 1, 0, 0, 0, DateTimeKind.Utc);
 		db.ScopeToTenant(tenantId);
@@ -415,7 +450,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldRejectACursorWhoseForgedTimestampMismatchesTheStoredScheduledAtUtc() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var eligibleRow = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
 			db, tenantId, accountId, userId,
@@ -441,7 +476,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldReturnAnEmptyPageWhenTheWindowMatchesNoRows() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantA, accountA, userA) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		_ = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
 			db, tenantA, accountA, userA,
@@ -471,7 +506,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldRejectACursorThatRefersToAnotherTenantsPublication() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantA, accountA, userA) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var (tenantB, accountB, userB) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 		var foreignRow = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
@@ -503,7 +538,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 
 	[Fact]
 	public async Task ItShouldKeepACursorUsableWhenTheAnchorTransitionsBetweenPages() {
-		await using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
 
 		// Anchor row sits BEFORE the window's FromUtc and starts as InProgress

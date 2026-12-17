@@ -1,0 +1,164 @@
+using System.Globalization;
+using System.Text;
+
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
+
+using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Lib.Extensions;
+
+namespace PublyApp.Api.Lib;
+
+/// <summary>
+/// Writes <c>apps/api/openapi.json</c> from the endpoint graph without starting the host
+/// (no server, hosted service, database, key ring or runtime configuration).
+/// </summary>
+public static class OpenApiDocumentCli {
+	public const string CommandName = "openapi:generate";
+	public const int UsageExitCode = 2;
+	// Explicit opt-in for a mode that exits 0 without serving or booting (#1319 precedent):
+	// an accidental argument in a deployed container must refuse loudly, not exit 0 clean.
+	// Set by the package script and by the API project's GenerateOpenApiDocument target.
+	public const string GenerateFlagName = "PUBLYAPP_OPENAPI_GENERATE";
+
+	// The CLI writes this path and the specs read those same bytes: one artifact, one constant.
+	public const string CommittedDocumentRelativePath = "apps/api/openapi.json";
+
+	private const string _DocumentName = "v1";
+
+	/// <summary>
+	/// Runs the command when it is the first argument. Returns false for every other
+	/// invocation so <see cref="Program.Main"/> keeps its normal boot path.
+	/// </summary>
+	public static async Task<bool> TryRunAsync(
+		string[] args,
+		CancellationToken cancellationToken = default
+	) {
+		if (
+			args.Length == 0
+			|| !string.Equals(args[0], OpenApiDocumentCli.CommandName, StringComparison.Ordinal)
+		) {
+			return false;
+		}
+
+		OpenApiDocumentCli._EnforceExplicitOptIn();
+
+		if (args.Length > 2 || (args.Length > 1 && (string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith('-')))) {
+			Diagnostics.CliFailure.Exit(
+				$"Usage: {OpenApiDocumentCli.CommandName} [outputPath] — at most one output "
+					+ "path, which must not start with '-'.",
+				OpenApiDocumentCli.UsageExitCode
+			);
+		}
+
+		var outputPath =
+			args.Length > 1
+				? args[1]
+				: OpenApiDocumentCli._ResolveDefaultOutputPath();
+		await OpenApiDocumentCli._GenerateAsync(outputPath, cancellationToken);
+		Console.WriteLine($"OpenAPI document written to {outputPath}");
+		return true;
+	}
+
+	// Hard gate (#2561): the argument alone is never enough, or a container carrying
+	// `openapi:generate` would write a file and exit 0 (a clean-looking no-host outage).
+	// Refuse before composing anything unless the package script or build target set the flag.
+	private static void _EnforceExplicitOptIn() {
+		var rawValue = Environment.GetEnvironmentVariable(OpenApiDocumentCli.GenerateFlagName);
+		if (ExplicitOptIn.IsAccepted(rawValue)) {
+			return;
+		}
+
+		Diagnostics.CliFailure.Exit(
+			$"{OpenApiDocumentCli.CommandName} was refused: "
+				+ $"{OpenApiDocumentCli.GenerateFlagName} is not set to 1 (or true). "
+				+ "OpenAPI generation is an explicit command, never a boot path; run "
+				+ "`pnpm openapi:generate` from the repository root.",
+			ExplicitOptIn.RejectedExitCode
+		);
+	}
+
+	/// <summary>Composes the endpoint graph, then writes it to
+	/// <paramref name="outputPath"/>.</summary>
+	private static async Task _GenerateAsync(
+		string outputPath,
+		CancellationToken cancellationToken = default
+	) {
+		var builder = WebApplication.CreateBuilder(new WebApplicationOptions {
+			Args = [],
+			ApplicationName = typeof(Program).Assembly.GetName().Name ?? "PublyApp.Api",
+		});
+		builder.Logging.ClearProviders();
+		builder.Services.AddAppOpenApi();
+		// Endpoint parameter inference reads the DI service types, so only bindings are
+		// needed — not the web surface. None reads runtime configuration at registration
+		// time (factories/options are lazy), keeping this path database- and key-ring-free.
+		builder.AddInfraServices();
+		builder.AddAppServices(readDiManifestSetting: false);
+		builder.AddJobProducerServices();
+
+		await using var app = builder.Build();
+		Program.MapDocumentedEndpoints(app);
+		// The ApiExplorer reads the DI EndpointDataSource, which the host normally fills
+		// from the app's data sources at startup. Wiring routing here makes the mapped
+		// endpoints visible without starting the server.
+		app.UseRouting();
+		app.UseEndpoints(_ => { });
+
+		var provider = app.Services.GetRequiredKeyedService<IOpenApiDocumentProvider>(
+			OpenApiDocumentCli._DocumentName
+		);
+		var document = await provider.GetOpenApiDocumentAsync(cancellationToken);
+		// Same named options the runtime endpoint serialises with: reading the version
+		// from AddAppOpenApi's registration (never a literal here) keeps the committed
+		// document and /openapi/v1.json on one specification version.
+		var openApiVersion = app.Services
+			.GetRequiredService<IOptionsMonitor<OpenApiOptions>>()
+			.Get(OpenApiDocumentCli._DocumentName)
+			.OpenApiVersion;
+		await OpenApiDocumentCli._WriteAsync(
+			document,
+			outputPath,
+			openApiVersion,
+			cancellationToken
+		);
+	}
+
+	/// <summary>Resolves the committed document under the repository root for manual runs;
+	/// the build target and <c>pnpm openapi:generate</c> pass their path explicitly.</summary>
+	private static string _ResolveDefaultOutputPath() {
+		return Path.Combine(
+			AppEnvironment.FindRepoRoot(),
+			OpenApiDocumentCli.CommittedDocumentRelativePath
+		);
+	}
+
+	private static async Task _WriteAsync(
+		OpenApiDocument document,
+		string outputPath,
+		OpenApiSpecVersion openApiVersion,
+		CancellationToken cancellationToken
+	) {
+		// Same writer and specification version as the runtime /openapi/v1.json endpoint,
+		// written as UTF-8 without a BOM and without a trailing newline.
+		using var textWriter = new StringWriter(CultureInfo.InvariantCulture);
+		await document.SerializeAsync(
+			new OpenApiJsonWriter(textWriter),
+			openApiVersion,
+			cancellationToken
+		);
+
+		var fullPath = Path.GetFullPath(outputPath);
+		var directory = Path.GetDirectoryName(fullPath);
+		if (directory is not null) {
+			Directory.CreateDirectory(directory);
+		}
+		await File.WriteAllTextAsync(
+			fullPath,
+			textWriter.ToString(),
+			new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+			cancellationToken
+		);
+	}
+}

@@ -12,12 +12,23 @@ vi.unmock('~/lib/hooks/use-logout');
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidate: vi.fn().mockResolvedValue(undefined),
-	clearSession: vi.fn(),
-	setLocale: vi.fn(),
-	postBroadcast: vi.fn(),
-	queryClientClear: vi.fn(),
+	navigate:
+		vi.fn<
+			(options: {
+				to: string;
+				search?: unknown;
+				replace?: boolean;
+				ignoreBlocker?: boolean;
+			}) => Promise<void>
+		>(),
+	invalidate: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+	clearSession: vi.fn<() => Promise<void>>(),
+	setLocale:
+		vi.fn<
+			(opts: { data: { locale: string } }) => Promise<{ locale: string }>
+		>(),
+	postBroadcast: vi.fn<(channelName: string, data: unknown) => void>(),
+	queryClientClear: vi.fn<() => void>(),
 	resolvedLanguage: 'en' as string,
 	currentUserState: 'success' as 'success' | 'pending' | 'error',
 	currentUser: undefined as
@@ -258,6 +269,21 @@ describe('AppShellUserMenu', () => {
 		expect(mocks.postBroadcast).toHaveBeenCalledWith('publyapp:locale-sync', {
 			locale: 'fr',
 		});
+	});
+
+	test('closes the whole user menu after a language choice', async () => {
+		render(<AppShellUserMenu />);
+
+		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
+		fireEvent.click(await screen.findByTestId('app-shell-user-menu-language'));
+		fireEvent.click(
+			await screen.findByTestId('app-shell-user-menu-language-fr'),
+		);
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('app-shell-user-menu')).toBeNull(),
+		);
+		expect(screen.queryByTestId('app-shell-user-menu-language-fr')).toBeNull();
 	});
 
 	test('selecting the current locale is a no-op', async () => {

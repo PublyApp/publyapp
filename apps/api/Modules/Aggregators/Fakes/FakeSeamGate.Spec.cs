@@ -35,24 +35,47 @@ public sealed class FakeSeamGateSpec {
 	}
 
 	// Non-vacuity: the same composition under Testing DOES pick the fake aggregator, so the
-	// assertions above would go red if the gate silently stopped being read.
-	[Fact]
-	public void ItShouldResolveTheFakeAggregatorAndTheRealProtectorWhenTheFlagIsSetOnATestingHost() {
-		var (protector, innermost) = FakeSeamGateSpec._Compose(EnvironmentNames.Testing);
+	// assertions above would go red if the gate silently stopped being read. "1" is the
+	// spelling the shared EnvironmentBool parser accepts; bool.TryParse alone rejected it.
+	[Theory]
+	[InlineData("1")]
+	[InlineData("true")]
+	public void ItShouldResolveTheFakeAggregatorAndTheRealProtectorWhenTheFlagIsOnATestingHost(
+		string flagValue
+	) {
+		var (protector, innermost) = FakeSeamGateSpec._Compose(
+			EnvironmentNames.Testing,
+			flagValue
+		);
 
 		protector.Should().BeOfType<CredentialProtector>();
 		innermost.Should().BeOfType<FakeAggregatorServer>();
 	}
 
+	[Theory]
+	[InlineData("0")]
+	[InlineData("false")]
+	public void ItShouldResolveTheRealAggregatorWhenTheFlagIsOffOnATestingHost(
+		string flagValue
+	) {
+		var (_, innermost) = FakeSeamGateSpec._Compose(
+			EnvironmentNames.Testing,
+			flagValue
+		);
+
+		innermost.Should().NotBeOfType<FakeAggregatorServer>();
+	}
+
 	private static (ICredentialProtector Protector, HttpMessageHandler Innermost) _Compose(
-		string? hostEnvironment
+		string? hostEnvironment,
+		string flagValue = "true"
 	) {
 		var previousHost = Environment.GetEnvironmentVariable(FakeSeamGateSpec._HostVar);
 		var previousFlag = Environment.GetEnvironmentVariable(FakeSeamGateSpec._FlagVar);
 		var previousDotnet = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
 		Environment.SetEnvironmentVariable(FakeSeamGateSpec._HostVar, hostEnvironment);
 		Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", null);
-		Environment.SetEnvironmentVariable(FakeSeamGateSpec._FlagVar, "true");
+		Environment.SetEnvironmentVariable(FakeSeamGateSpec._FlagVar, flagValue);
 		try {
 			var builder = Program.CreateWebHostBuilder(
 				["--environment", hostEnvironment ?? EnvironmentNames.Production],

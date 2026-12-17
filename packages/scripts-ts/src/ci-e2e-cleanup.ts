@@ -1,6 +1,9 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
 import process from 'node:process';
+
+import { execFileGhApi } from './ci-gh-api.ts';
+import type { GhApiResult, GhApiRunner } from './ci-gh-api.ts';
+import { isDirectRun } from './is-direct-run.ts';
+import { isRecord } from './json-value.ts';
 
 // GHCR cleanup decision logic for ci.yml's `e2e-cleanup` job ("Delete run
 // image versions" step).
@@ -37,6 +40,10 @@ import process from 'node:process';
 // - A cleanup that cannot delete is a broken check, not a green one (#1018):
 //   every refusal — including a 403 from a token lacking package admin — is
 //   failed LOUDLY with GitHub's exact message. No suppression anywhere.
+// - The ONE exception (#2538): GitHub permanently refuses to delete a version
+//   of a publicly visible package past 5000 downloads. That exact refusal is
+//   a warning naming the package and version, and the prune continues; every
+//   other delete failure still fails the job.
 //
 // The `gh api` runner is injectable so tests drive every branch in-process;
 // the direct-run CLI boundary is exercised against a fake `gh` binary the
@@ -45,20 +52,21 @@ import process from 'node:process';
 export const LAST_TAGGED_VERSION_400_MESSAGE =
 	'You cannot delete the last tagged version of a package';
 
+/**
+ * GitHub's permanent refusal for a version of a publicly visible package that
+ * passed 5000 downloads: no retry, token grant or retag can ever delete it
+ * (#2538). Matched on the exact message, never on "HTTP 400" alone, so every
+ * other 400 still fails the job.
+ */
+export const UNDELETABLE_DOWNLOADS_400_MESSAGE =
+	'Publicly visible package versions with more than 5000 downloads cannot be deleted';
+
 export const E2E_PACKAGES = [
 	'publyapp-e2e-migrate',
 	'publyapp-e2e-api',
 	'publyapp-e2e-request-counter',
 	'publyapp-e2e-front',
 ];
-
-export type GhApiResult = {
-	status: number;
-	stdout: string;
-	stderr: string;
-};
-
-export type GhApiRunner = (args: string[]) => GhApiResult;
 
 export type ContainerVersion = {
 	id: string;
@@ -77,40 +85,29 @@ export type CleanupOutcome = {
 };
 
 /**
- * The real runner: one `gh api` invocation per call, spawnSync semantics —
- * never throws; a nonzero exit is data. gh prints its "HTTP 4xx: ..."
- * diagnostics on stderr, which the loud-failure paths surface verbatim.
+ * The one match rule every "exact refusal" predicate shares: a nonzero exit
+ * whose stderr contains the documented GitHub message. Any other failure
+ * (403, 404, network, rate limit) must NOT be mistaken for one of them.
  */
-export const execFileGhApi: GhApiRunner = (args) => {
-	try {
-		const stdout = execFileSync('gh', ['api', ...args], {
-			encoding: 'utf8',
-		});
-
-		return { status: 0, stdout, stderr: '' };
-	} catch (error) {
-		const failure = error as {
-			status?: number;
-			stdout?: string;
-			stderr?: string;
-			message?: string;
-		};
-
-		return {
-			status: typeof failure.status === 'number' ? failure.status : 1,
-			stdout: failure.stdout ?? '',
-			stderr: failure.stderr ?? failure.message ?? '',
-		};
-	}
-};
+const isGithubMessageRejection = (
+	result: GhApiResult,
+	message: string,
+): boolean => result.status !== 0 && result.stderr.includes(message);
 
 /**
- * True only for the EXACT documented refusal this fix branches on. Any other
- * failure (403, 404, network, rate limit) must NOT be mistaken for it.
+ * True only for the EXACT documented refusal this fix branches on: a zero
+ * exit or a different message never matches.
  */
 export const isLastTaggedVersionRejection = (result: GhApiResult): boolean =>
-	result.status !== 0 &&
-	result.stderr.includes(LAST_TAGGED_VERSION_400_MESSAGE);
+	isGithubMessageRejection(result, LAST_TAGGED_VERSION_400_MESSAGE);
+
+/**
+ * True only for the permanent 5000-download refusal (#2538). The process exit
+ * status of `gh` is 1 for an HTTP 400, so the exact message is the only
+ * reliable discriminator — never the status, never "HTTP 400" alone.
+ */
+export const isUndeletableDownloadsRejection = (result: GhApiResult): boolean =>
+	isGithubMessageRejection(result, UNDELETABLE_DOWNLOADS_400_MESSAGE);
 
 /**
  * Strictly parses the paginated versions listing into ContainerVersion[]
@@ -142,7 +139,7 @@ export const parseVersionsJson = (
 	const versions: ContainerVersion[] = [];
 
 	for (const entry of parsed.flat(Infinity)) {
-		if (entry === null || typeof entry !== 'object') {
+		if (!isRecord(entry)) {
 			return undefined;
 		}
 
@@ -402,6 +399,13 @@ const pruneExpired = (
 			response.status === 0 ||
 			(isLastTaggedVersionRejection(response) &&
 				ghApi(['--method', 'DELETE', versionsPath]).status === 0);
+		if (!removed && isUndeletableDownloadsRejection(response)) {
+			messages.push({
+				level: 'warning',
+				text: `Skipping ${name} version ${version.id}: GitHub permanently refuses to delete a publicly visible package version with more than 5000 downloads (HTTP 400).`,
+			});
+			continue;
+		}
 		messages.push({
 			level: removed ? 'notice' : 'error',
 			text: removed
@@ -714,17 +718,7 @@ export const runE2ECleanup = ({
 	return { messages, failed };
 };
 
-const toPosixPath = (value: string): string => {
-	return value.split(path.sep).join('/');
-};
-
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/ci-e2e-cleanup.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const owner = process.env.GITHUB_REPOSITORY_OWNER ?? '';
 	const outcome = runE2ECleanup({
 		owner,

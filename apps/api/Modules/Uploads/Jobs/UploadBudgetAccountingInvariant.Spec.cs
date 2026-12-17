@@ -205,7 +205,7 @@ public sealed class UploadBudgetAccountingInvariantSpec : IClassFixture<ApiFixtu
 	}
 
 	private async Task<long> _ExpectedGlobalCommittedAsync() {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForUploadsAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var total = await dbContext.Database
 			.SqlQuery<long?>($"""
 				SELECT COALESCE(SUM(size_bytes), 0)::bigint AS "Value"
@@ -222,12 +222,12 @@ public sealed class UploadBudgetAccountingInvariantSpec : IClassFixture<ApiFixtu
 	}
 
 	private async Task<BudgetSnapshot> _SnapshotFreshAsync() {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForUploadsAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		return UploadBudgetAccountingInvariantSpec._Snapshot(dbContext);
 	}
 
 	private async Task _RunReclaimerAsync() {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForUploadsAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		using var scope = this._Fixture.Factory.Services.CreateScope();
 		var handler = new UploadOrphanReclaimerHandler(
 			dbContext,
@@ -308,7 +308,7 @@ public sealed class UploadBudgetAccountingInvariantSpec : IClassFixture<ApiFixtu
 	}
 
 	private async Task _AgeIntoGraceWindowAsync(string path) {
-		await using var dbContext = await SpecDbHelper.CreateDbContextForUploadsAsync(this._Fixture);
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync($"""
 			UPDATE upload_assets
 			SET updated_at = NOW() - interval '8 days',

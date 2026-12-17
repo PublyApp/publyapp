@@ -1,0 +1,66 @@
+name: deploy production
+run-name: deploy ${{ inputs.sha || github.event.workflow_run.head_sha }}
+
+# Ships a release to production after one approval (issue #2821). When
+# "publish deploy images" succeeds on develop, this run waits on the
+# `production` environment, whose required reviewer is the owner. On approval
+# it writes dokploy.yml from that commit, pinned to its SHA, as the only file
+# of the `production` branch; Dokploy follows that branch with Auto Deploy on,
+# so the push is the deploy. Run it by hand with an older SHA to roll back.
+# No Dokploy credential lives in GitHub. The run's own token only reads (develop,
+# GHCR); the branch is pushed over SSH with the deploy key, an environment secret
+# of `production`, the only actor the ruleset on that branch lets write it.
+on:
+  workflow_run:
+    workflows: ['publish deploy images']
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Full develop commit SHA to deploy (an older one rolls back)'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Put the release on the production branch
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    # One release waits for approval at a time: a newer release replaces the one
+    # still waiting, so an approval always ships the latest develop. Job-level, so
+    # a skipped run (failed or cancelled image build) never cancels the one waiting.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Log in to GHCR
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy the release
+        env:
+          RELEASE_SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+          PRODUCTION_DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node packages/scripts-ts/src/deploy-production.ts "$RELEASE_SHA"

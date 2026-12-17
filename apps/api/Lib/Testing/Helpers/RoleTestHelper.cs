@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -57,18 +59,50 @@ internal static class RoleTestHelper {
 		}
 	}
 
+	/// <summary>
+	/// Adds a throwaway catalogue permission with a unique key and, when asked, soft-deletes it
+	/// the way production does (a delete becomes <c>IsDeleted</c>, its role_permissions rows stay).
+	/// Never touches the seeded catalogue, so specs sharing the database cannot collide.
+	/// </summary>
+	public static async Task<string> CreateThrowawayPermissionAsync(
+		ApiFixture fixture,
+		PermissionScope scope,
+		bool softDeleted
+	) {
+		await using var db = fixture.OpenDb();
+
+		var key = $"permdel-{Guid.NewGuid():N}";
+		var permission = scope switch {
+			PermissionScope.Staff => Permission.CreateStaffPermission(key),
+			PermissionScope.Project => Permission.CreateProjectPermission(key),
+			PermissionScope.Tenant => Permission.CreateTenantPermission(key),
+			_ => throw new ArgumentOutOfRangeException(nameof(scope)),
+		};
+		_ = await db.Context.Permission.AddAsync(permission);
+		await db.Context.SaveChangesAsync();
+
+		if (softDeleted) {
+			db.Context.Permission.Remove(permission);
+			await db.Context.SaveChangesAsync();
+		}
+
+		return permission.Key;
+	}
+
 	/// <summary>Creates a tenant role and its permission rows.</summary>
 	public static async Task<Guid> CreateTenantRoleWithPermissionsAsync(
 		ApiFixture fixture,
 		Guid tenantId,
-		IEnumerable<string> permissionKeys
+		IEnumerable<string> permissionKeys,
+		string namePrefix = "Tenant Settings General Spec",
+		string description = "Created for tenant settings general permission assertions"
 	) {
 		await using var db = fixture.OpenDb();
 
 		var role = Role.CreateTenantRole(
 			tenantId,
-			"Tenant Settings General Spec " + Guid.NewGuid().ToString("N")[..8],
-			"Created for tenant settings general permission assertions"
+			$"{namePrefix} {Guid.NewGuid().ToString("N")[..8]}",
+			description
 		);
 		role.ValidateRoleType();
 
@@ -90,6 +124,142 @@ internal static class RoleTestHelper {
 
 		return roleId;
 	}
+
+	/// <summary>
+	/// Gives the seeded Acme member a throwaway role holding only
+	/// <paramref name="permissionKey"/>, logs it in, runs <paramref name="act"/>
+	/// with its session token, then removes the role.
+	/// </summary>
+	public static async Task WithAcmeMemberHoldingOnlyAsync(
+		ApiFixture fixture,
+		TestAuthClient authClient,
+		Guid tenantId,
+		string permissionKey,
+		Func<string, Task> act
+	) {
+		var roleId = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			fixture,
+			tenantId,
+			[permissionKey]
+		);
+		try {
+			await RoleTestHelper.AssignRoleToTenantUserAsync(
+				fixture,
+				TestConstants.AcmeUserEmail,
+				tenantId,
+				[roleId],
+				"Expected the Acme member account to exist for the permission spec"
+			);
+			var token = await authClient.LoginAsync(
+				TestConstants.AcmeUserEmail,
+				TestConstants.SeedPassword
+			);
+			await act(token);
+		} finally {
+			await RoleTestHelper.CleanupTenantRoleArtifactsAsync(fixture, [roleId]);
+		}
+	}
+
+	/// <summary>
+	/// Assigns tenant role ids to the tenant account matching <paramref name="email"/>
+	/// (case-insensitive, trimmed), bypassing the API.
+	/// </summary>
+	public static async Task AssignRoleToTenantUserAsync(
+		ApiFixture fixture,
+		string email,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> roleIds,
+		string notFoundMessage,
+		string? missingIdMessage = null
+	) {
+		await using var db = fixture.OpenDb();
+
+		var accountId = await RoleTestHelper._FindTenantUserAccountIdAsync(
+			db.Context,
+			tenantId,
+			email,
+			notFoundMessage,
+			missingIdMessage
+		);
+
+		foreach (var roleId in roleIds) {
+			_ = await db.Context.UserAccountRole.AddAsync(
+				new UserAccountRole {
+					UserAccountId = accountId,
+					RoleId = roleId
+				}
+			);
+		}
+
+		await db.Context.SaveChangesAsync();
+	}
+
+	/// <summary>
+	/// Resolves the tenant account id matching <paramref name="email"/>
+	/// (case-insensitive, trimmed), bypassing the API.
+	/// </summary>
+	public static async Task<Guid> GetTenantUserAccountIdByEmailAsync(
+		ApiFixture fixture,
+		Guid tenantId,
+		string email,
+		string notFoundMessage,
+		string? missingIdMessage = null
+	) {
+		await using var db = fixture.OpenDb();
+
+		return await RoleTestHelper._FindTenantUserAccountIdAsync(
+			db.Context,
+			tenantId,
+			email,
+			notFoundMessage,
+			missingIdMessage
+		);
+	}
+
+	private static async Task<Guid> _FindTenantUserAccountIdAsync(
+		AppDbContext context,
+		Guid tenantId,
+		string email,
+		string notFoundMessage,
+		string? missingIdMessage
+	) {
+		var trimmedEmail = email.Trim();
+
+		var tenantUserAccounts = await (
+			from account in context.UserAccount
+			where account.Scope == AccountScope.Tenant
+				&& account.TenantId == tenantId
+				&& !account.IsDeleted
+				&& !account.User.IsDeleted
+			select new TenantUserAccountLookup(
+				account.Id,
+				account.User.Email
+			)
+		).ToListAsync();
+
+		var tenantUserAccount = tenantUserAccounts.FirstOrDefault(account =>
+			string.Equals(
+				account.Email,
+				trimmedEmail,
+				StringComparison.OrdinalIgnoreCase
+			)
+		);
+
+		if (tenantUserAccount is null) {
+			throw new InvalidOperationException(notFoundMessage);
+		}
+
+		if (tenantUserAccount.Id is null) {
+			throw new InvalidOperationException(missingIdMessage ?? notFoundMessage);
+		}
+
+		return tenantUserAccount.Id.Value;
+	}
+
+	private sealed record TenantUserAccountLookup(
+		Guid? Id,
+		string Email
+	);
 
 	/// <summary>Inserts a user-account/role junction row, including cross-tenant ones.</summary>
 	public static async Task CreateCorruptCrossTenantJunctionRowAsync(

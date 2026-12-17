@@ -8,7 +8,10 @@ import path from 'node:path';
 import { test } from 'vitest';
 import { parse } from 'yaml';
 
-import { getExpectedJobLanes } from './check-ci-gate-aggregation.ts';
+import {
+	CENTRAL_CI_EVENTS,
+	getExpectedJobLanes,
+} from './check-ci-gate-aggregation.ts';
 import {
 	CENTRAL_VISIBLE_CHECKS,
 	findCentralCiStructureProblems,
@@ -19,9 +22,9 @@ import {
 	validateCiContractTestFiles,
 } from './ci-contract-test-files.ts';
 import type { JsonValue } from './json-value.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repoRoot = path.resolve(new URL('../../..', import.meta.url).pathname);
-const workflowPath = path.join(repoRoot, '.github/workflows/ci.yml');
+const workflowPath = path.join(repoRoot(), '.github/workflows/ci.yml');
 const EXPECTED_CENTRAL_CONCURRENCY_GROUP =
 	'central-ci-${{ github.event.pull_request.number || github.ref }}';
 
@@ -103,11 +106,19 @@ test('central workflow pins concurrency and API timeout contracts', async () => 
 	);
 });
 
+test('central workflow triggers are exactly the canonical CI events', async () => {
+	const workflow = parse(await readFile(workflowPath, 'utf8')) as {
+		on?: Record<string, unknown>;
+	};
+
+	assert.deepEqual(Object.keys(workflow.on ?? {}), [...CENTRAL_CI_EVENTS]);
+});
+
 test('central workflow structure rejects concurrency and API timeout mutations', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-policy-mutations-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -179,8 +190,8 @@ test('central workflow structure rejects concurrency and API timeout mutations',
 			'API timeout moved off runs-on',
 			(value) =>
 				value.replace(
-					'    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4]\n    permissions:',
-					'    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4]\n    timeout-minutes: 30\n    permissions:',
+					'    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n    permissions:',
+					'    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n    timeout-minutes: 30\n    permissions:',
 				),
 			/timeout-minutes|api/i,
 		],
@@ -262,7 +273,7 @@ const e2eConditionDeletionCases = [
 	['e2e-test', 'cache-playwright'],
 ] as const;
 
-test('central workflow exposes exactly the stable 28 display labels', async () => {
+test('central workflow exposes exactly the stable 34 display labels', async () => {
 	const workflow = parse(await readFile(workflowPath, 'utf8'));
 	const labels = Object.values(
 		workflow.jobs as Record<
@@ -340,7 +351,6 @@ test('central audit jobs install workspace dependencies before fixtures', async 
 			expectedInstallId,
 			`${jobId}.audit`,
 			`${jobId}.fixtures`,
-			`${jobId}.not-applicable`,
 		]);
 		assert.deepEqual(Object.keys(stepResults), laneSpecs.audit);
 		assert.ok(expectedInstallId in stepResults);
@@ -420,7 +430,7 @@ const runEvidence = (run: string | undefined): string => {
 		...scripts.map((match) => {
 			try {
 				return readFileSync(
-					path.join(repoRoot, 'packages/scripts-ts/src', match[1] ?? ''),
+					path.join(repoRoot(), 'packages/scripts-ts/src', match[1] ?? ''),
 					'utf8',
 				);
 			} catch {
@@ -445,7 +455,7 @@ const assertE2eImageEnvPropagation = (
 			? {
 					...baseEnv,
 					PLAYWRIGHT_JSON_OUTPUT:
-						'\${{ github.workspace }}/e2e-artifacts/playwright-\${{ matrix.shard }}-of-6.json',
+						'${{ github.workspace }}/e2e-artifacts/playwright-${{ matrix.shard }}-of-6.json',
 				}
 			: baseEnv;
 	assert.deepEqual(
@@ -565,7 +575,7 @@ test('central workflow rejects mutations of exclusive transport result IDs', asy
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-e2e-transport-ids-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -607,18 +617,18 @@ test('central workflow contract command names the real complete contract suite',
 	assert.doesNotMatch(workflow, /check-ci-gate-aggregation\.test\.ts/);
 	assert.ok(CI_CONTRACT_TEST_FILES.includes('src/ci-central-workflow.test.ts'));
 	assert.ok(CI_CONTRACT_TEST_FILES.includes('src/ci-gate-aggregation.test.ts'));
-	assert.deepEqual(validateCiContractTestFiles(repoRoot), []);
+	assert.deepEqual(validateCiContractTestFiles(repoRoot()), []);
 	assert.deepEqual(
-		validateCiContractTestFiles(path.join(repoRoot, 'missing')),
+		validateCiContractTestFiles(path.join(repoRoot(), 'missing')),
 		[...CI_CONTRACT_TEST_FILES],
 	);
-	const justfile = await readFile(path.join(repoRoot, 'justfile'), 'utf8');
+	const justfile = await readFile(path.join(repoRoot(), 'justfile'), 'utf8');
 	assert.match(justfile, new RegExp(directRunner.replaceAll('/', '\\/')));
 	assert.doesNotMatch(justfile, /ci-drift:[\s\S]*pnpm test:ci-contracts/);
 
 	const manifest = JSON.parse(
 		await readFile(
-			path.join(repoRoot, 'packages/scripts-ts/src/ci-gate-manifest.json'),
+			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
 			'utf8',
 		),
 	) as { steps: Record<string, { mirror: string | null }> };
@@ -630,14 +640,14 @@ test('central workflow contract command names the real complete contract suite',
 
 test('hosted and local contract authorities survive a zero-test package-script decoy', async () => {
 	const workflow = await readFile(workflowPath, 'utf8');
-	const justfile = await readFile(path.join(repoRoot, 'justfile'), 'utf8');
+	const justfile = await readFile(path.join(repoRoot(), 'justfile'), 'utf8');
 	const packageJson = JSON.parse(
-		await readFile(path.join(repoRoot, 'package.json'), 'utf8'),
+		await readFile(path.join(repoRoot(), 'package.json'), 'utf8'),
 	) as { scripts: Record<string, string> };
 	packageJson.scripts['test:ci-contracts'] =
 		`node -e "console.log('decoy contract pass')"`;
 	const directRunner = 'node packages/scripts-ts/src/run-ci-contract-tests.ts';
-	assert.equal(validateCiContractTestFiles(repoRoot).length, 0);
+	assert.equal(validateCiContractTestFiles(repoRoot()).length, 0);
 	assert.match(workflow, new RegExp(directRunner.replaceAll('/', '\\/')));
 	assert.match(justfile, new RegExp(directRunner.replaceAll('/', '\\/')));
 	assert.doesNotMatch(workflow, /pnpm test:ci-contracts/);
@@ -646,7 +656,7 @@ test('hosted and local contract authorities survive a zero-test package-script d
 
 test('central workflow rejects every CI_STEP_RESULTS outcome edge mutation and duplicate result producer', async () => {
 	const rootDir = await mkdtemp(path.join(os.tmpdir(), 'publyapp-ci-outcome-'));
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -747,7 +757,7 @@ test('central workflow rejects every CI_STEP_RESULTS outcome edge mutation and d
 
 test('central workflow rejects every classifier producer, consumer, relevance, sentinel, and parent-result edge swap', async () => {
 	const rootDir = await mkdtemp(path.join(os.tmpdir(), 'publyapp-ci-edges-'));
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -870,6 +880,32 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 			),
 		);
 
+		const contractRemovedFromGate = original.replace(
+			'        api-contract,\n        front-vitest,',
+			'        front-vitest,',
+		);
+		assert.notEqual(contractRemovedFromGate, original);
+		await writeFile(workflowFile, contractRemovedFromGate);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/gate\.needs|central upstream graph/i.test(finding),
+			),
+			'the API contract job must be a required input of the final gate',
+		);
+
+		const buildRemovedFromGate = original.replace(
+			'        api-build,\n        api-contract,',
+			'        api-contract,',
+		);
+		assert.notEqual(buildRemovedFromGate, original);
+		await writeFile(workflowFile, buildRemovedFromGate);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/gate\.needs|central upstream graph/i.test(finding),
+			),
+			'the API build job must be a required input of the final gate',
+		);
+
 		const relevanceSwap = original.replace(
 			"needs.classify.outputs.api == 'true'",
 			"needs.classify.outputs.front == 'true'",
@@ -891,18 +927,24 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		const parsedWorkflow = parse(original) as {
 			jobs: Record<
 				string,
-				{ steps?: Array<{ env?: Record<string, unknown> }> }
+				{
+					env?: Record<string, unknown>;
+					steps?: Array<{ env?: Record<string, unknown> }>;
+				}
 			>;
 		};
 		const classifierConsumers = Object.entries(parsedWorkflow.jobs).flatMap(
-			([jobId, job]) =>
-				(job.steps ?? []).flatMap((step) => {
-					const raw = step.env?.CI_CLASSIFIER_OUTPUTS;
-					if (typeof raw !== 'string') {
-						return [];
-					}
-					return [{ jobId, values: JSON.parse(raw) as Record<string, string> }];
-				}),
+			([jobId, job]) => {
+				const raws = [
+					job.env?.CI_CLASSIFIER_OUTPUTS,
+					...(job.steps ?? []).map((step) => step.env?.CI_CLASSIFIER_OUTPUTS),
+				];
+				return raws.flatMap((raw) =>
+					typeof raw === 'string'
+						? [{ jobId, values: JSON.parse(raw) as Record<string, string> }]
+						: [],
+				);
+			},
 		);
 		assert.ok(
 			classifierConsumers.length > 0,
@@ -947,6 +989,23 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 			}
 		}
 
+		// The six-lane JSON must stay at the gate job level: a step-level copy
+		// would let the aggregate step and the certification step disagree.
+		const gateStepCopy = mutateJobBlock(original, 'gate', (block) =>
+			block.replace(
+				'          GITHUB_SHA: ${{ github.sha }}\n        run: node packages/scripts-ts/src/ci-develop-push-certification.ts --verify',
+				`          GITHUB_SHA: \${{ github.sha }}\n          CI_CLASSIFIER_OUTPUTS: '{"quality":"true"}'\n        run: node packages/scripts-ts/src/ci-develop-push-certification.ts --verify`,
+			),
+		);
+		assert.notEqual(gateStepCopy, original);
+		await writeFile(workflowFile, gateStepCopy);
+		assert.ok(
+			(await findCentralCiStructureProblems({ rootDir })).some((finding) =>
+				/job level only|step level|CI_CLASSIFIER_OUTPUTS/i.test(finding),
+			),
+			'a step-level CI_CLASSIFIER_OUTPUTS copy must fail',
+		);
+
 		const parentLine = original
 			.split('\n')
 			.find((line) => line.includes('CI_CENTRAL_RESULTS:'));
@@ -981,44 +1040,49 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 		}
 
 		const classifierLanes = ['quality', 'front', 'api', 'e2e', 'docs', 'react'];
-		for (const lane of classifierLanes) {
-			for (const value of ['true', 'false']) {
-				const expected = `needs.classify.outputs.${lane} == '${value}'`;
-				const replacementLane = classifierLanes.find(
-					(candidate) => candidate !== lane,
-				);
-				assert.ok(replacementLane);
-				const mutation = original.replace(
-					expected,
-					`needs.classify.outputs.${replacementLane} == '${value}'`,
-				);
-				assert.notEqual(
-					mutation,
-					original,
-					`${lane} ${value} relevance mutation must change the fixture`,
-				);
-				await writeFile(workflowFile, mutation);
-				const findings = await findCentralCiStructureProblems({ rootDir });
-				assert.ok(
-					findings.some((finding) =>
-						/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
-							finding,
-						),
+		const classifierEdges = [
+			...classifierLanes.map((lane) => [lane, 'true'] as const),
+			// Only the multi-lane jobs keep a sentinel, so only their lanes still
+			// carry a `== 'false'` predicate: a single-lane job is skipped on
+			// exactly that condition and has no reachable not-applicable step.
+			...['quality', 'docs', 'react'].map((lane) => [lane, 'false'] as const),
+		];
+		for (const [lane, value] of classifierEdges) {
+			const expected = `needs.classify.outputs.${lane} == '${value}'`;
+			const replacementLane = classifierLanes.find(
+				(candidate) => candidate !== lane,
+			);
+			assert.ok(replacementLane);
+			const mutation = original.replace(
+				expected,
+				`needs.classify.outputs.${replacementLane} == '${value}'`,
+			);
+			assert.notEqual(
+				mutation,
+				original,
+				`${lane} ${value} relevance mutation must change the fixture`,
+			);
+			await writeFile(workflowFile, mutation);
+			const findings = await findCentralCiStructureProblems({ rootDir });
+			assert.ok(
+				findings.some((finding) =>
+					/relevance|classifier|consumer|consume|binding|needs\.classify/i.test(
+						finding,
 					),
-					`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
-				);
-			}
+				),
+				`${lane} ${value} classifier edge should fail: ${findings.join('; ')}`,
+			);
 		}
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
 });
 
-test('central workflow rejects six mutations for every one of its 121 classifier conditions', async () => {
+test('central workflow rejects six mutations for every one of its 135 classifier conditions', async () => {
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -1036,12 +1100,12 @@ test('central workflow rejects six mutations for every one of its 121 classifier
 				)
 				.map((step) => ({ jobId, stepId: String(step.id) })),
 	);
-	assert.equal(classifierTrueSteps.length, 121);
+	assert.equal(classifierTrueSteps.length, 135);
 	assert.equal(
 		new Set(
 			classifierTrueSteps.map(({ jobId, stepId }) => `${jobId}/${stepId}`),
 		).size,
-		121,
+		135,
 	);
 	assert.deepEqual(
 		classifierTrueSteps
@@ -1118,8 +1182,8 @@ test('central workflow rejects six mutations for every one of its 121 classifier
 				rejected += 1;
 			}
 		}
-		assert.equal(mutatedWorkflows.size, 726);
-		assert.equal(rejected, 726);
+		assert.equal(mutatedWorkflows.size, 810);
+		assert.equal(rejected, 810);
 	} finally {
 		await rm(rootDir, { recursive: true, force: true });
 	}
@@ -1129,7 +1193,7 @@ test('central workflow rejects deletion of each exact E2E classifier condition',
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-e2e-condition-delete-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -1162,7 +1226,7 @@ test('central workflow rejects deletion of each exact E2E classifier condition',
 
 test('central workflow rejects scalar and list extra matrix axes on both matrix jobs', async () => {
 	const rootDir = await mkdtemp(path.join(os.tmpdir(), 'publyapp-ci-matrix-'));
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -1201,7 +1265,7 @@ test('central workflow rejects scalar and list extra matrix axes on both matrix 
 
 test('central workflow structure rejects topology mutations', async () => {
 	const rootDir = await mkdtemp(path.join(os.tmpdir(), 'publyapp-central-ci-'));
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const original = await readFile(
@@ -1266,7 +1330,7 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-matrix-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -1298,6 +1362,16 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/needs/i,
 		],
 		[
+			'sentinel step injected into a single-lane job',
+			jobBlock('api', (block) =>
+				block.replace(
+					'    steps:\n',
+					"    steps:\n      - name: CI lane not applicable (api)\n        id: api-sentinel\n        if: always()\n        run: echo 'api suite is not applicable'\n",
+				),
+			),
+			/sentinel can never run/i,
+		],
+		[
 			'matrix exclude added',
 			(value) =>
 				value.replace(
@@ -1325,14 +1399,34 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			/needs|e2e-test/i,
 		],
 		[
-			'job-level relevance condition added',
+			'job-level relevance condition widened',
 			jobBlock('front-vitest', (block) =>
 				block.replace(
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.front == 'true'",
 					'if: always()',
-					"if: needs.classify.outputs.front == 'true'",
 				),
 			),
-			/relevance|front-vitest/i,
+			/job-level relevance|front-vitest/i,
+		],
+		[
+			'event-scoped job gate dropped',
+			jobBlock('e2e-test', (block) =>
+				block.replace(
+					"if: always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+					"if: always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'",
+				),
+			),
+			/job-level relevance|e2e-test/i,
+		],
+		[
+			'always-applicable guards job skipped by a classifier',
+			jobBlock('guards', (block) =>
+				block.replace(
+					'    if: always()\n',
+					"    if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'\n",
+				),
+			),
+			/job-level relevance|guards/i,
 		],
 		[
 			'forced skip added',
@@ -1390,6 +1484,7 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 			'audit-development',
 			'audit-production',
 			'api',
+			'api-contract',
 			'front-vitest',
 			'e2e-build',
 			'e2e-smoke',
@@ -1429,14 +1524,16 @@ test('central workflow rejects the complete ratified topology mutation matrix', 
 });
 
 test('central workflow pins the artifact contract and report-all working directory', async () => {
-	const findings = await findCentralCiStructureProblems({ rootDir: repoRoot });
+	const findings = await findCentralCiStructureProblems({
+		rootDir: repoRoot(),
+	});
 	assert.deepEqual(findings, []);
 
 	const workflow = await readFile(workflowPath, 'utf8');
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-contract-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const brokenLaneContract = workflow.replace(
@@ -1461,7 +1558,7 @@ test('central structure rejects independent-check and artifact mutations', async
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-mutations-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const original = await readFile(
@@ -1520,7 +1617,7 @@ test('central structure rejects provenance, dataflow, and collector mutations', 
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-contract-matrix-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const original = await readFile(
@@ -1562,8 +1659,8 @@ test('central structure rejects provenance, dataflow, and collector mutations', 
 			'classifier failure can run a sentinel',
 			(value) =>
 				value.replace(
-					"needs.classify.result == 'success' && needs.classify.outputs.e2e == 'false'",
-					"needs.classify.outputs.e2e == 'false'",
+					"needs.classify.result == 'success' && needs.classify.outputs.quality == 'false'",
+					"needs.classify.outputs.quality == 'false'",
 				),
 			/classifier failure/i,
 		],
@@ -1717,7 +1814,7 @@ test('build-output consumers run in front-build, never in the dist-less front-gu
 		>;
 	};
 	const frontPackage = JSON.parse(
-		await readFile(path.join(repoRoot, 'apps/front/package.json'), 'utf8'),
+		await readFile(path.join(repoRoot(), 'apps/front/package.json'), 'utf8'),
 	) as { ciNonVitestCommandInventory: string[][] };
 	// `pnpm <script>` entries expose the script as their second word; the two
 	// `node …` entries expose a file path and can never match a script name.
@@ -1819,7 +1916,7 @@ test('tolerated test diagnostics run only for failure or cancellation', async ()
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-diagnostic-mutation-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
@@ -1851,7 +1948,7 @@ test('central trigger filters are rejected in every filtered form', async () => 
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-trigger-matrix-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	const original = await readFile(
@@ -1958,7 +2055,7 @@ const executableWorkflowLines = (run: string): string[] =>
 			(line) =>
 				line.length > 0 &&
 				!line.startsWith('#') &&
-				!/^set -e/.test(line) &&
+				!line.startsWith('set -e') &&
 				!['then', 'else', 'fi', 'done', 'esac', ';;', 'do'].includes(line),
 		);
 
@@ -2012,7 +2109,7 @@ const buildExpandedJustCommands = (
 test('just manifest evidence recognizes real star defaults but not required singular parameters', () => {
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
-			cwd: repoRoot,
+			cwd: repoRoot(),
 			encoding: 'utf8',
 		}),
 	) as { recipes: Record<string, JustRecipeDump> };
@@ -2134,7 +2231,7 @@ test('just manifest evidence recognizes real star defaults but not required sing
 test('just manifest evidence recognizes reachable recipe invocations without claiming unreachable recipes', async () => {
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
-			cwd: repoRoot,
+			cwd: repoRoot(),
 			encoding: 'utf8',
 		}),
 	) as { recipes: Record<string, JustRecipeDump> };
@@ -2190,7 +2287,7 @@ const deriveManifestEvidence = (
 	step: Record<string, unknown>,
 	commands: Map<string, Set<string>>,
 ): ManifestEvidence => {
-	const name = String(step.name ?? '<unnamed step>');
+	const name = typeof step.name === 'string' ? step.name : '<unnamed step>';
 	if (typeof step.uses === 'string') {
 		return {
 			mirror: null,
@@ -2212,10 +2309,10 @@ const deriveManifestEvidence = (
 	};
 };
 
-test('central manifest derives honest evidence for every one of its 277 entries', async () => {
+test('central manifest derives honest evidence for every one of its 286 entries', async () => {
 	const manifest = JSON.parse(
 		await readFile(
-			path.join(repoRoot, 'packages/scripts-ts/src/ci-gate-manifest.json'),
+			path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
 			'utf8',
 		),
 	) as { steps: Record<string, { mirror: string | null; reason: string }> };
@@ -2225,10 +2322,10 @@ test('central manifest derives honest evidence for every one of its 277 entries'
 	const central = Object.entries(manifest.steps).filter(([id]) =>
 		id.startsWith('ci.yml::'),
 	);
-	assert.equal(central.length, 277);
+	assert.equal(central.length, 286);
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
-			cwd: repoRoot,
+			cwd: repoRoot(),
 			encoding: 'utf8',
 		}),
 	) as { recipes: Record<string, JustRecipeDump> };
@@ -2251,7 +2348,7 @@ test('central manifest derives honest evidence for every one of its 277 entries'
 			`${id} evidence must be derived from its exact step kind and command graph`,
 		);
 	}
-	assert.equal(decisions.size, 277);
+	assert.equal(decisions.size, 286);
 	assert.equal(
 		manifest.steps['ci.yml::quality-js::Install pnpm']?.mirror,
 		null,
@@ -2277,11 +2374,11 @@ test('central manifest evidence mutations are RED for all Sol examples and gener
 	const rootDir = await mkdtemp(
 		path.join(os.tmpdir(), 'publyapp-central-manifest-'),
 	);
-	await cp(path.join(repoRoot, '.github'), path.join(rootDir, '.github'), {
+	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
 		recursive: true,
 	});
 	await cp(
-		path.join(repoRoot, 'packages/scripts-ts/src/ci-gate-manifest.json'),
+		path.join(repoRoot(), 'packages/scripts-ts/src/ci-gate-manifest.json'),
 		path.join(rootDir, 'ci-gate-manifest.json'),
 	);
 	const manifestPath = path.join(rootDir, 'ci-gate-manifest.json');
@@ -2293,7 +2390,7 @@ test('central manifest evidence mutations are RED for all Sol examples and gener
 	) as { jobs: Record<string, { steps?: Array<Record<string, unknown>> }> };
 	const justDump = JSON.parse(
 		execFileSync('just', ['--dump', '--dump-format', 'json'], {
-			cwd: repoRoot,
+			cwd: repoRoot(),
 			encoding: 'utf8',
 		}),
 	) as { recipes: Record<string, JustRecipeDump> };
@@ -2364,9 +2461,9 @@ test('central manifest evidence mutations are RED for all Sol examples and gener
 
 type WorkflowStep = {
 	run?: string;
-	id?: unknown;
-	name?: unknown;
-	if?: unknown;
+	id?: string;
+	name?: string;
+	if?: string;
 	with?: Record<string, unknown>;
 	'continue-on-error'?: unknown;
 };
@@ -2394,18 +2491,19 @@ test('every e2e job step is bound to a lane contract step', async () => {
 			}
 			// #2492's attestation steps are gated by the image build/reuse
 			// outcome, not by the classifier, and are not part of the lane's
-			// transport contract. Their failure still fails the job, so the
+			// transport contract. A first attempt may fail (continue-on-error) and is
+			// retried once (#2826); a failed retry still fails the job, so the
 			// aggregate gate stays red without a lane-evidence entry.
-			if (String(step.id).startsWith('attest-')) {
+			if (step.id?.startsWith('attest-')) {
 				continue;
 			}
 			const id =
 				step.id === 'sentinel'
 					? `${jobId}.not-applicable`
-					: `${jobId}.${String(step.id).replaceAll('-', '_')}`;
+					: `${jobId}.${step.id.replaceAll('-', '_')}`;
 			assert.ok(
 				covered.has(id),
-				`${jobId} step ${String(step.id)} is outside the lane contract: a red step would leave the record green`,
+				`${jobId} step ${step.id} is outside the lane contract: a red step would leave the record green`,
 			);
 		}
 	}

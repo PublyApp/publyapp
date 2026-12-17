@@ -2,8 +2,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, createWriteStream, mkdirSync } from 'node:fs';
 import process from 'node:process';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
+
+import { isDirectRun } from './is-direct-run.ts';
 
 // Builds the e2e compose stack's images and publishes them: push to GHCR on a
 // same-repo run, or save them as tarballs for the fork upload artifact.
@@ -15,16 +16,25 @@ import { createGzip } from 'node:zlib';
 
 const baseCompose = 'apps/front/docker-compose.test.yml';
 const forkOverlay = 'apps/front/docker-compose.fork-overlay.yml';
+const noCacheExportOverlay = 'apps/front/docker-compose.no-cache-export.yml';
 const artifactDirectory = '/tmp/e2e-images';
 
 /** Services whose images the e2e jobs pull or load. */
 export const IMAGE_SERVICES = ['migrate', 'api', 'request-counter', 'front'];
 
-/** The `-f …` arguments `docker compose` gets for this run. */
-export const composeFileArgs = (fork: boolean): string[] => [
+/**
+ * The `-f …` arguments `docker compose` gets for this run. A merge-queue ref is
+ * unique per entry and no later run can read its GHA cache, so exporting it
+ * (about 150 s measured, run 48303282498) buys nothing: the overlay drops it.
+ */
+export const composeFileArgs = (
+	fork: boolean,
+	exportCache = true,
+): string[] => [
 	'-f',
 	baseCompose,
 	...(fork ? ['-f', forkOverlay] : []),
+	...(exportCache ? [] : ['-f', noCacheExportOverlay]),
 ];
 
 /** The GHCR reference for one service, matching the compose file's naming. */
@@ -108,7 +118,10 @@ const run = async () => {
 	const fork = process.env.E2E_FORK === 'true';
 	const namespace = requiredEnvironment('E2E_IMAGE_NS');
 	const tag = requiredEnvironment('E2E_IMAGE_TAG');
-	const composeFiles = composeFileArgs(fork);
+	const composeFiles = composeFileArgs(
+		fork,
+		process.env.GITHUB_EVENT_NAME !== 'merge_group',
+	);
 
 	dockerCompose(composeFiles, ['build']);
 
@@ -154,6 +167,6 @@ const run = async () => {
 	}
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectRun(import.meta.url)) {
 	await run();
 }

@@ -12,6 +12,47 @@ import postcss from 'postcss';
 import { ts } from 'ts-morph';
 import { createBuilder, isCSSRequest, type Plugin } from 'vite';
 
+import { scanClassDelivery } from './zindex-scan/class-delivery.ts';
+import {
+	COMPILED_STYLESHEET_SOURCE,
+	KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
+	KNOWN_RAW_Z_INDEX_DECLARATIONS,
+} from './zindex-scan/compiled-css-policy.ts';
+import { collectDangerousTemplateViolations } from './zindex-scan/dangerous-template.ts';
+import { HeadLinkDescriptorVisitor } from './zindex-scan/head-link-descriptor-visitor.ts';
+import { scanHtmlStyleEscapes } from './zindex-scan/html-style-escapes.ts';
+import {
+	asciiLowerCase,
+	cssParseFailureReason,
+	lineForOffset,
+	SCRIPT_EXTENSIONS,
+	scriptKindForPath,
+} from './zindex-scan/shared.ts';
+import type {
+	CssContainerDescription,
+	KnownRawZIndexDeclaration,
+	ZIndexCandidateScanner,
+	ZIndexViolation,
+} from './zindex-scan/shared.ts';
+import { collectSuppressionRanges } from './zindex-scan/suppression.ts';
+
+export type {
+	CssContainerDescription,
+	KnownRawZIndexDeclaration,
+	ZIndexCandidateScanner,
+	ZIndexViolation,
+} from './zindex-scan/shared.ts';
+export {
+	asciiLowerCase,
+	cssParseFailureReason,
+	lineForOffset,
+	SCRIPT_EXTENSIONS,
+	scriptKindForPath,
+	stripComments,
+} from './zindex-scan/shared.ts';
+export { KNOWN_RAW_Z_INDEX_DECLARATIONS } from './zindex-scan/compiled-css-policy.ts';
+export { collectCssSuppressionRanges } from './zindex-scan/suppression.ts';
+
 /**
  * Shared type aliases for the guard. The guard is a standalone `.ts` script
  * (no declaration emit), so these exist purely to keep strict checking green
@@ -20,28 +61,6 @@ import { createBuilder, isCSSRequest, type Plugin } from 'vite';
 type PostcssNode = postcss.Node;
 type PostcssRoot = postcss.Root;
 type TsNode = ts.Node;
-/** A diagnostic row every z-index guard check reports. */
-export type ZIndexViolation = {
-	ruleId: string;
-	message: string;
-	file?: string;
-	line?: number;
-	source?: string;
-};
-
-/**
- * The scanner is only consumed through its candidate extractor, so the guard
- * types it structurally: the real `@tailwindcss/oxide` Scanner satisfies it,
- * and unit fixtures can supply the same surface.
- */
-export type ZIndexCandidateScanner = {
-	getCandidatesWithPositions: (input: {
-		file: string;
-		content: string;
-		extension: string;
-	}) => Array<{ candidate: string; position: number }>;
-};
-
 /** Every node `nearestBinding` can resolve a name to. */
 type ScriptBindingDeclaration =
 	| ts.VariableDeclaration
@@ -109,11 +128,6 @@ type StaticStylePayload = {
 	childrenSuppressed: boolean;
 	overflow: boolean;
 };
-/** Every HTML `<style>`/`<link>` escape a static payload ships is a plain row. */
-type StaticHtmlStyleEscape = ZIndexViolation;
-type CssContainerDescription =
-	| { type: 'rule'; selector: string }
-	| { type: 'at-rule'; name: string; params: string };
 type ScannedCssDeclaration = {
 	ancestors: CssContainerDescription[];
 	decodedProperty: string;
@@ -122,19 +136,8 @@ type ScannedCssDeclaration = {
 	value: string;
 	line: number;
 };
-export type KnownRawZIndexDeclaration = {
-	ancestors: CssContainerDescription[];
-	selector: string;
-	declaration: string;
-	count: number;
-	reason?: string;
-};
 type CssomReceiverKind = 'style-decl' | 'plain-object' | 'unresolved' | 'other';
 type CssSetterCallKind = CssomReceiverKind | 'overflow';
-type HeadFunction =
-	| ts.ArrowFunction
-	| ts.FunctionExpression
-	| ts.FunctionDeclaration;
 export type ModuleClassification = {
 	filePath: string;
 	hasQuery: boolean;
@@ -166,27 +169,6 @@ export type ZIndexGuardRunResult = {
 };
 const rootDir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const appCssPath = path.join(rootDir, 'src/styles/app.css');
-
-const SCRIPT_EXTENSIONS = new Set([
-	'.ts',
-	'.tsx',
-	'.js',
-	'.jsx',
-	'.mjs',
-	'.cjs',
-	'.ts',
-	'.cts',
-]);
-
-const scriptKindForPath = (filePath: string): ts.ScriptKind => {
-	if (filePath.endsWith('.tsx')) {
-		return ts.ScriptKind.TSX;
-	}
-	if (filePath.endsWith('.jsx')) {
-		return ts.ScriptKind.JSX;
-	}
-	return ts.ScriptKind.TS;
-};
 
 // The `finally` cleanup cannot run when the process is killed, so an
 // interrupted guard run would otherwise leak its private build directory into
@@ -296,7 +278,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 // docs/guides/front/z-index-guard.md):
 //   - raw `z-index:` declarations in app.css that are NOT Tailwind utilities.
 //     The single existing one (`.publy-data-table thead` sticky header,
-//     `z-index: 5`) is allowlisted in KNOWN_RAW_Z_INDEX_DECLARATIONS below,
+//     `z-index: 5`) is allowlisted in KNOWN_RAW_Z_INDEX_DECLARATIONS
+//     (zindex-scan/compiled-css-policy.ts),
 //     bound to its exact ancestor chain, selector list, AND an expected
 //     occurrence count — a raw `z-index: 5` in any other context, on any
 //     other selector, or in a duplicate of this rule reds the guard.
@@ -331,111 +314,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 //     compiled CSS, which component 4 flags — the combination is red, not a
 //     green bypass.
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Comment stripping — string-aware so a `//` or `/*` inside a string/template
-// literal is never mistaken for a comment. Comment bodies are replaced with
-// same-length whitespace so candidate character offsets stay valid.
-// ---------------------------------------------------------------------------
-const blankRange = (chars: string[], from: number, to: number): void => {
-	for (let k = from; k < to; k += 1) {
-		if (chars[k] !== '\n') {
-			chars[k] = ' ';
-		}
-	}
-};
-
-/** Blanks a `//` comment and returns the index of its line break. */
-const blankLineComment = (chars: string[], start: number): number => {
-	let k = start;
-	while (k < chars.length && chars[k] !== '\n') {
-		chars[k] = ' ';
-		k += 1;
-	}
-	return k;
-};
-
-/** Blanks a block comment and returns the index after it. */
-const blankBlockComment = (chars: string[], start: number): number => {
-	let k = start + 2;
-	while (k < chars.length && !(chars[k] === '*' && chars[k + 1] === '/')) {
-		k += 1;
-	}
-	blankRange(chars, start, k + 2);
-	return k + 2;
-};
-
-/** Returns the index after a quoted string that opens at `start`. */
-const skipQuotedString = (
-	chars: string[],
-	start: number,
-	quote: string,
-): number => {
-	let k = start + 1;
-	while (k < chars.length && chars[k] !== quote) {
-		k += chars[k] === '\\' ? 2 : 1;
-	}
-	return k + 1;
-};
-
-/** Returns the index after the template literal opening at `openIndex`. */
-const skipTemplateLiteral = (chars: string[], openIndex: number): number => {
-	let j = openIndex + 1;
-	while (j < chars.length) {
-		const c = chars[j];
-		if (c === '`') {
-			return j + 1;
-		}
-		if (c === '\\') {
-			j += 2;
-		} else if (c === '$' && chars[j + 1] === '{') {
-			j = blankCodeComments(chars, j + 2, '}');
-		} else {
-			j += 1;
-		}
-	}
-	return chars.length;
-};
-
-/** One step of code scanning at `j`: blanks comments, skips literals; returns the next index. */
-const stepCode = (chars: string[], j: number): number => {
-	const c = chars[j];
-	const next = chars[j + 1];
-	if (c === '/' && next === '/') {
-		return blankLineComment(chars, j);
-	}
-	if (c === '/' && next === '*') {
-		return blankBlockComment(chars, j);
-	}
-	if (c === '"' || c === "'") {
-		return skipQuotedString(chars, j, c);
-	}
-	if (c === '`') {
-		return skipTemplateLiteral(chars, j);
-	}
-	return j + 1;
-};
-
-const blankCodeComments = (
-	chars: string[],
-	start: number,
-	terminator: string,
-): number => {
-	let j = start;
-	while (j < chars.length) {
-		if (chars[j] === terminator) {
-			return j + 1;
-		}
-		j = stepCode(chars, j);
-	}
-	return chars.length;
-};
-
-export const stripComments = (source: string): string => {
-	const chars = source.split('');
-	blankCodeComments(chars, 0, '\u0000');
-	return chars.join('');
-};
 
 // ---------------------------------------------------------------------------
 // Candidate classifier. The extractor reports candidate *strings*; a candidate
@@ -478,11 +356,6 @@ const NON_STACKING_KEYWORDS = new Set([
 	'revert-layer',
 ]);
 
-const asciiLowerCase = (text: string): string =>
-	text.replace(/[A-Z]/g, (character) =>
-		String.fromCharCode(character.charCodeAt(0) + 32),
-	);
-
 // Cartesian product of string candidate sets, concatenated in order. Used to
 // evaluate a template literal (static parts × substitution sets) or a `+` of
 // two static operands to every string the expression can provably be.
@@ -524,25 +397,6 @@ const cartesianStringJoin = (
 		results = next;
 	}
 	return new Set(results);
-};
-
-// PostCSS failures on arbitrary static payloads carry a terse `reason`; the
-// diagnostics name it so a developer can find the offending syntax without a
-// stack trace into PostCSS internals.
-const cssParseFailureReason = (error: unknown): string => {
-	if (typeof error === 'object' && error != null && 'reason' in error) {
-		const reason: unknown = error.reason;
-		if (typeof reason === 'string') {
-			return reason;
-		}
-	}
-	if (typeof error === 'object' && error != null && 'message' in error) {
-		const message: unknown = error.message;
-		if (typeof message === 'string') {
-			return message;
-		}
-	}
-	return String(error);
 };
 
 // ---------------------------------------------------------------------------
@@ -776,114 +630,10 @@ export const classifyZUtility = (
 // initializers — a class string defined in one module and consumed in another
 // is exactly the cross-module evasion the withdrawn guard missed.
 // ---------------------------------------------------------------------------
-const COMPARISON_OPERATORS = new Set([
-	ts.SyntaxKind.EqualsEqualsToken,
-	ts.SyntaxKind.EqualsEqualsEqualsToken,
-	ts.SyntaxKind.ExclamationEqualsToken,
-	ts.SyntaxKind.ExclamationEqualsEqualsToken,
-	ts.SyntaxKind.LessThanToken,
-	ts.SyntaxKind.GreaterThanToken,
-	ts.SyntaxKind.LessThanEqualsToken,
-	ts.SyntaxKind.GreaterThanEqualsToken,
-	ts.SyntaxKind.InKeyword,
-]);
-
-const CLASS_ATTRIBUTE_NAMES = new Set(['className', 'class']);
-
-const collectScriptSuppressionRanges = (
-	relativePath: string,
-	source: string,
-): Array<[number, number]> => {
-	const ranges: Array<[number, number]> = [];
-	const sourceFile = ts.createSourceFile(
-		relativePath,
-		source,
-		ts.ScriptTarget.Latest,
-		true,
-		scriptKindForPath(relativePath),
-	);
-
-	const addLiteralRange = (node: TsNode | null | undefined): void => {
-		if (
-			node != null &&
-			(ts.isStringLiteral(node) ||
-				ts.isNoSubstitutionTemplateLiteral(node) ||
-				ts.isTemplateExpression(node))
-		) {
-			ranges.push([node.getStart(sourceFile), node.getEnd()]);
-		}
-	};
-
-	const visit = (node: TsNode): void => {
-		if (ts.isLiteralTypeNode(node) || ts.isTemplateLiteralTypeNode(node)) {
-			ranges.push([node.getStart(sourceFile), node.getEnd()]);
-		} else if (ts.isJsxAttribute(node)) {
-			const name =
-				node.name.kind === ts.SyntaxKind.Identifier
-					? node.name.text
-					: node.name.getText(sourceFile);
-			if (!CLASS_ATTRIBUTE_NAMES.has(name) && node.initializer != null) {
-				if (ts.isStringLiteral(node.initializer)) {
-					ranges.push([
-						node.initializer.getStart(sourceFile),
-						node.initializer.getEnd(),
-					]);
-				} else if (ts.isJsxExpression(node.initializer)) {
-					addLiteralRange(node.initializer.expression);
-				}
-			}
-		} else if (ts.isBinaryExpression(node)) {
-			if (COMPARISON_OPERATORS.has(node.operatorToken.kind)) {
-				addLiteralRange(node.left);
-				if (node.operatorToken.kind !== ts.SyntaxKind.InKeyword) {
-					addLiteralRange(node.right);
-				}
-			}
-		}
-		node.forEachChild(visit);
-	};
-
-	visit(sourceFile);
-	ranges.sort((a, b) => a[0] - b[0]);
-	return ranges;
-};
-
-const CSS_STRING_PATTERN = /(["'])(?:\\.|(?!\1)[^\\])*\1/g;
-export const collectCssSuppressionRanges = (
-	source: string,
-): Array<[number, number]> => {
-	const ranges: Array<[number, number]> = [];
-	let match;
-	while ((match = CSS_STRING_PATTERN.exec(source))) {
-		ranges.push([match.index, match.index + match[0].length]);
-	}
-	return ranges;
-};
-
-export const isInsideAnyRange = (
-	position: number,
-	ranges: ReadonlyArray<readonly [number, number]>,
-): boolean => {
-	for (const [start, end] of ranges) {
-		if (position >= start && position < end) {
-			return true;
-		}
-	}
-	return false;
-};
-
-export const lineForOffset = (source: string, offset: number): number =>
-	source.slice(0, offset).split('\n').length;
-
 // ---------------------------------------------------------------------------
-// Component 3 pattern. A class-delivery template literal assembles a z-index
-// utility across a `${…}` boundary when one of its static literal parts ends,
-// at a token boundary, in a `z-`, `z-[` or `z-(` prefix — the substitution
-// then supplies the value part (`z-${level}`, `z-[${value}]`, `-z-${value}`).
-// A `-` immediately before `z` is *not* a boundary, so a custom class like
-// `` `foo-z-${x}` `` stays clean while the negative `-z-` form is caught.
+// Suppression ranges live in `zindex-scan/suppression.ts`; this file keeps the
+// position predicates the rest of the scan shares.
 // ---------------------------------------------------------------------------
-const DANGEROUS_TEMPLATE_PART_PATTERN = /(?:^|[\s:]|!)-?z-(?:\[|\(|$)/;
 
 // ---------------------------------------------------------------------------
 // Components 1–3 — source-level scans over one file.
@@ -936,78 +686,27 @@ export const scanZIndexFile = ({
 }): ZIndexViolation[] => {
 	const violations: ZIndexViolation[] = [];
 	const extension = path.extname(relativePath);
-	const deCommented = stripComments(content);
-	let suppressionRanges: Array<[number, number]> = [];
-	if (extension === '.css') {
-		suppressionRanges = collectCssSuppressionRanges(content);
-	} else if (SCRIPT_EXTENSIONS.has(extension)) {
-		suppressionRanges = collectScriptSuppressionRanges(relativePath, content);
-	}
+	const suppressionRanges = collectSuppressionRanges(
+		extension,
+		relativePath,
+		content,
+	);
 
-	const withPositions = scanner.getCandidatesWithPositions({
-		file: relativePath,
-		content: deCommented,
-		extension: extension.replace(/^\./, ''),
-	});
-	for (const { candidate, position } of checkClassDelivery
-		? withPositions
-		: []) {
-		if (classifyZUtility(candidate, canonicalScaleTokens) !== 'raw') {
-			continue;
-		}
-		// Content-mode extraction (`getCandidatesWithPositions`) is a superset
-		// of the disk-mode `scanner.scan()` result the production compiler
-		// actually recognises. The membership filter drops candidates the
-		// production build would never emit, so the pass reports only real
-		// shipped rules. Removing it only makes the guard *stricter* (more
-		// false positives), never green on a shipped raw value — it exists to
-		// keep the guard honest, not to widen the door.
-		if (productionCandidates != null && !productionCandidates.has(candidate)) {
-			continue;
-		}
-		if (isInsideAnyRange(position, suppressionRanges)) {
-			continue;
-		}
-		violations.push({
-			ruleId: 'z-index-utility-not-on-scale',
-			message:
-				`raw z-index utility \`${candidate}\` does not route through the ` +
-				'`--publy-z-*` scale — use `z-(--publy-z-…)` (add a tier to ' +
-				':root in src/styles/app.css if no existing tier fits).',
-			file: relativePath,
-			line: lineForOffset(deCommented, position),
-			source: candidate,
-		});
-	}
-
-	if (extension === '.css' && checkClassDelivery) {
-		// Component 2 — the extractor drops the `;`-terminated last token of an
-		// `@apply` directive, so the directive text is scanned directly.
-		const applyPattern = /@apply\b([^;]*)/g;
-		let applyMatch;
-		while ((applyMatch = applyPattern.exec(deCommented))) {
-			const directive = applyMatch[1];
-			const offset =
-				applyMatch.index +
-				deCommented
-					.slice(applyMatch.index, applyMatch.index + applyMatch[0].length)
-					.indexOf(directive);
-			for (const token of directive.split(/\s+/).filter(Boolean)) {
-				if (classifyZUtility(token, canonicalScaleTokens) !== 'raw') {
-					continue;
-				}
-				violations.push({
-					ruleId: 'z-index-utility-not-on-scale',
-					message:
-						`raw z-index utility \`${token}\` in @apply does not route through ` +
-						'the `--publy-z-*` scale.',
-					file: relativePath,
-					line: lineForOffset(deCommented, offset),
-					source: `@apply ${directive.trim()}`,
-				});
-			}
-		}
-	}
+	// Components 1–2 — class delivery and `@apply` directives. Step 1's
+	// extracted slice now replaces the inline copy, so the guard keeps one
+	// implementation of the scan.
+	violations.push(
+		...scanClassDelivery({
+			scanner,
+			relativePath,
+			content,
+			canonicalScaleTokens,
+			productionCandidates,
+			suppressionRanges,
+			classify: classifyZUtility,
+			checkClassDelivery,
+		}),
+	);
 
 	if (SCRIPT_EXTENSIONS.has(extension)) {
 		// Component 3 — substitution-boundary z-index assembly.
@@ -1018,36 +717,15 @@ export const scanZIndexFile = ({
 			true,
 			scriptKindForPath(relativePath),
 		);
-		const visitTemplates = (node: TsNode): void => {
-			if (ts.isTemplateExpression(node)) {
-				const start = node.getStart(sourceFile);
-				if (!isInsideAnyRange(start, suppressionRanges)) {
-					const literalParts = [
-						node.head.text,
-						...node.templateSpans.map((span) => span.literal.text),
-					];
-					if (
-						literalParts.some((part) =>
-							DANGEROUS_TEMPLATE_PART_PATTERN.test(part.trimEnd()),
-						)
-					) {
-						violations.push({
-							ruleId: 'z-index-utility-not-on-scale',
-							message:
-								'dynamically assembles a z-index utility across a template ' +
-								'substitution (`z-${…}`) — use the static ' +
-								'`z-(--publy-z-…)` scale instead.',
-							file: relativePath,
-							line: lineForOffset(content, start),
-							source: node.getText(sourceFile),
-						});
-					}
-				}
-			}
-			node.forEachChild(visitTemplates);
-		};
 		if (checkClassDelivery) {
-			visitTemplates(sourceFile);
+			violations.push(
+				...collectDangerousTemplateViolations({
+					sourceFile,
+					content,
+					relativePath,
+					suppressionRanges,
+				}),
+			);
 		}
 
 		const unwrapTransparentExpression = (
@@ -2270,83 +1948,6 @@ export const scanZIndexFile = ({
 			}
 			return null;
 		};
-		const scanHtmlStyleEscapes = (html: string): StaticHtmlStyleEscape[] => {
-			// Static-HTML payloads can embed a `<style>` element (declaration
-			// walk over its text) or a `<link rel="stylesheet">` (opaque, same
-			// as the JSX link rule). Only literal attribute values are read, so
-			// runtime-assembled HTML stays in the declared runtime bucket. A
-			// payload the declaration walk cannot parse is reported as opaque —
-			// never a crash, never a silent pass. A `<style>` element closes at
-			// its `</style>` OR at EOF (browser fragment parsing closes an open
-			// raw-text style element at the end of the input), so an unterminated
-			// `<style>` still ships its CSS and must be walked — an unparseable
-			// or partial static payload is never treated as compliant
-			// (round-19 B3).
-			const escapes: StaticHtmlStyleEscape[] = [];
-			const stylePattern = /<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi;
-			let match;
-			while ((match = stylePattern.exec(html))) {
-				const css = match[1];
-				let escape: ZIndexViolation;
-				try {
-					if (
-						checkCompiledCssZIndex(
-							css,
-							KNOWN_RAW_Z_INDEX_DECLARATIONS,
-							'compiled stylesheet',
-							{ canonicalScaleTokens },
-						).length === 0
-					) {
-						continue;
-					}
-					escape = {
-						ruleId: 'z-index-style-element-shipped',
-						message:
-							'static HTML payload ships a <style> element whose CSS never ' +
-							'becomes an emitted asset — route every z-index through ' +
-							'the scale or import the stylesheet through the build graph.',
-						source: match[0],
-					};
-				} catch (error) {
-					escape = {
-						ruleId: 'z-index-unparseable-static-css',
-						message:
-							'static HTML <style> payload cannot be parsed as CSS ' +
-							`(${cssParseFailureReason(error)}) — the guard cannot ` +
-							'inspect what ships; fix the payload or import the ' +
-							'stylesheet through the build graph.',
-						source: match[0],
-					};
-				}
-				escapes.push(escape);
-			}
-			const linkPattern = /<link\b[^>]*>/gi;
-			while ((match = linkPattern.exec(html))) {
-				const relValue = match[0].match(
-					/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
-				);
-				const hrefValue = match[0].match(
-					/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
-				);
-				const rel = relValue?.[1] ?? relValue?.[2] ?? relValue?.[3] ?? '';
-				const href = hrefValue?.[1] ?? hrefValue?.[2] ?? hrefValue?.[3];
-				const relTokens = rel
-					.split(/[\t\n\f\r ]+/)
-					.filter(Boolean)
-					.map(asciiLowerCase);
-				if (href != null && relTokens.includes('stylesheet')) {
-					escapes.push({
-						ruleId: 'z-index-opaque-stylesheet-link',
-						message:
-							'static HTML payload ships a stylesheet link as an opaque ' +
-							'browser request instead of an emitted asset — import the ' +
-							'stylesheet through the build graph.',
-						source: match[0],
-					});
-				}
-			}
-			return escapes;
-		};
 		// The recorded raw-binding record of one script: every binding a static
 		// import declaration can introduce, for the recorded `?raw` modules —
 		// the default clause, the namespace clause, named elements
@@ -2720,7 +2321,11 @@ export const scanZIndexFile = ({
 			};
 			try {
 				if (kind === 'html') {
-					for (const escape of scanHtmlStyleEscapes(text)) {
+					for (const escape of scanHtmlStyleEscapes(
+						text,
+						canonicalScaleTokens,
+						checkCompiledStaticCss,
+					)) {
 						violations.push({ ...escape, ...base });
 					}
 				} else {
@@ -2798,217 +2403,16 @@ export const scanZIndexFile = ({
 				...base,
 			});
 		};
-		// A link descriptor object is policed only when it provably reaches the
-		// framework head API — the `head:` route-config slot whose `links` array
-		// `<HeadContent>` renders, e.g. TanStack Router's
-		// `head: () => ({ meta: [...], links: [...] })` (round-21 I2, round-23
-		// I2). An object literal that merely has `rel`/`href` keys establishes
-		// nothing about a sink — and neither does an object whose `head` slot
-		// is only *shaped* like a route config: the literal rules must prove
-		// the containing config object actually reaches a TanStack route
-		// creator call (`createRootRoute({ head: ... })`, `createRoute(...)`),
-		// directly or through a module-scope const alias. A standalone object
-		// — a metadata factory, a dead `const` — is neither a violation nor
-		// declared a safe descriptor.
-		const isHeadPropertyAssignment = (node: TsNode | null | undefined) =>
-			node != null &&
-			ts.isPropertyAssignment(node) &&
-			propertyName(node.name) === 'head';
-		// Walks past parentheses that wrap a node (`({...})`), returning the
-		// node's effective parent.
-		const transparentWrapperParent = (node: TsNode) => {
-			let current = node;
-			while (
-				current != null &&
-				current.parent != null &&
-				ts.isParenthesizedExpression(current.parent) &&
-				current.parent.expression === current
-			) {
-				current = current.parent;
-			}
-			return current.parent;
-		};
-		// The TanStack route-creator family whose config argument `<HeadContent>`
-		// renders. `createRootRouteWithContext<...>()({...})` is the outer call
-		// of a call chain; every call chain unwraps to one of these names.
-		const routeCreatorNames = new Set([
-			'createRootRoute',
-			'createRootRouteWithContext',
-			'createRoute',
-			'createRouteWithContext',
-		]);
-		const isRouteCreatorCall = (node: TsNode): boolean => {
-			if (!ts.isCallExpression(node)) {
-				return false;
-			}
-			let callee = unwrapTransparentExpression(node.expression);
-			while (callee != null && ts.isCallExpression(callee)) {
-				callee = unwrapTransparentExpression(callee.expression);
-			}
-			if (callee == null) {
-				return false;
-			}
-			if (ts.isIdentifier(callee)) {
-				return routeCreatorNames.has(callee.text);
-			}
-			if (ts.isPropertyAccessExpression(callee)) {
-				return routeCreatorNames.has(callee.name.text);
-			}
-			return false;
-		};
-		// Computed once per file: every object literal that provably serves as
-		// a route config — the config argument of a route-creator call,
-		// directly or through a module-scope const alias chain (`const config
-		// = {...}; createRootRoute(config)`). A `head:` slot inside one of
-		// these literals is the only shape the literal rules police
-		// (round-23 I2 — reachability, not shape).
-		const routeConfigObjectLiterals = new Set<ts.ObjectLiteralExpression>();
-		{
-			const recordRouteConfigArgument = (argument: TsNode): void => {
-				const unwrapped = unwrapTransparentExpression(argument);
-				if (unwrapped == null) {
-					return;
-				}
-				if (ts.isObjectLiteralExpression(unwrapped)) {
-					routeConfigObjectLiterals.add(unwrapped);
-					return;
-				}
-				if (ts.isIdentifier(unwrapped)) {
-					const fixpoint = resolveModuleConstFixpoint(unwrapped);
-					if (fixpoint != null && ts.isObjectLiteralExpression(fixpoint)) {
-						routeConfigObjectLiterals.add(fixpoint);
-					}
-				}
-			};
-			const visitForRouteConfigs = (node: TsNode): void => {
-				if (ts.isCallExpression(node) && isRouteCreatorCall(node)) {
-					for (const argument of node.arguments) {
-						recordRouteConfigArgument(argument);
-					}
-				}
-				node.forEachChild(visitForRouteConfigs);
-			};
-			visitForRouteConfigs(sourceFile);
-		}
-		// The head function a `head:` value provably is: an inline arrow or
-		// function expression, a module-scope const chain resolving to one
-		// (`head: routeHead` — a normal, genuine route path), or a function
-		// declaration. Returns null when the value's identity is unprovable.
-		const headFunctionValueOf = (valueNode: TsNode): HeadFunction | null => {
-			const unwrapped = unwrapTransparentExpression(valueNode);
-			if (unwrapped == null) {
-				return null;
-			}
-			if (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) {
-				return unwrapped;
-			}
-			if (ts.isIdentifier(unwrapped)) {
-				const fixpoint = resolveModuleConstFixpoint(unwrapped);
-				if (
-					fixpoint != null &&
-					(ts.isArrowFunction(fixpoint) || ts.isFunctionExpression(fixpoint))
-				) {
-					return fixpoint;
-				}
-				const binding = nearestBinding(unwrapped, unwrapped.text);
-				if (binding != null && ts.isFunctionDeclaration(binding)) {
-					return binding;
-				}
-			}
-			return null;
-		};
-		// Computed once per file: every `head:` property assignment mapped to
-		// the head function its value provably is (null when unprovable).
-		const headFunctionByConfigObject = new Map<
-			ts.ObjectLiteralExpression,
-			HeadFunction | null
-		>();
-		{
-			const visitForHeadSlots = (node: TsNode) => {
-				if (ts.isPropertyAssignment(node) && isHeadPropertyAssignment(node)) {
-					const configObject = node.parent;
-					if (ts.isObjectLiteralExpression(configObject)) {
-						headFunctionByConfigObject.set(
-							configObject,
-							headFunctionValueOf(node.initializer),
-						);
-					}
-				}
-				node.forEachChild(visitForHeadSlots);
-			};
-			visitForHeadSlots(sourceFile);
-		}
-		// The object containing the `links:` array must be the returned object
-		// of the head function — inline, block-bodied, or supplied by
-		// identifier — and that head function must sit in a `head:` slot of a
-		// route config object the file provably hands to a route creator.
-		const isHeadConfigObject = (
-			configObject: ts.ObjectLiteralExpression,
-		): boolean => {
-			const parent = transparentWrapperParent(configObject);
-			if (parent == null) {
-				return false;
-			}
-			let headFunctionNode = null;
-			if (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) {
-				headFunctionNode = parent;
-			} else if (ts.isReturnStatement(parent)) {
-				// A block-bodied head function: `head: () => { return {...}; }`.
-				const block = parent.parent;
-				if (block != null && ts.isBlock(block)) {
-					let cursor = block.parent;
-					while (cursor != null && !ts.isFunctionLike(cursor)) {
-						cursor = cursor.parent;
-					}
-					headFunctionNode = cursor;
-				}
-			}
-			if (headFunctionNode == null) {
-				return false;
-			}
-			// The inline spelling: the head function is the value of a
-			// `head:` slot directly.
-			const slotParent = transparentWrapperParent(headFunctionNode);
-			if (isHeadPropertyAssignment(slotParent)) {
-				return (
-					ts.isObjectLiteralExpression(slotParent.parent) &&
-					routeConfigObjectLiterals.has(slotParent.parent)
-				);
-			}
-			// The identifier spelling: a `head:` slot elsewhere in the file
-			// whose value resolves to this head function.
-			for (const [
-				candidateConfig,
-				headFunction,
-			] of headFunctionByConfigObject) {
-				if (
-					headFunction === headFunctionNode &&
-					routeConfigObjectLiterals.has(candidateConfig)
-				) {
-					return true;
-				}
-			}
-			return false;
-		};
-		const isHeadConfiguredLinkDescriptor = (node: TsNode): boolean => {
-			const arrayNode = node.parent;
-			if (arrayNode == null || !ts.isArrayLiteralExpression(arrayNode)) {
-				return false;
-			}
-			if (
-				arrayNode.parent == null ||
-				!ts.isPropertyAssignment(arrayNode.parent) ||
-				propertyName(arrayNode.parent.name) !== 'links'
-			) {
-				return false;
-			}
-			const linksOwnerObject = arrayNode.parent.parent;
-			return (
-				linksOwnerObject != null &&
-				ts.isObjectLiteralExpression(linksOwnerObject) &&
-				isHeadConfigObject(linksOwnerObject)
-			);
-		};
+		// Link descriptors that provably reach the framework head API are
+		// policed by the head-link descriptor visitor, which precomputes the
+		// route-config and `head:`-slot facts once per file.
+		const headLinkDescriptorVisitor = new HeadLinkDescriptorVisitor({
+			sourceFile,
+			propertyName,
+			unwrap: unwrapTransparentExpression,
+			resolveModuleConstFixpoint,
+			nearestBinding,
+		});
 		const relTokenValues = (
 			values: Iterable<string> | null,
 		): Set<string> | null => {
@@ -3075,7 +2479,7 @@ export const scanZIndexFile = ({
 					cssViolations = checkCompiledCssZIndex(
 						cssCandidate,
 						KNOWN_RAW_Z_INDEX_DECLARATIONS,
-						'compiled stylesheet',
+						COMPILED_STYLESHEET_SOURCE,
 						{ canonicalScaleTokens },
 					).map((violation) => ({
 						ruleId: 'z-index-style-element-shipped',
@@ -3229,7 +2633,11 @@ export const scanZIndexFile = ({
 					}
 					if (htmlValues != null) {
 						for (const dangerousHtml of htmlValues) {
-							const htmlEscapes = scanHtmlStyleEscapes(dangerousHtml);
+							const htmlEscapes = scanHtmlStyleEscapes(
+								dangerousHtml,
+								canonicalScaleTokens,
+								checkCompiledStaticCss,
+							);
 							for (const escape of htmlEscapes) {
 								violations.push({
 									...escape,
@@ -3314,7 +2722,7 @@ export const scanZIndexFile = ({
 				}
 			} else if (
 				ts.isObjectLiteralExpression(node) &&
-				isHeadConfiguredLinkDescriptor(node)
+				headLinkDescriptorVisitor.isHeadConfiguredLinkDescriptor(node)
 			) {
 				// Only a descriptor that provably reaches the framework head
 				// API (`head: () => ({ links: [...] })`) is policed by the
@@ -4144,47 +3552,6 @@ export const scanZIndexFile = ({
 // so `Z-INDEX: 50` and `z-\69ndex: 50` are the same declaration), the optional
 // `!important` is normalised, and each declaration is attributed to its full
 // rule/at-rule ancestry so the allowlist can bind to one exact CSS context.
-// ---------------------------------------------------------------------------
-// The one raw `z-index:` declaration in app.css is deliberate: the sticky
-// table header. `.publy-table-card`'s `overflow: hidden` does NOT establish a
-// stacking context (it only clips), so the header's `z-index: 5` competes in
-// the page-level stacking context — which is exactly why the value must stay
-// below every scale tier: `--publy-z-raised` is 10, so nothing scale-routed
-// collides. The header needs *some* z-index because the sticky cells are
-// earlier in DOM order than the body rows they scroll over, and a later,
-// painted body cell would otherwise cover them; the value just needs to be
-// above those rows and below every tier. Inventing a scale tier for a single
-// internal rule would widen the scale for no architectural gain. This is the
-// documented out-of-scope bucket for raw CSS declarations — it is seen here,
-// named, bound to its exact selector list and expected occurrence count, and
-// reasoned about, not silently ignored.
-export const KNOWN_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
-	{
-		ancestors: [{ type: 'at-rule', name: 'layer', params: 'components' }],
-		selector:
-			".publy-data-table thead [data-slot='table-column'], " +
-			".publy-data-table thead [data-slot='table-sortable-column-header'], " +
-			".publy-data-table thead [data-slot='table-selection-cell']",
-		declaration: 'z-index: 5',
-		count: 1,
-		reason:
-			'.publy-data-table thead sticky cells: lifted above the scrolled body rows ' +
-			'inside the table scroll container, deliberately below --publy-z-raised: 10 ' +
-			'(the card does not create a stacking context). Bound to this exact @layer ' +
-			'ancestry, selector list, and expected occurrence count, so a raw z-index: 5 ' +
-			'anywhere else reds.',
-	},
-];
-
-const KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
-	{
-		...KNOWN_RAW_Z_INDEX_DECLARATIONS[0],
-		selector:
-			'.publy-data-table thead [data-slot=table-column],' +
-			'.publy-data-table thead [data-slot=table-sortable-column-header],' +
-			'.publy-data-table thead [data-slot=table-selection-cell]',
-	},
-];
 
 const normalizeWhitespace = (text: string): string =>
 	text.replace(/[\t\n\f\r ]+/g, ' ').trim();
@@ -4301,10 +3668,163 @@ const findReservedScaleTokenRegistrations = (
 	return violations;
 };
 
+type ShippedDeclarationContext = {
+	allowlisted: readonly KnownRawZIndexDeclaration[];
+	sourceName: string;
+	emitted: boolean;
+	canonicalScaleTokens: ReadonlySet<string>;
+	scaleDefinitionCounts: Map<string, number>;
+	allowlistCounts: Map<string, number>;
+	violations: ZIndexViolation[];
+};
+
+const reportShippedScaleToken = (
+	declaration: ScannedCssDeclaration,
+	context: ShippedDeclarationContext,
+): void => {
+	const source = `${declaration.decodedProperty}: ${declaration.value}`;
+	if (!isGlobalScaleDefinition(declaration, context.emitted)) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-redefined',
+			message:
+				`shipped \`${source}\` outside the global scale — define ` +
+				'z-index tiers once in :root in src/styles/app.css.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+		return;
+	}
+	if (!context.canonicalScaleTokens.has(declaration.decodedProperty)) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-unowned',
+			message:
+				`shipped scale tier \`${source}\` has no canonical definition in ` +
+				'src/styles/app.css — dependencies and generated CSS cannot add to ' +
+				'the reserved --publy-z-* namespace.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+		return;
+	}
+	const count =
+		(context.scaleDefinitionCounts.get(declaration.decodedProperty) ?? 0) + 1;
+	context.scaleDefinitionCounts.set(declaration.decodedProperty, count);
+	if (count > 1) {
+		context.violations.push({
+			ruleId: 'z-index-scale-token-duplicate',
+			message:
+				`shipped duplicate scale tier \`${source}\` — each reserved ` +
+				'token must be defined exactly once.',
+			file: context.sourceName,
+			line: declaration.line,
+			source,
+		});
+	}
+};
+
+const findAllowlistedDeclaration = (
+	allowlisted: readonly KnownRawZIndexDeclaration[],
+	declaration: ScannedCssDeclaration,
+	shipped: string,
+	selector: string,
+): KnownRawZIndexDeclaration | undefined =>
+	allowlisted.find(
+		(entry) =>
+			entry.declaration === shipped &&
+			cssAncestorsEqual(entry.ancestors ?? [], declaration.ancestors) &&
+			normalizeWhitespace(entry.selector) === selector,
+	);
+
+const reportShippedZIndexDeclaration = (
+	declaration: ScannedCssDeclaration,
+	context: ShippedDeclarationContext,
+): void => {
+	const value = stripImportant(declaration.value);
+	const shipped = `z-index: ${value}`;
+	const scaleToken = scaleVarReferenceToken(value);
+	if (scaleToken != null && context.canonicalScaleTokens.has(scaleToken)) {
+		return;
+	}
+	if (isNonStackingKeyword(value)) {
+		return;
+	}
+	const selector = normalizeWhitespace(declaration.selector);
+	const allowance = findAllowlistedDeclaration(
+		context.allowlisted,
+		declaration,
+		shipped,
+		selector,
+	);
+	if (allowance != null) {
+		const key = JSON.stringify([
+			allowance.ancestors ?? [],
+			allowance.selector,
+			allowance.declaration,
+		]);
+		const count = (context.allowlistCounts.get(key) ?? 0) + 1;
+		context.allowlistCounts.set(key, count);
+		if (count <= allowance.count) {
+			return;
+		}
+	}
+	context.violations.push({
+		ruleId: 'z-index-declaration-not-on-scale',
+		message:
+			`shipped \`${shipped}\`${selector ? ` in \`${selector}\`` : ''} does not ` +
+			'resolve through var(--publy-z-…) — every z-index in the built ' +
+			'stylesheet must route through the scale. If a dependency owns ' +
+			'this declaration, extend KNOWN_RAW_Z_INDEX_DECLARATIONS in ' +
+			'apps/front/scripts/guards/zindex-scan/compiled-css-policy.ts only after review.',
+		file: context.sourceName,
+		line: declaration.line,
+		source: shipped,
+	});
+};
+
+const reportShippedDeclarations = (
+	root: PostcssRoot,
+	context: ShippedDeclarationContext,
+): void => {
+	for (const declaration of scanCssDeclarations(root)) {
+		if (declaration.decodedProperty.startsWith('--publy-z-')) {
+			reportShippedScaleToken(declaration, context);
+			continue;
+		}
+		if (declaration.property === 'z-index') {
+			reportShippedZIndexDeclaration(declaration, context);
+		}
+	}
+};
+
+const findResidualCssImports = (
+	root: PostcssRoot,
+	sourceName: string,
+): ZIndexViolation[] => {
+	const violations: ZIndexViolation[] = [];
+	root.walkAtRules((atRule) => {
+		if (canonicaliseCssProperty(atRule.name) !== 'import') {
+			return;
+		}
+		const source = `@import ${atRule.params};`;
+		violations.push({
+			ruleId: 'z-index-residual-css-import',
+			message:
+				`shipped residual \`${source}\` cannot be inspected by the z-index ` +
+				'guard — every CSS import must resolve into the emitted asset.',
+			file: sourceName,
+			line: atRule.source?.start?.line ?? 1,
+			source,
+		});
+	});
+	return violations;
+};
+
 export const checkCompiledCssZIndex = (
 	compiledCss: string,
 	allowlisted: readonly KnownRawZIndexDeclaration[] = KNOWN_RAW_Z_INDEX_DECLARATIONS,
-	sourceName = 'compiled stylesheet',
+	sourceName = COMPILED_STYLESHEET_SOURCE,
 	{
 		emitted = false,
 		scaleDefinitionCounts = new Map(),
@@ -4321,111 +3841,34 @@ export const checkCompiledCssZIndex = (
 		canonicalScaleTokens ?? DEFAULT_CANONICAL_SCALE_TOKENS;
 	const root = postcss.parse(compiledCss, { from: undefined });
 	const violations = findReservedScaleTokenRegistrations(root, sourceName);
-	root.walkAtRules((atRule) => {
-		if (canonicaliseCssProperty(atRule.name) !== 'import') {
-			return;
-		}
-		const source = `@import ${atRule.params};`;
-		violations.push({
-			ruleId: 'z-index-residual-css-import',
-			message:
-				`shipped residual \`${source}\` cannot be inspected by the z-index ` +
-				'guard — every CSS import must resolve into the emitted asset.',
-			file: sourceName,
-			line: atRule.source?.start?.line ?? 1,
-			source,
-		});
+	violations.push(...findResidualCssImports(root, sourceName));
+	reportShippedDeclarations(root, {
+		allowlisted,
+		sourceName,
+		emitted,
+		canonicalScaleTokens: effectiveCanonicalScaleTokens,
+		scaleDefinitionCounts,
+		allowlistCounts,
+		violations,
 	});
-	for (const declaration of scanCssDeclarations(root)) {
-		if (declaration.decodedProperty.startsWith('--publy-z-')) {
-			const source = `${declaration.decodedProperty}: ${declaration.value}`;
-			if (!isGlobalScaleDefinition(declaration, emitted)) {
-				violations.push({
-					ruleId: 'z-index-scale-token-redefined',
-					message:
-						`shipped \`${source}\` outside the global scale — define ` +
-						'z-index tiers once in :root in src/styles/app.css.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-				continue;
-			}
-			if (!effectiveCanonicalScaleTokens.has(declaration.decodedProperty)) {
-				violations.push({
-					ruleId: 'z-index-scale-token-unowned',
-					message:
-						`shipped scale tier \`${source}\` has no canonical definition in ` +
-						'src/styles/app.css — dependencies and generated CSS cannot add to ' +
-						'the reserved --publy-z-* namespace.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-				continue;
-			}
-			const count =
-				(scaleDefinitionCounts.get(declaration.decodedProperty) ?? 0) + 1;
-			scaleDefinitionCounts.set(declaration.decodedProperty, count);
-			if (count > 1) {
-				violations.push({
-					ruleId: 'z-index-scale-token-duplicate',
-					message:
-						`shipped duplicate scale tier \`${source}\` — each reserved ` +
-						'token must be defined exactly once.',
-					file: sourceName,
-					line: declaration.line,
-					source,
-				});
-			}
-			continue;
-		}
-		if (declaration.property !== 'z-index') {
-			continue;
-		}
-		const value = stripImportant(declaration.value);
-		const shipped = `z-index: ${value}`;
-		const scaleToken = scaleVarReferenceToken(value);
-		if (scaleToken != null && effectiveCanonicalScaleTokens.has(scaleToken)) {
-			continue;
-		}
-		if (isNonStackingKeyword(value)) {
-			continue;
-		}
-		const selector = normalizeWhitespace(declaration.selector);
-		const allowance = allowlisted.find(
-			(entry) =>
-				entry.declaration === shipped &&
-				cssAncestorsEqual(entry.ancestors ?? [], declaration.ancestors) &&
-				normalizeWhitespace(entry.selector) === selector,
-		);
-		if (allowance != null) {
-			const key = JSON.stringify([
-				allowance.ancestors ?? [],
-				allowance.selector,
-				allowance.declaration,
-			]);
-			const count = (allowlistCounts.get(key) ?? 0) + 1;
-			allowlistCounts.set(key, count);
-			if (count <= allowance.count) {
-				continue;
-			}
-		}
-		violations.push({
-			ruleId: 'z-index-declaration-not-on-scale',
-			message:
-				`shipped \`${shipped}\`${selector ? ` in \`${selector}\`` : ''} does not ` +
-				'resolve through var(--publy-z-…) — every z-index in the built ' +
-				'stylesheet must route through the scale. If a dependency owns ' +
-				'this declaration, extend KNOWN_RAW_Z_INDEX_DECLARATIONS in ' +
-				'apps/front/scripts/guards/check-zindex-guard.ts only after review.',
-			file: sourceName,
-			line: declaration.line,
-			source: shipped,
-		});
-	}
 	return violations;
 };
+
+/**
+ * The compiled gate bound to its policy for a static payload walk: the
+ * allow-list and source name are constants there, so the walk passes only the
+ * payload and its canonical scale tokens.
+ */
+const checkCompiledStaticCss = (
+	css: string,
+	canonicalScaleTokens: ReadonlySet<string> | null,
+): ZIndexViolation[] =>
+	checkCompiledCssZIndex(
+		css,
+		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		COMPILED_STYLESHEET_SOURCE,
+		{ canonicalScaleTokens },
+	);
 
 export const checkAuthoredCssScaleDefinitions = ({
 	css,

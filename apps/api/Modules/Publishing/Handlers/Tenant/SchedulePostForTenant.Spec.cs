@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -571,6 +570,10 @@ public sealed class RecordingPublishProvider : ISocialPublishService {
 
 	public static void Reset() {
 		CallCount.Current = 0;
+	}
+
+	public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+		return true;
 	}
 
 	public Task<PublishResult> PublishAsync(

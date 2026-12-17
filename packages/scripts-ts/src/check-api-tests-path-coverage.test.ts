@@ -10,7 +10,6 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
@@ -20,6 +19,7 @@ import {
 	findSpecReferencedProjectDirs,
 	readApiTestsGateSurfaces,
 } from './check-api-tests-path-coverage.ts';
+import { repoRoot } from './repo-root.ts';
 
 // Guard for the central CI API lane's path coverage (PR #1975 round 2),
 // including its reachability proof (issue #2005).
@@ -36,15 +36,8 @@ import {
 // owned by the existing workflow and required-context mechanism, not by a
 // test that polices another guard's wiring.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'..',
-	'..',
-	'..',
-);
-
 const read = (relativePath) =>
-	readFileSync(path.join(repoRoot, relativePath), 'utf8');
+	readFileSync(path.join(repoRoot(), relativePath), 'utf8');
 
 test('path coverage behavior rejects a representative uncovered API project in a supplied workflow root', () => {
 	const rootDir = mkdtempSync(
@@ -73,7 +66,7 @@ test('path coverage behavior rejects a representative uncovered API project in a
 
 /** Recursively lists files under a repo-relative dir that match a suffix. */
 const walkFiles = (dir, suffix, acc = []) => {
-	const entries = readdirSync(path.join(repoRoot, dir), {
+	const entries = readdirSync(path.join(repoRoot(), dir), {
 		withFileTypes: true,
 	});
 	for (const entry of entries) {
@@ -202,12 +195,12 @@ test('the standalone path-coverage CLI executes successfully against the real tr
 		process.execPath,
 		[
 			path.join(
-				repoRoot,
+				repoRoot(),
 				'packages/scripts-ts/src/check-api-tests-path-coverage.ts',
 			),
 		],
 		{
-			cwd: repoRoot,
+			cwd: repoRoot(),
 			encoding: 'utf8',
 		},
 	);

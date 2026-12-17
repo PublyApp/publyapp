@@ -57,24 +57,33 @@ Physical deletion NEVER happens inline. The only deleter is the
 registered for both `APP_ROLE=api` and `APP_ROLE=worker`), scheduled hourly at :20
 (cron `"0 20 * * * ?"`). Each pass:
 
-1. **Blob-first batch:** selects up to 200 candidates (`state = Orphaned`,
-   `reference_count = 0`, `delete_not_before <= NOW()`, not touched for 5+ minutes)
-   and deletes each blob through `IFileStorage`. A blob that reports it survived
-   leaves its row fully accounted and just gets `updated_at` bumped — a 5-minute
-   retry backoff, never an unaccounted byte.
-2. **Atomic SQL sweep:** one statement re-states EVERY eligibility predicate under
-   `FOR UPDATE SKIP LOCKED` on the asset row (the final TOCTOU recheck), flips the
-   row to `Deleted`, and decrements `committed_bytes` by `size_bytes` on the global
-   AND creator budget rows in the same statement.
+1. **Claim, then blob-first batch:** selects up to 200 candidates (`state = Orphaned`,
+   `reference_count = 0`, `delete_not_before <= NOW()`, not touched for 5+ minutes;
+   plus the Stored orphans of step 4). Stored candidates are CLAIMED first (flipped to
+   `Orphaned`, horizon = now, same eligibility recheck), so a late reference acquire
+   is refused instead of reviving a row whose blob is about to go. Then each claimed
+   blob is deleted through `IFileStorage`. A blob that reports it survived leaves its
+   row fully accounted and just gets `updated_at` bumped — a 5-minute retry backoff,
+   never an unaccounted byte.
+2. **Atomic SQL sweep:** one statement per batch re-states EVERY eligibility
+   predicate under `FOR UPDATE` on the asset rows (the final TOCTOU recheck), flips
+   the rows to `Deleted`, and decrements `committed_bytes` on the global AND creator
+   budget rows in the same statement — the bytes summed per budget row, locked
+   global first then creators by key (the admission order, #2731).
 3. **Stale reservations:** `Reserved` rows untouched past
-   `UPLOAD_STALE_RESERVATION_TTL_MINUTES` are hard-deleted in a second CTE of the
-   same statement, releasing their `reserved_bytes` — the crash-recovery path that
+   `UPLOAD_STALE_RESERVATION_TTL_MINUTES` are hard-deleted in a separate statement
+   (same shared budget-release builder), releasing their `reserved_bytes` — the crash-recovery path that
    makes a rolled-back reservation indistinguishable from an abandoned one.
 4. **Stored-orphan retention:** unreferenced `Stored` rows (the fail-soft "blob
    MAY exist" path) older than `UPLOAD_STORED_ORPHAN_TTL_MINUTES` join the same
    sweep: confirmed blob removal flips them to `Deleted` and releases their
-   committed bytes; a surviving blob leaves them accounted behind the retry
-   backoff.
+   committed bytes; a surviving blob leaves them accounted (now `Orphaned`, so they
+   can no longer be acquired) behind the retry backoff.
+   **Drifted budget:** if releasing a row would push a budget below zero (SQLSTATE
+   23514, the stored numbers drifted), the batch is retried row by row; a refused row
+   stays `Orphaned` and fully accounted, gets the same `updated_at` backoff (so it can
+   never starve the healthy rows behind it) and one aggregated warning is logged per
+   batch. Nothing is clamped: the drifted budget needs an operator.
 5. **Audit:** each reclaimed asset writes a best-effort
    `upload.asset.deleted` audit entry carrying the cause (grace window expired,
    zero references).
@@ -87,7 +96,7 @@ the release→reacquire race unlosable.
 
 `IUploadAdmissionService.BeginReservationAsync(staffUserId, bytes, purpose)`:
 
-1. Opens ONE `Serializable` transaction.
+1. Opens ONE `ReadCommitted` transaction (#2725).
 2. Seeds any missing budget rows for the global scope and this creator.
 3. Adds `bytes` to `reserved_bytes` with a **conditional UPDATE**
    (`max_bytes - reserved_bytes - committed_bytes >= bytes`). Zero rows updated =
@@ -99,9 +108,11 @@ the release→reacquire race unlosable.
    stale numbers.
 
 There is no read-check-write window left to race; concurrent admissions serialise
-on the budget tuples. Serializable aborts (SQLSTATE `40001`/`40P01`) are retried
-with randomised exponential backoff inside the service — a serialization failure is
-a scheduling event, never an admission verdict surfaced to the caller.
+on the budget tuples: a waiter blocks on the row lock taken by the conditional
+UPDATE, then Postgres re-checks the headroom predicate on the committed row. Admissions
+lock the global row, then the creator row; the reclaimer's stale-reservation release
+and its orphaned committed-bytes release both follow that order (#2727, #2731): the freed bytes are summed per budget row, then the rows are locked global first, creators by key. SQLSTATE `40001`/`40P01` aborts are a safety net, retried with randomised
+exponential backoff inside the service — never an admission verdict surfaced to the caller.
 
 Fail-closed: a missing or unreadable budget row rejects admission instead of
 admitting unbounded bytes.

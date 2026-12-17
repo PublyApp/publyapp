@@ -11,9 +11,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
-using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Services;
 using PublyApp.Api.Modules.Publishing.Providers.Capabilities;
 
@@ -22,16 +21,6 @@ namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;
 public sealed class ReorderPostImagesBody {
 	[Required]
 	public JsonElement AssetIds { get; init; }
-
-	public List<Guid> GetAssetIds() {
-		var assetIds = new List<Guid>();
-
-		foreach (var element in this.AssetIds.EnumerateArray()) {
-			assetIds.Add(element.GetValueAsGuid());
-		}
-
-		return assetIds;
-	}
 }
 
 public sealed class ReorderPostImagesBodyValidator
@@ -94,7 +83,7 @@ public sealed class ReorderPostImagesForTenant {
 		}
 
 		var result = await assetService.ReorderAsync(
-			new ReorderPostMediaArgs(tenantId, postIdGuid, body.GetAssetIds()), cancellationToken
+			new ReorderPostMediaArgs(tenantId, postIdGuid, body.AssetIds.ToGuidArray()), cancellationToken
 		);
 		if (result is not ReorderPostMediaResult.Reordered reordered) {
 			const string message =
@@ -111,7 +100,7 @@ public sealed class ReorderPostImagesForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PostUpdated,
+				Action: PostAuditActions.Post.Updated,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { IconBuilding } from '@tabler/icons-react';
+import type { SortingState } from '@tanstack/react-table';
 import {
 	cleanup,
 	fireEvent,
@@ -24,10 +25,8 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import type { QueryDisplayQuery } from '~/components/query-display';
-
 import { ListPage } from './list-page';
-import type { ListColumn, ListFilter } from './list-types';
+import type { ListColumn, ListFilter, ListFiltersValue } from './list-types';
 
 afterEach(() => {
 	cleanup();
@@ -36,19 +35,7 @@ afterEach(() => {
 
 type Row = { id: string; name: string; members: number; status: string };
 
-/** The `query` prop: `ListPage` only reads its state flags and `refetch`. */
-const fakeQuery = (
-	overrides: Partial<QueryDisplayQuery> = {},
-): QueryDisplayQuery => ({
-	isPending: false,
-	isLoading: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	data: undefined,
-	refetch: vi.fn(),
-	...overrides,
-});
+import { fakeQuery } from '~/test-helpers/fake-query';
 
 const rows: Row[] = [
 	{ id: 'a', name: 'Acme', members: 12, status: 'active' },
@@ -119,12 +106,12 @@ const renderPage = (
 				defaultColumns={['name', 'members']}
 				lockedColumn="name"
 				sorting={[]}
-				onSortingChange={vi.fn()}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
 				q={options.q ?? ''}
-				onSearch={vi.fn()}
+				onSearch={vi.fn<(q: string | undefined) => void>()}
 				filters={options.filters ?? filters}
 				filtersValue={active}
-				onFiltersChange={vi.fn()}
+				onFiltersChange={vi.fn<(next: ListFiltersValue) => void>()}
 				countsKnown={options.countsKnown ?? true}
 				countRows={options.countRows}
 				totalsKnown={options.totalsKnown}
@@ -135,17 +122,17 @@ const renderPage = (
 						['members', '15 membres'],
 					])
 				}
-				onOpen={vi.fn()}
+				onOpen={vi.fn<(row: Row) => void>()}
 				openLabel={(row) => `Ouvrir ${row.name}`}
 				mobileCard={(row) => ({ code: row.status, title: row.name })}
 				cards={<div data-testid="stats" />}
-				onExport={options.headerActions ? vi.fn() : undefined}
+				onExport={options.headerActions ? vi.fn<() => void>() : undefined}
 				newAction={
 					options.headerActions
 						? {
 								label: 'Create role',
 								icon: IconBuilding,
-								onSelect: vi.fn(),
+								onSelect: vi.fn<() => void>(),
 							}
 						: undefined
 				}
@@ -410,241 +397,35 @@ describe('ListPage state DOM', () => {
 		);
 		// Each skeleton row mirrors a loaded row: a tile and four bars.
 		for (const row of loading.querySelectorAll('.publy-table-skeleton-row')) {
-			expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5);
+			expect(row.querySelectorAll('div.animate-pulse')).toHaveLength(5);
 		}
 	});
 
 	test('error', () => {
 		renderPage({}, { isError: true, error: { status: 500 } });
 
-		expect(screen.getByTestId('list-error')).toMatchInlineSnapshot(`
-			<div
-			  aria-live="assertive"
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="status"
-			  data-testid="list-error"
-			  data-tone="danger"
-			  role="alert"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="status"
-			    data-scale="inline"
-			    data-tone="danger"
-			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-36"
-			      viewBox="0 0 144 144"
-			    >
-			      <circle
-			        class="publy-status-ring"
-			        cx="72"
-			        cy="72"
-			        r="71.5"
-			      />
-			      <circle
-			        class="publy-status-ring publy-status-ring--inner"
-			        cx="72"
-			        cy="72"
-			        r="55.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="status"
-			      data-tone="danger"
-			    >
-			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-server-off"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M12 12h-6a3 3 0 0 1 -3 -3v-2c0 -1.083 .574 -2.033 1.435 -2.56m3.565 -.44h10a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-2"
-			        />
-			        <path
-			          d="M16 12h2a3 3 0 0 1 3 3v2m-1.448 2.568a2.986 2.986 0 0 1 -1.552 .432h-12a3 3 0 0 1 -3 -3v-2a3 3 0 0 1 3 -3h6"
-			        />
-			        <path
-			          d="M7 8v.01"
-			        />
-			        <path
-			          d="M7 16v.01"
-			        />
-			        <path
-			          d="M3 3l18 18"
-			        />
-			      </svg>
-			    </div>
-			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-4 text-xl focus:outline-none"
-			    >
-			      error-500-title
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      error-500-description
-			    </p>
-			  </div>
-			  <div
-			    class="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center"
-			  >
-			    <button
-			      class="group/button inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 btn-primary-chrome bg-primary text-primary-foreground hover:bg-primary/80 gap-1.5 rounded-[var(--publy-radius-control)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-11 px-4"
-			      data-slot="button"
-			      tabindex="0"
-			      type="button"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-refresh"
-			        data-icon="inline-start"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"
-			        />
-			        <path
-			          d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"
-			        />
-			      </svg>
-			      common:retry
-			    </button>
-			    <a
-			      aria-label="common:go-to-home"
-			      class="group/button inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] hover:text-foreground gap-1.5 rounded-[var(--publy-radius-control)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-11 px-4"
-			      data-slot="button"
-			      href="/"
-			      tabindex="0"
-			      type="button"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-arrow-left"
-			        data-icon="inline-start"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M5 12l14 0"
-			        />
-			        <path
-			          d="M5 12l6 6"
-			        />
-			        <path
-			          d="M5 12l6 -6"
-			        />
-			      </svg>
-			      common:go-to-home
-			    </a>
-			  </div>
-			</div>
-		`);
+		const alert = screen.getByTestId('list-error');
+		expect(alert.getAttribute('role')).toBe('alert');
+		expect(alert.getAttribute('aria-live')).toBe('assertive');
+		expect(within(alert).getByText('error-500-title')).toBeTruthy();
+		expect(within(alert).getByText('error-500-description')).toBeTruthy();
+		expect(
+			within(alert).getByRole('button', { name: 'common:retry' }),
+		).toBeTruthy();
+		expect(
+			within(alert)
+				.getByRole('link', { name: 'common:go-to-home' })
+				.getAttribute('href'),
+		).toBe('/');
 	});
 
 	test('empty', () => {
 		renderPage({}, { data: [] });
 
-		expect(screen.getByTestId('list-empty')).toMatchInlineSnapshot(`
-			<div
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="empty"
-			  data-testid="list-empty"
-			  data-tone="neutral"
-			  role="status"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="empty"
-			    data-scale="inline"
-			    data-tone="neutral"
-			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-[120px]"
-			      viewBox="0 0 120 120"
-			    >
-			      <circle
-			        class="publy-empty-ring"
-			        cx="60"
-			        cy="60"
-			        r="59.5"
-			      />
-			      <circle
-			        class="publy-empty-ring publy-empty-ring--inner"
-			        cx="60"
-			        cy="60"
-			        r="45.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="empty"
-			      data-tone="neutral"
-			    >
-			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-inbox"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"
-			        />
-			        <path
-			          d="M4 13h3l3 3h4l3 -3h3"
-			        />
-			      </svg>
-			    </div>
-			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-3 text-lg"
-			    >
-			      list-empty-title
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      list-empty
-			    </p>
-			  </div>
-			</div>
-		`);
+		const empty = screen.getByTestId('list-empty');
+		expect(empty.getAttribute('role')).toBe('status');
+		expect(within(empty).getByText('list-empty-title')).toBeTruthy();
+		expect(within(empty).getByText('list-empty')).toBeTruthy();
 	});
 
 	test('data', () => {
@@ -693,7 +474,7 @@ describe('ListPage state DOM', () => {
 			            </div>
 			            <button
 			              aria-label="Ouvrir Acme"
-			              class="group/button inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
 			              data-slot="button"
 			              tabindex="0"
 			              type="button"
@@ -759,7 +540,7 @@ describe('ListPage state DOM', () => {
 			            </div>
 			            <button
 			              aria-label="Ouvrir Globex"
-			              class="group/button inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
 			              data-slot="button"
 			              tabindex="0"
 			              type="button"
@@ -825,7 +606,7 @@ describe('ListPage state DOM', () => {
 			            </div>
 			            <button
 			              aria-label="Ouvrir Initech"
-			              class="group/button inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
 			              data-slot="button"
 			              tabindex="0"
 			              type="button"

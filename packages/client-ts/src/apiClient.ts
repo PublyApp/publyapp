@@ -8,9 +8,11 @@ import { AggregatorsRequestBuilderNavigationMetadata, AggregatorsRequestBuilderR
 // @ts-ignore
 import { AuthRequestBuilderNavigationMetadata, type AuthRequestBuilder } from './auth/index.js';
 // @ts-ignore
-import { InvitationsRequestBuilderNavigationMetadata, type InvitationsRequestBuilder } from './invitations/index.js';
+import { InvitationsRequestBuilderNavigationMetadata, InvitationsRequestBuilderRequestsMetadata, type InvitationsRequestBuilder } from './invitations/index.js';
 // @ts-ignore
 import { NoticesRequestBuilderNavigationMetadata, type NoticesRequestBuilder } from './notices/index.js';
+// @ts-ignore
+import { PermissionsRequestBuilderNavigationMetadata, type PermissionsRequestBuilder } from './permissions/index.js';
 // @ts-ignore
 import { PostsRequestBuilderNavigationMetadata, PostsRequestBuilderRequestsMetadata, type PostsRequestBuilder } from './posts/index.js';
 // @ts-ignore
@@ -18,11 +20,15 @@ import { ProjectsRequestBuilderRequestsMetadata, type ProjectsRequestBuilder } f
 // @ts-ignore
 import { PublishingRequestBuilderNavigationMetadata, type PublishingRequestBuilder } from './publishing/index.js';
 // @ts-ignore
+import { RolesRequestBuilderNavigationMetadata, RolesRequestBuilderRequestsMetadata, type RolesRequestBuilder } from './roles/index.js';
+// @ts-ignore
 import { SettingsRequestBuilderNavigationMetadata, type SettingsRequestBuilder } from './settings/index.js';
 // @ts-ignore
 import { SocialAccountsRequestBuilderNavigationMetadata, SocialAccountsRequestBuilderRequestsMetadata, type SocialAccountsRequestBuilder } from './socialAccounts/index.js';
 // @ts-ignore
 import { StaffRequestBuilderNavigationMetadata, type StaffRequestBuilder } from './staff/index.js';
+// @ts-ignore
+import { type UsersRequestBuilder, UsersRequestBuilderNavigationMetadata, UsersRequestBuilderRequestsMetadata } from './users/index.js';
 // @ts-ignore
 import { apiClientProxifier, ParseNodeFactoryRegistry, SerializationWriterFactoryRegistry, type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type RequestAdapter } from '@microsoft/kiota-abstractions';
 // @ts-ignore
@@ -59,6 +65,10 @@ export interface ApiClient extends BaseRequestBuilder<ApiClient> {
      */
     get notices(): NoticesRequestBuilder;
     /**
+     * The permissions property
+     */
+    get permissions(): PermissionsRequestBuilder;
+    /**
      * The posts property
      */
     get posts(): PostsRequestBuilder;
@@ -71,6 +81,10 @@ export interface ApiClient extends BaseRequestBuilder<ApiClient> {
      */
     get publishing(): PublishingRequestBuilder;
     /**
+     * The roles property
+     */
+    get roles(): RolesRequestBuilder;
+    /**
      * The settings property
      */
     get settings(): SettingsRequestBuilder;
@@ -82,6 +96,10 @@ export interface ApiClient extends BaseRequestBuilder<ApiClient> {
      * The staff property
      */
     get staff(): StaffRequestBuilder;
+    /**
+     * The users property
+     */
+    get users(): UsersRequestBuilder;
 }
 /**
  * Instantiates a new {@link ApiClient} and sets the default values.
@@ -133,10 +151,14 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
         navigationMetadata: AuthRequestBuilderNavigationMetadata,
     },
     invitations: {
+        requestsMetadata: InvitationsRequestBuilderRequestsMetadata,
         navigationMetadata: InvitationsRequestBuilderNavigationMetadata,
     },
     notices: {
         navigationMetadata: NoticesRequestBuilderNavigationMetadata,
+    },
+    permissions: {
+        navigationMetadata: PermissionsRequestBuilderNavigationMetadata,
     },
     posts: {
         requestsMetadata: PostsRequestBuilderRequestsMetadata,
@@ -148,6 +170,10 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
     publishing: {
         navigationMetadata: PublishingRequestBuilderNavigationMetadata,
     },
+    roles: {
+        requestsMetadata: RolesRequestBuilderRequestsMetadata,
+        navigationMetadata: RolesRequestBuilderNavigationMetadata,
+    },
     settings: {
         navigationMetadata: SettingsRequestBuilderNavigationMetadata,
     },
@@ -157,6 +183,10 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
     },
     staff: {
         navigationMetadata: StaffRequestBuilderNavigationMetadata,
+    },
+    users: {
+        requestsMetadata: UsersRequestBuilderRequestsMetadata,
+        navigationMetadata: UsersRequestBuilderNavigationMetadata,
     },
 };
 /* tslint:enable */

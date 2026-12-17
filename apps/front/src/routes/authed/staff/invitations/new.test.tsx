@@ -1,10 +1,4 @@
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
@@ -16,16 +10,38 @@ import {
 } from 'react';
 import { Controller, FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { displayMutationFeedback } from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	BulkCreateStaffInvitationsInput,
+	invalidateStaffInvitations,
+} from '~/lib/query/staff-invitations';
+import type { StaffRolesQueryVariables } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type FakeBulkCreateMutation = {
+	mutateAsync: (
+		input: BulkCreateStaffInvitationsInput,
+	) => Promise<{ created: number }>;
+	isPending: boolean;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useBulkCreateStaffInvitationsMutation: vi.fn(),
-	useStaffRolesQuery: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateStaffInvitations: vi.fn().mockResolvedValue(undefined),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useBulkCreateStaffInvitationsMutation: vi.fn<() => FakeBulkCreateMutation>(),
+	useStaffRolesQuery:
+		vi.fn<
+			(
+				variables: StaffRolesQueryVariables,
+			) => ReturnType<typeof buildRolesQuery>
+		>(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	invalidateStaffInvitations: vi
+		.fn<typeof invalidateStaffInvitations>()
+		.mockResolvedValue(undefined),
 	queryClient: { fake: 'query-client' },
-	displayMutationFeedback: vi.fn().mockResolvedValue(undefined),
+	displayMutationFeedback: vi
+		.fn<typeof displayMutationFeedback>()
+		.mockResolvedValue(undefined),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -211,33 +227,27 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayMutationFeedback: mocks.displayMutationFeedback,
 }));
 
+import { buildQueryResult } from '~/test-helpers/build-query-result';
+
 import { buildStaffRoleOptions } from '../_staff-role-options';
 import { Route } from './new';
 
 const ADMIN_ROLE_ID = '11111111-1111-1111-8111-111111111111';
 
-const buildRolesQuery = (overrides: Record<string, unknown> = {}) => ({
-	data: {
-		data: [
-			{
-				id: ADMIN_ROLE_ID,
-				name: 'Admin',
-			},
-		],
-	},
-	isPending: false,
-	isFetching: false,
-	isError: false,
-	error: null,
-	...overrides,
-});
+const buildRolesQuery = (overrides: Record<string, unknown> = {}) =>
+	buildQueryResult({
+		data: {
+			data: [
+				{
+					id: ADMIN_ROLE_ID,
+					name: 'Admin',
+				},
+			],
+		},
+		...overrides,
+	});
 
-const renderPage = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('staff invitation create route', () => {
 	beforeEach(() => {
@@ -250,7 +260,9 @@ describe('staff invitation create route', () => {
 
 		mocks.useStaffRolesQuery.mockReturnValue(buildRolesQuery());
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
-			mutateAsync: vi.fn().mockResolvedValue({ created: 1 }),
+			mutateAsync: vi
+				.fn<FakeBulkCreateMutation['mutateAsync']>()
+				.mockResolvedValue({ created: 1 }),
 			isPending: false,
 		});
 		mocks.invalidateStaffInvitations.mockResolvedValue(undefined);
@@ -281,7 +293,7 @@ describe('staff invitation create route', () => {
 	});
 
 	test('links back to the staff invitations list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -291,14 +303,16 @@ describe('staff invitation create route', () => {
 	});
 
 	test('navigates to the staff invitations list after a successful submit', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
@@ -328,17 +342,19 @@ describe('staff invitation create route', () => {
 	});
 
 	test('keeps server validation inline', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 422,
-			responseStatusCode: 422,
-			title: 'Validation failed',
-			errors: { email: ['Pending invitation already exists'] },
-		});
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockRejectedValue({
+				status: 422,
+				responseStatusCode: 422,
+				title: 'Validation failed',
+				errors: { email: ['Pending invitation already exists'] },
+			});
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
 		});
@@ -355,17 +371,19 @@ describe('staff invitation create route', () => {
 	});
 
 	test('relies on central feedback for ordinary failures without rendering a general error block', async () => {
-		const mutateAsync = vi.fn().mockRejectedValue({
-			status: 500,
-			responseStatusCode: 500,
-			title: 'Server error',
-			detail: 'Could not send invitations',
-		});
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockRejectedValue({
+				status: 500,
+				responseStatusCode: 500,
+				title: 'Server error',
+				detail: 'Could not send invitations',
+			});
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
 		});
@@ -380,14 +398,16 @@ describe('staff invitation create route', () => {
 	});
 
 	test('invalidates the staff invitations list query so the sent invitations are not hidden by a fresh cache entry', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
 			target: { value: 'new-staff@example.com' },
@@ -408,12 +428,14 @@ describe('staff invitation create route', () => {
 	// `useBlocker`, so Back/route navigation discarded a dirty draft with no
 	// confirmation.
 	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the submit resets the form', async () => {
-		const mutateAsync = vi.fn().mockResolvedValue({ created: 1 });
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockResolvedValue({ created: 1 });
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
 			mutateAsync,
 			isPending: false,
 		});
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -432,13 +454,13 @@ describe('staff invitation create route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));

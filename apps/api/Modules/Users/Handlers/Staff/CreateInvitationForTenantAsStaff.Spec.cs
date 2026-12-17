@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 using FluentAssertions;
@@ -17,7 +16,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Jobs;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -427,7 +426,7 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 
 		var auditLog = await dbContext.AuditLog
 			.Where(log =>
-				log.Action == AuditActions.InvitationCreated
+				log.Action == InvitationAuditActions.Invitation.Created
 				&& log.TargetId == responseBody.InvitationId
 			)
 			.OrderByDescending(log => log.CreatedAt)
@@ -539,7 +538,13 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 		var tenantId =
 			await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var staffUserToken =
-			await this._CreateUnprivilegedStaffUserTokenAsync();
+			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+				this._Fixture,
+				this._AuthClient,
+				"tenant-invite-unprivileged",
+				"Staff",
+				"User"
+			);
 
 		using var response = await this._Http.SendAsync(
 			CreateInvitationForTenantAsStaffSpec._CreateTenantInviteRequest(
@@ -735,22 +740,6 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 		Assert.NotNull(responseBody);
 		return responseBody;
 	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var email =
-			$"tenant-invite-unprivileged-{Guid.NewGuid():N}@example.com";
-
-		await StaffUserTestHelper.SeedStaffUserAsync(
-			this._Fixture,
-			email
-		);
-
-		return await this._AuthClient.LoginAsync(
-			email,
-			TestConstants.SeedPassword
-		);
-	}
-
 	private async Task<string> _CreateStaffUserTokenWithPermissionAsync(
 		string permissionKey
 	) {

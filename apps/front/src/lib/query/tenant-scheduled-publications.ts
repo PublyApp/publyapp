@@ -1,6 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import {
+	type FailureDetail,
+	failureDetailOf,
+} from '~/lib/publishing/publication-failure';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
@@ -9,7 +14,7 @@ import type {
 	ScheduledPublicationItem,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -62,6 +67,12 @@ export type ScheduledPublicationRow = {
 	 * queue/calendar surfaces it verbatim to render a truthful next
 	 * action (transparent failure cause — owner product rule). */
 	lastError: string | null;
+	/** Failure category wire value on Failed/Paused rows, else null (#2653). */
+	failureCategory: string | null;
+	/** Stable code of the sentence the failure carries, else null (#2653). */
+	failureReason: string | null;
+	/** Numbers the failure sentence needs (failing segment, missing image), else undefined (#2653). */
+	failureDetail?: FailureDetail;
 };
 
 const normalizeString = (
@@ -101,24 +112,17 @@ const normalizeStatuses = (
 	return normalized.length > 0 ? normalized : undefined;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 export const buildFindScheduledPublicationsQueryParameters = (
 	variables: ScheduledPublicationsQueryVariables,
-) => {
-	const statuses = normalizeStatuses(variables.statuses);
-
-	return {
-		from: variables.from.toISOString(),
-		to: variables.to.toISOString(),
-		status: statuses?.join(','),
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.limit)
-			? String(variables.limit)
-			: undefined,
-	};
-};
+) => ({
+	from: variables.from.toISOString(),
+	to: variables.to.toISOString(),
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	status: normalizeStatuses(variables.statuses)?.join(','),
+});
 
 const normalizeScheduledInstant = (
 	value: Date | null | undefined,
@@ -189,6 +193,9 @@ const toScheduledPublicationRow = (
 		scheduledAtLocal,
 		timeZone: normalizeNullableString(item.timeZone),
 		lastError: normalizeNullableString(item.lastError),
+		failureCategory: normalizeNullableString(item.failureCategory),
+		failureReason: normalizeNullableString(item.failureReason),
+		failureDetail: failureDetailOf(item),
 	};
 };
 
@@ -210,11 +217,12 @@ export const toScheduledPublicationRows = (
 	return rows;
 };
 
-export const scheduledPublicationsQueryOptions = buildTenantQueryOptions<
+export const scheduledPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindScheduledPublicationsResponse,
 	ScheduledPublicationsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -242,11 +250,12 @@ export const useScheduledPublicationsQuery = (
 
 /** One post's own publications: every live status, no window, no paging. Shares
  * the tenant-scheduled-publications key, so the existing invalidation covers it. */
-export const postPublicationsQueryOptions = buildTenantQueryOptions<
+export const postPublicationsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindPostPublicationsResponse,
 	{ postId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -284,10 +293,11 @@ const buildInfiniteVariablesPayload = (
 ) => ({
 	from: variables.from.toISOString(),
 	to: variables.to.toISOString(),
+	...toListQueryParameters({
+		size: variables.limit,
+		pagination: { kind: 'cursor' },
+	}),
 	status: normalizeStatuses(variables.statuses)?.join(','),
-	limit: isPositiveSafeInteger(variables.limit)
-		? String(variables.limit)
-		: undefined,
 });
 
 export type ScheduledPublicationsInfiniteQueryVariables =

@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import { SELECTED_TENANT_STORAGE_KEY } from '~/lib/session/selected-tenant-storage';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -16,12 +17,12 @@ const mocks = vi.hoisted(() => ({
 		isSuccess: true,
 		error: undefined as unknown,
 		data: undefined as TenantsForPickerData | undefined,
-		refetch: vi.fn(),
+		refetch: vi.fn<() => void>(),
 	},
-	logout: vi.fn(),
+	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
-	shouldLogoutForFailure: vi.fn(() => false),
-	navigate: vi.fn(),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
 	pathname: '/tenant',
 	// Committed-location override for the mid-flight-navigation regression
 	// test; undefined falls back to `pathname` (no navigation pending).
@@ -95,6 +96,26 @@ vi.mock('@tanstack/react-query', () => ({
 		error: undefined,
 		status: 'success' as const,
 	}),
+}));
+
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: {
+			useQuery: () => ({
+				data: 'tenant' as string | null,
+				error: undefined,
+				status: 'success' as const,
+			}),
+		},
+	},
+}));
+
+// The mocked `useQuery` above feeds every query the same non-permissions
+// state, so the real facade would see a "ready" payload with no `can`. Rail
+// filtering is out of scope here (covered in route-metadata.test.tsx): a
+// pending facade keeps the full rail, as before the permissions gate.
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'pending', can: () => false }),
 }));
 
 vi.mock('~/lib/hooks/use-hydrated', () => ({
@@ -203,7 +224,7 @@ import { RoutedShell } from '../__root';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './tenant';
 
-const TenantPortalRoute = Route.options.component as ComponentType;
+const TenantPortalRoute = routeComponent(Route);
 
 const resolveSingleActiveTenant = () => {
 	setQuery({

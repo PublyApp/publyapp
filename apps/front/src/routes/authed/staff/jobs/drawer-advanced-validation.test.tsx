@@ -7,9 +7,9 @@
  * 3. The queue drawer shows all fields (status, attempts/max, etc.)
  * 4. Opening a different row updates the drawer content
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
@@ -18,11 +18,29 @@ import type {
 } from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffJobsModule = typeof import('~/lib/query/staff-jobs');
+type StaffDeadLetterRowType =
+	import('~/lib/query/staff-jobs').StaffDeadLetterRow;
+type StaffJobQueueRowType = import('~/lib/query/staff-jobs').StaffJobQueueRow;
+type RequeueMutate = ReturnType<
+	StaffJobsModule['useStaffRequeueDeadLetterMutation']
+>['mutateAsync'];
+type GetFailureMessage =
+	typeof import('@org/shared-ts/lib/api-failure/to-api-failure').getFailureMessage;
+type ListQueryResult<Row> = {
+	data: { data: Row[]; nextCursor: undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: null;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
-	useStaffJobQueueQuery: vi.fn(),
+	useQuery: vi.fn<() => Record<string, unknown>>(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffDeadLettersQuery:
+		vi.fn<() => ListQueryResult<StaffDeadLetterRowType>>(),
+	useStaffJobQueueQuery: vi.fn<() => ListQueryResult<StaffJobQueueRowType>>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -31,13 +49,12 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries:
+				vi.fn<
+					import('@tanstack/react-query').QueryClient['invalidateQueries']
+				>(),
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -104,34 +121,36 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		invalidateStaffJobsQueries: vi.fn(),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
-		toStaffJobQueueRows: vi.fn((items) => items ?? []),
+		useStaffSystemJobDefinitionsQuery: () => mocks.useQuery(),
+		useStaffDeadLetterDetailsQuery: () => mocks.useQuery(),
+		invalidateStaffJobsQueries:
+			vi.fn<StaffJobsModule['invalidateStaffJobsQueries']>(),
+		toStaffDeadLetterRows: vi.fn<
+			(
+				items: StaffDeadLetterRowType[] | null | undefined,
+			) => StaffDeadLetterRowType[]
+		>((items) => items ?? []),
+		toStaffJobQueueRows: vi.fn<
+			(
+				items: StaffJobQueueRowType[] | null | undefined,
+			) => StaffJobQueueRowType[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
-			mutateAsync: vi.fn(),
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => { mutateAsync: RequeueMutate; isPending: boolean }
+		>(() => ({
+			mutateAsync: vi.fn<RequeueMutate>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
 		useStaffJobQueueQuery: mocks.useStaffJobQueueQuery,
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<GetFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<(error: unknown) => { status: number }>((error) => ({
 		status: (error as { status?: number })?.status ?? 500,
 	})),
 }));
@@ -146,6 +165,7 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		variant,
 		'aria-label': ariaLabel,
 		...props
@@ -154,6 +174,7 @@ vi.mock('~/components/ui/button', () => ({
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 		variant?: string;
 		'aria-label'?: string;
 	}) =>
@@ -162,7 +183,8 @@ vi.mock('~/components/ui/button', () => ({
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				'aria-label': ariaLabel,
 				'data-variant': variant,
 				...props,
@@ -390,15 +412,9 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 	},
 ];
 
-const renderDeadLetterPage = () => {
-	const PageComponent = DeadLetterRoute.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
-const renderQueuePage = () => {
-	const PageComponent = QueueRoute.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
 describe('dead-letter drawer: advanced validation', () => {
 	beforeEach(() => {
@@ -411,7 +427,7 @@ describe('dead-letter drawer: advanced validation', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -428,7 +444,7 @@ describe('dead-letter drawer: advanced validation', () => {
 
 	test('opening a different row updates drawer content', async () => {
 		const user = userEvent.setup();
-		renderDeadLetterPage();
+		renderRouteComponent(DeadLetterRoute);
 
 		// Open first row
 		const actionTrigger1 = screen.getAllByTestId('dropdown-trigger')[0];
@@ -444,6 +460,17 @@ describe('dead-letter drawer: advanced validation', () => {
 		const detailValue1 = within(drawer).getByText(LONG_CAUSE);
 		expect(detailValue1).toBeTruthy();
 		expect(detailValue1.textContent).toBe(LONG_CAUSE);
+
+		// The detail query is keyed by the inspected row: row 2 resolves its own cause.
+		setDeadLetterDetailQuery(mocks, {
+			data: {
+				lastError: SHORT_CAUSE,
+				attempts: 3,
+				failedAt: null,
+				payload: null,
+			},
+			isPending: false,
+		});
 
 		// Open second row (this should close first drawer and open second)
 		const actionTrigger2 = screen.getAllByTestId('dropdown-trigger')[1];
@@ -463,7 +490,7 @@ describe('dead-letter drawer: advanced validation', () => {
 
 	test('the drawer shows a long cause that is not truncated', async () => {
 		const user = userEvent.setup();
-		renderDeadLetterPage();
+		renderRouteComponent(DeadLetterRoute);
 
 		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
 		await user.click(actionTrigger);
@@ -501,7 +528,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the status field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -521,7 +548,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the attempts/maxAttempts field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -539,7 +566,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the full cause in the Last error field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -560,7 +587,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the Next attempt field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);
@@ -578,7 +605,7 @@ describe('queue drawer: shows all expected fields', () => {
 
 	test('the queue drawer shows the Created at field', async () => {
 		const user = userEvent.setup();
-		renderQueuePage();
+		renderRouteComponent(QueueRoute);
 
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
 		await user.click(actionTrigger);

@@ -10,16 +10,11 @@ import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffRoleUserRow } from '~/lib/query/staff-role-users';
 
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 import { formatStaffStatusLabel } from '../../staff-users/status-labels';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
-
-const displayName = (row: StaffRoleUserRow, t: Translate): string =>
-	getUserFullName({ firstName: row.firstName, lastName: row.lastName }) ||
-	row.email ||
-	t('no-email-address');
 
 /** The inset list's three §4.6 columns. */
 export const buildColumns = (t: Translate): ListColumn<StaffRoleUserRow>[] => [
@@ -28,16 +23,19 @@ export const buildColumns = (t: Translate): ListColumn<StaffRoleUserRow>[] => [
 		header: t('list-column-member'),
 		icon: IconUserCircle,
 		width: 250,
-		value: (row) => displayName(row, t),
+		value: (row) => getUserDisplayName(row, t('no-email-address')),
 		cell: (row) => (
 			<Link
 				to="/staff/staff-users/$userId"
 				params={{ userId: row.id }}
 				className="flex min-w-0 items-center gap-2.5 no-underline"
 			>
-				<PersonAvatar name={displayName(row, t)} avatarUrl={row.avatarUrl} />
+				<PersonAvatar
+					name={getUserDisplayName(row, t('no-email-address'))}
+					avatarUrl={row.avatarUrl}
+				/>
 				<span className="publy-record-link min-w-0 truncate">
-					{displayName(row, t)}
+					{getUserDisplayName(row, t('no-email-address'))}
 				</span>
 			</Link>
 		),

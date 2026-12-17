@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
+
+import { repoRoot } from './repo-root.ts';
 
 // Proves the #1063 stale-image guard: central CI's `e2e-test`/`e2e-smoke` jobs
 // must detect — BEFORE they pull anything — that the image tag they were handed
@@ -15,12 +16,7 @@ import { parse } from 'yaml';
 // gone (tree tags are retained for merge-queue reuse), so the tree check is what
 // keeps the pull honest.
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
-
-const workflowPath = path.join(repoRoot, '.github/workflows/ci.yml');
+const workflowPath = path.join(repoRoot(), '.github/workflows/ci.yml');
 const GUARD_STEP_NAME = 'Detect partial rerun';
 const PULL_STEP_NAME = 'Pull stack images';
 const TAG_STEP_NAME = 'Resolve image tag';
@@ -56,12 +52,12 @@ test('the image tag is the checked-out git tree, not a run attempt', () => {
 });
 
 const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
-	cwd: repoRoot,
+	cwd: repoRoot(),
 	encoding: 'utf8',
 }).trim();
 
 const guardScript = path.join(
-	repoRoot,
+	repoRoot(),
 	GUARD_SCRIPT.replace('node ', '').trim(),
 );
 

@@ -36,8 +36,8 @@ const renderRequeueItem = (options?: {
 	permissionsDenied?: boolean;
 	title?: string;
 }) => {
-	const onInspect = vi.fn();
-	const onRequeue = vi.fn();
+	const onInspect = vi.fn<(row: StaffDeadLetterRow) => void>();
+	const onRequeue = vi.fn<(row: StaffDeadLetterRow) => void>();
 	render(
 		<DeadLetterRowActions
 			row={row}

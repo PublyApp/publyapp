@@ -6,11 +6,12 @@ import {
 	useNavigate,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InvalidLinkView } from '~/components/auth/invalid-link-view';
 import { PrecheckUnavailableView } from '~/components/auth/precheck-unavailable-view';
 import type { AuthBrand } from '~/layouts/auth-layout';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { useSetAuthBrand } from '~/lib/auth/auth-brand-context';
 import { hasBrowserSessionCookie } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
@@ -125,7 +126,7 @@ const useInvitationAuthState = (): AuthState => {
 
 	if (currentUserQuery.isError) {
 		const failure = toApiFailure(currentUserQuery.error);
-		if (failure.kind === 'problem' && failure.status === 401) {
+		if (isProblemStatus(failure, 401)) {
 			return { status: 'anonymous' };
 		}
 
@@ -212,11 +213,14 @@ const useAcceptInvitationSubmit = (token: string) => {
 		replace: boolean;
 	} | null>(null);
 
+	// Each committed redirect navigates once: remembering the last one handled
+	// (a ref, not state) keeps a changing `navigate` identity from replaying it.
+	const navigatedRedirect = useRef<typeof pendingRedirect>(null);
 	useEffect(() => {
-		if (!pendingRedirect) {
+		if (!pendingRedirect || navigatedRedirect.current === pendingRedirect) {
 			return;
 		}
-		setPendingRedirect(null);
+		navigatedRedirect.current = pendingRedirect;
 		void navigate(pendingRedirect);
 	}, [pendingRedirect, navigate]);
 
@@ -270,27 +274,14 @@ const useAcceptInvitationSubmit = (token: string) => {
 	return { submit, isSubmitting, errorMessage };
 };
 
-const AcceptInvitationRoute = () => {
-	const loaderData = useLoaderData({
-		from: '/accept-invitation',
-	}) as InvitationLoaderData;
-	const location = useLocation();
-	const authState = useInvitationAuthState();
-	const { t } = useTranslation(['auth', 'common']);
-	// Owned above branch selection (keyed by the invitation token, which is
-	// fixed for the lifetime of this route) so the committed acceptance result
-	// survives an auth-state transition that swaps the rendered branch between
-	// NewUserForm and ExistingMatchView (r5-F2) — each of those used to
-	// instantiate its own instance of this hook and lost `acceptedResult` on
-	// unmount.
-	const acceptSubmit = useAcceptInvitationSubmit(
-		loaderData.view === 'valid' ? loaderData.token : '',
-	);
+type ValidInvitation = Extract<InvitationLoaderData, { view: 'valid' }>;
+type AcceptSubmit = ReturnType<typeof useAcceptInvitationSubmit>;
 
-	// Hooks run unconditionally regardless of which branch below renders —
-	// `resolveBranchKind` needs `loaderData` narrowed to the 'valid' variant,
-	// so the narrowing happens in this ternary rather than after an early
-	// return, which would violate the rules of hooks for `useSetAuthBrand`.
+const useInvitationBranch = (
+	loaderData: InvitationLoaderData,
+	authState: AuthState,
+) => {
+	const { t } = useTranslation(['auth', 'common']);
 	const branchKind =
 		loaderData.view === 'valid'
 			? resolveBranchKind(loaderData, authState)
@@ -310,10 +301,107 @@ const AcceptInvitationRoute = () => {
 			}
 		: undefined;
 
-	// __root.tsx's RoutedShell now renders the single AuthLayout instance for
-	// every auth-surface route (see F1) — this pushes this route's per-branch
-	// brand copy up into it instead of nesting a second AuthLayout here.
 	useSetAuthBrand(brand);
+
+	return branchKind;
+};
+
+const authenticatedEmail = (authState: AuthState) =>
+	authState.status === 'authenticated' ? authState.email : '';
+
+const InvitationBranch = ({
+	branchKind,
+	loaderData,
+	authState,
+	acceptSubmit,
+}: {
+	branchKind: BranchKind | undefined;
+	loaderData: ValidInvitation;
+	authState: AuthState;
+	acceptSubmit: AcceptSubmit;
+}) => {
+	const location = useLocation();
+	const stayOnPageHref = `${location.pathname}${location.searchStr}`;
+	const loginSearch = {
+		[queryParamKey.login_page.redirect_to]: stayOnPageHref,
+		[queryParamKey.login_page.email]: loaderData.email,
+	};
+	const loginHref = `/login?${new URLSearchParams(loginSearch).toString()}`;
+	const { email, roleName } = loaderData;
+	const { submit, isSubmitting, errorMessage } = acceptSubmit;
+
+	switch (branchKind) {
+		case 'loading':
+			return <AcceptInvitationLoading />;
+		case 'auth-lookup-error':
+			if (authState.status !== 'auth-lookup-error') {
+				return null;
+			}
+			return (
+				<AuthLookupErrorView
+					error={authState.error}
+					onRetry={authState.refetch}
+					isRetrying={authState.isRefetching}
+				/>
+			);
+		case 'new-user':
+			return (
+				<NewUserForm
+					email={email}
+					roleName={roleName}
+					submit={submit}
+					isSubmitting={isSubmitting}
+					errorMessage={errorMessage}
+				/>
+			);
+		case 'existing-match':
+			return (
+				<ExistingMatchView
+					email={email}
+					roleName={roleName}
+					currentEmail={authenticatedEmail(authState)}
+					stayOnPageHref={stayOnPageHref}
+					submit={submit}
+					isSubmitting={isSubmitting}
+					errorMessage={errorMessage}
+				/>
+			);
+		case 'existing-signed-out':
+			return (
+				<ExistingSignedOutView
+					email={email}
+					roleName={roleName}
+					loginSearch={loginSearch}
+				/>
+			);
+		case 'mismatch':
+			return (
+				<MismatchView
+					email={email}
+					roleName={roleName}
+					currentEmail={authenticatedEmail(authState)}
+					userExists={loaderData.userExists}
+					loginHref={loginHref}
+					stayOnPageHref={stayOnPageHref}
+				/>
+			);
+		default:
+			return null;
+	}
+};
+
+const AcceptInvitationRoute = () => {
+	const loaderData = useLoaderData({
+		from: '/accept-invitation',
+	}) as InvitationLoaderData;
+	const authState = useInvitationAuthState();
+	const { t } = useTranslation(['auth', 'common']);
+	// Owned above branch selection so the acceptance result survives a branch
+	// swap (r5-F2).
+	const acceptSubmit = useAcceptInvitationSubmit(
+		loaderData.view === 'valid' ? loaderData.token : '',
+	);
+	const branchKind = useInvitationBranch(loaderData, authState);
 
 	if (loaderData.view === 'unavailable') {
 		return (
@@ -324,7 +412,7 @@ const AcceptInvitationRoute = () => {
 	if (loaderData.view === 'invalid') {
 		return (
 			<InvalidLinkView
-				icon={<IconMailX aria-hidden="true" className="size-7" />}
+				icon={IconMailX}
 				title={t('auth-invitation-invalid')}
 				description={t('auth-invitation-invalid-description')}
 				testId="accept-invitation-invalid-link-view"
@@ -332,68 +420,13 @@ const AcceptInvitationRoute = () => {
 		);
 	}
 
-	const stayOnPageHref = `${location.pathname}${location.searchStr}`;
-	const loginSearch = {
-		[queryParamKey.login_page.redirect_to]: stayOnPageHref,
-		[queryParamKey.login_page.email]: loaderData.email,
-	};
-	const loginHref = `/login?${new URLSearchParams(loginSearch).toString()}`;
-	const showAuthLookupError =
-		branchKind === 'auth-lookup-error' &&
-		authState.status === 'auth-lookup-error';
-
 	return (
-		<>
-			{branchKind === 'loading' ? <AcceptInvitationLoading /> : null}
-			{showAuthLookupError && authState.status === 'auth-lookup-error' ? (
-				<AuthLookupErrorView
-					error={authState.error}
-					onRetry={authState.refetch}
-					isRetrying={authState.isRefetching}
-				/>
-			) : null}
-			{branchKind === 'new-user' ? (
-				<NewUserForm
-					email={loaderData.email}
-					roleName={loaderData.roleName}
-					submit={acceptSubmit.submit}
-					isSubmitting={acceptSubmit.isSubmitting}
-					errorMessage={acceptSubmit.errorMessage}
-				/>
-			) : null}
-			{branchKind === 'existing-match' ? (
-				<ExistingMatchView
-					email={loaderData.email}
-					roleName={loaderData.roleName}
-					currentEmail={
-						authState.status === 'authenticated' ? authState.email : ''
-					}
-					stayOnPageHref={stayOnPageHref}
-					submit={acceptSubmit.submit}
-					isSubmitting={acceptSubmit.isSubmitting}
-					errorMessage={acceptSubmit.errorMessage}
-				/>
-			) : null}
-			{branchKind === 'existing-signed-out' ? (
-				<ExistingSignedOutView
-					email={loaderData.email}
-					roleName={loaderData.roleName}
-					loginSearch={loginSearch}
-				/>
-			) : null}
-			{branchKind === 'mismatch' ? (
-				<MismatchView
-					email={loaderData.email}
-					roleName={loaderData.roleName}
-					currentEmail={
-						authState.status === 'authenticated' ? authState.email : ''
-					}
-					userExists={loaderData.userExists}
-					loginHref={loginHref}
-					stayOnPageHref={stayOnPageHref}
-				/>
-			) : null}
-		</>
+		<InvitationBranch
+			branchKind={branchKind}
+			loaderData={loaderData}
+			authState={authState}
+			acceptSubmit={acceptSubmit}
+		/>
 	);
 };
 

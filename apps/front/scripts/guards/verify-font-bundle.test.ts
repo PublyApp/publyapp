@@ -109,7 +109,7 @@ const buildOverlongCompressedSizeHeader = () => {
 	return buffer;
 };
 
-test('rejection names the failing font file when compressed data overruns the payload', async () => {
+void test('rejection names the failing font file when compressed data overruns the payload', async () => {
 	const { status, stderr } = await runVerifier(
 		createFixture(buildOverlongCompressedSizeHeader()),
 	);
@@ -133,7 +133,7 @@ const buildTruncatedTableDirectoryHeader = () => {
 	return buffer;
 };
 
-test('rejection names the failing font file when the table directory is truncated', async () => {
+void test('rejection names the failing font file when the table directory is truncated', async () => {
 	const { status, stderr } = await runVerifier(
 		createFixture(buildTruncatedTableDirectoryHeader()),
 	);
@@ -144,7 +144,7 @@ test('rejection names the failing font file when the table directory is truncate
 	assert.doesNotMatch(stderr, /Font file\s{2}/);
 });
 
-test('rejection names the failing locale file when its JSON is malformed', async () => {
+void test('rejection names the failing locale file when its JSON is malformed', async () => {
 	const { distDir, localesDir } = createFixture(
 		buildOverlongCompressedSizeHeader(),
 	);
@@ -158,7 +158,7 @@ test('rejection names the failing locale file when its JSON is malformed', async
 	assert.doesNotMatch(stderr, /Locale file\s{2}/);
 });
 
-test('rejection surfaces a locale file read failure as a read error, not a JSON error', async () => {
+void test('rejection surfaces a locale file read failure as a read error, not a JSON error', async () => {
 	const { distDir, localesDir } = createFixture(
 		buildOverlongCompressedSizeHeader(),
 	);

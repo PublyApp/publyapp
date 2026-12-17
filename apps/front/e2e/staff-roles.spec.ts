@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const STAFF_ROLES_PATH = '/staff/roles';
@@ -11,10 +11,8 @@ type StaffRoleFixture = {
 	name: string;
 };
 
-const isStaffRolesResponse = (url: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === STAFF_ROLES_PATH;
-};
+const isStaffRolesResponse = (url: string): boolean =>
+	isApiPath(url, STAFF_ROLES_PATH);
 
 const waitForStaffRolesGetResponse = (page: Page, expectedQuery?: string) =>
 	page.waitForResponse((response) => {

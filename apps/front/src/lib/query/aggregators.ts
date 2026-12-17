@@ -12,7 +12,7 @@ import type {
 	FindAggregatorsForTenantResponse,
 	ListAggregatorAccountsForTenantResponse,
 } from '@org/client-ts/models/index';
-import { buildTenantQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
 
@@ -50,11 +50,12 @@ export const toAggregatorRows = (
 			: null,
 	}));
 
-export const aggregatorsQueryOptions = buildTenantQueryOptions<
+export const aggregatorsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindAggregatorsForTenantResponse,
 	{ tenantId: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
 		fetcher: async (client) => {
@@ -124,11 +125,12 @@ export const toAggregatorAccountRows = (
  * tenant to `queryKeyFn`, so sharing the aggregators root puts `{ kind }` under
  * `['tenant', 'tenant-aggregators', tenantId]` and `invalidateAggregators`
  * reaches it with one prefix. */
-export const aggregatorAccountsQueryOptions = buildTenantQueryOptions<
+export const aggregatorAccountsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	ListAggregatorAccountsForTenantResponse,
 	{ kind: string }
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
 		fetcher: async (client, variables) => {

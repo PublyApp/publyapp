@@ -3,6 +3,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
+import { runCommand as spawnCommand } from './command-runner.ts';
+
 const DEFAULT_REF = 'origin/develop';
 const IMAGE_ROOT = 'ghcr.io/publyapp/publyapp';
 
@@ -47,12 +49,8 @@ const formatCommand = (command, args) => {
 };
 
 // @ts-expect-error rung-0: add proper type in later rung
-const runCommand = (command, args, { announce = false } = {}) => {
-	if (announce) {
-		progress(formatCommand(command, args));
-	}
-
-	const result = spawnSync(command, args, { stdio: 'inherit' });
+const runCommand = (command, args) => {
+	const result = spawnCommand(command, args);
 	if (result.error) {
 		throw new RuntimeError(
 			`Could not run ${formatCommand(command, args)}: ${result.error.message}`,
@@ -68,7 +66,7 @@ const runCommand = (command, args, { announce = false } = {}) => {
 
 // @ts-expect-error rung-0: add proper type in later rung
 const captureCommand = (command, args) => {
-	const result = spawnSync(command, args, { encoding: 'utf8' });
+	const result = spawnCommand(command, args, { capture: true });
 	if (result.error || result.status !== 0) {
 		return null;
 	}

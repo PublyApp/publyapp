@@ -3,7 +3,20 @@ import { IconWorld } from '@tabler/icons-react';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 vi.unmock('react-i18next');
+
+const languageMocks = vi.hoisted(() => ({
+	switchLocale: vi.fn<(locale: SupportedLanguage) => void>(),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: languageMocks.switchLocale,
+		isSwitching: false,
+	}),
+}));
 
 import { MarketingMobileNav } from './marketing-mobile-nav';
 import type { MarketingNavTrigger } from './marketing-nav';
@@ -37,7 +50,7 @@ const TEST_TRIGGERS: readonly MarketingNavTrigger[] = [
 	},
 ];
 
-const renderNav = async (onOpenChange = vi.fn()) => {
+const renderNav = async (onOpenChange = vi.fn<(open: boolean) => void>()) => {
 	const rendered = await renderMarketing(
 		<>
 			<button type="button" data-testid="outside-control">
@@ -54,9 +67,30 @@ const renderNav = async (onOpenChange = vi.fn()) => {
 	return { ...rendered, onOpenChange };
 };
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
 
 describe('MarketingMobileNav', () => {
+	test('offers the language switch next to the theme toggle', async () => {
+		await renderNav();
+
+		expect(screen.getByTestId('marketing-mobile-language-button')).toBeTruthy();
+	});
+
+	test('closes the language menu after a choice', async () => {
+		await renderNav();
+
+		fireEvent.click(screen.getByTestId('marketing-mobile-language-button'));
+		fireEvent.click(await screen.findByTestId('marketing-mobile-language-fr'));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('marketing-mobile-language-fr')).toBeNull(),
+		);
+		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
+	});
+
 	test('opens as a dialog and moves focus inside it', async () => {
 		await renderNav();
 

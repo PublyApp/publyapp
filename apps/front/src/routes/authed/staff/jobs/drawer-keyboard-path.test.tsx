@@ -10,18 +10,31 @@
  * - The trigger has an aria-label
  * - Items have text labels
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
+import type {
+	invalidateStaffJobsQueries,
+	StaffDeadLetterRow,
+	StaffDeadLettersQueryVariables,
+	useStaffRequeueDeadLetterMutation,
+} from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
+	useQuery: vi.fn<() => Record<string, unknown>>(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffDeadLettersQuery:
+		vi.fn<
+			(variables: StaffDeadLettersQueryVariables) => Record<string, unknown>
+		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -30,13 +43,9 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -97,33 +106,39 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		invalidateStaffJobsQueries: vi.fn(),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
+		useStaffJobQueueQuery: () => mocks.useQuery(),
+		useStaffSystemJobDefinitionsQuery: () => mocks.useQuery(),
+		useStaffDeadLetterDetailsQuery: () => mocks.useQuery(),
+		invalidateStaffJobsQueries: vi.fn<typeof invalidateStaffJobsQueries>(),
+		toStaffDeadLetterRows: vi.fn<
+			(items: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
-			mutateAsync: vi.fn(),
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => Pick<
+				ReturnType<typeof useStaffRequeueDeadLetterMutation>,
+				'mutateAsync' | 'isPending'
+			>
+		>(() => ({
+			mutateAsync:
+				vi.fn<
+					ReturnType<typeof useStaffRequeueDeadLetterMutation>['mutateAsync']
+				>(),
 			isPending: false,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<typeof toApiFailure>((error) => ({
+		kind: 'problem',
 		status: (error as { status?: number })?.status ?? 500,
+		translationKey: undefined,
+		detail: undefined,
+		title: undefined,
 	})),
 }));
 
@@ -137,6 +152,7 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		variant,
 		'aria-label': ariaLabel,
 		...props
@@ -145,6 +161,7 @@ vi.mock('~/components/ui/button', () => ({
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 		variant?: string;
 		'aria-label'?: string;
 	}) =>
@@ -153,7 +170,8 @@ vi.mock('~/components/ui/button', () => ({
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				'aria-label': ariaLabel,
 				'data-variant': variant,
 				...props,
@@ -361,10 +379,9 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
 describe('dead-letter: keyboard accessibility guarantees', () => {
 	beforeEach(() => {
@@ -377,7 +394,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: {
 				lastError: LONG_CAUSE,
 				attempts: 3,
@@ -393,7 +410,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the action trigger is a focusable button with an aria-label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		expect(trigger.tagName).toBe('BUTTON');
@@ -404,7 +421,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the Inspect menu item is a focusable button with a text label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const _trigger = screen.getByTestId('dropdown-trigger');
 		// Open the dropdown
@@ -417,7 +434,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	});
 
 	test('the Requeue menu item is a focusable button with a text label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		fireEvent.click(trigger);
@@ -430,7 +447,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 
 	test('the trigger can be activated with Enter key (button default behavior)', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		const trigger = screen.getByTestId('dropdown-trigger');
 		// Focus the trigger
@@ -446,7 +463,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 
 	test('the Inspect item can be activated with Enter key to open the drawer', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		await user.tab();
 		await user.keyboard('{Enter}');

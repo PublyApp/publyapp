@@ -100,7 +100,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Shipped in / Enforced in:** #1303 (22 baseline offenders across 12 files extracted in the same PR → 0 at enforcement).
 - **Re-measured in:** #1327 after peeling conditional/logical callees — 0 offenders across `apps/front/src`, `packages/**`, `apps/front/scripts` (config-copy method, oxlint 1.79.0, plugin firing verified by an injected probe file).
 
-## Anti-slop rules (`packages/lint-ts/src/anti-slop/`, vendored from dmmulroy/anti-slop)
+## Anti-slop rules (shared plugin from `@radandevist/conventions`, loaded through the `extends` of `.oxlintrc.json`)
 
 The 15 `anti-slop/*` rules are installed **neutral** (all `off`) and released as a **ladder**: one rule per PR, switched straight to `error` with every violation in the repo fixed in that same PR — never a `warn` stage, never a baseline of tolerated hits. The measured baseline per rule lives on issue #1160; pick the next rung from it. A PR that enables a rule must show `pnpm lint` green repo-wide at its tip.
 
@@ -218,6 +218,10 @@ RED proof performed there: a single planted `const x = {} as never;` in
 silently lowered: `publy/no-never-any-casts` is pinned in `PUBLY_RULES` by
 [`packages/lint-ts/src/publy/lint-scoping.test.ts`](../../packages/lint-ts/src/publy/lint-scoping.test.ts)
 alongside the other enforced `publy/*` rules.
+
+## Front query placement (`no-restricted-imports`, #2766)
+
+Built-in oxlint rule, scoped by an `overrides` entry in `.oxlintrc.json` (`apps/front/src/**`, excluding `src/lib/query/**`, `*.test.{ts,tsx}`, `src/test-helpers/**`). It rejects `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `usePrefetchQuery`, `usePrefetchInfiniteQuery`, `useMutation`, `queryOptions`, `infiniteQueryOptions` imported from `@tanstack/react-query`, and `router` plus the standalone `createQuery`, `createSuspenseQuery`, `createInfiniteQuery`, `createSuspenseInfiniteQuery` and `createMutation` from `react-query-kit`. A second override (`src/lib/query/**`, `*.test.{ts,tsx}` excepted) rejects those five `create*` there too, so they are allowed only in tests and `src/test-helpers/**`: a router leaf is the one identity the guards understand. Queries and mutations are declared once in `src/lib/query` and consumed from there; see [front conventions](front/conventions.md).
 
 ## Guard test suites (`apps/front/src`, not lint rules)
 
@@ -398,3 +402,7 @@ do not scaffold the rule.
 
 If the cleanup is too broad to land safely with the rule, stop. Land the independently justified
 code cleanup first, then propose the guard only after the tree is clean.
+
+## Shared conventions rules switched off (counted exceptions)
+
+`.oxlintrc.json` extends the conventions oxlint config (`lint/oxlint-react.json`). Every shared rule that fired on existing code has been fixed and switched back on: the React Compiler rules (#2645), the `vitest/*` rules (#2644) and the `typescript/*` rules (#2643, #2646). All `vitest/*` rules are on (#2644), including `vitest/require-mock-type-parameters` (every `vi.fn` names the function it replaces): `vitest/expect-expect` accepts helpers named `expect*` / `assert*` as assertions, `vitest/valid-expect` allows the failure-message second argument, `vitest/valid-title` allows a title held in a variable, and `vitest/no-standalone-expect` treats `afterAll`, `afterEach` and the preload-suite builders as test blocks. The two fixtures that throw on purpose (`apps/front/scripts/ci/__fixtures__`, `apps/front/tests/fixtures`) are exempt from `expect-expect`. `typescript/await-thenable` and `typescript/no-implied-eval` are on (the e2e toast-contrast spec keeps scoped, justified disables for its `page.evaluate` strings). The `house/*` rules that duplicate our `publy/*` rules are also off: one copy of each check.

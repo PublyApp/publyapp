@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 import { describe, expect, test } from 'vitest';
 
@@ -20,6 +21,11 @@ import {
 
 const tinyPngBase64 =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+
+const evalSnippet = (name: string) =>
+	runInNewContext(
+		`${BROWSER_TEXT_PAINT_CLASSIFIER_SNIPPET}\n${name};`,
+	) as object;
 
 describe('decodeScreenshotDataUrl', () => {
 	test('decodes a 1x1 png data url to bytes', () => {
@@ -324,13 +330,11 @@ describe('single source — browser snippets are derived, not hand-typed twins',
 		expect(sourceSlashMatches).toHaveLength(1);
 	});
 
-	test('the browser artifact (new Function of the snippet) classifies the same as the Node alias', () => {
-		// This is the artifact the spec actually evaluates via new Function — prove unit tests exercise it.
-		// eslint-disable-next-line no-new-func
-		const classify = new Function(
-			`${BROWSER_TEXT_PAINT_CLASSIFIER_SNIPPET}
-return __publyClassifyTextPaint;`,
-		)() as typeof classifyTextPaint;
+	test('the browser artifact (evaluated snippet) classifies the same as the Node alias', () => {
+		// This is the artifact the spec actually evaluates in the browser — prove unit tests exercise it.
+		const classify = evalSnippet(
+			'__publyClassifyTextPaint',
+		) as typeof classifyTextPaint;
 		expect(
 			classify({
 				backgroundClip: 'border-box',
@@ -348,11 +352,9 @@ return __publyClassifyTextPaint;`,
 				opacity: '0',
 			}),
 		).toBe('transparent-opacity');
-		// eslint-disable-next-line no-new-func
-		const assert = new Function(
-			`${BROWSER_TEXT_PAINT_CLASSIFIER_SNIPPET}
-return __publyAssertTextPaintIsMeasurable;`,
-		)() as typeof assertTextPaintIsMeasurable;
+		const assert = evalSnippet(
+			'__publyAssertTextPaintIsMeasurable',
+		) as typeof assertTextPaintIsMeasurable;
 		expect(() =>
 			assert(
 				{

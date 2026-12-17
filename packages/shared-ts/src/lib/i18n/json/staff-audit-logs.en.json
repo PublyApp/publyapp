@@ -22,7 +22,6 @@
 	"event": "Event",
 	"export": "Export",
 	"export-audit-logs-current-filters": "Export all audit logs matching the current filters.",
-	"exporting": "Exporting…",
 	"failed-to-load-activity": "Couldn't load recent activity",
 	"failed-to-load-activity-description": "The latest audit events could not be loaded. Try again.",
 	"format": "Export format",

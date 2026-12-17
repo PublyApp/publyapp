@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -14,40 +15,6 @@ namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 public sealed class ResolveTenantRoleUserAssignmentsAsStaffBody {
 	public JsonElement UserAccountIds { get; init; }
-
-	private bool _Parsed;
-	private List<Guid> _UserAccountIds = [];
-
-	private List<Guid> _ParseUserAccountIds() {
-		if (this.UserAccountIds.ValueKind != JsonValueKind.Array) {
-			throw new InvalidOperationException("UserAccountIds must be an array");
-		}
-
-		var ids = new List<Guid>();
-		foreach (var e in this.UserAccountIds.EnumerateArray()) {
-			var str = e.GetString();
-			if (str is null) {
-				// Post-validation invariant: the endpoint uses FluentValidation to ensure every
-				// `userAccountIds[i]` is a non-empty UUID string before parsing. If this trips,
-				// it means validation was bypassed or the validator/parsing logic got out of sync.
-				throw new InvalidOperationException("UserAccountId is null after validation");
-			}
-
-			ids.Add(Guid.Parse(str));
-		}
-
-		return ids;
-	}
-
-	public List<Guid> GetUserAccountIds() {
-		if (this._Parsed) {
-			return this._UserAccountIds;
-		}
-
-		this._UserAccountIds = this._ParseUserAccountIds();
-		this._Parsed = true;
-		return this._UserAccountIds;
-	}
 }
 
 public sealed class ResolveTenantRoleUserAssignmentsAsStaffBodyValidator
@@ -129,7 +96,10 @@ public sealed class ResolveTenantRoleUserAssignmentsAsStaff {
 		var args = new ResolveTenantRoleUserAssignmentsArgs(
 			TenantId: tenantIdGuid,
 			RoleId: roleIdGuid,
-			UserAccountIds: body.GetUserAccountIds()
+			UserAccountIds: body.UserAccountIds.ToValidatedGuidArray(
+				"UserAccountIds",
+				"UserAccountId"
+			)
 		);
 
 		var serviceResult = await tenantRoleQueryService

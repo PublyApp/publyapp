@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
-
 using PublyApp.Api.Data;
 
 namespace PublyApp.Api.Modules.Jobs.Entities;
@@ -12,7 +10,6 @@ namespace PublyApp.Api.Modules.Jobs.Entities;
 /// soft-deleted, so it does NOT inherit <see cref="BaseAttributes"/>; timestamps are
 /// database-generated (F11) except <see cref="EnqueuedAt"/>, which is copied data.
 /// </summary>
-[Table("job_dead_letter")]
 public class JobDeadLetter : INoTenantEntity {
 	/// <summary>
 	/// Reserved <c>job_type</c> prefix for rows that record a MISSING-state integrity
@@ -27,54 +24,40 @@ public class JobDeadLetter : INoTenantEntity {
 	/// <summary>SQL LIKE pattern matching any missing-anomaly job type.</summary>
 	public const string MissingJobTypeLikePattern = "jobs.missing.%";
 
-	[Column("id")]
 	public Guid? Id { get; set; }
 
 	// Lineage: the job_queue.id this row came from.
-	[Column("original_job_id")]
 	public required Guid OriginalJobId { get; set; }
 
 	// Versioned type, exactly as enqueued (F14) — a requeue of a no-longer-registered
 	// version fails with a clear error instead of enqueueing an undispatchable job.
-	[Column("job_type")]
 	public required string JobType { get; set; }
 
-	[Column("payload", TypeName = "jsonb")]
 	public required string Payload { get; set; }
 
 	// Envelope preserved for faithful requeue (F16).
-	[Column("priority")]
 	public int Priority { get; set; }
 
-	[Column("max_attempts")]
 	public int MaxAttempts { get; set; }
 
-	[Column("idempotency_key")]
 	public string? IdempotencyKey { get; set; }
 
 	// Provenance (F15).
-	[Column("tenant_id")]
 	public Guid? TenantId { get; set; }
 
-	[Column("actor_user_id")]
 	public Guid? ActorUserId { get; set; }
 
-	[Column("correlation_id")]
 	public string? CorrelationId { get; set; }
 
 	// The original job_queue.created_at — copied data, not a now() stamp.
-	[Column("enqueued_at")]
 	public DateTime EnqueuedAt { get; set; }
 
-	[Column("attempts")]
 	public int Attempts { get; set; }
 
 	// Bounded + sanitized (F20).
-	[Column("last_error")]
 	public string? LastError { get; set; }
 
 	// Which worker exhausted it.
-	[Column("locked_by")]
 	public string? LockedBy { get; set; }
 
 	// Requeue lineage (F16/C9, §4.2). IN: the prior DLQ row the job that produced
@@ -83,13 +66,10 @@ public class JobDeadLetter : INoTenantEntity {
 	// ix_job_dead_letter_requeued_from walks. OUT: the job_queue row a staff requeue
 	// produced from this row, and when. Phase 4's RequeueDeadLetterAsync is the sole
 	// writer of the OUT pair; both are NULL until it runs.
-	[Column("requeued_from_dead_letter_id")]
 	public Guid? RequeuedFromDeadLetterId { get; set; }
 
-	[Column("requeued_as_job_id")]
 	public Guid? RequeuedAsJobId { get; set; }
 
-	[Column("requeued_at")]
 	public DateTime? RequeuedAt { get; set; }
 
 	// Explicit operator acknowledgement that someone LOOKED at this row (#864/K-2).
@@ -99,38 +79,29 @@ public class JobDeadLetter : INoTenantEntity {
 	// retention deletion, no matter how old, so an integrity anomaly cannot age out
 	// of existence and silently clear its own alert. TriagedBy is free text for now:
 	// no actor can honestly fill a users FK before #636 defines the acting identity.
-	[Column("triaged_at")]
 	public DateTime? TriagedAt { get; set; }
 
-	[Column("triaged_by")]
 	public string? TriagedBy { get; set; }
 
-	[Column("triage_note")]
 	public string? TriageNote { get; set; }
 
 	// DB-generated defaults (F11): no C# initializers.
-	[Column("failed_at")]
 	public DateTime FailedAt { get; set; }
 
-	[Column("created_at")]
 	public DateTime CreatedAt { get; set; }
 
 	// External-side-effect triage state (jobs-infra design §5.1; K-1 / issue #863).
 	// 0 None is the backfill default for existing rows and keeps them retention-
 	// eligible; the engine never writes this column today — only evidence-table
 	// writers (operator triage endpoint now, sweep batches later) do.
-	[Column("external_state_status")]
 	public int ExternalStateStatus { get; set; }
 
 	// Classification bounds: when a status other than None/NeverPrepared is stamped,
 	// these carry the window over which prepared effects were believed to exist.
-	[Column("external_state_prepared_at")]
 	public DateTime? ExternalStatePreparedAt { get; set; }
 
-	[Column("external_state_expires_at")]
 	public DateTime? ExternalStateExpiresAt { get; set; }
 
-	[Column("external_state_expired_at")]
 	public DateTime? ExternalStateExpiredAt { get; set; }
 
 	public static JobDeadLetter FromJob(JobQueueItem job, int attempts, string? lastError) {

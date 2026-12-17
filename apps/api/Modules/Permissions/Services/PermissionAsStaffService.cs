@@ -88,36 +88,21 @@ public class PermissionAsStaffService : IPermissionAsStaffService {
 
 		var runtimePermissionsKeys = new HashSet<string>();
 
-		// Loop over the properties of the scope permissions and detect
-		// if each is assignable to ISlicePermissions
-		foreach (var scopeProperty in scopePermissions.GetType().GetProperties()) {
-			var scopeValue = scopeProperty.GetValue(scopePermissions);
-
-			if (scopeValue is not ISlicePermissions slicePermissions) {
-				continue;
+		// Walk the scope permissions through the shared catalog walk, grouping each
+		// permission under the slice that declares it.
+		var catalog = PermissionCatalogWalker.Enumerate(scopePermissions);
+		foreach (var (slicePermissions, permission) in catalog) {
+			// Ensure the dictionary entry exists for this slice key prefix
+			if (!runtimePermissionsMappedBySlice.TryGetValue(
+				slicePermissions.KeyPrefix,
+				out var sliceDict
+			)) {
+				sliceDict = new Dictionary<string, Permission>();
+				runtimePermissionsMappedBySlice[slicePermissions.KeyPrefix] = sliceDict;
 			}
 
-			// Loop over the properties of slicePermissions and detect
-			// if each is assignable to Permission
-			foreach (var sliceProperty in slicePermissions.GetType().GetProperties()) {
-				var sliceValue = sliceProperty.GetValue(slicePermissions);
-
-				if (sliceValue is not Permission permission) {
-					continue;
-				}
-
-				// Ensure the dictionary entry exists for this slice key prefix
-				if (!runtimePermissionsMappedBySlice.TryGetValue(
-					slicePermissions.KeyPrefix,
-					out var sliceDict
-				)) {
-					sliceDict = new Dictionary<string, Permission>();
-					runtimePermissionsMappedBySlice[slicePermissions.KeyPrefix] = sliceDict;
-				}
-
-				sliceDict.Add(permission.Key, permission);
-				runtimePermissionsKeys.Add(permission.Key);
-			}
+			sliceDict.Add(permission.Key, permission);
+			runtimePermissionsKeys.Add(permission.Key);
 		}
 
 		// From the scope permissions, check which permissions are present in the database

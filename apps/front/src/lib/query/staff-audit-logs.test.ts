@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => DeepPartial<ApiClient>>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -23,6 +23,7 @@ import {
 	toStaffAuditLogRows,
 } from '~/lib/query/staff-audit-logs';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	AuditLogDetail,
 	AuditLogListItem,
@@ -88,10 +89,12 @@ describe('buildFindStaffAuditLogsQueryParameters', () => {
 
 describe('staffAuditLogsQueryOptions.fetcher', () => {
 	test('calls the generated list builder with the normalized query parameters', async () => {
-		const get = vi.fn().mockResolvedValue({
-			data: [],
-			nextCursor: undefined,
-		} as FindAuditLogsResponse);
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['get']>()
+			.mockResolvedValue({
+				data: [],
+				nextCursor: undefined,
+			} as FindAuditLogsResponse);
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { get } },
 		});
@@ -122,10 +125,12 @@ describe('staffAuditLogsQueryOptions.fetcher', () => {
 	});
 
 	test('strips empty filter values from the request', async () => {
-		const get = vi.fn().mockResolvedValue({
-			data: [],
-			nextCursor: undefined,
-		} as FindAuditLogsResponse);
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['get']>()
+			.mockResolvedValue({
+				data: [],
+				nextCursor: undefined,
+			} as FindAuditLogsResponse);
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { get } },
 		});
@@ -138,8 +143,12 @@ describe('staffAuditLogsQueryOptions.fetcher', () => {
 
 describe('staffAuditLogDetailsQueryOptions.fetcher', () => {
 	test('calls the generated item builder for the log id', async () => {
-		const get = vi.fn().mockResolvedValue({ id: 'log-1' } as AuditLogDetail);
-		const byLogId = vi.fn().mockReturnValue({ get });
+		const get = vi
+			.fn<ReturnType<ApiClient['staff']['auditLogs']['byLogId']>['get']>()
+			.mockResolvedValue({ id: 'log-1' } as AuditLogDetail);
+		const byLogId = vi
+			.fn<(logId: string) => { get: typeof get }>()
+			.mockReturnValue({ get });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { byLogId } },
 		});
@@ -157,9 +166,11 @@ describe('staffAuditLogDetailsQueryOptions.fetcher', () => {
 
 describe('staffAuditLogActionsQueryOptions.fetcher', () => {
 	test('calls the generated actions builder', async () => {
-		const get = vi.fn().mockResolvedValue({
-			actions: ['user.created'],
-		} as GetAuditLogActionsResponse);
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['actions']['get']>()
+			.mockResolvedValue({
+				actions: ['user.created'],
+			} as GetAuditLogActionsResponse);
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { actions: { get } } },
 		});
@@ -173,7 +184,9 @@ describe('staffAuditLogActionsQueryOptions.fetcher', () => {
 
 describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
 	test('calls the export builder with the current filters and an end-of-day end date', async () => {
-		const get = vi.fn().mockResolvedValue(new ArrayBuffer(8));
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['exportEscaped']['get']>()
+			.mockResolvedValue(new ArrayBuffer(8));
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { exportEscaped: { get } } },
 		});
@@ -202,7 +215,9 @@ describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
 	});
 
 	test('omits empty filters from the export query parameters', async () => {
-		const get = vi.fn().mockResolvedValue(new ArrayBuffer(8));
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['exportEscaped']['get']>()
+			.mockResolvedValue(new ArrayBuffer(8));
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { auditLogs: { exportEscaped: { get } } },
 		});

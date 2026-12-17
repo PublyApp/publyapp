@@ -3,7 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { SESSION_TOKEN_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import { formatSessionCookie } from '@org/shared-ts/lib/session/parse';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { FRONT_URL, TOXIPROXY_API_URL } from './helpers/compose-env';
 import { loginAsStaffAdmin } from './helpers/login';
 
@@ -84,10 +84,8 @@ const mockAuthRedirectCode = async (
 	return { hits: () => hits };
 };
 
-const isStaffUsersRequest = (url: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === STAFF_USERS_PATH;
-};
+const isStaffUsersRequest = (url: string): boolean =>
+	isApiPath(url, STAFF_USERS_PATH);
 
 const restoreToxiproxy = async () => {
 	const response = await fetch(

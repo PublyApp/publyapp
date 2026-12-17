@@ -2,7 +2,6 @@
 import {
 	cleanup,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
@@ -10,18 +9,27 @@ import {
 import { createElement, type ReactNode, type SubmitEventHandler } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	useCreateStaffTenantMutation,
+	useUpdateStaffTenantMutation,
+} from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
+
+type ToastFn = (message: string) => void;
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidateQueries: vi.fn(),
-	mutateAsync: vi.fn(),
-	updateTenantMutateAsync: vi.fn(),
-	useCreateStaffTenantMutation: vi.fn(),
-	useUpdateStaffTenantMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
-	toastSuccess: vi.fn(),
-	toastError: vi.fn(),
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
+	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
+	mutateAsync:
+		vi.fn<ReturnType<typeof useCreateStaffTenantMutation>['mutateAsync']>(),
+	updateTenantMutateAsync:
+		vi.fn<ReturnType<typeof useUpdateStaffTenantMutation>['mutateAsync']>(),
+	useCreateStaffTenantMutation: vi.fn<typeof useCreateStaffTenantMutation>(),
+	useUpdateStaffTenantMutation: vi.fn<typeof useUpdateStaffTenantMutation>(),
+	shouldLogoutForFailure: vi.fn<(_: unknown) => boolean>(() => false),
+	toastSuccess: vi.fn<ToastFn>(),
+	toastError: vi.fn<ToastFn>(),
 	blockerResolver: {
 		status: 'idle' as 'idle' | 'blocked',
 		proceed: undefined as (() => void) | undefined,
@@ -157,19 +165,22 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				...props,
 			},
 			children,
@@ -509,15 +520,9 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	},
 }));
 
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
 import { Route } from './tenants-new';
-
-const renderPage = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-
-	return render(<Component />);
-};
 
 const fillOrganizationName = (name: string) => {
 	fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
@@ -567,14 +572,18 @@ describe('staff tenant create route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
-		mocks.useCreateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.mutateAsync,
-			isPending: false,
-		});
-		mocks.useUpdateStaffTenantMutation.mockReturnValue({
-			mutateAsync: mocks.updateTenantMutateAsync,
-			isPending: false,
-		});
+		mocks.useCreateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useCreateStaffTenantMutation>({
+				mutateAsync: mocks.mutateAsync,
+				isPending: false,
+			}),
+		);
+		mocks.useUpdateStaffTenantMutation.mockReturnValue(
+			stubHookResult<typeof useUpdateStaffTenantMutation>({
+				mutateAsync: mocks.updateTenantMutateAsync,
+				isPending: false,
+			}),
+		);
 	});
 
 	afterEach(() => {
@@ -582,7 +591,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('links back to the staff tenants list', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen
@@ -592,14 +601,14 @@ describe('staff tenant create route', () => {
 	});
 
 	test('renders the workspace slug field with the publyapp.com/ prefix', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getAllByText('publyapp.com/').length).toBeGreaterThan(0);
 		expect(screen.getByRole('textbox', { name: 'Identifier' })).toBeTruthy();
 	});
 
 	test('shows the logo optional marker once, next to the label', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const logoRow = screen
 			.getAllByText('Logo')
@@ -612,7 +621,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('renders one owner row tagged Primary by default, and the members/details sections', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getAllByText('Owners').length).toBeGreaterThan(0);
 		expect(screen.getByText('Primary')).toBeTruthy();
@@ -631,7 +640,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('renders Organization details as a collapsed Fold (not inline fields)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getAllByText('Organization details').length).toBeGreaterThan(
 			0,
@@ -664,7 +673,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('adds and removes owner rows, tagging only the first as Primary', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Add owner' }));
 		expect(getEmailInputs()).toHaveLength(2);
@@ -679,7 +688,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('the sole remaining owner row cannot be removed', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const removeButtons = screen.getAllByRole('button', {
 			name: 'Remove owner',
@@ -689,7 +698,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('adds and removes manual member rows independently from owners', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(getEmailInputs()).toHaveLength(1);
 
@@ -703,7 +712,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('disables Add owner once owners + manual members reach the seat cap (F10)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Seats is now a Segmented control; "Other" exposes a numeric input.
 		// Use 3 via custom so the cap is hit at 1 owner + 2 members = 3.
@@ -723,7 +732,7 @@ describe('staff tenant create route', () => {
 	test('a manual member set to the Owner role submits with role owner', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -754,7 +763,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('preview counts recompute live as owners and members are added', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -776,7 +785,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('preview shows the Pending status chip (tenants are created Pending) and the honest checklist', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -794,7 +803,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('the sticky bar summary is plural-aware for owners and members', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -809,7 +818,7 @@ describe('staff tenant create route', () => {
 	test('sends seedDefaultRole false when the default-role switch is turned off', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -832,7 +841,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows a validation error when owner emails are duplicated', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -854,7 +863,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows a validation error when owners and members exceed seats', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -878,7 +887,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows a validation error for a malformed workspace slug', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -903,7 +912,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('blocks submission when the organization name is under 5 characters (name.min(5))', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Ac');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -919,7 +928,7 @@ describe('staff tenant create route', () => {
 	// (min 5, max 256 — TenantValidationRules.NameMaxLength), so these boundary
 	// cases pin the exact edges instead of only the pre-existing under-5 case.
 	test('blocks submission at exactly 4 characters (one below the API minimum)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -933,7 +942,7 @@ describe('staff tenant create route', () => {
 
 	test('accepts exactly 5 characters (the API minimum)', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme1');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -948,7 +957,7 @@ describe('staff tenant create route', () => {
 
 	test('accepts exactly 256 characters (the API maximum)', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('A'.repeat(256));
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -962,7 +971,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('blocks submission at 257 characters (one above the API maximum) instead of round-tripping a 422', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('A'.repeat(257));
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -981,7 +990,7 @@ describe('staff tenant create route', () => {
 	};
 
 	test('blocks submission when the website URL is invalid (websiteUrl schema rule)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 		openDetailsFold();
 
 		fillOrganizationName('Acme Corporation');
@@ -998,7 +1007,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('blocks submission when the billing email is invalid (billingEmail schema rule)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 		openDetailsFold();
 
 		fillOrganizationName('Acme Corporation');
@@ -1015,7 +1024,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('blocks submission when the support email is invalid (supportEmail schema rule)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 		openDetailsFold();
 
 		fillOrganizationName('Acme Corporation');
@@ -1034,7 +1043,7 @@ describe('staff tenant create route', () => {
 	test('creates a tenant with owners and manual members merged into initialUsers, owners first', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1084,7 +1093,7 @@ describe('staff tenant create route', () => {
 	test('sends the uploaded logo in the create body', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1117,7 +1126,7 @@ describe('staff tenant create route', () => {
 	test('omits the logo from the create body when none was uploaded', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1138,7 +1147,7 @@ describe('staff tenant create route', () => {
 	test('includes the trimmed organization details fields in the submit body when filled', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 		openDetailsFold();
 
 		fillOrganizationName('Acme Corporation');
@@ -1176,7 +1185,7 @@ describe('staff tenant create route', () => {
 	test('omits the organization details fields from the submit body when left blank', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1201,7 +1210,7 @@ describe('staff tenant create route', () => {
 	test('omits the code from the submit body when the slug is cleared (codeEdited resets the auto-slug)', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		// Auto-slug populates on name edit; clear it to exercise the absent-code path.
@@ -1224,7 +1233,7 @@ describe('staff tenant create route', () => {
 	test('falls back to the tenants list when tenant id is missing in the create result', async () => {
 		mocks.mutateAsync.mockResolvedValue({ name: 'Acme Corporation' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1249,7 +1258,7 @@ describe('staff tenant create route', () => {
 			(error: unknown) => error instanceof Response && error.status === 401,
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1274,7 +1283,7 @@ describe('staff tenant create route', () => {
 			detail: 'Tenant name is already used.',
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1302,7 +1311,7 @@ describe('staff tenant create route', () => {
 			errors: { code: ['This workspace code is already taken'] },
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1334,7 +1343,7 @@ describe('staff tenant create route', () => {
 			errors: { Name: ['This organization name is unavailable.'] },
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1364,7 +1373,7 @@ describe('staff tenant create route', () => {
 			},
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1388,7 +1397,7 @@ describe('staff tenant create route', () => {
 	test('parses an uploaded CSV file and merges the valid rows into the submitted initialUsers', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1432,7 +1441,7 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows a duplicate-rows hint when the CSV re-lists an already-added member (r3-tenants-F13)', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
@@ -1458,12 +1467,14 @@ describe('staff tenant create route', () => {
 	});
 
 	test('rejects an oversized import file via the file input without reading it', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
 		Object.defineProperty(file, 'size', { value: 3_000_000 });
-		const textSpy = vi.fn(() => Promise.resolve(csvContent));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve(csvContent),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1479,12 +1490,14 @@ describe('staff tenant create route', () => {
 	});
 
 	test('rejects an unsupported file type via the file input without reading it', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const file = new File(['%PDF-1.4'], 'members.pdf', {
 			type: 'application/pdf',
 		});
-		const textSpy = vi.fn(() => Promise.resolve('%PDF-1.4'));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve('%PDF-1.4'),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1499,12 +1512,14 @@ describe('staff tenant create route', () => {
 	});
 
 	test('rejects a .xlsx file — spreadsheet import was dropped for known CVEs (round-1 review shell-F1)', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const file = new File(['not-real-xlsx-bytes'], 'members.xlsx', {
 			type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 		});
-		const textSpy = vi.fn(() => Promise.resolve('not-real-xlsx-bytes'));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve('not-real-xlsx-bytes'),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		const fileInput = screen.getByLabelText(
@@ -1519,12 +1534,14 @@ describe('staff tenant create route', () => {
 	});
 
 	test('rejects an oversized file dropped onto the dropzone without reading it', () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
 		Object.defineProperty(file, 'size', { value: 3_000_000 });
-		const textSpy = vi.fn(() => Promise.resolve(csvContent));
+		const textSpy = vi.fn<() => Promise<string>>(() =>
+			Promise.resolve(csvContent),
+		);
 		Object.defineProperty(file, 'text', { value: textSpy });
 
 		fireEvent.drop(screen.getByTestId('tenant-member-dropzone'), {
@@ -1540,7 +1557,7 @@ describe('staff tenant create route', () => {
 	test('the nav-guard shouldBlockFn blocks while the form is dirty and stops blocking once the tenant is created', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -1563,7 +1580,7 @@ describe('staff tenant create route', () => {
 	// otherwise-pristine form used to let an import-only navigation through
 	// the nav guard without confirmation.
 	test('the nav-guard shouldBlockFn blocks after an import-only change, with no RHF field touched', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
@@ -1584,13 +1601,13 @@ describe('staff tenant create route', () => {
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(screen.getByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Leave page' }));
@@ -1599,13 +1616,13 @@ describe('staff tenant create route', () => {
 	});
 
 	test('cancelling the unsaved-changes confirm dialog calls reset, not proceed', () => {
-		const proceed = vi.fn();
-		const reset = vi.fn();
+		const proceed = vi.fn<() => void>();
+		const reset = vi.fn<() => void>();
 		mocks.blockerResolver.status = 'blocked';
 		mocks.blockerResolver.proceed = proceed;
 		mocks.blockerResolver.reset = reset;
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const dialog = screen.getByRole('alertdialog');
 		fireEvent.click(

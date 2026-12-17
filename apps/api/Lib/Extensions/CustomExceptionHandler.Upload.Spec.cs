@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 using FluentAssertions;
@@ -16,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Uploads;
 
 using Xunit;
@@ -61,7 +61,7 @@ public sealed class CustomExceptionHandlerUploadSpec {
 		problem.GetProperty("translationKey").GetString().Should().Be("upload-file-too-large");
 		problem.GetProperty("maxBytes").GetInt64().Should().Be(maxBytes);
 		problem.GetProperty("detail").GetString().Should().Be(
-			$"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}"
+			$"File exceeds the maximum size of {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}"
 		);
 	}
 

@@ -61,7 +61,8 @@ Front mutation factories use the current `MutationFeedbackMeta` type from
 `@org/shared-ts/lib/mutation-feedback/types`:
 
 ```typescript
-const mutation = buildStaffMutationOptions(
+const mutation = buildScopedMutationOptions(
+  'staff',
   {
     mutationKeyFn: () => ['staff-users', 'create'],
     mutationFn: (client, variables) => client.staff.users.post(variables),

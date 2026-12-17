@@ -1,9 +1,11 @@
+import type { useNavigate } from '@tanstack/react-router';
 /**
  * @vitest-environment jsdom
  */
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 
 type ShellTestMatch = {
 	_notFound?: boolean;
@@ -28,7 +30,7 @@ const mocks = vi.hoisted(() => ({
 	matchedPathname: '/staff',
 	notFound: false,
 	isHydrated: true,
-	navigate: vi.fn(),
+	navigate: vi.fn<ReturnType<typeof useNavigate>>(),
 	outletPhase: 'loading' as 'loading' | 'settled',
 	sessionQueryState: {
 		data: 'staff' as string | null | undefined,
@@ -38,8 +40,15 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryErrorResetBoundary: () => ({ reset: vi.fn() }),
+	useQueryErrorResetBoundary: () => ({ reset: vi.fn<() => void>() }),
+	// The entity crumb (`lib/query/entity-crumb-query`) still reads through it.
 	useQuery: () => mocks.sessionQueryState,
+}));
+
+vi.mock('~/lib/query/surface-session', () => ({
+	authSurfaceApi: {
+		surfaceRedirectCode: { useQuery: () => mocks.sessionQueryState },
+	},
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -48,7 +57,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 	return {
 		...actual,
-		useRouter: () => ({ invalidate: vi.fn() }),
+		useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
 		),
@@ -140,6 +149,14 @@ vi.mock('react-i18next', async (importOriginal) => {
 		useTranslation: () => ({ t: (key: string) => key }),
 	};
 });
+
+// The mocked `useQuery` above feeds every query the same non-permissions
+// state, so the real facade would see a "ready" payload with no `can`. Rail
+// filtering is out of scope here (covered in route-metadata.test.tsx): a
+// pending facade keeps the full rail, as before the permissions gate.
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'pending', can: () => false }),
+}));
 
 vi.mock('~/lib/hooks/use-hydrated', () => ({
 	useHydrated: () => mocks.isHydrated,
@@ -279,6 +296,8 @@ describe('authenticated shell continuity', () => {
 		const shell = screen.getByTestId('neutral-authed-shell');
 		expect(shell.getAttribute('data-has-secondary-panel')).toBe('true');
 		expect(shell.getAttribute('data-panel-open')).toBe('true');
+		expect(shell.getAttribute('aria-hidden')).toBe('true');
+		expect(shell.hasAttribute('inert')).toBe(true);
 		expect(screen.getByTestId('neutral-authed-shell-rail')).toBeTruthy();
 		expect(screen.getByTestId('neutral-authed-shell-topbar')).toBeTruthy();
 		expect(screen.getByTestId('route-loading-content')).toBeTruthy();
@@ -356,7 +375,7 @@ describe('authenticated shell continuity', () => {
 			error: { responseStatusCode: 500, status: 500 },
 			status: 'error',
 		};
-		const retry = vi.fn();
+		const retry = vi.fn<() => void>();
 		const user = userEvent.setup();
 
 		render(
@@ -453,7 +472,7 @@ describe('authenticated shell continuity', () => {
 	});
 
 	test('keeps the staff index redirect target while rendering continuous content', async () => {
-		const StaffIndexRedirect = StaffIndexRoute.options.component;
+		const StaffIndexRedirect = routeComponent(StaffIndexRoute);
 		if (!StaffIndexRedirect) {
 			throw new Error('Staff index route must have a component');
 		}

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 using FluentAssertions;
@@ -14,10 +13,8 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
-using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
-using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -70,7 +67,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			result.ExternalStateStatus.Should().Be((int)ExternalStateStatus.Missing);
 
 			// Row stamped 4 Missing; recorded bounds kept as evidence.
-			await using var verify = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.JobDeadLetter.SingleAsync(d => d.Id == deadLetterId);
 			row.ExternalStateStatus.Should().Be((int)ExternalStateStatus.Missing);
 			row.ExternalStatePreparedAt.Should().NotBeNull("recorded bounds are kept");
@@ -97,7 +94,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 
 			// Audit trail records the real actor.
 			var audit = await verify.AuditLog
-				.Where(a => a.Action == AuditActions.JobDeadLetterTriageResolved)
+				.Where(a => a.Action == JobAuditActions.Job.DeadLetter.Triage.Resolved)
 				.Where(a => a.TargetId == deadLetterId)
 				.SingleOrDefaultAsync();
 			audit.Should().NotBeNull("the resolution is audit-logged against the real actor");
@@ -169,7 +166,13 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var unprivileged = await this._CreateUnprivilegedStaffUserAsync();
+		var unprivileged = await StaffUserTestHelper.CreateUnprivilegedStaffUserAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-dlq",
+			"NoPerm",
+			"Dlq"
+		);
 		var (deadLetterId, _, _) = await this._InsertDeadLetterAsync(
 			status: (int)ExternalStateStatus.Unclassified
 		);
@@ -184,7 +187,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
 			// Nothing changed: still Unclassified, no event row.
-			await using var verify = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verify.JobDeadLetter.SingleAsync(d => d.Id == deadLetterId);
 			row.ExternalStateStatus.Should().Be((int)ExternalStateStatus.Unclassified);
 			(await verify.JobDeadLetterEvent.AnyAsync(e => e.DeadLetterId == deadLetterId))
@@ -222,7 +225,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			problem.RootElement.GetProperty("detail").GetString()
 				.Should().Contain("Missing", "the conflict names the post-resolution state");
 
-			await using var verify = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			(await verify.JobDeadLetterEvent.CountAsync(e => e.DeadLetterId == deadLetterId))
 				.Should().Be(1, "exactly one evidence event exists after the race");
 		} finally {
@@ -245,7 +248,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 
 		try {
 			// Producer leg: dead-letter a real job_queue row through the engine.
-			await using (var dbContext = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture)) {
+			await using (var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
 				var row = new JobQueueItem { JobType = jobType };
 				await dbContext.JobQueue.AddAsync(row);
 				await dbContext.SaveChangesAsync();
@@ -288,14 +291,14 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			response.StatusCode.Should().Be(HttpStatusCode.OK);
 
 			// Final state: 4 Missing — out of the exempt class, retention-eligible again.
-			await using var verify = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+			await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var resolved = await verify.JobDeadLetter.SingleAsync(d => d.Id == deadLetterId);
 			resolved.ExternalStateStatus.Should().Be((int)ExternalStateStatus.Missing);
 		} finally {
 			if (deadLetterId != Guid.Empty) {
 				await this._CleanupAsync(deadLetterId);
 			}
-			await using var sweep = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+			await using var sweep = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			await sweep.Database.ExecuteSqlAsync(
 				$"DELETE FROM job_queue WHERE job_type = {jobType}"
 			);
@@ -344,34 +347,6 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			NullLogger<JobQueueProcessor>.Instance
 		);
 	}
-
-	private async Task<(string Token, Guid UserId)> _CreateUnprivilegedStaffUserAsync() {
-		var email = $"no-perms-dlq-{Guid.NewGuid():N}@example.com";
-
-		await using var db = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Dlq",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-
-		_ = db.Context.User.Add(user);
-		_ = await db.Context.SaveChangesAsync();
-
-		var userId = user.GetRequiredId();
-		var staffAccount = UserAccount.CreateStaffAccount(userId);
-		staffAccount.ValidateAccountType();
-		_ = db.Context.UserAccount.Add(staffAccount);
-		_ = await db.Context.SaveChangesAsync();
-
-		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-		return (token, userId);
-	}
-
 	private const string _EmptyJson = "{}";
 
 	private async Task<(Guid Id, Guid OriginalJobId, string JobType)> _InsertDeadLetterAsync(
@@ -399,7 +374,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 			"""
 		);
 
-		await using var verify = await SpecDbHelper.CreateDbContextForRetentionAsync(this._Fixture);
+		await using var verify = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var row = await verify.JobDeadLetter.SingleAsync(d => d.JobType == jobType);
 		var deadLetterIdValue = row.Id;
 		if (deadLetterIdValue is null) {

@@ -12,80 +12,38 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 	public Permission RESEND { get; }
 
 	public InvitationPermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View invitations",
-					Description = "View pending invitations"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les invitations",
-					Description = "Consulter les invitations en attente"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View invitations", "View pending invitations"),
+			fr: ("Voir les invitations", "Consulter les invitations en attente")
+		);
 
-		this.CREATE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create" })
+		this.CREATE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"create",
+			en: ("Create invitations", "Send people a link to join the tenant with assigned access"),
+			fr: (
+				"Créer des invitations",
+				"Envoyer un lien pour rejoindre le tenant avec les accès attribués"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Create invitations",
-					Description = "Send people a link to join the tenant with assigned access"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Créer des invitations",
-					Description = "Envoyer un lien pour rejoindre le tenant avec les accès attribués"
-				}
-			);
+		);
 
-		this.REVOKE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "revoke" })
+		this.REVOKE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"revoke",
+			en: ("Revoke invitations", "Invalidate a pending invitation so its link can no longer be used"),
+			fr: (
+				"Révoquer des invitations",
+				"Invalider une invitation en attente pour rendre son lien inutilisable"
 			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Revoke invitations",
-					Description = "Invalidate a pending invitation so its link can no longer be used"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Révoquer des invitations",
-					Description = "Invalider une invitation en attente pour rendre son lien inutilisable"
-				}
-			);
+		);
 
-		this.RESEND = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "resend" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Resend invitations",
-					Description = "Send the email for an existing pending invitation again"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Renvoyer les invitations",
-					Description = "Envoyer de nouveau le courriel d'une invitation en attente"
-				}
-			);
+		this.RESEND = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"resend",
+			en: ("Resend invitations", "Send the email for an existing pending invitation again"),
+			fr: ("Renvoyer les invitations", "Envoyer de nouveau le courriel d'une invitation en attente")
+		);
 	}
 }

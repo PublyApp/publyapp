@@ -27,9 +27,9 @@ If this fails, start Docker Desktop (or your chosen runtime) and try again.
 
 > **Windows users:** Docker Desktop must be running before you execute tests. WSL2 backend is recommended.
 
-### 2. .NET 10 SDK
+### 2. .NET 11 SDK
 
-The test project targets `net10.0`. Verify:
+The test project targets `net11.0`. Verify:
 
 ```bash
 dotnet --version

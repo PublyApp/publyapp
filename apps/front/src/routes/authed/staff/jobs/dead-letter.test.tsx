@@ -12,25 +12,45 @@
  * `Route.options.component`, and assert on the query-client spy — the
  * artefact, not an assistant.
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import type { JSX, ReactNode } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
+import type {
+	StaffDeadLetterRow,
+	StaffDeadLettersQueryVariables,
+	StaffRequeueDeadLetterInput,
+} from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
+
+/** Fake query result: only the fields the page reads, with rows already mapped
+ * (`toStaffDeadLetterRows` is mocked as identity below). */
+type FakeDeadLettersQuery = {
+	data: { data: StaffDeadLetterRow[]; nextCursor: string | undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: Error | null;
+};
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	navigate: vi.fn(),
-	requeueMutation: { mutateAsync: vi.fn(), isPending: false },
-	useStaffDeadLettersQuery: vi.fn(),
-	useStaffDeadLetterDetailQuery: vi.fn(),
+	useQuery: vi.fn<() => Record<string, unknown>>(),
+	invalidateQueries:
+		vi.fn<(filters: { queryKey: unknown[] }) => Promise<void>>(),
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	requeueMutation: {
+		mutateAsync:
+			vi.fn<
+				(input: StaffRequeueDeadLetterInput) => Promise<{ jobId: string }>
+			>(),
+		isPending: false,
+	},
+	useStaffDeadLettersQuery:
+		vi.fn<
+			(variables: StaffDeadLettersQueryVariables) => FakeDeadLettersQuery
+		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -41,11 +61,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 		useQueryClient: () => ({
 			invalidateQueries: mocks.invalidateQueries,
 		}),
-		useQuery: () => ({
-			data: null,
-			isPending: false,
-			isError: false,
-		}),
+		useQuery: () => mocks.useQuery(),
 	};
 });
 
@@ -105,37 +121,36 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
+		useStaffJobQueueQuery: () => mocks.useQuery(),
+		useStaffSystemJobDefinitionsQuery: () => mocks.useQuery(),
+		useStaffDeadLetterDetailsQuery: () => mocks.useQuery(),
 		invalidateStaffJobsQueries: (queryClient: {
 			invalidateQueries: (arg: unknown) => void;
 		}) =>
 			queryClient.invalidateQueries({
 				queryKey: ['staff', 'staff-jobs'],
 			}),
-		toStaffDeadLetterRows: vi.fn((items) => items ?? []),
+		toStaffDeadLetterRows: vi.fn<
+			(rows: StaffDeadLetterRow[] | null | undefined) => StaffDeadLetterRow[]
+		>((items) => items ?? []),
 		useStaffDeadLettersQuery: mocks.useStaffDeadLettersQuery,
-		useStaffRequeueDeadLetterMutation: vi.fn(() => ({
+		useStaffRequeueDeadLetterMutation: vi.fn<
+			() => {
+				mutateAsync: typeof mocks.requeueMutation.mutateAsync;
+				isPending: boolean;
+			}
+		>(() => ({
 			mutateAsync: mocks.requeueMutation.mutateAsync,
 			isPending: mocks.requeueMutation.isPending,
 		})),
-		useStaffDeadLetterDetailQuery: mocks.useStaffDeadLetterDetailQuery,
-		staffDeadLetterDetailsQueryOptions: {
-			queryKey: (_vars: { deadLetterId: string }) => [
-				'staff',
-				'staff-jobs',
-				'dead-letter',
-				'detail',
-				_vars.deadLetterId,
-			],
-		},
 	};
 });
 
 vi.mock('@org/shared-ts/lib/api-failure/to-api-failure', () => ({
-	getFailureMessage: vi.fn(
-		(_failure, options?: { fallback?: string }) =>
-			options?.fallback ?? 'An error occurred',
+	getFailureMessage: vi.fn<typeof getFailureMessage>(
+		(_failure, options) => options?.fallback ?? 'An error occurred',
 	),
-	toApiFailure: vi.fn((error: unknown) => ({
+	toApiFailure: vi.fn<(error: unknown) => { status: number }>((error) => ({
 		status: (error as { status?: number })?.status ?? 500,
 	})),
 }));
@@ -150,6 +165,7 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		variant,
 		...props
 	}: {
@@ -157,6 +173,7 @@ vi.mock('~/components/ui/button', () => ({
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 		variant?: string;
 	}) =>
 		createElement(
@@ -164,7 +181,8 @@ vi.mock('~/components/ui/button', () => ({
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				'data-variant': variant,
 				...props,
 			},
@@ -371,10 +389,9 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
+
+import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
 describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	beforeEach(() => {
@@ -388,7 +405,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			isFetching: false,
 			error: null,
 		});
-		mocks.useStaffDeadLetterDetailQuery.mockReturnValue({
+		setDeadLetterDetailQuery(mocks, {
 			data: null,
 			isPending: false,
 		});
@@ -409,7 +426,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			error: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText(
@@ -420,7 +437,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 	});
 
 	test('requeue calls invalidateQueries with [staff, staff-jobs] after successful mutateAsync', async () => {
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Open the row's action menu, then click the Requeue item.
 		const rowTrigger = await screen.findByTestId('row-dl-1');
@@ -450,7 +467,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 			new Error('Requeue failed'),
 		);
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		const rowTrigger = await screen.findByTestId('row-dl-1');
 		fireEvent.click(rowTrigger);

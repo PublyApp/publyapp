@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
@@ -14,11 +13,9 @@ namespace PublyApp.Api.Modules.Posts.Entities;
 /// publishes as a reply to the segment before it. Its images (0-4) live in
 /// <see cref="PostSegmentMediaAsset"/>.
 /// </summary>
-[Table("post_segments")]
 public class PostSegment : BaseAttributes, ITenantEntity {
 	private Tenant? _Tenant;
 
-	[Column("tenant_id")]
 	public required Guid TenantId { get; set; }
 	[JsonIgnore]
 	public Tenant Tenant {
@@ -26,7 +23,6 @@ public class PostSegment : BaseAttributes, ITenantEntity {
 		set { this._Tenant = value; }
 	}
 
-	[Column("post_id")]
 	public required Guid PostId { get; set; }
 	[JsonIgnore]
 	public Post Post {
@@ -36,9 +32,7 @@ public class PostSegment : BaseAttributes, ITenantEntity {
 	private Post? _Post;
 
 	/// <summary>1-based order among the follow-up segments (segment number - 1).</summary>
-	[Column("position")]
 	public int Position { get; set; }
 
-	[Column("body")]
 	public required string Body { get; set; }
 }

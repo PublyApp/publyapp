@@ -19,6 +19,8 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
+import { toPosixPath } from './path-utils.ts';
+
 export type GitIgnoreChecker = (absolutePaths: string[]) => Set<string>;
 
 const isInsideWorkTree = (repositoryRoot: string): boolean => {
@@ -29,6 +31,38 @@ const isInsideWorkTree = (repositoryRoot: string): boolean => {
 	);
 	return probeResult.status === 0 && probeResult.stdout.trim() === 'true';
 };
+
+const runCheckIgnore = (
+	repositoryRoot: string,
+	relativePaths: string[],
+): string => {
+	const result = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
+		cwd: repositoryRoot,
+		encoding: 'utf8',
+		input: `${relativePaths.join('\0')}\0`,
+	});
+
+	if (result.error !== undefined) {
+		throw new Error(`failed to run git check-ignore: ${result.error.message}`);
+	}
+	if (result.status !== 0 && result.status !== 1) {
+		throw new Error(
+			`git check-ignore failed with status ${String(result.status)}: ${result.stderr}`,
+		);
+	}
+	return result.stdout;
+};
+
+const parseIgnoredPaths = (
+	repositoryRoot: string,
+	stdout: string,
+): Set<string> =>
+	new Set(
+		stdout
+			.split('\0')
+			.filter((relativePath) => relativePath.length > 0)
+			.map((relativePath) => path.resolve(repositoryRoot, relativePath)),
+	);
 
 export const createGitIgnoreChecker = (
 	repositoryRoot: string,
@@ -43,33 +77,11 @@ export const createGitIgnoreChecker = (
 		}
 
 		const relativePaths = absolutePaths.map((absolutePath) =>
-			path.relative(repositoryRoot, absolutePath).split(path.sep).join('/'),
+			toPosixPath(path.relative(repositoryRoot, absolutePath)),
 		);
-		const result = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
-			cwd: repositoryRoot,
-			encoding: 'utf8',
-			input: `${relativePaths.join('\0')}\0`,
-		});
-
-		if (result.error !== undefined) {
-			throw new Error(
-				`failed to run git check-ignore: ${result.error.message}`,
-			);
-		}
-		if (result.status !== 0 && result.status !== 1) {
-			throw new Error(
-				`git check-ignore failed with status ${String(result.status)}: ${result.stderr}`,
-			);
-		}
-
-		const ignored = new Set<string>();
-		if (result.stdout.length > 0) {
-			for (const relativePath of result.stdout.split('\0')) {
-				if (relativePath.length > 0) {
-					ignored.add(path.resolve(repositoryRoot, relativePath));
-				}
-			}
-		}
-		return ignored;
+		return parseIgnoredPaths(
+			repositoryRoot,
+			runCheckIgnore(repositoryRoot, relativePaths),
+		);
 	};
 };

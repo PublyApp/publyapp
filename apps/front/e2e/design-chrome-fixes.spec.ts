@@ -83,6 +83,23 @@ const seedDarkTheme = async (page: Page): Promise<void> => {
 		.toBe(true);
 };
 
+// Filters the staff tenants list down to Acme, waits for the table to settle
+// on that single row, then resolves the tenant detail path from the link's
+// href. The tests below are about filter menus, not list navigation, so they
+// go to the detail page by URL instead of clicking a link that a re-render
+// could detach.
+const findAcmeTenantPathname = async (page: Page): Promise<string> => {
+	const rows = page.getByTestId('staff-tenants-table-rows');
+	await expect(rows).toBeVisible();
+	await page.getByTestId('staff-tenants-table-search').fill('Acme Corporation');
+	await expect(rows.locator('[data-slot="table-row"]')).toHaveCount(1);
+	const href = await rows
+		.getByRole('link', { name: 'Acme Corporation' })
+		.getAttribute('href');
+	expect(href).toMatch(/\/staff\/tenants\/[0-9a-f-]{36}$/);
+	return new URL(href ?? '', page.url()).pathname;
+};
+
 test.describe(
 	'FIX-3: design-system chrome rulings',
 	{ tag: ['@design', '@806'] },
@@ -126,17 +143,7 @@ test.describe(
 			await page.goto('/staff/tenants');
 			await seedDarkTheme(page);
 
-			await expect(page.getByTestId('staff-tenants-table-rows')).toBeVisible();
-			await page
-				.getByTestId('staff-tenants-table-search')
-				.fill('Acme Corporation');
-			const acmeLink = page
-				.getByRole('link', { name: 'Acme Corporation' })
-				.first();
-			await expect(acmeLink).toBeVisible();
-			await acmeLink.click();
-			await page.waitForURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
-			const tenantPathname = new URL(page.url()).pathname;
+			const tenantPathname = await findAcmeTenantPathname(page);
 			await page.goto(`${tenantPathname}/users`);
 			await expect(
 				page.getByTestId('staff-tenant-users-table-rows'),
@@ -216,17 +223,7 @@ test.describe(
 		}) => {
 			await loginAsStaffAdmin(page);
 			await page.goto('/staff/tenants');
-			await expect(page.getByTestId('staff-tenants-table-rows')).toBeVisible();
-			await page
-				.getByTestId('staff-tenants-table-search')
-				.fill('Acme Corporation');
-			const acmeLink = page
-				.getByRole('link', { name: 'Acme Corporation' })
-				.first();
-			await expect(acmeLink).toBeVisible();
-			await acmeLink.click();
-			await page.waitForURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
-			const tenantPathname = new URL(page.url()).pathname;
+			const tenantPathname = await findAcmeTenantPathname(page);
 			await page.goto(`${tenantPathname}/roles`);
 
 			await page

@@ -3,19 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
 import { getExpectedJobLanes } from './check-ci-gate-aggregation.ts';
 import { createCiLaneResult, type StepResult } from './ci-lane-result.ts';
+import { repoRoot } from './repo-root.ts';
 
-const repoRoot = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
 const scriptPath = path.join(
-	repoRoot,
+	repoRoot(),
 	'packages/scripts-ts/src/ci-lane-result.ts',
 );
 

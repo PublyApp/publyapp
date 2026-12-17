@@ -29,7 +29,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -124,7 +124,7 @@ describe('ChartCard series', () => {
 				query={queryOf({
 					isError: true,
 					error: new Error('boom'),
-					refetch: vi.fn(),
+					refetch: vi.fn<() => void>(),
 				})}
 			/>,
 		);
@@ -220,7 +220,7 @@ describe('ChartCard series', () => {
 
 describe('KpiCard error', () => {
 	test('a failed KPI is a compact error, not the page-scale error surface', () => {
-		const refetch = vi.fn();
+		const refetch = vi.fn<() => void>();
 		render(
 			<KpiCard
 				testId="staff-dashboard-kpi-audit-events"
@@ -240,7 +240,7 @@ describe('KpiCard error', () => {
 		expect(within(card).getByText('—')).toBeTruthy();
 		// One small line and a small retry, no page pictogram/title/44px button.
 		expect(within(card).getByText('Could not load the data')).toBeTruthy();
-		expect(card.querySelector('.publy-state-icon-cluster')).toBeNull();
+		expect(card.querySelector('[aria-hidden="true"] svg.size-8')).toBeNull();
 		expect(card.querySelector('h1, h2, h3')).toBeNull();
 		const retry = within(card).getByRole('button', { name: 'Retry' });
 		expect(retry.className).toContain('h-7');

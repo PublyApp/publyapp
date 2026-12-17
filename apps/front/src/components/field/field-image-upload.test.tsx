@@ -10,14 +10,21 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type UploadOptions = {
+	onSuccess: (result: { url?: string }) => void;
+	onError: (error: unknown) => void;
+};
+type UploadMutate = (variables: { file: File }, options: UploadOptions) => void;
+
 const mocks = vi.hoisted(() => ({
-	useUploadStaffImageMutation: vi.fn(),
-	toastSuccess: vi.fn(),
+	useUploadStaffImageMutation:
+		vi.fn<() => { mutate: UploadMutate; isPending: boolean }>(),
+	toastSuccess: vi.fn<(message: string) => void>(),
 	API_ORIGIN: 'https://api.test.example',
 }));
 
@@ -44,16 +51,24 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
-			{ type: type ?? 'button', onClick, disabled, ...props },
+			{
+				type: type ?? 'button',
+				onClick,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
+				...props,
+			},
 			children,
 		),
 }));
@@ -105,6 +120,7 @@ const ImageUploadHarness = ({
 	helperText?: string;
 } = {}) => {
 	const methods = useForm({ defaultValues: { logoUrl: '' } });
+	const logoUrl = useWatch({ control: methods.control, name: 'logoUrl' });
 
 	return (
 		<Form methods={methods} onSubmit={methods.handleSubmit(() => undefined)}>
@@ -114,7 +130,7 @@ const ImageUploadHarness = ({
 				previewName="Acme"
 				helperText={helperText}
 			/>
-			<output data-testid="logo-url-value">{methods.watch('logoUrl')}</output>
+			<output data-testid="logo-url-value">{logoUrl}</output>
 			<output data-testid="is-dirty">
 				{String(methods.formState.isDirty)}
 			</output>
@@ -155,7 +171,7 @@ describe('Field.ImageUpload', () => {
 	// field's touched state never flipped on blur.
 	test('RHF focuses the file input on a submit-time validation error', async () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 
@@ -170,7 +186,7 @@ describe('Field.ImageUpload', () => {
 
 	test('carries the RHF field name and marks the field touched on blur', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 
@@ -185,7 +201,7 @@ describe('Field.ImageUpload', () => {
 	});
 
 	test('rejects a file with a disallowed MIME type without uploading', () => {
-		const mutate = vi.fn();
+		const mutate = vi.fn<UploadMutate>();
 		mocks.useUploadStaffImageMutation.mockReturnValue({
 			mutate,
 			isPending: false,
@@ -207,7 +223,7 @@ describe('Field.ImageUpload', () => {
 	});
 
 	test('rejects a file over the 2 MB size limit without uploading', () => {
-		const mutate = vi.fn();
+		const mutate = vi.fn<UploadMutate>();
 		mocks.useUploadStaffImageMutation.mockReturnValue({
 			mutate,
 			isPending: false,
@@ -398,7 +414,7 @@ describe('Field.ImageUpload', () => {
 
 	test('shows a busy state while the upload is pending', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: true,
 		});
 
@@ -412,7 +428,7 @@ describe('Field.ImageUpload', () => {
 
 	test('renders the passed helperText when there is neither a field error nor a local error', () => {
 		mocks.useUploadStaffImageMutation.mockReturnValue({
-			mutate: vi.fn(),
+			mutate: vi.fn<UploadMutate>(),
 			isPending: false,
 		});
 

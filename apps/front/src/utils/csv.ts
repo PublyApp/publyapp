@@ -1,6 +1,7 @@
 export type CsvValue = string | number | null | undefined;
 
 const neutralizeFormula = (value: string): string => {
+	// oxlint-disable-next-line eslint/no-control-regex -- strips C0 control characters on purpose
 	const prefix = value.replace(/^[\u0000-\u001f\s]+/g, '')[0];
 	if (prefix === '=' || prefix === '+' || prefix === '-' || prefix === '@') {
 		return `'${value}`;

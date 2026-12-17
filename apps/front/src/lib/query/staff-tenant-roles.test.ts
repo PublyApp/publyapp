@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
-	getOrCreateStaffClient: vi.fn(),
+	getOrCreateStaffClient: vi.fn<() => StubApiClient>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -14,7 +15,6 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	buildStaffTenantPermissionCatalogOptions,
 	buildStaffTenantPermissionCatalogGroups,
-	buildStaffTenantPermissionGroupColumns,
 	buildCreateStaffTenantRoleBody,
 	buildFindStaffTenantRoleMembersQueryParameters,
 	buildResolveStaffTenantRoleMemberAssignmentsBody,
@@ -36,6 +36,7 @@ import {
 	toStaffTenantRolePermissionKeys,
 	toStaffTenantRoleRows,
 } from '~/lib/query/staff-tenant-roles';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 
 import type {
 	FindTenantRolePermissionsAsStaffResult,
@@ -48,43 +49,6 @@ import type {
 beforeEach(() => {
 	vi.clearAllMocks();
 });
-
-/** A Kiota payload with its `getValue()` wrappers recursively stripped. */
-type Unwrapped =
-	| string
-	| number
-	| boolean
-	| null
-	| Unwrapped[]
-	| { [key: string]: Unwrapped };
-
-const unwrapUntyped = (value: unknown): Unwrapped => {
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'getValue' in value &&
-		typeof (value as { getValue?: unknown }).getValue === 'function'
-	) {
-		return unwrapUntyped((value as { value?: unknown }).value);
-	}
-
-	if (Array.isArray(value)) {
-		return value.map((item) => unwrapUntyped(item));
-	}
-
-	if (value && typeof value === 'object') {
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-				key,
-				unwrapUntyped(nested),
-			]),
-		);
-	}
-
-	// Exhaustive by construction: primitives pass through, wrappers/arrays/
-	// objects recurse. The cast documents the invariant TS cannot infer.
-	return value as Unwrapped;
-};
 
 describe('buildFindStaffTenantRolesQueryParameters', () => {
 	test('trims supported values and stringifies page size', () => {
@@ -182,7 +146,9 @@ describe('buildStaffTenantPermissionCatalogOptions', () => {
 
 describe('staffTenantPermissionCatalogQueryOptions', () => {
 	test('scopes the request and cache key to the active language', async () => {
-		const getCatalog = vi.fn().mockResolvedValue({ additionalData: {} });
+		const getCatalog = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue({ additionalData: {} });
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: {
 				permissions: {
@@ -217,72 +183,6 @@ describe('staffTenantPermissionCatalogQueryOptions', () => {
 });
 
 describe('buildStaffTenantPermissionCatalogGroups', () => {
-	test('assigns all 13 canonical modules to the design column flows', () => {
-		const moduleKeys = [
-			'posts',
-			'media',
-			'calendar',
-			'channels',
-			'approvals',
-			'analytics',
-			'members',
-			'invitations',
-			'roles',
-			'settings',
-			'billing',
-			'audit_logs',
-			'modules',
-		];
-		const groups = moduleKeys.map((moduleKey) => ({
-			moduleKey,
-			moduleLabel: moduleKey,
-			options: [],
-		}));
-
-		const [leftGroups, rightGroups] =
-			buildStaffTenantPermissionGroupColumns(groups);
-
-		expect(leftGroups.map((group) => group.moduleKey)).toEqual([
-			'posts',
-			'media',
-			'calendar',
-			'invitations',
-			'audit_logs',
-			'modules',
-		]);
-		expect(rightGroups.map((group) => group.moduleKey)).toEqual([
-			'channels',
-			'approvals',
-			'analytics',
-			'members',
-			'settings',
-			'billing',
-			'roles',
-		]);
-	});
-
-	test('appends future modules in catalog order to the shorter column', () => {
-		const groups = ['posts', 'channels', 'future_a', 'future_b'].map(
-			(moduleKey) => ({
-				moduleKey,
-				moduleLabel: moduleKey,
-				options: [],
-			}),
-		);
-
-		const [leftGroups, rightGroups] =
-			buildStaffTenantPermissionGroupColumns(groups);
-
-		expect(leftGroups.map((group) => group.moduleKey)).toEqual([
-			'posts',
-			'future_a',
-		]);
-		expect(rightGroups.map((group) => group.moduleKey)).toEqual([
-			'channels',
-			'future_b',
-		]);
-	});
-
 	test('orders every known module in the canonical matrix sequence', () => {
 		const shuffledModuleKeys = [
 			'modules',
@@ -454,8 +354,8 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			tone: '6',
 		});
 
-		expect(unwrapUntyped(body.icon)).toBe('briefcase');
-		expect(unwrapUntyped(body.tone)).toBe('6');
+		expect(untypedToJson(body.icon)).toBe('briefcase');
+		expect(untypedToJson(body.tone)).toBe('6');
 	});
 
 	test('includes a trimmed description without serializing permission keys', () => {
@@ -464,8 +364,8 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			description: '  Can review approvals  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
-		expect(unwrapUntyped(body.description)).toBe('Can review approvals');
+		expect(untypedToJson(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.description)).toBe('Can review approvals');
 		expect(body.permissionKeys).toBeUndefined();
 	});
 
@@ -475,7 +375,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			description: '   ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeUndefined();
 		expect(body.permissionKeys).toBeUndefined();
 	});
@@ -486,7 +386,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			permissionKeys: ['tenant.users.manage', 'tenant.users.read'],
 		});
 
-		expect(unwrapUntyped(body.permissionKeys)).toEqual([
+		expect(untypedToJson(body.permissionKeys)).toEqual([
 			'tenant.users.manage',
 			'tenant.users.read',
 		]);
@@ -499,7 +399,7 @@ describe('buildCreateStaffTenantRoleBody', () => {
 			name: '  Approvers  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('  Approvers  ');
+		expect(untypedToJson(body.name)).toBe('  Approvers  ');
 	});
 });
 
@@ -511,8 +411,8 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			tone: '6',
 		});
 
-		expect(unwrapUntyped(body.icon)).toBe('briefcase');
-		expect(unwrapUntyped(body.tone)).toBe('6');
+		expect(untypedToJson(body.icon)).toBe('briefcase');
+		expect(untypedToJson(body.tone)).toBe('6');
 	});
 
 	test('includes a trimmed description when provided', () => {
@@ -521,8 +421,8 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '  Can review approvals  ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
-		expect(unwrapUntyped(body.description)).toBe('Can review approvals');
+		expect(untypedToJson(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.description)).toBe('Can review approvals');
 	});
 
 	test('clears description with null when the value is blank', () => {
@@ -531,7 +431,7 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '   ',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeNull();
 	});
 
@@ -544,7 +444,7 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 			description: '',
 		});
 
-		expect(unwrapUntyped(body.name)).toBe('Approvers');
+		expect(untypedToJson(body.name)).toBe('Approvers');
 		expect(body.description).toBeNull();
 	});
 
@@ -562,15 +462,17 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 
 describe('deleteStaffTenantRoleMutationOptions', () => {
 	test('uses the generated tenant role delete client path', async () => {
-		const deleteRole = vi.fn().mockResolvedValue({
-			key: 'tenant-role-deleted-success',
-			message: 'Tenant role deleted successfully',
-		});
-		const byRoleId = vi.fn((roleId: string) => ({
+		const deleteRole = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue({
+				key: 'tenant-role-deleted-success',
+				message: 'Tenant role deleted successfully',
+			});
+		const byRoleId = vi.fn<(roleId: string) => object>((roleId) => ({
 			delete: deleteRole,
 			roleId,
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -608,16 +510,20 @@ describe('deleteStaffTenantRoleMutationOptions', () => {
 
 describe('assignStaffTenantRolePermissionMutationOptions', () => {
 	test('calls tenant role permission assignment path', async () => {
-		const post = vi.fn().mockResolvedValue(undefined);
-		const byPermissionKey = vi.fn((permissionKey: string) => ({
-			post,
-			permissionKey,
-		}));
-		const permissions = vi.fn(() => ({ byPermissionKey }));
-		const byRoleId = vi.fn(() => ({
+		const post = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byPermissionKey = vi.fn<(permissionKey: string) => object>(
+			(permissionKey) => ({
+				post,
+				permissionKey,
+			}),
+		);
+		const permissions = vi.fn<() => object>(() => ({ byPermissionKey }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			permissions: permissions(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -657,16 +563,20 @@ describe('assignStaffTenantRolePermissionMutationOptions', () => {
 
 describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 	test('calls tenant role permission unassignment path', async () => {
-		const deletePermission = vi.fn().mockResolvedValue(undefined);
-		const byPermissionKey = vi.fn((permissionKey: string) => ({
-			delete: deletePermission,
-			permissionKey,
-		}));
-		const permissions = vi.fn(() => ({ byPermissionKey }));
-		const byRoleId = vi.fn(() => ({
+		const deletePermission = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byPermissionKey = vi.fn<(permissionKey: string) => object>(
+			(permissionKey) => ({
+				delete: deletePermission,
+				permissionKey,
+			}),
+		);
+		const permissions = vi.fn<() => object>(() => ({ byPermissionKey }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			permissions: permissions(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -708,16 +618,20 @@ describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 
 describe('assignStaffTenantRoleUserMutationOptions', () => {
 	test('calls the per-member tenant role assignment (toggle) path', async () => {
-		const post = vi.fn().mockResolvedValue(undefined);
-		const byUser_account_id = vi.fn((userAccountId: string) => ({
-			post,
-			userAccountId,
-		}));
-		const users = vi.fn(() => ({ byUser_account_id }));
-		const byRoleId = vi.fn(() => ({
+		const post = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byUser_account_id = vi.fn<(userAccountId: string) => object>(
+			(userAccountId) => ({
+				post,
+				userAccountId,
+			}),
+		);
+		const users = vi.fn<() => object>(() => ({ byUser_account_id }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			users: users(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -755,16 +669,20 @@ describe('assignStaffTenantRoleUserMutationOptions', () => {
 
 describe('unassignStaffTenantRoleUserMutationOptions', () => {
 	test('calls the per-member tenant role unassignment (toggle) path', async () => {
-		const deleteMember = vi.fn().mockResolvedValue(undefined);
-		const byUser_account_id = vi.fn((userAccountId: string) => ({
-			delete: deleteMember,
-			userAccountId,
-		}));
-		const users = vi.fn(() => ({ byUser_account_id }));
-		const byRoleId = vi.fn(() => ({
+		const deleteMember = vi
+			.fn<() => Promise<object | undefined>>()
+			.mockResolvedValue(undefined);
+		const byUser_account_id = vi.fn<(userAccountId: string) => object>(
+			(userAccountId) => ({
+				delete: deleteMember,
+				userAccountId,
+			}),
+		);
+		const users = vi.fn<() => object>(() => ({ byUser_account_id }));
+		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
 			users: users(),
 		}));
-		const byTenantId = vi.fn((tenantId: string) => ({
+		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
 			roles: {
 				byRoleId,
 			},
@@ -967,7 +885,7 @@ describe('buildUpdateStaffTenantRoleBody description branch', () => {
 
 describe('invalidateStaffTenantRoles', () => {
 	test('invalidates the shared staff-tenant-roles scope prefix', () => {
-		const invalidateQueries = vi.fn();
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantRoles({ invalidateQueries } satisfies Pick<
 			QueryClient,
@@ -1167,7 +1085,7 @@ describe('buildResolveStaffTenantRoleMemberAssignmentsBody', () => {
 			'user-account-2',
 		]);
 
-		expect(unwrapUntyped(body.userAccountIds)).toEqual([
+		expect(untypedToJson(body.userAccountIds)).toEqual([
 			'user-account-1',
 			'user-account-2',
 		]);
@@ -1176,7 +1094,7 @@ describe('buildResolveStaffTenantRoleMemberAssignmentsBody', () => {
 	test('serializes an empty id list as an empty array', () => {
 		const body = buildResolveStaffTenantRoleMemberAssignmentsBody([]);
 
-		expect(unwrapUntyped(body.userAccountIds)).toEqual([]);
+		expect(untypedToJson(body.userAccountIds)).toEqual([]);
 	});
 });
 

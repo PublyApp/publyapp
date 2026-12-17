@@ -4,7 +4,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	redirect: vi.fn((options: unknown) => options),
+	redirect: vi.fn<
+		(options: Record<string, unknown>) => Record<string, unknown>
+	>((options) => options),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -27,7 +29,9 @@ describe('staff tenant users/invite legacy route', () => {
 			beforeLoad({
 				params: { tenantId: '11111111-1111-1111-1111-111111111111' },
 			}),
-		).toThrow();
+		).toThrow(
+			expect.objectContaining({ to: '/staff/tenants/$tenantId/users' }),
+		);
 
 		expect(mocks.redirect).toHaveBeenCalledWith({
 			to: '/staff/tenants/$tenantId/users',

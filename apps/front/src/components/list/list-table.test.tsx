@@ -110,7 +110,12 @@ const Harness = ({
 
 describe('ListTable', () => {
 	test('renders the rows, the pinned totals and the sticky header offset', () => {
-		render(<Harness sorting={[]} onSortingChange={vi.fn()} />);
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
 
 		expect(screen.getByText('Acme')).toBeTruthy();
 		expect(screen.getByText('Globex')).toBeTruthy();
@@ -123,22 +128,22 @@ describe('ListTable', () => {
 	});
 
 	test('a header click asks for a sort', () => {
-		const onSortingChange = vi.fn();
+		const onSortingChange = vi.fn<(next: SortingState) => void>();
 		render(<Harness sorting={[]} onSortingChange={onSortingChange} />);
 		fireEvent.click(screen.getByRole('button', { name: /Organisation/ }));
 		expect(onSortingChange).toHaveBeenCalledWith([{ id: 'name', desc: false }]);
 	});
 
 	test('selection renders per-row checkboxes and reports a toggle', () => {
-		const onToggle = vi.fn();
+		const onToggle = vi.fn<(id: string) => void>();
 		render(
 			<Harness
 				sorting={[]}
-				onSortingChange={vi.fn()}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
 				selection={{
 					selectedIds: new Set(),
 					onToggle,
-					onToggleAll: vi.fn(),
+					onToggleAll: vi.fn<(ids: string[]) => void>(),
 				}}
 			/>,
 		);
@@ -150,7 +155,13 @@ describe('ListTable', () => {
 	});
 
 	test('an empty list shows the empty content and no rows', () => {
-		render(<Harness sorting={[]} onSortingChange={vi.fn()} data={[]} />);
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+				data={[]}
+			/>,
+		);
 		expect(screen.getByText('Vide')).toBeTruthy();
 	});
 
@@ -158,7 +169,12 @@ describe('ListTable', () => {
 	// pinned toolbar and header and, being later in the DOM, painted over them
 	// while scrolling. The scale now puts it above the row's own cells only.
 	test('the sticky first column stays below the pinned header and toolbar', () => {
-		render(<Harness sorting={[]} onSortingChange={vi.fn()} />);
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
 
 		const pinned = document.querySelectorAll('td.sticky');
 		expect(pinned.length).toBeGreaterThan(0);
@@ -183,7 +199,12 @@ describe('ListTable', () => {
 	// a fixed header and the totals, which are the last thing in the box —
 	// nothing (no partial row) can show under them.
 	test('the totals are pinned at the bottom of the scrolling box', () => {
-		render(<Harness sorting={[]} onSortingChange={vi.fn()} />);
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
 
 		const head = document.querySelector('[data-pinned-head]');
 		const box = head?.parentElement;
@@ -221,7 +242,12 @@ describe('ListTable', () => {
 		}
 		vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 
-		render(<Harness sorting={[]} onSortingChange={vi.fn()} />);
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
 		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
 		const scroller = head.nextElementSibling as HTMLElement;
 		const foot = document.querySelector('[data-pinned-foot]') as HTMLElement;
@@ -252,7 +278,7 @@ describe('ListTable', () => {
 		render(
 			<Harness
 				sorting={[]}
-				onSortingChange={vi.fn()}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
 				totals={
 					new Map([
 						['name', '15 membres'],
@@ -275,7 +301,11 @@ describe('ListTable', () => {
 	// foot anyway left an empty 40px ruled bar under the last row.
 	test('an empty totals map renders no pinned foot', () => {
 		render(
-			<Harness sorting={[]} onSortingChange={vi.fn()} totals={new Map()} />,
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+				totals={new Map()}
+			/>,
 		);
 
 		expect(document.querySelector('[data-pinned-foot]')).toBeNull();

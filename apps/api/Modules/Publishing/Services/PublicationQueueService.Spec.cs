@@ -90,7 +90,7 @@ public sealed class PublicationQueueServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnOnlyTheCallingTenantsNonTerminalRowsForTheAccount() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantA, accountA, userA) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		var (tenantB, accountB, userB) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		var scheduledId = await PublicationQueueServiceSpec._SeedPublicationAsync(
@@ -117,7 +117,7 @@ public sealed class PublicationQueueServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldExcludeNeedsReviewRowsSoAReconnectNeverResumesOrRelabelsThem() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		var pausedId = await PublicationQueueServiceSpec._SeedPublicationAsync(
 			db, tenantId, accountId, userId,
@@ -141,7 +141,7 @@ public sealed class PublicationQueueServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldExcludePublishedAndFailedRows() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		var scheduledId = await PublicationQueueServiceSpec._SeedPublicationAsync(
 			db, tenantId, accountId, userId,
@@ -171,7 +171,7 @@ public sealed class PublicationQueueServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnAnEmptyListWhenTheAccountHasNoQueuedRows() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantId, accountId, userId) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		await PublicationQueueServiceSpec._SeedPublicationAsync(
 			db, tenantId, accountId, userId,
@@ -189,7 +189,7 @@ public sealed class PublicationQueueServiceSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldHideRowsWhenQueriedFromAnotherTenant() {
-		using var db = await SpecDbHelper.OpenNewDbContextAsync(this._Fixture);
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var (tenantA, accountA, userA) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		var (tenantB, _, _) = await PublicationQueueServiceSpec._SeedTenantAndAccountAsync(db);
 		await PublicationQueueServiceSpec._SeedPublicationAsync(

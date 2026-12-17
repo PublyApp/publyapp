@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
@@ -14,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -84,7 +84,7 @@ public sealed class UpdateStaffUserEmailSpec : IClassFixture<ApiFixture> {
 			persistedEmail.Should().Be(expectedEmail);
 
 			var auditLog = await this._GetLatestAuditLogAsync(
-				AuditActions.StaffUserEmailUpdated,
+				UserAuditActions.Staff.User.Email.Updated,
 				userId
 			);
 			auditLog.Should().NotBeNull();

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -12,7 +11,6 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -454,36 +452,25 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		}
 		emails.Sort(StringComparer.OrdinalIgnoreCase);
 
-		List<string> visitedEmails = [];
-		string? cursor = null;
-		int pages = 0;
-		do {
-			using HttpResponseMessage response = await this._Http.SendAsync(
-				FindStaffInvitationsSpec._CreateFindRequest(
-					staffToken,
-					limit: 1,
-					sortId: "email",
-					sortOrder: "asc",
-					cursor: cursor
-				)
-			);
-
-			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			FindResponse? page = await response.Content
-				.ReadFromJsonAsync<FindResponse>();
-			_ = page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedEmails.AddRange(page.Data.Select(item => item.Email));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			_ = pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			InvitationListItemDto
+		>(
+			this._Http,
+			cursor => FindStaffInvitationsSpec._CreateFindRequest(
+				staffToken,
+				limit: 1,
+				sortId: "email",
+				sortOrder: "asc",
+				cursor: cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
 
 		// The walk covers the whole list: no row may repeat, and our three
 		// rows must come out once each, in keyset order relative to each other.
+		var visitedEmails = items.Select(item => item.Email).ToList();
 		_ = visitedEmails.Should().OnlyHaveUniqueItems();
 		_ = visitedEmails.Where(emails.Contains).Should().Equal(emails);
 	}
@@ -523,33 +510,22 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			acceptedSpecs.Add((id, acceptedAt));
 		}
 
-		List<Guid> visitedIds = [];
-		string? cursor = null;
-		int pages = 0;
-		do {
-			using HttpResponseMessage response = await this._Http.SendAsync(
-				FindStaffInvitationsSpec._CreateFindRequest(
-					staffToken,
-					limit: 1,
-					sortId: "accepted_at",
-					sortOrder: "asc",
-					cursor: cursor
-				)
-			);
-
-			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			FindResponse? page = await response.Content
-				.ReadFromJsonAsync<FindResponse>();
-			_ = page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(item => item.Id));
-			cursor = page.NextCursor;
-
-			// Guard against an infinite loop if the tie-breaker/cursor filter regresses.
-			_ = pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			InvitationListItemDto
+		>(
+			this._Http,
+			cursor => FindStaffInvitationsSpec._CreateFindRequest(
+				staffToken,
+				limit: 1,
+				sortId: "accepted_at",
+				sortOrder: "asc",
+				cursor: cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(item => item.Id).ToList();
 
 		// The walk covers the whole list: no row may repeat across pages.
 		_ = visitedIds.Should().OnlyHaveUniqueItems();
@@ -611,52 +587,40 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		await this._SwapStaffInvitationIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
 
-		List<Guid> visitedIds = new();
-		List<DateTime> visitedCreatedAt = new();
-		string? cursor = null;
-		int pages = 0;
-		do {
-			using HttpResponseMessage response = await this._Http.SendAsync(
-				FindStaffInvitationsSpec._CreateFindRequest(
-					staffToken,
-					limit: 1,
-					sortId: "created_at",
-					sortOrder: "asc",
-					cursor: cursor
-				)
-			);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			InvitationListItemDto
+		>(
+			this._Http,
+			cursor => FindStaffInvitationsSpec._CreateFindRequest(
+				staffToken,
+				limit: 1,
+				sortId: "created_at",
+				sortOrder: "asc",
+				cursor: cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(item => item.Id).ToList();
 
-			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			FindResponse? page = await response.Content
-				.ReadFromJsonAsync<FindResponse>();
-			_ = page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(item => item.Id));
-			visitedCreatedAt.AddRange(page.Data.Select(item => item.CreatedAt));
-			cursor = page.NextCursor;
-
-			_ = pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		_ = visitedIds.Should().OnlyHaveUniqueItems();
-		_ = visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var createdAtById = seededIds
 			.Zip(seededOrder, (id, c) => (id, c))
 			.ToDictionary(x => x.id, x => x.c);
-		_ = visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => createdAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Assert the OBSERVED CreatedAt order equals the sorted seeded order,
 		// NOT the insertion order. A keySelector swap breaks this.
+		var createdAtByInvitationId = items.ToDictionary(
+			item => item.Id,
+			item => item.CreatedAt
+		);
 		var visitedSeededCreatedAt = visitedOrder
-			.Select(id => visitedCreatedAt[visitedIds.IndexOf(id)])
+			.Select(id => createdAtByInvitationId[id])
 			.ToList();
 		_ = visitedSeededCreatedAt.Should()
 			.Equal(seededOrder.OrderBy(x => x).ToList());
@@ -697,52 +661,40 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		// green. After the swap, the tiebreaker is actually exercised.
 		await this._SwapStaffInvitationIdsAsync(seededIds[0], seededIds[2]);
 		(seededIds[0], seededIds[2]) = (seededIds[2], seededIds[0]);
-		List<Guid> visitedIds = new();
-		List<DateTime> visitedExpiresAt = new();
-		string? cursor = null;
-		int pages = 0;
-		do {
-			using HttpResponseMessage response = await this._Http.SendAsync(
-				FindStaffInvitationsSpec._CreateFindRequest(
-					staffToken,
-					limit: 1,
-					sortId: "expires_at",
-					sortOrder: "asc",
-					cursor: cursor
-				)
-			);
+		var items = await CursorWalkAssertions.WalkAllPagesAsync<
+			FindResponse,
+			InvitationListItemDto
+		>(
+			this._Http,
+			cursor => FindStaffInvitationsSpec._CreateFindRequest(
+				staffToken,
+				limit: 1,
+				sortId: "expires_at",
+				sortOrder: "asc",
+				cursor: cursor
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		var visitedIds = items.Select(item => item.Id).ToList();
 
-			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-			FindResponse? page = await response.Content
-				.ReadFromJsonAsync<FindResponse>();
-			_ = page.Should().NotBeNull();
-			Assert.NotNull(page);
-			pages++;
-			visitedIds.AddRange(page.Data.Select(item => item.Id));
-			visitedExpiresAt.AddRange(page.Data.Select(item => item.ExpiresAt));
-			cursor = page.NextCursor;
-
-			_ = pages.Should().BeLessOrEqualTo(100);
-		} while (cursor is not null);
-
-		_ = visitedIds.Should().OnlyHaveUniqueItems();
-		_ = visitedIds.Should().Contain(seededIds);
-
-		var visitedOrder = visitedIds
-			.Where(seededIds.Contains)
-			.ToList();
 		var expiresAtById = seededIds
 			.Zip(seededOrder, (id, e) => (id, e))
 			.ToDictionary(x => x.id, x => x.e);
-		_ = visitedOrder.Should().Equal(
+		var visitedOrder = CursorWalkAssertions.ShouldVisitEachOnceInOrder(
+			visitedIds,
+			seededIds,
 			seededIds.OrderBy(id => expiresAtById[id]).ThenBy(id => id).ToList()
 		);
 
 		// Assert the OBSERVED ExpiresAt order equals the sorted seeded order,
 		// NOT the insertion order. A keySelector swap breaks this.
+		var expiresAtByInvitationId = items.ToDictionary(
+			item => item.Id,
+			item => item.ExpiresAt
+		);
 		var visitedSeededExpiresAt = visitedOrder
-			.Select(id => visitedExpiresAt[visitedIds.IndexOf(id)])
+			.Select(id => expiresAtByInvitationId[id])
 			.ToList();
 		_ = visitedSeededExpiresAt.Should()
 			.Equal(seededOrder.OrderBy(x => x).ToList());
@@ -979,7 +931,13 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldReturnForbiddenForStaffWithoutPermission() {
-		var token = await this._CreateUnprivilegedStaffTokenAsync();
+		var token = await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+			this._Fixture,
+			this._AuthClient,
+			"no-perms-invitations",
+			"NoPerm",
+			"Invitations"
+		);
 
 		using var response = await this._Http.SendAsync(
 			FindStaffInvitationsSpec._CreateFindRequest(token)
@@ -1034,9 +992,6 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			queryParams.Add($"sort_order={Uri.EscapeDataString(sortOrder)}");
 		}
 
-		if (cursor is not null) {
-			queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
-		}
 		if (q is not null) {
 			queryParams.Add($"q={Uri.EscapeDataString(q)}");
 		}
@@ -1047,11 +1002,10 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			Routes.Invitations.ForStaff.Find
 		);
 
-		if (queryParams.Count == 0) {
-			return url;
-		}
-
-		return $"{url}?{string.Join("&", queryParams)}";
+		var finalUrl = queryParams.Count == 0
+			? url
+			: $"{url}?{string.Join("&", queryParams)}";
+		return CursorWalkAssertions.AppendCursor(finalUrl, cursor);
 	}
 
 	private async Task<Guid> _CreateStaffInvitationAsync(
@@ -1160,30 +1114,6 @@ public sealed class FindStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		_ = await dbContext.SaveChangesAsync();
 	}
 
-
-	private async Task<string> _CreateUnprivilegedStaffTokenAsync() {
-		var email = $"no-perms-invitations-{Guid.NewGuid():N}@example.com";
-
-		await using var dbContext = this._Fixture.OpenDb();
-
-		var user = new User {
-			Email = email,
-			Password = PasswordUtils.HashPassword(TestConstants.SeedPassword),
-			FirstName = "NoPerm",
-			LastName = "Invitations",
-			IsVerified = true,
-			Status = UserStatus.Active,
-		};
-		_ = dbContext.Context.User.Add(user);
-		_ = await dbContext.Context.SaveChangesAsync();
-
-		var staffAccount = UserAccount.CreateStaffAccount(user.GetRequiredId());
-		staffAccount.ValidateAccountType();
-		_ = dbContext.Context.UserAccount.Add(staffAccount);
-		_ = await dbContext.Context.SaveChangesAsync();
-
-		return await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
-	}
 
 	private sealed record FindResponse {
 		public List<InvitationListItemDto> Data { get; init; } = [];

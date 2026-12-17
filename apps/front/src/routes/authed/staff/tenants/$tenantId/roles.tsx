@@ -13,6 +13,7 @@ import {
 	staffTenantCrumbQuery,
 	toStaffTenantDetails,
 } from '~/lib/query/staff-tenants';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -59,17 +60,12 @@ const StaffTenantRolesPage = () => {
 	);
 	const { t } = useTranslation('common');
 
-	// Both URL writers wrap `Route.useNavigate()` in `useCallback` and are
-	// invoked exclusively from event handlers downstream — never during
-	// render (`react-doctor/navigate-in-render`).
-	const applySearch = useCallback(
-		(next: StaffTenantRolesSearchParams): void => {
-			void navigate({
-				search: serializeStaffTenantRolesSearchParams(next),
-				replace: true,
-			});
-		},
-		[navigate],
+	// Both URL writers are memoized callbacks invoked exclusively from event
+	// handlers downstream — never during render (`react-doctor/navigate-in-render`).
+	const applySearch = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeStaffTenantRolesSearchParams,
 	);
 
 	const pushSearch = useCallback(
@@ -137,7 +133,7 @@ const StaffTenantRolesPage = () => {
 	if (!tenant) {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('error-500-code')}
 				title={t('tenant-details-error-title')}
 				description={t('tenant-response-incomplete')}

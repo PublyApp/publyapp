@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -82,7 +83,7 @@ public sealed record BulkStaffUserActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkStaffUserFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public abstract record CreateUserResult {
 	public sealed record Success(User User) : CreateUserResult;
@@ -147,10 +148,12 @@ public class UserService : IUserService {
 	}
 
 	public async Task<bool> UpgradePasswordHashAsync(UpgradePasswordHashArgs args, CancellationToken cancellationToken = default) {
-		var updated = await this._DbContext.User
-			.Where(u => u.Id == args.UserId && u.Password == args.OldHash)
-			.ExecuteUpdateAsync(setters => setters.SetProperty(u => u.Password, args.NewHash), cancellationToken);
-		return updated > 0;
+		return await this._DbContext.User.ReplacePasswordHashIfUnchangedAsync(
+			args.UserId,
+			args.OldHash,
+			args.NewHash,
+			cancellationToken
+		);
 	}
 
 	public async Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default) {

@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -10,25 +11,45 @@ import {
 	within,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import {
-	FormProvider,
-	useForm,
-	useFormContext,
-	type UseFormReturn,
-} from 'react-hook-form';
+import { FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	useCreateStaffTenantRoleMutation,
+	useStaffTenantPermissionCatalogQuery,
+} from '~/lib/query/staff-tenant-roles';
+import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type CreateRoleMutation = ReturnType<typeof useCreateStaffTenantRoleMutation>;
+type CatalogQuery = ReturnType<typeof useStaffTenantPermissionCatalogQuery>;
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	createRoleMutation: vi.fn(),
-	useStaffTenantPermissionCatalogQuery: vi.fn(),
-	useCreateStaffTenantRoleMutation: vi.fn(),
-	displayLocalMutationFailure: vi.fn().mockResolvedValue(undefined),
-	toastSuccess: vi.fn(),
-	shouldLogoutForFailure: vi.fn((_: unknown) => false),
-	invalidateAllStaffTenantScopes: vi.fn().mockResolvedValue(undefined),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	createRoleMutation: vi.fn<CreateRoleMutation['mutateAsync']>(),
+	useStaffTenantPermissionCatalogQuery:
+		vi.fn<
+			(
+				...args: Parameters<typeof useStaffTenantPermissionCatalogQuery>
+			) => Pick<CatalogQuery, 'data' | 'isPending' | 'isError'> &
+				Partial<Pick<CatalogQuery, 'error'>>
+		>(),
+	useCreateStaffTenantRoleMutation:
+		vi.fn<() => Pick<CreateRoleMutation, 'mutateAsync' | 'isPending'>>(),
+	displayLocalMutationFailure: vi
+		.fn<typeof displayLocalMutationFailure>()
+		.mockResolvedValue(undefined),
+	toastSuccess: vi.fn<typeof toastLocalMutationResult.success>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	invalidateAllStaffTenantScopes: vi
+		.fn<typeof invalidateAllStaffTenantScopes>()
+		.mockResolvedValue(undefined),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -81,16 +102,24 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
-			{ type: type ?? 'button', onClick, disabled, ...props },
+			{
+				type: type ?? 'button',
+				onClick,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
+				...props,
+			},
 			children,
 		),
 }));
@@ -277,6 +306,8 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 import { RoleFormDrawer } from './_role-form-drawer';
+
+type DrawerProps = Parameters<typeof RoleFormDrawer>[0];
 import {
 	getRoleFormValues,
 	roleFormResolver,
@@ -289,15 +320,13 @@ import {
  * minimal owner component — the hook must run inside a render, and each
  * `renderDrawer` call re-creates the store so tests never share form state.
  */
-let methods: UseFormReturn<RoleFormValues>;
-
 const DrawerHarness = (
 	props: Partial<Parameters<typeof RoleFormDrawer>[0]> & {
 		isOpen?: boolean;
 	},
 ): ReactNode => {
 	const { t } = useTranslation('common');
-	methods = useForm<RoleFormValues>({
+	const methods = useForm<RoleFormValues>({
 		resolver: roleFormResolver(t),
 		defaultValues: getRoleFormValues(),
 	});
@@ -306,9 +335,9 @@ const DrawerHarness = (
 		<RoleFormDrawer
 			tenantId="tenant-1"
 			isOpen={true}
-			onOpenChange={vi.fn()}
-			onSaved={vi.fn()}
-			onSessionExpired={vi.fn()}
+			onOpenChange={vi.fn<DrawerProps['onOpenChange']>()}
+			onSaved={vi.fn<DrawerProps['onSaved']>()}
+			onSessionExpired={vi.fn<DrawerProps['onSessionExpired']>()}
 			methods={methods}
 			{...props}
 		/>
@@ -361,9 +390,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: false,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		expect(screen.queryByTestId('role-form-drawer')).toBeNull();
@@ -373,9 +402,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		expect(screen.getByText('Users')).toBeTruthy();
@@ -397,9 +426,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		expect(screen.getByText('Loading permissions…')).toBeTruthy();
@@ -417,9 +446,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		expect(screen.getByText('catalog down')).toBeTruthy();
@@ -429,13 +458,13 @@ describe('RoleFormDrawer', () => {
 	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop —
 	// dirty edits must not be discarded silently.
 	test('Cancel closes immediately when the form is pristine', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<DrawerProps['onOpenChange']>();
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
 			onOpenChange: onOpenChange,
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -445,13 +474,13 @@ describe('RoleFormDrawer', () => {
 	});
 
 	test('Cancel on a dirty form asks for confirmation instead of discarding silently, and Leave page proceeds', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<DrawerProps['onOpenChange']>();
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
 			onOpenChange: onOpenChange,
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		fireEvent.change(screen.getByLabelText('Role name'), {
@@ -472,14 +501,14 @@ describe('RoleFormDrawer', () => {
 		mocks.createRoleMutation.mockResolvedValue({
 			role: { id: 'role-1' },
 		});
-		const onSaved = vi.fn();
+		const onSaved = vi.fn<DrawerProps['onSaved']>();
 
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
 			onSaved: onSaved,
-			onSessionExpired: vi.fn(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		fireEvent.change(screen.getByLabelText('Role name'), {
@@ -519,9 +548,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		fireEvent.click(screen.getByLabelText('Read users'));
@@ -536,9 +565,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 
 		fireEvent.change(screen.getByLabelText('Role name'), {
@@ -568,9 +597,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 		fireEvent.change(screen.getByLabelText('Role name'), {
 			target: { value: 'Approvers' },
@@ -596,9 +625,9 @@ describe('RoleFormDrawer', () => {
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
 		});
 		fireEvent.change(screen.getByLabelText('Role name'), {
 			target: { value: 'Approvers' },
@@ -622,13 +651,13 @@ describe('RoleFormDrawer', () => {
 			title: 'Unauthorized',
 		});
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<DrawerProps['onSessionExpired']>();
 
 		renderDrawer({
 			tenantId: 'tenant-1',
 			isOpen: true,
-			onOpenChange: vi.fn(),
-			onSaved: vi.fn(),
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
 			onSessionExpired: onSessionExpired,
 		});
 

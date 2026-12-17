@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-export const GLOBAL_I18N_NAMESPACES = ['common', 'response-message'] as const;
+export const GLOBAL_I18N_NAMESPACES = [
+	'common',
+	'response-message',
+	'validation',
+] as const;
 const FEATURE_I18N_NAMESPACES = [
 	'auth',
 	'account',

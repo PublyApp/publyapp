@@ -9,8 +9,9 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { ServerFailure } from '~/lib/server/server-failure';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -23,7 +24,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
 		getOrCreateClient: () => ({
-			posts: { publications: { get: vi.fn() } },
+			posts: {
+				publications: {
+					get: vi.fn<
+						(config?: {
+							queryParameters?: Record<string, unknown>;
+						}) => Promise<void>
+					>(),
+				},
+			},
 		}),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
@@ -38,7 +47,7 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn() }),
+	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -71,7 +80,7 @@ const allPagesMock = vi.hoisted(() => ({
 	isAggregating: false,
 	shouldLogout: false,
 	error: null as Error | null,
-	restart: vi.fn(),
+	restart: vi.fn<() => void>(),
 }));
 
 vi.mock('./_use-scheduled-publication-all-pages', () => ({
@@ -90,13 +99,9 @@ const EN_LABELS: TestLabelMap = {
 	'publication-superseded': 'Replaced',
 	'publication-customized': 'Customized',
 	'posts:publication-failed-cause': 'Failed: {{cause}}',
+	'posts:publication-action-reconnect': 'Reconnect account',
+	'posts:publication-action-edit': 'Edit post',
 	'posts:publication-paused-cause': 'Paused: {{cause}}',
-	'posts:publication-paused-next-action':
-		'Reconnect the account in Settings under Integrations to resume.',
-	'posts:publication-paused-next-action-aria':
-		'Reconnect paused account to resume',
-	'posts:publication-paused-next-action-link':
-		'Reconnect account in Settings under Integrations',
 	'common:calendar': 'Calendar',
 	'common:list-unavailable-title': 'List unavailable',
 	'common:list-error-default-description': 'An error occurred.',
@@ -119,7 +124,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './calendar';
 
-const TenantPostsCalendarPage = Route.options.component as ComponentType;
+const TenantPostsCalendarPage = routeComponent(Route);
 const ORIGINAL_TIME_ZONE = process.env.TZ;
 
 const renderPage = () => {
@@ -170,6 +175,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-07-31T22:30:00.000Z'),
 				scheduledAtLocal: '2026-08-01T00:30:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -207,6 +214,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-07-31T22:30:00.000Z'),
 				scheduledAtLocal: '2026-08-01T00:30:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -247,6 +256,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-08-10T10:00:00.000Z'),
 				scheduledAtLocal: '2026-08-10T12:00:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -265,6 +276,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-08-20T10:00:00.000Z'),
 				scheduledAtLocal: '2026-08-20T12:00:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -297,6 +310,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-08-12T09:00:00.000Z'),
 				scheduledAtLocal: '2026-08-12T11:00:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -329,6 +344,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: 'account disconnected',
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-08-12T09:00:00.000Z'),
 				scheduledAtLocal: '2026-08-12T11:00:00+02:00',
 				timeZone: 'Europe/Paris',
@@ -339,11 +356,8 @@ describe('TenantPostsCalendarPage', () => {
 		await screen.findByText('Paused with a stored cause');
 		const cause = screen.getByTestId('tenant-posts-publication-cause');
 		expect(cause.textContent).toContain('Paused: account disconnected');
-		expect(cause.getAttribute('title')).toBe(
-			'Reconnect the account in Settings under Integrations to resume.',
-		);
 		const recoveryLink = screen.getByRole('link', {
-			name: 'Reconnect paused account to resume',
+			name: 'Reconnect account',
 		});
 		expect(recoveryLink.getAttribute('href')).toBe(
 			'/tenant/settings/integrations',
@@ -371,6 +385,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: false,
 				lastError: null,
+				failureCategory: null,
+				failureReason: null,
 				scheduledAtUtc: new Date('2026-07-31T22:30:00.000Z'),
 				scheduledAtLocal: '2026-07-31T18:30:00-04:00',
 				timeZone: 'America/New_York',
@@ -410,6 +426,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: false,
 				customized: true,
 				lastError: 'provider refused',
+				failureCategory: null,
+				failureReason: null,
 			},
 			{
 				...base,
@@ -423,6 +441,8 @@ describe('TenantPostsCalendarPage', () => {
 				superseded: true,
 				customized: false,
 				lastError: 'an old failure',
+				failureCategory: null,
+				failureReason: null,
 			},
 		];
 		renderPage();

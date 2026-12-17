@@ -1,3 +1,5 @@
+import { parseCsvRows } from '~/lib/csv/parse-csv-rows';
+
 import { slugify } from '@org/shared-ts/utils/string.utils';
 
 const TENANT_CODE_MIN_LENGTH = 3;
@@ -41,79 +43,6 @@ export type MemberImportOutcome = {
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** Character-scanning CSV parser: handles quoted fields (with embedded commas
- * and escaped `""` quotes) and both CRLF and LF line endings. */
-const parseCsvRows = (text: string): string[][] => {
-	const rows: string[][] = [];
-	let field = '';
-	let row: string[] = [];
-	let inQuotes = false;
-	let hasContent = false;
-
-	const pushField = () => {
-		row.push(field);
-		field = '';
-	};
-	const pushRow = () => {
-		pushField();
-		rows.push(row);
-		row = [];
-		hasContent = false;
-	};
-
-	for (let i = 0; i < text.length; i += 1) {
-		const char = text[i];
-
-		if (inQuotes) {
-			if (char === '"') {
-				if (text[i + 1] === '"') {
-					field += '"';
-					i += 1;
-				} else {
-					inQuotes = false;
-				}
-			} else {
-				field += char;
-			}
-			continue;
-		}
-
-		if (char === '"') {
-			inQuotes = true;
-			hasContent = true;
-			continue;
-		}
-
-		if (char === ',') {
-			pushField();
-			hasContent = true;
-			continue;
-		}
-
-		if (char === '\r') {
-			continue;
-		}
-
-		if (char === '\n') {
-			if (hasContent || field.length > 0) {
-				pushRow();
-			} else {
-				row = [];
-			}
-			continue;
-		}
-
-		field += char;
-		hasContent = true;
-	}
-
-	if (hasContent || field.length > 0) {
-		pushRow();
-	}
-
-	return rows;
-};
 
 /** CSV → row records keyed by lowercased header. Data rows that are entirely
  * blank are dropped. */

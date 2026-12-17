@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
@@ -32,15 +33,6 @@ public class FindSystemJobDefinitionsResponse
 public class FindSystemJobDefinitionsQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "is_enabled")] public string? IsEnabled { get; set; }
 	[FromQuery(Name = "q")] public string? Search { get; set; }
-
-	public string? GetSearchNormalized() {
-		if (this.Search is null) {
-			return null;
-		}
-
-		var trimmed = this.Search.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
-	}
 
 	public bool? GetIsEnabled() {
 		return QueryPredicates.ParseNullableBoolean(this.IsEnabled);
@@ -84,7 +76,7 @@ public sealed class FindSystemJobDefinitionsForStaff {
 				Cursor: cursorGuid,
 				Limit: query.GetLimit(),
 				IsEnabled: query.GetIsEnabled(),
-				Search: query.GetSearchNormalized()
+				Search: query.Search.ToTrimmedOrNull()
 			),
 			cancellationToken
 		);

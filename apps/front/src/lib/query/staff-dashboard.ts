@@ -6,7 +6,7 @@ import type {
 	FindTopOrganisationsForStaffResponse,
 	GetDashboardSeriesForStaffResponse,
 } from '@org/client-ts/models/index';
-import { buildStaffQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 /** The series the staff dashboard endpoint serves (#2348, #2354, #2349, #2355). */
 type StaffDashboardMetric =
@@ -32,11 +32,12 @@ export type StaffDashboardTopOrganisationsVariables = {
 /** @internal Unscoped — `scopedKey('staff', …)` builds the invalidation key. */
 const STAFF_DASHBOARD_QUERY_KEY = ['staff-dashboard'] as const;
 
-export const staffDashboardSeriesQueryOptions = buildStaffQueryOptions<
+export const staffDashboardSeriesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetDashboardSeriesForStaffResponse,
 	StaffDashboardSeriesVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_DASHBOARD_QUERY_KEY, 'series'],
 		fetcher: async (client, variables) => {
@@ -59,11 +60,12 @@ export const staffDashboardSeriesQueryOptions = buildStaffQueryOptions<
 );
 
 export const staffDashboardTopOrganisationsQueryOptions =
-	buildStaffQueryOptions<
+	buildScopedQueryOptions<
 		ApiClient,
 		FindTopOrganisationsForStaffResponse,
 		StaffDashboardTopOrganisationsVariables
 	>(
+		'staff',
 		{
 			queryKeyFn: () => [...STAFF_DASHBOARD_QUERY_KEY, 'top-organisations'],
 			fetcher: async (client, variables) => {

@@ -1,6 +1,8 @@
 import type { Context, Fix, Fixer, Visitor } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 
+import { getContextFilename } from '../lib/ast.ts';
+
 /**
  * `publy/prefer-specific-lodash-imports` — enforce targeted `lodash/<helper>`
  * imports over importing the full `lodash` package.
@@ -13,13 +15,6 @@ const LODASH_PACKAGE = 'lodash';
 
 const exportedName = (node: ESTree.ModuleExportName): string =>
 	node.type === 'Literal' ? node.value : node.name;
-
-const getContextFilename = (context: Context): string => {
-	if (typeof context.filename === 'string') {
-		return context.filename;
-	}
-	return '';
-};
 
 const buildSpecificImports = (
 	specifiers: ESTree.ImportSpecifier[],

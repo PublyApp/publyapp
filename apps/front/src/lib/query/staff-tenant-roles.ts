@@ -8,6 +8,15 @@ import { useMutation } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import {
+	type PermissionGroup,
+	type PermissionOption,
+} from '~/lib/permissions/permission-group-columns';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
+import {
+	flattenPermissionCatalog,
+	formatModuleLabel,
+} from '~/lib/query/staff-permission-format';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -32,11 +41,11 @@ import type {
 import type { TenantGetResponse } from '@org/client-ts/staff/permissions/scopes/tenant/index';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 export type StaffTenantRolesQueryVariables = {
 	tenantId: string;
@@ -196,24 +205,12 @@ export type StaffTenantRoleUserAssignmentResolutionQueryVariables = {
  * role, per `ResolveTenantRoleUserAssignmentsAsStaff` (#875). */
 type StaffTenantRoleUserAssignmentMap = Record<string, boolean>;
 
-export type StaffTenantPermissionOption = {
-	key: string;
-	label: string;
-	description: string | null;
-};
-
-export type StaffTenantPermissionGroup = {
-	moduleKey: string;
-	moduleLabel: string;
-	options: StaffTenantPermissionOption[];
-};
-
 /**
  * @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this (review-r3-users-auth.md F11); use
  * `invalidateStaffTenantRoles`. Was previously scoped in-place, which
  * forced every `queryKeyFn` below to `.slice(1)` it back off before handing
- * it to `buildStaffQueryOptions` (which scopes again) — a second, easy-to-
+ * it to `buildScopedQueryOptions` (which scopes again) — a second, easy-to-
  * forget-in-a-new-call-site incompatible shape, same defect class as
  * `staff-roles.ts`'s `STAFF_ROLES_QUERY_KEY`.
  */
@@ -277,28 +274,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const normalizeUnknownString = (value: unknown): string | undefined => {
-	if (typeof value !== 'string') {
-		return undefined;
-	}
-
-	const trimmed = value.trim();
-	if (trimmed.length > 0) {
-		return trimmed;
-	}
-	return undefined;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-	return typeof value === 'object' && value !== null;
-};
-
-const formatModuleLabel = (moduleKey: string): string =>
-	moduleKey
-		.trim()
-		.replace(/[_-]+/g, ' ')
-		.replace(/\b\w/g, (value) => value.toUpperCase());
-
 const TENANT_PERMISSION_MODULE_ORDER: readonly string[] = [
 	'posts',
 	'media',
@@ -314,74 +289,6 @@ const TENANT_PERMISSION_MODULE_ORDER: readonly string[] = [
 	'audit_logs',
 	'modules',
 ];
-
-// Canonical two-column flow from design 02-standalone-permissions. The three
-// content groups lead the left column, while Channels/Approvals/Analytics lead
-// the right. Administrative groups then trail the column shown in the design.
-const TENANT_PERMISSION_LEFT_COLUMN_FLOW: readonly string[] = [
-	'posts',
-	'media',
-	'calendar',
-	'invitations',
-	'audit_logs',
-	'modules',
-];
-
-const TENANT_PERMISSION_RIGHT_COLUMN_FLOW: readonly string[] = [
-	'channels',
-	'approvals',
-	'analytics',
-	'members',
-	'settings',
-	'billing',
-	'roles',
-];
-
-const TENANT_PERMISSION_CANONICAL_COLUMN_MODULES = new Set([
-	...TENANT_PERMISSION_LEFT_COLUMN_FLOW,
-	...TENANT_PERMISSION_RIGHT_COLUMN_FLOW,
-]);
-
-/** Preserves the design's explicit canonical flow. Unknown/future modules
- * keep their catalog order and append one-by-one to the currently shorter
- * column (left wins ties), keeping growth deterministic and balanced. */
-export const buildStaffTenantPermissionGroupColumns = (
-	groups: StaffTenantPermissionGroup[],
-): readonly [StaffTenantPermissionGroup[], StaffTenantPermissionGroup[]] => {
-	const groupByModuleKey = new Map(
-		groups.map((group) => [group.moduleKey, group] as const),
-	);
-	const leftGroups = TENANT_PERMISSION_LEFT_COLUMN_FLOW.flatMap((moduleKey) => {
-		const group = groupByModuleKey.get(moduleKey);
-		if (group) {
-			return [group];
-		}
-		return [];
-	});
-	const rightGroups = TENANT_PERMISSION_RIGHT_COLUMN_FLOW.flatMap(
-		(moduleKey) => {
-			const group = groupByModuleKey.get(moduleKey);
-			if (group) {
-				return [group];
-			}
-			return [];
-		},
-	);
-
-	for (const group of groups) {
-		if (TENANT_PERMISSION_CANONICAL_COLUMN_MODULES.has(group.moduleKey)) {
-			continue;
-		}
-
-		if (leftGroups.length <= rightGroups.length) {
-			leftGroups.push(group);
-		} else {
-			rightGroups.push(group);
-		}
-	}
-
-	return [leftGroups, rightGroups];
-};
 
 /** Known permission modules and their canonical action order. `moduleKey`
  * arrives as a plain string from the API permission key, so lookup goes
@@ -422,8 +329,8 @@ const getPermissionAction = (permissionKey: string): string =>
 
 const comparePermissionOptions = (
 	moduleKey: string,
-	left: StaffTenantPermissionOption,
-	right: StaffTenantPermissionOption,
+	left: PermissionOption,
+	right: PermissionOption,
 ): number => {
 	const actionOrder = TENANT_PERMISSION_ACTION_ORDER.get(moduleKey) ?? [];
 	const leftAction = getPermissionAction(left.key);
@@ -445,8 +352,8 @@ const comparePermissionOptions = (
 };
 
 const comparePermissionGroups = (
-	left: StaffTenantPermissionGroup,
-	right: StaffTenantPermissionGroup,
+	left: PermissionGroup,
+	right: PermissionGroup,
 ): number => {
 	const leftIndex = TENANT_PERMISSION_MODULE_ORDER.indexOf(left.moduleKey);
 	const rightIndex = TENANT_PERMISSION_MODULE_ORDER.indexOf(right.moduleKey);
@@ -464,54 +371,26 @@ const comparePermissionGroups = (
 	return left.moduleKey.localeCompare(right.moduleKey);
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const normalizePageIndex = (value: number | undefined): number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-		? value
-		: 0;
-
 export const buildStaffTenantPermissionCatalogOptions = (
 	catalog: unknown,
-): StaffTenantPermissionOption[] => {
-	const moduleEntries: StaffTenantPermissionOption[] = [];
+): PermissionOption[] => {
+	const moduleEntries: PermissionOption[] = [];
 
-	if (!isRecord(catalog)) {
-		return moduleEntries;
-	}
+	for (const permission of flattenPermissionCatalog(catalog)) {
+		const labelParts = [formatModuleLabel(permission.moduleKey)];
 
-	for (const [moduleKey, permissions] of Object.entries(catalog)) {
-		if (!isRecord(permissions)) {
-			continue;
+		if (permission.name) {
+			labelParts.push(permission.name);
 		}
 
-		for (const permission of Object.values(permissions)) {
-			if (!isRecord(permission)) {
-				continue;
-			}
-
-			const key = normalizeUnknownString(permission.key);
-			if (!key) {
-				continue;
-			}
-
-			const name = normalizeUnknownString(permission.name);
-			const description = normalizeUnknownString(permission.description);
-			const moduleLabel = formatModuleLabel(moduleKey);
-			const labelParts = [moduleLabel];
-
-			if (name) {
-				labelParts.push(name);
-			}
-
-			moduleEntries.push({
-				key,
-				label:
-					labelParts.length > 1 ? `${labelParts[0]} • ${labelParts[1]}` : key,
-				description: description ?? null,
-			});
-		}
+		moduleEntries.push({
+			key: permission.key,
+			label:
+				labelParts.length > 1
+					? `${labelParts[0]} • ${labelParts[1]}`
+					: permission.key,
+			description: permission.description,
+		});
 	}
 
 	return [...moduleEntries].sort((left, right) =>
@@ -524,44 +403,23 @@ export const buildStaffTenantPermissionCatalogOptions = (
  * the create/edit-role drawers can render a checklist per module. */
 export const buildStaffTenantPermissionCatalogGroups = (
 	catalog: unknown,
-): StaffTenantPermissionGroup[] => {
-	const groups: StaffTenantPermissionGroup[] = [];
+): PermissionGroup[] => {
+	const optionsByModule = new Map<string, PermissionOption[]>();
 
-	if (!isRecord(catalog)) {
-		return groups;
+	for (const permission of flattenPermissionCatalog(catalog)) {
+		const options = optionsByModule.get(permission.moduleKey) ?? [];
+
+		options.push({
+			key: permission.key,
+			label: permission.name ?? permission.key,
+			description: permission.description,
+		});
+		optionsByModule.set(permission.moduleKey, options);
 	}
 
-	for (const [moduleKey, permissions] of Object.entries(catalog)) {
-		if (!isRecord(permissions)) {
-			continue;
-		}
+	const groups: PermissionGroup[] = [];
 
-		const options: StaffTenantPermissionOption[] = [];
-
-		for (const permission of Object.values(permissions)) {
-			if (!isRecord(permission)) {
-				continue;
-			}
-
-			const key = normalizeUnknownString(permission.key);
-			if (!key) {
-				continue;
-			}
-
-			const name = normalizeUnknownString(permission.name);
-			const description = normalizeUnknownString(permission.description);
-
-			options.push({
-				key,
-				label: name ?? key,
-				description: description ?? null,
-			});
-		}
-
-		if (options.length === 0) {
-			continue;
-		}
-
+	for (const [moduleKey, options] of optionsByModule) {
 		options.sort((left, right) =>
 			comparePermissionOptions(moduleKey, left, right),
 		);
@@ -579,13 +437,13 @@ export const buildStaffTenantPermissionCatalogGroups = (
 export const buildFindStaffTenantRolesQueryParameters = (
 	variables: Omit<StaffTenantRolesQueryVariables, 'tenantId'>,
 ) => ({
-	q: normalizeString(variables.q),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	isFullAccess: variables.isFullAccess,
 });
 
@@ -754,15 +612,14 @@ export const toStaffTenantRolePermissionKeys = (
 
 export const buildFindStaffTenantRoleMembersQueryParameters = (
 	variables: Omit<StaffTenantRoleMembersQueryVariables, 'tenantId' | 'roleId'>,
-) => ({
-	q: normalizeString(variables.q),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	page: String(normalizePageIndex(variables.pageIndex) + 1),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
-});
+) =>
+	toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'page', pageIndex: variables.pageIndex },
+	});
 
 export const toStaffTenantRoleMemberRows = (
 	items: TenantRoleUserItem[] | null | undefined,
@@ -770,11 +627,11 @@ export const toStaffTenantRoleMemberRows = (
 	const rows: StaffTenantRoleMemberRow[] = [];
 
 	for (const item of items ?? []) {
-		// Email is the required fallback identity `getUserFullName` falls back
-		// to — dropped rather than shown with a `'—'` placeholder a staff admin
-		// can't distinguish from a legitimate value (shell-r5-F3). A row missing
-		// either id is equally malformed — dropped rather than silently linking
-		// to the wrong identity domain (step4b-review MAJOR 4).
+		// Email is the required fallback identity `getUserDisplayName` falls
+		// back to — dropped rather than shown with a `'—'` placeholder a staff
+		// admin can't distinguish from a legitimate value (shell-r5-F3). A row
+		// missing either id is equally malformed — dropped rather than silently
+		// linking to the wrong identity domain (step4b-review MAJOR 4).
 		const id = normalizeString(item.id?.toString());
 		const userId = normalizeString(item.userId?.toString());
 		const email = normalizeString(item.email);
@@ -806,7 +663,7 @@ export const toStaffTenantRoleMemberRows = (
 			isFullAccess: item.isFullAccess === true,
 			otherRoles,
 			joinedAt: normalizeDate(item.joinedAt),
-			displayName: getUserFullName({ firstName, lastName }) || email,
+			displayName: getUserDisplayName({ firstName, lastName, email }),
 		});
 	}
 
@@ -838,11 +695,12 @@ export const toStaffTenantRoleMemberAssignmentMap = (
 	return map;
 };
 
-export const staffTenantRolesQueryOptions = buildStaffQueryOptions<
+export const staffTenantRolesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantRolesAsStaffResult,
 	StaffTenantRolesQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_ROLES_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -862,11 +720,12 @@ export const staffTenantRolesQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const createStaffTenantRoleMutationOptions = buildStaffMutationOptions<
+const createStaffTenantRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetTenantRoleByIdResponse | undefined,
 	CreateStaffTenantRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'create'],
 		mutationFn: (client, variables) =>
@@ -882,11 +741,12 @@ const createStaffTenantRoleMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const updateStaffTenantRoleMutationOptions = buildStaffMutationOptions<
+const updateStaffTenantRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetTenantRoleByIdResponse | undefined,
 	UpdateStaffTenantRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'update'],
 		mutationFn: (client, variables) =>
@@ -903,11 +763,12 @@ const updateStaffTenantRoleMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const deleteStaffTenantRoleMutationOptions = buildStaffMutationOptions<
+export const deleteStaffTenantRoleMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	DeleteStaffTenantRoleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'delete'],
 		mutationFn: (client, variables) =>
@@ -920,11 +781,12 @@ export const deleteStaffTenantRoleMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const bulkDeleteStaffTenantRolesMutationOptions = buildStaffMutationOptions<
+const bulkDeleteStaffTenantRolesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkRoleActionResult | undefined,
 	BulkDeleteStaffTenantRolesInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'bulk-delete'],
 		mutationFn: (client, variables) =>
@@ -938,11 +800,12 @@ const bulkDeleteStaffTenantRolesMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffTenantRoleDetailsQueryOptions = buildStaffQueryOptions<
+export const staffTenantRoleDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetTenantRoleByIdResponse,
 	StaffTenantRoleDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_ROLE_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -961,28 +824,30 @@ export const staffTenantRoleDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffTenantRolePermissionKeysQueryOptions = buildStaffQueryOptions<
-	ApiClient,
-	FindTenantRolePermissionsAsStaffResult,
-	StaffTenantRolePermissionKeysQueryVariables
->(
-	{
-		queryKeyFn: () => [...STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.roles.byRoleId(variables.roleId)
-				.permissions.get();
+export const staffTenantRolePermissionKeysQueryOptions =
+	buildScopedQueryOptions<
+		ApiClient,
+		FindTenantRolePermissionsAsStaffResult,
+		StaffTenantRolePermissionKeysQueryVariables
+	>(
+		'staff',
+		{
+			queryKeyFn: () => [...STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY],
+			fetcher: async (client, variables) => {
+				const result = await client.staff.tenants
+					.byTenantId(variables.tenantId)
+					.roles.byRoleId(variables.roleId)
+					.permissions.get();
 
-			if (!result) {
-				throw new Error('staff tenant role permission keys result was empty');
-			}
+				if (!result) {
+					throw new Error('staff tenant role permission keys result was empty');
+				}
 
-			return result;
+				return result;
+			},
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+		{ clientAccessor: getClientManager() },
+	);
 
 export const getStaffTenantRolePermissionKeysQueryKey = (
 	variables: StaffTenantRolePermissionKeysQueryVariables,
@@ -1007,11 +872,12 @@ export const getStaffTenantRolePermissionKeysCacheSnapshot = (
 	};
 };
 
-export const staffTenantPermissionCatalogQueryOptions = buildStaffQueryOptions<
+export const staffTenantPermissionCatalogQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	TenantGetResponse,
 	StaffTenantPermissionCatalogQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_PERMISSION_CATALOG_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -1036,11 +902,12 @@ export const staffTenantPermissionCatalogQueryOptions = buildStaffQueryOptions<
  * (page/limit), not cursor — mirrors `FindStaffRoleUsers` (the
  * staff-roles precedent this endpoint was intentionally modeled on).
  */
-export const staffTenantRoleMembersQueryOptions = buildStaffQueryOptions<
+export const staffTenantRoleMembersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantRoleUsersAsStaffResult,
 	StaffTenantRoleMembersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_ROLE_MEMBERS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -1069,11 +936,12 @@ export const staffTenantRoleMembersQueryOptions = buildStaffQueryOptions<
  * command, exactly like the sibling staff-roles resolve endpoint.
  */
 const staffTenantRoleMemberAssignmentResolutionQueryOptions =
-	buildStaffQueryOptions<
+	buildScopedQueryOptions<
 		ApiClient,
 		ResolveTenantRoleUserAssignmentsAsStaffResult,
 		StaffTenantRoleUserAssignmentResolutionQueryVariables
 	>(
+		'staff',
 		{
 			queryKeyFn: () => [
 				...STAFF_TENANT_ROLE_MEMBER_ASSIGNMENT_RESOLUTION_QUERY_KEY,
@@ -1101,11 +969,12 @@ const staffTenantRoleMemberAssignmentResolutionQueryOptions =
 	);
 
 const assignStaffTenantRolePermissionMutationOptions =
-	buildStaffMutationOptions<
+	buildScopedMutationOptions<
 		ApiClient,
 		void,
 		StaffTenantRolePermissionMutationVariables
 	>(
+		'staff',
 		{
 			mutationKeyFn: () => [
 				'staff',
@@ -1126,11 +995,12 @@ const assignStaffTenantRolePermissionMutationOptions =
 	);
 
 const unassignStaffTenantRolePermissionMutationOptions =
-	buildStaffMutationOptions<
+	buildScopedMutationOptions<
 		ApiClient,
 		void,
 		StaffTenantRolePermissionMutationVariables
 	>(
+		'staff',
 		{
 			mutationKeyFn: () => [
 				'staff',
@@ -1178,11 +1048,12 @@ export type ResolveTenantRoleNamesInput = {
 	names: string[];
 };
 
-const resolveTenantRoleNamesMutationOptions = buildStaffMutationOptions<
+const resolveTenantRoleNamesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ResolveTenantRoleNamesAsStaffResult | undefined,
 	ResolveTenantRoleNamesInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'resolve-names'],
 		mutationFn: (client, variables) =>
@@ -1326,11 +1197,12 @@ export const useStaffTenantPermissionCatalogQuery = (
  * and `useStaffTenantRoleMemberAssignmentResolutionQuery` (the
  * Assign-members drawer's already-assigned state) above.
  */
-const assignStaffTenantRoleUserMutationOptions = buildStaffMutationOptions<
+const assignStaffTenantRoleUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	void,
 	StaffTenantRoleMemberMutationVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'users', 'assign'],
 		mutationFn: (client, variables) =>
@@ -1344,11 +1216,12 @@ const assignStaffTenantRoleUserMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const unassignStaffTenantRoleUserMutationOptions = buildStaffMutationOptions<
+const unassignStaffTenantRoleUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	void,
 	StaffTenantRoleMemberMutationVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-tenants', 'roles', 'users', 'unassign'],
 		mutationFn: (client, variables) =>

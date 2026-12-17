@@ -1,0 +1,180 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { isApiPath } from './helpers/api';
+import { TENANT_ADMIN_CREDENTIALS, loginAsTenantUser } from './helpers/login';
+
+/**
+ * The tenant self-service Members page reads the two root-scope tenant
+ * endpoints (`GET /users`, `GET /invitations`) and renders the roster rows.
+ * The list payloads are mocked so the spec pins the page contract without
+ * mutating the seeded Acme roster; the session is a real tenant-admin login.
+ */
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const MEMBERS_PATH = '/tenant/settings/members';
+const ROLES_PATH = '/tenant/settings/roles';
+const ROLE_ID = '33333333-3333-3333-3333-333333333333';
+
+const rolesPayload = {
+	data: [
+		{
+			id: ROLE_ID,
+			name: 'Content editor',
+			description: null,
+			icon: null,
+			tone: null,
+			isDefault: false,
+			isFullAccess: false,
+			userAccountCount: 3,
+			permissionsCount: 1,
+		},
+	],
+	nextCursor: null,
+} as const;
+
+const catalogPayload = {
+	posts: {
+		view: { key: 'tenant.posts.view', name: 'View posts', description: null },
+		publish: {
+			key: 'tenant.posts.publish',
+			name: 'Publish posts',
+			description: null,
+		},
+	},
+} as const;
+
+const mockTenantJson = async (page: Page, path: string, payload: unknown) => {
+	await page.route(`**${path}**`, async (route) => {
+		if (
+			route.request().method() !== 'GET' ||
+			!isApiPath(route.request().url(), path)
+		) {
+			await route.fallback();
+			return;
+		}
+
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(payload),
+		});
+	});
+};
+
+const membersPayload = {
+	data: [
+		{
+			id: '11111111-1111-1111-1111-111111111111',
+			userAccountId: 'aaaaaaaa-1111-1111-1111-111111111111',
+			email: 'member@acme.example.com',
+			firstName: 'Mia',
+			lastName: 'Member',
+			avatarUrl: null,
+			status: 'Active',
+			isFullAccess: false,
+			roles: [],
+		},
+	],
+	nextCursor: null,
+} as const;
+
+const invitationsPayload = {
+	data: [
+		{
+			id: '22222222-2222-2222-2222-222222222222',
+			email: 'invitee@acme.example.com',
+			scope: 'Tenant',
+			roles: [],
+			status: 'Pending',
+			expiresAt: '2026-12-31T00:00:00Z',
+			acceptedAt: null,
+			createdAt: '2026-12-01T00:00:00Z',
+			invitedByName: 'Admin Acme',
+		},
+	],
+	nextCursor: null,
+} as const;
+
+test.describe(
+	'tenant settings members',
+	{ tag: ['@tenant-workspace', '@366', '@1476'] },
+	() => {
+		test('renders the roster and the pending invitations', async ({ page }) => {
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await expect(
+				page.getByTestId('tenant-settings-members-page'),
+			).toBeVisible();
+			await expect(page.getByText('member@acme.example.com')).toBeVisible();
+			await expect(page.getByText('invitee@acme.example.com')).toBeVisible();
+			const invitationsCard = page.getByTestId(
+				'tenant-settings-pending-invitations',
+			);
+			await expect(invitationsCard.getByText('Admin Acme')).toBeVisible();
+			// The expiry and the normalized status render in the card too.
+			await expect(invitationsCard.getByText(/2026/)).toBeVisible();
+			await expect(
+				invitationsCard.getByText('Pending', { exact: true }),
+			).toBeVisible();
+		});
+
+		test('the Roles tab is real: the list and a read-only matrix', async ({
+			page,
+		}) => {
+			await mockTenantJson(page, '/roles', rolesPayload);
+			await mockTenantJson(page, `/roles/${ROLE_ID}`, {
+				role: rolesPayload.data[0],
+				permissionKeys: ['tenant.posts.view'],
+			});
+			await mockTenantJson(page, '/permissions/catalog', catalogPayload);
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(ROLES_PATH);
+
+			await expect(
+				page.getByTestId('tenant-settings-roles-page'),
+			).toBeVisible();
+			await page.getByTestId(`tenant-role-link-${ROLE_ID}`).click();
+
+			const matrix = page.getByTestId('tenant-settings-role-permissions');
+			await expect(matrix).toBeVisible();
+			await expect(
+				matrix
+					.getByTestId('tenant-permission-row-tenant.posts.view')
+					.locator('[data-granted]'),
+			).toHaveAttribute('data-granted', 'true');
+			await expect(
+				matrix
+					.getByTestId('tenant-permission-row-tenant.posts.publish')
+					.locator('[data-granted]'),
+			).toHaveAttribute('data-granted', 'false');
+		});
+
+		test('a full-access role shows the full-access note, not a matrix', async ({
+			page,
+		}) => {
+			const owner = {
+				...rolesPayload.data[0],
+				name: 'Owner',
+				isFullAccess: true,
+			};
+			await mockTenantJson(page, '/roles', { data: [owner], nextCursor: null });
+			await mockTenantJson(page, `/roles/${ROLE_ID}`, {
+				role: owner,
+				permissionKeys: [],
+			});
+			await mockTenantJson(page, '/permissions/catalog', catalogPayload);
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(`${ROLES_PATH}?role=${ROLE_ID}`);
+
+			await expect(
+				page.getByTestId('tenant-role-full-access-note'),
+			).toBeVisible();
+			await expect(
+				page.getByTestId('tenant-permission-row-tenant.posts.view'),
+			).toHaveCount(0);
+		});
+	},
+);

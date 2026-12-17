@@ -1,7 +1,3 @@
-using System.Globalization;
-
-using PublyApp.Api.Modules.SocialAccounts.Lib;
-
 namespace PublyApp.Api.Modules.Publishing.Entities;
 
 /// <summary>
@@ -24,64 +20,43 @@ public enum PublicationFailureCategory {
 	/// provider role, then marks the post published or retries.
 	/// </summary>
 	NeedsReview = 5,
+	/// <summary>
+	/// The network has no integration on the account's route (#2739): retrying cannot help,
+	/// so the UI offers no retry. The account itself is fine.
+	/// </summary>
+	Unsupported = 6,
 }
 
-public static class PublicationFailureCategoryWire {
-	public static string Format(PublicationFailureCategory category) {
-		return category switch {
-			PublicationFailureCategory.Reconnect => "reconnect",
-			PublicationFailureCategory.FixContent => "fix_content",
-			PublicationFailureCategory.RetryLater => "retry_later",
-			PublicationFailureCategory.Unknown => "unknown",
-			PublicationFailureCategory.NeedsReview => "needs_review",
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(category), category, "Unhandled PublicationFailureCategory"
-			),
-		};
-	}
-
-	/// <summary>
-	/// Plain-words cause used when a provider supplied nothing visible (#2013):
-	/// Failed/Paused rows never store a blank cause.
-	/// </summary>
-	public static string GenericCause(PublicationFailureCategory category) {
-		return category switch {
-			PublicationFailureCategory.Reconnect =>
-				"the social account needs reconnecting",
-			PublicationFailureCategory.FixContent =>
-				"the provider refused the post content",
-			PublicationFailureCategory.RetryLater =>
-				"the provider could not be reached; try again later",
-			PublicationFailureCategory.Unknown =>
-				"the outcome could not be classified",
-			PublicationFailureCategory.NeedsReview =>
-				"it may already be on the provider; check the role, then mark it published or retry",
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(category), category, "Unhandled PublicationFailureCategory"
-			),
-		};
-	}
-
-	/// <summary>
-	/// The sanitised cause, or the category's generic sentence when nothing visible
-	/// survives (empty, whitespace, control or invisible characters only — #2013).
-	/// </summary>
-	public static string CauseOrGeneric(string? cause, PublicationFailureCategory category) {
-		var sanitised = LastErrorSanitiser.Sanitize(cause);
-		if (sanitised is not null && PublicationFailureCategoryWire._HasVisibleText(sanitised)) {
-			return sanitised;
-		}
-
-		return PublicationFailureCategoryWire.GenericCause(category);
-	}
-
-	private static bool _HasVisibleText(string? text) {
-		return text is not null && text.Any(character =>
-			!char.IsWhiteSpace(character)
-			&& !char.IsControl(character)
-			&& character != '\u2800'
-			&& char.GetUnicodeCategory(character) is not (
-				UnicodeCategory.Format or UnicodeCategory.OtherNotAssigned
-			));
-	}
+/// <summary>
+/// Why a Failed/Paused publication stopped, where a plain sentence carries meaning
+/// beyond its category (#2653). The API stores and sends this stable code; the front
+/// owns the sentence (EN and FR). Stored as a number (CK_Publication_FailureReason).
+/// </summary>
+public enum PublicationFailureReason {
+	/// <summary>The post behind the publication was deleted.</summary>
+	PostDeleted = 1,
+	/// <summary>The user disconnected the social account.</summary>
+	AccountDisconnected = 2,
+	/// <summary>It was due while the account needed reconnecting, so it never went out.</summary>
+	MissedWhilePaused = 3,
+	/// <summary>An ambiguous write: it may already be on the provider, so it was not sent again.</summary>
+	AlreadyMaybePublished = 4,
+	/// <summary>Automatic retries ran out.</summary>
+	AttemptsExhausted = 5,
+	/// <summary>The provider rejected the account's credentials.</summary>
+	AccountNeedsReconnect = 6,
+	/// <summary>The operator switched the provider off: a plain retry works once it is back.</summary>
+	OperatorDisabled = 7,
+	/// <summary>The post no longer fits the provider; the cause carries what no longer fits.</summary>
+	PostUnpublishable = 8,
+	/// <summary>The provider refused the content; the cause is the provider's own text.</summary>
+	ContentRefused = 9,
+	/// <summary>An image of the post is gone from storage; the detail names which one.</summary>
+	MediaMissing = 10,
+	/// <summary>The page left the aggregator after an unconfirmed post.</summary>
+	LeftAggregator = 11,
+	/// <summary>The earlier write could not be confirmed, so nothing was sent again.</summary>
+	CannotConfirm = 12,
+	/// <summary>The network has no integration on the account's route; the account itself is fine.</summary>
+	ProviderNotSupported = 13,
 }

@@ -13,29 +13,39 @@ public class SystemNoticePermissionsForStaff : ISlicePermissions {
 	public Permission DELETE { get; }
 
 	public SystemNoticePermissionsForStaff() {
-		this.LIST = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "list" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "List system notices", Description = "View list of all system notices" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Lister les avis système", Description = "Voir la liste de tous les avis système" });
+		this.LIST = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"list",
+			en: ("List system notices", "View list of all system notices"),
+			fr: ("Lister les avis système", "Voir la liste de tous les avis système")
+		);
 
-		this.GET = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "get" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Get system notice", Description = "View details of a system notice" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Voir un avis système", Description = "Voir les détails d'un avis système" });
+		this.GET = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"get",
+			en: ("Get system notice", "View details of a system notice"),
+			fr: ("Voir un avis système", "Voir les détails d'un avis système")
+		);
 
-		this.CREATE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Create system notice", Description = "Create a new system notice" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Créer un avis système", Description = "Créer un nouvel avis système" });
+		this.CREATE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"create",
+			en: ("Create system notice", "Create a new system notice"),
+			fr: ("Créer un avis système", "Créer un nouvel avis système")
+		);
 
-		this.UPDATE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "update" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Update system notice", Description = "Update an existing system notice" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Mettre à jour un avis système", Description = "Mettre à jour un avis système existant" });
+		this.UPDATE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"update",
+			en: ("Update system notice", "Update an existing system notice"),
+			fr: ("Mettre à jour un avis système", "Mettre à jour un avis système existant")
+		);
 
-		this.DELETE = Permission
-			.CreateStaffPermission(string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete" }))
-			.SetTranslation(SupportedLanguage.English, new PermissionTranslation { Name = "Delete system notice", Description = "Delete a system notice" })
-			.SetTranslation(SupportedLanguage.French, new PermissionTranslation { Name = "Supprimer un avis système", Description = "Supprimer un avis système" });
+		this.DELETE = Permission.DeclareStaff(
+			this.KeyPrefix,
+			"delete",
+			en: ("Delete system notice", "Delete a system notice"),
+			fr: ("Supprimer un avis système", "Supprimer un avis système")
+		);
 	}
 }

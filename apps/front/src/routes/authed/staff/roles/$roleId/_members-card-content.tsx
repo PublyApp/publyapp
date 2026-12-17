@@ -3,9 +3,11 @@ import QueryDisplay, {
 } from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { PersonAvatar } from '~/components/ui/person-avatar';
+import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import type { useStaffRoleUsersQuery } from '~/lib/query/staff-role-users';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 type StaffRoleUsersQuery = ReturnType<typeof useStaffRoleUsersQuery>;
 
@@ -16,9 +18,6 @@ type MemberRow = {
 	email: string;
 	avatarUrl: string | null;
 };
-
-const memberDisplayName = (user: MemberRow): string =>
-	[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 
 // Extracted members-preview renderer for the details route's Members card.
 // Kept as a plain function (not a component) so it shares the parent's
@@ -34,7 +33,6 @@ export const renderStaffRoleMembersCard = ({
 	userRows: MemberRow[];
 }) => {
 	const failure = query.error === null ? null : toApiFailure(query.error);
-	const failureStatus = failure?.kind === 'problem' ? failure.status : null;
 	const onRetry = () => void query.refetch();
 
 	// `QueryDisplay` reads emptiness from `data`; the API returns a page object,
@@ -50,7 +48,7 @@ export const renderStaffRoleMembersCard = ({
 	};
 
 	const errorSlot =
-		failureStatus === 403 ? (
+		failure !== null && isProblemStatus(failure, 403) ? (
 			<div className="px-[18px] py-8 text-center text-[13px] text-muted-foreground">
 				{t('no-permission-to-view-assigned-users')}
 			</div>
@@ -86,12 +84,12 @@ export const renderStaffRoleMembersCard = ({
 						className="flex items-center gap-[11px] px-[18px] py-[11px] border-b border-[var(--publy-row-border)] last:border-b-0"
 					>
 						<PersonAvatar
-							name={memberDisplayName(user)}
+							name={getUserDisplayName(user)}
 							avatarUrl={user.avatarUrl}
 						/>
 						<div className="flex flex-col gap-px min-w-0">
 							<span className="text-[13px] font-medium truncate">
-								{memberDisplayName(user)}
+								{getUserDisplayName(user)}
 							</span>
 						</div>
 					</div>

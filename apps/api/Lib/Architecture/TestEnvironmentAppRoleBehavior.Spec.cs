@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Lib.Testing.Diagnostics;
 using PublyApp.Api.Lib.Testing.Fixtures;
 
 using Xunit;
@@ -119,51 +120,31 @@ public sealed class TestEnvironmentAppRoleBehaviorSpec {
 		startInfo.ArgumentList.Add("console;verbosity=minimal");
 		startInfo.Environment[TestEnvironmentAppRoleBehaviorSpec._ProbeEnvironmentVariable] = "1";
 
-		using var process = Process.Start(startInfo);
-		if (process is null) {
-			throw new InvalidOperationException("Failed to launch the isolated test probe.");
-		}
-
-		var stdoutTask = process.StandardOutput.ReadToEndAsync();
-		var stderrTask = process.StandardError.ReadToEndAsync();
-		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-		try {
-			await process.WaitForExitAsync(timeout.Token);
-		} catch (OperationCanceledException) {
-			if (!process.HasExited) {
-				process.Kill(entireProcessTree: true);
-			}
-
-			await process.WaitForExitAsync();
-		}
-
-		return (
-			process.ExitCode,
-			await stdoutTask,
-			await stderrTask
+		var result = await ProcessRunner.RunAsync(
+			startInfo,
+			TimeSpan.FromSeconds(120)
 		);
+		if (result.TimedOut) {
+			throw new InvalidOperationException(
+				"The isolated test probe did not finish within 120s."
+			);
+		}
+
+		return (result.ExitCode, result.Stdout, result.Stderr);
 	}
 
 	private static string _FindRepositoryFile(string relativePath) {
-		var starts = new[] {
-			new DirectoryInfo(Directory.GetCurrentDirectory()),
-			new DirectoryInfo(AppContext.BaseDirectory),
-		};
-		foreach (var start in starts) {
-			var current = start;
-			while (current is not null) {
-				var candidate = Path.Combine(current.FullName, relativePath);
-				if (File.Exists(candidate)) {
-					return candidate;
-				}
-
-				current = current.Parent;
-			}
+		var path = AppEnvironment.FindFileUpwards(
+			relativePath,
+			AppContext.BaseDirectory
+		);
+		if (path is null) {
+			throw new InvalidOperationException(
+				$"Could not locate repository file '{relativePath}'."
+			);
 		}
 
-		throw new InvalidOperationException(
-			$"Could not locate repository file '{relativePath}'."
-		);
+		return path;
 	}
 
 	private static readonly string _SyntheticDotEnv = $"""

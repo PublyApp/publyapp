@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
@@ -13,40 +14,6 @@ namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 public sealed class ResolveStaffRoleUserAssignmentsBody {
 	public JsonElement UserIds { get; init; }
-
-	private bool _Parsed;
-	private List<Guid> _UserIds = [];
-
-	private List<Guid> _ParseUserIds() {
-		if (this.UserIds.ValueKind != JsonValueKind.Array) {
-			throw new InvalidOperationException("UserIds must be an array");
-		}
-
-		var ids = new List<Guid>();
-		foreach (var e in this.UserIds.EnumerateArray()) {
-			var str = e.GetString();
-			if (str is null) {
-				// Post-validation invariant: the endpoint uses FluentValidation to ensure every
-				// `userIds[i]` is a non-empty UUID string before parsing. If this trips, it means
-				// validation was bypassed or the validator/parsing logic got out of sync.
-				throw new InvalidOperationException("UserId is null after validation");
-			}
-
-			ids.Add(Guid.Parse(str));
-		}
-
-		return ids;
-	}
-
-	public List<Guid> GetUserIds() {
-		if (this._Parsed) {
-			return this._UserIds;
-		}
-
-		this._UserIds = this._ParseUserIds();
-		this._Parsed = true;
-		return this._UserIds;
-	}
 }
 
 public sealed class ResolveStaffRoleUserAssignmentsBodyValidator
@@ -147,7 +114,7 @@ public sealed class ResolveStaffRoleUserAssignments {
 
 		var args = new ResolveStaffRoleUserAssignmentsArgs(
 			RoleId: roleIdGuid,
-			UserIds: body.GetUserIds()
+			UserIds: body.UserIds.ToValidatedGuidArray("UserIds", "UserId")
 		);
 
 		var serviceResult = await staffRoleUserAssignmentAsStaffService.ResolveStaffRoleUserAssignmentsAsync(

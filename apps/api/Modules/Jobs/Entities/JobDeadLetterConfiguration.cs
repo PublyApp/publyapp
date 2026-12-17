@@ -5,6 +5,33 @@ namespace PublyApp.Api.Modules.Jobs.Entities;
 
 public sealed class JobDeadLetterConfiguration : IEntityTypeConfiguration<JobDeadLetter> {
 	public void Configure(EntityTypeBuilder<JobDeadLetter> builder) {
+		builder.ToTable("job_dead_letter");
+		builder.Property(entity => entity.Id).HasColumnName("id");
+		builder.Property(entity => entity.OriginalJobId).HasColumnName("original_job_id");
+		builder.Property(entity => entity.JobType).HasColumnName("job_type");
+		builder.Property(entity => entity.Payload).HasColumnName("payload").HasColumnType("jsonb");
+		builder.Property(entity => entity.Priority).HasColumnName("priority");
+		builder.Property(entity => entity.MaxAttempts).HasColumnName("max_attempts");
+		builder.Property(entity => entity.IdempotencyKey).HasColumnName("idempotency_key");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.ActorUserId).HasColumnName("actor_user_id");
+		builder.Property(entity => entity.CorrelationId).HasColumnName("correlation_id");
+		builder.Property(entity => entity.EnqueuedAt).HasColumnName("enqueued_at");
+		builder.Property(entity => entity.Attempts).HasColumnName("attempts");
+		builder.Property(entity => entity.LastError).HasColumnName("last_error");
+		builder.Property(entity => entity.LockedBy).HasColumnName("locked_by");
+		builder.Property(entity => entity.RequeuedFromDeadLetterId).HasColumnName("requeued_from_dead_letter_id");
+		builder.Property(entity => entity.RequeuedAsJobId).HasColumnName("requeued_as_job_id");
+		builder.Property(entity => entity.RequeuedAt).HasColumnName("requeued_at");
+		builder.Property(entity => entity.TriagedAt).HasColumnName("triaged_at");
+		builder.Property(entity => entity.TriagedBy).HasColumnName("triaged_by");
+		builder.Property(entity => entity.TriageNote).HasColumnName("triage_note");
+		builder.Property(entity => entity.FailedAt).HasColumnName("failed_at");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+		builder.Property(entity => entity.ExternalStateStatus).HasColumnName("external_state_status");
+		builder.Property(entity => entity.ExternalStatePreparedAt).HasColumnName("external_state_prepared_at");
+		builder.Property(entity => entity.ExternalStateExpiresAt).HasColumnName("external_state_expires_at");
+		builder.Property(entity => entity.ExternalStateExpiredAt).HasColumnName("external_state_expired_at");
 		// Explicit snake_case PK constraint name (design §4.2).
 		builder.HasKey(entity => entity.Id).HasName("pk_job_dead_letter");
 		builder.Property(entity => entity.Id).HasDefaultValueSql("uuidv7()");

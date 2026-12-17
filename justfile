@@ -57,7 +57,7 @@ dev *args:
 
 # Start API development server (dotnet watch)
 dev-api:
-  cd {{api_dir}} && dotnet watch run --no-restore -property:OpenApiGenerateDocuments=false
+  cd {{api_dir}} && dotnet watch run --no-restore
 
 # Start front frontend (Vite)
 dev-front port="5050":
@@ -67,18 +67,13 @@ dev-front port="5050":
 # Building
 # =============================================================================
 
-# Build API only (skip restore)
-# APP_ROLE is pinned to `api` (design §3.1, C6/F24): `dotnet build` RUNS the app to emit
-# openapi.json, and with ASPNETCORE_ENVIRONMENT unset the host environment resolves to
-# Production — where a missing APP_ROLE is a fail-fast startup error, by design. Pinning
-# also keeps document generation on the API-only surface instead of composing the job
-# engine. Exported by just (a `$`-prefixed parameter), not shell syntax, so it works
-# under both bash and pwsh.
-build-api $APP_ROLE="api" $SOCIAL_ACCOUNTS_MASTER_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=":
+# Build API only (skip restore). The build also refreshes openapi.json from the just-built
+# assembly, without booting the app (opt out with -property:PublyAppGenerateOpenApi=false).
+build-api:
   cd {{api_dir}} && dotnet build --no-restore
 
 # Build API (with restore)
-build-api-full $APP_ROLE="api" $SOCIAL_ACCOUNTS_MASTER_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=":
+build-api-full:
   cd {{api_dir}} && dotnet build
 
 # Build + push the three GHCR deploy images from a clean checkout at REF (Actions is stalled).
@@ -112,7 +107,7 @@ react-doctor base="origin/develop":
 # error before the grep pattern can match). Scans EVERY .csproj (via
 # `git ls-files`), so the audit covers all seven projects, including apps/apphost,
 # which PublyApp.slnx deliberately omits (#1584).
-nuget-audit $APP_ROLE="api" $TRUSTED_PROXY_CIDRS="127.0.0.1/32":
+nuget-audit:
   node packages/scripts-ts/src/nuget-audit.ts
   pnpm --filter scripts-ts exec vitest run src/nuget-audit.test.ts
   # Mirrors the src/dependency-health-pin-location.test.ts case inside
@@ -129,12 +124,8 @@ nuget-audit $APP_ROLE="api" $TRUSTED_PROXY_CIDRS="127.0.0.1/32":
 # `all` or worker host. As above, the host environment resolves to Production when
 # ASPNETCORE_ENVIRONMENT is unset, so the pin is what keeps these recipes booting.
 #
-# Each recipe builds ONCE with -property:OpenApiGenerateDocuments=false, then runs the EF
-# tool with --no-build. Migrations never need openapi.json, and a normal build RUNS the
-# app via dotnet-getdocument to emit it — pure waste on these paths, and a hard failure
-# point when doc generation is slow/hangs (it would block the very migration you are
-# trying to apply, a bootstrap deadlock). Mirrors `dev-api`, which skips doc-gen the same
-# way.
+# Each recipe builds ONCE, then runs the EF tool with --no-build. Migrations never need
+# openapi.json; the build refreshes it anyway (incremental, no host boot).
 
 # Fails fast when the AppHost Postgres is not running.
 [private]
@@ -144,26 +135,26 @@ _require-db:
 # Run EF Core migrations against the AppHost database
 db-migrate $APP_ROLE="api" $POSTGRES_CONNECTION_STRING=apphost_db: _require-db
   dotnet tool restore
-  cd {{api_dir}} && dotnet build -property:OpenApiGenerateDocuments=false
+  cd {{api_dir}} && dotnet build
   cd {{api_dir}} && dotnet tool run dotnet-ef database update --no-build
 
 # Drop + migrate database
 db-reset $APP_ROLE="api" $POSTGRES_CONNECTION_STRING=apphost_db: _require-db
   dotnet tool restore
-  cd {{api_dir}} && dotnet build -property:OpenApiGenerateDocuments=false
+  cd {{api_dir}} && dotnet build
   cd {{api_dir}} && dotnet tool run dotnet-ef database drop -f --no-build
   cd {{api_dir}} && dotnet tool run dotnet-ef database update --no-build
 
 # Add new migration: `just db-add CreateUsers`
 db-add name $APP_ROLE="api" $POSTGRES_CONNECTION_STRING=apphost_db:
   dotnet tool restore
-  cd {{api_dir}} && dotnet build -property:OpenApiGenerateDocuments=false
+  cd {{api_dir}} && dotnet build
   cd {{api_dir}} && dotnet tool run dotnet-ef migrations add {{name}} --no-build
 
 # Remove last migration
 db-remove $APP_ROLE="api" $POSTGRES_CONNECTION_STRING=apphost_db:
   dotnet tool restore
-  cd {{api_dir}} && dotnet build -property:OpenApiGenerateDocuments=false
+  cd {{api_dir}} && dotnet build
   cd {{api_dir}} && dotnet tool run dotnet-ef migrations remove --no-build
 
 # =============================================================================
@@ -175,24 +166,22 @@ db-remove $APP_ROLE="api" $POSTGRES_CONNECTION_STRING=apphost_db:
 # Bulk seed creates no audit events and no invitations (it inserts rows directly).
 # Run bulk seed (500 tenants, ~8K tenant users, 500 staff users, ~5K projects)
 seed-bulk $POSTGRES_CONNECTION_STRING=apphost_db: _require-db
-  cd {{api_dir}} && dotnet run -property:OpenApiGenerateDocuments=false -- seed-bulk
+  cd {{api_dir}} && dotnet run -- seed-bulk
 
 # Clear bulk seed data
 seed-bulk-reset $POSTGRES_CONNECTION_STRING=apphost_db: _require-db
-  cd {{api_dir}} && dotnet run -property:OpenApiGenerateDocuments=false -- seed-bulk-reset
+  cd {{api_dir}} && dotnet run -- seed-bulk-reset
 
 # =============================================================================
 # Testing
 # =============================================================================
 
 # Run API integration tests (requires Docker)
-# APP_ROLE + ASPNETCORE_ENVIRONMENT pinned for the same reason as build-api (2B/G9):
-# the test host's own module-load-time bootstrap (TestEnvironment.Bootstrap(), a
-# [ModuleInitializer] in Tests/../Lib/Testing/Fixtures/TestEnvironment.cs) already makes
-# `dotnet test` deterministic regardless of these vars — but this recipe pins the same
-# contract anyway, so the sanctioned entrypoint and a bare `dotnet test` never disagree.
-# Exported by just (a `$`-prefixed parameter, same convention as build-api), not shell
-# syntax, so it works under both bash and pwsh.
+# APP_ROLE + ASPNETCORE_ENVIRONMENT pinned for the test host's module-load-time bootstrap
+# (TestEnvironment.Bootstrap(), a [ModuleInitializer] in Lib/Testing/Fixtures), so the
+# sanctioned entrypoint and a bare `dotnet test` never disagree. Exported by just (a
+# `$`-prefixed parameter, same convention as db-*), not shell syntax, so it works under
+# both bash and pwsh.
 test-api $APP_ROLE="all" $ASPNETCORE_ENVIRONMENT="Testing":
   cd {{api_dir}} && dotnet restore Tests/PublyApp.Api.Tests.csproj
   cd {{api_dir}} && dotnet test Tests/PublyApp.Api.Tests.csproj -c Test --no-restore --nologo --verbosity minimal --logger "console;verbosity=normal"
@@ -253,13 +242,8 @@ ci-drift:
   # drop.
   pnpm --filter scripts-ts exec vitest run src/gen-reason-ref.test.ts
   pnpm --filter scripts-ts exec vitest run src/lint-front.test.ts
-  # #1679: the no-floating-promises ratchet's own suite. ci.yml's
-  # guards::Test CI guard suite step runs it; without this line the local
-  # mirror would be missing a command CI actually runs — exactly the drift
-  # this recipe exists to make impossible.
-  pnpm --filter scripts-ts exec vitest run src/check-no-floating-promises.test.ts
   node ./packages/scripts-ts/src/check-ci-drift.ts
-  pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts
+  pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts
   pnpm --filter scripts-ts exec vitest run src/artifact-version-compat.test.ts
   node ./packages/scripts-ts/src/artifact-version-compat.ts
   node packages/scripts-ts/src/run-ci-contract-tests.ts
@@ -369,11 +353,18 @@ ci-dockerignore-shadow:
   pnpm --filter scripts-ts exec vitest run src/check-dockerignore-shadow.test.ts
   node ./packages/scripts-ts/src/check-dockerignore-shadow.ts
 
-# #2438 quality gate (measures COMMITTED code). Mirrors ci.yml::guards::Check quality ratchet; see docs/guides/quality-ratchet.md.
+# #2438 quality gate (measures COMMITTED code), now the shared package command. Mirrors
+# ci.yml::guards::Check quality ratchet; see docs/guides/quality-ratchet.md.
 ci-quality-ratchet:
   @echo "=== [gate] quality ratchet (#2438) ==="
-  pnpm --filter scripts-ts exec vitest run src/check-quality-ratchet.test.ts
-  node packages/scripts-ts/src/check-quality-ratchet.ts
+  pnpm check:quality
+
+# pnpm catalog rule (one declaration per shared dependency version). Mirrors
+# ci.yml::guards::Check pnpm catalog; the rule is the package's
+# https://github.com/radandevist/conventions/blob/main/rules/catalog.md
+ci-catalog:
+  @echo "=== [gate] pnpm catalog rule ==="
+  pnpm check:catalog
 
 # Install exactly as CI does (supply-chain policy: frozen + no lifecycle scripts)
 ci-install:
@@ -405,7 +396,6 @@ ci-format:
 ci-lint:
   @echo "=== [gate] lint ==="
   node packages/scripts-ts/src/lint-front.ts --quiet
-  node packages/scripts-ts/src/check-no-floating-promises.ts
   pnpm lint:disables
   pnpm check:frontend-barrels
   pnpm --filter @org/lint-ts test
@@ -532,17 +522,16 @@ ci-quality: ci-format ci-quality-dotnet test-analyzers
   pnpm lint
 
 # .NET solution build with warnings-as-errors (the quality gate's dotnet half).
-# APP_ROLE + TRUSTED_PROXY_CIDRS pinned for the same reason as build-api: `dotnet build`
-# boots the app to emit openapi.json and AppEnvironment requires APP_ROLE in Production.
-ci-quality-dotnet $APP_ROLE="api" $TRUSTED_PROXY_CIDRS="127.0.0.1/32" $SOCIAL_ACCOUNTS_MASTER_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=":
+ci-quality-dotnet:
   dotnet restore PublyApp.slnx
   dotnet build PublyApp.slnx --no-restore
+  dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore
 
 # openapi.json + client-ts determinism, then the OpenAPI contract spec
 ci-spec-drift:
   @echo "=== [gate] openapi + client drift ==="
   dotnet tool restore
-  just build-api-full
+  pnpm openapi:generate
   node ./packages/scripts-ts/src/check-tree-clean.ts apps/api/openapi.json
   just generate-client
   node ./packages/scripts-ts/src/check-tree-clean.ts packages/client-ts
@@ -550,7 +539,7 @@ ci-spec-drift:
 
 # API shard partition (#1947): every test class of the real suite belongs to exactly one
 # CI shard and the shards' union is the whole suite. Builds the `Test` configuration if stale.
-# Mirrors ci.yml::api::Verify API shard partition.
+# Mirrors ci.yml::api-contract::Verify API shard partition.
 ci-api-shard-partition:
   @echo "=== [gate] API shard partition ==="
   dotnet restore {{api_dir}}/Tests/PublyApp.Api.Tests.csproj
@@ -584,7 +573,7 @@ e2e-smoke:
 
 
 # Everyday pre-push gate (no e2e). Fails on the first red sub-gate.
-ci: ci-drift ci-migration-expand-contract ci-doc-links ci-conventions-sync ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
+ci: ci-drift ci-migration-expand-contract ci-doc-links ci-conventions-sync ci-deploy-env-docs ci-project-closure-adapter ci-no-ignored-tracked ci-dockerignore-shadow ci-quality-ratchet ci-catalog ci-install ci-format ci-lint ci-lint-ts ci-knip ci-shared-ts ci-quality ci-front ci-npm-audit-production ci-npm-audit-development ci-spec-drift nuget-audit ci-api-shard-partition test-api
   @echo ""
   @echo "=== just ci: PASSED ==="
   @echo "Not covered here: the two e2e suites (run 'just ci-full')."
@@ -606,11 +595,9 @@ generate-response-keys:
 # Client generation (Kiota)
 # =============================================================================
 
-# Build API + generate TypeScript client from OpenAPI
-# APP_ROLE pinned for the same reason as build-api: this `dotnet build` boots the app to
-# regenerate openapi.json before kiota reads it (design §3.1 item 3).
-generate-client $APP_ROLE="api" $SOCIAL_ACCOUNTS_MASTER_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=":
-  cd {{api_dir}} && dotnet build --no-restore
+# Regenerate openapi.json, then generate the TypeScript client from it (design §3.1 item 3).
+generate-client:
+  pnpm openapi:generate
   cd {{js_client_dir}} && dotnet kiota generate -d ../../{{api_dir}}/openapi.json -o src -l typescript -n PublyApp.Api.Client -c ApiClient
   cd {{js_client_dir}} && node -e "const fs=require('fs'),path=require('path'); const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>{const p=path.join(d,e.name); return e.isDirectory()?walk(p):[p];}); for (const f of walk('src')) { if (f.endsWith('.ts')||f.endsWith('.json')) { const c=fs.readFileSync(f,'utf8'); const n=c.replace(/\r\n?/g,'\n'); if (n!==c) fs.writeFileSync(f,n); } }"
 

@@ -2,13 +2,9 @@ import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import { isCustomized as hasCustomization } from '~/lib/publishing/destination-overrides';
-import {
-	POSTS_PUBLISH,
-	SOCIAL_ACCOUNTS_PUBLISH,
-	useTenantPermissions,
-} from '~/lib/query/tenant-permissions';
-import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import type { DestinationOverridesState } from './_use-destination-overrides';
 import type { PublishSelection } from './_use-publish-selection';
@@ -27,16 +23,17 @@ export const DestinationChips = ({
 	overrides: DestinationOverridesState;
 }) => {
 	const { t } = useTranslation(['posts']);
-	const tenantId = useResolvedWorkspaceTenantId();
-	const { hasPermission } = useTenantPermissions(tenantId);
+	const { can } = usePermissions();
 	const { targets, selectedIds, toggle } = selection;
 	const selectedIdSet = new Set(selectedIds);
 
 	// The front promises only what the back will honor: hide the chips unless
 	// the member holds both verbs.
 	if (
-		!hasPermission(POSTS_PUBLISH) ||
-		!hasPermission(SOCIAL_ACCOUNTS_PUBLISH)
+		!can(
+			TENANT_PERMISSION.postsPublish,
+			TENANT_PERMISSION.socialAccountsPublish,
+		)
 	) {
 		return null;
 	}

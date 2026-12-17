@@ -13,13 +13,11 @@ import {
 	isPublishBlocked,
 } from './_publish-validation';
 import type { SegmentDraft } from './_segment-draft';
+import { destinationLimits } from './_thread-preview-fixtures';
 import type { SelectedDestination } from './_use-publish-selection';
 
 const limits = (max: number, extra = {}) => ({
-	textLimits: [{ unit: 'graphemes', max }],
-	maxImages: 4,
-	maxImageBytes: 1_000_000,
-	acceptedImageContentTypes: ['image/png'],
+	...destinationLimits(max, 4),
 	...extra,
 });
 

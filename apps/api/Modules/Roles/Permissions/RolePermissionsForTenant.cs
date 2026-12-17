@@ -14,118 +14,46 @@ public class RolePermissionsForTenant : ISlicePermissions {
 	public Permission MANAGE_PERMISSIONS { get; }
 
 	public RolePermissionsForTenant() {
-		this.VIEW = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "view" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "View roles",
-					Description = "View permission roles"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Voir les profils",
-					Description = "Consulter les profils de permissions"
-				}
-			);
+		this.VIEW = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"view",
+			en: ("View roles", "View permission roles"),
+			fr: ("Voir les profils", "Consulter les profils de permissions")
+		);
 
-		this.CREATE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "create" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Create roles",
-					Description = "Create new permission roles"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Créer des profils",
-					Description = "Créer de nouveaux profils de permissions"
-				}
-			);
+		this.CREATE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"create",
+			en: ("Create roles", "Create new permission roles"),
+			fr: ("Créer des profils", "Créer de nouveaux profils de permissions")
+		);
 
-		this.EDIT = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "edit" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Edit roles",
-					Description = "Edit permission role details"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Modifier les profils",
-					Description = "Modifier les détails des profils de permissions"
-				}
-			);
+		this.EDIT = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"edit",
+			en: ("Edit roles", "Edit permission role details"),
+			fr: ("Modifier les profils", "Modifier les détails des profils de permissions")
+		);
 
-		this.DELETE = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "delete" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Delete roles",
-					Description = "Delete permission roles"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Supprimer des profils",
-					Description = "Supprimer des profils de permissions"
-				}
-			);
+		this.DELETE = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"delete",
+			en: ("Delete roles", "Delete permission roles"),
+			fr: ("Supprimer des profils", "Supprimer des profils de permissions")
+		);
 
-		this.ASSIGN_MEMBERS = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "assign_members" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Assign members to roles",
-					Description = "Assign members to permission roles"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Affecter des membres aux profils",
-					Description = "Affecter des membres aux profils de permissions"
-				}
-			);
+		this.ASSIGN_MEMBERS = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"assign_members",
+			en: ("Assign members to roles", "Assign members to permission roles"),
+			fr: ("Affecter des membres aux profils", "Affecter des membres aux profils de permissions")
+		);
 
-		this.MANAGE_PERMISSIONS = Permission
-			.CreateTenantPermission(
-				string.Join(Permission.KeySeparator, new[] { this.KeyPrefix, "manage_permissions" })
-			)
-			.SetTranslation(
-				SupportedLanguage.English,
-				new PermissionTranslation {
-					Name = "Manage role permissions",
-					Description = "Change the permissions granted by a role"
-				}
-			)
-			.SetTranslation(
-				SupportedLanguage.French,
-				new PermissionTranslation {
-					Name = "Gérer les permissions des profils",
-					Description = "Modifier les permissions accordées par un profil"
-				}
-			);
+		this.MANAGE_PERMISSIONS = Permission.DeclareTenant(
+			this.KeyPrefix,
+			"manage_permissions",
+			en: ("Manage role permissions", "Change the permissions granted by a role"),
+			fr: ("Gérer les permissions des profils", "Modifier les permissions accordées par un profil")
+		);
 	}
 }

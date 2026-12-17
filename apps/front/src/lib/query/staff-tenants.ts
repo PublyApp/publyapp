@@ -13,16 +13,18 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
-import type { SortOrder } from '~/lib/url-state/table-search-params';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
+import {
+	isPositiveSafeInteger,
+	type SortOrder,
+} from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	CreateTenantAsStaffBody,
 	CreateTenantAsStaffResult,
 	ApiResponse,
-	BulkDeleteTenantsResult,
-	BulkReactivateTenantsResult,
-	BulkSuspendTenantsResult,
+	BulkTenantActionResult,
 	FindTenantsAsStaffResponse,
 	GetTenantAsStaffResult,
 	GetTenantUsageAsStaffResult,
@@ -33,8 +35,8 @@ import type {
 	TenantStatus,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -197,9 +199,6 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 /** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this; use `invalidateAllStaffTenantScopes`. */
 export const STAFF_TENANT_DETAILS_QUERY_KEY = [
@@ -234,14 +233,14 @@ export const invalidateAllStaffTenantScopes = (
 export const buildFindStaffTenantsQueryParameters = (
 	variables: StaffTenantsQueryVariables,
 ) => ({
-	q: normalizeString(variables.q),
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
+		sortOrder: variables.sortOrder,
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
 	status: normalizeString(variables.status),
-	sortId: normalizeString(variables.sortId),
-	sortOrder: variables.sortOrder,
-	cursor: normalizeString(variables.cursor),
-	limit: isPositiveSafeInteger(variables.size)
-		? String(variables.size)
-		: undefined,
 });
 
 export const toStaffTenantRows = (
@@ -518,11 +517,12 @@ export const buildUpdateStaffTenantBody = (
 	return body;
 };
 
-export const staffTenantsQueryOptions = buildStaffQueryOptions<
+export const staffTenantsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindTenantsAsStaffResponse,
 	StaffTenantsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANTS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -540,11 +540,12 @@ export const staffTenantsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const createStaffTenantMutationOptions = buildStaffMutationOptions<
+export const createStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	CreateTenantAsStaffResult | undefined,
 	CreateStaffTenantInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'create'],
 		mutationFn: (client, variables) =>
@@ -563,11 +564,12 @@ export const useStaffTenantsQuery = (variables: StaffTenantsQueryVariables) =>
 		queryFn: () => staffTenantsQueryOptions.fetcher(variables),
 	});
 
-export const updateStaffTenantMutationOptions = buildStaffMutationOptions<
+export const updateStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetTenantAsStaffResult | undefined,
 	StaffTenantUpdateInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'update'],
 		mutationFn: (client, variables) =>
@@ -582,11 +584,12 @@ export const updateStaffTenantMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffTenantDetailsQueryOptions = buildStaffQueryOptions<
+export const staffTenantDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetTenantAsStaffResult,
 	StaffTenantDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -638,11 +641,12 @@ export const toStaffTenantUsage = (
 	};
 };
 
-export const staffTenantUsageQueryOptions = buildStaffQueryOptions<
+export const staffTenantUsageQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetTenantUsageAsStaffResult,
 	StaffTenantDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_TENANT_DETAILS_QUERY_KEY, 'usage'],
 		fetcher: async (client, variables) => {
@@ -698,11 +702,12 @@ export const useCreateStaffTenantMutation = () =>
 export const useUpdateStaffTenantMutation = () =>
 	useMutation(updateStaffTenantMutationOptions);
 
-export const suspendStaffTenantMutationOptions = buildStaffMutationOptions<
+export const suspendStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	TenantSuspendedResult | undefined,
 	StaffTenantLifeCycleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'suspend'],
 		mutationFn: (client, variables) =>
@@ -712,11 +717,12 @@ export const suspendStaffTenantMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const reactivateStaffTenantMutationOptions = buildStaffMutationOptions<
+export const reactivateStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	TenantReactivatedResult | undefined,
 	StaffTenantLifeCycleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'reactivate'],
 		mutationFn: (client, variables) =>
@@ -726,11 +732,12 @@ export const reactivateStaffTenantMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const deleteStaffTenantMutationOptions = buildStaffMutationOptions<
+export const deleteStaffTenantMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffTenantLifeCycleInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'delete'],
 		mutationFn: (client, variables) =>
@@ -757,11 +764,12 @@ const buildBulkTenantIdsBody = (tenantIds: string[]) => ({
 	tenantIds: createUntypedArray(tenantIds.map((id) => createUntypedString(id))),
 });
 
-const bulkSuspendStaffTenantsMutationOptions = buildStaffMutationOptions<
+const bulkSuspendStaffTenantsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
-	BulkSuspendTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'bulk-suspend'],
 		mutationFn: (client, variables) =>
@@ -773,11 +781,12 @@ const bulkSuspendStaffTenantsMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const bulkReactivateStaffTenantsMutationOptions = buildStaffMutationOptions<
+const bulkReactivateStaffTenantsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
-	BulkReactivateTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'bulk-reactivate'],
 		mutationFn: (client, variables) =>
@@ -789,11 +798,12 @@ const bulkReactivateStaffTenantsMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const bulkDeleteStaffTenantsMutationOptions = buildStaffMutationOptions<
+const bulkDeleteStaffTenantsMutationOptions = buildScopedMutationOptions<
 	ApiClient,
-	BulkDeleteTenantsResult | undefined,
+	BulkTenantActionResult | undefined,
 	BulkStaffTenantActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_TENANTS_QUERY_KEY, 'bulk-delete'],
 		mutationFn: (client, variables) =>

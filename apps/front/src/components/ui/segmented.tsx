@@ -12,6 +12,7 @@ export const Segmented = <T extends string>({
 	ariaLabel,
 	className,
 	itemClassName,
+	itemTestId,
 }: {
 	value: T;
 	options: readonly T[];
@@ -20,6 +21,7 @@ export const Segmented = <T extends string>({
 	ariaLabel?: string;
 	className?: string;
 	itemClassName?: string;
+	itemTestId?: (code: T) => string;
 }) => (
 	<div
 		role="group"
@@ -36,6 +38,7 @@ export const Segmented = <T extends string>({
 					key={option}
 					type="button"
 					aria-pressed={active}
+					data-testid={itemTestId?.(option)}
 					onClick={() => onChange(option)}
 					className={cn(
 						'h-7 rounded-[var(--publy-radius-menu-item)] px-2 text-xs whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60',

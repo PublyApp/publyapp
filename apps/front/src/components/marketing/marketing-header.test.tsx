@@ -9,7 +9,20 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 vi.unmock('react-i18next');
+
+const languageMocks = vi.hoisted(() => ({
+	switchLocale: vi.fn<(locale: SupportedLanguage) => void>(),
+}));
+
+vi.mock('~/lib/hooks/use-switch-locale', () => ({
+	useSwitchLocale: () => ({
+		switchLocale: languageMocks.switchLocale,
+		isSwitching: false,
+	}),
+}));
 
 import {
 	MARKETING_NAV_INTENT_CLOSE_DELAY_MS,
@@ -90,7 +103,7 @@ const renderHeader = (locale: 'en' | 'fr' = 'en') =>
 	renderMarketing(
 		<MarketingHeader
 			pathname="/"
-			onOpenMobileNav={vi.fn()}
+			onOpenMobileNav={vi.fn<() => void>()}
 			triggers={TEST_TRIGGERS}
 		/>,
 		{ locale },
@@ -101,10 +114,33 @@ const platformTrigger = () =>
 
 afterEach(() => {
 	cleanup();
+	vi.clearAllMocks();
 	vi.useRealTimers();
 });
 
 describe('MarketingHeader mega menu — keyboard', () => {
+	test('offers the language switch beside the theme toggle and flips to French', async () => {
+		await renderHeader();
+
+		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
+
+		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
+	});
+
+	test('closes the language menu after a choice', async () => {
+		await renderHeader();
+
+		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('marketing-language-fr')).toBeNull(),
+		);
+	});
+
 	test('opens on Enter and exposes the panel it controls', async () => {
 		await renderHeader();
 

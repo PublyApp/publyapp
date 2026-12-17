@@ -9,7 +9,6 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
-import { StateSurface } from '~/components/ui/state-surface';
 import {
 	type AggregatorAccountRow,
 	type AggregatorRow,
@@ -104,10 +103,12 @@ export const AggregatorImportDrawer = ({
 						query={query}
 						isEmpty={(data) => toAggregatorAccountRows(data).length === 0}
 						EmptySlot={
-							<StateSurface
-								title={t('aggregator-import-empty', { name })}
-								testId="aggregator-import-empty"
-							/>
+							<p
+								className="text-muted-foreground text-sm"
+								data-testid="aggregator-import-empty"
+							>
+								{t('aggregator-import-empty', { name })}
+							</p>
 						}
 					>
 						{({ data }) => (

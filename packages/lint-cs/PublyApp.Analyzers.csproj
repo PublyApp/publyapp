@@ -3,13 +3,13 @@
 	<PropertyGroup>
 		<!-- Roslyn loads analyzers inside the compiler process, which runs on the host .NET SDK and
 		     may be any version. netstandard2.0 is the only target guaranteed to load correctly in
-		     all SDK versions; using net10.0 here would break older toolchains that host Roslyn. -->
+		     all SDK versions; using net11.0 here would break older toolchains that host Roslyn. -->
 		<TargetFramework>netstandard2.0</TargetFramework>
 		<LangVersion>latest</LangVersion>
 		<Nullable>enable</Nullable>
 		<!-- IsRoslynComponent tells the SDK to emit the analyzer into the right NuGet folder
 		     (analyzers/dotnet/cs/) and suppresses the warning about netstandard2.0 projects
-		     being unusual in a net10.0 repo. -->
+		     being unusual in a net11.0 repo. -->
 		<IsRoslynComponent>true</IsRoslynComponent>
 		<!-- Phase 1 is detection-only. The code-fix moves to Phase 2 in a separate assembly
 		     so its editor dependency cannot enter consumer project graphs. -->

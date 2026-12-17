@@ -6,10 +6,12 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
@@ -19,9 +21,10 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
 
 public record BulkCreateStaffInvitationsBody {
 	public JsonElement Invitations { get; init; }
-	// cached parsed invitations
-	private List<BulkStaffInvitationItem> _Invitations = new();
-	private bool _InvitationsParsed = false;
+
+	public List<BulkStaffInvitationItem> GetInvitations() {
+		return this._ParseInvitations();
+	}
 
 	private List<BulkStaffInvitationItem> _ParseInvitations() {
 		var invitations = new List<BulkStaffInvitationItem>();
@@ -35,21 +38,8 @@ public record BulkCreateStaffInvitationsBody {
 				);
 			}
 
-			var roleIds = new List<Guid>();
-			foreach (
-				var e in item
-					.GetProperty("roleIds")
-					.EnumerateArray()
-			) {
-				var roleIdStr = e.GetString();
-				if (roleIdStr is null) {
-					throw new InvalidOperationException(
-						"RoleId is null after "
-						+ "validation"
-					);
-				}
-				roleIds.Add(Guid.Parse(roleIdStr));
-			}
+			var roleIds = item.GetProperty("roleIds")
+				.ToValidatedGuidArray("RoleIds", "RoleId");
 
 			invitations.Add(new BulkStaffInvitationItem {
 				Email = email,
@@ -58,17 +48,6 @@ public record BulkCreateStaffInvitationsBody {
 		}
 
 		return invitations;
-	}
-
-	public List<BulkStaffInvitationItem> GetInvitations() {
-		if (this._InvitationsParsed) {
-			return this._Invitations;
-		}
-
-		this._Invitations = this._ParseInvitations();
-		this._InvitationsParsed = true;
-
-		return this._Invitations;
 	}
 }
 
@@ -109,125 +88,96 @@ public class BulkCreateStaffInvitationsBodyValidator
 				}
 
 				// Track emails for duplicate detection
-				var emailOccurrences = new Dictionary<string, List<int>>(
-					StringComparer.OrdinalIgnoreCase
-				);
+				var emailOccurrences = BulkEmailValidation.NewOccurrences();
 
 				// Validate each item
 				for (var i = 0; i < array.Count; i++) {
-					var item = array[i];
-					var index = i;
-
-					if (item.ValueKind != JsonValueKind.Object) {
-						context.AddFailure(
-							$"invitations[{index}]",
-							$"Invitation at index {index} must be an object"
-						);
-						continue;
-					}
-
-					// Validate email
-					if (!item.TryGetProperty("email", out var emailElement)) {
-						context.AddFailure(
-							$"invitations[{index}].email",
-							"Email is required"
-						);
-					} else {
-						if (emailElement.ValueKind != JsonValueKind.String) {
-							context.AddFailure(
-								$"invitations[{index}].email",
-								"Email must be a string"
-							);
-						} else {
-							var email = emailElement.GetString();
-							if (string.IsNullOrWhiteSpace(email)) {
-								context.AddFailure(
-									$"invitations[{index}].email",
-									"Email is required"
-								);
-							} else if (!BulkCreateStaffInvitationsBodyValidator._BeValidEmail(email)) {
-								context.AddFailure(
-									$"invitations[{index}].email",
-									"Invalid email format"
-								);
-							} else {
-								// Track email occurrences for duplicate check
-								if (!emailOccurrences.TryGetValue(email, out var indices)) {
-									indices = new List<int>();
-									emailOccurrences[email] = indices;
-								}
-								indices.Add(index);
-							}
-						}
-					}
-
-					// Validate roleIds
-					if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
-						context.AddFailure(
-							$"invitations[{index}].roleIds",
-							"RoleIds is required"
-						);
-					} else {
-						if (roleIdsElement.ValueKind != JsonValueKind.Array) {
-							context.AddFailure(
-								$"invitations[{index}].roleIds",
-								"RoleIds must be an array"
-							);
-						} else {
-							var roleIdsArray = roleIdsElement.EnumerateArray().ToList();
-							if (roleIdsArray.Count == 0) {
-								context.AddFailure(
-									$"invitations[{index}].roleIds",
-									"At least one role ID is required"
-								);
-							} else {
-								for (var j = 0; j < roleIdsArray.Count; j++) {
-									var roleIdElement = roleIdsArray[j];
-									if (roleIdElement.ValueKind != JsonValueKind.String) {
-										context.AddFailure(
-											$"invitations[{index}].roleIds[{j}]",
-											"RoleId must be a string"
-										);
-									} else {
-										var roleIdStr = roleIdElement.GetString();
-										if (!Guid.TryParse(roleIdStr, out _)) {
-											context.AddFailure(
-												$"invitations[{index}].roleIds[{j}]",
-												"RoleId must be a valid GUID"
-											);
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-
-				// Check for duplicate emails after iterating through all items
-				var duplicateEmails = emailOccurrences
-					.Where(kvp => kvp.Value.Count > 1)
-					.Select(kvp => kvp.Key)
-					.ToList();
-
-				if (duplicateEmails.Count > 0) {
-					var emailList = string.Join(", ", duplicateEmails);
-					context.AddFailure(
-						"Invitations",
-						$"Duplicate email(s) found: {emailList}"
+					BulkCreateStaffInvitationsBodyValidator._ValidateInvitation(
+						context,
+						array[i],
+						i,
+						emailOccurrences
 					);
 				}
+
+				BulkEmailValidation.ValidateNoDuplicateEmails(
+					context, "Invitations",
+					"Duplicate email(s) found: ", emailOccurrences
+				);
 			});
 	}
 
-	private static bool _BeValidEmail(string email) {
-		if (string.IsNullOrWhiteSpace(email)) {
-			return false;
+	private static void _ValidateInvitation(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		JsonElement item,
+		int index,
+		Dictionary<string, int> emailOccurrences
+	) {
+		if (item.ValueKind != JsonValueKind.Object) {
+			context.AddFailure(
+				$"invitations[{index}]",
+				$"Invitation at index {index} must be an object"
+			);
+			return;
 		}
 
-		try {
-			return System.Net.Mail.MailAddress.TryCreate(email, out _);
-		} catch {
-			return false;
+		BulkEmailValidation.ValidateItemEmail(
+			context, item, $"invitations[{index}].email",
+			"Email is required", "Email must be a string", emailOccurrences
+		);
+		BulkCreateStaffInvitationsBodyValidator._ValidateInvitationRoleIds(
+			context,
+			item,
+			index
+		);
+	}
+
+	private static void _ValidateInvitationRoleIds(
+		ValidationContext<BulkCreateStaffInvitationsBody> context,
+		JsonElement item,
+		int index
+	) {
+		if (!item.TryGetProperty("roleIds", out var roleIdsElement)) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"RoleIds is required"
+			);
+			return;
+		}
+
+		if (roleIdsElement.ValueKind != JsonValueKind.Array) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"RoleIds must be an array"
+			);
+			return;
+		}
+
+		var roleIds = roleIdsElement.EnumerateArray().ToList();
+		if (roleIds.Count == 0) {
+			context.AddFailure(
+				$"invitations[{index}].roleIds",
+				"At least one role ID is required"
+			);
+			return;
+		}
+
+		for (var j = 0; j < roleIds.Count; j++) {
+			var roleIdElement = roleIds[j];
+			if (roleIdElement.ValueKind != JsonValueKind.String) {
+				context.AddFailure(
+					$"invitations[{index}].roleIds[{j}]",
+					"RoleId must be a string"
+				);
+				continue;
+			}
+
+			if (!Guid.TryParse(roleIdElement.GetString(), out _)) {
+				context.AddFailure(
+					$"invitations[{index}].roleIds[{j}]",
+					"RoleId must be a valid GUID"
+				);
+			}
 		}
 	}
 }
@@ -324,7 +274,7 @@ public sealed class BulkCreateStaffInvitations {
 		// Batch validate all roles (1 query total, not N queries)
 		var actor = authContext.GetRequiredStaffAccount();
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			actor.UserId,
+			RoleAssignmentActor.Staff(actor.UserId),
 			allRoleIds,
 			cancellationToken
 		)) {
@@ -363,15 +313,14 @@ public sealed class BulkCreateStaffInvitations {
 			cancellationToken
 		);
 
-		// Invitation creation persisted a durable email outbox row per invitation in
-		// the same transaction (round-5 API F3); InvitationEmailOutboxDispatcher
-		// delivers them out-of-band, so there is nothing to schedule here.
+		// Each invitation and its email job were written in one transaction; the job
+		// queue delivers the emails, so there is nothing to schedule here.
 
 		// Audit logging
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.InvitationCreated,
+				Action: InvitationAuditActions.Invitation.Created,
 				TargetId: null, // Bulk operation has no single target
 				Details: new { Count = invitationTokens.Count, Scope = "Staff" }
 			),

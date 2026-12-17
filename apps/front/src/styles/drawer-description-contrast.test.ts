@@ -55,6 +55,12 @@ import type {
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Drawer, DrawerDescription } from '~/components/ui/drawer';
 
+import {
+	contrastRatio,
+	isHexColor,
+	parseHex,
+	type Rgba,
+} from './contrast-test-support';
 import { resolveEffectiveDeclarations } from './css-cascade-test-support';
 import {
 	DESCRIPTION_SELECTORS,
@@ -140,8 +146,6 @@ const deriveDescriptionHostContract = () => {
 
 const DESCRIPTION_HOST_CONTRACT = deriveDescriptionHostContract();
 
-type Rgba = { r: number; g: number; b: number; a: number };
-
 // One real parse of app.css, shared by the theme token maps, the contextual
 // token fallback (round 8 M5) and nothing else — the compiled CSS below is
 // parsed per candidate build.
@@ -216,33 +220,8 @@ const CONTEXTUAL_DECLARATIONS = readFirstContextualDeclarations();
 const parseColorValue = (raw: string, name: string): Rgba => {
 	const trimmed = raw.trim();
 
-	const hexMatch =
-		/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(
-			trimmed,
-		);
-	if (hexMatch) {
-		const hex = hexMatch[1];
-		if (hex.length === 3 || hex.length === 4) {
-			const expanded = hex
-				.split('')
-				.map((digit) => digit + digit)
-				.join('');
-			return {
-				r: Number.parseInt(expanded.slice(0, 2), 16),
-				g: Number.parseInt(expanded.slice(2, 4), 16),
-				b: Number.parseInt(expanded.slice(4, 6), 16),
-				a:
-					hex.length === 4
-						? Number.parseInt(expanded.slice(6, 8), 16) / 255
-						: 1,
-			};
-		}
-		return {
-			r: Number.parseInt(hex.slice(0, 2), 16),
-			g: Number.parseInt(hex.slice(2, 4), 16),
-			b: Number.parseInt(hex.slice(4, 6), 16),
-			a: hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
-		};
+	if (isHexColor(trimmed)) {
+		return parseHex(trimmed);
 	}
 
 	// Comma-separated functional colour syntax with an optional alpha.
@@ -451,27 +430,6 @@ const compositedDrawerBackground = (theme: 'light' | 'dark'): Rgba => {
 		resolveColor('--publy-overlay-surface', theme),
 		scrimOverCanvas,
 	);
-};
-
-const relativeLuminance = ({ r, g, b }: Rgba): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (foreground: Rgba, background: Rgba): number => {
-	const foregroundLuminance = relativeLuminance(foreground);
-	const backgroundLuminance = relativeLuminance(background);
-	const lighter = Math.max(foregroundLuminance, backgroundLuminance);
-	const darker = Math.min(foregroundLuminance, backgroundLuminance);
-
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const tokenFromColorDeclaration = (selector: string): string => {

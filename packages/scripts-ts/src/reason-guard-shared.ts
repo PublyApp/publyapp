@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
+import { isRecord } from './json-value.ts';
+
 const execFileAsync = promisify(execFile);
 
 // Shared core of the local-CI-gate REASON GUARD, imported by both of its
@@ -147,7 +149,7 @@ export const readRemovalsConfession = async (
 		);
 	}
 
-	if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+	if (!isRecord(parsed)) {
 		throw new Error(
 			`Confession file ${removalsPath} must be a JSON object with a \`steps\` array.`,
 		);
@@ -163,7 +165,7 @@ export const readRemovalsConfession = async (
 
 	const steps: ConfessionStep[] = [];
 	for (const entry of record.steps) {
-		if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+		if (!isRecord(entry)) {
 			throw new Error(
 				`Confession file ${removalsPath}: each entry in \`steps\` must be an object.`,
 			);

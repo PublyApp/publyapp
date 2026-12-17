@@ -18,20 +18,18 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { describe, test } from 'vitest';
+
+import { repoRoot } from './repo-root.ts';
 
 const execFileAsync = promisify(execFile);
 
 const COMMIT = '490f6d03';
 const RELATIVE_PATH = 'docs/deployment/first-deploy-runbook.md';
 
-const root = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'../../..',
-);
+const root = repoRoot();
 
 describe(`#1831 — witness file fidelity guard`, () => {
 	test('witness file equals `git show ${COMMIT}:${RELATIVE_PATH}` exactly — no drift', async () => {

@@ -2,26 +2,7 @@ import { IconAlertCircle, IconLock, IconSearchOff } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-import { MALFORMED_ID_TRANSLATION_KEY } from '../_tenant-details-shell';
-
-const isProblemStatus = (
-	error: unknown,
-	status: number,
-	translationKey?: string,
-): boolean => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind !== 'problem' || failure.status !== status) {
-		return false;
-	}
-
-	return (
-		translationKey === undefined || failure.translationKey === translationKey
-	);
-};
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 
 export const TenantUserEditLoading = () => {
 	const { t } = useTranslation('common');
@@ -44,7 +25,7 @@ const MissingTenantUserView = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('tenant-user-not-found-title')}
 			description={t('tenant-user-not-found-description')}
@@ -62,17 +43,15 @@ export const TenantUserEditError = ({
 }) => {
 	const { t } = useTranslation('common');
 
-	if (
-		isProblemStatus(error, 404) ||
-		isProblemStatus(error, 400, MALFORMED_ID_TRANSLATION_KEY)
-	) {
+	const failure = classifyRouteFailure(error);
+	if (failure === 'not-found') {
 		return <MissingTenantUserView />;
 	}
 
-	if (isProblemStatus(error, 403)) {
+	if (failure === 'forbidden') {
 		return (
 			<AppErrorView
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('error-403-code')}
 				title={t('no-access-title')}
 				description={t('tenant-user-edit-forbidden-description')}
@@ -83,7 +62,7 @@ export const TenantUserEditError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-tenant-user')}
 			description={t('tenant-user-load-error-description')}
@@ -102,7 +81,7 @@ export const TenantDetailsIncompleteView = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-response-incomplete')}
@@ -117,7 +96,7 @@ export const MissingTenantUserPayloadView = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('tenant-user-not-found-title')}
 			description={t('tenant-user-payload-empty')}

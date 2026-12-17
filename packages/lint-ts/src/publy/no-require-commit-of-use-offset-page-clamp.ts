@@ -1,6 +1,9 @@
 import type { Context, Visitor } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
 
+import { getContextFilename } from '../lib/ast.ts';
+import { resolveVariableByName } from '../lib/scope.ts';
+
 /**
  * oxlint re-exports the ESTree types from its internal types_d_exports module.
  * There is no ESTree.Identifier — the spec splits into BindingIdentifier
@@ -107,15 +110,10 @@ const isReactStateSetter = (
 
 	const sourceCode = context.sourceCode;
 
-	// Walk up the scope chain to find the variable declaration. The setter
-	// may be referenced in a nested block while declared in an outer scope.
-	let scope = sourceCode.getScope(callee);
-	let variable = scope.set.get(varName);
-	while (!variable && scope.upper) {
-		scope = scope.upper;
-		variable = scope.set.get(varName);
-	}
-	if (!variable) {
+	// The setter may be referenced in a nested block while declared in an
+	// outer scope.
+	const variable = resolveVariableByName(sourceCode, callee, varName);
+	if (variable === null) {
 		return false;
 	}
 
@@ -184,13 +182,6 @@ const firstArgContainsVar = (
 const isTestFile = (filename: string): boolean =>
 	/(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
 
-const getContextFilename = (context: Context): string => {
-	if (typeof context.filename === 'string') {
-		return context.filename;
-	}
-	return '';
-};
-
 /**
  * Uses the oxlint scope manager to walk variable references within the
  * enclosing scope. For each reference to `varName`, walks up the ancestor
@@ -205,16 +196,10 @@ const isVariableCommittedViaScope = (
 	varName: string,
 ): boolean => {
 	const sourceCode = context.sourceCode;
-	// Walk up the scope chain to find the variable declaration. The hook call
-	// may be inside a nested block, so the variable might live in a parent
-	// scope.
-	let scope = sourceCode.getScope(node);
-	let variable = scope.set.get(varName);
-	while (!variable && scope.upper) {
-		scope = scope.upper;
-		variable = scope.set.get(varName);
-	}
-	if (!variable) {
+	// The hook call may be inside a nested block, so the variable might live
+	// in a parent scope.
+	const variable = resolveVariableByName(sourceCode, node, varName);
+	if (variable === null) {
 		return false;
 	}
 

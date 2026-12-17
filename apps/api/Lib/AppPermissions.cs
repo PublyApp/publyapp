@@ -7,7 +7,7 @@ using PublyApp.Api.Modules.Channels.Permissions;
 using PublyApp.Api.Modules.Invitations.Permissions;
 using PublyApp.Api.Modules.Jobs.Permissions;
 using PublyApp.Api.Modules.Media.Permissions;
-using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Permissions.Lib;
 using PublyApp.Api.Modules.Permissions.Permissions;
 using PublyApp.Api.Modules.Posts.Permissions;
 using PublyApp.Api.Modules.Projects.Permissions;
@@ -30,7 +30,7 @@ public interface ISlicePermissions {
 }
 
 public class StaffScopePermissions : IScopePermissions {
-	public string KeyPrefix { get; } = Permission.ScopeKeyPrefix.Staff;
+	public string KeyPrefix { get; } = PermissionScopeKeyPrefix.Staff;
 	public UserPermissionsForStaff Users { get; } = new UserPermissionsForStaff();
 	public InvitationPermissionsForStaff Invitations { get; } = new InvitationPermissionsForStaff();
 	public TenantPermissionsForStaff Tenants { get; } = new TenantPermissionsForStaff();
@@ -45,7 +45,7 @@ public class StaffScopePermissions : IScopePermissions {
 }
 
 public class TenantScopePermissions : IScopePermissions {
-	public string KeyPrefix { get; } = Permission.ScopeKeyPrefix.Tenant;
+	public string KeyPrefix { get; } = PermissionScopeKeyPrefix.Tenant;
 	// Coarse-grained module-access gates (dashboard/billing/settings/users). These
 	// drive the tenant auth payload used by the UI and are kept intact.
 	public TenantModulePermissionsForTenant Modules { get; } = new TenantModulePermissionsForTenant();

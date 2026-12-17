@@ -1,3 +1,5 @@
+using PublyApp.Api.Lib.Diagnostics;
+
 namespace PublyApp.Api.Infrastructure.Jobs;
 
 /// <summary>
@@ -12,21 +14,22 @@ public static class WorkerHealthCli {
 	public const string HealthArg = "--worker-health";
 
 	// Exit codes follow the Docker healthcheck convention: 0 healthy, 1 unhealthy.
-	public const int HealthyExitCode = 0;
-	public const int UnhealthyExitCode = 1;
+	public const int HealthyExitCode = CliExitCodes.Success;
+	public const int UnhealthyExitCode = CliExitCodes.Failure;
 
 	/// <summary>
 	/// Returns true iff the args request the health probe (command handled). On handling,
 	/// sets <see cref="Environment.ExitCode"/> so the process exits with the probe result.
 	/// </summary>
 	public static bool TryRun(string[] args) {
-		if (args.Length == 0
-			|| !args[0].Equals(WorkerHealthCli.HealthArg, StringComparison.Ordinal)) {
+		if (!CliArguments.IsRequested(args, WorkerHealthCli.HealthArg)) {
 			return false;
 		}
 
 		var isHealthy = WorkerHeartbeat.IsFresh(WorkerHeartbeat.ResolvePath(), DateTime.UtcNow);
-		Environment.ExitCode = isHealthy ? WorkerHealthCli.HealthyExitCode : WorkerHealthCli.UnhealthyExitCode;
+		Environment.ExitCode = isHealthy
+			? WorkerHealthCli.HealthyExitCode
+			: WorkerHealthCli.UnhealthyExitCode;
 		return true;
 	}
 }

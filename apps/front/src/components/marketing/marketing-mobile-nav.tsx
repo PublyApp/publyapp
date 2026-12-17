@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '~/components/app-shell/theme/theme-toggle';
+import { LanguageSwitchButton } from '~/components/i18n/language-switch';
 import { Badge } from '~/components/ui/badge';
 import { buttonVariants } from '~/components/ui/button.variants';
 import {
@@ -131,7 +132,10 @@ export const MarketingMobileNav = ({
 						<span className="text-sm font-medium text-foreground">
 							{t('marketing-appearance')}
 						</span>
-						<ThemeToggle />
+						<div className="flex items-center gap-2">
+							<LanguageSwitchButton testIdPrefix="marketing-mobile-language" />
+							<ThemeToggle />
+						</div>
 					</div>
 				</DrawerBody>
 				<DrawerFooter className="flex flex-col gap-2">

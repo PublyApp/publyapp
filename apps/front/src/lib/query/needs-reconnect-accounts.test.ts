@@ -1,10 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import type { ApiClient } from '@org/client-ts/apiClient';
+
 import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
-		getOrCreateClient: vi.fn(),
+		getOrCreateClient: vi.fn<(tenantId: string) => ApiClient>(),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));

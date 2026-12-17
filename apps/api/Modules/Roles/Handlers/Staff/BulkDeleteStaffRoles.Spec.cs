@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
@@ -16,7 +15,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Handlers.Staff;
 using PublyApp.Api.Modules.Users.Entities;
@@ -541,16 +540,11 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<Guid> _SeedTenantRoleAsync(Guid tenantId) {
-		await using var db = this._Fixture.OpenDb();
-		var role = Role.CreateTenantRole(
+		return await RoleTestHelper.SeedTenantRoleWithNameAsync(
+			this._Fixture,
 			tenantId,
 			"Wrong Scope Bulk Delete " + Guid.NewGuid().ToString("N")[..8]
 		);
-
-		await db.Context.Role.AddAsync(role);
-		await db.Context.SaveChangesAsync();
-
-		return role.GetRequiredId();
 	}
 
 	private async Task _AttachStaffRoleUserLinkAsync(Guid roleId) {
@@ -667,24 +661,17 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	) {
 		await using var db = this._Fixture.OpenDb();
 
-		var auditLog = await (
-			from log in db.Context.AuditLog
-			where log.Action == AuditActions.StaffRoleBulkDeleted
-				&& log.CreatedAt >= startedAt
-			orderby log.CreatedAt descending
-			select log
-		).FirstOrDefaultAsync();
-
-		auditLog.Should().NotBeNull();
-		if (auditLog is null) {
-			throw new InvalidOperationException("Bulk delete audit log was not written.");
-		}
-
 		var expectedUserId = await StaffUserTestHelper.GetUserIdByEmailAsync(
 			db.Context,
 			TestConstants.StaffAdminEmail
 		);
-		auditLog.UserId.Should().Be(expectedUserId);
+		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
+			db.Context,
+			RoleAuditActions.Staff.Role.Bulk.Deleted,
+			startedAt,
+			expectedUserId
+		);
+
 		auditLog.Details.Should().NotBeNull();
 		Assert.NotNull(auditLog.Details);
 		using var document = JsonDocument.Parse(auditLog.Details);

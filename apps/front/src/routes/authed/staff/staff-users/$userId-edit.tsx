@@ -14,14 +14,13 @@ import {
 	useUpdateStaffUserRolesMutation,
 } from '~/lib/query/staff-users';
 
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-
 import { staffUserCrumbsBase } from './$userId/_crumbs';
 import { ChangeStaffUserEmailDialog } from './_change-email-dialog';
 import { EditAccessSection } from './_edit-access-section';
 import { EditIdentitySection } from './_edit-identity-section';
 import { staffUserEditHasUnsavedChanges } from './_edit-nav-guard';
 import { staffUserEditQueries } from './_edit-queries';
+import { resolveStaffUserEditGate } from './_edit-query-gate';
 import {
 	computeActionBarStatus,
 	submitStaffUserEdit,
@@ -92,58 +91,29 @@ const StaffUserEditPage = () => {
 		withResolver: true,
 	});
 
-	if (
-		(detailsQuery.isError && shouldLogoutForFailure(detailsQuery.error)) ||
-		(assignedRolesQuery.isError &&
-			shouldLogoutForFailure(assignedRolesQuery.error)) ||
-		(rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error))
-	) {
+	const gate = resolveStaffUserEditGate({
+		details: detailsQuery,
+		assignedRoles: assignedRolesQuery,
+		roles: rolesQuery,
+		hasLoadedRoles,
+		shouldLogout,
+	});
+	if (gate.kind === 'logout') {
 		return <LogoutRedirect />;
 	}
 
-	if (shouldLogout) {
-		return <LogoutRedirect />;
-	}
-
-	if (
-		detailsQuery.isPending ||
-		assignedRolesQuery.isPending ||
-		(rolesQuery.isPending && !hasLoadedRoles)
-	) {
+	if (gate.kind === 'loading') {
 		return <StaffUserEditLoading />;
 	}
 
-	if (detailsQuery.isError) {
-		return (
-			<StaffUserDetailsError
-				error={detailsQuery.error}
-				onRetry={() => void detailsQuery.refetch()}
-			/>
-		);
-	}
-
-	if (assignedRolesQuery.isError) {
-		return (
-			<StaffUserDetailsError
-				error={assignedRolesQuery.error}
-				onRetry={() => void assignedRolesQuery.refetch()}
-			/>
-		);
-	}
-
-	if (rolesQuery.isError) {
-		return (
-			<StaffUserDetailsError
-				error={rolesQuery.error}
-				onRetry={() => void rolesQuery.refetch()}
-			/>
-		);
+	if (gate.kind === 'error') {
+		return <StaffUserDetailsError error={gate.error} onRetry={gate.retry} />;
 	}
 
 	if (!user) {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('common:error-404-code')}
 				title={t('staff-user-not-found-title')}
 				description={t('staff-user-payload-empty')}
@@ -251,6 +221,7 @@ const StaffUserEditPage = () => {
 					<Button
 						type="submit"
 						disabled={isSubmittingForm || !formState.isDirty}
+						loading={isSubmittingForm}
 					>
 						{t('common:save-changes')}
 					</Button>

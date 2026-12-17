@@ -1,6 +1,6 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 
 import {
 	StaffUserOverviewContext,
@@ -27,14 +27,14 @@ export const StaffUserSectionTabs = ({
 
 	return (
 		<Tabs value={activeSection}>
-			<TabsList variant="line">
-				<TabsTrigger
+			<Tabs.List variant="underline">
+				<Tabs.Tab
 					value="overview"
 					render={<Link to="/staff/staff-users/$userId" params={{ userId }} />}
 				>
 					{t('common:overview')}
-				</TabsTrigger>
-				<TabsTrigger
+				</Tabs.Tab>
+				<Tabs.Tab
 					value="permissions"
 					render={
 						<Link
@@ -44,8 +44,8 @@ export const StaffUserSectionTabs = ({
 					}
 				>
 					{t('common:permissions')}
-				</TabsTrigger>
-				<TabsTrigger
+				</Tabs.Tab>
+				<Tabs.Tab
 					value="activity"
 					render={
 						<Link
@@ -55,8 +55,8 @@ export const StaffUserSectionTabs = ({
 					}
 				>
 					{t('common:activity')}
-				</TabsTrigger>
-				<TabsTrigger
+				</Tabs.Tab>
+				<Tabs.Tab
 					value="settings"
 					render={
 						<Link
@@ -66,14 +66,14 @@ export const StaffUserSectionTabs = ({
 					}
 				>
 					{t('settings')}
-				</TabsTrigger>
-			</TabsList>
+				</Tabs.Tab>
+			</Tabs.List>
 
-			<TabsContent value={activeSection} className="mt-5">
+			<Tabs.Panel value={activeSection} className="mt-5">
 				<StaffUserOverviewContext.Provider value={contextValue}>
 					<Outlet />
 				</StaffUserOverviewContext.Provider>
-			</TabsContent>
+			</Tabs.Panel>
 		</Tabs>
 	);
 };

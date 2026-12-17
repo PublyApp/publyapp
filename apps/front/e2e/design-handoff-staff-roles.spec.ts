@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const ROLES_LIST_PATH = '/staff/roles';
@@ -193,11 +193,7 @@ test.describe(
 					return;
 				}
 
-				const parsed = new URL(route.request().url());
-				if (
-					parsed.origin !== API_BASE_URL ||
-					parsed.pathname !== ROLES_LIST_PATH
-				) {
+				if (!isApiPath(route.request().url(), ROLES_LIST_PATH)) {
 					await route.fallback();
 					return;
 				}

@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -6,14 +7,17 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
+import {
+	fromSortingState,
+	toSortingState,
+} from '~/components/table/sort-descriptor';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
 	useTableController,
 } from '~/components/table/use-table-controller';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
 import {
 	staffRoleUsersQueryOptions,
 	toStaffRoleUserRows,
@@ -35,8 +39,8 @@ import type {
 	TableSearchParamInput,
 	TableSearchParams,
 } from '~/lib/url-state/table-search-params';
+import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -47,7 +51,11 @@ import { useStaffTeamOverview } from '../../_staff-list-team';
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 import { buildColumns } from './_users-columns';
 import { StaffRoleUsersList } from './_users-list';
-import { RoleDetailsError, RoleDetailsLoading } from './_users-page-states';
+import {
+	RoleDetailsError,
+	RoleDetailsLoading,
+	RoleUsersErrorContent,
+} from './_users-page-states';
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DASH = '—';
@@ -76,8 +84,8 @@ const staffRoleUsersQueries = ({
 		},
 		// The caller's effective grants: the assign action needs two of them.
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffPermissionsApi.effective,
+			variables: undefined,
 		},
 		users: {
 			options: staffRoleUsersQueryOptions,
@@ -85,6 +93,30 @@ const staffRoleUsersQueries = ({
 		},
 	};
 };
+
+const isSessionLost = (errors: unknown[]) =>
+	errors.some((error) => error !== null && shouldLogoutForFailure(error));
+
+const buildPageHandlers = ({
+	hasNextPage,
+	hasPreviousPage,
+	setPageIndex,
+}: {
+	hasNextPage: boolean;
+	hasPreviousPage: boolean;
+	setPageIndex: (update: (current: number) => number) => void;
+}) => ({
+	onNextPage: () => {
+		if (hasNextPage) {
+			setPageIndex((current) => current + 1);
+		}
+	},
+	onPreviousPage: () => {
+		if (hasPreviousPage) {
+			setPageIndex((current) => Math.max(current - 1, 0));
+		}
+	},
+});
 
 const StaffRoleUsersPage = () => {
 	const navigate = Route.useNavigate();
@@ -96,12 +128,11 @@ const StaffRoleUsersPage = () => {
 	const [pageIndex, setPageIndex] = useState(0);
 	const [shouldLogout, setShouldLogout] = useState(false);
 
-	const onSearchChange = (next: TableSearchParams): void => {
-		void navigate({
-			search: serializeTableSearchParams(next),
-			replace: true,
-		});
-	};
+	const onSearchChange = useTableSearchNavigate(
+		navigate,
+		search,
+		serializeTableSearchParams,
+	);
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -147,7 +178,10 @@ const StaffRoleUsersPage = () => {
 		setPageIndex(clampedPageIndex);
 	}
 
-	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
+	const onSessionExpired = useCallback(
+		() => setShouldLogout(true),
+		[setShouldLogout],
+	);
 	const navigateToTeam = useCallback(
 		(
 			toBe:
@@ -162,22 +196,14 @@ const StaffRoleUsersPage = () => {
 	);
 
 	const detailError = detailQuery.error;
-	if (detailError !== null && shouldLogoutForFailure(detailError)) {
-		return <LogoutRedirect />;
-	}
-
 	const usersError = usersQuery.error;
-	if (usersError !== null && shouldLogoutForFailure(usersError)) {
-		return <LogoutRedirect />;
-	}
-
-	if (shouldLogout) {
+	if (shouldLogout || isSessionLost([detailError, usersError])) {
 		return <LogoutRedirect />;
 	}
 
 	const notFoundNode = (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('staff-role-not-found')}
 			description={t('staff-role-payload-empty')}
@@ -189,14 +215,11 @@ const StaffRoleUsersPage = () => {
 	const hasPreviousPage = pageIndex > 0;
 	const hasNextPage =
 		totalCount !== null && (pageIndex + 1) * controller.size < totalCount;
-	const usersFailure = usersError !== null ? toApiFailure(usersError) : null;
-	const usersErrorContent =
-		usersFailure?.kind === 'problem' && usersFailure.status === 403 ? (
-			<p className="text-sm text-muted-foreground">
-				{t('no-permission-to-view-assigned-users')}
-			</p>
-		) : undefined;
-
+	const { onNextPage, onPreviousPage } = buildPageHandlers({
+		hasNextPage,
+		hasPreviousPage,
+		setPageIndex,
+	});
 	return (
 		<QueryDisplay
 			query={detailQuery}
@@ -238,28 +261,31 @@ const StaffRoleUsersPage = () => {
 						</div>
 
 						<Tabs value="users" className="min-h-0 flex-1">
-							<TabsList
-								variant="line"
+							<Tabs.List
+								variant="underline"
 								aria-label={t('staff-role-sections')}
 								className="shrink-0"
 							>
-								<TabsTrigger
+								<Tabs.Tab
 									value="basics"
 									render={
 										<Link to="/staff/roles/$roleId" params={{ roleId }} />
 									}
 								>
 									{t('basics')}
-								</TabsTrigger>
-								<TabsTrigger value="users">
+								</Tabs.Tab>
+								<Tabs.Tab
+									value="users"
+									render={
+										<Link to="/staff/roles/$roleId/users" params={{ roleId }} />
+									}
+								>
 									{t('users')}
-									<span className="ml-2 flex h-5 items-center rounded-[var(--publy-radius-chip)] bg-secondary px-2 text-xs font-medium text-secondary-foreground tabular-nums">
-										{totalCount ?? DASH}
-									</span>
-								</TabsTrigger>
-							</TabsList>
+									<Tabs.Count>{totalCount ?? DASH}</Tabs.Count>
+								</Tabs.Tab>
+							</Tabs.List>
 
-							<TabsContent
+							<Tabs.Panel
 								value="users"
 								className="publy-detail-tab-body min-h-0"
 							>
@@ -274,14 +300,9 @@ const StaffRoleUsersPage = () => {
 									hasPreviousPage={hasPreviousPage}
 									hasNextPage={hasNextPage}
 									query={usersQuery}
-									errorContent={usersErrorContent}
+									errorContent={<RoleUsersErrorContent error={usersError} />}
 									q={search.q ?? ''}
-									sorting={[
-										{
-											id: controller.sort.id,
-											desc: controller.sort.order === 'desc',
-										},
-									]}
+									sorting={toSortingState(controller.sort)}
 									selection={listSelection}
 									rowSelection={selection}
 									selectedIds={selectedIds}
@@ -290,18 +311,11 @@ const StaffRoleUsersPage = () => {
 										if (selection.selectedCount > 0) {
 											return;
 										}
-										onSearchChange({ ...search, q: next, cursor: undefined });
+										onSearchChange({ q: next, cursor: undefined });
 										setPageIndex(0);
 									}}
 									onSortingChange={(next) =>
-										controller.onSortChange(
-											next[0]
-												? {
-														id: next[0].id,
-														order: next[0].desc ? 'desc' : 'asc',
-													}
-												: undefined,
-										)
+										controller.onSortChange(fromSortingState(next))
 									}
 									onClearSelection={selection.clearSelection}
 									onSelectAllVisible={() =>
@@ -314,16 +328,8 @@ const StaffRoleUsersPage = () => {
 										setPageIndex(0);
 										controller.onSizeChange(nextSize);
 									}}
-									onNextPage={() => {
-										if (hasNextPage) {
-											setPageIndex((current) => current + 1);
-										}
-									}}
-									onPreviousPage={() => {
-										if (hasPreviousPage) {
-											setPageIndex((current) => Math.max(current - 1, 0));
-										}
-									}}
+									onNextPage={onNextPage}
+									onPreviousPage={onPreviousPage}
 									onOpen={(row) =>
 										void navigate({
 											to: '/staff/staff-users/$userId',
@@ -332,7 +338,7 @@ const StaffRoleUsersPage = () => {
 									}
 									onTeamSelect={navigateToTeam}
 								/>
-							</TabsContent>
+							</Tabs.Panel>
 						</Tabs>
 					</div>
 				) : (

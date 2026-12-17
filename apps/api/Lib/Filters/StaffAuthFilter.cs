@@ -41,6 +41,12 @@ public class StaffAuthFilter : IEndpointFilter {
 			throw new InvalidOperationException("User ID is not a valid GUID");
 		}
 
+		// An impersonation session is for one tenant: it never gets the staff surface.
+		if (!authContext.MayActOnStaffSurface()) {
+			this._Logger.LogDebug("Impersonation session refused on the staff surface");
+			return TypedProblems.Forbidden("User is not a staff member", ResponseKeys.NotAStaffUser);
+		}
+
 		// Verify if the user is a staff member
 		var accountStaff = await accountService
 			.GetUserStaffAccountAsync(userId, httpContext.RequestAborted);

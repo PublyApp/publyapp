@@ -49,66 +49,35 @@ public class UpdateTenantSettingsGeneralBody {
 	}
 
 	public PatchField<string?> GetLogoUrl() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.LogoUrl);
+		return this.LogoUrl.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetLegalName() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.LegalName);
+		return this.LegalName.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetDescription() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.Description);
+		return this.Description.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetWebsiteUrl() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.WebsiteUrl);
+		return this.WebsiteUrl.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetBillingEmail() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.BillingEmail);
+		return this.BillingEmail.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetSupportEmail() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.SupportEmail);
+		return this.SupportEmail.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetDefaultLocale() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.DefaultLocale);
+		return this.DefaultLocale.ToPatchString("Field", trim: true);
 	}
 
 	public PatchField<string?> GetTimezone() {
-		return UpdateTenantSettingsGeneralBody._GetPatchFieldString(this.Timezone);
-	}
-
-	private static PatchField<string?> _GetPatchFieldString(JsonElement element) {
-		return element.ValueKind switch {
-			JsonValueKind.Undefined =>
-				PatchField<string?>.Absent(),
-			JsonValueKind.Null =>
-				PatchField<string?>.Set(null),
-			// Trims and maps whitespace-only input to null so "cleared" has a single
-			// representation — otherwise {"legalName": "  "} would persist a non-null
-			// value the UI has to separately treat as empty alongside actual null.
-			JsonValueKind.String =>
-				PatchField<string?>.Set(UpdateTenantSettingsGeneralBody._NormalizeClearableString(element.GetValueAsString())),
-			JsonValueKind.Object
-				or JsonValueKind.Array
-				or JsonValueKind.Number
-				or JsonValueKind.True
-				or JsonValueKind.False => throw new InvalidOperationException(
-				"Field must be a string, null, or omitted"
-			),
-			_ => throw new ArgumentOutOfRangeException(
-				nameof(element),
-				element.ValueKind,
-				$"Unhandled JsonValueKind: {element.ValueKind}"
-			),
-		};
-	}
-
-	private static string? _NormalizeClearableString(string value) {
-		var trimmed = value.Trim();
-		return trimmed.Length == 0 ? null : trimmed;
+		return this.Timezone.ToPatchString("Field", trim: true);
 	}
 }
 
@@ -173,16 +142,22 @@ public sealed class UpdateTenantSettingsForTenant {
 		var defaultLocale = body.GetDefaultLocale();
 		var timezone = body.GetTimezone();
 
+		var args = new UpdateTenantAsStaffArgs(
+			Name: name,
+			LogoUrl: logoUrl,
+			MaxUsers: null,
+			LegalName: legalName,
+			Description: description,
+			WebsiteUrl: websiteUrl,
+			BillingEmail: billingEmail,
+			SupportEmail: supportEmail,
+			DefaultLocale: defaultLocale,
+			Timezone: timezone,
+			Notes: PatchField<string?>.Absent()
+		);
+
 		// Guard against empty PATCH body
-		if (name is null
-			&& !logoUrl.IsPresent
-			&& !legalName.IsPresent
-			&& !description.IsPresent
-			&& !websiteUrl.IsPresent
-			&& !billingEmail.IsPresent
-			&& !supportEmail.IsPresent
-			&& !defaultLocale.IsPresent
-			&& !timezone.IsPresent) {
+		if (!args.HasAnyField) {
 			return TypedProblems.BadRequest(
 				"No fields to update",
 				ResponseKeys.BadRequest
@@ -191,19 +166,7 @@ public sealed class UpdateTenantSettingsForTenant {
 
 		var result = await tenantService.UpdateTenantAsync(
 			tenantId,
-			new UpdateTenantAsStaffArgs(
-				Name: name,
-				LogoUrl: logoUrl,
-				MaxUsers: null,
-				LegalName: legalName,
-				Description: description,
-				WebsiteUrl: websiteUrl,
-				BillingEmail: billingEmail,
-				SupportEmail: supportEmail,
-				DefaultLocale: defaultLocale,
-				Timezone: timezone,
-				Notes: PatchField<string?>.Absent()
-			),
+			args,
 			cancellationToken
 		);
 

@@ -55,14 +55,15 @@ import {
  */
 import type { JSX } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+	pathEndsWith,
+	widenOptions,
+	type FakeClientCall,
+} from '~/__tests__/support/preload-harness';
 import { AppShell } from '~/components/app-shell/app-shell';
+import { problemFailure } from '~/lib/testing/problem-failure';
 import { Route as RoleDetailsRoute } from '~/routes/authed/staff/tenants/$tenantId/roles/$roleId';
 
-const widenOptions = <T,>(value: unknown): T => {
-	return value as T;
-};
-
-type FakeClientCall = { path: readonly string[]; args: readonly unknown[] };
 type FakeResponse = Record<string, unknown>;
 
 interface FakeApiClient {
@@ -93,11 +94,11 @@ const mocks = vi.hoisted(() => {
 		return makeProxy([]);
 	};
 
-	const respond = vi.fn(
-		(_call: FakeClientCall): FakeResponse | Promise<FakeResponse> => ({}),
-	);
+	const respond = vi.fn<
+		(call: FakeClientCall) => FakeResponse | Promise<FakeResponse>
+	>(() => ({}));
 	const fakeClient = buildFakeApiClient((call) => respond(call));
-	const logout = vi.fn();
+	const logout = vi.fn<() => void>();
 
 	return { respond, fakeClient, logout };
 });
@@ -140,11 +141,6 @@ vi.mock('react-i18next', async (importOriginal) => {
 	};
 });
 
-const pathEndsWith = (call: FakeClientCall, ...suffix: string[]): boolean => {
-	const tail = call.path.slice(-suffix.length);
-	return suffix.every((segment, index) => tail[index] === segment);
-};
-
 const TENANT_ID = 't1';
 const ROLE_ID = 'p1';
 const DETAILS_URL = `/staff/tenants/${TENANT_ID}/roles/${ROLE_ID}`;
@@ -161,20 +157,12 @@ const ROLE_PAYLOAD = {
 };
 
 /** The wire shape the Kiota problem pipeline throws for an API problem. */
-const problemFor = (status: number, translationKey?: string) => {
-	const problem = {
-		status,
-		title: `HTTP ${status}`,
-		detail: `problem-${status}`,
-		responseStatusCode: status,
-	};
-
-	if (translationKey !== undefined) {
-		return { ...problem, translationKey };
-	}
-
-	return problem;
-};
+const problemFor = (status: number, translationKey?: string) => ({
+	...problemFailure(status, translationKey),
+	title: `HTTP ${status}`,
+	detail: `problem-${status}`,
+	responseStatusCode: status,
+});
 
 const AppShellHost = (): JSX.Element => (
 	<AppShell mode="authed" pathname={DETAILS_URL}>

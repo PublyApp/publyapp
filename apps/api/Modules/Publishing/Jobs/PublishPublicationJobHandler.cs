@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Infrastructure.Storage;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Providers;
@@ -22,7 +23,8 @@ namespace PublyApp.Api.Modules.Publishing.Jobs;
 /// exactly one domain outcome: account failure pauses the publication and flags the
 /// account NeedsReconnect (terminal, no retry), content failure fails without retry,
 /// transient failures return to the engine's backoff until the ceiling — then the
-/// publication is failed and the account is flagged while the engine dead-letters.
+/// publication is failed and the account is flagged while the engine dead-letters (on an
+/// aggregator route the account stays Active: the connection is the actionable state).
 /// </summary>
 public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly AppDbContext _Db;
@@ -32,6 +34,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly IPublicationStatusTransitionService _Transitions;
 	private readonly IPublishAttemptJournal _Journal;
 	private readonly IProviderAvailability _ProviderAvailability;
+	private readonly IAggregatorKeyStore _KeyStore;
 
 	public PublishPublicationJobHandler(
 		AppDbContext db,
@@ -40,7 +43,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		ISocialSessionProvider socialSessionProvider,
 		IPublicationStatusTransitionService transitions,
 		IPublishAttemptJournal journal,
-		IProviderAvailability providerAvailability
+		IProviderAvailability providerAvailability,
+		IAggregatorKeyStore keyStore
 	) {
 		this._Db = db;
 		this._FileStorage = fileStorage;
@@ -49,6 +53,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		this._Transitions = transitions;
 		this._Journal = journal;
 		this._ProviderAvailability = providerAvailability;
+		this._KeyStore = keyStore;
 	}
 
 	public string JobType {
@@ -67,10 +72,16 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public SocialAccount? Account { get; set; }
 		public List<List<PublishMedia>> Media { get; set; } = [];
 		public SocialSession Session { get; set; }
+		public DeliveryRoute? SessionRoute { get; set; }
 		public List<string> Texts { get; set; } = [];
 		public int? ResendPosition { get; set; }
+		// The connection the publisher read the key from: the route snapshot names THIS one.
+		public Guid? KeyConnectionId { get; set; }
 		public int PublishedNow { get; set; }
 		public Guid? OpenAttempt { get; set; }
+		// Set when reconcile confirmed a same-key resend: close the old journal row only
+		// once the new pre-write journal row is about to commit (never before the key read).
+		public bool SupersedeOnNextWrite { get; set; }
 
 		public SocialProvider Provider {
 			get { return this.Account?.Provider ?? SocialProvider.Bluesky; }
@@ -89,6 +100,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
 		stop ??= await this._ReconcileEarlierWritesAsync(run, context, cancellationToken);
+		stop ??= await this._RefuseUnsupportedAsync(run, cancellationToken);
+		stop ??= await this._ReopenForCurrentRouteAsync(run, context, cancellationToken);
 		return stop ?? await this._PublishAsync(run, context, cancellationToken);
 	}
 
@@ -137,8 +150,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationFailedArgs(
 					run.PublicationId,
 					publication.TenantId,
-					"the post behind this publication no longer exists",
-					PublicationFailureCategory.FixContent
+					null,
+					PublicationFailureCategory.FixContent,
+					PublicationFailureReason.PostDeleted
 				),
 				cancellationToken
 			);
@@ -191,10 +205,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			// retry works once it is enabled again.
 			return await this._FailRunAsync(
 				run,
-				$"{PublishPublicationJobHandler._ProgressPrefix(run.Completed.Count, run.Total)}"
-					+ $"{SocialAccountWire.FormatProviderLabel(targetAccount.Provider)} publishing is disabled by the operator; retry once it is enabled again",
+				null,
 				PublicationFailureCategory.RetryLater,
-				cancellationToken
+				PublicationFailureReason.OperatorDisabled,
+				cancellationToken,
+				PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total)
 			);
 		}
 
@@ -213,20 +228,25 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 		return await this._FailRunAsync(
 			run,
-			$"the post can no longer be published: {contentFailure.Cause}",
+			contentFailure.Cause,
 			PublicationFailureCategory.FixContent,
+			PublicationFailureReason.PostUnpublishable,
 			cancellationToken
 		);
 	}
 
 	private async Task<JobOutcome> _FailRunAsync(
 		_Run run,
-		string cause,
+		string? cause,
 		PublicationFailureCategory category,
-		CancellationToken cancellationToken
+		PublicationFailureReason reason,
+		CancellationToken cancellationToken,
+		PublicationFailureDetail detail = default
 	) {
 		await this._FailOrParkAsync(
-			new MarkPublicationFailedArgs(run.PublicationId, run.Publication.TenantId, cause, category),
+			new MarkPublicationFailedArgs(
+				run.PublicationId, run.Publication.TenantId, cause, category, reason, detail
+			),
 			cancellationToken
 		);
 		return JobOutcome.Succeeded;
@@ -251,9 +271,14 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			}
 
 			var missing = await this._ReadSegmentImagesAsync(run, position, segmentMedia, cancellationToken);
-			if (missing is not null) {
+			if (missing is { } gone) {
 				return await this._FailRunAsync(
-					run, missing, PublicationFailureCategory.FixContent, cancellationToken
+					run,
+					null,
+					PublicationFailureCategory.FixContent,
+					PublicationFailureReason.MediaMissing,
+					cancellationToken,
+					gone
 				);
 			}
 		}
@@ -261,8 +286,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return null;
 	}
 
-	/// <summary>Reads one segment's images into <paramref name="into"/>; returns the failure cause when one is gone.</summary>
-	private async Task<string?> _ReadSegmentImagesAsync(
+	/// <summary>Reads one segment's images into <paramref name="into"/>; returns which image is gone, if any.</summary>
+	private async Task<PublicationFailureDetail?> _ReadSegmentImagesAsync(
 		_Run run,
 		int position,
 		List<PublishMedia> into,
@@ -274,9 +299,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				segmentAssets[index].RelativePath, cancellationToken
 			);
 			if (content is null) {
-				return position == 0
-					? $"image {index + 1} is no longer available"
-					: $"image {index + 1} of segment {position + 1} is no longer available";
+				return new PublicationFailureDetail(position == 0 ? null : position + 1, null, index + 1);
 			}
 
 			into.Add(new PublishMedia {
@@ -291,15 +314,52 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return null;
 	}
 
+	// Reconcile needs the snapshot route's session; a publish after a route flip reopens the current one.
 	private async Task<JobOutcome?> _OpenSessionAsync(
 		_Run run,
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
+		var stop = await this._OpenAsync(run, run.Publication.DeliveryRoute, context, cancellationToken);
+		if (stop is null) {
+			run.Texts = run.Effective.Texts.Select(TextCounter.Normalize).ToList();
+		}
+
+		return stop;
+	}
+
+	private Task<JobOutcome?> _ReopenForCurrentRouteAsync(
+		_Run run,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
+		return run.Account is { } account && account.DeliveryRoute != run.SessionRoute
+			? this._OpenAsync(run, account.DeliveryRoute, context, cancellationToken)
+			: Task.FromResult<JobOutcome?>(null);
+	}
+
+	private async Task<JobOutcome?> _OpenAsync(
+		_Run run,
+		DeliveryRoute? route,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
 		var publication = run.Publication;
-		var sessionResult = await this._SocialSessionProvider.OpenSessionAsync(
-			publication.SocialAccountId, cancellationToken
-		);
+		if (run.Account is { } served && !this._SocialPublish.IsSupported(served.Provider, route ?? served.DeliveryRoute)) {
+			// No session exists for this route (a native network with no integration): nothing can
+			// have been written on it, and _RefuseUnsupportedAsync refuses the run after reconcile.
+			run.Session = new SocialSession(string.Empty, string.Empty, string.Empty, string.Empty);
+			run.SessionRoute = route ?? served.DeliveryRoute;
+			return null;
+		}
+
+		var sessionResult = route is { } snapshot
+			? await this._SocialSessionProvider.OpenSessionForRouteAsync(
+				publication.SocialAccountId, snapshot, cancellationToken
+			)
+			: await this._SocialSessionProvider.OpenSessionAsync(
+				publication.SocialAccountId, cancellationToken
+			);
 		if (sessionResult is SocialSessionResult.AccountFailure sessionAccount) {
 			await this._PauseForAccountAsync(publication, sessionAccount.Cause, cancellationToken);
 			return JobOutcome.Succeeded;
@@ -318,8 +378,37 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		run.Session = opened.Session;
-		run.Texts = run.Effective.Texts.Select(TextCounter.Normalize).ToList();
+		run.SessionRoute = route ?? run.Account?.DeliveryRoute;
 		return null;
+	}
+
+	/// <summary>
+	/// A network with no integration on the account's current route is refused at lookup (#2739):
+	/// the account is fine, so it is not flagged. It runs AFTER the reconcile of an earlier
+	/// write, so a post an aggregator may already hold is adopted or parked first, never
+	/// reported as unsupported.
+	/// </summary>
+	private async Task<JobOutcome?> _RefuseUnsupportedAsync(_Run run, CancellationToken cancellationToken) {
+		if (run.Account is not { } account
+			|| this._SocialPublish.IsSupported(account.Provider, account.DeliveryRoute)) {
+			return null;
+		}
+
+		// Every segment is already on the provider (adopted by the reconcile): nothing is left to write.
+		if (run.Completed.Count >= run.Total && run.Completed.Find(segment => segment.Position == 0) is { } root) {
+			return await this._SucceedAsync(
+				run.Publication, root.RecordId, root.RecordUrl, run.Publication.AggregatorPostId, cancellationToken
+			);
+		}
+
+		return await this._FailRunAsync(
+			run,
+			null,
+			PublicationFailureCategory.Unsupported,
+			PublicationFailureReason.ProviderNotSupported,
+			cancellationToken,
+			PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total)
+		);
 	}
 
 	private async Task<JobOutcome?> _ReconcileEarlierWritesAsync(
@@ -340,6 +429,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			run.Publication,
 			run.Session,
 			run.Provider,
+			run.SessionRoute,
 			run.Texts,
 			run.Completed,
 			context,
@@ -361,6 +451,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				SegmentPosition = unresolved.SegmentPosition,
 				Session = run.Session,
 				Provider = run.Provider,
+				DeliveryRoute = publication.DeliveryRoute,
+				AggregatorKind = publication.AggregatorKind,
+				AggregatorConnectionId = publication.AggregatorConnectionId,
+				AggregatorPostId = publication.AggregatorPostId,
+				TenantId = publication.TenantId,
 				FirstAttemptAtUtc = unresolved.FirstAttemptAtUtc,
 				ExpectedText = unresolved.SegmentPosition < run.Texts.Count
 					? run.Texts[unresolved.SegmentPosition]
@@ -376,8 +471,22 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				run.Completed.RemoveAll(segment => segment.Position == found.Segment.Position);
 				run.Completed.Add(found.Segment);
 				return null;
+			case ReconcileResult.SafeToResend
+				when publication.DeliveryRoute == DeliveryRoute.Aggregator
+					&& run.Account?.DeliveryRoute != DeliveryRoute.Aggregator:
+				// An aggregated write is never re-sent through the account's new native route.
+				await this._ParkForReviewAsync(
+					run.PublicationId,
+					publication.TenantId,
+					null,
+					cancellationToken,
+					PublicationFailureReason.LeftAggregator
+				);
+				return JobOutcome.Succeeded;
 			case ReconcileResult.SafeToResend:
-				await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, cancellationToken);
+				// Deferred to the next OnBeforeWrite: only a fresh journal row (committed with
+				// the route snapshot, after the key read succeeded) may close the old one.
+				run.SupersedeOnNextWrite = true;
 				run.ResendPosition = unresolved.SegmentPosition;
 				return null;
 			case ReconcileResult.NeedsReview review:
@@ -408,6 +517,15 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				PostBody = run.Texts[0],
 				ScheduledAtUtc = publication.ScheduledAtUtc,
 				Session = run.Session,
+				DeliveryRoute = targetAccount?.DeliveryRoute,
+				TenantId = publication.TenantId,
+				AggregatorKind = targetAccount?.AggregatorKind,
+				// A resend reads the key of the connection the first write was snapshotted on.
+				AggregatorConnectionId = run.ResendPosition is not null
+					&& publication.DeliveryRoute == DeliveryRoute.Aggregator
+						? publication.AggregatorConnectionId
+						: null,
+				OnAggregatorConnection = id => run.KeyConnectionId = id,
 				Provider = run.Provider,
 				Capability = targetAccount is null ? null : ProviderCapabilityRegistry.Resolve(targetAccount),
 				Visibility = targetAccount?.DefaultVisibility ?? SocialPostVisibility.Public,
@@ -425,7 +543,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		);
 		await this._ResolveOpenAttemptAsync(run.OpenAttempt, result, cancellationToken);
 
-		var progress = PublishPublicationJobHandler._ProgressPrefix(
+		var progress = PublishPublicationJobHandler._Progress(
 			run.Completed.Count + run.PublishedNow, run.Total
 		);
 		return await this._MapResultAsync(run, result, progress, context, cancellationToken);
@@ -433,6 +551,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 	private async Task _BeginAttemptAsync(_Run run, int position, CancellationToken token) {
 		var publication = run.Publication;
+		var account = run.Account;
+		var aggregated = account?.DeliveryRoute == DeliveryRoute.Aggregator;
+		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
+		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
+		publication.AggregatorConnectionId = aggregated ? run.KeyConnectionId : null;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
 				publication.TenantId,
@@ -447,6 +570,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			),
 			token
 		);
+		if (run.SupersedeOnNextWrite) {
+			// Only now (new row committed, key read done) may the reconciled old row close.
+			await this._Journal.SupersedeUnresolvedAsync(run.PublicationId, token, run.OpenAttempt);
+			run.SupersedeOnNextWrite = false;
+		}
 	}
 
 	private async Task _RecordSegmentAsync(_Run run, CompletedSegment segment, CancellationToken token) {
@@ -474,33 +602,54 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task<JobOutcome> _MapResultAsync(
 		_Run run,
 		PublishResult result,
-		string progress,
+		PublicationFailureDetail progress,
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
 		var publication = run.Publication;
 		switch (result) {
 			case PublishResult.Published published:
-				return await this._SucceedAsync(publication, published.RecordId, published.RecordUrl, cancellationToken);
+				return await this._SucceedAsync(
+					publication, published.RecordId, published.RecordUrl, published.AggregatorPostId, cancellationToken
+				);
 			case PublishResult.AlreadyExistsTreatedAsPublished alreadyExists:
-				return await this._SucceedAsync(publication, alreadyExists.RecordId, alreadyExists.RecordUrl, cancellationToken);
+				return await this._SucceedAsync(
+					publication, alreadyExists.RecordId, alreadyExists.RecordUrl, null, cancellationToken
+				);
 			case PublishResult.ContentFailure content:
 				return await this._FailRunAsync(
 					run,
-					$"{progress}{PublishPublicationJobHandler._ProviderName(run.Account)} refused the content: {content.Cause}",
+					content.Cause,
 					PublicationFailureCategory.FixContent,
-					cancellationToken
+					PublicationFailureReason.ContentRefused,
+					cancellationToken,
+					progress
+				);
+			case PublishResult.NotSupported:
+				return await this._FailRunAsync(
+					run,
+					null,
+					PublicationFailureCategory.Unsupported,
+					PublicationFailureReason.ProviderNotSupported,
+					cancellationToken,
+					progress
 				);
 			case PublishResult.AccountFailure account:
-				await this._PauseForAccountAsync(publication, progress + account.Cause, cancellationToken);
+				await this._PauseForAccountAsync(publication, account.Cause, cancellationToken, progress);
+				return JobOutcome.Succeeded;
+			// The organisation's connection is the problem, not the account: never flip it.
+			case PublishResult.ConnectionFailure connection:
+				await this._PauseForConnectionAsync(
+					publication, connection.Cause, connection, cancellationToken, progress
+				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
 				return await this._RetryUnresolvedAsync(
-					publication, progress + ambiguous.Cause, context, cancellationToken, ambiguous.RetryAfter
+					publication, ambiguous.Cause, context, cancellationToken, ambiguous.RetryAfter, progress
 				);
 			case PublishResult.TransientFailure transient:
 				return await this._FailTransientAsync(
-					publication, progress + transient.Cause, context, cancellationToken, transient.RetryAfter
+					publication, transient.Cause, context, cancellationToken, transient.RetryAfter, progress
 				);
 			default:
 				throw new InvalidOperationException(
@@ -515,12 +664,54 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	/// without ever recording them (journal rows still NotSent, Unknown or Superseded, with
 	/// no stored result): a record found is adopted as this publication's segment, an absent
 	/// one is safe to write, and an uncertain answer parks the publication for review
-	/// instead of risking a duplicate. Returns the job outcome when the run must stop here.
+	/// instead of risking a duplicate. Each lookup carries the EARLIER publication's route
+	/// snapshot, never this one's (spec N9). Returns the job outcome when the run must stop.
 	/// </summary>
+	// The session of the route that made the EARLIER write; if it cannot open nobody can vouch
+	// for that write: retry a transient failure, park anything else for review.
+	private async Task<(SocialSession? Session, JobOutcome? Stop)> _OpenEntrySessionAsync(
+		Publication publication,
+		SocialSession session,
+		DeliveryRoute? sessionRoute,
+		DeliveryRoute? entryRoute,
+		JobContext context,
+		CancellationToken cancellationToken
+	) {
+		if (entryRoute is not { } route || route == sessionRoute) {
+			return (session, null);
+		}
+
+		var opened = await this._SocialSessionProvider.OpenSessionForRouteAsync(
+			publication.SocialAccountId, route, cancellationToken
+		);
+		if (opened is SocialSessionResult.Opened ready) {
+			return (ready.Session, null);
+		}
+
+		if (opened is SocialSessionResult.Transient transient) {
+			return (null, await this._RetryUnresolvedAsync(
+				publication, transient.Cause, context, cancellationToken, null
+			));
+		}
+
+		var accountFailure = opened as SocialSessionResult.AccountFailure;
+		await this._ParkForReviewAsync(
+			publication.GetRequiredId(),
+			publication.TenantId,
+			accountFailure?.Cause,
+			cancellationToken,
+			accountFailure is null
+				? PublicationFailureReason.CannotConfirm
+				: PublicationFailureReason.AlreadyMaybePublished
+		);
+		return (null, JobOutcome.Succeeded);
+	}
+
 	private async Task<JobOutcome?> _ReconcilePredecessorAsync(
 		Publication publication,
 		SocialSession session,
 		SocialProvider provider,
+		DeliveryRoute? sessionRoute,
 		IReadOnlyList<string> effectiveTexts,
 		List<CompletedSegment> completedSegments,
 		JobContext context,
@@ -548,36 +739,54 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				&& (earlier.Status == PublicationStatus.Failed || earlier.IsDeleted)
 				&& attempt.SegmentPosition == next
 				&& !attempt.IsDeleted
-			select attempt
+			// The snapshot that matters is the EARLIER publication's, the one that made
+			// the write: reconcile follows it, never this publication's route (spec N9).
+			select new {
+				Attempt = attempt,
+				earlier.DeliveryRoute,
+				earlier.AggregatorKind,
+				earlier.AggregatorConnectionId,
+				earlier.AggregatorPostId,
+			}
 		).ToListAsync(cancellationToken);
 		var recorded = await (
 			from result in this._Db.PublicationSegmentResult.AsNoTracking()
 			where result.SegmentPosition == next
 				&& !result.IsDeleted
-				&& attempts.Select(attempt => attempt.PublicationId).Contains(result.PublicationId)
+				&& attempts.Select(entry => entry.Attempt.PublicationId).Contains(result.PublicationId)
 			select result.PublicationId
 		).ToListAsync(cancellationToken);
 		var suspicious = attempts
-			.Where(attempt => attempt.SubmissionState is SubmissionState.NotSent
+			.Where(entry => entry.Attempt.SubmissionState is SubmissionState.NotSent
 					or SubmissionState.Unknown
 					or SubmissionState.Superseded
-				&& !recorded.Contains(attempt.PublicationId))
-			.GroupBy(attempt => attempt.IdempotencyKey)
-			.Select(group => new {
-				Key = group.Key,
-				First = group.Min(attempt => attempt.CreatedAt),
-			})
-			.OrderBy(entry => entry.First)
+				&& !recorded.Contains(entry.Attempt.PublicationId))
+			// One row per idempotency key: its FIRST attempt dates the dedupe window.
+			.GroupBy(entry => entry.Attempt.IdempotencyKey)
+			.Select(group => group.OrderBy(entry => entry.Attempt.CreatedAt).First())
+			.OrderBy(entry => entry.Attempt.CreatedAt)
 			.ToList();
 		foreach (var entry in suspicious) {
+			var (entrySession, stop) = await this._OpenEntrySessionAsync(
+				publication, session, sessionRoute, entry.DeliveryRoute, context, cancellationToken
+			);
+			if (entrySession is null) {
+				return stop;
+			}
+
 			var reconciled = await this._SocialPublish.ReconcileAsync(
 				new ReconcileRequest {
 					PublicationId = publicationId,
-					IdempotencyKey = entry.Key,
+					IdempotencyKey = entry.Attempt.IdempotencyKey,
 					SegmentPosition = next,
-					Session = session,
+					Session = entrySession,
 					Provider = provider,
-					FirstAttemptAtUtc = entry.First,
+					DeliveryRoute = entry.DeliveryRoute,
+					AggregatorKind = entry.AggregatorKind,
+					AggregatorConnectionId = entry.AggregatorConnectionId,
+					AggregatorPostId = entry.AggregatorPostId,
+					TenantId = publication.TenantId,
+					FirstAttemptAtUtc = entry.Attempt.CreatedAt,
 					ExpectedText = effectiveTexts[next],
 					ResendUnderNewKey = true,
 				},
@@ -686,12 +895,18 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		string rawCause,
 		JobContext context,
 		CancellationToken cancellationToken,
-		TimeSpan? retryAfter
+		TimeSpan? retryAfter,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		if (context.Attempts + 1 >= context.MaxAttempts) {
 			await this._ParkForReviewAsync(
-				publication.GetRequiredId(), publication.TenantId, cause, cancellationToken
+				publication.GetRequiredId(),
+				publication.TenantId,
+				cause,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				progress
 			);
 			return JobOutcome.Succeeded;
 		}
@@ -702,17 +917,19 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private async Task _ParkForReviewAsync(
 		Guid publicationId,
 		Guid tenantId,
-		string rawCause,
-		CancellationToken cancellationToken
+		string? rawCause,
+		CancellationToken cancellationToken,
+		PublicationFailureReason reason = PublicationFailureReason.AlreadyMaybePublished,
+		PublicationFailureDetail detail = default
 	) {
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
 				publicationId,
 				tenantId,
-				"it may already be on the provider, so it was not sent again: "
-					+ $"{LastErrorSanitiser.Sanitize(rawCause) ?? rawCause}. Check the role, "
-					+ "then mark it published or retry",
-				PublicationFailureCategory.NeedsReview
+				LastErrorSanitiser.Sanitize(rawCause) ?? rawCause,
+				PublicationFailureCategory.NeedsReview,
+				reason,
+				detail
 			),
 			cancellationToken
 		);
@@ -764,7 +981,12 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var unresolved = await this._FindUnresolvedAsync(args.PublicationId, cancellationToken);
 		if (unresolved is not null) {
 			await this._ParkForReviewAsync(
-				args.PublicationId, args.TenantId, args.Cause, cancellationToken
+				args.PublicationId,
+				args.TenantId,
+				args.Cause,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				PublishPublicationJobHandler._ParkedDetail(args.Detail)
 			);
 			return true;
 		}
@@ -774,13 +996,22 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	}
 
 	/// <summary>
-	/// "Published 2 of 5 segments; segment 3 failed: " for a thread, empty for a
-	/// plain post so single-segment causes stay exactly as before (#2171).
+	/// What a parked row keeps of the failure detail: the thread progress, which stays true
+	/// whatever stopped the run. A lone image or segment number belongs to the original
+	/// reason, which a parked row no longer carries, so it is dropped.
 	/// </summary>
-	private static string _ProgressPrefix(int published, int total) {
-		return total > 1
-			? $"Published {published} of {total} segments; segment {published + 1} failed: "
-			: string.Empty;
+	private static PublicationFailureDetail _ParkedDetail(PublicationFailureDetail detail) {
+		return detail.SegmentTotal is null
+			? default
+			: new PublicationFailureDetail(detail.Segment, detail.SegmentTotal);
+	}
+
+	/// <summary>
+	/// Which segment of a thread failed ("segment 3 of 5"), empty for a plain post so a
+	/// single-segment failure carries no numbers (#2171, #2653). The client words it.
+	/// </summary>
+	private static PublicationFailureDetail _Progress(int published, int total) {
+		return total > 1 ? new PublicationFailureDetail(published + 1, total) : default;
 	}
 
 	/// <summary>
@@ -802,16 +1033,36 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
+		// An aggregated route's transient outage is the connection's problem: the page and
+		// its key are fine, so never remove it from every publish target (spec N11).
+		if (await this._IsAggregatedAsync(publication, cancellationToken)) {
+			return;
+		}
+
 		var cause =
 			$"publishing kept failing; reconnect the account. Last cause: "
 				+ $"{LastErrorSanitiser.Sanitize(context.LastError ?? "unknown error")}";
 		await this._FlagAccountNeedsReconnectAsync(publication.SocialAccountId, cause, cancellationToken);
 	}
 
+	private async Task<bool> _IsAggregatedAsync(Publication publication, CancellationToken cancellationToken) {
+		if (publication.DeliveryRoute == DeliveryRoute.Aggregator) {
+			return true;
+		}
+
+		// The account may have moved route since the write: never flip it for either side.
+		return await this._Db.SocialAccount
+			.AsNoTracking()
+			.Where(account => account.Id == publication.SocialAccountId)
+			.Select(account => account.DeliveryRoute)
+			.SingleOrDefaultAsync(cancellationToken) == DeliveryRoute.Aggregator;
+	}
+
 	private async Task<JobOutcome> _SucceedAsync(
 		Publication publication,
 		string recordId,
 		string recordUrl,
+		string? aggregatorPostId,
 		CancellationToken cancellationToken
 	) {
 		await this._Transitions.MarkPublishedAsync(
@@ -819,7 +1070,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				publication.GetRequiredId(),
 				publication.TenantId,
 				recordId,
-				recordUrl
+				recordUrl,
+				aggregatorPostId
 			),
 			cancellationToken
 		);
@@ -827,19 +1079,55 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return JobOutcome.Succeeded;
 	}
 
-	private async Task _PauseForAccountAsync(
+	/// <summary>
+	/// A refused or blocked organisation connection: pause THIS publication with a
+	/// Reconnect cause and leave the page Active. A refused key (401) also flags the
+	/// connection the snapshot names, so Integrations says why and every retry stops
+	/// before the write; the account is never flipped (spec failure table).
+	/// </summary>
+	private async Task _PauseForConnectionAsync(
 		Publication publication,
 		string rawCause,
-		CancellationToken cancellationToken
+		PublishResult.ConnectionFailure failure,
+		CancellationToken cancellationToken,
+		PublicationFailureDetail progress = default
 	) {
-		var cause =
-			$"the social account needs reconnecting: "
-				+ $"{LastErrorSanitiser.Sanitize(rawCause) ?? rawCause}";
+		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
+		if (failure.InvalidateKey
+			&& publication.AggregatorKind is { } kind
+			&& publication.AggregatorConnectionId is { } connectionId) {
+			await this._KeyStore.FlagInvalidAsync(
+				kind, connectionId, failure.ProtectedKey, cause, cancellationToken
+			);
+		}
+
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(
 				publication.GetRequiredId(),
 				publication.TenantId,
-				cause
+				cause,
+				PublicationFailureCategory.Reconnect,
+				Detail: progress
+			),
+			cancellationToken
+		);
+	}
+
+	private async Task _PauseForAccountAsync(
+		Publication publication,
+		string rawCause,
+		CancellationToken cancellationToken,
+		PublicationFailureDetail progress = default
+	) {
+		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
+		await this._Transitions.MarkPausedAsync(
+			new MarkPublicationPausedArgs(
+				publication.GetRequiredId(),
+				publication.TenantId,
+				cause,
+				PublicationFailureCategory.Reconnect,
+				PublicationFailureReason.AccountNeedsReconnect,
+				progress
 			),
 			cancellationToken
 		);
@@ -857,7 +1145,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationPausedArgs(
 					sibling.GetRequiredId(),
 					publication.TenantId,
-					cause
+					cause,
+					PublicationFailureCategory.Reconnect,
+					PublicationFailureReason.AccountNeedsReconnect
 				),
 				cancellationToken
 			);
@@ -869,7 +1159,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		string rawCause,
 		JobContext context,
 		CancellationToken cancellationToken,
-		TimeSpan? retryAfter = null
+		TimeSpan? retryAfter = null,
+		PublicationFailureDetail progress = default
 	) {
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		if (context.Attempts + 1 >= context.MaxAttempts) {
@@ -877,8 +1168,10 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				new MarkPublicationFailedArgs(
 					publication.GetRequiredId(),
 					publication.TenantId,
-					$"publishing did not succeed after {context.MaxAttempts} attempts: {cause}",
-					PublicationFailureCategory.RetryLater
+					cause,
+					PublicationFailureCategory.RetryLater,
+					PublicationFailureReason.AttemptsExhausted,
+					progress
 				),
 				cancellationToken
 			);
@@ -894,18 +1187,6 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		return new JobOutcome.Retry(DelayOverride: retryAfter, Error: cause);
 	}
 
-	private static string _ProviderName(SocialAccount? account) {
-		return account?.Provider switch {
-			null or SocialProvider.Bluesky => "Bluesky",
-			SocialProvider.Mastodon => "Mastodon",
-			SocialProvider.Pixelfed => "Pixelfed",
-			SocialProvider.DiscordWebhook => "Discord",
-			SocialProvider.Facebook => "Facebook",
-			SocialProvider.Instagram => "Instagram",
-			_ => throw new ArgumentOutOfRangeException(nameof(account), "Unhandled SocialProvider"),
-		};
-	}
-
 	private async Task _StampAccountLastSuccessAsync(
 		Guid socialAccountId,
 		CancellationToken cancellationToken
@@ -918,7 +1199,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
-		account.LastSuccessAt = DateTime.UtcNow;
+		account.RecordSuccess(DateTime.UtcNow);
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 
@@ -931,13 +1212,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			candidate => candidate.Id == socialAccountId && !candidate.IsDeleted,
 			cancellationToken
 		);
-		// A disconnect the user chose (Revoked) is never downgraded to NeedsReconnect.
-		if (account is null || account.Status == SocialAccountStatus.Revoked) {
+		// A disconnect the user chose (Revoked) is never downgraded (entity rule).
+		if (account is null || !account.MarkNeedsReconnect(sanitisedCause)) {
 			return;
 		}
 
-		account.Status = SocialAccountStatus.NeedsReconnect;
-		account.LastError = sanitisedCause;
 		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 }

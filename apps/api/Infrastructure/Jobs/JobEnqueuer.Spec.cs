@@ -4,7 +4,6 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 
-using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -34,7 +33,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var tenantId = Guid.NewGuid();
 
 		try {
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext {
 				SessionToken = "spec-session",
 				UserId = userId,
@@ -48,7 +47,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 				definition, payload, new EnqueueOptions { IdempotencyKey = "k-1" }
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue.SingleAsync(j => j.Id == jobId);
 
 			row.JobType.Should().Be(definition.JobType);
@@ -73,7 +72,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var definition = JobEnqueuerSpec._NewDefinition("tenant-mismatch", priority: 100, maxAttempts: 5);
 		var requestTenant = Guid.NewGuid();
 
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext {
 			SessionToken = "spec-session",
 			UserId = Guid.NewGuid(),
@@ -94,7 +93,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var definition = JobEnqueuerSpec._NewDefinition("txn");
 
 		try {
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext());
 
 			Guid jobId;
@@ -110,7 +109,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 				await transaction.RollbackAsync();
 			}
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue.SingleOrDefaultAsync(j => j.Id == jobId);
 			row.Should().BeNull("a rolled-back domain transaction takes its job with it");
 		} finally {
@@ -123,7 +122,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var definition = JobEnqueuerSpec._NewDefinition("dedup");
 
 		try {
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext());
 			var options = new EnqueueOptions { IdempotencyKey = "same-key" };
 
@@ -132,7 +131,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 			);
 
 			// Same (job_type, key) while the first is in flight → unique violation.
-			await using var secondContext = await this._CreateDbContextAsync();
+			await using var secondContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var secondEnqueuer = new JobEnqueuer(secondContext, new RequestAuthContext());
 			var act = async () => await secondEnqueuer.EnqueueAsync(
 				definition, new ExportPayload { TargetId = Guid.NewGuid() }, options
@@ -140,7 +139,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 
 			await act.Should().ThrowAsync<DbUpdateException>();
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var count = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == definition.JobType);
 			count.Should().Be(1);
@@ -155,7 +154,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var definitionB = JobEnqueuerSpec._NewDefinition("scope-b");
 
 		try {
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext());
 			var options = new EnqueueOptions { IdempotencyKey = "shared-key" };
 
@@ -168,7 +167,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 				definitionB, new ExportPayload { TargetId = Guid.NewGuid() }, options
 			);
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var countA = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == definitionA.JobType);
 			var countB = await verifyContext.JobQueue
@@ -186,7 +185,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 		var definition = JobEnqueuerSpec._NewDefinition("empty-id");
 
 		try {
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext());
 
 			var act = async () => await enqueuer.EnqueueAsync(
@@ -197,7 +196,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 			await act.Should().ThrowAsync<InvalidOperationException>()
 				.WithMessage("*TargetId*Guid.Empty*");
 
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var count = await verifyContext.JobQueue
 				.CountAsync(j => j.JobType == definition.JobType);
 			count.Should().Be(0);
@@ -236,7 +235,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 				await listen.ExecuteNonQueryAsync();
 			}
 
-			await using var dbContext = await this._CreateDbContextAsync();
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var enqueuer = new JobEnqueuer(dbContext, new RequestAuthContext());
 
 			dbContext.Database.CurrentTransaction.Should().BeNull(
@@ -255,7 +254,7 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 			await notified.Task;
 
 			// And the row itself is durably committed and visible elsewhere.
-			await using var verifyContext = await this._CreateDbContextAsync();
+			await using var verifyContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 			var row = await verifyContext.JobQueue.SingleOrDefaultAsync(j => j.Id == jobId);
 			row.Should().NotBeNull();
 		} finally {
@@ -278,18 +277,9 @@ public sealed class JobEnqueuerSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task _DeleteJobsByTypeAsync(string jobType) {
-		await using var dbContext = await this._CreateDbContextAsync();
+		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await dbContext.Database.ExecuteSqlAsync(
 			$"DELETE FROM job_queue WHERE job_type = {jobType}"
-		);
-	}
-
-
-	private async Task<AppDbContext> _CreateDbContextAsync() {
-		return new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture))
-				.Options
 		);
 	}
 }

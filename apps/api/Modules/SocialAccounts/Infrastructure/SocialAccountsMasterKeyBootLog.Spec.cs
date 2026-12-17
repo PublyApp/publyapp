@@ -4,6 +4,8 @@ using FluentAssertions;
 
 using Microsoft.Extensions.Logging;
 
+using PublyApp.Api.Lib;
+
 using Xunit;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Infrastructure;
@@ -40,25 +42,27 @@ public sealed class CapturingTestLogger : ILogger {
 /// <summary>
 /// #1284: at REAL boot, when the master-key canary round-trip PASSES, exactly one
 /// structured Information line states that the canary passed — so an operator can tell a
-/// verified boot from a db-less doc-gen run, which skips the canary entirely. The
+/// verified boot from a caller without a store (the xunit test host), which skips the
+/// canary entirely. The
 /// fail-loud refusal path stays silent about success and unchanged otherwise. Paired
 /// red/green proof: delete either LogInformation call, or stop passing the logger in
 /// Program.cs, and these specs go red.
 /// </summary>
 public sealed class SocialAccountsMasterKeyBootLogSpec {
 	private static string _FindProgramCsSource() {
-		var dir = new DirectoryInfo(AppContext.BaseDirectory);
-		while (dir is not null) {
-			var target = Path.Combine(dir.FullName, "apps", "api", "Program.cs");
-			if (File.Exists(target)) {
-				return File.ReadAllText(target);
-			}
-			dir = dir.Parent;
-		}
-		throw new InvalidOperationException(
-			"apps/api/Program.cs not found above the test output directory; "
-				+ "if Program.cs moved, update this guard."
+		var relative = Path.Combine("apps", "api", "Program.cs");
+		var path = AppEnvironment.FindFileUpwards(
+			relative,
+			AppContext.BaseDirectory
 		);
+		if (path is null) {
+			throw new InvalidOperationException(
+				$"{relative} not found above the test output directory; if Program.cs "
+					+ "moved, update this guard."
+			);
+		}
+
+		return File.ReadAllText(path);
 	}
 
 	[Fact]
@@ -95,8 +99,8 @@ public sealed class SocialAccountsMasterKeyBootLogSpec {
 	public void ItShouldNotLogACanaryPassLineWhenTheCanaryIsSkipped() {
 		var logger = new CapturingTestLogger();
 
-		// canaryStore: null — the db-less build-time OpenAPI generation path. Only the
-		// parse/size contract ran; claiming a pass would be a lie operators would trust.
+		// canaryStore: null — the xunit test-host path. Only the parse/size contract ran;
+		// claiming a pass would be a lie operators would trust.
 		SocialAccountsMasterKeyWitness.EnsureMasterKeyUsable(SocialAccountsMasterKeyBootLogSpec._NewKey(), null, logger);
 
 		// #1309 (adversarial review round 1, MINOR): the previous NotContain(
@@ -106,7 +110,7 @@ public sealed class SocialAccountsMasterKeyBootLogSpec {
 		// paired red proof (a mutant logging a differently-worded line on this path) is
 		// recorded in .dump/task2-skipped-path-mutation-proof.md.
 		logger.Entries.Should().BeEmpty(
-			"the doc-gen path verifies nothing beyond key SIZE and must log NOTHING at all; "
+			"the test-host path verifies nothing beyond key SIZE and must log NOTHING at all; "
 				+ "any line here would claim a verification that never ran"
 		);
 	}

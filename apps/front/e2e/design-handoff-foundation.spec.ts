@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const BASE_STAFF_PATH = '/staff/staff-users';
@@ -12,9 +12,27 @@ const STAFF_USERS_API_PATH = '/staff/users';
 // or rows are silently dropped.
 const HANDOFF_TENANT_ID = '0197b8f0-2222-7bbb-8bbb-bbbbbbbbbbbb';
 
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
+// One GET mock for a staff list endpoint: other methods and paths fall through.
+const mockStaffList = async (
+	page: Page,
+	path: string,
+	data: readonly object[],
+): Promise<void> => {
+	await page.route(`**${path}**`, async (route) => {
+		if (
+			route.request().method() !== 'GET' ||
+			!isApiPath(route.request().url(), path)
+		) {
+			await route.fallback();
+			return;
+		}
+
+		await route.fulfill({
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ data, nextCursor: null }),
+		});
+	});
 };
 
 test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
@@ -147,35 +165,18 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/invitations**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), STAFF_INVITATIONS_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [
-						{
-							id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
-							email: 'member@example.com',
-							roleName: 'Admin',
-							status: 'Pending',
-							expiresAt: '2026-07-09T12:00:00Z',
-							acceptedAt: null,
-							createdAt: '2026-07-09T08:00:00Z',
-							invitedByName: 'Owner User',
-						},
-					],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(page, STAFF_INVITATIONS_PATH, [
+			{
+				id: '0197b8f0-1111-7aaa-8aaa-aaaaaaaaaaaa',
+				email: 'member@example.com',
+				roleName: 'Admin',
+				status: 'Pending',
+				expiresAt: '2026-07-09T12:00:00Z',
+				acceptedAt: null,
+				createdAt: '2026-07-09T08:00:00Z',
+				invitedByName: 'Owner User',
+			},
+		]);
 
 		await page.goto(STAFF_INVITATIONS_PATH);
 
@@ -193,32 +194,15 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/tenants**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), TENANT_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [
-						{
-							id: HANDOFF_TENANT_ID,
-							name: 'Handoff Tenant',
-							status: 'Active',
-							usersCount: 1,
-							maxUsers: 10,
-						},
-					],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(page, TENANT_PATH, [
+			{
+				id: HANDOFF_TENANT_ID,
+				name: 'Handoff Tenant',
+				status: 'Active',
+				usersCount: 1,
+				maxUsers: 10,
+			},
+		]);
 
 		await page.goto(TENANT_PATH);
 
@@ -304,24 +288,7 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await loginAsStaffAdmin(page);
 		await page.setViewportSize({ width: 1280, height: 900 });
 
-		await page.route('**/staff/users**', async (route) => {
-			if (
-				route.request().method() !== 'GET' ||
-				!isApiPath(route.request().url(), STAFF_USERS_API_PATH)
-			) {
-				await route.fallback();
-				return;
-			}
-
-			await route.fulfill({
-				status: 200,
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					data: [],
-					nextCursor: null,
-				}),
-			});
-		});
+		await mockStaffList(page, STAFF_USERS_API_PATH, []);
 
 		await page.goto('/staff/staff-users?q=nonexistent');
 
@@ -331,29 +298,18 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await expect(noMatch).toHaveCSS('box-shadow', 'none');
 		await expect(noMatch).toHaveCSS('border-radius', '0px');
 
-		// Owner decision 04/11 supersedes the flat 2026-07-10 shape: every empty
-		// state is now the ShopKart OS pictogram — two faint rings around a −6°
-		// tilted tile carrying the icon (the surface itself stays un-boxed).
-		const cluster = noMatch.locator('.publy-state-icon-cluster');
-		await expect(cluster).toHaveCSS('width', '120px');
-		await expect(cluster).toHaveCSS('height', '120px');
-		// A no-match list is the neutral empty kind (04/11 per-kind tone); the
-		// old flat design tinted this glyph primary.
-		await expect(cluster).toHaveAttribute('data-tone', 'neutral');
-		await expect(cluster).toHaveAttribute('data-scale', 'inline');
-		await expect(cluster).toHaveAttribute('data-presentation', 'empty');
-		await expect(cluster).toHaveAttribute('aria-hidden', 'true');
-		await expect(cluster.locator('.publy-empty-ring')).toHaveCount(2);
-		await expect(cluster.locator('.publy-state-icon-wash')).toHaveCount(0);
+		// The shared radan-ui `EmptyState` pictogram: two faint rings around a
+		// −6° tilted tile carrying the icon (the surface itself stays un-boxed).
+		const pictogram = noMatch.locator('div[aria-hidden="true"]').first();
+		await expect(pictogram).toHaveCSS('width', '120px');
+		await expect(pictogram).toHaveCSS('height', '120px');
+		await expect(pictogram.locator('span')).toHaveCount(3);
 
-		const icon = cluster.locator(
-			'.publy-state-icon[data-tone="neutral"][data-presentation="empty"]',
-		);
-		await expect(icon).toHaveCSS('width', '56px');
-		await expect(icon).toHaveCSS('height', '56px');
-		await expect(icon).toHaveCSS('border-radius', '18px');
+		const tile = pictogram.locator('span').nth(2);
+		await expect(tile).toHaveCSS('width', '56px');
+		await expect(tile).toHaveCSS('height', '56px');
 
-		const glyph = icon.locator('svg');
+		const glyph = tile.locator('svg');
 		await expect(glyph).toHaveCSS('width', '28px');
 		await expect(glyph).toHaveCSS('height', '28px');
 	});
@@ -366,14 +322,10 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		const view404 = page.getByTestId('view-404');
 		await expect(view404).toBeVisible();
 
-		const cluster = view404.locator('.publy-state-icon-cluster');
-		await expect(cluster).toHaveAttribute('data-scale', 'page');
-		await expect(cluster).toHaveAttribute('data-presentation', 'status');
-		await expect(cluster).toHaveCSS('width', '144px');
-		await expect(cluster).toHaveCSS('height', '144px');
-		const glyph = view404.locator(
-			'.publy-state-icon[data-presentation="status"] svg',
-		);
+		const pictogram = view404.locator('div[aria-hidden="true"]').first();
+		await expect(pictogram).toHaveCSS('width', '144px');
+		await expect(pictogram).toHaveCSS('height', '144px');
+		const glyph = pictogram.locator('svg');
 		await expect(glyph).toHaveCSS('width', '32px');
 		await expect(glyph).toHaveCSS('height', '32px');
 

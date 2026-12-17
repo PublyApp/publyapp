@@ -5,6 +5,6 @@ import test from 'node:test';
 
 import { double } from './node-24-type-stripping-lib.ts';
 
-test('type-stripped import doubles', () => {
+void test('type-stripped import doubles', () => {
 	assert.equal(double(21), 42);
 });

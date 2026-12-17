@@ -28,6 +28,8 @@ import process from 'node:process';
 // crashed the workflow's bare-`node` invocation with ReferenceError.
 import { argv } from 'node:process';
 
+import { isDirectRun } from './is-direct-run.ts';
+
 /** One `problem` entry as emitted by `dotnet list package --format json`. */
 type DotnetProblem = {
 	code?: string;
@@ -362,16 +364,7 @@ export const parseGitLsFilesCsproj = (lsFilesStdout: string): string[] =>
 		),
 	].sort();
 
-// @ts-expect-error rung-0: add proper type in later rung
-const toPosixPath = (value) => value.split(path.sep).join('/');
-
-const isDirectRun =
-	process.argv[1] &&
-	toPosixPath(process.argv[1]).endsWith(
-		'packages/scripts-ts/src/nuget-audit.ts',
-	);
-
-if (isDirectRun) {
+if (isDirectRun(import.meta.url)) {
 	const NO_RESTORE = argv.includes('--no-restore');
 
 	const csprojFiles = parseGitLsFilesCsproj(

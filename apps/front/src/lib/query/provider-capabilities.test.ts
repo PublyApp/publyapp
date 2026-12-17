@@ -6,7 +6,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
+}));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({

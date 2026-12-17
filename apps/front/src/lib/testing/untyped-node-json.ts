@@ -1,13 +1,5 @@
-import {
-	isUntypedArray,
-	isUntypedBoolean,
-	isUntypedNumber,
-	isUntypedObject,
-	isUntypedString,
-} from '@microsoft/kiota-abstractions';
-import type { UntypedNode } from '@microsoft/kiota-abstractions';
-
-/** What an `UntypedNode` serializes to: plain JSON. */
+/** What an `UntypedNode` (or a generated body carrying several of them)
+ * serializes to: plain JSON. */
 export type JsonValue =
 	| string
 	| number
@@ -20,34 +12,46 @@ interface JsonObject {
 	[key: string]: JsonValue;
 }
 
+interface WrappedValue {
+	getValue: () => JsonValue;
+}
+
+const isWrappedValue = (value: unknown): value is WrappedValue =>
+	typeof value === 'object' &&
+	value !== null &&
+	'getValue' in value &&
+	typeof (value as { getValue?: unknown }).getValue === 'function';
+
 /**
- * Reads an `UntypedNode` (the open JSON fields of the generated request
- * bodies, which is what Kiota sends) back into plain JSON, so a test can
- * assert the wire payload with `toEqual`. A missing node reads as `null`.
+ * Reads a Kiota payload — an `UntypedNode`, a generated body whose open JSON
+ * fields are `UntypedNode`s, an array of either, or plain JSON — back into
+ * plain JSON, so a test can assert the wire payload with `toEqual`. A missing
+ * value reads as `null`.
  */
-export const untypedNodeToJson = (
-	node: UntypedNode | null | undefined,
-): JsonValue => {
-	if (node === null || node === undefined) {
+export const untypedToJson = (value: unknown): JsonValue => {
+	if (value === null || value === undefined) {
 		return null;
 	}
-	if (isUntypedArray(node)) {
-		return node.getValue().map(untypedNodeToJson);
+	if (isWrappedValue(value)) {
+		return untypedToJson(value.getValue());
 	}
-	if (isUntypedObject(node)) {
+	if (Array.isArray(value)) {
+		return value.map(untypedToJson);
+	}
+	if (typeof value === 'object') {
 		return Object.fromEntries(
-			Object.entries(node.getValue()).map(([key, value]) => [
+			Object.entries(value).map(([key, nested]) => [
 				key,
-				untypedNodeToJson(value),
+				untypedToJson(nested),
 			]),
 		);
 	}
 	if (
-		isUntypedString(node) ||
-		isUntypedNumber(node) ||
-		isUntypedBoolean(node)
+		typeof value === 'string' ||
+		typeof value === 'number' ||
+		typeof value === 'boolean'
 	) {
-		return node.getValue();
+		return value;
 	}
 	return null;
 };

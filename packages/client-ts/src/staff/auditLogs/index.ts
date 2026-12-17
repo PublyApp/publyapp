@@ -62,6 +62,9 @@ export interface AuditLogsRequestBuilderGetQueryParameters {
     sortOrder?: string;
     startDate?: string;
     targetId?: string;
+    /**
+     * Narrows to the events that have no actor (an unknown-account    sign-in attempt): the « (unknown) » actor facet.
+     */
     unknownActor?: string;
     userId?: string;
 }

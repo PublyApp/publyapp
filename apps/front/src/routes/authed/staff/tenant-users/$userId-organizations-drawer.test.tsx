@@ -4,9 +4,35 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+type GlobalTenantUsersModule =
+	typeof import('~/lib/query/staff-global-tenant-users');
+
+/** The members of a query result the drawer reads. */
+type PickerQueryStub = {
+	data: unknown;
+	isPending: boolean;
+	isLoading: boolean;
+	isFetching: boolean;
+	isError: boolean;
+	error: unknown;
+	refetch: () => void;
+};
+
 const mocks = vi.hoisted(() => ({
-	useGlobalTenantUsersPickerQuery: vi.fn(),
-	linkMutateAsync: vi.fn(),
+	useGlobalTenantUsersPickerQuery:
+		vi.fn<
+			(
+				...args: Parameters<
+					GlobalTenantUsersModule['useGlobalTenantUsersPickerQuery']
+				>
+			) => PickerQueryStub
+		>(),
+	linkMutateAsync:
+		vi.fn<
+			ReturnType<
+				GlobalTenantUsersModule['useLinkGlobalTenantUserCompaniesMutation']
+			>['mutateAsync']
+		>(),
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
@@ -33,7 +59,7 @@ const pickerOf = (rows: unknown[]) => ({
 	isFetching: false,
 	isError: false,
 	error: null,
-	refetch: vi.fn(),
+	refetch: vi.fn<() => void>(),
 });
 
 // A failed *refetch* keeps the last good data (TanStack v5 flips
@@ -53,7 +79,7 @@ const renderHost = () =>
 			createElement(LinkCompaniesDrawerHost, {
 				userId: 'user-1',
 				isOpen: true,
-				onOpenChange: vi.fn(),
+				onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 			}),
 		),
 	);
@@ -137,7 +163,7 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 				createElement(LinkCompaniesDrawerHost, {
 					userId: 'user-1',
 					isOpen: true,
-					onOpenChange: vi.fn(),
+					onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 				}),
 			),
 		);
@@ -157,7 +183,7 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 				createElement(LinkCompaniesDrawerHost, {
 					userId: 'user-1',
 					isOpen: true,
-					onOpenChange: vi.fn(),
+					onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 				}),
 			),
 		);
@@ -166,5 +192,62 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 		expect(screen.getByTestId('link-companies-options')).toBe(ulBeforeError);
 		expect(screen.getByRole('checkbox', { name: 'Acme' })).toBe(checkbox);
 		expect(document.activeElement).toBe(checkbox);
+	});
+
+	test('shows organizations already linked to the user as linked and not selectable', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue(
+			pickerOf([
+				{ id: 't1', name: 'Acme', logoUrl: null, isLinkedToUser: true },
+				{ id: 't2', name: 'Globex', logoUrl: null, isLinkedToUser: false },
+			]),
+		);
+
+		renderHost();
+
+		// The API decides which rows are linked, whatever the page of the picker.
+		expect(mocks.useGlobalTenantUsersPickerQuery).toHaveBeenCalledWith(
+			expect.objectContaining({ linkedUserId: 'user-1' }),
+			expect.anything(),
+		);
+
+		const linked = screen.getByRole('checkbox', { name: 'Acme' });
+		expect(linked.getAttribute('aria-disabled')).toBe('true');
+		expect(linked.getAttribute('aria-describedby')).toBeTruthy();
+		const reasonId = linked.getAttribute('aria-describedby') ?? '';
+		expect(document.getElementById(reasonId)?.textContent).toBe(
+			'already-linked',
+		);
+		expect(
+			screen
+				.getByRole('checkbox', { name: 'Globex' })
+				.getAttribute('aria-disabled'),
+		).not.toBe('true');
+	});
+
+	test('labels the confirm button with the link verb, not the shared noun', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue(pickerOf([]));
+
+		renderHost();
+
+		expect(
+			screen.getByRole('button', { name: 'link-companies-confirm' }),
+		).toBeTruthy();
+	});
+
+	test('shows the error with a retry, and no rows, when the picker is refused with a 403', () => {
+		mocks.useGlobalTenantUsersPickerQuery.mockReturnValue({
+			data: undefined,
+			isPending: false,
+			isLoading: false,
+			isFetching: false,
+			isError: true,
+			error: { status: 403, title: 'Forbidden', detail: 'denied' },
+			refetch: vi.fn<() => void>(),
+		});
+
+		renderHost();
+
+		expect(screen.getByTestId('link-companies-error')).toBeTruthy();
+		expect(screen.queryByTestId('link-companies-options')).toBeNull();
 	});
 });

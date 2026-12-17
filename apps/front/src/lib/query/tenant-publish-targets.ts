@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { isSupportedProvider } from '~/lib/providers/provider-descriptors';
 import type {
 	DestinationLimits,
 	TextLimit,
@@ -13,7 +14,7 @@ import type {
 	PublishTargetLimits,
 } from '@org/client-ts/models/index';
 import {
-	buildTenantQueryOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
 
@@ -54,19 +55,6 @@ export const toAttachLimits = (
 		acceptedImageContentTypes: wire.acceptedImageContentTypes,
 	};
 };
-
-/** Wire vocabulary this composer can actually drive (Pixelfed and Discord:
- * #2175; Facebook and Instagram through the aggregator: #2343). An unknown
- * provider is dropped fail-closed instead of rendering a checkbox whose
- * publish path does not exist. */
-const SUPPORTED_PROVIDERS = new Set([
-	'bluesky',
-	'mastodon',
-	'pixelfed',
-	'discord_webhook',
-	'facebook',
-	'instagram',
-]);
 
 // ── Row mapper ─────────────────────────────────────────────────────
 
@@ -138,7 +126,9 @@ const toTenantPublishTarget = (
 
 	const provider = item.provider.trim();
 
-	if (!SUPPORTED_PROVIDERS.has(provider)) {
+	// Unknown providers are dropped fail-closed: no checkbox whose publish path
+	// does not exist (descriptor table).
+	if (!isSupportedProvider(provider)) {
 		return null;
 	}
 
@@ -175,11 +165,12 @@ export type TenantPublishTargetsQueryVariables = {
 	projectId?: string | null;
 };
 
-export const tenantPublishTargetsQueryOptions = buildTenantQueryOptions<
+export const tenantPublishTargetsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetPublishTargetsForTenantResponse,
 	TenantPublishTargetsQueryVariables
 >(
+	'tenant',
 	{
 		queryKeyFn: () => [...TENANT_PUBLISH_TARGETS_QUERY_KEY],
 		fetcher: async (client, variables) => {

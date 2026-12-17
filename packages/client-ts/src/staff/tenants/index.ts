@@ -8,11 +8,13 @@ import { BulkDeleteRequestBuilderRequestsMetadata, type BulkDeleteRequestBuilder
 // @ts-ignore
 import { BulkReactivateRequestBuilderRequestsMetadata, type BulkReactivateRequestBuilder } from './bulkReactivate/index.js';
 // @ts-ignore
+import { BulkRestoreRequestBuilderRequestsMetadata, type BulkRestoreRequestBuilder } from './bulkRestore/index.js';
+// @ts-ignore
 import { BulkSuspendRequestBuilderRequestsMetadata, type BulkSuspendRequestBuilder } from './bulkSuspend/index.js';
 // @ts-ignore
 import { type WithTenantItemRequestBuilder, WithTenantItemRequestBuilderNavigationMetadata, WithTenantItemRequestBuilderRequestsMetadata } from './item/index.js';
 // @ts-ignore
-import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
+import { type BaseRequestBuilder, type Guid, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
 /**
  * Builds and executes requests for operations under /staff/tenants
@@ -26,6 +28,10 @@ export interface TenantsRequestBuilder extends BaseRequestBuilder<TenantsRequest
      * The bulkReactivate property
      */
     get bulkReactivate(): BulkReactivateRequestBuilder;
+    /**
+     * The bulkRestore property
+     */
+    get bulkRestore(): BulkRestoreRequestBuilder;
     /**
      * The bulkSuspend property
      */
@@ -80,7 +86,15 @@ export interface TenantsRequestBuilder extends BaseRequestBuilder<TenantsRequest
  */
 export interface TenantsRequestBuilderGetQueryParameters {
     cursor?: string;
+    /**
+     * Archived (soft-deleted) organisations are hidden unless this is true.They are not filtered out by an index: the partial indexes exclude deletedrows, which is acceptable at archive volumes (plan #365, phase B).
+     */
+    includeDeleted?: boolean;
     limit?: string;
+    /**
+     * When set, each row reports whether this user already has a live tenantmembership in it (`isLinkedToUser`); rows are not filtered.
+     */
+    linkedUserId?: Guid;
     q?: string;
     sortId?: string;
     sortOrder?: string;
@@ -89,11 +103,13 @@ export interface TenantsRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,limit*,q*,sort_id*,sort_order*,status*}";
+export const TenantsRequestBuilderUriTemplate = "{+baseurl}/staff/tenants{?cursor*,include_deleted*,limit*,linked_user_id*,q*,sort_id*,sort_order*,status*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
 const TenantsRequestBuilderGetQueryParametersMapper: Record<string, string> = {
+    "includeDeleted": "include_deleted",
+    "linkedUserId": "linked_user_id",
     "sortId": "sort_id",
     "sortOrder": "sort_order",
 };
@@ -111,6 +127,9 @@ export const TenantsRequestBuilderNavigationMetadata: Record<Exclude<keyof Tenan
     },
     bulkReactivate: {
         requestsMetadata: BulkReactivateRequestBuilderRequestsMetadata,
+    },
+    bulkRestore: {
+        requestsMetadata: BulkRestoreRequestBuilderRequestsMetadata,
     },
     bulkSuspend: {
         requestsMetadata: BulkSuspendRequestBuilderRequestsMetadata,

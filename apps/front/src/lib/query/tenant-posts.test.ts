@@ -3,15 +3,19 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { invalidateTenantPublications } from '~/lib/query/tenant-publications';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
+
+import type { UpdatePostBody } from '@org/client-ts/models/index';
 
 const mocks = vi.hoisted(() => ({
-	patch: vi.fn(),
-	get: vi.fn(),
-	clientFor: vi.fn(),
-	delete: vi.fn(),
-	invalidateTenantPublications: vi.fn(),
+	patch: vi.fn<(body: UpdatePostBody) => Promise<PostDetail | undefined>>(),
+	get: vi.fn<() => Promise<object>>(),
+	clientFor: vi.fn<(tenantId: string) => void>(),
+	delete: vi.fn<() => Promise<void>>(),
+	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -37,6 +41,12 @@ vi.mock('~/lib/query/tenant-publications', () => ({
 	invalidateTenantPublications: mocks.invalidateTenantPublications,
 }));
 
+import {
+	clearActiveQueryClient,
+	createWrapper,
+	getActiveQueryClient,
+} from '~/test-helpers/create-query-wrapper';
+
 import type {
 	FindPostsForTenantResponse,
 	PostDetail,
@@ -56,21 +66,10 @@ import {
 } from './tenant-posts';
 import { TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY } from './tenant-scheduled-publications';
 
-let activeQueryClient: QueryClient | undefined;
-
-const createWrapper = () => {
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	activeQueryClient = queryClient;
-	return ({ children }: { children: ReactNode }) =>
-		createElement(QueryClientProvider, { client: queryClient }, children);
-};
-
 afterEach(async () => {
-	await activeQueryClient?.cancelQueries();
-	await cleanup();
-	activeQueryClient = undefined;
+	await getActiveQueryClient()?.cancelQueries();
+	cleanup();
+	clearActiveQueryClient();
 });
 
 beforeEach(() => {
@@ -234,9 +233,7 @@ describe('thread segments', () => {
 			tenantId: TENANT_ID,
 		});
 
-		const ids = mocks.patch.mock.calls[0]?.[0].segmentIds
-			.getValue()
-			.map((node: { getValue: () => string | null }) => node.getValue());
+		const ids = untypedToJson(mocks.patch.mock.calls[0]?.[0].segmentIds);
 		expect(ids).toEqual(['seg-4', null]);
 	});
 
@@ -348,20 +345,19 @@ describe('thread segments', () => {
 			tenantId: TENANT_ID,
 		});
 
-		const sent = mocks.patch.mock.calls[0]?.[0].segments;
-		expect(
-			sent
-				.getValue()
-				.map((node: { getValue: () => string }) => node.getValue()),
-		).toEqual(['two', '  ', 'three']);
-		expect(mocks.patch.mock.calls[1]?.[0].segments.getValue()).toEqual([]);
+		expect(untypedToJson(mocks.patch.mock.calls[0]?.[0].segments)).toEqual([
+			'two',
+			'  ',
+			'three',
+		]);
+		expect(untypedToJson(mocks.patch.mock.calls[1]?.[0].segments)).toEqual([]);
 	});
 });
 
 describe('useSavePostMutation invalidation coherence', () => {
 	test('invalidates scheduled-publication windows for the saved tenant', async () => {
 		createWrapper();
-		const queryClient = activeQueryClient as QueryClient;
+		const queryClient = getActiveQueryClient() as QueryClient;
 		const invalidateQueriesSpy = vi
 			.spyOn(queryClient, 'invalidateQueries')
 			.mockResolvedValue(undefined);
@@ -393,7 +389,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 
 	test('invalidates the tenant-publications history for the saved tenant', async () => {
 		createWrapper();
-		const queryClient = activeQueryClient as QueryClient;
+		const queryClient = getActiveQueryClient() as QueryClient;
 
 		const { result } = renderHook(() => useSavePostMutation(), {
 			wrapper: ({ children }) =>
@@ -417,7 +413,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 
 	test('keeps invalidating the existing tenant-posts list and detail families', async () => {
 		createWrapper();
-		const queryClient = activeQueryClient as QueryClient;
+		const queryClient = getActiveQueryClient() as QueryClient;
 		const invalidateQueriesSpy = vi
 			.spyOn(queryClient, 'invalidateQueries')
 			.mockResolvedValue(undefined);
@@ -456,7 +452,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 
 	test('invalidates the tenant-publications history for the deleted tenant', async () => {
 		createWrapper();
-		const queryClient = activeQueryClient as QueryClient;
+		const queryClient = getActiveQueryClient() as QueryClient;
 
 		const { result } = renderHook(() => useDeleteTenantPostMutation(), {
 			wrapper: ({ children }) =>
@@ -478,7 +474,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 
 	test('keeps invalidating scheduled-publication windows for the deleted tenant', async () => {
 		createWrapper();
-		const queryClient = activeQueryClient as QueryClient;
+		const queryClient = getActiveQueryClient() as QueryClient;
 		const invalidateQueriesSpy = vi
 			.spyOn(queryClient, 'invalidateQueries')
 			.mockResolvedValue(undefined);

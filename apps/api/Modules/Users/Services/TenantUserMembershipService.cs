@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Storage;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -15,6 +17,7 @@ public abstract record RemoveUserFromTenantResult {
 	public sealed record Success() : RemoveUserFromTenantResult;
 	public sealed record NotFound() : RemoveUserFromTenantResult;
 	public sealed record CannotRemoveLastAdmin() : RemoveUserFromTenantResult;
+	public sealed record ActorNotFullAccess() : RemoveUserFromTenantResult;
 }
 
 public sealed record BulkRemoveUsersFromTenantArgs(
@@ -31,7 +34,7 @@ public sealed record BulkTenantUserActionResult(
 	int SucceededCount,
 	int FailedCount,
 	List<BulkTenantUserActionFailedItem> FailedItems
-);
+) : IBulkActionResult;
 
 public class UpdateTenantUserDocument {
 	public PatchField<string?> FirstName { get; set; } = PatchField<string?>.Absent();
@@ -51,18 +54,47 @@ public abstract record SuspendTenantUserResult {
 	public sealed record NotFound() : SuspendTenantUserResult;
 	public sealed record AlreadySuspended() : SuspendTenantUserResult;
 	public sealed record CannotSuspendLastAdmin() : SuspendTenantUserResult;
+	public sealed record ActorNotFullAccess() : SuspendTenantUserResult;
 }
 
 public abstract record ReactivateTenantUserResult {
 	public sealed record Success(TenantUserData UserData) : ReactivateTenantUserResult;
 	public sealed record NotFound() : ReactivateTenantUserResult;
 	public sealed record NotSuspended() : ReactivateTenantUserResult;
+	public sealed record ActorNotFullAccess() : ReactivateTenantUserResult;
+}
+
+/// <summary>
+/// A lifecycle action on one member. A tenant actor needs full access to act on a full-access
+/// holder; a staff actor does not. A tenant actor of another tenant throws.
+/// </summary>
+public sealed record TenantMemberActionArgs {
+	public Guid TenantId { get; }
+	public Guid UserId { get; }
+	public RoleAssignmentActor Actor { get; }
+
+	public TenantMemberActionArgs(Guid tenantId, Guid userId, RoleAssignmentActor actor) {
+		ArgumentNullException.ThrowIfNull(actor);
+		if (actor.TenantId is { } actorTenantId && actorTenantId != tenantId) {
+			throw new ArgumentException(
+				"The acting tenant member belongs to another tenant than the target",
+				nameof(actor)
+			);
+		}
+
+		this.TenantId = tenantId;
+		this.UserId = userId;
+		this.Actor = actor;
+	}
 }
 
 public interface ITenantUserMembershipService {
 	Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
+		CancellationToken cancellationToken = default
+	);
+	Task<SuspendTenantUserResult> SuspendTenantUserAsync(
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	);
 	Task<BulkTenantUserActionResult> BulkRemoveUsersFromTenantAsync(
@@ -75,14 +107,8 @@ public interface ITenantUserMembershipService {
 		UpdateTenantUserDocument document,
 		CancellationToken cancellationToken = default
 	);
-	Task<SuspendTenantUserResult> SuspendTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
-		CancellationToken cancellationToken = default
-	);
 	Task<ReactivateTenantUserResult> ReactivateTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -104,14 +130,12 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	}
 
 	public async Task<RemoveUserFromTenantResult> RemoveUserFromTenantAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		return await TenantUserMembershipOperations.RemoveUserFromTenantAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}
@@ -136,12 +160,10 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	) {
 		// Find the user and their account for this tenant
 		var userAccount = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);
@@ -244,27 +266,23 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	}
 
 	public async Task<SuspendTenantUserResult> SuspendTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		return await TenantUserMembershipOperations.SuspendTenantUserAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}
 
 	public async Task<ReactivateTenantUserResult> ReactivateTenantUserAsync(
-		Guid tenantId,
-		Guid userId,
+		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		return await TenantUserMembershipOperations.ReactivateTenantUserAsync(
 			this._DbContext,
-			tenantId,
-			userId,
+			args,
 			cancellationToken
 		);
 	}

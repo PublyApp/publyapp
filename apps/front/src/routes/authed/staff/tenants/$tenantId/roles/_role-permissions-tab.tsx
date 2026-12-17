@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { type ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar } from '~/components/field/form-layout';
+import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
-import type { StaffTenantPermissionGroup } from '~/lib/query/staff-tenant-roles';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 
 import {
 	getFailureMessage,
@@ -10,7 +11,53 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { PermissionMatrix } from './_permission-matrix';
+import { summarizePermissionChanges } from './_role-permissions-change-summary';
 import { useRolePermissionsSave } from './_role-permissions-save-hook';
+
+/** Loading / error / empty message, or the matrix (children) once the catalog is ready. */
+const CatalogBody = ({
+	isPending,
+	isError,
+	error,
+	groups,
+	children,
+}: {
+	isPending: boolean;
+	isError: boolean;
+	error: unknown;
+	groups: PermissionGroup[];
+	children: ReactNode;
+}) => {
+	const { t } = useTranslation('staff-tenant-roles');
+
+	if (isPending) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{t('common:loading-permissions')}
+			</p>
+		);
+	}
+
+	if (isError) {
+		return (
+			<p className="text-sm text-destructive" role="alert">
+				{getFailureMessage(toApiFailure(error), {
+					fallback: t('common:tenant-permission-catalog-load-failed'),
+				})}
+			</p>
+		);
+	}
+
+	if (groups.length === 0) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{t('common:no-permissions-available')}
+			</p>
+		);
+	}
+
+	return children;
+};
 
 export const RolePermissionsTab = ({
 	tenantId,
@@ -31,7 +78,7 @@ export const RolePermissionsTab = ({
 	grantedKeys: string[];
 	/** Monotonic TanStack Query revision for the granted-key server result. */
 	grantedRevision: number;
-	permissionGroups: StaffTenantPermissionGroup[];
+	permissionGroups: PermissionGroup[];
 	isCatalogPending: boolean;
 	isCatalogError: boolean;
 	catalogError: unknown;
@@ -79,13 +126,11 @@ export const RolePermissionsTab = ({
 		return entries;
 	}, [permissionGroups]);
 
-	const addedKeys = [...stagedKeys].filter((key) => !baselineKeys.has(key));
-	const removedKeys = [...baselineKeys].filter((key) => !stagedKeys.has(key));
-	const changeCount = addedKeys.length + removedKeys.length;
-	const changeSummary = [
-		...addedKeys.map((key) => `+${labelByKey.get(key) ?? key}`),
-		...removedKeys.map((key) => `−${labelByKey.get(key) ?? key}`),
-	].join(', ');
+	const { changeCount, changeSummary } = summarizePermissionChanges(
+		stagedKeys,
+		baselineKeys,
+		labelByKey,
+	);
 	// Extracted from the action-bar status JSX (repo AI-agent preference:
 	// avoid nested ternaries — docs/guides/ai-agent-preferences.md). The
 	// dirty/clean choice and the "is there a summary to append" choice are
@@ -115,17 +160,7 @@ export const RolePermissionsTab = ({
 					</h2>
 					<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
 				</div>
-				<div
-					className="flex flex-col gap-1"
-					data-testid="role-full-access-note"
-				>
-					<p className="text-sm font-medium text-foreground">
-						{t('common:full-access')}
-					</p>
-					<p className="text-sm text-muted-foreground">
-						{t('common:system-role-full-access-description')}
-					</p>
-				</div>
+				<Matrix.FullAccessNote data-testid="role-full-access-note" />
 			</div>
 		);
 	}
@@ -146,27 +181,12 @@ export const RolePermissionsTab = ({
 				<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
 			</div>
 
-			{isCatalogPending ? (
-				<p className="text-sm text-muted-foreground">
-					{t('common:loading-permissions')}
-				</p>
-			) : null}
-
-			{isCatalogError ? (
-				<p className="text-sm text-destructive" role="alert">
-					{getFailureMessage(toApiFailure(catalogError), {
-						fallback: t('common:tenant-permission-catalog-load-failed'),
-					})}
-				</p>
-			) : null}
-
-			{!isCatalogPending && !isCatalogError && permissionGroups.length === 0 ? (
-				<p className="text-sm text-muted-foreground">
-					{t('common:no-permissions-available')}
-				</p>
-			) : null}
-
-			{!isCatalogPending && !isCatalogError && permissionGroups.length > 0 ? (
+			<CatalogBody
+				isPending={isCatalogPending}
+				isError={isCatalogError}
+				error={catalogError}
+				groups={permissionGroups}
+			>
 				<PermissionMatrix
 					groups={permissionGroups}
 					value={[...stagedKeys]}
@@ -174,7 +194,7 @@ export const RolePermissionsTab = ({
 					disabled={isSaving}
 					onChange={setPermissionsStaged}
 				/>
-			) : null}
+			</CatalogBody>
 
 			{saveErrorText ? (
 				<p className="text-sm text-destructive" role="alert">
@@ -205,6 +225,7 @@ export const RolePermissionsTab = ({
 					type="button"
 					onClick={onSaveClick}
 					disabled={isSaving || !isDirty}
+					loading={isSaving}
 				>
 					{t('common:save-changes')}
 				</Button>

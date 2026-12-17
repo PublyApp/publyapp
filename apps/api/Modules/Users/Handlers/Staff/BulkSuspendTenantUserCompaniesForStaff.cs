@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -14,7 +14,7 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 /// Suspends one or more company memberships for a tenant user as a staff admin.
 /// </summary>
 public sealed class BulkSuspendTenantUserCompaniesForStaff {
-	public static async Task<Results<
+	public static Task<Results<
 		Ok<TenantUserCompanyBulkActionResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult
@@ -27,43 +27,17 @@ public sealed class BulkSuspendTenantUserCompaniesForStaff {
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
-		if (!Guid.TryParse(userId, out var userIdGuid)) {
-			return TypedProblems.BadRequest(
-				"Invalid userId",
-				ResponseKeys.MalformedId
-			);
-		}
-
-		var tenantUserExists = await companyQueryService.TenantUserExistsForCompanyActionsForStaffAsync(
-			userIdGuid,
-			cancellationToken
-		);
-		if (!tenantUserExists) {
-			return TypedProblems.NotFound(
-				"Tenant user not found",
-				ResponseKeys.NotFound
-			);
-		}
-
-		var tenantIds = body.GetTenantIds();
-		var result = await tenantUserCompanyMembershipService.BulkSuspendTenantUserCompaniesForStaffAsync(
-			new TenantUserCompanyIdsArgs(
-				UserId: userIdGuid,
-				TenantIds: tenantIds
-			),
-			cancellationToken
-		);
-
-		await TenantUserCompanyShared.LogBulkActionAsync(
+		return TenantUserCompanyShared.RunAsync(
+			userId,
+			body,
+			UserAuditActions.Tenant.User.Companies.Bulk.Suspended,
+			(id, ids, token) =>
+				tenantUserCompanyMembershipService
+					.BulkSuspendTenantUserCompaniesForStaffAsync(new(id, ids, RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)), token),
+			companyQueryService,
 			auditLogService,
 			authContext,
-			AuditActions.TenantUserCompaniesBulkSuspended,
-			userIdGuid,
-			tenantIds,
-			result,
 			cancellationToken
 		);
-
-		return TypedResults.Ok(result);
 	}
 }

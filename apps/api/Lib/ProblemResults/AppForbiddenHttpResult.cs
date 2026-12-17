@@ -8,25 +8,9 @@ namespace PublyApp.Api.Lib.ProblemResults;
 /// A 403 Forbidden result with AppProblemDetails body.
 /// Auto-documents in OpenAPI via IEndpointMetadataProvider.
 /// </summary>
-public sealed class AppForbiddenHttpResult : IResult, IEndpointMetadataProvider {
-	private readonly AppProblemDetails _ProblemDetails;
-
-	internal AppForbiddenHttpResult(AppProblemDetails problemDetails) {
-		this._ProblemDetails = problemDetails;
-	}
-
-	public async Task ExecuteAsync(HttpContext httpContext) {
-		this._ProblemDetails.Instance ??= httpContext.Request.Path.Value;
-		this._ProblemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
-
-		httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
-		httpContext.Response.ContentType = "application/problem+json";
-		await httpContext.Response.WriteAsJsonAsync(
-			this._ProblemDetails,
-			options: null,
-			contentType: "application/problem+json",
-			cancellationToken: httpContext.RequestAborted
-		);
+public sealed class AppForbiddenHttpResult : AppProblemHttpResult, IEndpointMetadataProvider {
+	internal AppForbiddenHttpResult(AppProblemDetails problemDetails)
+		: base(problemDetails, StatusCodes.Status403Forbidden) {
 	}
 
 	/// <summary>

@@ -73,15 +73,6 @@ public sealed class CustomExceptionHandlerSpec {
 		CustomExceptionHandler.ResolveUploadFileLimit(null, 2_000_000).Should().BeNull();
 	}
 
-	[Theory]
-	[InlineData(16_777_216L, "16.7 MB")]
-	[InlineData(2_000_000L, "2 MB")]
-	[InlineData(1_500L, "1.5 KB")]
-	[InlineData(999L, "999 B")]
-	public void ItShouldFormatALimitFlooredToATenth(long bytes, string expected) {
-		PublyApp.Api.Modules.Uploads.UploadLimits.FormatLimit(bytes).Should().Be(expected);
-	}
-
 	[Fact]
 	public void ItShouldMapAMissingRequiredBodyParameterToRequestBodyMissing() {
 		var exception = new BadHttpRequestException(

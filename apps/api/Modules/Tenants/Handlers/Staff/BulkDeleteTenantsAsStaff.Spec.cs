@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -9,7 +8,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -80,7 +79,7 @@ public sealed class BulkDeleteTenantsAsStaffSpec
 
 		var auditLogs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
-			AuditActions.TenantBulkDeleted,
+			TenantAuditActions.Tenant.Bulk.Deleted,
 			actorUserId,
 			startedAt
 		);
@@ -161,7 +160,7 @@ public sealed class BulkDeleteTenantsAsStaffSpec
 
 		var auditLogs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
-			AuditActions.TenantBulkDeleted,
+			TenantAuditActions.Tenant.Bulk.Deleted,
 			actorUserId,
 			startedAt
 		);

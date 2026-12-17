@@ -7,6 +7,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 
 import type { ColumnDef } from './column-type';
@@ -46,7 +47,7 @@ const Table = ({ label }: { label: string }) => {
 				isError: false,
 				error: null,
 				data: undefined,
-				refetch: vi.fn(),
+				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
 			hasActiveSearch={false}
 			sort={{ id: 'name', order: 'asc' }}

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -787,6 +786,7 @@ public sealed class ComprehensiveRateLimitingSpec
 		// A5 (#636): generous by default so only specs that target SystemJobTrigger
 		// explicitly exercise its limits.
 		int systemJobTriggerPermitLimit = 1000,
+		int credentialChangePermitLimit = 1000,
 		ISessionService? sessionService = null
 	) {
 		var anonymousSettings =
@@ -858,6 +858,10 @@ public sealed class ComprehensiveRateLimitingSpec
 			// tests that target SystemJobTrigger explicitly exercise its limits.
 			SystemJobTrigger: new RateLimitWindowSettings(
 				systemJobTriggerPermitLimit,
+				ComprehensiveRateLimitingSpec._LongWindowSeconds
+			),
+			CredentialChange: new RateLimitWindowSettings(
+				credentialChangePermitLimit,
 				ComprehensiveRateLimitingSpec._LongWindowSeconds
 			)
 		);
@@ -962,6 +966,64 @@ public sealed class ComprehensiveRateLimitingSpec
 
 		firstResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejectedResponse);
+	}
+
+	[Fact]
+	public async Task
+		ItShouldExhaustTheCredentialChangePolicyPerUserAcrossSessions() {
+		await using var factory = this._CreateFactory(
+			credentialChangePermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		// Two sessions of the same user share ONE credential budget: a second
+		// session must not buy extra guesses at the current password.
+		var firstSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var secondSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var staffToken = await auth.LoginAsStaffAdminAsync();
+		var tenantId =
+			await TenantTestHelper.GetTenantIdByNameAsync(
+				client,
+				staffToken,
+				SeedConstants.Tenants.AcmeName
+			);
+
+		// A wrong current password changes nothing, so the spec never mutates Acme.
+		using var firstResponse = await ComprehensiveRateLimitingSpec._SendWrongPasswordChangeAsync(
+			client, firstSession, tenantId
+		);
+		using var rejectedResponse = await ComprehensiveRateLimitingSpec._SendWrongPasswordChangeAsync(
+			client, secondSession, tenantId
+		);
+
+		firstResponse.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejectedResponse);
+	}
+
+	private static async Task<HttpResponseMessage> _SendWrongPasswordChangeAsync(
+		HttpClient client,
+		string token,
+		Guid tenantId
+	) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(
+				AppRoutes.Tenant.Root,
+				AppRoutes.Account.ForTenant.Root,
+				AppRoutes.Account.ForTenant.ChangePassword
+			)
+		).WithSessionToken(token).WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new {
+			currentPassword = "definitely-not-the-password",
+			newPassword = "Another-Valid-Passw0rd!",
+		});
+		return await client.SendAsync(request);
 	}
 
 	private static HttpRequestMessage _CreateCorsRequest(

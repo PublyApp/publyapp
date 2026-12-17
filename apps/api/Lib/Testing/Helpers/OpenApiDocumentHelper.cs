@@ -4,34 +4,29 @@ using System.Text.Json;
 namespace PublyApp.Api.Lib.Testing.Helpers;
 
 internal static class OpenApiDocumentHelper {
-	public static async Task<JsonDocument> ReadAsync() {
-		var openApiPath = OpenApiDocumentHelper._FindOpenApiPath();
+	// The committed document, read from the repository root and never from the build
+	// copy under .artifacts/bin: a stale copy must not keep a contract spec green while
+	// the drift gate reads different bytes. Anchored at the test output directory so a
+	// `dotnet test` launched from outside the checkout still finds the root.
+	public static string CommittedDocumentPath {
+		get {
+			return Path.Combine(
+				AppEnvironment.FindRepoRoot(AppContext.BaseDirectory),
+				OpenApiDocumentCli.CommittedDocumentRelativePath
+			);
+		}
+	}
 
-		await using var stream = File.OpenRead(openApiPath);
+	public static async Task<JsonDocument> ReadAsync() {
+		await using var stream = File.OpenRead(OpenApiDocumentHelper.CommittedDocumentPath);
 		return await JsonDocument.ParseAsync(stream);
 	}
 
 	public static async Task<string> ReadTextAsync() {
-		var openApiPath = OpenApiDocumentHelper._FindOpenApiPath();
-
-		return await File.ReadAllTextAsync(openApiPath);
+		return await File.ReadAllTextAsync(OpenApiDocumentHelper.CommittedDocumentPath);
 	}
 
-	private static string _FindOpenApiPath() {
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-		while (directory is not null) {
-			var candidate = Path.Combine(directory.FullName, "openapi.json");
-			if (File.Exists(candidate)) {
-				return candidate;
-			}
-
-			directory = directory.Parent;
-		}
-
-		throw new FileNotFoundException(
-			"Could not find apps/api/openapi.json from the test output directory.",
-			"openapi.json"
-		);
+	public static async Task<byte[]> ReadCommittedBytesAsync() {
+		return await File.ReadAllBytesAsync(OpenApiDocumentHelper.CommittedDocumentPath);
 	}
 }

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
 
 import { Scanner } from '@tailwindcss/oxide';
 
 import {
+	classifyZUtility,
 	collectCssSuppressionRanges,
 	scanZIndexFile,
 } from '../check-zindex-guard.ts';
@@ -12,6 +14,7 @@ import {
 	collectClassDeliveryViolations,
 	scanClassDelivery,
 } from './class-delivery.ts';
+import { collectSuppressionRanges } from './suppression.ts';
 
 const scanner = new Scanner({ sources: [] });
 
@@ -32,7 +35,7 @@ const guardFor = (
 	});
 
 const suppressionFor = (relativePath: string, content: string) =>
-	relativePath.endsWith('.css') ? collectCssSuppressionRanges(content) : [];
+	collectSuppressionRanges(path.extname(relativePath), relativePath, content);
 
 const sliceFor = (
 	relativePath: string,
@@ -49,6 +52,7 @@ const sliceFor = (
 		canonicalScaleTokens: null,
 		productionCandidates: options.productionCandidates ?? null,
 		suppressionRanges: suppressionFor(relativePath, content),
+		classify: classifyZUtility,
 		checkClassDelivery: options.checkClassDelivery,
 	});
 
@@ -106,6 +110,18 @@ void test('class delivery: a quoted CSS string suppresses its candidate', () => 
 	const content = '[data-example="z-50"] { color: red; }';
 	assertSameAsGuard('fixture.css', content);
 	assert.deepEqual(sliceFor('fixture.css', content), []);
+});
+
+void test('class delivery: a literal type suppresses its candidate', () => {
+	const content = "type Layer = 'z-50';";
+	assertSameAsGuard('fixture.tsx', content);
+	assert.deepEqual(sliceFor('fixture.tsx', content), []);
+});
+
+void test('class delivery: a non-class JSX attribute suppresses its candidate', () => {
+	const content = 'export const view = <div data-example="z-50" />;';
+	assertSameAsGuard('fixture.tsx', content);
+	assert.deepEqual(sliceFor('fixture.tsx', content), []);
 });
 
 void test('apply directives: the last token the extractor drops is still caught', () => {
@@ -167,6 +183,7 @@ void test('collectClassDeliveryViolations: violation fields are the guard fields
 		suppressionRanges: [],
 		relativePath: 'fixture.tsx',
 		deCommented,
+		classify: classifyZUtility,
 	});
 	assert.deepEqual(violations, guardFor('fixture.tsx', content));
 });
@@ -179,6 +196,7 @@ void test('collectApplyDirectiveViolations: the directive offset drives the line
 		deCommented,
 		canonicalScaleTokens: null,
 		relativePath: 'fixture.css',
+		classify: classifyZUtility,
 	});
 	assert.deepEqual(violations, [
 		{

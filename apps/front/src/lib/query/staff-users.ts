@@ -10,6 +10,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -26,11 +27,11 @@ import type {
 	UpdateStaffUserRolesBody,
 } from '@org/client-ts/models/index';
 import {
-	buildStaffMutationOptions,
-	buildStaffQueryOptions,
+	buildScopedMutationOptions,
+	buildScopedQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/lib/query/create-hooks';
-import { getUserFullName } from '@org/shared-ts/utils/user.utils';
+import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 /** The staff users table's query variables ARE the shared table search
  * contract (`~/lib/url-state/table-search-params`) — re-declaring the five
@@ -166,41 +167,20 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-const isPositiveSafeInteger = (value: number | undefined): value is number =>
-	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
-const getDisplayName = ({
-	firstName,
-	lastName,
-	email,
-}: {
-	firstName: string | null;
-	lastName: string | null;
-	email: string;
-}): string => {
-	const fullName = getUserFullName({
-		firstName,
-		lastName,
-	});
-	return fullName || email;
-};
-
 export const buildFindStaffUsersQueryParameters = (
 	variables: StaffUsersQueryVariables,
-) => {
-	return {
-		q: normalizeString(variables.q),
-		status: normalizeString(variables.status),
-		access: normalizeString(variables.access),
-		excludeRoleId: normalizeString(variables.excludeRoleId),
-		sortId: normalizeString(variables.sortId),
+) => ({
+	...toListQueryParameters({
+		q: variables.q,
+		sortId: variables.sortId,
 		sortOrder: variables.sortOrder,
-		cursor: normalizeString(variables.cursor),
-		limit: isPositiveSafeInteger(variables.size)
-			? String(variables.size)
-			: undefined,
-	};
-};
+		size: variables.size,
+		pagination: { kind: 'cursor', cursor: variables.cursor },
+	}),
+	status: normalizeString(variables.status),
+	access: normalizeString(variables.access),
+	excludeRoleId: normalizeString(variables.excludeRoleId),
+});
 
 export const toStaffUserRows = (
 	items: StaffUserItem[] | null | undefined,
@@ -208,7 +188,7 @@ export const toStaffUserRows = (
 	const rows: StaffUserRow[] = [];
 
 	for (const item of items ?? []) {
-		// Email is the required fallback identity `getDisplayName` reads when
+		// Email is the required fallback identity `getUserDisplayName` reads when
 		// no name is set — dropped rather than shown with a `'—'` placeholder
 		// a staff admin can't distinguish from a legitimate value
 		// (shell-r5-F3).
@@ -232,7 +212,7 @@ export const toStaffUserRows = (
 				(role): role is string => typeof role === 'string',
 			),
 			status: item.status ?? null,
-			displayName: getDisplayName({ firstName, lastName, email }),
+			displayName: getUserDisplayName({ firstName, lastName, email }),
 			openSessions: item.openSessions ?? 0,
 			lastSignInAt: item.lastSignInAt ?? null,
 			invitedByName: normalizeNullableString(item.invitedByName),
@@ -272,7 +252,7 @@ export const toStaffUserDetails = (
 		status: result?.status ?? null,
 		createdAt: normalizeDate(result?.createdAt),
 		updatedAt: normalizeDate(result?.updatedAt),
-		displayName: getDisplayName({ firstName, lastName, email }),
+		displayName: getUserDisplayName({ firstName, lastName, email }),
 	};
 };
 
@@ -358,11 +338,12 @@ const buildUpdateStaffUserRolesBody = (
 	),
 });
 
-export const staffUsersQueryOptions = buildStaffQueryOptions<
+export const staffUsersQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	FindStaffUsersResponse,
 	StaffUsersQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_USERS_QUERY_KEY],
 		fetcher: async (client, vars) => {
@@ -380,11 +361,12 @@ export const staffUsersQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffUserDetailsQueryOptions = buildStaffQueryOptions<
+export const staffUserDetailsQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetStaffUserByIdResult,
 	StaffUserDetailsQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_USER_DETAILS_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -400,11 +382,12 @@ export const staffUserDetailsQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-export const staffUserRolesQueryOptions = buildStaffQueryOptions<
+export const staffUserRolesQueryOptions = buildScopedQueryOptions<
 	ApiClient,
 	GetStaffUserRolesResult,
 	StaffUserRolesQueryVariables
 >(
+	'staff',
 	{
 		queryKeyFn: () => [...STAFF_USER_ROLES_QUERY_KEY],
 		fetcher: async (client, variables) => {
@@ -422,11 +405,12 @@ export const staffUserRolesQueryOptions = buildStaffQueryOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const updateStaffUserMutationOptions = buildStaffMutationOptions<
+const updateStaffUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffUserByIdResult | undefined,
 	StaffUserUpdateInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'update'],
 		mutationFn: (client, variables) =>
@@ -438,11 +422,12 @@ const updateStaffUserMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const updateStaffUserEmailMutationOptions = buildStaffMutationOptions<
+const updateStaffUserEmailMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffUserByIdResult | undefined,
 	StaffUserEmailUpdateInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'update-email'],
 		mutationFn: (client, variables) =>
@@ -461,11 +446,12 @@ const updateStaffUserEmailMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const updateStaffUserRolesMutationOptions = buildStaffMutationOptions<
+const updateStaffUserRolesMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffUserByIdResult | undefined,
 	StaffUserRolesUpdateInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'update-roles'],
 		mutationFn: (client, variables) =>
@@ -477,11 +463,12 @@ const updateStaffUserRolesMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const suspendStaffUserMutationOptions = buildStaffMutationOptions<
+const suspendStaffUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffUserByIdResult | undefined,
 	StaffUserDetailsQueryVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'suspend'],
 		mutationFn: (client, variables) =>
@@ -491,11 +478,12 @@ const suspendStaffUserMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const reactivateStaffUserMutationOptions = buildStaffMutationOptions<
+const reactivateStaffUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	GetStaffUserByIdResult | undefined,
 	StaffUserDetailsQueryVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'reactivate'],
 		mutationFn: (client, variables) =>
@@ -505,11 +493,12 @@ const reactivateStaffUserMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const deleteStaffUserMutationOptions = buildStaffMutationOptions<
+const deleteStaffUserMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	ApiResponse | undefined,
 	StaffUserDetailsQueryVariables
 >(
+	'staff',
 	{
 		mutationKeyFn: () => ['staff-users', 'delete'],
 		mutationFn: (client, variables) =>
@@ -592,11 +581,12 @@ const buildBulkStaffUserIdsBody = (userIds: string[]) => ({
 	userIds: createUntypedArray(userIds.map((id) => createUntypedString(id))),
 });
 
-const bulkSuspendStaffUsersMutationOptions = buildStaffMutationOptions<
+const bulkSuspendStaffUsersMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffUserActionResult | undefined,
 	BulkStaffUserActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-suspend'],
 		mutationFn: (client, variables) =>
@@ -608,11 +598,12 @@ const bulkSuspendStaffUsersMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const bulkReactivateStaffUsersMutationOptions = buildStaffMutationOptions<
+const bulkReactivateStaffUsersMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffUserActionResult | undefined,
 	BulkStaffUserActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-reactivate'],
 		mutationFn: (client, variables) =>
@@ -624,11 +615,12 @@ const bulkReactivateStaffUsersMutationOptions = buildStaffMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
-const bulkDeleteStaffUsersMutationOptions = buildStaffMutationOptions<
+const bulkDeleteStaffUsersMutationOptions = buildScopedMutationOptions<
 	ApiClient,
 	BulkStaffUserActionResult | undefined,
 	BulkStaffUserActionInput
 >(
+	'staff',
 	{
 		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-delete'],
 		mutationFn: (client, variables) =>

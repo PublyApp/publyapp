@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
@@ -15,6 +14,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 
 using Xunit;
@@ -213,12 +213,12 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 			.BeCloseTo(persistedRole.UpdatedAt, TimeSpan.FromMicroseconds(1));
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			Guid.Parse(roleId)
 		);
 		auditLog.Should().NotBeNull();
 		Assert.NotNull(auditLog);
-		auditLog.Action.Should().Be(AuditActions.TenantRoleUpdated);
+		auditLog.Action.Should().Be(RoleAuditActions.Tenant.Role.Updated);
 		UpdateTenantRoleAsStaffSpec._AssertAuditDetails(
 			auditLog,
 			expectedTenantId: tenantId,
@@ -258,12 +258,12 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		payload.Role.Description.Should().BeNull();
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			roleGuid
 		);
 		auditLog.Should().NotBeNull();
 		Assert.NotNull(auditLog);
-		auditLog.Action.Should().Be(AuditActions.TenantRoleUpdated);
+		auditLog.Action.Should().Be(RoleAuditActions.Tenant.Role.Updated);
 		UpdateTenantRoleAsStaffSpec._AssertAuditDetails(
 			auditLog,
 			expectedTenantId: tenantId,
@@ -328,7 +328,7 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		Assert.NotNull(payload);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			roleGuid
 		);
 		UpdateTenantRoleAsStaffSpec._AssertStyleAuditDetails(
@@ -364,7 +364,7 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		Assert.NotNull(payload);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			roleGuid
 		);
 		UpdateTenantRoleAsStaffSpec._AssertStyleAuditDetails(
@@ -409,7 +409,7 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		persistedRole.Tone.Should().BeNull();
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			Guid.Parse(roleId)
 		);
 		UpdateTenantRoleAsStaffSpec._AssertStyleAuditDetails(
@@ -496,7 +496,7 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 		payload.Role.Description.Should().Be(noOpDescription);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantRoleUpdated,
+			RoleAuditActions.Tenant.Role.Updated,
 			roleGuid
 		);
 		auditLog.Should().BeNull();
@@ -645,7 +645,7 @@ public sealed class UpdateTenantRoleAsStaffSpec : IClassFixture<ApiFixture> {
 	) {
 		auditLog.Should().NotBeNull();
 		Assert.NotNull(auditLog);
-		auditLog.Action.Should().Be(AuditActions.TenantRoleUpdated);
+		auditLog.Action.Should().Be(RoleAuditActions.Tenant.Role.Updated);
 		auditLog.Details.Should().NotBeNull();
 		Assert.NotNull(auditLog.Details);
 

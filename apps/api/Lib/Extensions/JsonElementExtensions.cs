@@ -44,6 +44,41 @@ public static class JsonElementExtensions {
 			: element.Value.GetValueAsStringOrNull(propertyName);
 	}
 
+	/// <summary>
+	/// Reads a clearable nullable string PATCH field out of a JSON object payload.
+	/// Undefined means absent, Null means clear, a string means set. When
+	/// <paramref name="trim"/> is true the value goes through
+	/// <see cref="StringExtensions.ToTrimmedOrNull"/> first, so blank input clears
+	/// the field instead of storing whitespace.
+	/// </summary>
+	public static PatchField<string?> ToPatchString(
+		this JsonElement element,
+		string fieldName,
+		bool trim = false
+	) {
+		return element.ValueKind switch {
+			JsonValueKind.Undefined => PatchField<string?>.Absent(),
+			JsonValueKind.Null => PatchField<string?>.Set(null),
+			JsonValueKind.String => PatchField<string?>.Set(
+				trim
+					? element.GetValueAsString().ToTrimmedOrNull()
+					: element.GetValueAsString()
+			),
+			JsonValueKind.Object
+				or JsonValueKind.Array
+				or JsonValueKind.Number
+				or JsonValueKind.True
+				or JsonValueKind.False => throw new InvalidOperationException(
+				$"{fieldName} must be a string, null, or omitted"
+			),
+			_ => throw new ArgumentOutOfRangeException(
+				nameof(element),
+				element.ValueKind,
+				$"Unhandled JsonValueKind: {element.ValueKind}"
+			),
+		};
+	}
+
 	public static string? GetValueAsStringOrNull(this JsonElement element, [CallerArgumentExpression(nameof(element))] string? propertyName = null) {
 		return element.ValueKind switch {
 			JsonValueKind.Null => null,
@@ -159,6 +194,81 @@ public static class JsonElementExtensions {
 		return element is null
 			? null
 			: element.Value.GetValueAsGuidOrNull(propertyName);
+	}
+
+	/// <summary>
+	/// Reads a JSON array of GUID strings into a list, in order. The array shape is
+	/// the caller validator's job; this only turns already-validated items into GUIDs.
+	/// </summary>
+	public static List<Guid> ToGuidArray(this JsonElement element) {
+		var ids = new List<Guid>();
+		foreach (var item in element.EnumerateArray()) {
+			ids.Add(item.GetValueAsGuid());
+		}
+
+		return ids;
+	}
+
+	/// Non-throwing sibling of <see cref="ToGuidArray"/> for handlers that answer a 422.
+	public static bool TryGetGuidArray(
+		this JsonElement element,
+		out List<Guid> ids,
+		out List<string> invalidValues
+	) {
+		ids = [];
+		invalidValues = [];
+		if (element.ValueKind != JsonValueKind.Array) {
+			invalidValues.Add(element.GetRawText());
+			return false;
+		}
+		foreach (var item in element.EnumerateArray()) {
+			var raw = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+			if (raw is not null && Guid.TryParse(raw, out var id)) {
+				ids.Add(id);
+			} else {
+				invalidValues.Add(raw ?? item.GetRawText());
+			}
+		}
+		return invalidValues.Count == 0;
+	}
+
+	/// <summary>
+	/// Like <see cref="ToGuidArray"/>, but an omitted or null property means "no ids"
+	/// — the optional role-selection shape, where absent is valid and empty.
+	/// </summary>
+	public static List<Guid> ToGuidArrayOrEmpty(this JsonElement element) {
+		return element.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+			? []
+			: element.ToGuidArray();
+	}
+
+	/// <summary>
+	/// Same parse as <see cref="ToGuidArray"/> for payloads whose validator already
+	/// owns the messages: keeps the post-validation invariant wording ("X must be an
+	/// array", "X is null after validation") of the bulk bodies that used it.
+	/// </summary>
+	public static List<Guid> ToValidatedGuidArray(
+		this JsonElement element,
+		string fieldName,
+		string itemName
+	) {
+		if (element.ValueKind != JsonValueKind.Array) {
+			throw new InvalidOperationException($"{fieldName} must be an array");
+		}
+
+		var ids = new List<Guid>();
+		foreach (var item in element.EnumerateArray()) {
+			var raw = item.GetString();
+			if (raw is null) {
+				throw new InvalidOperationException(
+					$"{itemName} is null after validation"
+				);
+			}
+
+			ids.Add(Guid.Parse(raw));
+		}
+
+		return ids;
 	}
 
 	public static int GetValueAsInt32(this JsonElement element, [CallerArgumentExpression(nameof(element))] string? propertyName = null) {

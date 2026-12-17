@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -32,6 +31,36 @@ internal static class HttpClientExtensions {
 		var body = await response.Content.ReadFromJsonAsync<T>(cancellationToken);
 		Assert.NotNull(body);
 		return body;
+	}
+
+	/// <summary>
+	/// Resolves the id of the first listed item whose e-mail matches
+	/// <paramref name="email"/>, case-insensitively.
+	/// </summary>
+	public static async Task<string> GetListedIdByEmailAsync<TItem>(
+		this HttpClient http,
+		string url,
+		string sessionToken,
+		string email,
+		string notFoundMessage,
+		Func<TItem, string> emailSelector,
+		Func<TItem, string> idSelector,
+		CancellationToken cancellationToken = default
+	) {
+		var result = await http.GetOkAsync<CursorPaginatedResult<TItem>>(
+			url,
+			sessionToken,
+			cancellationToken
+		);
+
+		var item = result.Data.FirstOrDefault(candidate =>
+			string.Equals(emailSelector(candidate), email, StringComparison.OrdinalIgnoreCase)
+		);
+		if (item is null) {
+			throw new InvalidOperationException(notFoundMessage);
+		}
+
+		return idSelector(item);
 	}
 
 	/// <summary>

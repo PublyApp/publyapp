@@ -4,7 +4,8 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	useTenantProjectsQuery: vi.fn(),
+	useTenantProjectsQuery:
+		vi.fn<(variables: { tenantId: string }) => Record<string, unknown>>(),
 }));
 
 vi.mock('~/lib/query/tenant-projects', async (importOriginal) => {

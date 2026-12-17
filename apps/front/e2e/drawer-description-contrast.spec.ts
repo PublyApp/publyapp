@@ -6,11 +6,12 @@ import {
 	type TestInfo,
 } from '@playwright/test';
 
+import { contrastRatio, type Rgba } from '../src/styles/contrast-test-support';
 import {
 	DESCRIPTION_SELECTORS,
 	DRAWER_DESCRIPTION_CONSUMERS,
 } from '../src/styles/drawer-description-inventory';
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 /**
@@ -79,7 +80,6 @@ type DescriptionLiveCase = {
 };
 
 type Theme = 'light' | 'dark';
-type Rgba = { r: number; g: number; b: number; a: number };
 type BackgroundLayer = {
 	color: string;
 	element: string;
@@ -100,11 +100,6 @@ type ContrastMeasurement = {
 	foreground: Rgba;
 	ratio: number;
 	source: string;
-};
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
 };
 
 const mockDrawerDependencies = async (page: Page): Promise<void> => {
@@ -848,31 +843,6 @@ const alphaComposite = (over: Rgba, under: Rgba): Rgba => {
 		b: compositeChannel(over.b, under.b),
 		a: resultAlpha,
 	};
-};
-
-const relativeLuminance = ({ r, g, b }: Rgba): number => {
-	const linearize = (channel: number): number => {
-		const value = channel / 255;
-		if (value <= 0.04045) {
-			return value / 12.92;
-		}
-		return ((value + 0.055) / 1.055) ** 2.4;
-	};
-
-	return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-};
-
-const contrastRatio = (foreground: Rgba, background: Rgba): number => {
-	const lighter = Math.max(
-		relativeLuminance(foreground),
-		relativeLuminance(background),
-	);
-	const darker = Math.min(
-		relativeLuminance(foreground),
-		relativeLuminance(background),
-	);
-
-	return (lighter + 0.05) / (darker + 0.05);
 };
 
 const readBrowserComputedColors = async (

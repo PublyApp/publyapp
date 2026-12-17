@@ -6,17 +6,25 @@
  * portal). This verifies that the queue drawer shows the full cause after
  * click, proving parity with the dead-letter drawer.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { JSX } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StaffJobQueueRow } from '~/lib/query/staff-jobs';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+type StaffJobQueueRowType = import('~/lib/query/staff-jobs').StaffJobQueueRow;
+type ListQueryResult<Row> = {
+	data: { data: Row[]; nextCursor: undefined };
+	isPending: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	error: null;
+};
+
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	useStaffJobQueueQuery: vi.fn(),
+	navigate: vi.fn<(options: { to: string }) => void>(),
+	useStaffJobQueueQuery: vi.fn<() => ListQueryResult<StaffJobQueueRowType>>(),
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -24,7 +32,10 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 	return {
 		...actual,
 		useQueryClient: () => ({
-			invalidateQueries: vi.fn(),
+			invalidateQueries:
+				vi.fn<
+					import('@tanstack/react-query').QueryClient['invalidateQueries']
+				>(),
 		}),
 		useQuery: () => ({
 			data: null,
@@ -85,13 +96,32 @@ vi.mock('~/lib/query/staff-jobs', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-jobs')>();
 	return {
 		...actual,
-		toStaffJobQueueRows: vi.fn((items) => items ?? []),
+		useStaffSystemJobDefinitionsQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
+		useStaffDeadLettersQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
+		useStaffDeadLetterDetailsQuery: () => ({
+			data: null,
+			isPending: false,
+			isError: false,
+		}),
+		toStaffJobQueueRows: vi.fn<
+			(
+				items: StaffJobQueueRowType[] | null | undefined,
+			) => StaffJobQueueRowType[]
+		>((items) => items ?? []),
 		useStaffJobQueueQuery: mocks.useStaffJobQueueQuery,
 	};
 });
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
-	shouldLogoutForFailure: vi.fn(() => false),
+	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('~/components/ui/button', () => ({
@@ -100,6 +130,7 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		variant,
 		'aria-label': ariaLabel,
 		...props
@@ -108,6 +139,7 @@ vi.mock('~/components/ui/button', () => ({
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 		variant?: string;
 		'aria-label'?: string;
 	}) =>
@@ -116,7 +148,8 @@ vi.mock('~/components/ui/button', () => ({
 			{
 				type: type ?? 'button',
 				onClick,
-				disabled,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
 				'aria-label': ariaLabel,
 				'data-variant': variant,
 				...props,
@@ -303,10 +336,7 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 	},
 ];
 
-const renderPage = () => {
-	const PageComponent = Route.options.component as () => JSX.Element;
-	return render(<PageComponent />);
-};
+import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 describe('queue drawer: full content with inline portal mocks', () => {
 	beforeEach(() => {
@@ -333,7 +363,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 			error: null,
 		});
 
-		renderPage();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByText('Jobs waiting or being processed will appear here.'),
@@ -343,7 +373,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 
 	test('clicking Inspect opens the drawer and shows the full cause', async () => {
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// The drawer is not open initially
 		expect(screen.queryByTestId('staff-jobs-queue-drawer')).toBeNull();
@@ -379,7 +409,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Click the action trigger button (⋯)
 		const actionTrigger = screen.getByTestId('dropdown-trigger');
@@ -411,7 +441,7 @@ describe('queue drawer: full content with inline portal mocks', () => {
 		});
 
 		const user = userEvent.setup();
-		renderPage();
+		renderRouteComponent(Route);
 
 		// Click the action trigger button (⋯)
 		const actionTrigger = screen.getByTestId('dropdown-trigger');

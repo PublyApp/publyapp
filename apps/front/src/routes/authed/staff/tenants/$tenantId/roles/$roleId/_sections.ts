@@ -1,3 +1,5 @@
+import { getActiveSection } from '~/lib/navigation/active-section';
+
 /**
  * The tenant-role detail sections, as real path segments (#977).
  *
@@ -63,12 +65,9 @@ export const isRoleSectionPathname = (
 
 /** Which section the current pathname is showing — the path-segment
  * equivalent of the old `search.tab ?? 'overview'`. */
-export const getActiveRoleSection = (pathname: string): RoleSection => {
-	const normalized = withoutTrailingSlash(pathname);
-
-	return (
-		ROLE_SECTION_SEGMENTS.find((segment) =>
-			normalized.endsWith(`/${segment}`),
-		) ?? 'overview'
+export const getActiveRoleSection = (pathname: string): RoleSection =>
+	getActiveSection(
+		withoutTrailingSlash(pathname),
+		ROLE_SECTION_SEGMENTS,
+		'overview',
 	);
-};

@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -23,13 +17,34 @@ type ResetPasswordLoaderData =
 			fromEmailVerification: boolean;
 	  };
 
+type ServerCall<TData, TResult> = (input: { data: TData }) => Promise<TResult>;
+
 const mocks = vi.hoisted(() => ({
 	loaderData: { view: 'request' } as ResetPasswordLoaderData,
-	checkResetPasswordToken: vi.fn(),
-	requestEmailVerification: vi.fn(),
-	requestPasswordReset: vi.fn(),
-	resetPassword: vi.fn(),
-	guard: vi.fn(),
+	checkResetPasswordToken:
+		vi.fn<
+			ServerCall<
+				{ id: string; token: string },
+				| { ok: true; email: string }
+				| { ok: false; reason: 'invalid' | 'unavailable' }
+			>
+		>(),
+	requestEmailVerification:
+		vi.fn<ServerCall<{ email: string }, { status: 'sent' }>>(),
+	requestPasswordReset:
+		vi.fn<ServerCall<{ email: string }, { status: 'sent' }>>(),
+	resetPassword: vi.fn<
+		ServerCall<
+			{
+				id: string;
+				token: string;
+				newPassword: string;
+				confirmPassword: string;
+			},
+			{ status: 'success' }
+		>
+	>(),
+	guard: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -103,15 +118,20 @@ const EN_LABELS: TestLabelMap = {
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
+	min_length: 'Au moins {{min}} caractères.',
 };
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => {
+		t: (key: string, options?: Record<string, unknown>) => {
 			const resolvedKey = key.replace(/^common:/, '');
-			return EN_LABELS[resolvedKey] ?? resolvedKey;
+			let text = EN_LABELS[resolvedKey] ?? resolvedKey;
+			for (const [name, value] of Object.entries(options ?? {})) {
+				text = text.replaceAll(`{{${name}}}`, String(value));
+			}
+			return text;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: () => true },
 	}),
 	Trans: ({
 		i18nKey,
@@ -128,16 +148,14 @@ vi.mock('react-i18next', () => ({
 	},
 }));
 
+import {
+	renderRouteComponent,
+	routeComponent,
+	routeLoader,
+} from '~/__tests__/support/render-route';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 
 import { Route } from './reset-password';
-
-const renderResetPasswordRoute = () => {
-	const Component = Route.options.component as () => ReturnType<
-		typeof createElement
-	>;
-	return render(createElement(Component));
-};
 
 describe('reset-password route', () => {
 	test('declares the auth i18n namespace', () => {
@@ -160,7 +178,7 @@ describe('reset-password route', () => {
 	});
 
 	test('renders the request form when there is no token', () => {
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('heading', { level: 1, name: 'Reset your password' }),
@@ -174,7 +192,7 @@ describe('reset-password route', () => {
 	test('submits the request form and shows the sent confirmation', async () => {
 		mocks.requestPasswordReset.mockResolvedValue({ status: 'sent' });
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('Email address'), {
 			target: { value: 'rui@latticecloud.com' },
 		});
@@ -191,7 +209,7 @@ describe('reset-password route', () => {
 	test('never calls requestEmailVerification from the forgot-password form', async () => {
 		mocks.requestPasswordReset.mockResolvedValue({ status: 'sent' });
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('Email address'), {
 			target: { value: 'rui@latticecloud.com' },
 		});
@@ -204,7 +222,7 @@ describe('reset-password route', () => {
 	test('still calls the password-reset action (not requestEmailVerification) when the call rejects', async () => {
 		mocks.requestPasswordReset.mockRejectedValue(new Error('boom'));
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('Email address'), {
 			target: { value: 'rui@latticecloud.com' },
 		});
@@ -227,7 +245,7 @@ describe('reset-password route', () => {
 			fromEmailVerification: true,
 		};
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.getByRole('heading', { level: 1, name: 'Set a new password' }),
@@ -248,7 +266,7 @@ describe('reset-password route', () => {
 			fromEmailVerification: false,
 		};
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 
 		expect(
 			screen.queryByTestId('reset-password-email-verified-alert'),
@@ -265,7 +283,7 @@ describe('reset-password route', () => {
 		};
 		mocks.resetPassword.mockResolvedValue({ status: 'success' });
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-441789' },
 		});
@@ -297,7 +315,7 @@ describe('reset-password route', () => {
 		};
 		mocks.resetPassword.mockResolvedValue({ status: 'success' });
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-441789' },
 		});
@@ -324,7 +342,7 @@ describe('reset-password route', () => {
 			fromEmailVerification: false,
 		};
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-4417' },
 		});
@@ -351,7 +369,7 @@ describe('reset-password route', () => {
 		};
 		mocks.resetPassword.mockRejectedValue({ status: 400 });
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-441789' },
 		});
@@ -382,7 +400,7 @@ describe('reset-password route', () => {
 			errors: { NewPassword: ['This password has been compromised.'] },
 		});
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-441789' },
 		});
@@ -399,6 +417,39 @@ describe('reset-password route', () => {
 		expect(screen.queryByTestId('reset-password-success')).toBeNull();
 	});
 
+	test('shows the translated new-password message for the code the API sent', async () => {
+		mocks.loaderData = {
+			view: 'set-new',
+			id: 'enc-id',
+			token: 'tok',
+			email: 'rui@latticecloud.com',
+			fromEmailVerification: false,
+		};
+		mocks.resetPassword.mockRejectedValue({
+			status: 422,
+			errors: { NewPassword: ['Password must be at least 12 characters long'] },
+			errorCodes: {
+				NewPassword: [{ code: 'min_length', params: { min: '12' } }],
+			},
+		});
+
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByLabelText('New password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.change(screen.getByLabelText('Confirm password'), {
+			target: { value: 'aurora-441789' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+
+		await waitFor(() =>
+			expect(screen.getByText('Au moins 12 caractères.')).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Password must be at least 12 characters long'),
+		).toBeNull();
+	});
+
 	test('clicking "Request a new link" after a mid-submit rejection reaches the request form once the loader re-runs', async () => {
 		mocks.loaderData = {
 			view: 'set-new',
@@ -409,7 +460,7 @@ describe('reset-password route', () => {
 		};
 		mocks.resetPassword.mockRejectedValue({ status: 400 });
 
-		const { rerender } = renderResetPasswordRoute();
+		const { rerender } = renderRouteComponent(Route);
 		fireEvent.change(screen.getByLabelText('New password'), {
 			target: { value: 'aurora-441789' },
 		});
@@ -429,10 +480,7 @@ describe('reset-password route', () => {
 		// view — a fresh object, which is what the component keys its
 		// tokenRejected reset off of.
 		mocks.loaderData = { view: 'request' };
-		const Component = Route.options.component as () => ReturnType<
-			typeof createElement
-		>;
-		rerender(createElement(Component));
+		rerender(createElement(routeComponent(Route)));
 
 		await waitFor(() =>
 			expect(
@@ -444,7 +492,7 @@ describe('reset-password route', () => {
 	test('renders the shared invalid-link view when the loader reports an invalid token', () => {
 		mocks.loaderData = { view: 'invalid' };
 
-		renderResetPasswordRoute();
+		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('reset-password-invalid-link-view')).toBeTruthy();
 		expect(
@@ -456,13 +504,7 @@ describe('reset-password route', () => {
 describe('reset-password loader', () => {
 	type ResetPasswordLoaderResult = { view: 'request' } | { view: 'invalid' };
 
-	const loader = (
-		Route.options as {
-			loader: (args: {
-				location: { searchStr: string };
-			}) => Promise<ResetPasswordLoaderResult>;
-		}
-	).loader;
+	const loader = routeLoader<ResetPasswordLoaderResult>(Route);
 
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -475,7 +517,10 @@ describe('reset-password loader', () => {
 	});
 
 	test('returns the invalid view when the token check fails', async () => {
-		mocks.checkResetPasswordToken.mockResolvedValue({ ok: false });
+		mocks.checkResetPasswordToken.mockResolvedValue({
+			ok: false,
+			reason: 'invalid',
+		});
 
 		await expect(
 			loader({ location: { searchStr: '?id=enc-id&token=tok' } }),

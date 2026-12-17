@@ -1,3 +1,4 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
 import { createFileRoute, Link, useCanGoBack } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -12,9 +13,12 @@ import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
-import { isCustomized } from '~/lib/publishing/destination-overrides';
+import {
+	isCustomized,
+	type DestinationOverrides,
+} from '~/lib/publishing/destination-overrides';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { tenantPermissionsQueryOptions } from '~/lib/query/tenant-permissions';
 import {
 	tenantPostDetailsQueryOptions,
 	useTenantPostDetailsQuery,
@@ -23,7 +27,7 @@ import {
 	selectTenantPostCrumbName,
 } from '~/lib/query/tenant-posts';
 import {
-	tenantProjectsQueryOptions,
+	tenantProjectsApi,
 	useTenantProjectsQuery,
 	toTenantProjectItems,
 } from '~/lib/query/tenant-projects';
@@ -109,6 +113,28 @@ const resetFormFromDetails = (
 	);
 };
 
+/** An image upload still running, or files queued for one. */
+const isImageWorkPending = (images: {
+	isWorking: boolean;
+	queued: readonly unknown[];
+}) => images.isWorking || images.queued.length > 0;
+
+/** Unsaved edits to the post, or unsaved destination customizations: both are
+ * lost on leaving the page. */
+const hasUnsavedFormWork = (
+	formState: { isDirty: boolean; isSubmitting: boolean },
+	images: { isWorking: boolean; queued: readonly unknown[] },
+	overrides: DestinationOverrides,
+) =>
+	!formState.isSubmitting &&
+	(formState.isDirty ||
+		isImageWorkPending(images) ||
+		Object.values(overrides).some(isCustomized));
+
+/** An authed-surface 401 is the only failure that triggers a logout. */
+const mustLogoutForDetailsError = (error: unknown) =>
+	error !== null && shouldLogoutForFailure(error);
+
 /** The page's queries, declared once. The loader cannot know the post's project
  * yet, so the publish targets are the unfiltered ones the page reads until the
  * details land. The rendition of a selected row is `preload-exempt`. */
@@ -124,7 +150,7 @@ const postEditQueries = ({
 			options: tenantPostDetailsQueryOptions,
 			variables: { postId, tenantId },
 		},
-		projects: { options: tenantProjectsQueryOptions, variables: { tenantId } },
+		projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 		publishTargets: {
 			options: tenantPublishTargetsQueryOptions,
 			variables: { tenantId, projectId: null },
@@ -134,8 +160,8 @@ const postEditQueries = ({
 			variables: { tenantId, postId },
 		},
 		permissions: {
-			options: tenantPermissionsQueryOptions,
-			variables: { tenantId },
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerQueryOptions, variables: {} },
 	};
@@ -150,7 +176,10 @@ const TenantPostEditPage = () => {
 	// (bookmark, new tab, e-mail link) would otherwise leave the app (#2410).
 	const canGoBack = useCanGoBack();
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = postEditQueries({ tenantId: tenantId ?? '', postId });
+	// The workspace tenant is resolved after the first render; the queries and
+	// children take the empty id until it lands.
+	const workspaceTenantId = tenantId ?? '';
+	const queries = postEditQueries({ tenantId: workspaceTenantId, postId });
 	const detailsQuery = useTenantPostDetailsQuery(
 		queries.postDetails.variables,
 		{ enabled: Boolean(tenantId && postId) },
@@ -180,7 +209,7 @@ const TenantPostEditPage = () => {
 	const unsavedImages = useEditSegmentImages({
 		methods,
 		postId,
-		tenantId: tenantId ?? '',
+		tenantId: workspaceTenantId,
 		hasStoredSegments,
 		segments,
 	});
@@ -195,12 +224,11 @@ const TenantPostEditPage = () => {
 
 	// Unsaved edits to the post, or unsaved destination customizations: both
 	// are lost on leaving the page.
-	const hasUnsavedWork =
-		!methods.formState.isSubmitting &&
-		(methods.formState.isDirty ||
-			unsavedImages.isWorking ||
-			unsavedImages.queued.length > 0 ||
-			Object.values(destinationOverrides.overrides).some(isCustomized));
+	const hasUnsavedWork = hasUnsavedFormWork(
+		methods.formState,
+		unsavedImages,
+		destinationOverrides.overrides,
+	);
 
 	const blocker = useUnsavedWorkGuard(hasUnsavedWork);
 
@@ -221,7 +249,7 @@ const TenantPostEditPage = () => {
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
 	// QueryDisplay owns state rendering below.
 	const detailsError = detailsQuery.error;
-	if (detailsError !== null && shouldLogoutForFailure(detailsError)) {
+	if (mustLogoutForDetailsError(detailsError)) {
 		return <LogoutRedirect />;
 	}
 
@@ -244,12 +272,12 @@ const TenantPostEditPage = () => {
 			query={detailsQuery}
 			LoadingSlot={
 				<div data-testid="tenant-post-edit-loading">
-					<div className="h-6 w-32 animate-pulse bg-muted" />
+					<Bone className="h-6 w-32" />
 				</div>
 			}
 			ErrorSlot={
 				<AppErrorView
-					icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+					icon={IconAlertCircle}
 					title={t('common:error-loading-data')}
 					description={getFailureMessage(toApiFailure(detailsQuery.error), {
 						fallback: t('common:an-error-occurred'),
@@ -294,7 +322,7 @@ const TenantPostEditPage = () => {
 									<PostBodyCounter length={body.length} />
 									<PostEditSegments
 										postId={postId}
-										tenantId={tenantId ?? ''}
+										tenantId={workspaceTenantId}
 										stored={details.segments}
 										imageLimits={selection.imageLimits}
 										unsavedImages={unsavedImages}
@@ -328,14 +356,11 @@ const TenantPostEditPage = () => {
 										<Button
 											type="submit"
 											variant="default"
-											disabled={
-												isSaving ||
-												unsavedImages.isWorking ||
-												unsavedImages.queued.length > 0
-											}
+											loading={isSaving}
+											disabled={isImageWorkPending(unsavedImages)}
 											data-testid="tenant-post-edit-save"
 										>
-											{isSaving ? t('posts:saving') : t('posts:save')}
+											{t('posts:save')}
 										</Button>
 										<Button
 											type="button"
@@ -350,7 +375,7 @@ const TenantPostEditPage = () => {
 								</Form>
 								<PostEditDestinations
 									postId={postId}
-									tenantId={tenantId ?? ''}
+									tenantId={workspaceTenantId}
 									selection={selection}
 									destinationOverrides={destinationOverrides}
 									body={body}
@@ -365,15 +390,13 @@ const TenantPostEditPage = () => {
 							</div>
 							<PostEditSideColumn
 								postId={postId}
-								tenantId={tenantId ?? ''}
+								tenantId={workspaceTenantId}
 								selection={selection}
 								destinationOverrides={destinationOverrides}
 								body={body}
 								segments={segments}
 								images={details.images}
-								isBusy={
-									unsavedImages.isWorking || unsavedImages.queued.length > 0
-								}
+								isBusy={isImageWorkPending(unsavedImages)}
 								segmentImageCounts={storedImageCounts(
 									segments,
 									details.segments,

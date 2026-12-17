@@ -1,15 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { API_BASE_URL } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 const STAFF_TENANTS_PATH = '/staff/tenants';
 const CREATED_TENANT_ID = '0197b8f0-7777-7ddd-8ddd-111111111111';
-
-const isApiPath = (url: string, path: string): boolean => {
-	const parsed = new URL(url);
-	return parsed.origin === API_BASE_URL && parsed.pathname === path;
-};
 
 const LOGO_FIXTURE_PATH = new URL('./fixtures/logo.png', import.meta.url)
 	.pathname;

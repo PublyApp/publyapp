@@ -1,16 +1,19 @@
 /** @vitest-environment jsdom */
+import type { QueryClient } from '@tanstack/react-query';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { ColorScheme } from '~/lib/store/ui-store';
 
 type Handler = (data: unknown) => void;
 
 const mocks = vi.hoisted(() => ({
-	navigate: vi.fn(),
-	invalidate: vi.fn(),
-	queryClientClear: vi.fn(),
-	invalidateQueries: vi.fn(),
-	applyRemoteColorScheme: vi.fn(),
+	navigate:
+		vi.fn<(options: { to: string; replace?: boolean }) => Promise<void>>(),
+	invalidate: vi.fn<() => Promise<void>>(),
+	queryClientClear: vi.fn<QueryClient['clear']>(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	applyRemoteColorScheme: vi.fn<(colorScheme: ColorScheme) => void>(),
 	pathname: '/staff/staff-users',
 	authHandler: null as Handler | null,
 	themeHandler: null as Handler | null,

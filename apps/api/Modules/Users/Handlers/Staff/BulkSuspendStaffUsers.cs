@@ -1,16 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
-using PublyApp.Api.Lib.Extensions;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -18,71 +16,46 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 public sealed class BulkSuspendStaffUsersBody {
 	[Required]
 	public JsonElement UserIds { get; init; }
-
-	public List<Guid> GetUserIds() {
-		var userIds = new List<Guid>();
-
-		foreach (var userIdElement in this.UserIds.EnumerateArray()) {
-			userIds.Add(userIdElement.GetValueAsGuid());
-		}
-
-		return userIds;
-	}
 }
 
 public sealed class BulkSuspendStaffUsersBodyValidator
-	: AbstractValidator<BulkSuspendStaffUsersBody> {
-	public BulkSuspendStaffUsersBodyValidator() {
-		this.RuleFor(x => x.UserIds)
-			.MustBeRequiredGuidArray(
-				fieldName: "userIds",
-				itemName: "userId",
-				maxCount: 100
-			);
+	: BulkGuidIdsValidator<BulkSuspendStaffUsersBody> {
+	public BulkSuspendStaffUsersBodyValidator()
+		: base(x => x.UserIds, "userIds", "userId") {
 	}
 }
 
 public sealed class BulkSuspendStaffUsers {
-	public static async Task<Ok<BulkStaffUserActionResult>>
-		Handle(
-			[FromBody] BulkSuspendStaffUsersBody body,
-			[FromServices] IStaffUserLifecycleService userService,
-			[FromServices] IAuditLogService auditLogService,
-			[FromServices] IRequestAuthContext authContext,
-			[FromServices] ILogger<BulkSuspendStaffUsers> logger,
-			CancellationToken cancellationToken = default
+	public static Task<Ok<BulkStaffUserActionResult>> Handle(
+		[FromBody] BulkSuspendStaffUsersBody body,
+		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IAuditLogService auditLogService,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<BulkSuspendStaffUsers> logger,
+		CancellationToken cancellationToken = default
 	) {
-		var account = authContext.GetRequiredStaffAccount();
-
-		var userIds = body.GetUserIds();
-		var result = await userService.BulkSuspendStaffUsersAsync(
-			userIds,
-			cancellationToken
-		);
-
-		if (logger.IsEnabled(LogLevel.Information)) {
-			logger.LogInformation(
-				"Bulk suspend staff users completed: {Succeeded} succeeded, {Failed} failed",
-				result.SucceededCount,
-				result.FailedCount
-			);
-		}
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: AuditActions.StaffUserBulkSuspended,
-				TargetId: null,
-				Details: new {
-					RequestedCount = userIds.Distinct().Count(),
-					SucceededCount = result.SucceededCount,
-					FailedCount = result.FailedCount,
-					UserIds = userIds.Distinct().ToList()
-				}
+		return BulkActionRunner.RunAsync(
+			body.UserIds,
+			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
+				Operation: userService.BulkSuspendStaffUsersAsync,
+				CompletedLogTemplate:
+					"Bulk suspend staff users completed: {Succeeded} succeeded, {Failed} failed",
+				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,
+				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
+					UserAuditActions.Staff.User.Bulk.Suspended,
+					(result, requestedUserIds, _) => new {
+						RequestedCount = requestedUserIds.Count,
+						SucceededCount = result.SucceededCount,
+						FailedCount = result.FailedCount,
+						UserIds = requestedUserIds
+					}
+				),
+				BuildResponse: result => result
 			),
+			auditLogService,
+			authContext,
+			logger,
 			cancellationToken
 		);
-
-		return TypedResults.Ok(result);
 	}
 }

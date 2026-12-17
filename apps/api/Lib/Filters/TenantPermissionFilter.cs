@@ -56,7 +56,7 @@ public class TenantPermissionFilter : IEndpointFilter {
 		) {
 			var userPermissions = await permissionService.GetTenantPermissionsAsync(accountTenant.UserId, tenantId);
 
-			if (userPermissions.Contains(PermissionService.WildcardPermission)) {
+			if (PermissionLogic.IsFullAccess(userPermissions)) {
 				return await next(context);
 			}
 
@@ -75,16 +75,7 @@ public class TenantPermissionFilter : IEndpointFilter {
 				);
 			}
 
-			bool hasRequiredPermissions;
-
-			if (this._CustomPermissionChecker is not null) {
-				hasRequiredPermissions = this._CustomPermissionChecker(userPermissions);
-			} else if (this._RequiredPermissions is not null && this._RequiredPermissions.Length > 0) {
-				var requiredPermissionKeys = this._RequiredPermissions.Select(p => p.Key);
-				hasRequiredPermissions = requiredPermissionKeys.All(key => userPermissions.Contains(key));
-			} else {
-				hasRequiredPermissions = true;
-			}
+			var hasRequiredPermissions = PermissionLogic.Satisfies(userPermissions, this._RequiredPermissions, this._CustomPermissionChecker);
 
 			if (!hasRequiredPermissions) {
 				if (logger.IsEnabled(LogLevel.Debug)) {

@@ -35,8 +35,8 @@ describe('zod major version pin (#155)', () => {
 		}
 		const result = legacyChainMethod.call(z.string()).safeParse('not-an-email');
 		expect(result.success).toBe(false);
-		if (!result.success) {
-			expect(result.error.issues[0]?.code).toBe('invalid_format');
-		}
+		expect(result.success ? undefined : result.error.issues[0]?.code).toBe(
+			'invalid_format',
+		);
 	});
 });

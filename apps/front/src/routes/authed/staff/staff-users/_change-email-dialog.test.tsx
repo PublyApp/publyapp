@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -11,16 +12,33 @@ import {
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
+import type {
+	invalidateStaffUsers,
+	useUpdateStaffUserEmailMutation,
+} from '~/lib/query/staff-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
+import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+type UpdateEmailMutate = ReturnType<
+	typeof useUpdateStaffUserEmailMutation
+>['mutateAsync'];
+
 const mocks = vi.hoisted(() => ({
-	invalidateQueries: vi.fn(),
-	updateEmailMutation: vi.fn(),
-	useUpdateStaffUserEmailMutation: vi.fn(),
-	shouldLogoutForFailure: vi.fn(() => false),
-	invalidateStaffUsers: vi.fn().mockResolvedValue(undefined),
-	displayLocalMutationFailure: vi.fn(),
-	toastSuccess: vi.fn(),
+	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	updateEmailMutation: vi.fn<UpdateEmailMutate>(),
+	useUpdateStaffUserEmailMutation:
+		vi.fn<() => { mutateAsync: UpdateEmailMutate; isPending: boolean }>(),
+	shouldLogoutForFailure: vi.fn<typeof shouldLogoutForFailure>(() => false),
+	invalidateStaffUsers: vi
+		.fn<typeof invalidateStaffUsers>()
+		.mockResolvedValue(undefined),
+	displayLocalMutationFailure: vi.fn<typeof displayLocalMutationFailure>(),
+	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -67,16 +85,24 @@ vi.mock('~/components/ui/button', () => ({
 		type,
 		onClick,
 		disabled,
+		loading,
 		...props
 	}: {
 		children: ReactNode;
 		type?: 'button' | 'submit' | 'reset';
 		onClick?: () => void;
 		disabled?: boolean;
+		loading?: boolean;
 	}) =>
 		createElement(
 			'button',
-			{ type: type ?? 'button', onClick, disabled, ...props },
+			{
+				type: type ?? 'button',
+				onClick,
+				disabled: disabled || loading,
+				'aria-busy': loading || undefined,
+				...props,
+			},
 			children,
 		),
 }));
@@ -214,9 +240,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen={false}
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -229,9 +255,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -244,17 +270,17 @@ describe('ChangeStaffUserEmailDialog', () => {
 	// `useUpdateStaffUserEmailMutation` — proves the previously-unreachable
 	// mutation is now actually wired end to end.
 	test('submits the new email, invalidates staff-user queries, and calls onUpdated', async () => {
-		mocks.updateEmailMutation.mockResolvedValue({ id: 'user-1' });
-		const onUpdated = vi.fn();
+		mocks.updateEmailMutation.mockResolvedValue(undefined);
+		const onUpdated = vi.fn<(email: string) => void>();
 
 		render(
 			<ChangeStaffUserEmailDialog
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
 				onUpdated={onUpdated}
-				onSessionExpired={vi.fn()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -281,9 +307,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -312,9 +338,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -351,9 +377,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -387,9 +413,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -418,9 +444,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -442,7 +468,7 @@ describe('ChangeStaffUserEmailDialog', () => {
 
 	test('redirects to logout when the update should end the session', async () => {
 		mocks.updateEmailMutation.mockRejectedValue({ responseStatusCode: 401 });
-		const onSessionExpired = vi.fn();
+		const onSessionExpired = vi.fn<() => void>();
 		mocks.shouldLogoutForFailure.mockReturnValue(true);
 
 		render(
@@ -450,8 +476,8 @@ describe('ChangeStaffUserEmailDialog', () => {
 				userId="user-1"
 				currentEmail="rui@latticecloud.com"
 				isOpen
-				onOpenChange={vi.fn()}
-				onUpdated={vi.fn()}
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
 				onSessionExpired={onSessionExpired}
 			/>,
 		);
@@ -498,7 +524,7 @@ describe('ChangeStaffUserEmailDialog', () => {
 	])(
 		'%s on a dirty email shows the unsaved-changes confirmation instead of closing immediately',
 		(_, requestClose) => {
-			const onOpenChange = vi.fn();
+			const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 
 			render(
 				<ChangeStaffUserEmailDialog
@@ -506,8 +532,8 @@ describe('ChangeStaffUserEmailDialog', () => {
 					currentEmail="rui@latticecloud.com"
 					isOpen
 					onOpenChange={onOpenChange}
-					onUpdated={vi.fn()}
-					onSessionExpired={vi.fn()}
+					onUpdated={vi.fn<(email: string) => void>()}
+					onSessionExpired={vi.fn<() => void>()}
 				/>,
 			);
 
@@ -522,7 +548,7 @@ describe('ChangeStaffUserEmailDialog', () => {
 	);
 
 	test('confirming the leave prompt closes the drawer via onOpenChange', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 
 		render(
 			<ChangeStaffUserEmailDialog
@@ -530,8 +556,8 @@ describe('ChangeStaffUserEmailDialog', () => {
 				currentEmail="rui@latticecloud.com"
 				isOpen
 				onOpenChange={onOpenChange}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -545,7 +571,7 @@ describe('ChangeStaffUserEmailDialog', () => {
 	});
 
 	test('cancelling the leave prompt keeps the drawer open with the typed email intact', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 
 		render(
 			<ChangeStaffUserEmailDialog
@@ -553,8 +579,8 @@ describe('ChangeStaffUserEmailDialog', () => {
 				currentEmail="rui@latticecloud.com"
 				isOpen
 				onOpenChange={onOpenChange}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 
@@ -581,9 +607,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 	test('keeps an in-progress draft when the currentEmail prop updates in place', () => {
 		const baseProps = {
 			userId: 'user-1',
-			onOpenChange: vi.fn(),
-			onUpdated: vi.fn(),
-			onSessionExpired: vi.fn(),
+			onOpenChange: vi.fn<(isOpen: boolean) => void>(),
+			onUpdated: vi.fn<(email: string) => void>(),
+			onSessionExpired: vi.fn<() => void>(),
 		};
 		const { rerender } = render(
 			<ChangeStaffUserEmailDialog
@@ -612,7 +638,7 @@ describe('ChangeStaffUserEmailDialog', () => {
 	});
 
 	test('Cancel on a pristine (unchanged) email closes immediately with no confirmation', () => {
-		const onOpenChange = vi.fn();
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 
 		render(
 			<ChangeStaffUserEmailDialog
@@ -620,8 +646,8 @@ describe('ChangeStaffUserEmailDialog', () => {
 				currentEmail="rui@latticecloud.com"
 				isOpen
 				onOpenChange={onOpenChange}
-				onUpdated={vi.fn()}
-				onSessionExpired={vi.fn()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
 			/>,
 		);
 

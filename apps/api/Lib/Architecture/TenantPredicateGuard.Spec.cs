@@ -38,7 +38,8 @@ public sealed partial class TenantPredicateGuardSpec {
 
 	private sealed record Hit(string File, string Predicate);
 
-	// Every kept predicate the scan sees carries a one-line comment in the code saying why (#2460), except TenantAsStaffService (its function is over the complexity cap, so it stays untouched): its why is the allow-list reason.
+	// Every kept predicate the scan sees carries a one-line comment saying why (#2460);
+	// the allow-list reason is that same why.
 	private static readonly Allowed[] _AllowList = [
 		new(
 			"Modules/Publishing/Services/PublicationStatusTransitionService.cs",

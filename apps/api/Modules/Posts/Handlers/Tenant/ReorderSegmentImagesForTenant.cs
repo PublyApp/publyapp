@@ -2,11 +2,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
-using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Services;
 
 namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;
@@ -70,7 +70,7 @@ public sealed class ReorderSegmentImagesForTenant {
 		}
 
 		var result = await segmentService.ReorderAsync(
-			new ReorderSegmentMediaArgs(tenantId, postIdGuid, segmentIdGuid, body.GetAssetIds()),
+			new ReorderSegmentMediaArgs(tenantId, postIdGuid, segmentIdGuid, body.AssetIds.ToGuidArray()),
 			cancellationToken
 		);
 		if (result is not ReorderSegmentMediaResult.Reordered reordered) {
@@ -88,7 +88,7 @@ public sealed class ReorderSegmentImagesForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PostUpdated,
+				Action: PostAuditActions.Post.Updated,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,

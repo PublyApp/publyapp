@@ -11,7 +11,10 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { deriveRoleCardStyle } from './role-card-style';
-import { resolveRoleSaveFailure } from './role-edit-details-save-failure';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from './role-edit-details-save-failure';
 
 /** The role fields the drawer edits — the same shape for the staff
  * (non-tenant) and tenant-scoped role surfaces. */
@@ -184,12 +187,12 @@ export const useRoleEditDetailsForm = ({
 		const computeNextDirty = () => methods.control._getDirty();
 		lastReportedDirtyRef.current = null;
 		report(computeNextDirty());
-		const subscription = methods.watch(() => {
-			report(computeNextDirty());
+		return methods.subscribe({
+			formState: { values: true },
+			callback: () => {
+				report(computeNextDirty());
+			},
 		});
-		return () => {
-			subscription.unsubscribe();
-		};
 	}, [methods, onDirtyChange]);
 
 	const isFormLocked = isSaving || isSubmitting;
@@ -234,26 +237,7 @@ export const useRoleEditDetailsForm = ({
 			isKnownField: isRoleEditDetailsField,
 			fallbackMessage: t('role-save-failed'),
 		});
-		if (outcome.kind === 'field-errors') {
-			for (const [field, message] of outcome.fieldErrors) {
-				methods.setError(field, {
-					type: 'server',
-					message,
-				});
-			}
-			if (outcome.rootMessages.length > 0) {
-				methods.setError('root.server', {
-					type: 'server',
-					message: outcome.rootMessages.join(' '),
-				});
-			}
-			return;
-		}
-		if (outcome.kind === 'root-message') {
-			methods.setError('root.server', {
-				type: 'server',
-				message: outcome.message,
-			});
+		if (applyRoleSaveFailureToForm(methods.setError, outcome)) {
 			return;
 		}
 

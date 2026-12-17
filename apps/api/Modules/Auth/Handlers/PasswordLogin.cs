@@ -9,8 +9,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Services;
@@ -172,7 +172,7 @@ public sealed class PasswordLogin {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: user.GetRequiredId(),
-				Action: AuditActions.LoginSucceeded
+				Action: AuthAuditActions.Auth.Login.Succeeded
 			),
 			cancellationToken
 		);
@@ -195,7 +195,7 @@ public sealed class PasswordLogin {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: userId,
-				Action: AuditActions.LoginFailed,
+				Action: AuthAuditActions.Auth.Login.Failed,
 				// The presented email and the classified cause only. The
 				// password never reaches this method.
 				Details: new {

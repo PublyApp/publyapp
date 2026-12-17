@@ -1,0 +1,165 @@
+import { QueryClient } from '@tanstack/react-query';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
+
+const mocks = vi.hoisted(() => ({
+	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
+	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
+}));
+
+vi.mock('~/lib/api-client/client-manager', () => ({
+	getClientManager: () => ({ getOrCreateClient: mocks.getOrCreateClient }),
+	resolveApiBaseUrl: () => 'https://api.example.test',
+}));
+
+// eslint-disable-next-line import/first -- must follow the vi.mock call above
+import {
+	TENANT_MEMBERS_PAGE_SIZE,
+	type TenantMembersQueryVariables,
+	tenantMembersApi,
+} from './tenant-members';
+
+const fetchMembers = (variables: TenantMembersQueryVariables) =>
+	new QueryClient().query(tenantMembersApi.members.getFetchOptions(variables));
+
+const fetchInvitations = (variables: TenantMembersQueryVariables) =>
+	new QueryClient().query(
+		tenantMembersApi.invitations.getFetchOptions(variables),
+	);
+
+const client = {
+	users: { get: mocks.get },
+	invitations: { get: mocks.get },
+};
+
+beforeEach(() => {
+	mocks.get.mockReset();
+	mocks.getOrCreateClient.mockReset();
+	mocks.getOrCreateClient.mockReturnValue(client);
+});
+
+describe('tenantMembersApi.members', () => {
+	test('keys each cursor page under the tenant', () => {
+		expect(
+			tenantMembersApi.members.getKey({
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-2',
+				size: 25,
+			}),
+		).toEqual([
+			'tenant',
+			'tenant-members',
+			'members',
+			{
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-2',
+				size: 25,
+			},
+		]);
+	});
+
+	test('fetches the requested page for the resolved tenant', async () => {
+		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
+
+		const result = await fetchMembers({
+			tenantId: 'tenant-42',
+			sortId: 'created_at',
+			sortOrder: 'desc',
+			cursor: 'cursor-2',
+			size: 25,
+		});
+
+		expect(result).toEqual({ data: [], nextCursor: null });
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
+		expect(mocks.get).toHaveBeenCalledWith({
+			queryParameters: {
+				q: undefined,
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-2',
+				limit: '25',
+				status: undefined,
+			},
+		});
+	});
+
+	test('falls back to the default page size without an explicit size', async () => {
+		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
+
+		await fetchMembers({ tenantId: 'tenant-42' });
+
+		expect(mocks.get).toHaveBeenCalledWith({
+			queryParameters: expect.objectContaining({
+				limit: String(TENANT_MEMBERS_PAGE_SIZE),
+			}),
+		});
+	});
+
+	test('throws when the API returns no roster payload', async () => {
+		mocks.get.mockResolvedValue(undefined);
+
+		await expect(fetchMembers({ tenantId: 'tenant-42' })).rejects.toThrow(
+			'tenant members result was empty',
+		);
+	});
+});
+
+describe('tenantMembersApi.invitations', () => {
+	test('keys each cursor page under the tenant', () => {
+		expect(
+			tenantMembersApi.invitations.getKey({
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-3',
+				size: 50,
+			}),
+		).toEqual([
+			'tenant',
+			'tenant-members',
+			'invitations',
+			{
+				tenantId: 'tenant-42',
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-3',
+				size: 50,
+			},
+		]);
+	});
+
+	test('sends no status filter so the API keeps its pending default', async () => {
+		mocks.get.mockResolvedValue({ data: [], nextCursor: null });
+
+		await fetchInvitations({
+			tenantId: 'tenant-42',
+			sortId: 'created_at',
+			sortOrder: 'desc',
+			cursor: 'cursor-3',
+			size: 50,
+		});
+
+		expect(mocks.get).toHaveBeenCalledWith({
+			queryParameters: {
+				q: undefined,
+				sortId: 'created_at',
+				sortOrder: 'desc',
+				cursor: 'cursor-3',
+				limit: '50',
+				status: undefined,
+			},
+		});
+	});
+
+	test('throws when the API returns no invitation payload', async () => {
+		mocks.get.mockResolvedValue(undefined);
+
+		await expect(fetchInvitations({ tenantId: 'tenant-42' })).rejects.toThrow(
+			'tenant pending invitations result was empty',
+		);
+	});
+});

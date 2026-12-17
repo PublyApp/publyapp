@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ComponentType } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
 			isSuccess: true,
 			error: undefined as unknown,
 			data: pickerData,
-			refetch: vi.fn(),
+			refetch: vi.fn<() => Promise<void>>(),
 		},
 	};
 });
@@ -93,7 +93,7 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './organizations';
 
-const TenantOrganizationsPage = Route.options.component as ComponentType;
+const TenantOrganizationsPage = routeComponent(Route);
 
 afterEach(() => {
 	cleanup();

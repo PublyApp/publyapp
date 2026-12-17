@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 
 using FluentAssertions;
 
@@ -12,9 +11,10 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Projects.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
@@ -111,7 +111,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 4, 1, 0, 0, 0, DateTimeKind.Utc
 			)
@@ -119,7 +119,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 4, 1, 8, 30, 0, DateTimeKind.Utc
 			)
@@ -127,7 +127,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 4, 2, 12, 0, 0, DateTimeKind.Utc
 			)
@@ -135,7 +135,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 4, 3, 23, 59, 59, DateTimeKind.Utc
 			)
@@ -143,7 +143,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 3, 31, 23, 59, 59, DateTimeKind.Utc
 			)
@@ -151,7 +151,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			createdAt: new DateTime(
 				2020, 4, 4, 0, 0, 0, DateTimeKind.Utc
 			)
@@ -187,14 +187,14 @@ public sealed class GetDashboardSeriesForStaffSpec
 			await AuditLogTestHelper.SeedAuditLogAsync(
 				this._Fixture.Factory,
 				staffUserId,
-				AuditActions.LoginSucceeded,
+				AuthAuditActions.Auth.Login.Succeeded,
 				createdAt: createdAt
 			);
 		}
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			createdAt: new DateTime(
 				2020, 10, 1, 10, 0, 0, DateTimeKind.Utc
 			)
@@ -222,7 +222,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.LoginFailed,
+			AuthAuditActions.Auth.Login.Failed,
 			createdAt: new DateTime(
 				2020, 11, 5, 8, 0, 0, DateTimeKind.Utc
 			)
@@ -230,7 +230,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 		await AuditLogTestHelper.SeedAuditLogAsync(
 			this._Fixture.Factory,
 			staffUserId,
-			AuditActions.LoginSucceeded,
+			AuthAuditActions.Auth.Login.Succeeded,
 			createdAt: new DateTime(
 				2020, 11, 6, 8, 0, 0, DateTimeKind.Utc
 			)
@@ -460,7 +460,7 @@ public sealed class GetDashboardSeriesForStaffSpec
 			.MinAsync(history => (DateTime?)history.OccurredAt);
 		earliest.Should().NotBeNull();
 		before.RecordedSince.Should().Be(
-			earliest.Value.ToString(
+			earliest.GetValueOrDefault().ToString(
 				"yyyy-MM-dd",
 				CultureInfo.InvariantCulture
 			)

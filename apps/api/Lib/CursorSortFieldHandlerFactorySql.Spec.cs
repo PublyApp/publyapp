@@ -1,10 +1,10 @@
 using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Tenants.Entities;
 
 using Xunit;
@@ -211,27 +211,9 @@ public sealed class CursorSortFieldHandlerFactorySqlSpec : IClassFixture<ApiFixt
 	}
 
 	private async Task<AppDbContext> _CreateDbContextAsync() {
-		var connectionString = await this._GetConnectionStringAsync();
-		var db = new AppDbContext(
-			new DbContextOptionsBuilder<AppDbContext>()
-				.UseNpgsql(connectionString)
-				.Options
-		);
+		var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		await CursorSortFieldHandlerFactorySqlSpec._RegisterCleanupAsync(db);
 		return db;
-	}
-
-	private async Task<string> _GetConnectionStringAsync() {
-		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var connectionString = scope.ServiceProvider
-			.GetRequiredService<AppDbContext>()
-			.Database.GetConnectionString();
-
-		if (connectionString is null) {
-			throw new InvalidOperationException("Test database connection string was unexpectedly null.");
-		}
-
-		return connectionString;
 	}
 
 	private static async Task _RegisterCleanupAsync(AppDbContext db) {

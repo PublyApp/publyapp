@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Services;
@@ -35,13 +35,7 @@ public sealed class PublishNowBody {
 			return this._ParseDestinations().Select(item => item.SocialAccountId).Distinct().ToList();
 		}
 
-		var accountIds = new List<Guid>();
-
-		foreach (var accountIdElement in this.AccountIds.EnumerateArray()) {
-			accountIds.Add(accountIdElement.GetValueAsGuid());
-		}
-
-		return accountIds;
+		return this.AccountIds.ToGuidArray();
 	}
 
 	public IReadOnlyDictionary<Guid, RenditionOverrides> GetOverrides() {
@@ -187,7 +181,7 @@ public sealed class PublishNowForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PublishNowStarted,
+				Action: PublishingAuditActions.Post.PublishNow.Started,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,

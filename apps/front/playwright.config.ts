@@ -214,6 +214,12 @@ export default defineConfig({
 		headless: true,
 		ignoreHTTPSErrors: true,
 		trace: 'retain-on-failure',
+		// The server negotiates a first visit from Accept-Language when there is
+		// no locale cookie, so the host's own locale would decide which language
+		// most specs see. Pin it: English copy is the suite's default contract,
+		// and a spec that needs another browser language opts in with
+		// `test.use({ locale: 'fr-FR' })`.
+		locale: 'en-US',
 	},
 	projects,
 });

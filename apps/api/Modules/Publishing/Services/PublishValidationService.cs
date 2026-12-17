@@ -342,7 +342,8 @@ public static class PublishValidationService {
 					contentTypes.Count,
 					index + 1,
 					contentTypes[index],
-					segmentNumber
+					segmentNumber,
+					AcceptedImageContentTypes: limits.AcceptedImageContentTypes
 				);
 			}
 		}

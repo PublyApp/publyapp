@@ -1,3 +1,4 @@
+import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -12,7 +13,7 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
-import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserDetailsQuery,
@@ -37,17 +38,12 @@ const renderDetailsError = (
 	t: (key: string) => string,
 ): ReactNode => {
 	const failure = toApiFailure(error);
-	const problemStatus = failure.kind === 'problem' ? failure.status : undefined;
-	const isNotFound =
-		problemStatus === 404 ||
-		(problemStatus === 400 &&
-			failure.kind === 'problem' &&
-			failure.translationKey === 'malformed-id');
+	const failureSurface = classifyRouteFailure(error);
 
-	if (isNotFound) {
+	if (failureSurface === 'not-found') {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('error-404-code')}
 				title={t('tenant-user-not-found-title')}
 				description={getFailureMessage(failure, {
@@ -58,13 +54,13 @@ const renderDetailsError = (
 		);
 	}
 
-	if (problemStatus === 403) {
+	if (failureSurface === 'forbidden') {
 		return <View403 />;
 	}
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-tenant-user')}
 			description={getFailureMessage(failure, {
@@ -112,7 +108,7 @@ export const TenantUserDetailsShell = ({
 	const stateQuery: QueryDisplayQuery = { ...detailsQuery, data: user };
 	const emptyNode = (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-404-code')}
 			title={t('tenant-user-not-found-title')}
 			description={t('tenant-user-payload-empty')}
@@ -182,8 +178,8 @@ export const TenantUserDetailsShell = ({
 							</div>
 
 							<Tabs value={activeTab}>
-								<TabsList variant="line">
-									<TabsTrigger
+								<Tabs.List variant="underline">
+									<Tabs.Tab
 										value="general"
 										render={
 											<Link
@@ -193,8 +189,8 @@ export const TenantUserDetailsShell = ({
 										}
 									>
 										{t('general')}
-									</TabsTrigger>
-									<TabsTrigger
+									</Tabs.Tab>
+									<Tabs.Tab
 										value="organizations"
 										render={
 											<Link
@@ -204,8 +200,8 @@ export const TenantUserDetailsShell = ({
 										}
 									>
 										{t('organizations')}
-									</TabsTrigger>
-								</TabsList>
+									</Tabs.Tab>
+								</Tabs.List>
 							</Tabs>
 						</div>
 

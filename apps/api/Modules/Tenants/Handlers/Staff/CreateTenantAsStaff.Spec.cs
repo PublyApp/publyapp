@@ -1,6 +1,5 @@
 
 using System.Net;
-using System.Net.Http.Json;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -670,7 +669,13 @@ public sealed class CreateTenantAsStaffSpec
 	public async Task
 	ItShouldReturnForbiddenForStaffWithoutPermission() {
 		var token =
-			await this._CreateUnprivilegedStaffUserTokenAsync();
+			await StaffUserTestHelper.CreateUnprivilegedStaffUserTokenAsync(
+				this._Fixture,
+				this._AuthClient,
+				"tenant-create-no-permission",
+				"Staff",
+				"User"
+			);
 
 		using var response = await this._Http.SendAsync(
 			CreateTenantAsStaffSpec._CreateTenantRequest(
@@ -1114,22 +1119,6 @@ public sealed class CreateTenantAsStaffSpec
 			.SingleAsync();
 		tenant.MaxUsers.Should().Be(expectedMaxUsers);
 	}
-
-	private async Task<string> _CreateUnprivilegedStaffUserTokenAsync() {
-		var email =
-			$"tenant-create-no-permission-{Guid.NewGuid():N}@example.com";
-
-		await StaffUserTestHelper.SeedStaffUserAsync(
-			this._Fixture,
-			email
-		);
-
-		return await this._AuthClient.LoginAsync(
-			email,
-			TestConstants.SeedPassword
-		);
-	}
-
 	private async Task<string> _CreateStaffUserTokenWithPermissionAsync(
 		string permissionKey
 	) {
@@ -1195,14 +1184,14 @@ public sealed class CreateTenantAsStaffSpec
 	private sealed class AlwaysFullAccessRoleAssignmentGuard
 		: IRoleAssignmentGuard {
 		public Task<bool> ActorHasFullAccessAsync(
-			Guid actorUserId,
+			RoleAssignmentActor actor,
 			CancellationToken cancellationToken = default
 		) {
 			return Task.FromResult(true);
 		}
 
 		public Task<bool> CanAssignRolesAsync(
-			Guid actorUserId,
+			RoleAssignmentActor actor,
 			IReadOnlyCollection<Guid> roleIds,
 			CancellationToken cancellationToken = default
 		) {

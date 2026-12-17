@@ -32,9 +32,10 @@ const renderActions = (permissions: {
 	updateDenied?: boolean;
 	triggerDenied?: boolean;
 }) => {
-	const onToggleEnabled = vi.fn();
-	const onTriggerNow = vi.fn();
-	const onEditCron = vi.fn();
+	const onToggleEnabled =
+		vi.fn<(row: StaffSystemJobDefinitionRow, next: boolean) => void>();
+	const onTriggerNow = vi.fn<(row: StaffSystemJobDefinitionRow) => void>();
+	const onEditCron = vi.fn<(row: StaffSystemJobDefinitionRow) => void>();
 	const permissionsPending = permissions.permissionsPending ?? false;
 	const updateDenied = permissions.updateDenied ?? false;
 	const triggerDenied = permissions.triggerDenied ?? false;

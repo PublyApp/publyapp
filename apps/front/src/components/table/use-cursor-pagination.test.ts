@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
 	MAX_CURSOR_HISTORY,
@@ -42,10 +42,10 @@ afterEach(() => {
 });
 
 const renderCursorPagination = (generation: CursorGeneration) => {
-	let latest: UseCursorPaginationResult | undefined;
+	const onValue = vi.fn<(value: UseCursorPaginationResult) => void>();
 
 	const Probe = (props: { generation: CursorGeneration }): null => {
-		latest = useCursorPagination(props.generation);
+		onValue(useCursorPagination(props.generation));
 		return null;
 	};
 
@@ -64,10 +64,11 @@ const renderCursorPagination = (generation: CursorGeneration) => {
 	return {
 		rerender: renderWith,
 		result: () => {
-			if (!latest) {
+			const lastCall = onValue.mock.lastCall;
+			if (!lastCall) {
 				throw new Error('useCursorPagination did not render');
 			}
-			return latest;
+			return lastCall[0];
 		},
 	};
 };
