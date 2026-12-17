@@ -246,7 +246,7 @@ public sealed class TenantMemberLifecycleForTenantSpec : IClassFixture<ApiFixtur
 		using var response = await this._SendAsync(LifecycleAction.Suspend, actor, tenantId, target.UserId);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-		await response.ShouldBeProblemAsync(ResponseKeys.UserSuspended.Value);
+		await response.ShouldBeProblemAsync(ResponseKeys.UserAlreadySuspended.Value);
 	}
 
 	[Fact]

@@ -16,6 +16,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
+import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	useReactivateStaffTenantUserMutation,
 	useRemoveStaffTenantUserMutation,
@@ -182,6 +183,7 @@ export const TenantUserRowActions = ({
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
+				tone={lifecycleConfirmTone(pendingAction)}
 				onConfirm={() => {
 					if (pendingAction) {
 						void performAction(pendingAction);
