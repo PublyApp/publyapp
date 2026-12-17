@@ -83,7 +83,24 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 		var defaultId = (await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, tenantId)).GetRequiredId();
 		var customer = Role.CreateTenantRole(tenantId, "Chef de projet");
 		await db.Context.Role.AddAsync(customer);
-		// Customer roles that merely carry a seeded name, without the seeded flags: never found by the shown name.
+		await db.Context.SaveChangesAsync();
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Roles.VIEW.Key]);
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+
+		using var response = await this._GetAsync(token, tenantId, $"?q={Uri.EscapeDataString(term)}");
+
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
+		Assert.NotNull(result);
+		result.Data.Select(r => r.Id).Should().BeEquivalentTo([isOwner ? ownerId : defaultId]);
+	}
+
+	// Names are unique per tenant, so a customer role can carry a seeded name only where the seed is absent.
+	[Theory]
+	[InlineData("Propriétaire")]
+	[InlineData("Rôle par défaut")]
+	public async Task ItShouldNotFindACustomerRoleThatOnlyCarriesASeededNameByTheShownName(string term) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Roles Search {Guid.NewGuid():N}");
+		await using var db = this._Fixture.OpenDb();
 		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantFullAccess));
 		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantDefault));
 		await db.Context.SaveChangesAsync();
@@ -94,7 +111,7 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 
 		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
 		Assert.NotNull(result);
-		result.Data.Select(r => r.Id).Should().BeEquivalentTo([isOwner ? ownerId : defaultId]);
+		result.Data.Should().BeEmpty();
 	}
 
 	[Fact]
