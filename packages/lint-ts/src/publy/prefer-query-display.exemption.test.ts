@@ -70,8 +70,12 @@ const listDelta = (
 	expected: readonly string[],
 	actual: readonly string[],
 ): string => {
-	const added = actual.filter((value) => !expected.includes(value));
-	const removed = expected.filter((value) => !actual.includes(value));
+	const added = actual.filter((value) => {
+		return !expected.includes(value);
+	});
+	const removed = expected.filter((value) => {
+		return !actual.includes(value);
+	});
 	return `+ [${added.join(', ')}] - [${removed.join(', ')}]`;
 };
 
@@ -183,8 +187,12 @@ const LADDER_SNIPPET = [
 
 const EXEMPT_PATHS: readonly string[] = [
 	'apps/front/src/components/query-display.tsx',
-	...EXPECTED_DATATABLE_EXEMPTIONS.map((screen) => `apps/front/src/${screen}`),
-	...EXPECTED_ALLOWLISTED_ROUTES.map((route) => `apps/front/src/${route}`),
+	...EXPECTED_DATATABLE_EXEMPTIONS.map((screen) => {
+		return `apps/front/src/${screen}`;
+	}),
+	...EXPECTED_ALLOWLISTED_ROUTES.map((route) => {
+		return `apps/front/src/${route}`;
+	}),
 	// Query-definition modules stay out of scope via the component gate.
 	'apps/front/src/lib/query/hooks.tsx',
 ];
@@ -206,14 +214,18 @@ describe('publy/prefer-query-display effective exemption boundary', () => {
 	const ruleTester = new RuleTester();
 
 	ruleTester.run('prefer-query-display-boundary', preferQueryDisplay, {
-		valid: EXEMPT_PATHS.map((filename) => ({
-			code: LADDER_SNIPPET,
-			filename,
-		})),
-		invalid: ENFORCED_PATHS.map((filename) => ({
-			code: LADDER_SNIPPET,
-			filename,
-			errors: [{ messageId: 'preferQueryDisplay' }],
-		})),
+		valid: EXEMPT_PATHS.map((filename) => {
+			return {
+				code: LADDER_SNIPPET,
+				filename,
+			};
+		}),
+		invalid: ENFORCED_PATHS.map((filename) => {
+			return {
+				code: LADDER_SNIPPET,
+				filename,
+				errors: [{ messageId: 'preferQueryDisplay' }],
+			};
+		}),
 	});
 });

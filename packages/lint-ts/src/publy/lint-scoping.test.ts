@@ -219,12 +219,60 @@ const createScopingFixtures = () => {
 		frontManualResponsePath,
 		oldFrontConsolePath,
 		oldFrontDayjsPath,
-		cleanup: () => rmSync(tempRoot, { force: true, recursive: true }),
+		cleanup: () => {
+			return rmSync(tempRoot, { force: true, recursive: true });
+		},
 	};
 };
 
-const uniqueSorted = (values) =>
-	Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
+const uniqueSorted = (values) => {
+	return Array.from(new Set(values)).sort((left, right) => {
+		return left.localeCompare(right);
+	});
+};
+
+const assertMutantLegSilent = (
+	violationPath: string,
+	mutantConfigPath: string,
+) => {
+	// Mutant leg: oxlint either rejects the config outright
+	// ("Plugin 'anti-slop' not found" — the enabled anti-slop/*
+	// rules reference a plugin that is no longer loaded) or loads
+	// without the plugin and stays silent. Both outcomes prove the
+	// specifier is load-bearing; only a clean run WITH anti-slop
+	// diagnostics would be a miss.
+	let mutantRejectedConfig = false;
+	let unwiredDiagnostics: Array<{ code?: string }> = [];
+
+	try {
+		unwiredDiagnostics = runOxlint([violationPath], {
+			oxlintrcPath: mutantConfigPath,
+		}).diagnostics as Array<{ code?: string }>;
+	} catch {
+		mutantRejectedConfig = true;
+	}
+
+	if (mutantRejectedConfig) {
+		assert.ok(
+			true,
+			'removing the conventions extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
+		);
+	} else {
+		const unwiredAntiSlopCodes = unwiredDiagnostics
+			.map((diag) => {
+				return diag.code ?? '';
+			})
+			.filter((code) => {
+				return code.startsWith('anti-slop(');
+			});
+
+		assert.deepStrictEqual(
+			unwiredAntiSlopCodes,
+			[],
+			'removing the conventions extends must silence enabled anti-slop/* rules',
+		);
+	}
+};
 
 describe('rule scoping matrix', () => {
 	describe('plugin entrypoint exports all scoped rules', () => {
@@ -294,7 +342,9 @@ describe('rule scoping matrix', () => {
 			]).diagnostics;
 
 			// Front must report exactly the four portable violations.
-			const frontDiagnosticsCodes = frontDiagnostics.map((diag) => diag.code);
+			const frontDiagnosticsCodes = frontDiagnostics.map((diag) => {
+				return diag.code;
+			});
 
 			assert.deepStrictEqual(
 				uniqueSorted(frontDiagnosticsCodes),
@@ -323,7 +373,9 @@ describe('rule scoping matrix', () => {
 			// cannot leave residue behind. The anti-slop plugin now comes from the
 			// shared conventions config pulled in through `extends`.
 			assert.ok(
-				(config.extends ?? []).some((entry) => entry.includes('conventions')),
+				(config.extends ?? []).some((entry) => {
+					return entry.includes('conventions');
+				}),
 				'.oxlintrc.json must extend the conventions oxlint config — without it every enabled anti-slop/* rule silently stops reporting',
 			);
 
@@ -359,45 +411,15 @@ describe('rule scoping matrix', () => {
 					oxlintrcPath: controlConfigPath,
 				}).diagnostics as Array<{ code?: string }>;
 
-				const wiredCodes = wiredDiagnostics.map((diag) => diag.code ?? '');
+				const wiredCodes = wiredDiagnostics.map((diag) => {
+					return diag.code ?? '';
+				});
 				assert.ok(
 					wiredCodes.includes('anti-slop(no-reflect-get)'),
 					`enabled anti-slop rule must report while the shared plugin is wired, got ${JSON.stringify(wiredCodes)}`,
 				);
 
-				// Mutant leg: oxlint either rejects the config outright
-				// ("Plugin 'anti-slop' not found" — the enabled anti-slop/*
-				// rules reference a plugin that is no longer loaded) or loads
-				// without the plugin and stays silent. Both outcomes prove the
-				// specifier is load-bearing; only a clean run WITH anti-slop
-				// diagnostics would be a miss.
-				let mutantRejectedConfig = false;
-				let unwiredDiagnostics: Array<{ code?: string }> = [];
-
-				try {
-					unwiredDiagnostics = runOxlint([violationPath], {
-						oxlintrcPath: mutantConfigPath,
-					}).diagnostics as Array<{ code?: string }>;
-				} catch {
-					mutantRejectedConfig = true;
-				}
-
-				if (mutantRejectedConfig) {
-					assert.ok(
-						true,
-						'removing the conventions extends makes oxlint reject the config outright (enabled anti-slop/* rules lose their plugin)',
-					);
-				} else {
-					const unwiredAntiSlopCodes = unwiredDiagnostics
-						.map((diag) => diag.code ?? '')
-						.filter((code) => code.startsWith('anti-slop('));
-
-					assert.deepStrictEqual(
-						unwiredAntiSlopCodes,
-						[],
-						'removing the conventions extends must silence enabled anti-slop/* rules',
-					);
-				}
+				assertMutantLegSilent(violationPath, mutantConfigPath);
 			} finally {
 				rmSync(controlConfigPath, { force: true });
 				rmSync(mutantConfigPath, { force: true });

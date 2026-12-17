@@ -107,11 +107,14 @@ const ROOT_CONFIG = JSON.parse(
 ) as OxlintRootConfig;
 const ROOT_RULES = ROOT_CONFIG.rules ?? {};
 
-const isFuncStyleTuple = (value: ConfigValue): value is [string, string] =>
-	Array.isArray(value) &&
-	value.length === 2 &&
-	value[0] === 'error' &&
-	typeof value[1] === 'string';
+const isFuncStyleTuple = (value: ConfigValue): value is [string, string] => {
+	return (
+		Array.isArray(value) &&
+		value.length === 2 &&
+		value[0] === 'error' &&
+		typeof value[1] === 'string'
+	);
+};
 
 const writeFixture = (dir: string, name: string, body: string): string => {
 	const path = join(dir, name);
@@ -398,9 +401,9 @@ const gitIgnoreCheckerForWorkspace = (): GitIgnoreChecker | null => {
 			return new Set();
 		}
 
-		const relativePaths = absolutePaths.map((absolutePath) =>
-			relative(WORKSPACE_ROOT, absolutePath).split(sep).join('/'),
-		);
+		const relativePaths = absolutePaths.map((absolutePath) => {
+			return relative(WORKSPACE_ROOT, absolutePath).split(sep).join('/');
+		});
 		const result = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
 			cwd: WORKSPACE_ROOT,
 			encoding: 'utf8',
@@ -476,9 +479,9 @@ const IGNORED_PREFIXES = [
 const isIgnored = (path: string): boolean => {
 	// Normalize to forward slashes
 	const normalized = path.replace(/\\/g, '/');
-	return IGNORED_PREFIXES.some((pattern) =>
-		matchGlobPattern(pattern, normalized),
-	);
+	return IGNORED_PREFIXES.some((pattern) => {
+		return matchGlobPattern(pattern, normalized);
+	});
 };
 
 // Finds every suppression comment across all text files in a directory tree.
@@ -526,7 +529,9 @@ const scanFuncStyleSuppressions = async (
 			gitIgnoreChecker === null
 				? new Set<string>()
 				: gitIgnoreChecker(
-						visibleEntries.map((entry) => join(dir, entry.name)),
+						visibleEntries.map((entry) => {
+							return join(dir, entry.name);
+						}),
 					);
 
 		for (const entry of visibleEntries) {
@@ -643,7 +648,9 @@ const isReviewableSuppressionReason = (reason: string): boolean => {
 		return false;
 	}
 
-	return !bannedReasonPatterns.some((pattern) => pattern.test(trimmed));
+	return !bannedReasonPatterns.some((pattern) => {
+		return pattern.test(trimmed);
+	});
 };
 
 const countByFileAndSymbol = (
@@ -657,8 +664,9 @@ const countByFileAndSymbol = (
 	return counts;
 };
 
-const funcStyleInventoryKey = (entry: FuncStyleSuppressionEntry): string =>
-	`${entry.file}\x00${entry.symbol}`;
+const funcStyleInventoryKey = (entry: FuncStyleSuppressionEntry): string => {
+	return `${entry.file}\x00${entry.symbol}`;
+};
 
 // Files that have a file-level suppression (block-start or block comment with
 // no specific symbol). These files are entirely exempted from func-style.
@@ -737,10 +745,16 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			const currentPatterns = ROOT_CONFIG.ignorePatterns ?? [];
 			const baselineSet = new Set(BASELINE_IGNORE_PATTERNS);
 
-			const newPatterns = currentPatterns.filter((p) => !baselineSet.has(p));
+			const newPatterns = currentPatterns.filter((p) => {
+				return !baselineSet.has(p);
+			});
 
 			if (newPatterns.length > 0) {
-				const listed = newPatterns.map((p) => JSON.stringify(p)).join(', ');
+				const listed = newPatterns
+					.map((p) => {
+						return JSON.stringify(p);
+					})
+					.join(', ');
 				assert.fail(
 					`adding new ignorePatterns is a decision that must be declared; found new entries: ${listed}. ` +
 						'If the new pattern intentionally hides func-style violations, add it to the ' +
@@ -774,9 +788,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// would always be empty and the leg would never go red on a real
 			// regression; substring match is the only test that actually
 			// observes the rule.
-			const funcStyleDiagnostics = diagnostics.filter((diag) =>
-				(diag.code ?? '').includes('func-style'),
-			);
+			const funcStyleDiagnostics = diagnostics.filter((diag) => {
+				return (diag.code ?? '').includes('func-style');
+			});
 
 			assert.ok(
 				funcStyleDiagnostics.length > 0,
@@ -787,9 +801,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// `function foo() {}` to `const foo = () => {}`, so a fix that
 			// drops the message would make the violation uncorrectable.
 			assert.ok(
-				funcStyleDiagnostics.some((diag) =>
-					/function expression/i.test(diag.message ?? ''),
-				),
+				funcStyleDiagnostics.some((diag) => {
+					return /function expression/i.test(diag.message ?? '');
+				}),
 				`the func-style diagnostic must mention "function expression" in its message; got ${JSON.stringify(funcStyleDiagnostics)}`,
 			);
 		});
@@ -820,9 +834,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// oxlint reports native ESLint rules with a `eslint(<rule>)` code
 			// (see the behavioural leg above); substring match is the only
 			// filter that actually observes the rule.
-			const funcStyleDiagnostics = diagnostics.filter((diag) =>
-				(diag.code ?? '').includes('func-style'),
-			);
+			const funcStyleDiagnostics = diagnostics.filter((diag) => {
+				return (diag.code ?? '').includes('func-style');
+			});
 
 			assert.strictEqual(
 				funcStyleDiagnostics.length,
@@ -839,9 +853,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// See the arrow-only test above: oxlint prefixes native ESLint
 			// rule codes with `eslint(`, so substring match is the only
 			// filter that observes the rule.
-			const funcStyleDiagnostics = diagnostics.filter((diag) =>
-				(diag.code ?? '').includes('func-style'),
-			);
+			const funcStyleDiagnostics = diagnostics.filter((diag) => {
+				return (diag.code ?? '').includes('func-style');
+			});
 
 			assert.strictEqual(
 				funcStyleDiagnostics.length,
@@ -882,7 +896,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 						line?: number;
 						message?: string;
 					}>
-				).filter((diag) => (diag.code ?? '').includes('func-style'));
+				).filter((diag) => {
+					return (diag.code ?? '').includes('func-style');
+				});
 
 				if (funcStyleDiagnostics.length > 0) {
 					// Name the file:line of every offender. A guard that reddens
@@ -1144,14 +1160,18 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// function from review. Each entry must justify why func-style is
 			// inapplicable — trimmed, ≥ 24 chars, no placeholder phrases (same
 			// rule as check-oxlint-disables).
-			const hollow = SUPPRESSION_INVENTORY.filter(
-				(entry) => !isReviewableSuppressionReason(entry.reason),
-			);
+			const hollow = SUPPRESSION_INVENTORY.filter((entry) => {
+				return !isReviewableSuppressionReason(entry.reason);
+			});
 
 			assert.deepStrictEqual(
 				hollow,
 				[],
-				`inventory entries with hollow reasons: ${hollow.map((entry) => `${entry.file}: ${entry.symbol || '(file-level)'} — "${entry.reason}"`).join('; ')}. ` +
+				`inventory entries with hollow reasons: ${hollow
+					.map((entry) => {
+						return `${entry.file}: ${entry.symbol || '(file-level)'} — "${entry.reason}"`;
+					})
+					.join('; ')}. ` +
 					'Every entry must justify why func-style is inapplicable: a trimmed reason of at least ' +
 					`${MIN_SUPPRESSION_REASON_LENGTH} characters, free of placeholder phrases. Inventing an entry ` +
 					'with an empty or hollow reason is a review bypass, not a suppression.',
@@ -1181,7 +1201,11 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 			// from the code and should be removed from the inventory too.
 			assert.ok(
 				stale.length === 0,
-				`stale suppression inventory entries: ${stale.map((e) => `${e.file}: ${e.symbol}`).join(', ')}. ` +
+				`stale suppression inventory entries: ${stale
+					.map((e) => {
+						return `${e.file}: ${e.symbol}`;
+					})
+					.join(', ')}. ` +
 					'Remove these entries from func-style-suppressions.json if the suppression was intentionally removed.',
 			);
 		});
@@ -1233,14 +1257,18 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 
 			if (undocumented.length > 0) {
 				const names = undocumented
-					.map((e) => `${e.file}: ${e.symbol || '(file-level suppression)'}`)
+					.map((e) => {
+						return `${e.file}: ${e.symbol || '(file-level suppression)'}`;
+					})
 					.join('\n  ');
 				assert.fail(`undocumented func-style suppressions found:\n  ${names}`);
 			}
 
 			if (stale.length > 0) {
 				const names = stale
-					.map((e) => `${e.file}: ${e.symbol || '(file-level suppression)'}`)
+					.map((e) => {
+						return `${e.file}: ${e.symbol || '(file-level suppression)'}`;
+					})
 					.join('\n  ');
 				assert.fail(
 					`stale suppression inventory entries (suppression no longer exists in code):\n  ${names}`,
@@ -1283,8 +1311,9 @@ describe('func-style: ["error", "expression"] (#1834 — uniform arrow form)', (
 		// #1854 diff nearly produced in ci-e2e-cleanup.ts (`isDirectRun`
 		// calling `toPosixPath`).
 
-		const analyze = (source: string) =>
-			analyzeModuleOrder('fixture.ts', source);
+		const analyze = (source: string) => {
+			return analyzeModuleOrder('fixture.ts', source);
+		};
 
 		describe('red fixtures — a module-eval call before a later arrow-constant definition is reported', () => {
 			it('flags the reviewer construction: isEntry() calls toPosixPath before the toPosixPath const arrow is defined', () => {
@@ -1633,7 +1662,11 @@ const toPosixPath = (x) => x;
 
 					assert.strictEqual(violations.length, 2);
 					assert.deepStrictEqual(
-						violations.map((violation) => violation.callee).sort(),
+						violations
+							.map((violation) => {
+								return violation.callee;
+							})
+							.sort(),
 						['f', 'toPosixPath'],
 					);
 				});
@@ -1925,10 +1958,9 @@ class Probe {}
 
 		describe('unanalysable input fails loudly (never counts as healthy)', () => {
 			it('throws ModuleOrderAnalysisError on a syntax error', () => {
-				assert.throws(
-					() => analyze('const broken = () => {\n'),
-					ModuleOrderAnalysisError,
-				);
+				assert.throws(() => {
+					return analyze('const broken = () => {\n');
+				}, ModuleOrderAnalysisError);
 			});
 
 			it('the analysis error names the file', () => {
@@ -2067,12 +2099,13 @@ class Probe {}
 
 					if (violations.length > 0) {
 						const names = violations
-							.map(
-								(violation) =>
+							.map((violation) => {
+								return (
 									`${violation.file}:${violation.line}:${violation.column} — ${violation.callee} ` +
 									`(declared ${violation.declaredAtLine}:${violation.declaredAtColumn}) ` +
-									`${violation.kind} via ${[...violation.chain, violation.callee].join(' -> ')}`,
-							)
+									`${violation.kind} via ${[...violation.chain, violation.callee].join(' -> ')}`
+								);
+							})
 							.join('\n  ');
 						assert.fail(
 							`module-eval call before arrow-constant definition:\n  ${names}`,
@@ -2149,14 +2182,18 @@ class Probe {}
 					const foundEntries = await scanFuncStyleSuppressions(WORKSPACE_ROOT, [
 						dirname(plantedWorktreeFile),
 					]);
-					const worktreeEntries = foundEntries.filter((entry) =>
-						entry.file.startsWith('.worktrees/proof-1909/'),
-					);
+					const worktreeEntries = foundEntries.filter((entry) => {
+						return entry.file.startsWith('.worktrees/proof-1909/');
+					});
 
 					assert.deepStrictEqual(
 						worktreeEntries,
 						[],
-						`the scanner must skip the git-ignored .worktrees/ directory; found ${worktreeEntries.map((entry) => `${entry.file}: ${entry.symbol}`).join(', ')}`,
+						`the scanner must skip the git-ignored .worktrees/ directory; found ${worktreeEntries
+							.map((entry) => {
+								return `${entry.file}: ${entry.symbol}`;
+							})
+							.join(', ')}`,
 					);
 				} finally {
 					removePlanted();
@@ -2174,9 +2211,9 @@ class Probe {}
 					const foundEntries = await scanFuncStyleSuppressions(WORKSPACE_ROOT, [
 						dirname(plantedTrackedFile),
 					]);
-					const found = foundEntries.filter((entry) =>
-						entry.file.startsWith('apps/front/proof-1909-not-ignored/'),
-					);
+					const found = foundEntries.filter((entry) => {
+						return entry.file.startsWith('apps/front/proof-1909-not-ignored/');
+					});
 
 					assert.strictEqual(
 						found.length,

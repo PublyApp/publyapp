@@ -86,7 +86,9 @@ const QUERY_FLAG_FIELDS: ReadonlySet<string> = new Set([
 	'error',
 ]);
 
-const isHookLikeName = (name: string): boolean => /^use[A-Z]/.test(name);
+const isHookLikeName = (name: string): boolean => {
+	return /^use[A-Z]/.test(name);
+};
 
 /**
  * Hooks that match the `use*Query` shape but do not return a TanStack Query
@@ -94,11 +96,15 @@ const isHookLikeName = (name: string): boolean => /^use[A-Z]/.test(name);
  */
 const NON_DATA_QUERY_HOOKS: ReadonlySet<string> = new Set(['useMediaQuery']);
 
-const isQueryHookName = (name: string): boolean =>
-	!NON_DATA_QUERY_HOOKS.has(name) &&
-	(/^use[A-Z].*Query$/.test(name) || name === 'useQuery');
-const isMutationHookName = (name: string): boolean =>
-	name === 'useMutation' || /^use[A-Z].*Mutation$/.test(name);
+const isQueryHookName = (name: string): boolean => {
+	return (
+		!NON_DATA_QUERY_HOOKS.has(name) &&
+		(/^use[A-Z].*Query$/.test(name) || name === 'useQuery')
+	);
+};
+const isMutationHookName = (name: string): boolean => {
+	return name === 'useMutation' || /^use[A-Z].*Mutation$/.test(name);
+};
 
 /** Allow-listed implementation + state-machine + DataTable + query-def paths. */
 export const EXCLUDED_RELATIVE_PREFIXES: readonly string[] = [
@@ -135,9 +141,9 @@ const isExcludedFile = (relativePath: string): boolean => {
 	if (EXCLUDED_DATATABLE_RELATIVE_PATHS.includes(relativePath)) {
 		return true;
 	}
-	return EXCLUDED_RELATIVE_PREFIXES.some((prefix) =>
-		relativePath.startsWith(prefix),
-	);
+	return EXCLUDED_RELATIVE_PREFIXES.some((prefix) => {
+		return relativePath.startsWith(prefix);
+	});
 };
 
 /** Locally-declared JSX-returning callback node (a hoisted render prop). */
@@ -414,10 +420,13 @@ const queryFieldRef = (
 	return null;
 };
 
-const isConditionalExpr = (node: ESTree.Node | null | undefined): boolean =>
-	node !== null &&
-	node !== undefined &&
-	(node.type === 'ConditionalExpression' || node.type === 'LogicalExpression');
+const isConditionalExpr = (node: ESTree.Node | null | undefined): boolean => {
+	return (
+		node !== null &&
+		node !== undefined &&
+		(node.type === 'ConditionalExpression' || node.type === 'LogicalExpression')
+	);
+};
 
 /**
  * Prop names that make a whole query result "handed over": `query` or a
@@ -425,8 +434,9 @@ const isConditionalExpr = (node: ESTree.Node | null | undefined): boolean =>
  * prove the receiver renders the result through `QueryDisplay`, so it does not
  * silence the rule (review H finding 1: `<Foo people={q} />` used to count).
  */
-const isQueryPropName = (name: string): boolean =>
-	name === 'query' || name.endsWith('Query');
+const isQueryPropName = (name: string): boolean => {
+	return name === 'query' || name.endsWith('Query');
+};
 
 /**
  * Names handed WHOLE to a component: a JSX attribute named `query` or ending
@@ -516,7 +526,9 @@ const findUnconsumedQueryDeclarators = (
 			unconsumed.push(declarator);
 			continue;
 		}
-		const isConsumed = [...root.names].some((name) => consumed.has(name));
+		const isConsumed = [...root.names].some((name) => {
+			return consumed.has(name);
+		});
 		if (!isConsumed) {
 			unconsumed.push(declarator);
 		}
@@ -779,7 +791,9 @@ const scan = (
 				return;
 			}
 			default: {
-				forEachAstChild(node, (child) => scanInner(child, conditional, false));
+				forEachAstChild(node, (child) => {
+					return scanInner(child, conditional, false);
+				});
 			}
 		}
 	};

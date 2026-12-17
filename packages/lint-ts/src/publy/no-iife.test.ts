@@ -42,12 +42,16 @@ describe('plugin entrypoint wiring (@org/lint-ts)', () => {
 // -- RuleTester cases ---------------------------------------------------------
 // Cases use TypeScript syntax (`declare`, `as`, `satisfies`, `!`, `<T>`
 // assertions), so every snippet is linted as a `.ts` file.
-const v = (code) => ({ code, filename: 'file.ts' });
-const i = (code) => ({
-	code,
-	filename: 'file.ts',
-	errors: [{ messageId: 'noIife' }],
-});
+const v = (code) => {
+	return { code, filename: 'file.ts' };
+};
+const i = (code) => {
+	return {
+		code,
+		filename: 'file.ts',
+		errors: [{ messageId: 'noIife' }],
+	};
+};
 
 const ruleTester = new RuleTester();
 

@@ -19,11 +19,13 @@ const FRONT_COMPONENT_RELATIVE_PATHS: readonly string[] = [
 	'routes/',
 ];
 
-export const normalizeFilename = (filename: string): string =>
-	filename.replaceAll('\\', '/');
+export const normalizeFilename = (filename: string): string => {
+	return filename.replaceAll('\\', '/');
+};
 
-const hasPrefix = (filename: string, prefix: string): boolean =>
-	filename.startsWith(prefix) || filename.includes(`/${prefix}`);
+const hasPrefix = (filename: string, prefix: string): boolean => {
+	return filename.startsWith(prefix) || filename.includes(`/${prefix}`);
+};
 
 const findPrefixIndex = (filename: string, prefix: string): number => {
 	if (filename.startsWith(prefix)) {
@@ -55,7 +57,11 @@ export const getSourceRelativePath = (
 const hasAllowedExtension = (
 	filename: string,
 	extensions: readonly string[],
-): boolean => extensions.some((extension) => filename.endsWith(extension));
+): boolean => {
+	return extensions.some((extension) => {
+		return filename.endsWith(extension);
+	});
+};
 
 export const isUnderFrontSource = (
 	filename: string,
@@ -63,7 +69,9 @@ export const isUnderFrontSource = (
 ): boolean => {
 	const normalizedFilename = normalizeFilename(filename);
 
-	return sourcePrefixes.some((prefix) => hasPrefix(normalizedFilename, prefix));
+	return sourcePrefixes.some((prefix) => {
+		return hasPrefix(normalizedFilename, prefix);
+	});
 };
 
 export const isFrontSourceFile = (
@@ -82,7 +90,11 @@ export const isFrontSourceFile = (
 const isPathUnderRelativePrefix = (
 	relativePath: string,
 	prefixes: readonly string[],
-): boolean => prefixes.some((prefix) => relativePath.startsWith(prefix));
+): boolean => {
+	return prefixes.some((prefix) => {
+		return relativePath.startsWith(prefix);
+	});
+};
 
 export const isFrontComponentTsxFile = (filename: string): boolean => {
 	const normalizedFilename = normalizeFilename(filename);
