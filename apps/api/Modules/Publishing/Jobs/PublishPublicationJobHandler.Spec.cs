@@ -46,12 +46,15 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	private static async Task<SeededPublication> _SeedAsync(
 		AppDbContext db,
-		PublicationStatus status
+		PublicationStatus status,
+		PublyApp.Api.Modules.Tenants.Entities.TenantStatus tenantStatus = PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active,
+		bool tenantDeleted = false
 	) {
 		var tenant = new PublyApp.Api.Modules.Tenants.Entities.Tenant {
 			Name = $"pub-job-{Guid.NewGuid():N}",
 			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active,
+			Status = tenantStatus,
+			IsDeleted = tenantDeleted,
 			MaxUsers = 10,
 		};
 		var user = new User {
@@ -442,6 +445,41 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	// #2184: a disabled provider stops publishing for connected accounts too, with a
 	// cause the user can read; nothing reaches the provider.
+	// #1488: the organisation may be suspended or deleted between the due scan and the run.
+	[Theory]
+	[InlineData(PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended, false)]
+	[InlineData(PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active, true)]
+	public async Task ItShouldPauseAndSendNothingWhenTheOrganisationIsUnusable(
+		PublyApp.Api.Modules.Tenants.Entities.TenantStatus tenantStatus,
+		bool tenantDeleted
+	) {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(
+			db, PublicationStatus.InProgress, tenantStatus, tenantDeleted
+		);
+		var publishProvider = new FakePublishProvider(new PublishResult.Published("remote-1", "https://example/1"));
+		var sessions = FakeSessions.Opened();
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, sessions, null);
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.LastError.Should().Be(PublicationPauseCauses.OrganisationUnusable);
+		publishProvider.Requests.Should().BeEmpty("nothing goes out for an unusable organisation");
+		sessions.Opens.Should().Be(0, "not even a session is opened");
+	}
+
 	[Fact]
 	public async Task ItShouldFailWithAClearCauseAndSendNothingWhenTheOperatorDisabledTheProvider() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);

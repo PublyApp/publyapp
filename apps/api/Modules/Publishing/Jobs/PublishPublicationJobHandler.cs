@@ -12,6 +12,7 @@ using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
+using PublyApp.Api.Modules.Tenants.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Jobs;
 
@@ -95,6 +96,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	) {
 		var run = new _Run();
 		var stop = await this._StartAsync(run, context, cancellationToken);
+		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._ResolveContentAsync(run, cancellationToken);
 		stop ??= await this._PrecheckAsync(run, cancellationToken);
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
@@ -134,6 +136,34 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// #1488: the organisation may have been suspended or deleted between the due scan and
+	/// this run. Checked before any session, reconcile or provider call, so nothing goes
+	/// out. Paused (not failed): the journal and stored segments stay as they are, so a
+	/// member's retry after reactivation still reconciles an uncertain earlier write and
+	/// never posts twice.
+	/// </summary>
+	private async Task<JobOutcome?> _PauseIfOrganisationUnusableAsync(
+		_Run run,
+		CancellationToken cancellationToken
+	) {
+		var tenantId = run.Publication.TenantId;
+		if (await this._Db.Tenant.Where(Tenant.IsUsable).AnyAsync(t => t.Id == tenantId, cancellationToken)) {
+			return null;
+		}
+
+		await this._Transitions.MarkPausedAsync(
+			new MarkPublicationPausedArgs(
+				run.PublicationId,
+				tenantId,
+				PublicationPauseCauses.OrganisationUnusable,
+				PublicationFailureCategory.RetryLater
+			),
+			cancellationToken
+		);
+		return JobOutcome.Succeeded;
 	}
 
 	private async Task<JobOutcome?> _ResolveContentAsync(

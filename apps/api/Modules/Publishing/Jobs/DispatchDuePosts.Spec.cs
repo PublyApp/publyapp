@@ -13,6 +13,7 @@ using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
+using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -75,12 +76,15 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 	private static async Task<Guid> _SeedPublicationAsync(
 		AppDbContext db,
 		PublicationStatus status,
-		DateTime scheduledAtUtc
+		DateTime scheduledAtUtc,
+		TenantStatus tenantStatus = TenantStatus.Active,
+		bool tenantDeleted = false
 	) {
-		var tenant = new PublyApp.Api.Modules.Tenants.Entities.Tenant {
+		var tenant = new Tenant {
 			Name = $"due-{Guid.NewGuid():N}",
 			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active,
+			Status = tenantStatus,
+			IsDeleted = tenantDeleted,
 			MaxUsers = 10,
 		};
 		var user = new User {
@@ -220,5 +224,37 @@ public sealed class DispatchDuePostsSpec : IClassFixture<ApiFixture> {
 
 		outcome.Should().Be(JobOutcome.Succeeded);
 		enqueuer.Calls.Should().BeEmpty("nothing is due");
+	}
+
+	[Theory]
+	[InlineData(TenantStatus.Suspended, false)]
+	[InlineData(TenantStatus.Active, true)]
+	public async Task ItShouldPauseADuePublicationOfAnUnusableTenantInsteadOfEnqueuingIt(
+		TenantStatus tenantStatus,
+		bool tenantDeleted
+	) {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var unusable = await DispatchDuePostsSpec._SeedPublicationAsync(
+			db, PublicationStatus.Scheduled, DateTime.UtcNow.AddMinutes(-5), tenantStatus, tenantDeleted
+		);
+		var usable = await DispatchDuePostsSpec._SeedPublicationAsync(
+			db, PublicationStatus.Scheduled, DateTime.UtcNow.AddMinutes(-5)
+		);
+		var enqueuer = new RecordingEnqueuer();
+
+		var outcome = await DispatchDuePostsSpec._NewJob(db, enqueuer)
+			.HandleAsync(DispatchDuePostsSpec._NewContext(), CancellationToken.None);
+
+		outcome.Should().Be(JobOutcome.Succeeded);
+		enqueuer.Calls.Select(c => c.PublicationId).Should().Contain(usable)
+			.And.NotContain(unusable, "nothing is sent for an unusable organisation");
+
+		await using var verifyDb = this._Fixture.OpenDb();
+		var row = await verifyDb.Context.Publication.AsNoTracking().SingleAsync(p => p.Id == unusable);
+		row.Status.Should().Be(
+			PublicationStatus.Paused,
+			"left Scheduled it would all go out at once after reactivation"
+		);
+		row.LastError.Should().Be(PublicationPauseCauses.OrganisationUnusable);
 	}
 }
