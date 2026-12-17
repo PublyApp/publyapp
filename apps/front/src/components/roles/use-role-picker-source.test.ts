@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
 	useRolePickerState,
@@ -23,11 +23,38 @@ const page = (
 	...patch,
 });
 
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 describe('useRolePickerState', () => {
+	test('typing fires one query once the typing pauses, not one per keystroke', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		for (const text of ['c', 'co', 'com']) {
+			act(() => result.current.setSearch(text));
+			act(() => {
+				vi.advanceTimersByTime(100);
+			});
+			expect(result.current.q).toBeUndefined();
+		}
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+
+		expect(result.current.q).toBe('com');
+	});
+
 	test('searches with the trimmed text, from the first page', () => {
 		const { result } = renderHook(() => useRolePickerState<Row>());
 
 		act(() => result.current.setSearch('  pro  '));
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
 
 		expect(result.current.q).toBe('pro');
 		expect(result.current.cursor).toBeUndefined();
@@ -49,6 +76,9 @@ describe('useRolePickerState', () => {
 		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
 
 		act(() => result.current.setSearch('x'));
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
 
 		expect(result.current.cursor).toBeUndefined();
 		expect(result.current.view(page(['x1'], null)).rows).toEqual([

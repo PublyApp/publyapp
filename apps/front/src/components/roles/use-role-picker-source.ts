@@ -1,7 +1,11 @@
-import { useDeferredValue, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createDebouncer } from '~/components/table/debouncer';
+
+/** How long typing must pause before the server is asked (the table search's). */
+const SEARCH_DEBOUNCE_MS = 300;
 
 /** One page of a role search, whatever query produced it. */
-export type RolePage<TRow> = {
+type RolePage<TRow> = {
 	rows: TRow[];
 	nextCursor: string | null;
 };
@@ -38,16 +42,23 @@ const mergeById = <TRow extends { id: string }>(
  */
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
-	// Typing never fires a request per keystroke: the query follows the deferred value.
-	const settled = useDeferredValue(search.trim());
+	// Typing never fires a request per keystroke: the query follows the text once
+	// typing pauses, and a pending run is dropped by the next keystroke.
+	const [settled, setSettled] = useState('');
+	const trimmed = search.trim();
+	useEffect(() => {
+		const debouncer = createDebouncer(SEARCH_DEBOUNCE_MS);
+		debouncer.schedule(() => setSettled(trimmed));
+
+		return debouncer.cancel;
+	}, [trimmed]);
 	const [loaded, setLoaded] = useState<Loaded<TRow> | null>(null);
 	const base = loaded?.scope === settled ? loaded : null;
 
 	const view = (page: RolePageQuery<TRow>) => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
-		const isSettling =
-			search.trim() !== settled || page.isPlaceholderData === true;
+		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
 		let status: 'pending' | 'ready' | 'error' = 'ready';
 		if (page.isError) {
 			status = 'error';

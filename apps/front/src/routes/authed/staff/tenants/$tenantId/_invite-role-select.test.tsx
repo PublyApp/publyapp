@@ -6,13 +6,17 @@ import {
 	fireEvent,
 	render,
 	screen,
+	renderHook,
 	waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { useStaffTenantRolesQuery } from '~/lib/query/staff-tenant-roles';
+import type {
+	StaffTenantRoleRow,
+	useStaffTenantRolesQuery,
+} from '~/lib/query/staff-tenant-roles';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
@@ -61,6 +65,10 @@ vi.mock('~/lib/should-logout-for-failure', () => ({
 }));
 
 import { InviteRoleSelect } from './_invite-role-select';
+import {
+	KnownRolesContext,
+	useInviteRoleSource,
+} from './_use-invite-role-source';
 
 type RolesQueryResult = ReturnType<typeof useStaffTenantRolesQuery>;
 
@@ -236,9 +244,9 @@ describe('InviteRoleSelect', () => {
 		});
 		await waitFor(() => expect(screen.getByText('Other')).toBeTruthy());
 
-		expect(document.querySelector('.publy-detail-chip')?.textContent).toContain(
-			'Kept Role',
-		);
+		expect(
+			document.querySelector('[role=toolbar] > div')?.textContent,
+		).toContain('Kept Role');
 	});
 
 	// Fatal-error render gate (tenants.tsx pattern): a session-killing failure
@@ -295,5 +303,22 @@ describe('InviteRoleSelect', () => {
 		await openPicker();
 
 		expect(screen.getByText(/No roles are available/)).toBeTruthy();
+	});
+
+	test('a role found in one picker keeps its name in the pickers of rows added later', () => {
+		const known = new Map<string, StaffTenantRoleRow>();
+		const wrapper = ({ children }: { children: ReactNode }) =>
+			createElement(KnownRolesContext.Provider, { value: known }, children);
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			pageOf([{ id: 'zebra-id', name: 'Zebra', isDefault: false }]),
+		);
+		renderHook(() => useInviteRoleSource('tenant-1'), { wrapper });
+
+		mocks.useStaffTenantRolesQuery.mockReturnValue(pageOf([]));
+		const { result } = renderHook(() => useInviteRoleSource('tenant-1'), {
+			wrapper,
+		});
+
+		expect(result.current.toSelected(['zebra-id'])[0]?.label).toBe('Zebra');
 	});
 });

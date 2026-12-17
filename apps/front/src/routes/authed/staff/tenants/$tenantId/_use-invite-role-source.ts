@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	toRoleLoadErrorMessage,
@@ -16,23 +16,25 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { inviteRolesQuery } from './_queries';
 
-/** The staff invite forms keep role ids; the picker needs labelled options.
- * Every role seen on any page this session is remembered, so a chip keeps its
- * translated name after its role leaves the loaded page. */
+/** Every role seen by any picker of the drawer, by id. The drawer provides one
+ * map to all its pickers, so a row added later (pasted e-mails) shows the name
+ * of a role found by search in another picker, never its id. */
+export const KnownRolesContext = createContext<Map<
+	string,
+	StaffTenantRoleRow
+> | null>(null);
+
+/** The staff invite forms keep role ids; the picker needs labelled options. */
 const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
-	const [known, setKnown] = useState(
-		() => new Map<string, StaffTenantRoleRow>(),
-	);
-	const merged = new Map([
-		...known,
-		...rows.map((row) => [row.id, row] as const),
-	]);
-	// Folded in while rendering (not in an effect): a chip never lags a render behind.
-	if (merged.size !== known.size) {
-		setKnown(merged);
+	const [own] = useState(() => new Map<string, StaffTenantRoleRow>());
+	const known = useContext(KnownRolesContext) ?? own;
+	// Remembered while rendering (a ref-like cache, no state): a chip never
+	// lags a render behind, and no picker has to re-render the others.
+	for (const row of rows) {
+		known.set(row.id, row);
 	}
 
-	return merged;
+	return known;
 };
 
 /** The staff side of the shared role picker: only its query differs. */

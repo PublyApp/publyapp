@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 
 import { InviteTenantUserDrawer } from './_invite-user-drawer';
+import { KnownRolesProvider } from './_known-roles-provider';
 
 export const InviteTenantUserDrawerHost = ({
 	tenantId,
@@ -49,15 +50,17 @@ export const InviteTenantUserDrawerHost = ({
 
 	return (
 		<>
-			<InviteTenantUserDrawer
-				tenantId={tenantId}
-				isOpen={isOpen}
-				onOpenChange={setInviteDrawerOpen}
-				onInvited={handleInvited}
-				onSessionExpired={onSessionExpired}
-				onDirtyChange={setIsInviteFormDirty}
-				finalFocusRef={finalFocusRef}
-			/>
+			<KnownRolesProvider>
+				<InviteTenantUserDrawer
+					tenantId={tenantId}
+					isOpen={isOpen}
+					onOpenChange={setInviteDrawerOpen}
+					onInvited={handleInvited}
+					onSessionExpired={onSessionExpired}
+					onDirtyChange={setIsInviteFormDirty}
+					finalFocusRef={finalFocusRef}
+				/>
+			</KnownRolesProvider>
 			<ConfirmDialog
 				isOpen={inviteDrawerBlocker.status === 'blocked'}
 				title={t('unsaved-changes-dialog-title')}

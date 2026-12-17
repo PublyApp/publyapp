@@ -15,6 +15,8 @@ export type RolePickerOption = {
 	id: string;
 	label: string;
 	description: string | null;
+	/** The organisation's default role: shown with a « Default » badge. */
+	isDefault?: boolean;
 	disabledReason?: string;
 };
 
@@ -31,6 +33,9 @@ export const toRolePickerOption = (
 		label: displayRoleName(row, t),
 		description: displayRoleDescription(row, t),
 	};
+	if (row.isDefault) {
+		option.isDefault = true;
+	}
 	if (disabledReason !== undefined) {
 		option.disabledReason = disabledReason;
 	}
