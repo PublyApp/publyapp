@@ -93,6 +93,19 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
+	const translateImageTooLarge = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const maxBytes = asPositiveInteger(extensions.maxBytes);
+		if (maxBytes === undefined) {
+			return undefined;
+		}
+
+		return t('common:image-too-large', {
+			size: formatBytes(maxBytes, i18n.language, 'limit'),
+		});
+	};
+
 	// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
 	const translateRolesLimit = (
 		extensions: Record<string, unknown>,
@@ -113,13 +126,7 @@ export const useResponseMessageTranslator = () => {
 		// Names the size limit from the problem's `maxBytes` (decimal units, in the
 		// user's language) instead of a raw byte count (#2421).
 		if (IMAGE_TOO_LARGE_PROBLEMS.has(translationKey)) {
-			const maxBytes = asPositiveInteger(extensions.maxBytes);
-			if (maxBytes === undefined) {
-				return undefined;
-			}
-			return t('common:image-too-large', {
-				size: formatBytes(maxBytes, i18n.language, 'limit'),
-			});
+			return translateImageTooLarge(extensions);
 		}
 
 		// The publish-time content refusals carry the key and structured members only: the
