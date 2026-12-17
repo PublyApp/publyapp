@@ -22,7 +22,6 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
 	providerHasVisibility,
-	providerLabelKey,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
 import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
@@ -64,6 +63,7 @@ import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
+import { providerLabel } from './_provider-label';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
 import {
 	type ReconnectMismatch,
@@ -130,7 +130,7 @@ const buildColumns = (
 						{/* Below 768 px the network and status columns are hidden: they
 						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
-							<span>{t(providerLabelKey(row.original.provider))}</span>
+							<span>{providerLabel(row.original.provider, t)}</span>
 							<IntegrationsStatusPill row={row.original} />
 						</span>
 					</>
@@ -142,7 +142,7 @@ const buildColumns = (
 			header: t('col-provider'),
 			enableSorting: false,
 			meta: { width: '110px', hideBelow: 768 },
-			cell: ({ row }) => t(providerLabelKey(row.original.provider)),
+			cell: ({ row }) => providerLabel(row.original.provider, t),
 		},
 		{
 			id: 'status',
