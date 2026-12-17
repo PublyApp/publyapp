@@ -80,6 +80,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public Guid? KeyConnectionId { get; set; }
 		public int PublishedNow { get; set; }
 		public Guid? OpenAttempt { get; set; }
+		// The open write is the resend of an earlier doubtful one (#2886).
+		public bool OpenIsResend { get; set; }
 		// Set when reconcile confirmed a same-key resend: close the old journal row only
 		// once the new pre-write journal row is about to commit (never before the key read).
 		public bool SupersedeOnNextWrite { get; set; }
@@ -629,7 +631,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			},
 			cancellationToken
 		);
-		await this._ResolveOpenAttemptAsync(run.OpenAttempt, result, cancellationToken);
+		await this._ResolveOpenAttemptAsync(run, result, cancellationToken);
 
 		var progress = PublishPublicationJobHandler._Progress(
 			run.Completed.Count + run.PublishedNow, run.Total
@@ -644,6 +646,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
 		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
 		publication.AggregatorConnectionId = aggregated ? run.KeyConnectionId : null;
+		run.OpenIsResend = run.SupersedeOnNextWrite;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
 				publication.TenantId,
@@ -916,11 +919,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 	/// <summary>Records how the write that was just attempted ended, on its journal row.</summary>
 	private async Task _ResolveOpenAttemptAsync(
-		Guid? attemptId,
+		_Run run,
 		PublishResult result,
 		CancellationToken cancellationToken
 	) {
-		if (attemptId is not { } id) {
+		if (run.OpenAttempt is not { } id) {
 			return;
 		}
 
@@ -932,6 +935,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			PublishResult.Ambiguous => (SubmissionState.Unknown, null, null),
 			// A status is confirmed live: a re-issue must still look for it, never post again.
 			PublishResult.ContentFailure { StatusExists: true } => (SubmissionState.Unknown, null, null),
+			// #2886: a refused resend says nothing about the write it replaced, which may be online:
+			// it stays unresolved so cancel, new time and retry still look it up.
+			_ when run.OpenIsResend => (SubmissionState.Unknown, null, null),
 			_ => (SubmissionState.Rejected, null, null),
 		};
 		await this._Journal.ResolveAsync(

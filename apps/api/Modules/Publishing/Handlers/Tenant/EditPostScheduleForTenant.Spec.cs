@@ -116,14 +116,28 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		};
 		db.Context.SocialAccount.Add(account);
 		await db.Context.SaveChangesAsync();
-		db.Context.Publication.Add(new Publication {
+		var parked = new Publication {
 			TenantId = tenantId,
 			PostId = sample.PostId,
 			SocialAccountId = account.GetRequiredId(),
 			Status = PublicationStatus.Paused,
+			FailureCategory = PublicationFailureCategory.NeedsReview,
+			FailureReason = PublicationFailureReason.AlreadyMaybePublished,
 			ScheduledAtUtc = sample.ScheduledAtUtc,
 			ScheduledTimeZone = sample.ScheduledTimeZone,
 			IdempotencyKey = "paused-seed",
+		};
+		db.Context.Publication.Add(parked);
+		await db.Context.SaveChangesAsync();
+		db.Context.PublishAttempt.Add(new PublishAttempt {
+			TenantId = tenantId,
+			PublicationId = parked.GetRequiredId(),
+			SegmentPosition = 0,
+			AttemptNumber = 1,
+			Operation = "create_post",
+			ContentFingerprint = "fp",
+			IdempotencyKey = "paused-seed",
+			SubmissionState = SubmissionState.Unknown,
 		});
 		await db.Context.SaveChangesAsync();
 
@@ -142,6 +156,8 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		var rows = await verify.Context.Publication.AsNoTracking()
 			.Where(p => p.PostId == Guid.Parse(postId) && !p.IsDeleted).ToListAsync();
 		rows.Should().HaveCount(3).And.OnlyContain(p => p.Status == PublicationStatus.Scheduled);
+		(await verify.Context.PublishAttempt.AsNoTracking().SingleAsync(a => a.PublicationId == parked.Id))
+			.SubmissionState.Should().Be(SubmissionState.Unknown, "the job still looks the earlier write up before any send");
 	}
 
 	[Fact]
