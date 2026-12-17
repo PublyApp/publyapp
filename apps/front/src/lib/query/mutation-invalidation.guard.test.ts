@@ -618,7 +618,7 @@ const REGISTRY = {
 		run: async () => {
 			const mod = await import('./tenant-members');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateTenantMembers(client, TENANT_ID),
+				mod.invalidateTenantMembers(client),
 			);
 			expectListCovered(
 				'tenant-members',

@@ -103,10 +103,9 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 /** A member's status or membership changed: every cached roster page is stale. */
 export const invalidateTenantMembers = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-	tenantId: string,
 ) =>
 	queryClient.invalidateQueries({
-		queryKey: tenantMembersApi.members.getKey({ tenantId }),
+		queryKey: tenantMembersApi.members.getKey(),
 	});
 
 /** The three row actions; each refreshes the roster once it succeeded. */

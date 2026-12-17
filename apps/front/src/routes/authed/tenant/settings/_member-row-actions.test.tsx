@@ -54,9 +54,9 @@ import { handleMutationError, handleMutationSuccess } from '~/router';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import {
 	getMemberActionAvailability,
-	MemberRowActions,
 	type MemberActor,
-} from './_member-row-actions';
+} from './_member-action-availability';
+import { MemberRowActions } from './_member-row-actions';
 
 const ALL = new Set<string>([
 	TENANT_PERMISSION.membersSuspend,

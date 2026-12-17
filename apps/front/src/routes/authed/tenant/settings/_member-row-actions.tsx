@@ -5,7 +5,13 @@ import {
 	IconRefresh,
 	type TablerIcon,
 } from '@tabler/icons-react';
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import {
+	createContext,
+	type ReactNode,
+	useContext,
+	useMemo,
+	useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { Button } from '~/components/ui/button';
@@ -20,78 +26,18 @@ import {
 	TooltipTrigger,
 } from '~/components/ui/tooltip';
 import {
-	TENANT_PERMISSION,
-	type EffectivePermissions,
-} from '~/lib/permissions/effective-permissions';
-import {
 	useTenantMemberActionMutations,
 	type TenantMemberActionVariables,
 } from '~/lib/query/tenant-members';
 
-type MemberActionKind = 'suspend' | 'reactivate' | 'remove';
-
-type MemberTarget = {
-	id: string;
-	displayName: string;
-	isFullAccess: boolean;
-	status: string | null;
-};
-
-/** Who is acting. `isFullAccess` stays `undefined` while the actor's own row
- * is not on the loaded page: the API then has the last word. */
-export type MemberActor = {
-	userId: string | null;
-	isFullAccess: boolean | undefined;
-	can: EffectivePermissions['can'];
-};
-
-type Availability = Record<MemberActionKind, boolean>;
-
-const NOTHING: Availability = {
-	suspend: false,
-	reactivate: false,
-	remove: false,
-};
-
-const isSelf = (member: MemberTarget, actor: MemberActor) =>
-	actor.userId !== null && member.id === actor.userId;
-
-const availabilityFor = (
-	member: MemberTarget,
-	actor: MemberActor,
-): Availability => {
-	const status = member.status?.trim().toLowerCase();
-	const canSuspend = actor.can(TENANT_PERMISSION.membersSuspend);
-
-	return {
-		suspend: canSuspend && status === 'active',
-		reactivate: canSuspend && status === 'suspended',
-		remove: actor.can(TENANT_PERMISSION.membersRemove),
-	};
-};
-
-/** Which actions a row offers. Mirrors the API refusals the page already has
- * the data for (own account, owner row for a non-owner), so no click is offered
- * that can only fail; the other refusals (last admin, race) come back as a
- * toast. */
-export const getMemberActionAvailability = (
-	member: MemberTarget,
-	actor: MemberActor,
-): Availability => {
-	// An owner row is closed once the actor is known not to be an owner.
-	if (
-		isSelf(member, actor) ||
-		(member.isFullAccess && actor.isFullAccess === false)
-	) {
-		return NOTHING;
-	}
-
-	return availabilityFor(member, actor);
-};
-
-/** True when the actor may act on at least one kind of row. */
-export const canActOnMembers = (can: EffectivePermissions['can']) =>
-	can(TENANT_PERMISSION.membersSuspend) || can(TENANT_PERMISSION.membersRemove);
+import {
+	getMemberActionAvailability,
+	isSelf,
+	type Availability,
+	type MemberActionKind,
+	type MemberActor,
+	type MemberTarget,
+} from './_member-action-availability';
 
 /** Strategy table: what differs per action is data, the flow is written once. */
 const ACTIONS = {
@@ -196,7 +142,7 @@ const MemberActionDialog = ({
 	const copy = ACTIONS[shown];
 	const values = {
 		name,
-		tenant: tenantName ?? t('member-action-this-organization'),
+		tenant: tenantName ?? t('settings:member-action-this-organization'),
 	};
 
 	return (
@@ -240,6 +186,16 @@ export const MemberRowActions = ({
 	const [pending, setPending] = useState<MemberActionKind | null>(null);
 	const mutations = useTenantMemberActionMutations();
 	const availability = getMemberActionAvailability(member, actor);
+	const { suspend, reactivate, remove } = availability;
+	const isPending = Object.values(mutations).some((m) => m.isPending);
+	const contextValue = useMemo(
+		() => ({
+			availability: { suspend, reactivate, remove },
+			request: setPending,
+			isPending,
+		}),
+		[suspend, reactivate, remove, isPending],
+	);
 
 	if (isSelf(member, actor)) {
 		return <SelfRowHint name={member.displayName} />;
@@ -248,7 +204,6 @@ export const MemberRowActions = ({
 		return null;
 	}
 
-	const isPending = Object.values(mutations).some((m) => m.isPending);
 	const confirm = () => {
 		if (pending === null) {
 			return;
@@ -263,9 +218,7 @@ export const MemberRowActions = ({
 	};
 
 	return (
-		<MemberRowActionsContext.Provider
-			value={{ availability, request: setPending, isPending }}
-		>
+		<MemberRowActionsContext.Provider value={contextValue}>
 			<DataTableRowActions
 				ariaLabel={t('actions-for', { name: member.displayName })}
 				testId={`tenant-member-actions-${member.id}`}
