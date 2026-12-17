@@ -232,7 +232,7 @@ export const PendingInvitationsCard = ({
 }: {
 	tenantId: string | null;
 }) => {
-	const { t, i18n } = useTranslation(['settings', 'common']);
+	const { t } = useTranslation(['settings', 'common']);
 	const { can, hasFullAccess } = usePermissions();
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantPendingInvitationsQuery({
@@ -265,7 +265,7 @@ export const PendingInvitationsCard = ({
 			setSize={setSize}
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
-			columns={makeInvitationColumns(t, i18n.language, renderActions)}
+			columns={makeInvitationColumns(t, renderActions)}
 			isReadOnly={renderActions === undefined}
 		/>
 	);

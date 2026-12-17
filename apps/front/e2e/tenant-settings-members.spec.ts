@@ -115,10 +115,11 @@ test.describe(
 				'tenant-settings-pending-invitations',
 			);
 			await expect(invitationsCard.getByText('Admin Acme')).toBeVisible();
-			// The expiry and the normalized status render in the card too.
-			await expect(invitationsCard.getByText(/2026/)).toBeVisible();
+			// The expiry reads as the status of a pending invitation.
 			await expect(
-				invitationsCard.getByText('Pending', { exact: true }),
+				invitationsCard.locator('.publy-status-pill:visible', {
+					hasText: /Expires in/,
+				}),
 			).toBeVisible();
 		});
 

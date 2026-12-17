@@ -163,5 +163,10 @@
 	"invitation-cancel": "Annuler l'invitation",
 	"invitation-cancel-title": "Annuler l'invitation envoyée à {{email}} ?",
 	"invitation-cancel-keep": "Garder l'invitation",
-	"invitation-owner-action-reason": "Seul un membre avec accès complet peut agir sur une invitation qui donne le rôle Propriétaire"
+	"invitation-owner-action-reason": "Seul un membre avec accès complet peut agir sur une invitation qui donne le rôle Propriétaire",
+	"invitation-cancel-short": "Annuler",
+	"invitation-expires-tomorrow": "Expire demain",
+	"invitation-sent-today-by": "Invitée aujourd'hui par {{name}}",
+	"invitation-sent-by_one": "Invitée il y a {{count}} jour par {{name}}",
+	"invitation-sent-by_other": "Invitée il y a {{count}} jours par {{name}}"
 }

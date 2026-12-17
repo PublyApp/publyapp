@@ -38,11 +38,21 @@ type InvitationEntry = {
 	key: 'resend' | 'cancel';
 	icon: TablerIcon;
 	label: string;
+	/** The full accessible name when the visible label is short. */
+	ariaLabel: string;
 	/** Why the entry is closed to this actor, else null. */
 	reason: string | null;
 	isPending: boolean;
 	onSelect: () => void;
 };
+
+/** The row buttons are the compact 28 px size of the design. */
+const BUTTON_CLASS = 'h-7 px-2.5 text-xs';
+/** The cancel button: outline, red text and border (the design's breached tone). */
+const CANCEL_CLASS =
+	'border-(--radan-ui-status-breached-border) text-(--radan-ui-status-breached-foreground) hover:bg-(--radan-ui-status-breached-background)';
+const buttonClass = (key: string) =>
+	key === 'cancel' ? `${BUTTON_CLASS} ${CANCEL_CLASS}` : BUTTON_CLASS;
 
 /** An entry that stays visible but closed, with its reason (desktop tooltip + screen reader). */
 const ClosedButtonHint = ({
@@ -60,16 +70,17 @@ const ClosedButtonHint = ({
 				render={
 					<Button
 						type="button"
-						variant={entry.key === 'cancel' ? 'destructive' : 'outline'}
+						variant="outline"
 						size="sm"
+						aria-label={entry.ariaLabel}
 						aria-disabled
 						aria-describedby={hintId}
 						data-testid={`tenant-invitation-action-${entry.key}`}
-						className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+						className={`${buttonClass(entry.key)} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
 					/>
 				}
 			>
-				<entry.icon className="size-[14px]" />
+				{entry.key === 'cancel' ? null : <entry.icon className="size-[14px]" />}
 				{entry.label}
 				<span id={hintId} className="sr-only">
 					{reason}
@@ -88,13 +99,17 @@ const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => (
 				<Button
 					key={entry.key}
 					type="button"
-					variant={entry.key === 'cancel' ? 'destructive' : 'outline'}
+					variant="outline"
 					size="sm"
+					className={buttonClass(entry.key)}
+					aria-label={entry.ariaLabel}
 					loading={entry.isPending}
 					data-testid={`tenant-invitation-action-${entry.key}`}
 					onClick={entry.onSelect}
 				>
-					<entry.icon className="size-[14px]" />
+					{entry.key === 'cancel' ? null : (
+						<entry.icon className="size-[14px]" />
+					)}
 					{entry.label}
 				</Button>
 			) : (
@@ -177,6 +192,7 @@ export const InvitationRowActions = ({
 			key: 'resend',
 			icon: IconMailForward,
 			label: t('common:resend'),
+			ariaLabel: t('common:resend'),
 			reason,
 			isPending: resend.isPending,
 			onSelect: () => resend.mutate(variables),
@@ -186,7 +202,8 @@ export const InvitationRowActions = ({
 		entries.push({
 			key: 'cancel',
 			icon: IconX,
-			label: t('settings:invitation-cancel'),
+			label: t('settings:invitation-cancel-short'),
+			ariaLabel: t('settings:invitation-cancel'),
 			reason,
 			isPending: revoke.isPending,
 			onSelect: () => setIsCancelOpen(true),

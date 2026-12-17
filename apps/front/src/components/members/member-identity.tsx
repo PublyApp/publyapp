@@ -29,7 +29,7 @@ export const MemberIdentityBody = ({
 				{person.displayName}
 			</span>
 			<span
-				className="block truncate text-xs text-muted-foreground"
+				className="block truncate text-xs font-normal text-muted-foreground"
 				title={person.email}
 			>
 				{person.email}

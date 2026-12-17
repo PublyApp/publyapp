@@ -163,5 +163,10 @@
 	"invitation-cancel": "Cancel invitation",
 	"invitation-cancel-title": "Cancel the invitation to {{email}}?",
 	"invitation-cancel-keep": "Keep the invitation",
-	"invitation-owner-action-reason": "Only a member with full access can act on an invitation that grants the Owner role"
+	"invitation-owner-action-reason": "Only a member with full access can act on an invitation that grants the Owner role",
+	"invitation-cancel-short": "Cancel",
+	"invitation-expires-tomorrow": "Expires tomorrow",
+	"invitation-sent-today-by": "Invited today by {{name}}",
+	"invitation-sent-by_one": "Invited {{count}} day ago by {{name}}",
+	"invitation-sent-by_other": "Invited {{count}} days ago by {{name}}"
 }
