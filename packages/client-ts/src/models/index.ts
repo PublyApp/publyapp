@@ -662,6 +662,12 @@ export interface CheckResetPasswordTokenResult extends AdditionalDataHolder, Par
      */
     status?: string | null;
 }
+export interface CloseOtherSessionsResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The closedCount property
+     */
+    closedCount?: number | null;
+}
 export interface CompleteMastodonConnectBody extends AdditionalDataHolder, Parsable {
     /**
      * The code property
@@ -1150,6 +1156,15 @@ export function createCheckInvitationTokenResultFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createCheckResetPasswordTokenResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoCheckResetPasswordTokenResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {CloseOtherSessionsResult}
+ */
+// @ts-ignore
+export function createCloseOtherSessionsResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoCloseOtherSessionsResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1880,6 +1895,15 @@ export function createListAggregatorAccountsForTenantResponseFromDiscriminatorVa
 // @ts-ignore
 export function createMastodonConnectStartedFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoMastodonConnectStarted;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {OwnSessionResult}
+ */
+// @ts-ignore
+export function createOwnSessionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoOwnSessionResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3045,6 +3069,15 @@ export function createTenantUserItemFromDiscriminatorValue(parseNode: ParseNode 
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {TenantUserRoleData}
+ */
+// @ts-ignore
+export function createTenantUserRoleDataFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoTenantUserRoleData;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {TopOrganisationItem}
  */
 // @ts-ignore
@@ -4164,6 +4197,17 @@ export function deserializeIntoCheckResetPasswordTokenResult(checkResetPasswordT
     return {
         "email": n => { checkResetPasswordTokenResult.email = n.getStringValue(); },
         "status": n => { checkResetPasswordTokenResult.status = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param CloseOtherSessionsResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoCloseOtherSessionsResult(closeOtherSessionsResult: Partial<CloseOtherSessionsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "closedCount": n => { closeOtherSessionsResult.closedCount = n.getNumberValue(); },
     }
 }
 /**
@@ -5295,6 +5339,21 @@ export function deserializeIntoMastodonConnectStarted(mastodonConnectStarted: Pa
 }
 /**
  * The deserialization information for the current model
+ * @param OwnSessionResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoOwnSessionResult(ownSessionResult: Partial<OwnSessionResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "createdAt": n => { ownSessionResult.createdAt = n.getDateValue(); },
+        "id": n => { ownSessionResult.id = n.getGuidValue(); },
+        "isCurrent": n => { ownSessionResult.isCurrent = n.getBooleanValue(); },
+        "lastSeenAt": n => { ownSessionResult.lastSeenAt = n.getDateValue(); },
+        "userAgent": n => { ownSessionResult.userAgent = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param PasswordLoginBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5770,6 +5829,7 @@ export function deserializeIntoReorderPostImagesBody(reorderPostImagesBody: Part
 // @ts-ignore
 export function deserializeIntoReplaceTenantUserRolesBody(replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
+        "expectedRoleIds": n => { replaceTenantUserRolesBody.expectedRoleIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
         "roleIds": n => { replaceTenantUserRolesBody.roleIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
     }
 }
@@ -6933,9 +6993,24 @@ export function deserializeIntoTenantUserItem(tenantUserItem: Partial<TenantUser
         "id": n => { tenantUserItem.id = n.getGuidValue(); },
         "isFullAccess": n => { tenantUserItem.isFullAccess = n.getBooleanValue(); },
         "lastName": n => { tenantUserItem.lastName = n.getStringValue(); },
+        "roleItems": n => { tenantUserItem.roleItems = n.getCollectionOfObjectValues<TenantUserRoleData>(createTenantUserRoleDataFromDiscriminatorValue); },
         "roles": n => { tenantUserItem.roles = n.getCollectionOfPrimitiveValues<string>("string"); },
         "status": n => { tenantUserItem.status = n.getEnumValue<TenantUserStatus>(TenantUserStatusObject); },
         "userAccountId": n => { tenantUserItem.userAccountId = n.getGuidValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param TenantUserRoleData The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoTenantUserRoleData(tenantUserRoleData: Partial<TenantUserRoleData> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "id": n => { tenantUserRoleData.id = n.getGuidValue(); },
+        "isDefault": n => { tenantUserRoleData.isDefault = n.getBooleanValue(); },
+        "isFullAccess": n => { tenantUserRoleData.isFullAccess = n.getBooleanValue(); },
+        "name": n => { tenantUserRoleData.name = n.getStringValue(); },
     }
 }
 /**
@@ -8261,6 +8336,28 @@ export interface MastodonConnectStarted extends AdditionalDataHolder, Parsable {
      */
     authorizeUrl?: string | null;
 }
+export interface OwnSessionResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The createdAt property
+     */
+    createdAt?: Date | null;
+    /**
+     * The id property
+     */
+    id?: Guid | null;
+    /**
+     * The isCurrent property
+     */
+    isCurrent?: boolean | null;
+    /**
+     * The lastSeenAt property
+     */
+    lastSeenAt?: Date | null;
+    /**
+     * Raw, bounded User-Agent of the request that opened the session. Untrusted text.
+     */
+    userAgent?: string | null;
+}
 export interface PasswordLoginBody extends AdditionalDataHolder, Parsable {
     /**
      * The email property
@@ -8940,6 +9037,10 @@ export interface ReorderPostImagesBody extends AdditionalDataHolder, Parsable {
     assetIds?: UntypedNode | null;
 }
 export interface ReplaceTenantUserRolesBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Required: an editor that omits it would silently overwrite a concurrent change.
+     */
+    expectedRoleIds?: UntypedNode | null;
     /**
      * The roleIds property
      */
@@ -9913,6 +10014,18 @@ export function serializeCheckResetPasswordTokenResult(writer: SerializationWrit
     writer.writeStringValue("email", checkResetPasswordTokenResult.email);
     writer.writeStringValue("status", checkResetPasswordTokenResult.status);
     writer.writeAdditionalData(checkResetPasswordTokenResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param CloseOtherSessionsResult The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeCloseOtherSessionsResult(writer: SerializationWriter, closeOtherSessionsResult: Partial<CloseOtherSessionsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!closeOtherSessionsResult || isSerializingDerivedType) { return; }
+    writer.writeNumberValue("closedCount", closeOtherSessionsResult.closedCount);
+    writer.writeAdditionalData(closeOtherSessionsResult.additionalData);
 }
 /**
  * Serializes information the current object
@@ -11124,6 +11237,22 @@ export function serializeMastodonConnectStarted(writer: SerializationWriter, mas
 /**
  * Serializes information the current object
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param OwnSessionResult The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeOwnSessionResult(writer: SerializationWriter, ownSessionResult: Partial<OwnSessionResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!ownSessionResult || isSerializingDerivedType) { return; }
+    writer.writeDateValue("createdAt", ownSessionResult.createdAt);
+    writer.writeGuidValue("id", ownSessionResult.id);
+    writer.writeBooleanValue("isCurrent", ownSessionResult.isCurrent);
+    writer.writeDateValue("lastSeenAt", ownSessionResult.lastSeenAt);
+    writer.writeStringValue("userAgent", ownSessionResult.userAgent);
+    writer.writeAdditionalData(ownSessionResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param PasswordLoginBody The instance to serialize from.
  * @param writer Serialization writer to use to serialize this model
  */
@@ -11628,6 +11757,7 @@ export function serializeReorderPostImagesBody(writer: SerializationWriter, reor
 // @ts-ignore
 export function serializeReplaceTenantUserRolesBody(writer: SerializationWriter, replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!replaceTenantUserRolesBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("expectedRoleIds", replaceTenantUserRolesBody.expectedRoleIds);
     writer.writeObjectValue("roleIds", replaceTenantUserRolesBody.roleIds);
     writer.writeAdditionalData(replaceTenantUserRolesBody.additionalData);
 }
@@ -12869,10 +12999,26 @@ export function serializeTenantUserItem(writer: SerializationWriter, tenantUserI
     writer.writeGuidValue("id", tenantUserItem.id);
     writer.writeBooleanValue("isFullAccess", tenantUserItem.isFullAccess);
     writer.writeStringValue("lastName", tenantUserItem.lastName);
+    writer.writeCollectionOfObjectValues<TenantUserRoleData>("roleItems", tenantUserItem.roleItems, serializeTenantUserRoleData);
     writer.writeCollectionOfPrimitiveValues<string>("roles", tenantUserItem.roles);
     writer.writeEnumValue<TenantUserStatus>("status", tenantUserItem.status);
     writer.writeGuidValue("userAccountId", tenantUserItem.userAccountId);
     writer.writeAdditionalData(tenantUserItem.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param TenantUserRoleData The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeTenantUserRoleData(writer: SerializationWriter, tenantUserRoleData: Partial<TenantUserRoleData> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!tenantUserRoleData || isSerializingDerivedType) { return; }
+    writer.writeGuidValue("id", tenantUserRoleData.id);
+    writer.writeBooleanValue("isDefault", tenantUserRoleData.isDefault);
+    writer.writeBooleanValue("isFullAccess", tenantUserRoleData.isFullAccess);
+    writer.writeStringValue("name", tenantUserRoleData.name);
+    writer.writeAdditionalData(tenantUserRoleData.additionalData);
 }
 /**
  * Serializes information the current object
@@ -14641,6 +14787,10 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      */
     lastName?: string | null;
     /**
+     * The roleItems property
+     */
+    roleItems?: TenantUserRoleData[] | null;
+    /**
      * The roles property
      */
     roles?: string[] | null;
@@ -14652,6 +14802,24 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      * The userAccountId property
      */
     userAccountId?: Guid | null;
+}
+export interface TenantUserRoleData extends AdditionalDataHolder, Parsable {
+    /**
+     * The id property
+     */
+    id?: Guid | null;
+    /**
+     * The isDefault property
+     */
+    isDefault?: boolean | null;
+    /**
+     * The isFullAccess property
+     */
+    isFullAccess?: boolean | null;
+    /**
+     * The name property
+     */
+    name?: string | null;
 }
 export type TenantUserStatus = (typeof TenantUserStatusObject)[keyof typeof TenantUserStatusObject];
 /**
