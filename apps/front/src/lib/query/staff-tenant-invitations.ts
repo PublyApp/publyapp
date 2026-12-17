@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
+import type { StaffTenantUserRole } from '~/lib/query/staff-tenant-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -33,7 +34,7 @@ export type StaffTenantInvitationRow = {
 	status: InvitationEffectiveStatus | null;
 	scope: string | null;
 	roleName: string | null;
-	roles: Array<{ id: string; name: string; isFullAccess: boolean }>;
+	roles: StaffTenantUserRole[];
 	roleNames: string[];
 	invitedByName: string;
 	acceptedAt: Date | null;
@@ -102,6 +103,7 @@ const normalizeRoles = (
 			id,
 			name,
 			isFullAccess: role.isFullAccess === true,
+			isDefault: role.isDefault === true,
 		});
 		seenIds.add(id);
 	}

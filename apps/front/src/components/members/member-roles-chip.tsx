@@ -6,12 +6,7 @@ import { displayRoleName } from '~/lib/roles/display-role';
 export const MemberRolesChip = ({
 	roles,
 }: {
-	/** `isDefault` is absent where the API does not send it (the invitations list). */
-	roles: Array<
-		Pick<StaffTenantUserRole, 'id' | 'name' | 'isFullAccess'> & {
-			isDefault?: boolean;
-		}
-	>;
+	roles: StaffTenantUserRole[];
 }) => {
 	const { t } = useTranslation('common');
 

@@ -20,7 +20,10 @@ const invitation = (
 		email: 'a@x.io',
 		status: 'Pending',
 		invitedByName: 'Admin',
-		roles: [{ id: 'r1', name: 'Owner', isFullAccess: true }],
+		roles: [
+			{ id: 'r1', name: 'Owner', isFullAccess: true, isDefault: false },
+			{ id: 'r2', name: 'Default role', isFullAccess: false, isDefault: true },
+		],
 		createdAt: new Date(Date.now() - 2 * 86_400_000),
 		expiresAt: new Date(Date.now() + 5 * 86_400_000),
 		...overrides,
@@ -46,10 +49,10 @@ describe('invitation cells', () => {
 		expect(screen.getByText('common:expired')).toBeTruthy();
 	});
 
-	test('the identity folds the roles then the status under the e-mail, and breaks a long address', () => {
+	test('the identity folds the roles (Owner and default role named in the the viewer language) then the status under the e-mail, and breaks a long address', () => {
 		render(<InvitationIdentity invitation={invitation({})} t={t} />);
 		expect(screen.getByTestId('invitation-roles-inline').textContent).toBe(
-			'common:owner-chip-label',
+			'common:owner-chip-label, common:default-role-name',
 		);
 		expect(screen.getByText('a@x.io').className).toContain('break-all');
 	});

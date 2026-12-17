@@ -87,7 +87,7 @@ const invitationOf = (
 	status: 'Pending',
 	scope: 'Tenant',
 	roleName: null,
-	roles: [{ id: 'r1', name: 'Editors', isFullAccess }],
+	roles: [{ id: 'r1', name: 'Editors', isFullAccess, isDefault: false }],
 	roleNames: ['Editors'],
 	invitedByName: 'Admin',
 	acceptedAt: null,
