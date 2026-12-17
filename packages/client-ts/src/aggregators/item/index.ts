@@ -6,6 +6,8 @@ import { AccountsRequestBuilderRequestsMetadata, type AccountsRequestBuilder } f
 // @ts-ignore
 import { ConnectionRequestBuilderNavigationMetadata, ConnectionRequestBuilderRequestsMetadata, type ConnectionRequestBuilder } from './connection/index.js';
 // @ts-ignore
+import { ImportRequestBuilderRequestsMetadata, type ImportRequestBuilder } from './importEscaped/index.js';
+// @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata } from '@microsoft/kiota-abstractions';
 
 /**
@@ -20,6 +22,10 @@ export interface WithKindItemRequestBuilder extends BaseRequestBuilder<WithKindI
      * The connection property
      */
     get connection(): ConnectionRequestBuilder;
+    /**
+     * The import property
+     */
+    get importEscaped(): ImportRequestBuilder;
 }
 /**
  * Uri template for the request builder.
@@ -35,6 +41,9 @@ export const WithKindItemRequestBuilderNavigationMetadata: Record<Exclude<keyof 
     connection: {
         requestsMetadata: ConnectionRequestBuilderRequestsMetadata,
         navigationMetadata: ConnectionRequestBuilderNavigationMetadata,
+    },
+    importEscaped: {
+        requestsMetadata: ImportRequestBuilderRequestsMetadata,
     },
 };
 /* tslint:enable */

@@ -6,6 +6,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Jobs;
+using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Auth.Services;
 
@@ -22,6 +24,23 @@ namespace PublyApp.Api.Modules.Auth.Services;
 /// </summary>
 public interface IPasswordResetService {
 	Task RequestAsync(string email, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Completes a reset: the new hash, the token consumption and the revocation of
+	/// every session of the user commit together or not at all. A token submitted
+	/// twice concurrently is consumed once.
+	/// </summary>
+	Task<PasswordResetOutcome> ResetAsync(
+		ResetPasswordArgs args,
+		CancellationToken cancellationToken = default
+	);
+}
+
+public sealed record ResetPasswordArgs(string Email, string Token, string NewPassword);
+
+public abstract record PasswordResetOutcome {
+	public sealed record Success(string Email) : PasswordResetOutcome;
+	public sealed record InvalidToken() : PasswordResetOutcome;
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -85,5 +104,45 @@ public sealed class PasswordResetService : IPasswordResetService {
 		);
 
 		await transaction.CommitAsync(cancellationToken);
+	}
+
+	public async Task<PasswordResetOutcome> ResetAsync(
+		ResetPasswordArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		var user = await this._DbContext.User
+			.AsNoTracking()
+			.FirstOrDefaultAsync(u => u.PasswordResetToken == args.Token, cancellationToken);
+		if (user?.Id is not { } userId
+			|| !string.Equals(user.Email, args.Email, StringComparison.OrdinalIgnoreCase)) {
+			return new PasswordResetOutcome.InvalidToken();
+		}
+
+		var newHash = PasswordUtils.HashPassword(args.NewPassword);
+
+		// One transaction: if the revocation fails, the token stays usable and the
+		// old password stays valid.
+		await using var transaction =
+			await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
+
+		var consumed = await this._DbContext.User.ConsumeResetTokenAndSetPasswordAsync(
+			userId,
+			args.Token,
+			newHash,
+			cancellationToken
+		);
+		if (!consumed) {
+			return new PasswordResetOutcome.InvalidToken();
+		}
+
+		_ = await this._DbContext.Session
+			.WhereSessionsOfUser(userId)
+			.ExecuteDeleteAsync(cancellationToken);
+
+		// Not the request token: once the server commits, a client disconnect must not
+		// turn a changed password into a lost notification e-mail.
+		await transaction.CommitAsync(CancellationToken.None);
+
+		return new PasswordResetOutcome.Success(user.Email);
 	}
 }

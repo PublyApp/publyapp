@@ -17,6 +17,7 @@ public sealed class AuditActionsDeclarationsSpec {
 		"account.password.changed",
 		"account.session.others_revoked",
 		"account.session.revoked",
+		"aggregator.account.imported",
 		"aggregator.connection.removed",
 		"aggregator.connection.saved",
 		"aggregator.connection.tested",

@@ -796,6 +796,26 @@ public static class JsonElementRules {
 	}
 
 	/// <summary>
+	/// Like <see cref="MustBeRequiredStringArrayAllowingEmpty{T}"/>, but at least one item is
+	/// required: an empty selection is a validation error, not a silent no-op.
+	/// </summary>
+	public static IRuleBuilderOptions<T, JsonElement>
+		MustBeRequiredStringArray<T>(
+			this IRuleBuilder<T, JsonElement> ruleBuilder,
+			string fieldName,
+			string itemName,
+			int maxCount,
+			int maxItemLength = 200
+		) {
+		return ruleBuilder
+			.MustBeRequiredStringArrayAllowingEmpty(fieldName, itemName, maxCount, maxItemLength)
+			.Must(element =>
+				element.ValueKind != JsonValueKind.Array || element.GetArrayLength() > 0
+			)
+			.WithMessage($"At least one {itemName} is required");
+	}
+
+	/// <summary>
 	/// Validates a required JsonElement string array field that allows an empty array:
 	/// required → array → bounded size → every item is a bounded non-empty string.
 	/// Use it for batch-read/resolve-style endpoints where an empty array is a valid

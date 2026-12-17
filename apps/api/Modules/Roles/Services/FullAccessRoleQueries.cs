@@ -104,6 +104,30 @@ public static class FullAccessRoleQueries {
 			.CountAsync(cancellationToken);
 	}
 
+	/// <summary>
+	/// Would taking full access from <paramref name="member"/> leave the tenant with no active
+	/// holder? Only an active member can be that last holder. Call it under the tenant row lock
+	/// (<c>TenantMembershipLockOrder</c> step 2), so the count includes concurrent demotions.
+	/// </summary>
+	public static async Task<bool> IsLastActiveTenantHolderAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		UserAccount member,
+		CancellationToken cancellationToken = default
+	) {
+		var memberUser = await dbContext.User
+			.AsNoTracking()
+			.SingleOrDefaultAsync(u => u.Id == member.UserId, cancellationToken);
+
+		return memberUser is not null
+			&& member.IsUsableFor(memberUser)
+			&& await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
+				dbContext,
+				tenantId,
+				cancellationToken
+			) <= 1;
+	}
+
 	public static Task<int> CountActiveStaffFullAccessAsync(
 		AppDbContext dbContext,
 		CancellationToken cancellationToken = default
