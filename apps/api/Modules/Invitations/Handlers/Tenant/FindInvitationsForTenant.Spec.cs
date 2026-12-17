@@ -79,25 +79,28 @@ public sealed class FindInvitationsForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldMarkTheFullAccessRoleOfAnInvitation() {
+	public async Task ItShouldTellTheKindOfEachRoleOfAnInvitation() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
 		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
 		Guid ownerRoleId;
 		await using (var db = this._Fixture.OpenDb()) {
 			ownerRoleId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, acmeId);
 		}
+		var defaultRoleId = (await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, acmeId)).GetRequiredId();
 		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
 			this._Fixture,
 			acmeId,
-			roleIds: [ownerRoleId]
+			roleIds: [ownerRoleId, defaultRoleId]
 		);
 
 		using var response = await this._GetAsync(token, acmeId, "?limit=100");
 
 		var result = await response.Content.ReadFromJsonAsync<FindInvitationsForTenantAsStaffResult>();
 		Assert.NotNull(result);
-		var item = result.Data.Single(d => d.Id == invitationId);
-		item.Roles.Should().ContainSingle().Which.IsFullAccess.Should().BeTrue();
+		var roles = result.Data.Single(d => d.Id == invitationId).Roles;
+		var (owner, other) = (roles.Single(r => r.Id == ownerRoleId), roles.Single(r => r.Id == defaultRoleId));
+		(owner.IsFullAccess, owner.IsDefault).Should().Be((true, false));
+		(other.IsFullAccess, other.IsDefault).Should().Be((false, true));
 	}
 
 	[Fact]
