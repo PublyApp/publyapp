@@ -5,7 +5,6 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
@@ -1033,17 +1032,12 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				[args.TenantId],
 				cancellationToken
 			);
-			var memberUser = await this._DbContext.User
-				.AsNoTracking()
-				.SingleOrDefaultAsync(u => u.Id == member.UserId, cancellationToken);
-			var isActiveMember = memberUser is not null && member.IsUsableFor(memberUser);
-			var activeFullAccessCount =
-				await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(
-					this._DbContext,
-					args.TenantId,
-					cancellationToken
-				);
-			if (isActiveMember && activeFullAccessCount <= 1) {
+			if (await FullAccessRoleQueries.IsLastActiveTenantHolderAsync(
+				this._DbContext,
+				args.TenantId,
+				member,
+				cancellationToken
+			)) {
 				return (new SetTenantRoleUserResult.LastFullAccessRoleAssignment(), false);
 			}
 		}
@@ -1078,39 +1072,22 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		}
 	}
 
-	/// <summary>
-	/// Adds the audit entry to the current change tracker so it is flushed by the same
-	/// <c>SaveChanges</c> — and therefore the same transaction — as the junction mutation it
-	/// records. Deliberately does not go through <c>IAuditLogService</c>: that would be a
-	/// service-to-service dependency, and its own <c>SaveChanges</c> would make the audit a
-	/// second commit that a cancellation could skip.
-	/// </summary>
+	// Same SaveChanges, same transaction, as the junction mutation it records (see TenantRoleUserAudit).
 	private void _AddAuditEntry(
 		SetTenantRoleUserArgs args,
 		string action,
 		TenantRoleAuditData roleAudit,
 		TenantRoleMemberAuditData memberAudit
 	) {
-		var httpContext = this._HttpContextAccessor.HttpContext;
-
-		var auditLog = AuditLog.CreateEntry(
-			userId: args.ActorUserId,
-			action: action,
-			targetId: args.RoleId,
-			details: new {
-				TenantId = args.TenantId,
-				RoleId = args.RoleId,
-				RoleName = roleAudit.RoleName,
-				IsDefault = roleAudit.IsDefault,
-				UserAccountId = memberAudit.UserAccountId,
-				UserId = memberAudit.UserId,
-				IsFullAccess = memberAudit.IsFullAccess
-			},
-			ipAddress: httpContext?.Connection.RemoteIpAddress?.ToString(),
-			userAgent: httpContext?.Request.Headers.UserAgent.ToString()
+		TenantRoleUserAudit.Add(
+			this._DbContext,
+			this._HttpContextAccessor,
+			args.ActorUserId,
+			args.TenantId,
+			action,
+			roleAudit,
+			memberAudit
 		);
-
-		_ = this._DbContext.AuditLog.Add(auditLog);
 	}
 
 }

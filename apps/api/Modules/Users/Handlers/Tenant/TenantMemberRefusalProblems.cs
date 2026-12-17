@@ -36,8 +36,24 @@ public static class TenantMemberRefusalProblems {
 
 	public static AppForbiddenHttpResult CannotActOnOwner() {
 		return TypedProblems.Forbidden(
-			"Only a member with full access can suspend or remove an owner",
+			"Only a member with full access can change, suspend or remove an owner",
 			ResponseKeys.CannotActOnOwner
+		);
+	}
+
+	public static AppForbiddenHttpResult CannotGrantFullAccess() {
+		return TypedProblems.Forbidden(
+			"Only a full-access member of this tenant can assign the full-access role",
+			ResponseKeys.Forbidden
+		);
+	}
+
+	public static AppValidationProblemHttpResult TooManyRoles(int maxRolesPerUser) {
+		var reason = $"Cannot assign more than {maxRolesPerUser} roles";
+		return TypedProblems.ValidationProblem(
+			"Max roles per user exceeded",
+			ResponseKeys.MaxRolesPerUserExceeded,
+			new Dictionary<string, string[]> { ["roleIds"] = [reason] }
 		);
 	}
 

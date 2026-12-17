@@ -6,6 +6,8 @@ import { createAppProblemDetailsFromDiscriminatorValue, type AppProblemDetails }
 // @ts-ignore
 import { ReactivateRequestBuilderRequestsMetadata, type ReactivateRequestBuilder } from './reactivate/index.js';
 // @ts-ignore
+import { RolesRequestBuilderRequestsMetadata, type RolesRequestBuilder } from './roles/index.js';
+// @ts-ignore
 import { SuspendRequestBuilderRequestsMetadata, type SuspendRequestBuilder } from './suspend/index.js';
 // @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
@@ -18,6 +20,10 @@ export interface WithUserItemRequestBuilder extends BaseRequestBuilder<WithUserI
      * The reactivate property
      */
     get reactivate(): ReactivateRequestBuilder;
+    /**
+     * The roles property
+     */
+    get roles(): RolesRequestBuilder;
     /**
      * The suspend property
      */
@@ -51,6 +57,9 @@ export const WithUserItemRequestBuilderUriTemplate = "{+baseurl}/users/{userId}"
 export const WithUserItemRequestBuilderNavigationMetadata: Record<Exclude<keyof WithUserItemRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
     reactivate: {
         requestsMetadata: ReactivateRequestBuilderRequestsMetadata,
+    },
+    roles: {
+        requestsMetadata: RolesRequestBuilderRequestsMetadata,
     },
     suspend: {
         requestsMetadata: SuspendRequestBuilderRequestsMetadata,

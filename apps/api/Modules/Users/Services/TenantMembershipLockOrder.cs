@@ -77,6 +77,9 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// Roles → <c>TenantRoleAsStaffService.SetTenantRoleUserAsync</c> (role, account)
 /// </item>
 /// <item>
+/// Users → <c>TenantUserRoleOperations.ReplaceAsync</c> (tenant, roles, account, links)
+/// </item>
+/// <item>
 /// Roles → <c>TenantRoleAsStaffService.DeleteTenantRoleAsync</c> (role, links)
 /// </item>
 /// <item>
@@ -210,6 +213,33 @@ internal static class TenantMembershipLockOrder {
 			.ToListAsync(cancellationToken);
 
 		return roles.FirstOrDefault();
+	}
+
+	/// <summary>
+	/// Step 3 for several roles at once: locks the live tenant roles among
+	/// <paramref name="roleIds"/> in id order (one statement, so two callers cannot lock the same
+	/// roles in opposite orders) and returns them. A role missing from the result is not a live
+	/// role of <paramref name="tenantId"/>.
+	/// </summary>
+	internal static async Task<List<Role>> LockLiveTenantRolesAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken
+	) {
+		var ids = roleIds.Distinct().OrderBy(id => id).ToArray();
+
+		return await dbContext.Role
+			.FromSql($"""
+				SELECT * FROM roles
+				WHERE id = ANY({ids})
+					AND tenant_id = {tenantId}
+					AND scope = {(int)RoleScope.Tenant}
+					AND is_deleted = FALSE
+				ORDER BY id
+				FOR UPDATE
+				""")
+			.ToListAsync(cancellationToken);
 	}
 
 	/// <summary>

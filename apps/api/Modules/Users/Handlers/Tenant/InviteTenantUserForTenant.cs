@@ -90,7 +90,7 @@ public sealed class InviteTenantUserForTenant {
 				ResponseKeys.Forbidden
 			),
 			IssueTenantInvitationResult.InvalidRoles invalid
-				=> TenantInvitationRefusalProblems.InvalidRoles(invalid),
+				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
 			IssueTenantInvitationResult.TooManyRoles tooMany
 				=> TenantInvitationRefusalProblems.TooManyRoles(tooMany),
 			IssueTenantInvitationResult.TenantNotFound

@@ -1,0 +1,171 @@
+using Microsoft.EntityFrameworkCore;
+
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Modules.Roles.Audit;
+using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Entities;
+
+namespace PublyApp.Api.Modules.Users.Services;
+
+/// <summary>
+/// Replaces a member's whole role set in one transaction (one Save = one commit, never a
+/// half-changed member). Lock order: tenant, roles, account, links — see
+/// <see cref="TenantMembershipLockOrder"/>.
+/// </summary>
+internal static class TenantUserRoleOperations {
+	internal static async Task<ReplaceTenantUserRolesResult> ReplaceAsync(
+		AppDbContext dbContext,
+		IHttpContextAccessor httpContextAccessor,
+		TenantMemberActionArgs args,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken
+	) {
+		var wanted = roleIds.Distinct().ToList();
+		var maxRolesPerUser = AppEnvironment.Instance.MAX_ROLES_PER_USER;
+		if (wanted.Count > maxRolesPerUser) {
+			return new ReplaceTenantUserRolesResult.TooManyRoles(maxRolesPerUser);
+		}
+
+		// READ COMMITTED, like every path of the lock order: see TenantMembershipLockOrder.
+		await using var transaction =
+			await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+		try {
+			var result = await TenantUserRoleOperations._ReplaceUnderLocksAsync(
+				dbContext, httpContextAccessor, args, wanted, cancellationToken
+			);
+			if (result is ReplaceTenantUserRolesResult.Success) {
+				await transaction.CommitAsync(cancellationToken);
+			} else {
+				await transaction.RollbackAsync(cancellationToken);
+			}
+
+			return result;
+		} catch {
+			await transaction.RollbackAsync(cancellationToken);
+			throw;
+		}
+	}
+
+	private static async Task<ReplaceTenantUserRolesResult> _ReplaceUnderLocksAsync(
+		AppDbContext dbContext,
+		IHttpContextAccessor httpContextAccessor,
+		TenantMemberActionArgs args,
+		List<Guid> wanted,
+		CancellationToken cancellationToken
+	) {
+		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
+
+		// Step 2. The tenant row serializes every role change of this tenant, so the Owner
+		// checks and the last-holder count below cannot be skewed by a concurrent one.
+		await TenantMembershipLockOrder.LockTenantRowsAsync(dbContext, [tenantId], cancellationToken);
+
+		var accountId = await dbContext.UserAccount
+			.Where(UserAccount.IsLiveTenantMembership)
+			.Where(ua => ua.TenantId == tenantId && ua.UserId == userId)
+			.Select(ua => ua.Id)
+			.FirstOrDefaultAsync(cancellationToken);
+		if (accountId is not Guid memberAccountId) {
+			return new ReplaceTenantUserRolesResult.NotFound();
+		}
+
+		// Step 3. Unknown, deleted and other-tenant roles are all "missing".
+		var roles = await TenantMembershipLockOrder.LockLiveTenantRolesAsync(
+			dbContext, tenantId, wanted, cancellationToken
+		);
+		var missing = wanted.Except(roles.Select(r => r.GetRequiredId())).ToList();
+		if (missing.Count > 0) {
+			return new ReplaceTenantUserRolesResult.InvalidRoles(missing);
+		}
+
+		// Step 4: re-validates the membership that the read above only found.
+		var member = await TenantMembershipLockOrder.LockLiveTenantAccountAsync(
+			dbContext, tenantId, memberAccountId, cancellationToken
+		);
+		if (member is null) {
+			return new ReplaceTenantUserRolesResult.NotFound();
+		}
+
+		// A non-Owner may not change any role of an Owner (same rule as suspend and remove).
+		if (!await TenantUserMembershipOperations.ActorMayActOnAsync(
+			dbContext, tenantId, userId, actor, cancellationToken
+		)) {
+			return new ReplaceTenantUserRolesResult.ActorNotFullAccess();
+		}
+
+		// Step 5: the survivors, locked.
+		var links = await TenantMembershipLockOrder.LockAndMaterializeLinksForAccountsAsync(
+			dbContext, [memberAccountId], cancellationToken
+		);
+		var currentIds = links.Select(l => l.RoleId).ToList();
+		var current = await dbContext.Role
+			.Where(r => r.Id != null && currentIds.Contains(r.Id.Value) && !r.IsDeleted)
+			.ToListAsync(cancellationToken);
+
+		var removed = current.Where(r => !wanted.Contains(r.GetRequiredId())).ToList();
+		var added = roles.Where(r => !currentIds.Contains(r.GetRequiredId())).ToList();
+		if (removed.Count == 0 && added.Count == 0) {
+			return new ReplaceTenantUserRolesResult.Success(Changed: false);
+		}
+
+		// Granting the full-access role: the existing guard, from the actor's tenant.
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
+		)) {
+			return new ReplaceTenantUserRolesResult.CannotGrantFullAccess();
+		}
+
+		if (removed.Any(r => r.IsFullAccess)
+			&& await FullAccessRoleQueries.IsLastActiveTenantHolderAsync(
+				dbContext, tenantId, member, cancellationToken
+			)) {
+			return new ReplaceTenantUserRolesResult.CannotRemoveLastAdmin();
+		}
+
+		var memberAudit = new TenantRoleMemberAuditData(
+			memberAccountId,
+			userId,
+			current.Any(r => r.IsFullAccess)
+		);
+		foreach (var role in removed) {
+			dbContext.ForceHardDelete(links.Single(l => l.RoleId == role.GetRequiredId()));
+			TenantUserRoleOperations._Audit(
+				dbContext, httpContextAccessor, args, RoleAuditActions.Tenant.Role.User.Unassigned, role, memberAudit
+			);
+		}
+		foreach (var role in added) {
+			_ = await dbContext.UserAccountRole.AddAsync(
+				new UserAccountRole { UserAccountId = memberAccountId, RoleId = role.GetRequiredId() },
+				cancellationToken
+			);
+			TenantUserRoleOperations._Audit(
+				dbContext, httpContextAccessor, args, RoleAuditActions.Tenant.Role.User.Assigned, role, memberAudit
+			);
+		}
+
+		await dbContext.SaveChangesAsync(cancellationToken);
+
+		return new ReplaceTenantUserRolesResult.Success(Changed: true);
+	}
+
+	private static void _Audit(
+		AppDbContext dbContext,
+		IHttpContextAccessor httpContextAccessor,
+		TenantMemberActionArgs args,
+		string action,
+		Role role,
+		TenantRoleMemberAuditData memberAudit
+	) {
+		TenantRoleUserAudit.Add(
+			dbContext,
+			httpContextAccessor,
+			args.Actor.UserId,
+			args.TenantId,
+			action,
+			new TenantRoleAuditData(role.GetRequiredId(), role.Name, role.Description, role.IsDefault),
+			memberAudit
+		);
+	}
+}
