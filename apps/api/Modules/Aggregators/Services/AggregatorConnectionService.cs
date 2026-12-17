@@ -241,6 +241,7 @@ public sealed class AggregatorConnectionService {
 		AggregatorKind kind,
 		IReadOnlyList<string> aggregatorAccountIds,
 		Func<SocialProvider, bool> isProviderEnabled,
+		Func<Guid, Task> resumeRevivedAccount,
 		CancellationToken cancellationToken
 	) {
 		var tenantId = this._ScopedTenantId();
@@ -275,15 +276,25 @@ public sealed class AggregatorConnectionService {
 			return new ImportAggregatorAccountsResult.Disabled(disabled.Provider);
 		}
 
+		// After the aggregator call, never during it: the activation of a repaired account and the
+		// resume of its paused posts commit together, so a failed resume leaves the account
+		// needing reconnection and the next re-sync does both again.
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
 		var upsert = await AggregatorAccountImporter.UpsertAsync(
 			this._Db, tenantId, kind, chosen, cancellationToken
 		);
-		return upsert switch {
-			UpsertImportResult.Done done => new ImportAggregatorAccountsResult.Imported(done.Accounts),
-			_ => new ImportAggregatorAccountsResult.Conflict(
+		if (upsert is not UpsertImportResult.Done done) {
+			return new ImportAggregatorAccountsResult.Conflict(
 				((UpsertImportResult.Conflict)upsert).AggregatorAccountIds
-			),
-		};
+			);
+		}
+
+		foreach (var revived in done.Accounts.Where(item => item.Revived)) {
+			await resumeRevivedAccount(revived.Account.GetRequiredId());
+		}
+
+		await transaction.CommitAsync(cancellationToken);
+		return new ImportAggregatorAccountsResult.Imported(done.Accounts);
 	}
 
 	private async Task<IReadOnlyList<AggregatorAccountItem>> _EnrichAsync(
