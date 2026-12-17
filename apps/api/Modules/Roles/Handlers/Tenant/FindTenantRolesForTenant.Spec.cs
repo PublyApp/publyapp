@@ -94,6 +94,26 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 		result.Data.Select(r => r.Id).Should().BeEquivalentTo([isOwner ? ownerId : defaultId]);
 	}
 
+	// Names are unique per tenant, so a customer role can carry a seeded name only where the seed is absent.
+	[Theory]
+	[InlineData("Propriétaire")]
+	[InlineData("Rôle par défaut")]
+	public async Task ItShouldNotFindACustomerRoleThatOnlyCarriesASeededNameByTheShownName(string term) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Roles Search {Guid.NewGuid():N}");
+		await using var db = this._Fixture.OpenDb();
+		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantFullAccess));
+		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantDefault));
+		await db.Context.SaveChangesAsync();
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Roles.VIEW.Key]);
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+
+		using var response = await this._GetAsync(token, tenantId, $"?q={Uri.EscapeDataString(term)}");
+
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
+		Assert.NotNull(result);
+		result.Data.Should().BeEmpty();
+	}
+
 	[Fact]
 	public async Task ItShouldNotListTheRolesOfAnotherTenant() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
