@@ -69,8 +69,8 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
 		status: 'ready',
+		hasFullAccess: false,
 		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
-		isFullAccess: false,
 	}),
 }));
 
@@ -309,7 +309,15 @@ describe('TenantSettingsMembersPage', () => {
 		mocks.granted.add('tenant.members.suspend');
 		mocks.granted.add('tenant.members.remove');
 		mocks.members = settled({
-			data: [memberItem, { ...memberItem, id: 'me', email: 'me@example.com' }],
+			data: [
+				{ ...memberItem, isFullAccess: false },
+				{
+					...memberItem,
+					id: 'me',
+					email: 'me@example.com',
+					isFullAccess: false,
+				},
+			],
 			nextCursor: null,
 		});
 		mocks.invitations = settled({ data: [], nextCursor: null });
@@ -357,5 +365,35 @@ describe('TenantSettingsMembersPage', () => {
 		expect(validateSearch({ invite: 1 })).toEqual({ invite: 1 });
 		expect(validateSearch({ invite: 2 })).toEqual({});
 		expect(validateSearch({})).toEqual({});
+	});
+
+	test('steps back to the previous page when the current one becomes empty', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: 'cursor-2' });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		const view = render(<TenantSettingsMembersPage />);
+		fireEvent.click(
+			screen.getByTestId('tenant-settings-team-members-table-next-page'),
+		);
+		expect(mocks.memberVariables.at(-1)).toMatchObject({ cursor: 'cursor-2' });
+
+		// The last member of page 2 was removed: the refetch comes back empty.
+		mocks.members = settled({ data: [], nextCursor: null });
+		view.rerender(<TenantSettingsMembersPage />);
+
+		expect(mocks.memberVariables.at(-1)?.cursor).toBeUndefined();
+	});
+
+	test('a non-owner never gets a menu on an owner row', () => {
+		mocks.granted.add('tenant.members.remove');
+		mocks.members = settled({
+			data: [memberItem, { ...memberItem, id: 'user-2', isFullAccess: false }],
+			nextCursor: null,
+		});
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		// memberItem (user-1) is an owner and the stubbed actor is not.
+		expect(screen.queryByTestId('tenant-member-actions-user-1')).toBeNull();
+		expect(screen.getByTestId('tenant-member-actions-user-2')).toBeTruthy();
 	});
 });

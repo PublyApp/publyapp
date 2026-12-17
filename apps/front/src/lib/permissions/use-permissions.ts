@@ -12,8 +12,8 @@ export type PermissionsView = {
 	status: 'pending' | 'error' | 'ready';
 	/** Closed (false) unless `status` is `ready`. */
 	can: EffectivePermissions['can'];
-	/** False unless `status` is `ready`. */
-	isFullAccess: boolean;
+	/** Closed (false) unless `status` is `ready`. */
+	hasFullAccess: boolean;
 };
 
 /** Tenant scope only for now (the staff scope joins in a later PR).

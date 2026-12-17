@@ -633,6 +633,12 @@ const REGISTRY = {
 							size: 50,
 						}),
 					],
+					[
+						'tenantRolesApi.roles (member counts per role)',
+						(await import('./tenant-roles')).tenantRolesApi.roles.getKey({
+							tenantId: TENANT_ID,
+						}),
+					],
 				],
 			);
 			// The roster page IS the row: no separate detail query to cover.

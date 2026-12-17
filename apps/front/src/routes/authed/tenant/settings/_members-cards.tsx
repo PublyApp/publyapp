@@ -1,5 +1,5 @@
 import { IconMail, IconUsers, type TablerIcon } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -26,7 +26,11 @@ import {
 	type MemberActor,
 } from './_member-action-availability';
 import { MemberRowActions } from './_member-row-actions';
-import { makeInvitationColumns, makeMemberColumns } from './_members-columns';
+import {
+	makeInvitationColumns,
+	makeMemberColumns,
+	type RenderMemberActions,
+} from './_members-columns';
 
 /** The lists have no sort control; the table still wants a sort state. */
 const NO_SORT = {
@@ -49,7 +53,7 @@ const useCursorState = (tenantId: string | null) => {
 	return { size, setSize, cursor };
 };
 
-/** Read-only list card shared by the roster and the pending invitations. */
+/** List card shared by the roster and the pending invitations; read-only unless told otherwise. */
 const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	title,
 	testId,
@@ -78,40 +82,55 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	toRows: (page: TPage) => TRow[];
 	columns: ColumnDef<TRow>[];
 	isReadOnly: boolean;
-}) => (
-	<Card data-testid={testId}>
-		<CardHeader>
-			<CardTitle>{title}</CardTitle>
-			{isReadOnly ? <ReadOnlyBadge /> : null}
-		</CardHeader>
-		<CardContent>
-			<DataTable
-				testId={`${testId}-table`}
-				ariaLabel={tableLabel}
-				columns={columns}
-				rows={query.data ? toRows(query.data) : []}
-				query={query}
-				hasActiveSearch={false}
-				pagination={{
-					pageIndex: cursor.pageIndex,
-					hasPreviousPage: cursor.hasPreviousPage,
-					hasNextPage: query.data?.nextCursor != null,
-					isPaginationPending: query.isFetching,
-					onNextPage: () => cursor.advance(query.data?.nextCursor ?? undefined),
-					onPreviousPage: cursor.retreat,
-				}}
-				getRowLabel={(row) => row.id}
-				emptyIcon={Icon}
-				emptyTitle={emptyTitle}
-				emptyContent={emptyDescription}
-				sort={NO_SORT}
-				onSortChange={() => {}}
-				size={size}
-				onSizeChange={setSize}
-			/>
-		</CardContent>
-	</Card>
-);
+}) => {
+	// A removal can empty the last page: step back rather than strand the user.
+	const isEmptyPage =
+		query.data !== undefined &&
+		!query.isFetching &&
+		toRows(query.data).length === 0;
+	const { hasPreviousPage, retreat } = cursor;
+	useEffect(() => {
+		if (isEmptyPage && hasPreviousPage) {
+			retreat();
+		}
+	}, [isEmptyPage, hasPreviousPage, retreat]);
+
+	return (
+		<Card data-testid={testId}>
+			<CardHeader>
+				<CardTitle>{title}</CardTitle>
+				{isReadOnly ? <ReadOnlyBadge /> : null}
+			</CardHeader>
+			<CardContent>
+				<DataTable
+					testId={`${testId}-table`}
+					ariaLabel={tableLabel}
+					columns={columns}
+					rows={query.data ? toRows(query.data) : []}
+					query={query}
+					hasActiveSearch={false}
+					pagination={{
+						pageIndex: cursor.pageIndex,
+						hasPreviousPage: cursor.hasPreviousPage,
+						hasNextPage: query.data?.nextCursor != null,
+						isPaginationPending: query.isFetching,
+						onNextPage: () =>
+							cursor.advance(query.data?.nextCursor ?? undefined),
+						onPreviousPage: cursor.retreat,
+					}}
+					getRowLabel={(row) => row.id}
+					emptyIcon={Icon}
+					emptyTitle={emptyTitle}
+					emptyContent={emptyDescription}
+					sort={NO_SORT}
+					onSortChange={() => {}}
+					size={size}
+					onSizeChange={setSize}
+				/>
+			</CardContent>
+		</Card>
+	);
+};
 
 export const TeamMembersCard = ({
 	tenantId,
@@ -121,7 +140,7 @@ export const TeamMembersCard = ({
 	tenantName: string | null;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { can } = usePermissions();
+	const { can, hasFullAccess } = usePermissions();
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
@@ -131,14 +150,27 @@ export const TeamMembersCard = ({
 		size,
 		...TENANT_MEMBERS_SORT,
 	});
-	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
-	const actor: MemberActor = {
-		userId: currentUser?.id ?? null,
-		// Unknown (undefined) while the actor's own row is on another page.
-		isFullAccess: rows.find((row) => row.id === currentUser?.id)?.isFullAccess,
-		can,
-	};
-	const canAct = canActOnMembers(can) && tenantId !== null;
+	// No menu until the current user is known: the own row must never get one.
+	const actor: MemberActor | null =
+		currentUser === null
+			? null
+			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+	const renderActions: RenderMemberActions | undefined =
+		actor !== null && canActOnMembers(can) && tenantId !== null
+			? (member) => (
+					<MemberRowActions
+						tenantId={tenantId}
+						tenantName={tenantName}
+						member={member}
+						actor={actor}
+					>
+						<MemberRowActions.Reactivate />
+						<MemberRowActions.Suspend />
+						<MemberRowActions.Separator />
+						<MemberRowActions.Remove />
+					</MemberRowActions>
+				)
+			: undefined;
 
 	return (
 		<MembersList
@@ -152,26 +184,9 @@ export const TeamMembersCard = ({
 			size={size}
 			setSize={setSize}
 			cursor={cursor}
-			toRows={() => rows}
-			isReadOnly={!canAct}
-			columns={makeMemberColumns(
-				t,
-				canAct
-					? (member) => (
-							<MemberRowActions
-								tenantId={tenantId}
-								tenantName={tenantName}
-								member={member}
-								actor={actor}
-							>
-								<MemberRowActions.Reactivate />
-								<MemberRowActions.Suspend />
-								<MemberRowActions.Separator />
-								<MemberRowActions.Remove />
-							</MemberRowActions>
-						)
-					: undefined,
-			)}
+			toRows={(page) => toStaffTenantUserRows(page.data)}
+			isReadOnly={renderActions === undefined}
+			columns={makeMemberColumns(t, renderActions)}
 		/>
 	);
 };

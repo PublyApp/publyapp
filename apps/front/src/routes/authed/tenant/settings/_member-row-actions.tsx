@@ -3,12 +3,12 @@ import {
 	IconDots,
 	IconLogout,
 	IconRefresh,
-	type TablerIcon,
 } from '@tabler/icons-react';
 import {
 	createContext,
 	type ReactNode,
 	useContext,
+	useId,
 	useMemo,
 	useState,
 } from 'react';
@@ -62,16 +62,7 @@ const ACTIONS = {
 		descriptionKey: 'member-remove-description',
 		tone: 'danger',
 	},
-} as const satisfies Record<
-	MemberActionKind,
-	{
-		icon: TablerIcon;
-		labelKey: string;
-		titleKey: string;
-		descriptionKey: string;
-		tone: 'danger' | 'primary';
-	}
->;
+} as const;
 
 type MemberRowActionsContextValue = {
 	availability: Availability;
@@ -96,6 +87,8 @@ const useMemberRowActions = () => {
 const SelfRowHint = ({ name }: { name: string }) => {
 	const { t } = useTranslation('common');
 	const { t: tSettings } = useTranslation('settings');
+	const hintId = useId();
+	const hint = tSettings('member-self-action-hint');
 
 	return (
 		<Tooltip>
@@ -107,13 +100,17 @@ const SelfRowHint = ({ name }: { name: string }) => {
 						size="icon-sm"
 						aria-label={t('actions-for', { name })}
 						aria-disabled
-						className="publy-row-action-trigger text-muted-foreground"
+						aria-describedby={hintId}
+						className="publy-row-action-trigger text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 					/>
 				}
 			>
 				<IconDots className="size-4" />
+				<span id={hintId} className="sr-only">
+					{hint}
+				</span>
 			</TooltipTrigger>
-			<TooltipContent>{tSettings('member-self-action-hint')}</TooltipContent>
+			<TooltipContent>{hint}</TooltipContent>
 		</Tooltip>
 	);
 };
@@ -134,7 +131,6 @@ const MemberActionDialog = ({
 	onClose: () => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	// Keep the last copy while the dialog animates out.
 	const [shown, setShown] = useState<MemberActionKind>('suspend');
 	if (action !== null && action !== shown) {
 		setShown(action);

@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getNormalizedTenantUserStatus } from '~/components/members/member-status-rule';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
@@ -26,10 +27,6 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 type TenantUserPendingAction = 'suspend' | 'reactivate' | 'remove' | null;
-
-const getNormalizedTenantUserStatus = (
-	value: string | null | undefined,
-): string => value?.trim().toLowerCase() ?? '';
 
 // Extracted from an IIFE for publy/no-iife (#1310): plain helper over the
 // pending action, called during render.

@@ -32,6 +32,7 @@ const tenantRow: StaffTenantRow = {
 	connectedAccountsCount: 5,
 	postsThisMonthCount: 12,
 	pendingInvitationsCount: 1,
+	deletedAt: null,
 };
 
 const columnById = (id: string) =>

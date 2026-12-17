@@ -28,7 +28,7 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
 		status: 'ready',
 		can: () => mocks.canViewRoles,
-		isFullAccess: false,
+		hasFullAccess: false,
 	}),
 }));
 

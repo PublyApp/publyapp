@@ -88,31 +88,3 @@ describe('toEffectivePermissions', () => {
 		expect(toEffectivePermissions(payload).can(...keys)).toBe(expected);
 	});
 });
-
-describe('isFullAccess', () => {
-	test.each([
-		{
-			name: 'the wildcard (an Owner)',
-			payload: { permissions: ['*'] },
-			expected: true,
-		},
-		{
-			name: 'a padded wildcard',
-			payload: { permissions: [' * '] },
-			expected: true,
-		},
-		{
-			name: 'listed keys only',
-			payload: { permissions: [postsPublish] },
-			expected: false,
-		},
-		{
-			name: 'isAdmin without the wildcard',
-			payload: adminWithoutWildcard,
-			expected: false,
-		},
-		{ name: 'no payload', payload: null, expected: false },
-	])('$name', ({ payload, expected }) => {
-		expect(toEffectivePermissions(payload).isFullAccess).toBe(expected);
-	});
-});

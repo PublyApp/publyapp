@@ -1,4 +1,8 @@
 import {
+	getMembershipActionLabel,
+	getNormalizedTenantUserStatus,
+} from '~/components/members/member-status-rule';
+import {
 	TENANT_PERMISSION,
 	type EffectivePermissions,
 } from '~/lib/permissions/effective-permissions';
@@ -18,11 +22,11 @@ export type MemberTarget = {
 	status: string | null;
 };
 
-/** Who is acting. `isFullAccess` stays `undefined` while the actor's own row
- * is not on the loaded page: the API then has the last word. */
+/** Who is acting; `isFullAccess` comes from the permission grant (`*`), never
+ * from the loaded page. */
 export type MemberActor = {
 	userId: string | null;
-	isFullAccess: boolean | undefined;
+	isFullAccess: boolean;
 	can: EffectivePermissions['can'];
 };
 
@@ -39,12 +43,14 @@ const availabilityFor = (
 	member: MemberTarget,
 	actor: MemberActor,
 ): Availability => {
-	const status = member.status?.trim().toLowerCase();
+	const status = getMembershipActionLabel(
+		getNormalizedTenantUserStatus(member.status),
+	);
 	const canSuspend = actor.can(TENANT_PERMISSION.membersSuspend);
 
 	return {
-		suspend: canSuspend && status === 'active',
-		reactivate: canSuspend && status === 'suspended',
+		suspend: canSuspend && status === 'suspend',
+		reactivate: canSuspend && status === 'reactivate',
 		remove: actor.can(TENANT_PERMISSION.membersRemove),
 	};
 };
@@ -57,11 +63,8 @@ export const getMemberActionAvailability = (
 	member: MemberTarget,
 	actor: MemberActor,
 ): Availability => {
-	// An owner row is closed once the actor is known not to be an owner.
-	if (
-		isSelf(member, actor) ||
-		(member.isFullAccess && actor.isFullAccess === false)
-	) {
+	// An owner row is closed to an actor who is not an owner.
+	if (isSelf(member, actor) || (member.isFullAccess && !actor.isFullAccess)) {
 		return NOTHING;
 	}
 

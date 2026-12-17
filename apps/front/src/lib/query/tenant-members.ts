@@ -17,6 +17,7 @@ import type {
 } from '@org/client-ts/models/index';
 
 import { tenant } from './kit';
+import { tenantRolesApi } from './tenant-roles';
 
 /** Tenant self-service members + pending invitations, using the staff row
  * shapes and the API cursor: the tenant comes from the client's `X-Tenant-Id`. */
@@ -31,7 +32,6 @@ export const TENANT_MEMBERS_SORT = {
 	sortOrder: 'desc',
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
-/** The member a row action targets: the global `User.Id` of the row. */
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
 
 export type TenantInviteVariables = {
@@ -133,13 +133,19 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 	}),
 });
 
-/** A member's status or membership changed: every cached roster page is stale. */
-export const invalidateTenantMembers = (
+/** A member's status or membership changed: every cached roster page is
+ * stale, and so are the per-role member counts of the Roles page (a removal
+ * drops the member's role links). */
+export const invalidateTenantMembers = async (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: tenantMembersApi.members.getKey(),
-	});
+) => {
+	await Promise.all([
+		queryClient.invalidateQueries({
+			queryKey: tenantMembersApi.members.getKey(),
+		}),
+		queryClient.invalidateQueries({ queryKey: tenantRolesApi.roles.getKey() }),
+	]);
+};
 
 /** A sent invitation is pending: the invitations list is stale. */
 export const invalidateTenantPendingInvitations = (
@@ -157,15 +163,16 @@ export const useTenantInviteMutation = () => {
 	});
 };
 
-/** The three row actions; each refreshes the roster once it succeeded. */
+/** The three row actions; each refreshes the roster once settled, so a refusal
+ * (already suspended, already removed) also shows the row as it really is. */
 export const useTenantMemberActionMutations = () => {
 	const queryClient = useQueryClient();
-	const onSuccess = () => invalidateTenantMembers(queryClient);
+	const onSettled = () => invalidateTenantMembers(queryClient);
 
 	return {
-		suspend: tenantMembersApi.suspend.useMutation({ onSuccess }),
-		reactivate: tenantMembersApi.reactivate.useMutation({ onSuccess }),
-		remove: tenantMembersApi.remove.useMutation({ onSuccess }),
+		suspend: tenantMembersApi.suspend.useMutation({ onSettled }),
+		reactivate: tenantMembersApi.reactivate.useMutation({ onSettled }),
+		remove: tenantMembersApi.remove.useMutation({ onSettled }),
 	};
 };
 

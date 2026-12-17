@@ -63,7 +63,7 @@ const tenantMembersPageQueries = ({
 	return { spec };
 };
 
-/** Org members: the roster, the pending invitations and the invite drawer. */
+/** Org members: the roster (with row actions for those who may) and the pending invitations. */
 const TenantSettingsMembersPage = () => {
 	const tenant = useResolvedWorkspaceTenant();
 	const tenantId = tenant?.id ?? null;
