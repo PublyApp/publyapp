@@ -261,12 +261,32 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 					?? id,
 				ZernioAggregatorAdapter._String(account, "avatarUrl")
 					?? ZernioAggregatorAdapter._String(account, "avatar"),
-				// v1 list: the platform reported the stored token as dead. Absent or not a boolean = usable.
-				account.TryGetProperty("needsReconnection", out var needs) && needs.ValueKind == JsonValueKind.True
+				ZernioAggregatorAdapter._Health(account)
 			));
 		}
 
 		return new ListedAccounts.Success(listed);
+	}
+
+	// v1 list. needsReconnection: "True when the platform reported the stored OAuth token as dead"
+	// (https://docs.zernio.com/accounts/list-accounts.md). enabled=false: "They cannot be posted to
+	// (ACCOUNT_NOT_ENABLED_FOR_POSTING)" (same page). isActive has no description there, so it is
+	// ignored. A missing, null or non-boolean field counts as usable, never as an error.
+	private static AggregatorAccountHealth _Health(JsonElement account) {
+		if (ZernioAggregatorAdapter._Flag(account, "needsReconnection") == true) {
+			return AggregatorAccountHealth.NeedsReconnection;
+		}
+
+		return ZernioAggregatorAdapter._Flag(account, "enabled") == false
+			? AggregatorAccountHealth.CannotPost
+			: AggregatorAccountHealth.Usable;
+	}
+
+	private static bool? _Flag(JsonElement account, string property) {
+		return account.TryGetProperty(property, out var value)
+			&& value.ValueKind is JsonValueKind.True or JsonValueKind.False
+			? value.ValueKind == JsonValueKind.True
+			: null;
 	}
 
 	private static string? _String(JsonElement element, string property) {

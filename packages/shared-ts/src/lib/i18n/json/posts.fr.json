@@ -85,6 +85,8 @@
 	"publication-reason-already-maybe-published": "Elle est peut-être déjà chez le fournisseur, donc elle n'a pas été renvoyée. Vérifiez votre profil, puis marquez-la comme publiée ou réessayez.",
 	"publication-reason-attempts-exhausted": "La publication a échoué après plusieurs tentatives.",
 	"publication-reason-account-needs-reconnect": "Le compte doit être reconnecté.",
+	"social-account-reason-aggregator-needs-reconnection": "L'agrégateur indique que ce compte doit y être reconnecté. Reconnectez-le, puis relancez la synchronisation.",
+	"social-account-reason-aggregator-cannot-post": "L'agrégateur ne publie pas sur ce compte, car il n'y est pas activé pour la publication. Activez-le, puis relancez la synchronisation.",
 	"publication-reason-operator-disabled": "La publication vers ce réseau est désactivée par l'opérateur. Réessayez quand elle sera réactivée.",
 	"publication-reason-post-unpublishable": "Le post ne peut plus être publié.",
 	"publication-reason-content-refused": "Le réseau a refusé le contenu.",

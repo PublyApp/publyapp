@@ -12,7 +12,7 @@ public sealed record ChosenAggregatorAccount(
 	string AggregatorAccountId,
 	SocialProvider Provider,
 	string Handle,
-	bool NeedsReconnection = false
+	AggregatorAccountHealth Health
 );
 
 /// <summary>One imported row, and whether this import created it (otherwise it was refreshed).</summary>
@@ -61,6 +61,16 @@ public static class AggregatorAccountImporter {
 		}
 	}
 
+	// null = the account is usable; otherwise the reason it is stored as needing reconnection.
+	private static SocialAccountFailureReason? _Unusable(AggregatorAccountHealth health) {
+		return health switch {
+			AggregatorAccountHealth.Usable => null,
+			AggregatorAccountHealth.NeedsReconnection => SocialAccountFailureReason.AggregatorNeedsReconnection,
+			AggregatorAccountHealth.CannotPost => SocialAccountFailureReason.AggregatorCannotPost,
+			_ => throw new ArgumentOutOfRangeException(nameof(health), health, "Unhandled AggregatorAccountHealth"),
+		};
+	}
+
 	private static async Task<(UpsertImportResult? Refusal, List<ImportedAccount> Staged)> _StageAsync(
 		AppDbContext db,
 		Guid tenantId,
@@ -92,12 +102,12 @@ public static class AggregatorAccountImporter {
 		foreach (var (pick, row) in rows) {
 			if (row is null) {
 				var created = SocialAccount.ImportedFromAggregator(
-					tenantId, pick.Provider, kind, pick.AggregatorAccountId, pick.Handle, now, pick.NeedsReconnection
+					tenantId, pick.Provider, kind, pick.AggregatorAccountId, pick.Handle, now, AggregatorAccountImporter._Unusable(pick.Health)
 				);
 				db.SocialAccount.Add(created);
 				staged.Add(new ImportedAccount(created, Created: true));
 			} else {
-				row.RefreshFromAggregator(pick.Handle, now, pick.NeedsReconnection);
+				row.RefreshFromAggregator(pick.Handle, now, AggregatorAccountImporter._Unusable(pick.Health));
 				staged.Add(new ImportedAccount(row, Created: false));
 			}
 		}

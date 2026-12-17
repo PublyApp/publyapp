@@ -34,6 +34,10 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 
 	public string? LastError { get; set; }
 
+	// Stable code for a cause WE write (the front owns the sentence); null when the cause is
+	// the provider's text in LastError. Cleared wherever the cause is cleared or replaced.
+	public SocialAccountFailureReason? FailureReason { get; set; }
+
 	// Instance-specific limits discovered at connect time (CapabilityOverrides JSON),
 	// overlaid on the provider defaults while fresh (#2173). Null = defaults only.
 	public string? CapabilityOverrides { get; set; }
@@ -58,8 +62,10 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 	public List<SocialAccountProject> Projects { get; set; } = [];
 
 	// Specification: a disconnect the user chose (Revoked) is never downgraded to
-	// NeedsReconnect. Shared by MarkNeedsReconnect and the set-based update that
-	// cannot load the entity (session adapter), so the rule lives in one place.
+	// NeedsReconnect by a failure. Shared by MarkNeedsReconnect and the set-based update that
+	// cannot load the entity (session adapter), so the rule lives in one place. The one
+	// exception is an explicit re-import of the account while the aggregator reports it
+	// unusable (_ApplyAggregatorState): the member asked for it back.
 	public static Expression<Func<SocialAccount, bool>> CanBeFlaggedForReconnect { get; } =
 		account => account.Status != SocialAccountStatus.Revoked;
 
@@ -73,6 +79,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		this.ProtectedCredentials = protectedCredentials;
 		this.Status = SocialAccountStatus.Active;
 		this.LastError = null;
+		this.FailureReason = null;
 		this.LastSuccessAt = utcNow;
 	}
 
@@ -87,7 +94,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		string aggregatorAccountId,
 		string handle,
 		DateTime utcNow,
-		bool needsReconnection = false
+		SocialAccountFailureReason? unusableBecause
 	) {
 		var account = new SocialAccount {
 			TenantId = tenantId,
@@ -99,7 +106,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 			AggregatorKind = kind,
 			AggregatorAccountId = aggregatorAccountId,
 		};
-		account._ApplyAggregatorState(utcNow, needsReconnection);
+		account._ApplyAggregatorState(utcNow, unusableBecause);
 		return account;
 	}
 
@@ -112,18 +119,15 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 	/// Re-import: the aggregator's current handle. A removed or flagged account is live again
 	/// unless the aggregator itself says the account needs reconnection there.
 	/// </summary>
-	public void RefreshFromAggregator(string handle, DateTime utcNow, bool needsReconnection = false) {
+	public void RefreshFromAggregator(string handle, DateTime utcNow, SocialAccountFailureReason? unusableBecause) {
 		this.DisplayHandle = handle;
-		this._ApplyAggregatorState(utcNow, needsReconnection);
+		this._ApplyAggregatorState(utcNow, unusableBecause);
 	}
 
-	// Plain words (transparent failure cause); the front reads the NeedsReconnect status.
-	public const string AggregatorReconnectCause =
-		"The aggregator reports that this account must be reconnected there. Reconnect it, then re-sync.";
-
-	// Never stamps a success for an account the aggregator says cannot publish.
-	private void _ApplyAggregatorState(DateTime utcNow, bool needsReconnection) {
-		if (!needsReconnection) {
+	// Never stamps a success for an account the aggregator says cannot publish. The cause is a
+	// stable code (FailureReason), not a sentence: the front writes the words in the user's language.
+	private void _ApplyAggregatorState(DateTime utcNow, SocialAccountFailureReason? unusableBecause) {
+		if (unusableBecause is not { } reason) {
 			this.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
 			return;
 		}
@@ -131,7 +135,8 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		this.CredentialType = SocialCredentialType.Aggregated;
 		this.ProtectedCredentials = string.Empty;
 		this.Status = SocialAccountStatus.NeedsReconnect;
-		this.LastError = SocialAccount.AggregatorReconnectCause;
+		this.LastError = null;
+		this.FailureReason = reason;
 	}
 
 	/// <summary>Flags the account for reconnection; false (and untouched) when Revoked.</summary>
@@ -142,6 +147,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 
 		this.Status = SocialAccountStatus.NeedsReconnect;
 		this.LastError = sanitisedCause;
+		this.FailureReason = null;
 		return true;
 	}
 
@@ -150,6 +156,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		this.Status = SocialAccountStatus.Revoked;
 		this.ProtectedCredentials = string.Empty;
 		this.LastError = null;
+		this.FailureReason = null;
 	}
 
 	public void RecordSuccess(DateTime utcNow) {

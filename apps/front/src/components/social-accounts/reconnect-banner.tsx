@@ -2,11 +2,13 @@ import { IconAlertTriangle, IconPlugConnectedX } from '@tabler/icons-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { socialAccountFailureReasonKey } from '~/lib/social-accounts/failure-reason';
 
 interface NeedsReconnectAccount {
 	id: string;
 	displayHandle: string;
 	lastError: string | null;
+	failureReason?: string | null;
 }
 
 interface ReconnectBannerProps {
@@ -34,6 +36,9 @@ export const ReconnectBanner = ({
 
 	const primary = accounts[0];
 	const more = accounts.length - 1;
+	// A cause we wrote ships as a code, so it reads in the user's language; the provider's own
+	// text (lastError) is shown as is.
+	const reasonKey = socialAccountFailureReasonKey(primary.failureReason);
 
 	return (
 		<div
@@ -52,10 +57,12 @@ export const ReconnectBanner = ({
 						{t('reconnect-banner-title', { handle: primary.displayHandle })}
 					</p>
 					<p className="mt-1 opacity-90">
-						{primary.lastError ??
-							t('reconnect-banner-description', {
-								handle: primary.displayHandle,
-							})}
+						{reasonKey
+							? t(reasonKey)
+							: (primary.lastError ??
+								t('reconnect-banner-description', {
+									handle: primary.displayHandle,
+								}))}
 						{more > 0 ? ` ${t('reconnect-banner-more', { count: more })}` : ''}
 					</p>
 					{!hasManagePermission && (

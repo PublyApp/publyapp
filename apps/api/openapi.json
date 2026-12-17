@@ -19196,7 +19196,8 @@
           "handle",
           "avatarUrl",
           "supported",
-          "alreadyImported"
+          "alreadyImported",
+          "health"
         ],
         "type": "object",
         "properties": {
@@ -19221,12 +19222,11 @@
           "alreadyImported": {
             "type": "boolean"
           },
-          "needsReconnection": {
-            "type": "boolean",
-            "default": false
+          "health": {
+            "type": "string"
           }
         },
-        "description": "One account the aggregator lists, with the two facts the import drawer needs."
+        "description": "One account the aggregator lists, with the three facts the import drawer needs."
       },
       "AggregatorConnectionItem": {
         "required": [
@@ -22344,7 +22344,7 @@
           "accounts": {
             "type": "array",
             "items": {
-              "description": "One account the aggregator lists, with the two facts the import drawer needs.",
+              "description": "One account the aggregator lists, with the three facts the import drawer needs.",
               "$ref": "#/components/schemas/AggregatorAccountItem"
             }
           }
@@ -23899,6 +23899,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds",
           "defaultVisibility",
           "deliveryRoute",
@@ -23937,6 +23938,13 @@
               "null",
               "string"
             ]
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text."
           },
           "projectIds": {
             "type": "array",

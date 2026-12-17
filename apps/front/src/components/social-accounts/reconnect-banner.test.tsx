@@ -19,6 +19,8 @@ const EN_LABELS: TestLabelMap = {
 	'reconnect-banner-title': '{{handle}} needs reconnection',
 	'reconnect-banner-description':
 		'{{handle}} stopped working and its scheduled posts were paused.',
+	'posts:social-account-reason-aggregator-needs-reconnection':
+		'The aggregator reports that this account must be reconnected there.',
 	'reconnect-banner-more': '+{{count}} more account(s)',
 	'reconnect-banner-button': 'Reconnect',
 	'reconnect-banner-contact-admin':
@@ -68,6 +70,26 @@ describe('ReconnectBanner', () => {
 		expect(screen.getByTestId('reconnect-banner').textContent).toContain(
 			'@test.bsky.social',
 		);
+	});
+
+	test('shows the translated reason, never the raw code, for a cause the API coded', () => {
+		render(
+			<ReconnectBanner
+				accounts={[
+					{
+						...ACCOUNT,
+						lastError: null,
+						failureReason: 'aggregator_needs_reconnection',
+					},
+				]}
+				hasManagePermission={true}
+				onReconnect={() => {}}
+			/>,
+		);
+		const text = screen.getByTestId('reconnect-banner').textContent;
+		expect(text).toContain('must be reconnected there');
+		expect(text).not.toContain('aggregator_needs_reconnection');
+		expect(text).not.toContain('scheduled posts were paused');
 	});
 
 	test('shows the reconnect button for manage holders', () => {

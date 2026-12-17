@@ -30,7 +30,7 @@ public sealed record AggregatorListItem(
 	AggregatorConnection? Connection
 );
 
-/// <summary>One account the aggregator lists, with the two facts the import drawer needs.</summary>
+/// <summary>One account the aggregator lists, with the three facts the import drawer needs.</summary>
 public sealed record AggregatorAccountItem(
 	string AggregatorAccountId,
 	string Provider,
@@ -38,7 +38,8 @@ public sealed record AggregatorAccountItem(
 	string? AvatarUrl,
 	bool Supported,
 	bool AlreadyImported,
-	bool NeedsReconnection = false
+	// AggregatorAccountHealthWire: usable | needs_reconnection | cannot_post.
+	string Health
 );
 
 public abstract record ListAggregatorAccountsResult {
@@ -260,7 +261,7 @@ public sealed class AggregatorConnectionService {
 				account.AggregatorAccountId,
 				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
 				account.Handle,
-				account.NeedsReconnection
+				AggregatorAccountHealthWire.Parse(account.Health)
 			))
 			.ToList();
 		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
@@ -304,7 +305,7 @@ public sealed class AggregatorConnectionService {
 			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
 				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
 			AlreadyImported: known.Contains(account.AggregatorAccountId),
-			NeedsReconnection: account.NeedsReconnection
+			Health: AggregatorAccountHealthWire.Format(account.Health)
 		))];
 	}
 

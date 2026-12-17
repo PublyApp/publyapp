@@ -85,6 +85,8 @@
 	"publication-reason-already-maybe-published": "It may already be on the provider, so it was not sent again. Check your profile, then mark it published or retry.",
 	"publication-reason-attempts-exhausted": "Publishing did not succeed after several attempts.",
 	"publication-reason-account-needs-reconnect": "The social account needs reconnecting.",
+	"social-account-reason-aggregator-needs-reconnection": "The aggregator reports that this account must be reconnected there. Reconnect it, then re-sync.",
+	"social-account-reason-aggregator-cannot-post": "The aggregator will not post to this account because it is not enabled for posting there. Enable it, then re-sync.",
 	"publication-reason-operator-disabled": "Publishing to this network is switched off by the operator. Retry once it is enabled again.",
 	"publication-reason-post-unpublishable": "The post can no longer be published.",
 	"publication-reason-content-refused": "The network refused the content.",

@@ -87,14 +87,15 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		var (tenantId, token, _) = await this._ReadyAsync();
 		var id = $"z-facebook-{Guid.NewGuid():N}";
 		var fake = this._Fake();
-		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "broken-page", NeedsReconnection: true));
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "broken-page", Health: AggregatorAccountHealth.NeedsReconnection));
 
 		using var first = await this._ImportAsync(tenantId, token, id);
 
 		first.StatusCode.Should().Be(HttpStatusCode.OK);
 		var item = JsonElement.Parse(await first.Content.ReadAsStringAsync()).GetProperty("accounts")[0];
 		item.GetProperty("status").GetString().Should().Be("needs_reconnect");
-		item.GetProperty("lastError").GetString().Should().NotBeNullOrWhiteSpace();
+		item.GetProperty("failureReason").GetString().Should().Be("aggregator_needs_reconnection");
+		item.GetProperty("lastError").ValueKind.Should().Be(JsonValueKind.Null, "no English sentence is stored");
 		var stored = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
 		stored.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
 		stored.LastSuccessAt.Should().BeNull("a broken account never counts as a success");
@@ -107,6 +108,39 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		var healed = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
 		healed.Status.Should().Be(SocialAccountStatus.Active);
 		healed.LastError.Should().BeNull();
+		healed.FailureReason.Should().BeNull("a repaired account carries no old reason");
+	}
+
+	[Fact]
+	public async Task ItShouldStoreAPageThatCannotPostWithItsOwnReason() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = $"z-facebook-{Guid.NewGuid():N}";
+		this._Fake().Accounts.Add(new FakeAggregatorAccount(id, "facebook", "side-effect", Health: AggregatorAccountHealth.CannotPost));
+
+		using var response = await this._ImportAsync(tenantId, token, id);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var stored = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
+		stored.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		stored.FailureReason.Should().Be(SocialAccountFailureReason.AggregatorCannotPost);
+	}
+
+	[Fact]
+	public async Task ItShouldBringADisconnectedPageBackAsNeedingReconnectionWhenItIsStillBroken() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = this._ListOnFake("facebook", "gone-and-broken");
+		using var _ = await this._ImportAsync(tenantId, token, id);
+		await this._SetStatusAsync(tenantId, id, SocialAccountStatus.Revoked);
+		var fake = this._Fake();
+		fake.Accounts.RemoveAll(a => a.Id == id);
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "gone-and-broken", Health: AggregatorAccountHealth.NeedsReconnection));
+
+		using var again = await this._ImportAsync(tenantId, token, id);
+
+		again.StatusCode.Should().Be(HttpStatusCode.OK);
+		var stored = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
+		stored.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		stored.FailureReason.Should().Be(SocialAccountFailureReason.AggregatorNeedsReconnection);
 	}
 
 	[Fact]
@@ -116,7 +150,7 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		using var _ = await this._ImportAsync(tenantId, token, id);
 		var fake = this._Fake();
 		fake.Accounts.RemoveAll(a => a.Id == id);
-		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "later-broken", NeedsReconnection: true));
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "later-broken", Health: AggregatorAccountHealth.NeedsReconnection));
 
 		using var again = await this._ImportAsync(tenantId, token, id);
 
@@ -325,7 +359,7 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		winnerDb.ScopeToTenant(tenantId);
 		await using var winnerTx = await winnerDb.Database.BeginTransactionAsync();
 		winnerDb.SocialAccount.Add(SocialAccount.ImportedFromAggregator(
-			tenantId, SocialProvider.Facebook, AggregatorKind.Zernio, id, "winner", DateTime.UtcNow
+			tenantId, SocialProvider.Facebook, AggregatorKind.Zernio, id, "winner", DateTime.UtcNow, null
 		));
 		await winnerDb.SaveChangesAsync();
 		var winnerPid = await PostgresLockBarrier.GetBackendPidAsync(winnerDb);
@@ -335,7 +369,7 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 			db.ScopeToTenant(tenantId);
 			return await AggregatorAccountImporter.UpsertAsync(
 				db, tenantId, AggregatorKind.Zernio,
-				[new ChosenAggregatorAccount(id, SocialProvider.Facebook, "loser")], CancellationToken.None
+				[new ChosenAggregatorAccount(id, SocialProvider.Facebook, "loser", AggregatorAccountHealth.Usable)], CancellationToken.None
 			);
 		});
 		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, winnerPid);
@@ -355,7 +389,7 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
 			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 			db.SocialAccount.Add(SocialAccount.ImportedFromAggregator(
-				tenantB, SocialProvider.Facebook, AggregatorKind.Zernio, id, "b-original", DateTime.UtcNow
+				tenantB, SocialProvider.Facebook, AggregatorKind.Zernio, id, "b-original", DateTime.UtcNow, null
 			));
 			await db.SaveChangesAsync();
 		}

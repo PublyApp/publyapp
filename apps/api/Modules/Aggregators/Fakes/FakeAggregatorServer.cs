@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Aggregators.Ports;
 
 namespace PublyApp.Api.Modules.Aggregators.Fakes;
 
@@ -11,7 +12,7 @@ public sealed record FakeAggregatorAccount(
 	string Platform,
 	string Handle,
 	string? AvatarUrl = null,
-	bool NeedsReconnection = false
+	AggregatorAccountHealth Health = AggregatorAccountHealth.Usable
 );
 
 /// <summary>
@@ -29,7 +30,8 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 
 	public System.Collections.Concurrent.ConcurrentQueue<(string Path, string? Key)> Requests { get; } = new();
 
-	// A listed account with NeedsReconnection = true is the broken one (Zernio v1 "needsReconnection").
+	// Health maps to the Zernio v1 list fields: NeedsReconnection -> needsReconnection:true,
+	// CannotPost -> enabled:false. The e2e fake lists one healthy and one broken page.
 	public List<FakeAggregatorAccount> Accounts { get; } = [];
 
 	// When set, every call answers this status instead (503 = down, 429 = limited).
@@ -117,7 +119,8 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 				platform = account.Platform,
 				username = account.Handle,
 				avatarUrl = account.AvatarUrl,
-				needsReconnection = account.NeedsReconnection,
+				needsReconnection = account.Health == AggregatorAccountHealth.NeedsReconnection,
+				enabled = account.Health != AggregatorAccountHealth.CannotPost,
 			}),
 		});
 	}

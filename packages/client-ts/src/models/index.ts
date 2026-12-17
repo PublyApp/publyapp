@@ -85,7 +85,7 @@ export interface ActiveSystemNotice extends AdditionalDataHolder, Parsable {
     title?: string | null;
 }
 /**
- * One account the aggregator lists, with the two facts the import drawer needs.
+ * One account the aggregator lists, with the three facts the import drawer needs.
  */
 export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
     /**
@@ -105,9 +105,9 @@ export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
      */
     handle?: string | null;
     /**
-     * The needsReconnection property
+     * The health property
      */
-    needsReconnection?: boolean | null;
+    health?: string | null;
     /**
      * The provider property
      */
@@ -3617,7 +3617,7 @@ export function deserializeIntoAggregatorAccountItem(aggregatorAccountItem: Part
         "alreadyImported": n => { aggregatorAccountItem.alreadyImported = n.getBooleanValue(); },
         "avatarUrl": n => { aggregatorAccountItem.avatarUrl = n.getStringValue(); },
         "handle": n => { aggregatorAccountItem.handle = n.getStringValue(); },
-        "needsReconnection": n => { aggregatorAccountItem.needsReconnection = n.getBooleanValue() ?? false; },
+        "health": n => { aggregatorAccountItem.health = n.getStringValue(); },
         "provider": n => { aggregatorAccountItem.provider = n.getStringValue(); },
         "supported": n => { aggregatorAccountItem.supported = n.getBooleanValue(); },
     }
@@ -6161,6 +6161,7 @@ export function deserializeIntoSocialAccountListItem(socialAccountListItem: Part
         "deliveryRoute": n => { socialAccountListItem.deliveryRoute = n.getStringValue(); },
         "displayHandle": n => { socialAccountListItem.displayHandle = n.getStringValue(); },
         "externalAccountId": n => { socialAccountListItem.externalAccountId = n.getStringValue(); },
+        "failureReason": n => { socialAccountListItem.failureReason = n.getStringValue(); },
         "id": n => { socialAccountListItem.id = n.getGuidValue(); },
         "lastError": n => { socialAccountListItem.lastError = n.getStringValue(); },
         "lastSuccessAt": n => { socialAccountListItem.lastSuccessAt = n.getDateValue(); },
@@ -9369,7 +9370,7 @@ export function serializeAggregatorAccountItem(writer: SerializationWriter, aggr
     writer.writeBooleanValue("alreadyImported", aggregatorAccountItem.alreadyImported);
     writer.writeStringValue("avatarUrl", aggregatorAccountItem.avatarUrl);
     writer.writeStringValue("handle", aggregatorAccountItem.handle);
-    writer.writeBooleanValue("needsReconnection", aggregatorAccountItem.needsReconnection ?? false);
+    writer.writeStringValue("health", aggregatorAccountItem.health);
     writer.writeStringValue("provider", aggregatorAccountItem.provider);
     writer.writeBooleanValue("supported", aggregatorAccountItem.supported);
     writer.writeAdditionalData(aggregatorAccountItem.additionalData);
@@ -12096,6 +12097,7 @@ export function serializeSocialAccountListItem(writer: SerializationWriter, soci
     writer.writeStringValue("deliveryRoute", socialAccountListItem.deliveryRoute);
     writer.writeStringValue("displayHandle", socialAccountListItem.displayHandle);
     writer.writeStringValue("externalAccountId", socialAccountListItem.externalAccountId);
+    writer.writeStringValue("failureReason", socialAccountListItem.failureReason);
     writer.writeGuidValue("id", socialAccountListItem.id);
     writer.writeStringValue("lastError", socialAccountListItem.lastError);
     writer.writeDateValue("lastSuccessAt", socialAccountListItem.lastSuccessAt);
@@ -13403,6 +13405,10 @@ export interface SocialAccountListItem extends AdditionalDataHolder, Parsable {
      * The externalAccountId property
      */
     externalAccountId?: string | null;
+    /**
+     * Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text.
+     */
+    failureReason?: string | null;
     /**
      * The id property
      */
