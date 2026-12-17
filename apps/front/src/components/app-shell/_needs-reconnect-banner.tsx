@@ -38,6 +38,12 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 					return null;
 				}
 
+				// Imported accounts recover by re-syncing, not by reconnecting.
+				const actionKey = stalled.every(
+					(row) => row.deliveryRoute === 'aggregator',
+				)
+					? 'aggregator-resync'
+					: 'reconnect';
 				const handles = stalled.map((row) => row.displayHandle).join(', ');
 
 				return (
@@ -56,10 +62,10 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 						</p>
 						{canManage ? (
 							<Button render={<Link to="/tenant/settings/integrations" />}>
-								{t('reconnect')}
+								{t(actionKey)}
 							</Button>
 						) : (
-							<Link to="/tenant/settings/integrations">{t('reconnect')}</Link>
+							<Link to="/tenant/settings/integrations">{t(actionKey)}</Link>
 						)}
 					</div>
 				);

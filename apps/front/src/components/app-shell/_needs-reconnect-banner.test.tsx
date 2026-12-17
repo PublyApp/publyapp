@@ -62,6 +62,7 @@ const EN_LABELS = {
 	'banner-needs-reconnect-plural':
 		'{{count}} connected accounts need reconnecting',
 	reconnect: 'Reconnect',
+	'aggregator-resync': 'Re-sync',
 } as const satisfies Record<string, string>;
 
 vi.mock('react-i18next', () => ({
@@ -117,6 +118,38 @@ describe('needs-reconnect banner', () => {
 		expect(link.getAttribute('href')).toContain(
 			'/tenant/settings/integrations',
 		);
+	});
+
+	test('ItShouldSayReconnectForANativeAccountAndReSyncForAnImportedOne', () => {
+		socialAccountsWire = [
+			wireItem('a1', '@old.bsky.social', 'needs_reconnect'),
+		];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		expect(screen.getByRole('link').textContent).toBe('Reconnect');
+		cleanup();
+
+		socialAccountsWire = [
+			{
+				...wireItem('f1', 'Acme page', 'needs_reconnect'),
+				provider: 'facebook',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		expect(screen.getByRole('link').textContent).toBe('Re-sync');
+		cleanup();
+
+		socialAccountsWire = [
+			wireItem('a1', '@old.bsky.social', 'needs_reconnect'),
+			{
+				...wireItem('f1', 'Acme page', 'needs_reconnect'),
+				provider: 'facebook',
+				deliveryRoute: 'aggregator',
+			},
+		];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		expect(screen.getByRole('link').textContent).toBe('Reconnect');
 	});
 
 	test('ItShouldNotOfferReconnectForAProviderTheOperatorDisabled', () => {
