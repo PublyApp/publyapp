@@ -55,7 +55,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey BadRequest = new("bad-request");
 
 	/// <summary>
-	/// Only a member with full access can suspend or remove an owner
+	/// Only a member with full access can change, suspend or remove an owner
 	/// </summary>
 	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
 
@@ -103,6 +103,11 @@ public static partial class ResponseKeys {
 	/// The current password is incorrect
 	/// </summary>
 	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
+
+	/// <summary>
+	/// The current session cannot be closed here; sign out instead
+	/// </summary>
+	public static readonly TranslationKey CurrentSessionCannotBeClosed = new("current-session-cannot-be-closed");
 
 	/// <summary>
 	/// Dead-letter entry not found
@@ -328,6 +333,11 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// Sessions cannot be managed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey OwnSessionsImpersonationRefused = new("own-sessions-impersonation-refused");
 
 	/// <summary>
 	/// The password cannot be changed during an impersonation session
@@ -968,6 +978,11 @@ public static partial class ResponseKeys {
 	/// User is already a member of this organization
 	/// </summary>
 	public static readonly TranslationKey UserAlreadyMemberOfTenant = new("user-already-member-of-tenant");
+
+	/// <summary>
+	/// The user is already suspended
+	/// </summary>
+	public static readonly TranslationKey UserAlreadySuspended = new("user-already-suspended");
 
 	/// <summary>
 	/// User does not have the necessary permissions

@@ -84,20 +84,23 @@ export type UseResolvedWorkspaceTenantIdOptions = {
 	enabled?: boolean;
 };
 
-export const useResolvedWorkspaceTenantId = (
+export const useResolvedWorkspaceTenant = (
 	options: UseResolvedWorkspaceTenantIdOptions = {},
-): string | null => {
+): TenantForPickerRow | null => {
 	const query = useTenantsForPickerQuery(options);
 	const [selectedTenantId] = useState<string | null>(() =>
 		readSelectedTenantId(),
 	);
 
-	const resolvedTenant = query.isSuccess
-		? resolveWorkspaceTenant(query.data, selectedTenantId)
-		: undefined;
-
-	return resolvedTenant?.id ?? null;
+	if (!query.isSuccess) {
+		return null;
+	}
+	return resolveWorkspaceTenant(query.data, selectedTenantId) ?? null;
 };
+
+export const useResolvedWorkspaceTenantId = (
+	options: UseResolvedWorkspaceTenantIdOptions = {},
+): string | null => useResolvedWorkspaceTenant(options)?.id ?? null;
 
 const normalizeString = (value: string | null | undefined): string | null => {
 	if (typeof value !== 'string') {

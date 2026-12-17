@@ -149,16 +149,25 @@ public sealed class ImpersonationServiceSpec : IClassFixture<ApiFixture> {
 		(await this._EndAsync(sessionId, staffUserId)).Should().Be(ImpersonationEndResult.AlreadyEnded);
 	}
 
-	// Red without the trigger: revoke-all deletes a live impersonation row with no marker.
+	// Red without the trigger: a password reset deletes a live impersonation row with no marker.
 	[Fact]
-	public async Task ItShouldReportAlreadyEndedAfterRevokeAllSessionsForTheUser() {
+	public async Task ItShouldReportAlreadyEndedAfterAPasswordResetRevokesTheUsersSessions() {
 		var (tenantId, userId) = await this._SeedTenantUserAsync();
 		var staffUserId = await this._SeedStaffActorAsync();
 		var sessionId = await this._StartImpersonationAsync(tenantId, staffUserId);
 
+		var resetToken = $"reset-{Guid.NewGuid():N}";
+		string email;
+		await using (var seed = SpecDbHelper.CreateDbContext(this._Fixture)) {
+			_ = await seed.Database.ExecuteSqlAsync(
+				$"UPDATE users SET password_reset_token = {resetToken}, password_reset_token_expires_at = now() + interval '1 hour' WHERE id = {userId}");
+			email = await seed.User.Where(u => u.Id == userId).Select(u => u.Email).SingleAsync();
+		}
+
 		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
-			var sessions = scope.ServiceProvider.GetRequiredService<PublyApp.Api.Modules.Auth.Services.ISessionService>();
-			(await sessions.RevokeAllSessionsForUserAsync(userId)).Should().BeGreaterThan(0);
+			var reset = scope.ServiceProvider.GetRequiredService<PublyApp.Api.Modules.Auth.Services.IPasswordResetService>();
+			(await reset.ResetAsync(new PublyApp.Api.Modules.Auth.Services.ResetPasswordArgs(email, resetToken, "Correct horse battery 42")))
+				.Should().BeOfType<PublyApp.Api.Modules.Auth.Services.PasswordResetOutcome.Success>();
 		}
 
 		await using var verify = SpecDbHelper.CreateDbContext(this._Fixture);
