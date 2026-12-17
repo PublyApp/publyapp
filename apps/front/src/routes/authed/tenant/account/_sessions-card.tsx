@@ -235,6 +235,10 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 	const dismiss = () => setDialog({ subject, isOpen: false });
 
 	const confirm = async () => {
+		// A click during the exit animation: the member already decided.
+		if (!dialog.isOpen) {
+			return;
+		}
 		if (subject?.kind === 'one') {
 			await actions.closeSession(subject.session.id);
 		} else if (subject?.kind === 'others') {
