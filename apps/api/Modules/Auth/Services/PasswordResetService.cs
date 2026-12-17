@@ -139,7 +139,9 @@ public sealed class PasswordResetService : IPasswordResetService {
 			.WhereSessionsOfUser(userId)
 			.ExecuteDeleteAsync(cancellationToken);
 
-		await transaction.CommitAsync(cancellationToken);
+		// Not the request token: once the server commits, a client disconnect must not
+		// turn a changed password into a lost notification e-mail.
+		await transaction.CommitAsync(CancellationToken.None);
 
 		return new PasswordResetOutcome.Success(user.Email);
 	}

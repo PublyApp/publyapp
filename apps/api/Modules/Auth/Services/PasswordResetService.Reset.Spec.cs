@@ -47,7 +47,7 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 
 			var act = async () => await service.ResetAsync(new ResetPasswordArgs(email, token, PasswordResetServiceResetSpec._NewPassword));
 
-			_ = await act.Should().ThrowAsync<InvalidOperationException>();
+			_ = await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("revocation failed");
 		}
 
 		await using var check = this._Fixture.OpenDb();
@@ -60,6 +60,7 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 	[Fact]
 	public async Task ItShouldChangeThePasswordConsumeTheTokenAndRevokeEverySessionOnSuccess() {
 		var (email, token, userId, sessionToken) = await this._SeedAsync();
+		var before = DateTime.UtcNow.AddSeconds(-1);
 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var service = scope.ServiceProvider.GetRequiredService<IPasswordResetService>();
@@ -71,7 +72,42 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 		PasswordUtils.VerifyPassword(PasswordResetServiceResetSpec._NewPassword, user.Password).Matches.Should().BeTrue();
 		user.PasswordResetToken.Should().BeNull();
 		user.PasswordResetTokenExpiresAt.Should().BeNull();
+		user.UpdatedAt.Should().BeAfter(before);
 		(await check.Context.Session.AnyAsync(s => s.Token == sessionToken)).Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAnExpiredTokenAndChangeNothing() {
+		var (email, token, userId, sessionToken) = await this._SeedAsync(DateTime.UtcNow.AddMinutes(-1));
+
+		(await this._ResetAsync(new ResetPasswordArgs(email, token, PasswordResetServiceResetSpec._NewPassword)))
+			.Should().BeOfType<PasswordResetOutcome.InvalidToken>();
+
+		await this._AssertUntouchedAsync(userId, token, sessionToken);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseATokenSubmittedWithAnotherUsersEmailAndChangeNothing() {
+		var (_, token, userId, sessionToken) = await this._SeedAsync();
+		var (otherEmail, _, _, _) = await this._SeedAsync();
+
+		(await this._ResetAsync(new ResetPasswordArgs(otherEmail, token, PasswordResetServiceResetSpec._NewPassword)))
+			.Should().BeOfType<PasswordResetOutcome.InvalidToken>();
+
+		await this._AssertUntouchedAsync(userId, token, sessionToken);
+	}
+
+	private async Task<PasswordResetOutcome> _ResetAsync(ResetPasswordArgs args) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		return await scope.ServiceProvider.GetRequiredService<IPasswordResetService>().ResetAsync(args);
+	}
+
+	private async Task _AssertUntouchedAsync(Guid userId, string token, string sessionToken) {
+		await using var check = this._Fixture.OpenDb();
+		var user = await check.Context.User.SingleAsync(u => u.Id == userId);
+		PasswordUtils.VerifyPassword(TestConstants.SeedPassword, user.Password).Matches.Should().BeTrue();
+		user.PasswordResetToken.Should().Be(token);
+		(await check.Context.Session.AnyAsync(s => s.Token == sessionToken)).Should().BeTrue();
 	}
 
 	[Fact]
@@ -91,7 +127,7 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 		outcomes.OfType<PasswordResetOutcome.InvalidToken>().Should().HaveCount(1);
 	}
 
-	private async Task<(string Email, string Token, Guid UserId, string SessionToken)> _SeedAsync() {
+	private async Task<(string Email, string Token, Guid UserId, string SessionToken)> _SeedAsync(DateTime? expiresAt = null) {
 		await using var handle = this._Fixture.OpenDb();
 		var db = handle.Context;
 		var token = $"reset-{Guid.NewGuid():N}";
@@ -103,7 +139,7 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 			Status = UserStatus.Active,
 			IsVerified = true,
 			PasswordResetToken = token,
-			PasswordResetTokenExpiresAt = DateTime.UtcNow.AddHours(1),
+			PasswordResetTokenExpiresAt = expiresAt ?? DateTime.UtcNow.AddHours(1),
 		};
 		_ = db.User.Add(user);
 		await db.SaveChangesAsync();

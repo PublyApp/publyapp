@@ -17,10 +17,14 @@ public static class UserPasswordQueries {
 		string newHash,
 		CancellationToken cancellationToken = default
 	) {
+		var now = DateTime.UtcNow;
 		var updated = await source
 			.Where(u => u.Id == userId && u.Password == oldHash)
 			.ExecuteUpdateAsync(
-				setters => setters.SetProperty(u => u.Password, newHash),
+				// ExecuteUpdate bypasses the audit hook, so stamp updated_at here.
+				setters => setters
+					.SetProperty(u => u.Password, newHash)
+					.SetProperty(u => u.UpdatedAt, now),
 				cancellationToken
 			);
 		return updated > 0;
@@ -47,7 +51,8 @@ public static class UserPasswordQueries {
 				setters => setters
 					.SetProperty(u => u.Password, newHash)
 					.SetProperty(u => u.PasswordResetToken, (string?)null)
-					.SetProperty(u => u.PasswordResetTokenExpiresAt, (DateTime?)null),
+					.SetProperty(u => u.PasswordResetTokenExpiresAt, (DateTime?)null)
+					.SetProperty(u => u.UpdatedAt, now),
 				cancellationToken
 			);
 		return updated > 0;
