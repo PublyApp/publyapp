@@ -16,6 +16,7 @@ import {
 } from '@org/shared-ts/lib/user-identity-limits';
 
 import { createClient } from '../api-client/client-manager';
+import { invitationByToken } from '../api-client/invitation-by-token';
 import { parseServerInput } from './parse-server-input';
 import { classifyPrecheckFailure } from './precheck-outcome';
 import { throwServerFailure } from './server-failure';
@@ -63,7 +64,7 @@ export const loadInvitationInfo = createServerFn({ method: 'POST' })
 				client.invitations.check.get({
 					queryParameters: { id: data.id, token: data.token },
 				}),
-				client.invitations.byToken(data.token).details.get(),
+				invitationByToken(client, data.token).details.get(),
 			]);
 
 			if (!detailsResult?.email) {
@@ -164,7 +165,7 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
 
 		let result;
 		try {
-			result = await client.invitations.byToken(data.token).accept.post(body);
+			result = await invitationByToken(client, data.token).accept.post(body);
 		} catch (error) {
 			throwServerFailure(error, 'failed to accept invitation');
 		}

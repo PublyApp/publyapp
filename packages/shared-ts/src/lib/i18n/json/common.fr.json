@@ -1776,6 +1776,7 @@
 	"history-action-invitation-created": "a envoyé une invitation",
 	"history-action-invitation-accepted": "a accepté une invitation",
 	"history-action-invitation-revoked": "a révoqué une invitation",
+	"history-action-invitation-resent": "a renvoyé une invitation",
 	"history-action-job-dead_letter-requeued": "a remis en file une tâche en échec",
 	"history-action-job-dead_letter-triage-resolved": "a résolu le triage d'une tâche en échec",
 	"history-action-job-system_job-cron_updated": "a modifié la planification d'une tâche système",

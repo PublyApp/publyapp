@@ -65,6 +65,13 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 		await using var tx = await this._DbContext.Database
 			.BeginTransactionAsync(cancellationToken);
 		try {
+			await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
+				this._DbContext,
+				invitation.GetRequiredId(),
+				DateTime.UtcNow,
+				cancellationToken
+			);
+
 			// Create user
 			var user = new UserEntity {
 				Email = invitation.Email,
@@ -142,6 +149,13 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 					$"Tenant invitation {invitation.GetRequiredId()} has no TenantId"
 				);
 			}
+
+			await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
+				this._DbContext,
+				invitation.GetRequiredId(),
+				DateTime.UtcNow,
+				cancellationToken
+			);
 
 			var tenantId = invitation.TenantId.Value;
 
@@ -238,6 +252,13 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			var tenantId = invitation.TenantId.Value;
+
+			await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
+				this._DbContext,
+				invitation.GetRequiredId(),
+				DateTime.UtcNow,
+				cancellationToken
+			);
 
 			var user = await (
 				from u in this._DbContext.User

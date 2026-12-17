@@ -124,6 +124,11 @@ public sealed class ResendInvitationForTenantSpec : IClassFixture<ApiFixture> {
 
 		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
 		await response.ShouldBeProblemAsync(key);
+		await using var db = this._Fixture.OpenDb();
+		var jobs = await db.Context.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == InvitationEmailJobs.TenantInvitationV1.JobType)
+			.ToListAsync();
+		jobs.Count(j => j.Payload.Contains(invitationId.ToString())).Should().Be(0);
 	}
 
 	[Fact]

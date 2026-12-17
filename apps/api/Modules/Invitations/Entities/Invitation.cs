@@ -279,6 +279,13 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		return this.IsExpired(utcNow) ? InvitationNotPendingReason.Expired : null;
 	}
 
+	/// <summary>Query form of "the tenant-scoped invitation <paramref name="invitationId"/> of this tenant".</summary>
+	public static Expression<Func<Invitation, bool>> OfTenant(Guid tenantId, Guid invitationId) {
+		return invitation => invitation.Id == invitationId
+			&& invitation.Scope == InvitationScope.Tenant
+			&& invitation.TenantId == tenantId;
+	}
+
 	public void Revoke(DateTime utcNow) {
 		this.Status = InvitationStatus.Revoked;
 		this.RevokedAt = utcNow;

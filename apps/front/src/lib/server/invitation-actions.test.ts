@@ -18,7 +18,7 @@ vi.mock('../api-client/client-manager', () => ({
 	createClient: () => ({
 		invitations: {
 			check: { get: mocks.checkGet },
-			byToken: () => ({
+			byInvitationId: () => ({
 				details: { get: mocks.detailsGet },
 				accept: { post: mocks.acceptPost },
 			}),

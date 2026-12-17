@@ -23,7 +23,7 @@ public sealed class ResendInvitationForTenant {
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IRequestAuthContext authContext,
-		[FromServices] ITenantInvitationActionService actionService,
+		[FromServices] ITenantInvitationResendService actionService,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {

@@ -23,7 +23,7 @@ public sealed class RevokeInvitationForTenant {
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IRequestAuthContext authContext,
-		[FromServices] ITenantInvitationActionService actionService,
+		[FromServices] IInvitationRevokeService actionService,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
@@ -37,7 +37,7 @@ public sealed class RevokeInvitationForTenant {
 			);
 		}
 
-		var result = await actionService.RevokeAsync(tenantId, invitationIdGuid, cancellationToken);
+		var result = await actionService.RevokeInvitationForTenantAsync(tenantId, invitationIdGuid, cancellationToken);
 
 		switch (result) {
 			case TenantInvitationActionResult.NotFound:
