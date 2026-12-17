@@ -39,6 +39,7 @@ const makeI18n = () =>
 			'response-message': {
 				'backend-success': 'Succès backend',
 				'backend-failure': 'Échec backend',
+				'backend-limit': 'Au plus {{maxRolesPerUser}} rôles',
 			},
 		},
 	});
@@ -95,6 +96,23 @@ describe('displayMutationFeedback', () => {
 		});
 
 		expect(mocks.toast.success).toHaveBeenCalledWith('Succès backend');
+	});
+
+	test("fills a failure message's placeholders from the problem's extensions", async () => {
+		await adapter.displayMutationFeedback({
+			kind: 'error',
+			failure: {
+				kind: 'problem',
+				status: 422,
+				translationKey: 'backend-limit',
+				detail: undefined,
+				title: undefined,
+				extensions: { maxRolesPerUser: 5, nested: { ignored: true } },
+			},
+			translationKey: 'backend-limit',
+		});
+
+		expect(mocks.toast.error).toHaveBeenCalledWith('Au plus 5 rôles');
 	});
 
 	test('uses failure fallback text when the response key is absent', async () => {

@@ -59,16 +59,6 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 	'pending-invitation-exists',
 ] as const;
 
-/** Refusals of the roles PUT whose key says less than the cause (the bare
- * « Not found », « Forbidden », « Max roles per user exceeded »): the drawer
- * tells them in plain words instead of the shared toast. */
-export const CHANGE_ROLES_LOCAL_FAILURE_KEYS = [
-	'not-found',
-	'forbidden',
-	'max-roles-per-user-exceeded',
-	'cannot-remove-last-admin',
-] as const;
-
 export type TenantMembersQueryVariables = {
 	tenantId: string;
 	sortId?: string;
@@ -165,18 +155,14 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).reactivate.post(),
 		meta: { successMessage: 'tenant-user-reactivated-success' },
 	}),
-	/** The member's whole new role set. The MutationCache toasts every refusal
-	 * (roles changed meanwhile, Owner role reserved, ...) except the ones whose
-	 * key says less than the cause: the drawer tells those in plain words. */
+	/** The member's whole new role set; every refusal (roles changed meanwhile,
+	 * Owner role reserved, ...) is toasted with its own plain sentence by the MutationCache. */
 	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
 		run: (client, variables) =>
 			client.users
 				.byUserId(variables.userId)
 				.roles.put(buildRolesBody(variables)),
-		meta: {
-			successMessage: 'tenant-user-roles-changed-success',
-			silentFailureKeys: CHANGE_ROLES_LOCAL_FAILURE_KEYS,
-		},
+		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),

@@ -160,11 +160,5 @@
 	"invite-roles-no-access": "Vous n'avez pas accès aux rôles de cette organisation : vous ne pouvez donc pas en choisir ici. L'invitation sera envoyée sans rôle.",
 	"member-change-roles": "Changer les rôles",
 	"member-roles-required": "Au moins un rôle est requis.",
-	"member-roles-gone": "L'un de ces rôles n'existe plus. Retirez-le de la liste, puis enregistrez à nouveau.",
-	"member-roles-not-member": "Cette personne n'est plus membre de l'organisation.",
-	"member-roles-forbidden": "Vous n'avez pas le droit de faire ce changement. Vos accès ont peut-être changé : rechargez la page.",
-	"member-roles-limit": "Un membre peut avoir au plus {{max}} rôles.",
-	"member-roles-limit-unknown": "Ce membre aurait trop de rôles.",
-	"member-roles-last-owner": "C'est le dernier propriétaire de l'organisation. Donnez d'abord le rôle Propriétaire à quelqu'un d'autre.",
 	"member-roles-unavailable": "Impossible d'ouvrir ces rôles. Le membre est peut-être sur une autre page de la liste, n'est plus dans l'organisation, ou vous n'avez pas le droit de changer ses rôles."
 }

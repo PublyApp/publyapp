@@ -17,7 +17,6 @@ type ChangeInput = {
 
 const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
-	toastError: vi.fn<(message: string) => void>(),
 	actorUserId: undefined as string | null | undefined,
 	fieldActorFullAccess: undefined as boolean | undefined,
 }));
@@ -29,10 +28,6 @@ vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
 
 		return { mutateAsync: mocks.change, isPending: false };
 	},
-}));
-
-vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	toastLocalMutationResult: { error: mocks.toastError },
 }));
 
 const REVIEWERS: RolePickerOption = {
@@ -83,9 +78,6 @@ vi.mock('./_member-roles-field', async () => {
 
 const LABELS: TestLabelMap = {
 	'common:owner-chip-label': 'Propriétaire',
-	'member-roles-gone': 'A role is gone.',
-	'member-roles-forbidden': 'Not allowed.',
-	'member-roles-limit-unknown': 'Too many roles.',
 	'member-change-roles': 'Change roles',
 	'member-roles-required': 'At least one role is required.',
 	'common:save': 'Save',
@@ -147,11 +139,7 @@ const renderDrawer = (overrides: Partial<DrawerProps> = {}) => {
 	};
 };
 
-const refusal = (
-	status: number,
-	translationKey: string,
-	errors?: Record<string, string[]>,
-) => ({ status, translationKey, detail: 'x', errors });
+const OUTDATED = { status: 409, translationKey: 'member-roles-changed' };
 
 const OWNER_MEMBER: StaffTenantUserRow = {
 	...MEMBER,
@@ -164,7 +152,6 @@ const OWNER_MEMBER: StaffTenantUserRow = {
 afterEach(() => {
 	cleanup();
 	mocks.change.mockReset();
-	mocks.toastError.mockReset();
 });
 
 describe('ChangeMemberRolesDrawer', () => {
@@ -220,31 +207,10 @@ describe('ChangeMemberRolesDrawer', () => {
 
 		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
 		expect(onOpenChange).not.toHaveBeenCalled();
-		expect(mocks.toastError).not.toHaveBeenCalled();
-	});
-
-	test.each([
-		[refusal(422, 'not-found', { 'r-1': ['bad'] }), 'A role is gone.'],
-		[refusal(403, 'forbidden'), 'Not allowed.'],
-		[
-			refusal(422, 'max-roles-per-user-exceeded', {
-				roleIds: ['Cannot assign more than 5 roles'],
-			}),
-			'member-roles-limit 5',
-		],
-	])('tells a refusal its true cause (%#)', async (error, expected) => {
-		mocks.change.mockRejectedValue(error);
-		renderDrawer();
-		const user = userEvent.setup();
-
-		await user.click(screen.getByRole('button', { name: 'Save' }));
-
-		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
-		expect(mocks.toastError).toHaveBeenCalledWith(expected);
 	});
 
 	test('roles changed meanwhile: nothing is overwritten and the fresh roles replace the form', async () => {
-		mocks.change.mockRejectedValue(refusal(409, 'member-roles-changed'));
+		mocks.change.mockRejectedValue(OUTDATED);
 		const { update } = renderDrawer();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'pick' }));
@@ -276,7 +242,6 @@ describe('ChangeMemberRolesDrawer', () => {
 				expect.objectContaining({ expectedRoleIds: ['role-3'] }),
 			),
 		);
-		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
 
 	test('cancel closes at once when nothing changed, and asks first when dirty', async () => {

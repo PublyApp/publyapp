@@ -25,10 +25,8 @@ import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
 
-import {
-	isRolesChangedMeanwhile,
-	showChangeRolesFailure,
-} from './_change-roles-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+
 import { MemberRolesField } from './_member-roles-field';
 
 type ChangeRolesFormValues = { roles: RolePickerOption[] };
@@ -46,6 +44,16 @@ const toRoleOptions = (
 
 const hasSameRoles = (a: RolePickerOption[], b: RolePickerOption[]) =>
 	a.length === b.length && a.every((role) => b.some((o) => o.id === role.id));
+
+/** Another admin changed the member's roles after the drawer opened (409, nothing written). */
+const isOutdatedRefusal = (error: unknown) => {
+	const failure = toApiFailure(error);
+
+	return (
+		failure.kind === 'problem' &&
+		failure.translationKey === 'member-roles-changed'
+	);
+};
 
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
@@ -98,6 +106,14 @@ const useDrawerSession = ({
 	return { session, isOpen: userId !== undefined && servedId === userId };
 };
 
+type SharedProps = {
+	tenantId: string;
+	tenantName: string;
+	actorUserId: string;
+	isActorFullAccess: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+};
+
 /** Right drawer (bottom sheet on mobile): one member's WHOLE role set, saved
  * in one call. Open state lives in the URL (`?roles=<userId>`), owned by the
  * page, which passes that id and the member's roster row (see the session hook). */
@@ -107,16 +123,11 @@ export const ChangeMemberRolesDrawer = ({
 	isRosterReady,
 	onUnavailable,
 	...props
-}: {
+}: SharedProps & {
 	userId: string | undefined;
 	member: StaffTenantUserRow | null;
 	isRosterReady: boolean;
 	onUnavailable: () => void;
-	tenantId: string;
-	tenantName: string;
-	actorUserId: string;
-	isActorFullAccess: boolean;
-	onOpenChange: (isOpen: boolean) => void;
 }) => {
 	const { session, isOpen } = useDrawerSession({
 		userId,
@@ -149,17 +160,12 @@ const ChangeRolesForm = ({
 	isActorFullAccess,
 	isOpen,
 	onOpenChange,
-}: {
+}: SharedProps & {
 	/** The row the drawer opened on. */
 	member: StaffTenantUserRow;
 	/** The same member as the roster shows it now (null when off the loaded page). */
 	liveMember: StaffTenantUserRow | null;
-	tenantId: string;
-	tenantName: string;
-	actorUserId: string;
-	isActorFullAccess: boolean;
 	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const [isDiscardOpen, setIsDiscardOpen] = useState(false);
@@ -209,9 +215,8 @@ const ChangeRolesForm = ({
 				expectedRoleIds: baseline.map((role) => role.id),
 			});
 		} catch (error) {
-			// The drawer stays open so the roles can be adjusted.
-			setIsOutdated(isRolesChangedMeanwhile(error));
-			showChangeRolesFailure(error, t);
+			// The refusal is toasted with its cause by the MutationCache; the drawer stays open.
+			setIsOutdated(isOutdatedRefusal(error));
 			return;
 		}
 		onOpenChange(false);

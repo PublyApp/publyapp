@@ -388,18 +388,12 @@ export const toStaffTenantUserRows = (
 			roles: (item.roles ?? []).filter(
 				(role): role is string => typeof role === 'string',
 			),
-			roleItems: (item.roleItems ?? []).flatMap((role) =>
-				role.id && role.name
-					? [
-							{
-								id: role.id.toString(),
-								name: role.name,
-								isDefault: role.isDefault === true,
-								isFullAccess: role.isFullAccess === true,
-							},
-						]
-					: [],
-			),
+			roleItems: (item.roleItems ?? []).map((role) => ({
+				id: String(role.id),
+				name: role.name ?? '',
+				isDefault: role.isDefault === true,
+				isFullAccess: role.isFullAccess === true,
+			})),
 			status: item.status ?? null,
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
 			displayName: getUserDisplayName({ firstName, lastName, email }),

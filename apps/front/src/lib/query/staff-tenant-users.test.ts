@@ -281,8 +281,6 @@ describe('toStaffTenantUserRows', () => {
 						isDefault: false,
 						isFullAccess: true,
 					},
-					// An entry without an id or a name is not a role the UI can address.
-					{ id: '', name: 'Ghost' },
 				],
 				status: TenantUserStatusObject.Active,
 				avatarUrl: ' https://example.com/alex.png ',

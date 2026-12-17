@@ -1,6 +1,7 @@
 import type { i18n as I18nInstance, Namespace } from 'i18next';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { resolveMutationFailureIntent } from '@org/shared-ts/lib/mutation-feedback/policy';
 import type { MutationFeedbackIntent } from '@org/shared-ts/lib/mutation-feedback/types';
@@ -46,13 +47,30 @@ const loadSonner = async (): Promise<typeof import('sonner') | undefined> => {
 const translateIfPresent = (
 	key: string,
 	namespace: Namespace,
+	replace?: Record<string, string | number>,
 ): string | undefined => {
 	const instance = browserI18n;
 	if (!instance || !instance.exists(key, { ns: namespace })) {
 		return undefined;
 	}
 
-	return instance.t(key, { ns: namespace });
+	return instance.t(key, { ns: namespace, replace });
+};
+
+/** The failure's string and number extension members: the values a message's
+ * `{{placeholders}}` are filled with (a limit, a count, ...). */
+const toReplacements = (failure: ApiFailure) => {
+	const extensions =
+		failure.kind === 'problem' || failure.kind === 'validation'
+			? failure.extensions
+			: undefined;
+
+	return Object.fromEntries(
+		Object.entries(extensions ?? {}).filter(
+			(entry): entry is [string, string | number] =>
+				typeof entry[1] === 'string' || typeof entry[1] === 'number',
+		),
+	);
 };
 
 const resolveMessage = (intent: MutationFeedbackIntent): string | undefined => {
@@ -65,6 +83,7 @@ const resolveMessage = (intent: MutationFeedbackIntent): string | undefined => {
 			const responseMessage = translateIfPresent(
 				intent.translationKey,
 				RESPONSE_MESSAGE_NAMESPACE,
+				toReplacements(intent.failure),
 			);
 			if (responseMessage !== undefined) {
 				return responseMessage;

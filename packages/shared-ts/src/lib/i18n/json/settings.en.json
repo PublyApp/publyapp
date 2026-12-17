@@ -160,11 +160,5 @@
 	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role.",
 	"member-change-roles": "Change roles",
 	"member-roles-required": "At least one role is required.",
-	"member-roles-gone": "One of these roles no longer exists. Remove it from the list, then save again.",
-	"member-roles-not-member": "This person is no longer a member of the organization.",
-	"member-roles-forbidden": "You are not allowed to make this change. Your access may have changed: reload the page.",
-	"member-roles-limit": "A member can have at most {{max}} roles.",
-	"member-roles-limit-unknown": "This member would have too many roles.",
-	"member-roles-last-owner": "This is the last owner of the organization. Give the Owner role to someone else first.",
 	"member-roles-unavailable": "These roles could not be opened. The member may be on another page of the list, no longer in the organization, or you may not be allowed to change their roles."
 }
