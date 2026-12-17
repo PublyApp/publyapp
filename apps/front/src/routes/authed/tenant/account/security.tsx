@@ -6,6 +6,7 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { StateSurface } from '~/components/ui/state-surface';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { currentUserApi } from '~/lib/query/auth';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	tenantsForPickerQueryOptions,
@@ -21,8 +22,10 @@ import {
 } from './_password-form';
 import { useChangePassword } from './_use-change-password';
 
-/** The page's only query: the picker `useResolvedWorkspaceTenantId` reads. */
+/** The picker `useResolvedWorkspaceTenantId` reads, and the signed-in user
+ * whose e-mail names the account to a password manager. */
 const accountSecurityQueries = () => ({
+	me: { options: currentUserApi.me, variables: {} },
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 

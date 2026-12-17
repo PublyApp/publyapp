@@ -43,6 +43,11 @@ vi.mock('~/lib/query/tenant-account-security', () => ({
 	},
 }));
 
+vi.mock('~/lib/query/auth', () => ({
+	useCurrentUserQuery: () => ({ data: { id: 'u1', email: 'me@example.test' } }),
+	toCurrentUser: (data: { id: string; email: string }) => data,
+}));
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: { success: mocks.toastSuccess },
@@ -146,6 +151,35 @@ describe('AccountSecurityPage', () => {
 		).toBe('new-password');
 	});
 
+	test('carries the account e-mail as a hidden username for password managers', () => {
+		const { container } = render(<AccountSecurityPage />);
+		const username = container.querySelector<HTMLInputElement>(
+			'input[autocomplete="username"]',
+		);
+
+		expect(username?.value).toBe('me@example.test');
+		expect(username?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	test('the notice is a status, and describedby only names rendered ids', () => {
+		render(<AccountSecurityPage />);
+
+		expect(
+			screen
+				.getByText('Your other devices will be signed out.')
+				.closest('[role]')
+				?.getAttribute('role'),
+		).toBe('status');
+		expect(
+			screen
+				.getByLabelText('Current password')
+				.getAttribute('aria-describedby'),
+		).toBeNull();
+		expect(
+			screen.getByLabelText('New password').getAttribute('aria-describedby'),
+		).toBe('account-new-password-hint');
+	});
+
 	test('the length hint turns met once the new password is long enough', () => {
 		render(<AccountSecurityPage />);
 		const hint = screen.getByTestId('password-min-length-hint');
@@ -223,6 +257,11 @@ describe('AccountSecurityPage', () => {
 		expect(
 			(screen.getByLabelText('New password') as HTMLInputElement).value,
 		).toBe(A_NEW_PASSWORD);
+		await waitFor(() => {
+			expect(document.activeElement).toBe(
+				screen.getByLabelText('Current password'),
+			);
+		});
 	});
 
 	test('a new password equal to the current one is shown on the new password field', async () => {

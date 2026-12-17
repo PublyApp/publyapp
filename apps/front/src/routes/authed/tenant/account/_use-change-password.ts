@@ -46,12 +46,16 @@ export const useChangePassword = (
 		applyValidationFailure(
 			failure,
 			API_FIELDS,
-			(field, { message }) =>
+			(field, { message }) => {
+				// The disabled fieldset dropped focus: focus the refused field once
+				// it is enabled again.
+				setTimeout(() => methods.setFocus(field), 0);
 				methods.setError(field, {
 					message: failure.fieldErrorCodes?.[field]?.[0]
 						? message
 						: localizedMessage(failure, message),
-				}),
+				});
+			},
 			translateFieldError,
 		);
 

@@ -9,6 +9,8 @@ type AuthAlertProps = {
 	children: ReactNode;
 	className?: string;
 	testId?: string;
+	/** `alert` (default) interrupts; `status` is for a permanent notice. */
+	role?: 'alert' | 'status';
 };
 
 const TONE_CLASSES = {
@@ -28,10 +30,11 @@ export const AuthAlert = ({
 	children,
 	className,
 	testId,
+	role = 'alert',
 }: AuthAlertProps) => {
 	return (
 		<div
-			role="alert"
+			role={role}
 			data-testid={testId}
 			data-tone={tone}
 			className={cn(
