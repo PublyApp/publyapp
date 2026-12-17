@@ -3,15 +3,9 @@ import { createDebouncer } from '~/components/table/debouncer';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** One page of a role search, whatever query produced it. */
-type RolePage<TRow> = {
-	rows: TRow[];
-	nextCursor: string | null;
-};
-
 /** The slice of a page query the picker reads. */
 export type RolePageQuery<TRow> = {
-	data: RolePage<TRow> | undefined;
+	data: { rows: TRow[]; nextCursor: string | null } | undefined;
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;

@@ -629,8 +629,8 @@ html.dark {
    open carries the same 5% foreground mix as the outline/ghost hover. Kept
    unlayered so it beats the trigger's own `bg-*` utility (a layered rule
    would lose to the utilities layer regardless of specificity); the Select
-   trigger is excluded because §2.9 gives it its own muted-based mix, and so is
-   a combobox input (its field already has a background). */
+   trigger is excluded because §2.9 gives it its own muted-based mix; a combobox
+   input keeps its field's background. */
 [aria-haspopup][aria-expanded='true']:not([data-slot='select-trigger']):not(
 		[role='combobox']
 	) {
