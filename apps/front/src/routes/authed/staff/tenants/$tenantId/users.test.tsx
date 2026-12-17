@@ -138,6 +138,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 const TRANSLATIONS: TestLabelMap = {
+	'common:owner-chip-label': 'Owner',
 	basics: 'Basics',
 	roles: 'Roles',
 	invitations: 'Invitations',
@@ -411,6 +412,14 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Alex',
 				lastName: 'Johnson',
@@ -721,6 +730,7 @@ describe('staff tenant users route', () => {
 			email: `user-${index}@example.com`,
 			isFullAccess: false,
 			roles: [],
+			roleItems: [],
 			status: 'Active' as const,
 			firstName: `User`,
 			lastName: `${index}`,
@@ -776,6 +786,14 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Alex',
 				lastName: 'Johnson',
@@ -788,6 +806,7 @@ describe('staff tenant users route', () => {
 				email: 'jamie@example.com',
 				isFullAccess: false,
 				roles: [],
+				roleItems: [],
 				status: 'Suspended',
 				firstName: 'Jamie',
 				lastName: 'Lee',
@@ -1423,6 +1442,14 @@ describe('role filter wiring on the users list', () => {
 				email: 'maya@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Maya',
 				lastName: 'Chen',
@@ -1435,6 +1462,7 @@ describe('role filter wiring on the users list', () => {
 				email: 'sam@example.com',
 				isFullAccess: false,
 				roles: [],
+				roleItems: [],
 				status: 'Active',
 				firstName: 'Sam',
 				lastName: 'Lee',

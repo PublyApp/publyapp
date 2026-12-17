@@ -117,6 +117,7 @@ vi.mock('~/lib/query/tenant-roles', async () => {
 });
 
 const EN_LABELS: TestLabelMap = {
+	'common:owner-chip-label': 'Owner',
 	'roles-and-permissions': 'Roles & permissions',
 	'common:roles': 'Roles',
 	'common:permissions': 'Permissions',
