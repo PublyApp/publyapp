@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSend } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Field } from '~/components/field';
@@ -70,6 +70,19 @@ const useIsStillOpen = (isOpen: boolean) => {
 	return () => isStillOpen.current;
 };
 
+/** Shows a refusal on its field; a form closed meanwhile (Back, « Leave page »)
+ * has no field left, so it is a toast. */
+const placeError =
+	(
+		methods: UseFormReturn<InviteFormValues>,
+		field: 'email' | 'roles',
+		isStillOpen: () => boolean,
+	) =>
+	(fieldError: { message: string }) =>
+		isStillOpen()
+			? methods.setError(field, fieldError)
+			: toastLocalMutationResult.error(fieldError.message);
+
 const InviteMemberDrawerSession = ({
 	tenantId,
 	tenantName,
@@ -119,15 +132,13 @@ const InviteMemberDrawerSession = ({
 				roleIds: values.roles.map((role) => role.id),
 			});
 		} catch (error) {
-			// A form closed meanwhile (Back, « Leave page ») has no field: toast it.
-			const place =
-				(field: 'email' | 'roles') => (fieldError: { message: string }) =>
-					isStillOpen()
-						? methods.setError(field, fieldError)
-						: toastLocalMutationResult.error(fieldError.message);
 			await showInviteFailure(error, {
-				setEmailError: place('email'),
-				setRolesError: place(canViewRoles ? 'roles' : 'email'),
+				setEmailError: placeError(methods, 'email', isStillOpen),
+				setRolesError: placeError(
+					methods,
+					canViewRoles ? 'roles' : 'email',
+					isStillOpen,
+				),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
