@@ -2019,5 +2019,7 @@
 	"mobile-error-invalid-input": "The information entered is not valid.",
 	"mobile-error-too-many-requests": "Too many attempts. Wait a moment and try again.",
 	"mobile-error-unavailable": "The service is temporarily unavailable. Try again later.",
-	"mobile-error-not-found": "We could not find what you were looking for."
+	"mobile-error-not-found": "We could not find what you were looking for.",
+	"role-picker-remove": "Remove {{name}}",
+	"role-picker-load-more": "Load more"
 }

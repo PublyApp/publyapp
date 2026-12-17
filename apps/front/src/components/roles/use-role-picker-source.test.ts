@@ -1,0 +1,75 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+
+import {
+	useRolePickerState,
+	type RolePageQuery,
+} from './use-role-picker-source';
+
+type Row = { id: string };
+
+const page = (
+	ids: string[],
+	nextCursor: string | null,
+	patch: Partial<RolePageQuery<Row>> = {},
+): RolePageQuery<Row> => ({
+	data: { rows: ids.map((id) => ({ id })), nextCursor },
+	isPending: false,
+	isError: false,
+	error: null,
+	...patch,
+});
+
+describe('useRolePickerState', () => {
+	test('searches with the trimmed text, from the first page', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		act(() => result.current.setSearch('  pro  '));
+
+		expect(result.current.q).toBe('pro');
+		expect(result.current.cursor).toBeUndefined();
+	});
+
+	test('« load more » asks for the next cursor and keeps the rows already shown', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		act(() => result.current.view(page(['a', 'b'], 'c2')).loadMore?.());
+
+		expect(result.current.cursor).toBe('c2');
+		const next = result.current.view(page(['c', 'a'], null));
+		expect(next.rows.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+		expect(next.loadMore).toBeUndefined();
+	});
+
+	test('a new search drops the loaded pages and starts again', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
+
+		act(() => result.current.setSearch('x'));
+
+		expect(result.current.cursor).toBeUndefined();
+		expect(result.current.view(page(['x1'], null)).rows).toEqual([
+			{ id: 'x1' },
+		]);
+	});
+
+	test('reports pending while the previous page stands in, and the error otherwise', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		const holding = result.current.view(
+			page(['a'], 'c2', { isPlaceholderData: true }),
+		);
+		expect(holding.status).toBe('pending');
+		// No « load more » on a stand-in page: its cursor was already requested.
+		expect(holding.loadMore).toBeUndefined();
+
+		const failed = result.current.view(
+			page([], null, { isError: true, error: new Error('boom') }),
+		);
+		expect(failed.status).toBe('error');
+		expect(failed.error).toBeInstanceOf(Error);
+	});
+});

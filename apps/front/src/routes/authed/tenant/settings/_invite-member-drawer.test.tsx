@@ -1,0 +1,252 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { RolePickerOption } from '~/components/roles/role-picker-options';
+import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type InviteInput = { tenantId: string; email: string; roleIds: string[] };
+type InviteResult = { invitationId: string } | undefined;
+
+const mocks = vi.hoisted(() => ({
+	invite: vi.fn<(input: InviteInput) => Promise<InviteResult>>(),
+	toast: vi.fn<(error: unknown, fallback?: string) => Promise<void>>(),
+	canViewRoles: true,
+}));
+
+vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useTenantInviteMutation: () => ({
+		mutateAsync: mocks.invite,
+		isPending: false,
+	}),
+}));
+
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: () => mocks.canViewRoles,
+		isFullAccess: false,
+	}),
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	displayLocalMutationFailure: mocks.toast,
+}));
+
+vi.mock('~/lib/i18n/use-field-error-translator', () => ({
+	useFieldErrorTranslator: () => (error: { code: string }) =>
+		`field:${error.code}`,
+}));
+
+vi.mock('~/lib/i18n/use-response-message-translator', () => ({
+	useResponseMessageTranslator: () => () => undefined,
+}));
+
+const EDITORS: RolePickerOption = {
+	id: 'role-1',
+	label: 'Editors',
+	description: null,
+};
+
+// The picker is pinned in its own suite: here a button stands in for it.
+vi.mock('./_invite-roles-field', async () => {
+	const { useFormContext } = await import('react-hook-form');
+
+	return {
+		InviteRolesField: ({ label }: { label: string }) => {
+			const { setValue } = useFormContext();
+
+			return (
+				<button type="button" onClick={() => setValue('roles', [EDITORS])}>
+					{label}
+				</button>
+			);
+		},
+	};
+});
+
+const LABELS: TestLabelMap = {
+	'common:invite-member': 'Invite member',
+	'common:email-address': 'Email address',
+	'common:email-required': 'Email is required.',
+	'common:enter-valid-email-address': 'Enter a valid email address.',
+	'common:roles': 'Roles',
+	'common:cancel': 'Cancel',
+	'common:send-invitation': 'Send invitation',
+	'common:invite-tenant-user-failed': 'Unable to send the invitation.',
+	'invite-member-description': 'Send an invitation by email.',
+	'invite-email-hint': 'Join {{name}}. Valid for 7 days.',
+	'invite-roles-no-access': 'You cannot view roles here.',
+};
+
+vi.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string, params?: { name?: string }) =>
+			(LABELS[key] ?? key).replace('{{name}}', params?.name ?? ''),
+	}),
+}));
+
+// eslint-disable-next-line import/first -- must follow the vi.mock calls above
+import { InviteMemberDrawer } from './_invite-member-drawer';
+
+const renderDrawer = () => {
+	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+	render(
+		<InviteMemberDrawer
+			tenantId="t1"
+			tenantName="Acme"
+			isOpen
+			onOpenChange={onOpenChange}
+		/>,
+	);
+
+	return onOpenChange;
+};
+
+const send = async (email: string, withRole = false) => {
+	const user = userEvent.setup();
+	await user.type(screen.getByLabelText('Email address'), email);
+	if (withRole) {
+		await user.click(screen.getByRole('button', { name: 'Roles' }));
+	}
+	await user.click(screen.getByRole('button', { name: 'Send invitation' }));
+};
+
+afterEach(() => {
+	cleanup();
+	mocks.invite.mockReset();
+	mocks.toast.mockReset();
+	mocks.canViewRoles = true;
+});
+
+describe('InviteMemberDrawer', () => {
+	test('shows the 7-day hint with the organisation name', () => {
+		renderDrawer();
+
+		expect(screen.getByText('Join Acme. Valid for 7 days.')).toBeTruthy();
+	});
+
+	test('sends the trimmed address and the picked role ids, then closes', async () => {
+		mocks.invite.mockResolvedValue({ invitationId: 'i1' });
+		const onOpenChange = renderDrawer();
+
+		await send('  pierre@acme.example ', true);
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.invite).toHaveBeenCalledWith({
+			tenantId: 't1',
+			email: 'pierre@acme.example',
+			roleIds: ['role-1'],
+		});
+	});
+
+	test('refuses a missing or malformed address without calling the API', async () => {
+		renderDrawer();
+		await userEvent
+			.setup()
+			.click(screen.getByRole('button', { name: 'Send invitation' }));
+		await waitFor(() =>
+			expect(screen.getByText('Email is required.')).toBeTruthy(),
+		);
+
+		await send('nope');
+
+		await waitFor(() =>
+			expect(screen.getByText('Enter a valid email address.')).toBeTruthy(),
+		);
+		expect(mocks.invite).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		[
+			'user-already-member-of-tenant',
+			'User is already a member of this organization',
+		],
+		[
+			'pending-invitation-exists',
+			'A pending invitation already exists for this email',
+		],
+	])(
+		'a 409 « %s » is answered on the e-mail field with the API cause',
+		async (translationKey, detail) => {
+			mocks.invite.mockRejectedValue({ status: 409, translationKey, detail });
+			const onOpenChange = renderDrawer();
+
+			await send('pierre@acme.example');
+
+			await waitFor(() => expect(screen.getByText(detail)).toBeTruthy());
+			expect(onOpenChange).not.toHaveBeenCalledWith(false);
+			expect(mocks.toast).not.toHaveBeenCalled();
+		},
+	);
+
+	test('a 422 about the e-mail goes on the e-mail field', async () => {
+		mocks.invite.mockRejectedValue({
+			status: 422,
+			errors: { email: ['Email is not valid'] },
+		});
+		renderDrawer();
+
+		await send('pierre@acme.example');
+
+		await waitFor(() =>
+			expect(screen.getByText('Email is not valid')).toBeTruthy(),
+		);
+		expect(mocks.toast).not.toHaveBeenCalled();
+	});
+
+	test('a 422 about something else is a toast, the drawer stays open', async () => {
+		const failure = { status: 422, errors: { roleIds: ['Unknown role'] } };
+		mocks.invite.mockRejectedValue(failure);
+		const onOpenChange = renderDrawer();
+
+		await send('pierre@acme.example', true);
+
+		await waitFor(() =>
+			expect(mocks.toast).toHaveBeenCalledWith(
+				failure,
+				'Unable to send the invitation.',
+			),
+		);
+		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	});
+
+	test.each([403, 429])(
+		'a %i is toasted by the mutation, not repeated on a field',
+		async (status) => {
+			mocks.invite.mockRejectedValue({ status, detail: 'Refused for now' });
+			const onOpenChange = renderDrawer();
+
+			await send('pierre@acme.example');
+
+			await waitFor(() => expect(mocks.invite).toHaveBeenCalled());
+			expect(screen.queryByText('Refused for now')).toBeNull();
+			expect(mocks.toast).not.toHaveBeenCalled();
+			expect(onOpenChange).not.toHaveBeenCalledWith(false);
+		},
+	);
+
+	test('without roles.view the roles field is replaced by a plain explanation', () => {
+		mocks.canViewRoles = false;
+		renderDrawer();
+
+		expect(screen.getByTestId('invite-roles-no-access').textContent).toBe(
+			'You cannot view roles here.',
+		);
+		expect(screen.queryByRole('button', { name: 'Roles' })).toBeNull();
+	});
+
+	test('cancel closes without sending', async () => {
+		const onOpenChange = renderDrawer();
+
+		await userEvent
+			.setup()
+			.click(screen.getByRole('button', { name: 'Cancel' }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(mocks.invite).not.toHaveBeenCalled();
+	});
+});

@@ -1,4 +1,4 @@
-import { skipToken } from '@tanstack/react-query';
+import { keepPreviousData, skipToken } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import {
 	buildFindStaffTenantRolesQueryParameters,
@@ -30,8 +30,13 @@ export const TENANT_ROLES_SORT = {
 	sortOrder: 'desc',
 } as const satisfies Pick<TenantRolesQueryVariables, 'sortId' | 'sortOrder'>;
 
+/** Page size of the role picker's search. */
+export const TENANT_ROLE_PICKER_PAGE_SIZE = 20;
+
 export type TenantRolesQueryVariables = {
 	tenantId: string;
+	/** Server-side name search (`GET /roles?q=`). */
+	q?: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
 	cursor?: string;
@@ -58,6 +63,7 @@ export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
 		fetch: (client, variables) =>
 			client.roles.get({
 				queryParameters: buildFindStaffTenantRolesQueryParameters({
+					q: variables.q,
 					cursor: variables.cursor,
 					sortId: variables.sortId,
 					sortOrder: variables.sortOrder,
@@ -82,11 +88,28 @@ export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
 	}),
 });
 
+/** The picker's first page (no search, no cursor): the route loader warms
+ * exactly this, the picker's own query extends it with `q` and `cursor`. */
+export const tenantRolePickerQuery = (tenantId: string) => ({
+	options: tenantRolesApi.roles,
+	variables: {
+		tenantId,
+		sortId: 'name',
+		sortOrder: 'asc' as const,
+		size: TENANT_ROLE_PICKER_PAGE_SIZE,
+	},
+});
+
 /** What a page passes while the workspace tenant may still be unresolved. */
 type WithNullableTenant<T extends { tenantId: string }> = Omit<
 	T,
 	'tenantId'
 > & { tenantId: string | null };
+
+const selectRolePage = (page: FindTenantRolesAsStaffResult) => ({
+	rows: toStaffTenantRoleRows(page.data),
+	nextCursor: page.nextCursor ?? null,
+});
 
 export const useTenantRolesQuery = ({
 	tenantId,
@@ -95,10 +118,19 @@ export const useTenantRolesQuery = ({
 	tenantRolesApi.roles.useQuery({
 		// `skipToken` until the tenant is resolved (no cache entry without one).
 		variables: tenantId === null ? skipToken : { tenantId, ...rest },
-		select: (page) => ({
-			rows: toStaffTenantRoleRows(page.data),
-			nextCursor: page.nextCursor ?? null,
-		}),
+		select: selectRolePage,
+	});
+
+/** One page of the role picker's search: the previous page stays on screen
+ * while the next search or cursor loads, so the list never blanks while typing. */
+export const useTenantRolePickerQuery = ({
+	tenantId,
+	...rest
+}: WithNullableTenant<TenantRolesQueryVariables>) =>
+	tenantRolesApi.roles.useQuery({
+		variables: tenantId === null ? skipToken : { tenantId, ...rest },
+		placeholderData: keepPreviousData,
+		select: selectRolePage,
 	});
 
 export const useTenantRoleQuery = ({

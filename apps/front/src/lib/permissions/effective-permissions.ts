@@ -10,6 +10,7 @@ export const TENANT_PERMISSION = {
 	rolesView: 'tenant.roles.view',
 	membersSuspend: 'tenant.members.suspend',
 	membersRemove: 'tenant.members.remove',
+	invitationsCreate: 'tenant.invitations.create',
 } as const;
 
 export type PermissionKey =
@@ -19,6 +20,9 @@ export type PermissionKey =
 export type EffectivePermissions = {
 	/** True only when EVERY key is granted (same rule as the server filter). */
 	can: (...keys: readonly [PermissionKey, ...PermissionKey[]]) => boolean;
+	/** The `*` sentinel is granted (an Owner): the actor may hand out the
+	 * full-access role, as the server enforces on an invitation. */
+	isFullAccess: boolean;
 };
 
 /** Wire shape read from `/auth/scope-auth-data` (only what the gates need). */
@@ -51,6 +55,7 @@ export const toEffectivePermissions = (
 
 	return {
 		can: (...keys) => keys.every((key) => hasFullAccess || granted.has(key)),
+		isFullAccess: hasFullAccess,
 	};
 };
 

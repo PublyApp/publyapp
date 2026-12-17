@@ -12,6 +12,8 @@ export type PermissionsView = {
 	status: 'pending' | 'error' | 'ready';
 	/** Closed (false) unless `status` is `ready`. */
 	can: EffectivePermissions['can'];
+	/** False unless `status` is `ready`. */
+	isFullAccess: boolean;
 };
 
 /** Tenant scope only for now (the staff scope joins in a later PR).
@@ -32,15 +34,15 @@ export const usePermissions = (
 
 	// Not applicable on this surface: never surface a cached tenant result.
 	if (!enabled) {
-		return { status: 'pending', can: NO_PERMISSIONS.can };
+		return { status: 'pending', ...NO_PERMISSIONS };
 	}
 	// Stale data wins over a failed refetch (session-stable, as before).
 	if (query.isSuccess || query.data !== undefined) {
-		return { status: 'ready', can: query.data.can };
+		return { status: 'ready', ...query.data };
 	}
 	if (query.isError) {
-		return { status: 'error', can: NO_PERMISSIONS.can };
+		return { status: 'error', ...NO_PERMISSIONS };
 	}
 
-	return { status: 'pending', can: NO_PERMISSIONS.can };
+	return { status: 'pending', ...NO_PERMISSIONS };
 };
