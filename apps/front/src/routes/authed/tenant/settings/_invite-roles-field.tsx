@@ -4,9 +4,7 @@ import type { RolePickerOption } from '~/components/roles/role-picker-options';
 
 import { useInviteRoles } from './_use-invite-roles';
 
-/** The invite form's roles field: the shared picker over the tenant roles
- * query. The form keeps the picked options, so a chip never loses its label
- * when its role leaves the loaded page. */
+/** The invite form's roles field; the form keeps the picked options (labels). */
 export const InviteRolesField = ({
 	tenantId,
 	name,

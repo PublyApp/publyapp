@@ -40,16 +40,14 @@ export type TenantInviteVariables = {
 	roleIds: string[];
 };
 
-/** Refusals about the address itself: the invite drawer answers them on the
- * e-mail field, so they get no toast. */
+/** Refusals about the address: the invite drawer shows them on the e-mail field. */
 export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
 	'user-has-staff-account',
 ] as const;
 
-/** Refusals about the roles: told on the roles field in plain words (the bare
- * « Not found » / « Forbidden » would not say a role is the problem). */
+/** Refusals about the roles: told in plain words on the roles field. */
 export const INVITE_ROLE_FAILURE_KEYS = [
 	'not-found',
 	'forbidden',

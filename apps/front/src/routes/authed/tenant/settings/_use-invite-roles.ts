@@ -10,9 +10,8 @@ import {
 	useTenantRolePickerQuery,
 } from '~/lib/query/tenant-roles';
 
-/** The tenant side of the shared role picker: its query, searched on the
- * server and read page by page. The Owner role stays listed but locked unless
- * the actor is an Owner (the server refuses it too). */
+/** Tenant side of the role picker: its query. Owner stays listed but locked
+ * unless the actor is an Owner. */
 export const useInviteRoles = ({
 	tenantId,
 	isActorFullAccess,
