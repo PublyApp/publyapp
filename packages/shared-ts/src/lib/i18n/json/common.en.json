@@ -1125,6 +1125,7 @@
 	"status-managed-from-details": "Status changes are managed from the user details screen.",
 	"no-roles-available": "No roles are available.",
 	"no-roles-match": "No role matches your search.",
+	"invite-roles-limit": "An invitee can have at most {{max}} roles.",
 	"security-preferences-not-available": "Not available yet — security preferences are coming soon.",
 	"fields-need-attention_one": "{{count}} field needs attention",
 	"fields-need-attention_other": "{{count}} fields need attention",

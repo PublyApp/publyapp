@@ -368,8 +368,10 @@ const translateKey = (
 	}
 
 	return (
-		options.translate(failure.translationKey, failure.extensions ?? {}) ||
-		undefined
+		options.translate(failure.translationKey, {
+			...failure.extensions,
+			detail: failure.detail ?? null,
+		}) || undefined
 	);
 };
 

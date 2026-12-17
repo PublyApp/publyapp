@@ -41,6 +41,7 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -117,6 +118,16 @@ export const useResponseMessageTranslator = () => {
 				translationKey,
 				extensions,
 			);
+		}
+
+		// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
+		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
+			const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
+			if (max === undefined) {
+				return undefined;
+			}
+
+			return t('common:invite-roles-limit', { max });
 		}
 
 		if (isEnglish) {
