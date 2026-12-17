@@ -104,9 +104,12 @@ type Selection = {
 
 const AccountRow = ({
 	row,
+	name,
 	selection,
 }: {
 	row: AggregatorAccountRow;
+	/** The aggregator's name, for the sentences that name it. */
+	name: string;
 	selection: Selection | null;
 }) => {
 	const { t } = useTranslation(['settings']);
@@ -163,14 +166,16 @@ const AccountRow = ({
 
 const AggregatorAccountList = ({
 	rows,
+	name,
 	selection,
 }: {
 	rows: AggregatorAccountRow[];
+	name: string;
 	selection: Selection | null;
 }) => (
 	<ul className="space-y-3">
 		{rows.map((row) => (
-			<AccountRow key={row.id} row={row} selection={selection} />
+			<AccountRow key={row.id} row={row} name={name} selection={selection} />
 		))}
 	</ul>
 );
@@ -267,6 +272,7 @@ export const AggregatorImportDrawer = ({
 						{({ data }) => (
 							<AggregatorAccountList
 								rows={toAggregatorAccountRows(data)}
+								name={name}
 								selection={selection}
 							/>
 						)}
