@@ -275,8 +275,9 @@ const buildClient = (options: BuildClientOptions): ApiClient => {
 	// Kiota's default RetryHandler re-sends ANY method up to 3 times after a
 	// 429/503/504 (waits up to 180 s): a password, a one-time token or a
 	// creation would be sent again, and the refusal reaches the user late.
-	// Dropped for every client; reads are retried once by TanStack Query
-	// (`shouldRetryQuery`, router.tsx), writes are never re-sent (#2873).
+	// Dropped for every client: writes are never re-sent (#2873). Reads made
+	// through TanStack Query follow its policy (`shouldRetryQuery`,
+	// router.tsx); server functions and `retry: false` queries are sent once.
 	const middlewares = MiddlewareFactory.getDefaultMiddlewares(
 		customFetch,
 	).filter((middleware) => !(middleware instanceof RetryHandler));
