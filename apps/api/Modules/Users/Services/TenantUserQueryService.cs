@@ -158,7 +158,7 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					join p in this._DbContext.Role on uap.RoleId equals p.Id
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
-					select p.Id
+					select p.Id.GetValueOrDefault()
 				).ToList()
 			})
 			.Take(effectiveLimit + 1)
@@ -255,7 +255,7 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					join p in this._DbContext.Role on uap.RoleId equals p.Id
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
-					select p.Id
+					select p.Id.GetValueOrDefault()
 				).ToList()
 			}
 		).FirstOrDefaultAsync(cancellationToken);
