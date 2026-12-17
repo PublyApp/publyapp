@@ -14,13 +14,13 @@ type IntegrationsReconnectBannerProps = {
 	onReconnect: (account: SocialAccountRow) => void;
 };
 
-/** The needs-reconnect banner wiring: its own query branch and route lookup,
- * kept out of the page so each component owns one responsibility. Aggregated
- * accounts are left out until their re-sync action exists (slice 3): a button
- * that does nothing is worse than none. */
+/** Aggregated accounts are left out until their re-sync action exists
+ * (slice 3): a button that does nothing is worse than none. */
 const isNative = (rows: SocialAccountRow[], accountId: string): boolean =>
 	rows.find((row) => row.id === accountId)?.deliveryRoute !== 'aggregator';
 
+/** The needs-reconnect banner wiring: its own query branch and route lookup,
+ * kept out of the page so each component owns one responsibility. */
 export const IntegrationsReconnectBanner = ({
 	query,
 	accounts,
