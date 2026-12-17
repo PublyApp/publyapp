@@ -1,12 +1,19 @@
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
-import { INVITE_EMAIL_FAILURE_KEYS } from '~/lib/query/tenant-members';
+import {
+	INVITE_EMAIL_FAILURE_KEYS,
+	INVITE_ROLE_FAILURE_KEYS,
+} from '~/lib/query/tenant-members';
 
 import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
+import type {
+	FieldErrorCode,
+	ProblemFailure,
+	ValidationFailure,
+} from '@org/shared-ts/lib/api-failure/types';
 
 type Handlers = {
 	setEmailError: (error: { message: string }) => void;
@@ -17,7 +24,6 @@ type Handlers = {
 		staffAccount: string;
 		roleGone: string;
 		notAllowed: string;
-		tooManyRoles: (max: string) => string;
 	};
 	translateFieldError: (error: FieldErrorCode) => string;
 	translateResponseMessage: (
@@ -31,22 +37,23 @@ const isEmailRefusal = (translationKey: string | undefined) =>
 	INVITE_EMAIL_FAILURE_KEYS.some((key) => key === translationKey);
 
 const toRolesRefusal = (
-	failure: {
-		kind: 'problem' | 'validation';
-		translationKey: string | undefined;
-		detail: string | undefined;
-	},
-	messages: Handlers['messages'],
+	failure: ProblemFailure | ValidationFailure,
+	handlers: Handlers,
 ): string | undefined => {
 	switch (failure.translationKey) {
 		case 'not-found':
 			// Only the 422 « roleIds are invalid »; a bare 404 is not about a role.
-			return failure.kind === 'validation' ? messages.roleGone : undefined;
+			return failure.kind === 'validation'
+				? handlers.messages.roleGone
+				: undefined;
 		case 'forbidden':
-			return messages.notAllowed;
+			return handlers.messages.notAllowed;
 		case 'too-many-roles-for-invitee':
-			// The API detail names the limit (« Cannot assign more than 5 roles »).
-			return messages.tooManyRoles(/\d+/.exec(failure.detail ?? '')?.[0] ?? '');
+			// The translator names the limit from the API detail.
+			return getFailureMessage(failure, {
+				translate: handlers.translateResponseMessage,
+				fallback: handlers.fallback,
+			});
 		default:
 			return undefined;
 	}
@@ -67,7 +74,7 @@ export const showInviteFailure = async (
 		handlers.setEmailError({ message: handlers.messages.staffAccount });
 		return;
 	}
-	const rolesRefusal = toRolesRefusal(failure, handlers.messages);
+	const rolesRefusal = toRolesRefusal(failure, handlers);
 	if (rolesRefusal !== undefined) {
 		handlers.setRolesError({ message: rolesRefusal });
 		return;
@@ -87,7 +94,11 @@ export const showInviteFailure = async (
 		(_field, fieldError) => handlers.setEmailError(fieldError),
 		handlers.translateFieldError,
 	);
-	if (!isMappedToEmail && failure.kind === 'validation') {
+	// A silenced key nobody above claimed (a bare 404) must still reach the user.
+	const isSilencedKey = INVITE_ROLE_FAILURE_KEYS.some(
+		(key) => key === failure.translationKey,
+	);
+	if (!isMappedToEmail && (failure.kind === 'validation' || isSilencedKey)) {
 		await displayLocalMutationFailure(error, handlers.fallback);
 	}
 };

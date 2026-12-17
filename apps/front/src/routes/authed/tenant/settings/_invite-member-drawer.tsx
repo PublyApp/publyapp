@@ -21,6 +21,7 @@ import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
@@ -55,18 +56,19 @@ export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
 };
 
-/** « Is this instance still mounted », read when an async step ends. */
-const useIsMountedGetter = () => {
-	const isMounted = useRef(true);
+/** « Is this drawer still open here », read when an async step ends: closed by
+ * Back, or replaced by a later opening. */
+const useIsStillOpen = (isOpen: boolean) => {
+	const isStillOpen = useRef(isOpen);
 	useEffect(() => {
-		isMounted.current = true;
+		isStillOpen.current = isOpen;
 
 		return () => {
-			isMounted.current = false;
+			isStillOpen.current = false;
 		};
-	}, []);
+	}, [isOpen]);
 
-	return () => isMounted.current;
+	return () => isStillOpen.current;
 };
 
 const InviteMemberDrawerSession = ({
@@ -97,7 +99,7 @@ const InviteMemberDrawerSession = ({
 	});
 
 	const isSending = methods.formState.isSubmitting;
-	const isStillOpenedHere = useIsMountedGetter();
+	const isStillOpen = useIsStillOpen(isOpen);
 	const guard = useUnsavedChangesGuard({
 		isOpen,
 		isDirty: methods.formState.isDirty,
@@ -118,10 +120,16 @@ const InviteMemberDrawerSession = ({
 				roleIds: values.roles.map((role) => role.id),
 			});
 		} catch (error) {
+			// A form that was closed meanwhile (Back, then « Leave page ») has no
+			// field to show it on: the refusal is a toast.
+			const place =
+				(field: 'email' | 'roles') => (fieldError: { message: string }) =>
+					isStillOpen()
+						? methods.setError(field, fieldError)
+						: toastLocalMutationResult.error(fieldError.message);
 			await showInviteFailure(error, {
-				setEmailError: (emailError) => methods.setError('email', emailError),
-				setRolesError: (rolesError) =>
-					methods.setError(canViewRoles ? 'roles' : 'email', rolesError),
+				setEmailError: place('email'),
+				setRolesError: place(canViewRoles ? 'roles' : 'email'),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
@@ -129,13 +137,12 @@ const InviteMemberDrawerSession = ({
 					staffAccount: t('invite-staff-account-refusal'),
 					roleGone: t('invite-role-gone'),
 					notAllowed: t('invite-role-forbidden'),
-					tooManyRoles: (max) => t('invite-roles-limit', { max }),
 				},
 			});
 			return;
 		}
 		// A later opening is not this one: it keeps its own form.
-		if (isStillOpenedHere()) {
+		if (isStillOpen()) {
 			guard.setOpen(false);
 		}
 	});
@@ -162,13 +169,18 @@ const InviteMemberDrawerSession = ({
 					</DrawerDescription>
 				</DrawerHeader>
 				<DrawerForm methods={methods} onSubmit={onSubmit}>
-					<DrawerBody className="space-y-5">
-						<Field.Email
-							name="email"
-							label={t('invite-email-label')}
-							placeholder={t('common:email-placeholder')}
-							helperText={t('invite-email-hint', { name: tenantName })}
-						/>
+					<DrawerBody className="space-y-4">
+						<div className="space-y-1.5">
+							<Field.Email
+								name="email"
+								label={t('invite-email-label')}
+								placeholder={t('common:email-placeholder')}
+							/>
+							{/* The muted helper token (4.8:1); the field helper's grey is lighter. */}
+							<p className="publy-type-helper">
+								{t('invite-email-hint', { name: tenantName })}
+							</p>
+						</div>
 						{canViewRoles ? (
 							<InviteRolesField
 								tenantId={tenantId}

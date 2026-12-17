@@ -13,6 +13,7 @@ type InviteResult = { invitationId: string } | undefined;
 const mocks = vi.hoisted(() => ({
 	invite: vi.fn<(input: InviteInput) => Promise<InviteResult>>(),
 	toast: vi.fn<(error: unknown, fallback?: string) => Promise<void>>(),
+	toastError: vi.fn<(message: string) => void>(),
 	canViewRoles: true,
 }));
 
@@ -38,6 +39,7 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.toast,
+	toastLocalMutationResult: { error: mocks.toastError },
 }));
 
 vi.mock('~/lib/i18n/use-field-error-translator', () => ({
@@ -136,6 +138,7 @@ afterEach(() => {
 	cleanup();
 	mocks.invite.mockReset();
 	mocks.toast.mockReset();
+	mocks.toastError.mockReset();
 	mocks.canViewRoles = true;
 });
 
@@ -352,6 +355,26 @@ describe('InviteMemberDrawer', () => {
 			expect(screen.queryByText('Leave without saving?')).toBeNull();
 			finish({ invitationId: 'i1' });
 			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		});
+
+		test('a refusal that arrives after Back and « Leave page » is shown as a toast', async () => {
+			let refuse: (error: unknown) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((_resolve, reject) => {
+					refuse = reject;
+				}),
+			);
+			const drawer = renderDrawer();
+			await send('pierre@acme.example');
+
+			drawer.setOpen(false);
+			refuse({
+				status: 409,
+				translationKey: 'pending-invitation-exists',
+				detail: 'A pending invitation already exists',
+			});
+
+			await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
 		});
 
 		test('a late success never closes a drawer opened again meanwhile', async () => {

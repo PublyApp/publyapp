@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
 
 import { showInviteFailure } from './_invite-member-failure';
 
@@ -11,13 +12,18 @@ const setup = () => {
 		setEmailError: vi.fn<(error: { message: string }) => void>(),
 		setRolesError: vi.fn<(error: { message: string }) => void>(),
 		translateFieldError: () => 'field',
-		translateResponseMessage: () => undefined,
+		translateResponseMessage: (
+			_key: string,
+			extensions: Record<string, unknown>,
+		) =>
+			typeof extensions.detail === 'string'
+				? `At most 5 roles (${extensions.detail}).`
+				: undefined,
 		fallback: 'fallback',
 		messages: {
 			staffAccount: 'This address cannot be invited here.',
 			roleGone: 'A role you picked no longer exists.',
-			notAllowed: 'You cannot grant one of these roles.',
-			tooManyRoles: (max: string) => `At most ${max} roles.`,
+			notAllowed: 'You cannot send this invitation.',
 		},
 	};
 
@@ -56,7 +62,7 @@ describe('showInviteFailure', () => {
 		});
 	});
 
-	test('a 403 says a role cannot be granted', async () => {
+	test('a 403 is told in words that fit a removed sender too', async () => {
 		const handlers = setup();
 
 		await showInviteFailure(
@@ -65,7 +71,7 @@ describe('showInviteFailure', () => {
 		);
 
 		expect(handlers.setRolesError).toHaveBeenCalledWith({
-			message: 'You cannot grant one of these roles.',
+			message: 'You cannot send this invitation.',
 		});
 	});
 
@@ -83,7 +89,19 @@ describe('showInviteFailure', () => {
 		);
 
 		expect(handlers.setRolesError).toHaveBeenCalledWith({
-			message: 'At most 5 roles.',
+			message: expect.stringContaining('At most 5 roles'),
 		});
+	});
+
+	test('a plain 404 on the silenced « not-found » key still reaches the user as a toast', async () => {
+		const handlers = setup();
+
+		await showInviteFailure(
+			{ status: 404, translationKey: 'not-found', detail: 'Not found' },
+			handlers,
+		);
+
+		expect(displayLocalMutationFailure).toHaveBeenCalled();
+		expect(handlers.setRolesError).not.toHaveBeenCalled();
 	});
 });

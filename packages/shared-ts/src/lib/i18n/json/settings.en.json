@@ -161,6 +161,5 @@
 	"invite-email-label": "Email address",
 	"invite-staff-account-refusal": "This e-mail address can't be invited to an organization.",
 	"invite-role-gone": "One of the roles you picked no longer exists. Remove it and try again.",
-	"invite-role-forbidden": "You can't grant one of these roles. Your access may have changed.",
-	"invite-roles-limit": "An invitee can have at most {{max}} roles."
+	"invite-role-forbidden": "You can't send this invitation (or grant one of these roles). Your access may have changed."
 }
