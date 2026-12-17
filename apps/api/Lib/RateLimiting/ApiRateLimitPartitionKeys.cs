@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.RateLimiting;
 
 using PublyApp.Api.Modules.Auth.Services;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Lib.RateLimiting;
 
@@ -14,6 +15,8 @@ internal static class ApiRateLimitPartitionKeys {
 		_SessionValidationAttemptedItemKey = new();
 	private static readonly object
 		_ValidatedSessionItemKey = new();
+	private static readonly object
+		_VerifiedTenantItemKey = new();
 
 	public static string GetSessionFingerprint(
 		HttpContext context
@@ -100,24 +103,32 @@ internal static class ApiRateLimitPartitionKeys {
 		);
 	}
 
+	/// <summary>
+	/// The tenant half of a tenant policy's partition. Only a tenant the
+	/// caller was verified against (see <see cref="TenantClaimVerifier"/>)
+	/// is shared; a claimed tenant the caller does not belong to falls back
+	/// to a bucket private to the caller, so a forged id never spends a real
+	/// tenant's budget yet the forger is still limited.
+	/// </summary>
 	public static string GetTenant(
 		HttpContext context
 	) {
-		var routeTenant = context.Request.RouteValues[
-			"tenantId"
-		]?.ToString();
-		if (!string.IsNullOrWhiteSpace(routeTenant)) {
-			return ApiRateLimitPartitionKeys._NormalizeTenant(routeTenant);
-		}
+		return context.Items.TryGetValue(
+			ApiRateLimitPartitionKeys._VerifiedTenantItemKey,
+			out var value
+		)
+			&& value is string verified
+			? verified
+			: $"unverified:{ApiRateLimitPartitionKeys.GetSessionFingerprint(context)}";
+	}
 
-		var headerTenant = context.Request.Headers[
-			AppEnvironment.Instance.TENANT_ID_HEADER_KEY
-		].ToString();
-		if (!string.IsNullOrWhiteSpace(headerTenant)) {
-			return ApiRateLimitPartitionKeys._NormalizeTenant(headerTenant);
-		}
-
-		return $"missing:{ApiRateLimitPartitionKeys.GetSessionFingerprint(context)}";
+	public static void SetVerifiedTenant(
+		HttpContext context,
+		Guid tenantId
+	) {
+		context.Items[
+			ApiRateLimitPartitionKeys._VerifiedTenantItemKey
+		] = tenantId.ToString("D");
 	}
 
 	public static string Hash(string value) {
@@ -125,15 +136,6 @@ internal static class ApiRateLimitPartitionKeys {
 			Encoding.UTF8.GetBytes(value)
 		);
 		return Convert.ToHexString(bytes).ToLowerInvariant();
-	}
-
-	private static string _NormalizeTenant(string value) {
-		var trimmed = value.Trim();
-		if (Guid.TryParse(trimmed, out var tenantId)) {
-			return tenantId.ToString("D");
-		}
-
-		return trimmed;
 	}
 }
 
@@ -148,7 +150,8 @@ internal sealed class
 	}
 
 	public async Task InvokeAsync(HttpContext context) {
-		if (!ValidatedSessionRateLimitPartitionMiddleware._RequiresValidatedSessionPartition(context)) {
+		var policyName = ValidatedSessionRateLimitPartitionMiddleware._GetSessionPartitionPolicy(context);
+		if (policyName is null) {
 			await this._Next(context);
 			return;
 		}
@@ -190,12 +193,18 @@ internal sealed class
 			context,
 			sessionData
 		);
+		if (ApiRateLimitPolicies.UsesTenantPartition(policyName)) {
+			await TenantClaimVerifier.VerifyAsync(
+				context,
+				sessionData
+			);
+		}
 
 		await this._Next(context);
 	}
 
-	private static bool
-		_RequiresValidatedSessionPartition(
+	private static string?
+		_GetSessionPartitionPolicy(
 			HttpContext context
 		) {
 		var endpoint = context.GetEndpoint();
@@ -205,14 +214,68 @@ internal sealed class
 					DisableRateLimitingAttribute>()
 				is not null
 		) {
-			return false;
+			return null;
 		}
 
 		var policyName = endpoint?.Metadata
 			.GetMetadata<EnableRateLimitingAttribute>()
 			?.PolicyName;
 		return ApiRateLimitPolicies
-			.UsesValidatedSessionPartition(policyName);
+			.UsesValidatedSessionPartition(policyName)
+			? policyName
+			: null;
+	}
+}
+
+/// <summary>
+/// Decides whether the tenant a request names (the explicit <c>{tenantId}</c>
+/// route value on staff routes, else the tenant header) may key a shared
+/// tenant bucket. The limiter runs before the endpoint filters that return
+/// 403, so without this a caller could spend any tenant's budget by naming it.
+/// Mirrors the filters' own checks: staff routes need a staff account (and
+/// never an impersonation session), tenant routes need a usable membership
+/// (and an impersonation session bound to that tenant).
+/// </summary>
+internal static class TenantClaimVerifier {
+	public static async Task VerifyAsync(
+		HttpContext context,
+		SessionData sessionData
+	) {
+		var routeTenant = context.Request.RouteValues[
+			"tenantId"
+		]?.ToString();
+		var claimed = string.IsNullOrWhiteSpace(routeTenant)
+			? context.Request.Headers[
+				AppEnvironment.Instance.TENANT_ID_HEADER_KEY
+			].ToString()
+			: routeTenant;
+		if (
+			!Guid.TryParse(claimed?.Trim(), out var tenantId)
+			|| sessionData.User.Id is not Guid userId
+		) {
+			return;
+		}
+
+		var accounts = context.RequestServices
+			.GetRequiredService<IAccountService>();
+		var isVerified = string.IsNullOrWhiteSpace(routeTenant)
+			? sessionData.Session.IsUsableForTenant(tenantId)
+				&& await accounts.GetUserTenantAccountAsync(
+					userId,
+					tenantId,
+					context.RequestAborted
+				) is not null
+			: !sessionData.Session.IsImpersonation
+				&& await accounts.GetUserStaffAccountAsync(
+					userId,
+					context.RequestAborted
+				) is not null;
+		if (isVerified) {
+			ApiRateLimitPartitionKeys.SetVerifiedTenant(
+				context,
+				tenantId
+			);
+		}
 	}
 }
 
