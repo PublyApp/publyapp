@@ -10,12 +10,7 @@ const AGGREGATOR_NETWORK_NAMES: ReadonlyMap<string, string> = new Map([
 	['linkedin', 'LinkedIn'],
 	['tiktok', 'TikTok'],
 	['youtube', 'YouTube'],
-	['pinterest', 'Pinterest'],
-	['reddit', 'Reddit'],
-	['threads', 'Threads'],
-	['telegram', 'Telegram'],
 	['whatsapp', 'WhatsApp'],
-	['snapchat', 'Snapchat'],
 	['googlebusiness', 'Google Business Profile'],
 ]);
 
@@ -31,12 +26,7 @@ const humanise = (wire: string): string =>
 export const providerLabel = (
 	provider: string,
 	t: (key: string) => string,
-): string => {
-	if (isSupportedProvider(provider)) {
-		return t(providerLabelKey(provider));
-	}
-
-	return (
-		AGGREGATOR_NETWORK_NAMES.get(provider) ?? (humanise(provider) || provider)
-	);
-};
+): string =>
+	isSupportedProvider(provider)
+		? t(providerLabelKey(provider))
+		: (AGGREGATOR_NETWORK_NAMES.get(provider) ?? humanise(provider));

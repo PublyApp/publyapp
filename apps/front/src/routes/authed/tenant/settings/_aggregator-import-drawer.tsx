@@ -31,18 +31,17 @@ const AGGREGATOR_KEYS: ReadonlySet<string> = new Set([
 	UNREACHABLE_KEY,
 ]);
 
+const failureKey = (error: unknown): string | undefined => {
+	const failure = toApiFailure(error);
+
+	return failure.kind === 'problem' ? failure.translationKey : undefined;
+};
+
 /** The API's own aggregator answers (key refused, aggregator unreachable) are
  * the only failures this drawer words itself; anything else (offline, 403,
  * 500) keeps the shared, translated error state. */
-const isAggregatorFailure = (error: unknown): boolean => {
-	const failure = toApiFailure(error);
-
-	return (
-		failure.kind === 'problem' &&
-		failure.translationKey !== undefined &&
-		AGGREGATOR_KEYS.has(failure.translationKey)
-	);
-};
+const isAggregatorFailure = (error: unknown): boolean =>
+	AGGREGATOR_KEYS.has(failureKey(error) ?? '');
 
 /** The real cause of a failed listing: a refused key says so, an unreachable
  * aggregator names it (the shared « nothing was stored » text would mislead
@@ -58,9 +57,7 @@ const AccountsError = ({
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const translate = useResponseMessageTranslator();
-	const failure = toApiFailure(error);
-	const unreachable =
-		failure.kind === 'problem' && failure.translationKey === UNREACHABLE_KEY;
+	const unreachable = failureKey(error) === UNREACHABLE_KEY;
 
 	return (
 		<div
@@ -71,7 +68,7 @@ const AccountsError = ({
 			<p>
 				{unreachable
 					? t('aggregator-accounts-unreachable', { name })
-					: getFailureMessage(failure, {
+					: getFailureMessage(toApiFailure(error), {
 							translate,
 							fallback: t('common:an-error-occurred'),
 						})}
