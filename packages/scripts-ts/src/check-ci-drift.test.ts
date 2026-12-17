@@ -426,6 +426,26 @@ test('fails closed when two steps in a job share an identity', async () => {
 	);
 });
 
+test('keys the same step of two lanes folded into one job by its lane tag', async () => {
+	const rootDir = await buildFixture({
+		manifestSteps: reconciled,
+		steps: `${mirroredStep}      - name: Audit [lane-a]\n        run: pnpm audit\n      - name: Audit [lane-b]\n        run: pnpm audit\n`,
+	});
+
+	const findings = await findCiDrift({
+		rootDir,
+		reasonRef: buildFixtureReasonRef(reason),
+	});
+
+	assert.ok(!findings.some((finding) => /two steps labelled/.test(finding)));
+	assert.equal(
+		findings.filter((finding) =>
+			/^NEW STEP {2}fixture\.yml::build::Audit \[lane-[ab]\]/.test(finding),
+		).length,
+		2,
+	);
+});
+
 test("the repo's own workflows are fully reconciled with the local gate", async () => {
 	assert.deepEqual(await findCiDrift({ rootDir: repoRoot() }), []);
 });

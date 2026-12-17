@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { CI_JOB_FOLDS, hostJobIdOf, hostJobIdsOf } from './ci-job-folds.ts';
+import type { CiJobFolds } from './ci-job-folds.ts';
 import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import {
 	hasE2eTransportContract,
@@ -157,7 +159,7 @@ export type CiLaneResultContext = {
 	workflowRef: string;
 };
 
-export const CENTRAL_PARENT_KEYS = [
+const CENTRAL_PARENT_LANE_KEYS = [
 	...EXPECTED_VERIFICATION_JOB_KEYS,
 	'audit-development',
 	'audit-production',
@@ -172,14 +174,24 @@ export const CENTRAL_PARENT_KEYS = [
 ] as const;
 
 /**
- * A parent job owns its own key or any `<parent>/<shard>` key, so a sharded
- * lane makes its parent expected without listing every shard here.
+ * The workflow jobs whose `needs.<job>.result` the gate reads: one per lane key,
+ * except that lanes folded into one job (ci-job-folds.ts) share their host.
+ */
+export const centralParentKeys = (folds: CiJobFolds = CI_JOB_FOLDS): string[] =>
+	hostJobIdsOf(CENTRAL_PARENT_LANE_KEYS, folds);
+
+export const CENTRAL_PARENT_KEYS = centralParentKeys();
+
+/**
+ * A parent job owns its own key, any `<parent>/<shard>` key, or any lane key
+ * folded into it, so a sharded or folded lane makes its parent expected.
  */
 export const parentIsExpected = (
 	parent: string,
 	expectedKeys: readonly string[],
+	folds: CiJobFolds = CI_JOB_FOLDS,
 ): boolean =>
-	expectedKeys.some((key) => key === parent || key.startsWith(`${parent}/`));
+	expectedKeys.some((key) => hostJobIdOf(key.split('/')[0], folds) === parent);
 
 export type AggregateResult = {
 	ok: boolean;
@@ -738,12 +750,32 @@ type JobClassifierGate = {
 	alwaysApplicable: boolean;
 };
 
-const buildJobClassifierGates = () => {
+/** A job may only host lanes that share one event scope, or its gate would drop keys. */
+const assertFoldEventScopes = (folds: CiJobFolds): void => {
+	for (const [host, fold] of Object.entries(folds)) {
+		const scopes = new Set(
+			fold.lanes.map(
+				(lane) =>
+					CENTRAL_EVENT_SCOPED_LANES[
+						lane as keyof typeof CENTRAL_EVENT_SCOPED_LANES
+					]?.event ?? 'any',
+			),
+		);
+		if (scopes.size > 1) {
+			throw new Error(
+				`folded job ${host} mixes lanes with different event scopes`,
+			);
+		}
+	}
+};
+
+const buildJobClassifierGates = (folds: CiJobFolds = CI_JOB_FOLDS) => {
+	assertFoldEventScopes(folds);
 	const gates: Record<string, JobClassifierGate> = {};
 	for (const [key, contracts] of Object.entries(EXPECTED_JOB_LANES) as Array<
 		[string, JobContract[]]
 	>) {
-		const jobId = key.split('/')[0];
+		const jobId = hostJobIdOf(key.split('/')[0], folds);
 		const gate = gates[jobId] ?? { lanes: [], alwaysApplicable: false };
 		gates[jobId] = gate;
 		for (const contractForLane of contracts) {
@@ -768,6 +800,13 @@ const buildJobClassifierGates = () => {
 };
 
 const JOB_CLASSIFIER_GATES = buildJobClassifierGates();
+
+const gatesFor = (folds: CiJobFolds) => {
+	if (folds === CI_JOB_FOLDS) {
+		return JOB_CLASSIFIER_GATES;
+	}
+	return buildJobClassifierGates(folds);
+};
 
 /**
  * The single classifier predicate builder. The structure guard uses it to pin
@@ -804,8 +843,11 @@ export const classifierCondition = (
  * widening it to `always()`) fails loudly instead of quietly re-running the
  * lane on every event. A job owning an always-applicable lane is unconditional.
  */
-export const expectedJobIfExpression = (jobId: string): string => {
-	const gate = JOB_CLASSIFIER_GATES[jobId];
+export const expectedJobIfExpression = (
+	jobId: string,
+	folds: CiJobFolds = CI_JOB_FOLDS,
+): string => {
+	const gate = gatesFor(folds)[jobId];
 	if (gate === undefined || gate.lanes.length === 0 || gate.alwaysApplicable) {
 		return 'always()';
 	}
@@ -855,7 +897,9 @@ const classifierLaneMode = (
 export const expectedUpstreamJobKeys = (
 	outputs: Record<string, unknown>,
 	eventName: string | undefined,
+	folds: CiJobFolds = CI_JOB_FOLDS,
 ): readonly string[] => {
+	const gates = gatesFor(folds);
 	const outputsAreLiterals = CLASSIFIER_LANES.every(
 		(lane) => outputs[lane] === 'true' || outputs[lane] === 'false',
 	);
@@ -867,7 +911,7 @@ export const expectedUpstreamJobKeys = (
 		return [...EXPECTED_UPSTREAM_JOB_KEYS];
 	}
 	return EXPECTED_UPSTREAM_JOB_KEYS.filter((key) => {
-		const gate = JOB_CLASSIFIER_GATES[key.split('/')[0]];
+		const gate = gates[hostJobIdOf(key.split('/')[0], folds)];
 		if (
 			gate === undefined ||
 			gate.lanes.length === 0 ||
@@ -1577,13 +1621,15 @@ const expectedKeysForRun = (
  * lane is `success`, a classifier-inapplicable lane is `skipped`. Anything
  * else (including a skipped relevant lane) fails closed.
  */
-const validateCentralParentResults = (
+export const validateCentralParentResults = (
 	centralResults: Record<string, string>,
 	expectedKeys: readonly string[],
 	failures: string[],
+	folds: CiJobFolds = CI_JOB_FOLDS,
 ): void => {
-	for (const key of CENTRAL_PARENT_KEYS) {
-		const expected = parentIsExpected(key, expectedKeys);
+	const parents = centralParentKeys(folds);
+	for (const key of parents) {
+		const expected = parentIsExpected(key, expectedKeys, folds);
 		const actual = centralResults[key];
 		if (expected && actual !== 'success') {
 			push(
@@ -1599,9 +1645,7 @@ const validateCentralParentResults = (
 		}
 	}
 	for (const key of Object.keys(centralResults)) {
-		if (
-			!CENTRAL_PARENT_KEYS.includes(key as (typeof CENTRAL_PARENT_KEYS)[number])
-		) {
+		if (!parents.includes(key)) {
 			push(failures, `unknown central parent result ${key}`);
 		}
 	}
