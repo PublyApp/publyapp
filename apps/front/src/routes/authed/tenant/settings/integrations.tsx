@@ -8,10 +8,7 @@ import {
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import QueryDisplay, {
-	type QueryDisplayQuery,
-} from '~/components/query-display';
-import { ReconnectBanner } from '~/components/social-accounts/reconnect-banner';
+import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -22,7 +19,6 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
 	providerHasVisibility,
-	providerLabelKey,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
 import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
@@ -38,6 +34,7 @@ import {
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
+	isBrokenAggregated,
 	socialAccountsQueryOptions,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
@@ -56,11 +53,15 @@ import {
 import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
+import { AccountNetwork } from './_account-network';
+import { AccountStatus } from './_account-status';
+import { ResyncAccountItem } from './_aggregator-account-recovery';
+import { AggregatorByKind } from './_aggregator-delivery';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
-import { IntegrationsStatusPill } from './_integrations-status-pill';
+import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
@@ -95,9 +96,44 @@ type IntegrationsColumnContext = {
 	canManage: boolean;
 	disabledProviders: ReadonlySet<string>;
 	query: ReturnType<typeof useTenantProjectsQuery>;
+	tenantId: string;
 	onReconnect: (account: SocialAccountRow) => void;
 	onVisibility: (account: SocialAccountRow) => void;
 	onDisconnect: (account: SocialAccountRow) => void;
+};
+
+/** A native row reconnects through its own drawer; an imported one, once
+ * broken, re-syncs from its aggregator and never opens those drawers. */
+const reconnectAction = (
+	row: SocialAccountRow,
+	tenantId: string,
+	onReconnect: (account: SocialAccountRow) => void,
+	t: IntegrationsColumnContext['t'],
+) => {
+	if (row.deliveryRoute === 'aggregator') {
+		if (!isBrokenAggregated(row)) {
+			return null;
+		}
+
+		return (
+			<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
+				{(aggregator) => (
+					<ResyncAccountItem
+						row={row}
+						tenantId={tenantId}
+						aggregatorName={aggregator.displayName}
+					/>
+				)}
+			</AggregatorByKind>
+		);
+	}
+
+	return (
+		<DropdownMenuItem onClick={() => onReconnect(row)}>
+			<IconRefresh />
+			{t('reconnect')}
+		</DropdownMenuItem>
+	);
 };
 
 const buildColumns = (
@@ -109,6 +145,7 @@ const buildColumns = (
 		canManage,
 		disabledProviders,
 		query,
+		tenantId,
 		onReconnect,
 		onVisibility,
 		onDisconnect,
@@ -120,13 +157,21 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { width: '190px' },
-			cell: ({ getValue }) => {
+			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
+				const account = row.original;
 				return (
-					<span className="block truncate font-normal" title={handle}>
-						{handle}
-					</span>
+					<>
+						<span className="block font-normal break-words" title={handle}>
+							{handle}
+						</span>
+						{/* Below 768 px the network and status columns are hidden: they
+						 * go under the name, so two accounts stay tellable apart. */}
+						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
+							<AccountNetwork account={account} tenantId={tenantId} t={t} />
+							<AccountStatus row={account} />
+						</span>
+					</>
 				);
 			},
 		},
@@ -134,21 +179,29 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '110px' },
-			cell: ({ row }) => t(providerLabelKey(row.original.provider)),
+			meta: { width: '110px', hideBelow: 768 },
+			cell: ({ row }) => (
+				<span className="flex flex-col items-start gap-1">
+					<AccountNetwork account={row.original} tenantId={tenantId} t={t} />
+				</span>
+			),
 		},
 		{
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '140px' },
-			cell: ({ row }) => <IntegrationsStatusPill row={row.original} />,
+			meta: { width: '200px', hideBelow: 768 },
+			cell: ({ row }) => (
+				<span className="flex flex-col items-start gap-1">
+					<AccountStatus row={row.original} />
+				</span>
+			),
 		},
 		{
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 1024 },
+			meta: { width: '100px', hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -160,7 +213,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '180px', hideBelow: 768 },
+			meta: { width: '140px', hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
@@ -199,15 +252,9 @@ const buildColumns = (
 					})}
 					testId={`social-account-actions-${row.original.id}`}
 				>
-					{disabledProviders.has(row.original.provider) ||
-					// Aggregated accounts re-sync through their aggregator (slice 3),
-					// never through the native app-password drawers.
-					row.original.deliveryRoute === 'aggregator' ? null : (
-						<DropdownMenuItem onClick={() => onReconnect(row.original)}>
-							<IconRefresh />
-							{t('reconnect')}
-						</DropdownMenuItem>
-					)}
+					{disabledProviders.has(row.original.provider)
+						? null
+						: reconnectAction(row.original, tenantId, onReconnect, t)}
 					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
@@ -283,6 +330,8 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	aggregatorAccountId: null,
+	lastError: null,
 };
 
 type IntegrationsDrawersProps = {
@@ -302,15 +351,18 @@ const IntegrationsDrawers = ({
 	dismissMismatch,
 }: IntegrationsDrawersProps) => {
 	const reconnectAccount = ui.reconnectAccount;
-	const fediverseProvider = fediverseProviderOf(ui, reconnectAccount?.provider);
-	const reconnectFlow = reconnectAccount
-		? reconnectFlowOf(reconnectAccount.provider)
+	// An aggregated account recovers through its aggregator, never through a
+	// native app-password/webhook drawer: only a native row may open these.
+	const nativeReconnect =
+		reconnectAccount?.deliveryRoute === 'native' ? reconnectAccount : null;
+	const fediverseProvider = fediverseProviderOf(ui, nativeReconnect?.provider);
+	const reconnectFlow = nativeReconnect
+		? reconnectFlowOf(nativeReconnect.provider)
 		: null;
 	const isDiscordReconnect = reconnectFlow === 'discord';
 	const isFediverseReconnect =
-		reconnectAccount !== null && fediverseProvider !== null;
-	const isBlueskyReconnect =
-		reconnectFlow === 'bluesky' && reconnectAccount?.deliveryRoute === 'native';
+		nativeReconnect !== null && fediverseProvider !== null;
+	const isBlueskyReconnect = reconnectFlow === 'bluesky';
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();
@@ -324,7 +376,7 @@ const IntegrationsDrawers = ({
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
 				account={
-					isFediverseReconnect ? (reconnectAccount ?? undefined) : undefined
+					isFediverseReconnect ? (nativeReconnect ?? undefined) : undefined
 				}
 				provider={fediverseProvider ?? 'mastodon'}
 			/>
@@ -333,15 +385,15 @@ const IntegrationsDrawers = ({
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
 				account={
-					isDiscordReconnect ? (reconnectAccount ?? undefined) : undefined
+					isDiscordReconnect ? (nativeReconnect ?? undefined) : undefined
 				}
 			/>
 			<BlueskyConnectDrawer
-				mode={reconnectAccount ? 'reconnect' : 'connect'}
+				mode={nativeReconnect ? 'reconnect' : 'connect'}
 				open={ui.connectOpen || isBlueskyReconnect}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
-				account={reconnectAccount ?? undefined}
+				account={nativeReconnect ?? undefined}
 			/>
 			<VisibilityDrawer
 				account={ui.visibilityAccount}
@@ -423,6 +475,7 @@ const TenantSettingsIntegrationsPage = () => {
 				canManage,
 				disabledProviders,
 				query: projectsQuery,
+				tenantId: tenantId ?? '',
 				onReconnect: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
 				onVisibility: (account) =>
@@ -430,7 +483,14 @@ const TenantSettingsIntegrationsPage = () => {
 				onDisconnect: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
 			}),
-		[t, i18n.resolvedLanguage, canManage, disabledProviders, projectsQuery],
+		[
+			t,
+			i18n.resolvedLanguage,
+			canManage,
+			disabledProviders,
+			projectsQuery,
+			tenantId,
+		],
 	);
 
 	const isListLoadedAndEmpty =
@@ -477,22 +537,15 @@ const TenantSettingsIntegrationsPage = () => {
 				</p>
 			) : null}
 
-			{/* `discreet`: the banner only matters when there is something to
-			reconnect — today it renders nothing while the query loads or fails. */}
-			<QueryDisplay query={needsReconnectQuery} variant="discreet">
-				{() => (
-					<ReconnectBanner
-						accounts={needsReconnectAccounts}
-						hasManagePermission={canManage}
-						onReconnect={(accountId) => {
-							const account = rows.find((row) => row.id === accountId);
-							if (account) {
-								setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account });
-							}
-						}}
-					/>
-				)}
-			</QueryDisplay>
+			<IntegrationsReconnectBanner
+				query={needsReconnectQuery}
+				accounts={needsReconnectAccounts}
+				rows={rows}
+				hasManagePermission={canManage}
+				onReconnect={(account) =>
+					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account })
+				}
+			/>
 
 			<Card>
 				<CardHeader>

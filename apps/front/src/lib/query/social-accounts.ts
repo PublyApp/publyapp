@@ -56,7 +56,15 @@ export type SocialAccountRow = {
 	deliveryRoute: 'native' | 'aggregator';
 	/** The aggregator wire kind for an imported account, else null. */
 	aggregatorKind: string | null;
+	/** The aggregator's id for an imported account: what a re-sync sends back. */
+	aggregatorAccountId: string | null;
+	/** The sanitised cause of the last failure, shown for a broken imported account. */
+	lastError: string | null;
 };
+
+/** Only an imported account whose delivery broke needs the re-sync way out. */
+export const isBrokenAggregated = (row: SocialAccountRow): boolean =>
+	row.deliveryRoute === 'aggregator' && row.statusWire === 'needs_reconnect';
 
 /**
  * Wide read-side view of GET /social-accounts on C2: the wrapper is
@@ -73,7 +81,6 @@ type SocialAccountWireItem = {
 	externalAccountId?: string | null;
 	displayHandle?: string | null;
 	status?: string | null;
-	credentialType?: string | null;
 	lastSuccessAt?: string | Date | null;
 	lastError?: string | null;
 	projectIds?: string[] | null;
@@ -139,6 +146,12 @@ export const toSocialAccountRows = (
 			deliveryRoute:
 				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',
 			aggregatorKind: toNonEmptyString(item.aggregatorKind) || null,
+			// An imported row's external id IS the aggregator's account id.
+			aggregatorAccountId:
+				item.deliveryRoute === 'aggregator'
+					? toNonEmptyString(item.externalAccountId) || null
+					: null,
+			lastError: toNonEmptyString(item.lastError) || null,
 		});
 	}
 

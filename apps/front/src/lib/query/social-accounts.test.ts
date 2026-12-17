@@ -13,7 +13,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a1',
 					displayHandle: '@team.bsky.social',
 					status: 'active',
-					credentialType: 'app_password',
 					lastSuccessAt: '2026-08-25T10:00:00Z',
 					lastError: null,
 					projectIds: [],
@@ -24,7 +23,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a2',
 					displayHandle: '@old.bsky.social',
 					status: 'needs_reconnect',
-					credentialType: 'app_password',
 					lastSuccessAt: null,
 					lastError: 'Invalid credentials',
 					projectIds: ['p1'],
@@ -35,7 +33,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a3',
 					displayHandle: '@gone.bsky.social',
 					status: 'revoked',
-					credentialType: 'app_password',
 					lastSuccessAt: null,
 					lastError: null,
 					projectIds: [],
@@ -70,7 +67,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:x',
 					displayHandle: '@x.bsky.social',
 					status: 'active',
-					credentialType: 'app_password',
 					lastSuccessAt: '2026-01-02T03:04:05Z',
 					lastError: null,
 					projectIds: [],
@@ -130,6 +126,34 @@ describe('toSocialAccountRows', () => {
 			'zernio',
 			null,
 			null,
+			null,
+		]);
+	});
+
+	it('ItShouldExposeTheAggregatorAccountIdAndTheCauseOfAnImportedRow', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					provider: 'facebook',
+					externalAccountId: 'zr-1',
+					deliveryRoute: 'aggregator',
+					aggregatorKind: 'zernio',
+					lastError: 'Zernio says the page was disconnected',
+				},
+				{
+					id: 'b1',
+					provider: 'bluesky',
+					externalAccountId: 'did:plc:abc',
+					deliveryRoute: 'native',
+				},
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.aggregatorAccountId)).toEqual(['zr-1', null]);
+		expect(rows.map((row) => row.lastError)).toEqual([
+			'Zernio says the page was disconnected',
 			null,
 		]);
 	});

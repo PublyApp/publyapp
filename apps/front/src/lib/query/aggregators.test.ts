@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { toAggregatorRows } from './aggregators';
+import {
+	aggregatorAccountsQueryOptions,
+	toAggregatorAccountRows,
+	toAggregatorRows,
+} from './aggregators';
 
 describe('toAggregatorRows', () => {
 	test('ItShouldTreatAnEmptyConnectionObjectAsNotConnected', () => {
@@ -29,5 +33,62 @@ describe('toAggregatorRows', () => {
 			keyHint: 'a1b2',
 			lastError: 'no',
 		});
+	});
+});
+
+describe('toAggregatorAccountRows', () => {
+	test('ItShouldKeepTheApiSupportedAndAlreadyImportedFlags', () => {
+		const rows = toAggregatorAccountRows({
+			accounts: [
+				{
+					aggregatorAccountId: 'a1',
+					provider: 'facebook',
+					handle: 'Acme page',
+					supported: true,
+					alreadyImported: false,
+				},
+				{
+					aggregatorAccountId: 'a2',
+					provider: 'tiktok',
+					handle: '@acme',
+					supported: false,
+					alreadyImported: true,
+				},
+			],
+		});
+
+		expect(rows).toEqual([
+			{
+				id: 'a1',
+				provider: 'facebook',
+				handle: 'Acme page',
+				supported: true,
+				alreadyImported: false,
+			},
+			{
+				id: 'a2',
+				provider: 'tiktok',
+				handle: '@acme',
+				supported: false,
+				alreadyImported: true,
+			},
+		]);
+	});
+
+	test('ItShouldDropARowWithoutAnAggregatorId', () => {
+		expect(
+			toAggregatorAccountRows({
+				accounts: [{ provider: 'facebook', handle: 'Acme page' }],
+			}),
+		).toEqual([]);
+	});
+
+	test('ItShouldNestTheAccountsKeyUnderTheListFamily', () => {
+		expect(
+			aggregatorAccountsQueryOptions.queryKey({
+				tenantId: 't1',
+				kind: 'partner',
+			}),
+		).toEqual(['tenant', 'tenant-aggregators', 't1', { kind: 'partner' }]);
 	});
 });
