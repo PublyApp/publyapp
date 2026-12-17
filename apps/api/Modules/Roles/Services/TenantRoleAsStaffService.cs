@@ -855,6 +855,17 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			SetTenantRoleUserArgs args,
 			CancellationToken cancellationToken
 		) {
+		// Lock order step 2, before the role and account locks below: an unassign may need the
+		// tenant row for the last-Owner count, and taking it after steps 3 and 4 inverts the
+		// order of the tenant self-service role change (and of remove and suspend).
+		if (!args.IsAssigned) {
+			await TenantMembershipLockOrder.LockTenantRowsAsync(
+				this._DbContext,
+				[args.TenantId],
+				cancellationToken
+			);
+		}
+
 		// Lock order step 3. Locking with the liveness predicate (rather than reading live and
 		// locking by id) is what makes the tenant/scope/soft-delete guards linearizable: a
 		// role deleted while we waited yields no row here, so we cannot insert a junction
@@ -1027,11 +1038,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			// Demoting the last owner would leave the tenant with nobody able to grant
 			// access again. This replaces the removed account-level demotion guard: the role
 			// unassign is now the only way to demote.
-			await TenantMembershipLockOrder.LockTenantRowsAsync(
-				this._DbContext,
-				[args.TenantId],
-				cancellationToken
-			);
+			// The tenant row is already locked (step 2, at the top of the core).
 			if (await FullAccessRoleQueries.IsLastActiveTenantHolderAsync(
 				this._DbContext,
 				args.TenantId,

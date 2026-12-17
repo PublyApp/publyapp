@@ -11,7 +11,7 @@ namespace PublyApp.Api.Modules.Users.Services;
 
 /// <summary>
 /// Replaces a member's whole role set in one transaction (one Save = one commit, never a
-/// half-changed member). Lock order: tenant, roles, account, links — see
+/// half-changed member). Lock order: actor user, tenant, roles, account, links — see
 /// <see cref="TenantMembershipLockOrder"/>.
 /// </summary>
 internal static class TenantUserRoleOperations {
@@ -57,6 +57,12 @@ internal static class TenantUserRoleOperations {
 		CancellationToken cancellationToken
 	) {
 		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
+
+		// Step 1, the ACTOR's identity: the audit rows below insert with a foreign key on the
+		// actor's users row (FOR KEY SHARE, at the end of the transaction). Taking that row
+		// FOR UPDATE first keeps users before tenants, so global suspension or a profile
+		// update of the actor (identity mutex holders) cannot deadlock with this path.
+		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(dbContext, [actor.UserId], cancellationToken);
 
 		// Step 2. The tenant row serializes every role change of this tenant, so the Owner
 		// checks and the last-holder count below cannot be skewed by a concurrent one.

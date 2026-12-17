@@ -284,6 +284,82 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		(await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(db.Context, tenantId)).Should().Be(1);
 	}
 
+	// The actor's own users row is the first lock (identity mutex): while a global suspension or
+	// profile update holds it, the role change must park BEFORE taking the tenant row, so the
+	// two cannot wait on each other.
+	[Fact]
+	public async Task ItShouldTakeTheActorIdentityBeforeTheTenantRow() {
+		var tenantId = await this._SeedTenantAsync();
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var plain = await this._SeedRoleAsync(tenantId);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {owner.UserId} FOR UPDATE");
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var change = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
+				.ReplaceTenantUserRolesAsync(
+					new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)),
+					[plain]
+				);
+		});
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
+
+		// A suspension holding users(owner) now wants the tenant row: it must still be free.
+		var wantTenant = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE NOWAIT"
+		);
+		await wantTenant.Should().NotThrowAsync();
+		await barrierTx.CommitAsync();
+
+		(await change).Should().BeOfType<ReplaceTenantUserRolesResult.Success>();
+	}
+
+	// Staff unassign of the Owner role takes the tenant row before the role and account rows,
+	// like this route does: parked on the tenant row it must hold neither of them.
+	[Fact]
+	public async Task ItShouldTakeTheTenantRowBeforeRoleAndAccountOnAStaffOwnerUnassign() {
+		var tenantId = await this._SeedTenantAsync();
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var demoted = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var staffUserId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture, $"replace-roles-staff-{Guid.NewGuid():N}@example.com"
+		);
+		await using var accountDb = this._Fixture.OpenDb();
+		var accountId = await ReplaceTenantUserRolesForTenantSpec._AccountIdAsync(accountDb.Context, tenantId, demoted.UserId);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE");
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var unassign = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantRoleAsStaffService>()
+				.SetTenantRoleUserAsync(new SetTenantRoleUserArgs(tenantId, ownerRole, accountId, IsAssigned: false, ActorUserId: staffUserId));
+		});
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
+
+		var wantRole = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM roles WHERE id = {ownerRole} FOR UPDATE NOWAIT"
+		);
+		await wantRole.Should().NotThrowAsync();
+		var wantAccount = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM user_accounts WHERE id = {accountId} FOR UPDATE NOWAIT"
+		);
+		await wantAccount.Should().NotThrowAsync();
+		await barrierTx.CommitAsync();
+
+		(await unassign).Should().BeOfType<SetTenantRoleUserResult.Success>();
+	}
+
 	private sealed record Member(Guid UserId, string Email, string Token);
 
 	private static string _Url(string userId) {
