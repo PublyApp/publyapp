@@ -1,0 +1,456 @@
+using System.Net;
+
+using FluentAssertions;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Roles.Audit;
+using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Services;
+
+using Xunit;
+
+namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
+
+// Every spec seeds its own tenant, so none of them touches the shared Acme/TechStart data.
+public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixture> {
+	private static readonly string[] _GatePermissions = [
+		AppPermissions.Tenant.Members.MANAGE.Key,
+		AppPermissions.Tenant.Roles.ASSIGN_MEMBERS.Key,
+	];
+
+	private readonly ApiFixture _Fixture;
+	private readonly HttpClient _Http;
+	private readonly TestAuthClient _AuthClient;
+
+	public ReplaceTenantUserRolesForTenantSpec(ApiFixture fixture) {
+		this._Fixture = fixture;
+		this._Http = fixture.HttpClient;
+		this._AuthClient = new TestAuthClient(this._Http);
+	}
+
+	[Fact]
+	public async Task ItShouldReplaceTheWholeSetAndAuditEachRoleWithTheTenantActor() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var (kept, dropped, added) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, kept, dropped);
+		var startedAt = DateTime.UtcNow.AddSeconds(-1);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { kept, added } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([kept, added]);
+		(await this._AuditedAsync(RoleAuditActions.Tenant.Role.User.Assigned, startedAt, actor)).Should().BeEquivalentTo([added]);
+		(await this._AuditedAsync(RoleAuditActions.Tenant.Role.User.Unassigned, startedAt, actor)).Should().BeEquivalentTo([dropped]);
+	}
+
+	[Fact]
+	public async Task ItShouldAnswerSuccessWithoutAuditWhenTheSetIsUnchanged() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(tenantId);
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, role);
+		var startedAt = DateTime.UtcNow.AddSeconds(-1);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { role, role } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([role]);
+		(await this._AuditedAsync(RoleAuditActions.Tenant.Role.User.Assigned, startedAt, actor)).Should().BeEmpty();
+		(await this._AuditedAsync(RoleAuditActions.Tenant.Role.User.Unassigned, startedAt, actor)).Should().BeEmpty();
+	}
+
+	[Theory]
+	[InlineData("{\"roleIds\":[]}")]
+	[InlineData("{}")]
+	[InlineData("{\"roleIds\":\"nope\"}")]
+	[InlineData("{\"roleIds\":[\"not-a-guid\"]}")]
+	public async Task ItShouldRefuseAnEmptyMissingOrMalformedRoleList(string json) {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(tenantId);
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, role);
+
+		using var response = await this._PutRawAsync(actor, tenantId, target.UserId.ToString(), json);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([role]);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAnUnknownOrForeignRoleAndChangeNothing() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var own = await this._SeedRoleAsync(tenantId);
+		var old = await this._SeedRoleAsync(tenantId);
+		var foreign = await this._SeedRoleAsync(await this._SeedTenantAsync());
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, old);
+
+		foreach (var bad in new[] { foreign, Guid.NewGuid() }) {
+			using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { own, bad } });
+
+			response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+			await response.ShouldBeValidationProblemAsync(ResponseKeys.NotFound.Value);
+			(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([old]);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseMoreRolesThanTheMaximum() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var tooMany = Enumerable.Range(0, AppEnvironment.Instance.MAX_ROLES_PER_USER + 1)
+			.Select(_ => Guid.NewGuid())
+			.ToArray();
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = tooMany });
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldBeValidationProblemAsync(ResponseKeys.MaxRolesPerUserExceeded.Value);
+	}
+
+	[Fact]
+	public async Task ItShouldAnswerNotFoundForAMemberOfAnotherTenantAndBadRequestForABadId() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(tenantId);
+		var outsider = await this._SeedMemberAsync(await this._SeedTenantAsync());
+
+		using var notFound = await this._PutAsync(actor, tenantId, outsider.UserId, new { roleIds = new[] { role } });
+		using var badId = await this._PutRawAsync(actor, tenantId, "nope", $"{{\"roleIds\":[\"{role}\"]}}");
+
+		notFound.StatusCode.Should().Be(HttpStatusCode.NotFound);
+		badId.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Theory]
+	[InlineData(0)]
+	[InlineData(1)]
+	public async Task ItShouldRefuseAMemberMissingOneOfTheTwoGates(int gateIndex) {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, [ReplaceTenantUserRolesForTenantSpec._GatePermissions[gateIndex]]);
+		var role = await this._SeedRoleAsync(tenantId);
+		var target = await this._SeedMemberAsync(tenantId);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { role } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAForgedTenantHeaderPointingAtAnotherTenant() {
+		var tenantId = await this._SeedTenantAsync();
+		var otherTenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(otherTenantId);
+		var victim = await this._SeedMemberAsync(otherTenantId);
+
+		using var response = await this._PutAsync(actor, otherTenantId, victim.UserId, new { roleIds = new[] { role } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		(await this._RoleIdsAsync(otherTenantId, victim.UserId)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldReturnUnauthorizedWhenAnonymous() {
+		var tenantId = await this._SeedTenantAsync();
+
+		using var response = await this._PutAsync(null, tenantId, Guid.NewGuid(), new { roleIds = new[] { Guid.NewGuid() } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAMemberWithoutFullAccessGrantingTheOwnerRoleToAnyoneIncludingThemselves() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+
+		foreach (var userId in new[] { target.UserId, actor.UserId }) {
+			using var response = await this._PutAsync(actor, tenantId, userId, new { roleIds = new[] { ownerRole } });
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+			await response.ShouldBeProblemAsync(ResponseKeys.Forbidden.Value);
+			(await this._RoleIdsAsync(tenantId, userId)).Should().NotContain(ownerRole);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAMemberWithoutFullAccessChangingAnyRoleOfAnOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var other = await this._SeedRoleAsync(tenantId);
+
+		// Dropping the Owner role, and adding a plain role next to it, are both "a role of an Owner".
+		Guid[][] sets = [[other], [ownerRole, other]];
+		foreach (var roleIds in sets) {
+			using var response = await this._PutAsync(actor, tenantId, owner.UserId, new { roleIds });
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+			await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwner.Value);
+			(await this._RoleIdsAsync(tenantId, owner.UserId)).Should().BeEquivalentTo([ownerRole]);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnOwnerGrantTheOwnerRoleAndRemoveItFromAnotherOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var target = await this._SeedMemberAsync(tenantId);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var plain = await this._SeedRoleAsync(tenantId);
+
+		using var grant = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { ownerRole, plain } });
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([ownerRole, plain]);
+		using var remove = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { plain } });
+
+		grant.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		remove.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([plain]);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseDemotingTheLastOwnerAndLetAnOwnerDemoteThemselvesWhenAnotherRemains() {
+		var tenantId = await this._SeedTenantAsync();
+		var sole = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var plain = await this._SeedRoleAsync(tenantId);
+
+		using var refused = await this._PutAsync(sole, tenantId, sole.UserId, new { roleIds = new[] { plain } });
+		refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await refused.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastAdmin.Value);
+		(await this._RoleIdsAsync(tenantId, sole.UserId)).Should().BeEquivalentTo([ownerRole]);
+
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		using var allowed = await this._PutAsync(sole, tenantId, sole.UserId, new { roleIds = new[] { plain } });
+		allowed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, sole.UserId)).Should().BeEquivalentTo([plain]);
+	}
+
+	// Two owners each drop their own Owner role at the same time, parked behind the tenant row
+	// lock: the second must see the first's commit and be refused, never leaving zero Owners.
+	[Fact]
+	public async Task ItShouldKeepOneOwnerWhenTwoOwnersDemoteThemselvesConcurrently() {
+		var tenantId = await this._SeedTenantAsync();
+		var first = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var second = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var plain = await this._SeedRoleAsync(tenantId);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE"
+		);
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var tasks = new[] { first, second }.Select(member => Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider
+				.GetRequiredService<ITenantUserMembershipService>()
+				.ReplaceTenantUserRolesAsync(
+					new TenantMemberActionArgs(tenantId, member.UserId, RoleAssignmentActor.InTenant(member.UserId, tenantId)),
+					[plain]
+				);
+		})).ToArray();
+
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 2, barrierPid);
+		await barrierTx.RollbackAsync();
+		var results = await Task.WhenAll(tasks);
+
+		results.Count(r => r is ReplaceTenantUserRolesResult.Success).Should().Be(1);
+		results.Count(r => r is ReplaceTenantUserRolesResult.CannotRemoveLastAdmin).Should().Be(1);
+		await using var db = this._Fixture.OpenDb();
+		(await FullAccessRoleQueries.CountActiveTenantFullAccessAsync(db.Context, tenantId)).Should().Be(1);
+	}
+
+	// The actor's own users row is the first lock (identity mutex): while a global suspension or
+	// profile update holds it, the role change must park BEFORE taking the tenant row, so the
+	// two cannot wait on each other.
+	[Fact]
+	public async Task ItShouldTakeTheActorIdentityBeforeTheTenantRow() {
+		var tenantId = await this._SeedTenantAsync();
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var plain = await this._SeedRoleAsync(tenantId);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {owner.UserId} FOR UPDATE");
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var change = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
+				.ReplaceTenantUserRolesAsync(
+					new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)),
+					[plain]
+				);
+		});
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
+
+		// A suspension holding users(owner) now wants the tenant row: it must still be free.
+		var wantTenant = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE NOWAIT"
+		);
+		await wantTenant.Should().NotThrowAsync();
+		await barrierTx.CommitAsync();
+
+		(await change).Should().BeOfType<ReplaceTenantUserRolesResult.Success>();
+	}
+
+	// Staff unassign of the Owner role takes the tenant row before the role and account rows,
+	// like this route does: parked on the tenant row it must hold neither of them.
+	[Fact]
+	public async Task ItShouldTakeTheTenantRowBeforeRoleAndAccountOnAStaffOwnerUnassign() {
+		var tenantId = await this._SeedTenantAsync();
+		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var demoted = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var staffUserId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture, $"replace-roles-staff-{Guid.NewGuid():N}@example.com"
+		);
+		await using var accountDb = this._Fixture.OpenDb();
+		var accountId = await ReplaceTenantUserRolesForTenantSpec._AccountIdAsync(accountDb.Context, tenantId, demoted.UserId);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE");
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var unassign = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantRoleAsStaffService>()
+				.SetTenantRoleUserAsync(new SetTenantRoleUserArgs(tenantId, ownerRole, accountId, IsAssigned: false, ActorUserId: staffUserId));
+		});
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
+
+		var wantRole = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM roles WHERE id = {ownerRole} FOR UPDATE NOWAIT"
+		);
+		await wantRole.Should().NotThrowAsync();
+		var wantAccount = async () => await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM user_accounts WHERE id = {accountId} FOR UPDATE NOWAIT"
+		);
+		await wantAccount.Should().NotThrowAsync();
+		await barrierTx.CommitAsync();
+
+		(await unassign).Should().BeOfType<SetTenantRoleUserResult.Success>();
+	}
+
+	private sealed record Member(Guid UserId, string Email, string Token);
+
+	private static string _Url(string userId) {
+		return PathUtils.Join(
+			Routes.Tenant.Root,
+			Routes.Users.ForTenant.Root,
+			Routes.Users.ForTenant.Roles.Replace("{userId}", userId)
+		);
+	}
+
+	private Task<HttpResponseMessage> _PutAsync(Member? member, Guid tenantId, Guid userId, object body) {
+		return this._SendAsync(member, tenantId, userId.ToString(), JsonContent.Create(body));
+	}
+
+	private Task<HttpResponseMessage> _PutRawAsync(Member? member, Guid tenantId, string userId, string json) {
+		return this._SendAsync(
+			member, tenantId, userId, new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+		);
+	}
+
+	private async Task<HttpResponseMessage> _SendAsync(Member? member, Guid tenantId, string userId, HttpContent content) {
+		using var request = new HttpRequestMessage(HttpMethod.Put, ReplaceTenantUserRolesForTenantSpec._Url(userId)) {
+			Content = content,
+		};
+		if (member is not null) {
+			_ = request.WithSessionToken(member.Token);
+		}
+		_ = request.WithTenantId(tenantId);
+		return await this._Http.SendAsync(request);
+	}
+
+	private Task<Guid> _SeedTenantAsync() {
+		return TenantTestHelper.SeedTenantAsync(this._Fixture, $"Replace roles {Guid.NewGuid():N}");
+	}
+
+	private async Task<Member> _SeedMemberAsync(Guid tenantId, string[]? permissionKeys = null, bool fullAccess = false) {
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, permissionKeys ?? []);
+		await using var db = this._Fixture.OpenDb();
+		var userId = await db.Context.User.Where(u => u.Email == email).Select(u => u.GetRequiredId()).SingleAsync();
+		if (fullAccess) {
+			var accountId = await ReplaceTenantUserRolesForTenantSpec._AccountIdAsync(db.Context, tenantId, userId);
+			await FullAccessRoleTestHelper.MakeTenantFullAccessAsync(db.Context, tenantId, accountId);
+		}
+		return new Member(userId, email, await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword));
+	}
+
+	private async Task<Guid> _SeedRoleAsync(Guid tenantId) {
+		await using var db = this._Fixture.OpenDb();
+		var role = Role.CreateTenantRole(tenantId, $"replace-roles-{Guid.NewGuid():N}", "Spec role");
+		await db.Context.Role.AddAsync(role);
+		await db.Context.SaveChangesAsync();
+		return role.GetRequiredId();
+	}
+
+	private async Task<Guid> _OwnerRoleAsync(Guid tenantId) {
+		await using var db = this._Fixture.OpenDb();
+		return await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId);
+	}
+
+	private static Task<Guid> _AccountIdAsync(AppDbContext db, Guid tenantId, Guid userId) {
+		return db.UserAccount
+			.Where(a => a.UserId == userId && a.TenantId == tenantId)
+			.Select(a => a.GetRequiredId())
+			.SingleAsync();
+	}
+
+	private async Task _AssignAsync(Guid tenantId, Guid userId, params Guid[] roleIds) {
+		await using var db = this._Fixture.OpenDb();
+		var accountId = await ReplaceTenantUserRolesForTenantSpec._AccountIdAsync(db.Context, tenantId, userId);
+		foreach (var roleId in roleIds) {
+			await FullAccessRoleTestHelper.AssignAsync(db.Context, accountId, roleId);
+		}
+	}
+
+	private async Task<List<Guid>> _RoleIdsAsync(Guid tenantId, Guid userId) {
+		await using var db = this._Fixture.OpenDb();
+		return await (
+			from ua in db.Context.UserAccount
+			join uap in db.Context.UserAccountRole on ua.Id equals uap.UserAccountId
+			where ua.TenantId == tenantId && ua.UserId == userId
+			select uap.RoleId
+		).ToListAsync();
+	}
+
+	// Role ids named by the audit rows of one action written by the actor since startedAt.
+	private async Task<List<Guid>> _AuditedAsync(string action, DateTime startedAt, Member actor) {
+		await using var db = this._Fixture.OpenDb();
+		return await db.Context.AuditLog
+			.AsNoTracking()
+			.Where(l => l.Action == action && l.UserId == actor.UserId && l.CreatedAt >= startedAt)
+			.Select(l => l.TargetId ?? Guid.Empty)
+			.ToListAsync();
+	}
+}
