@@ -29,14 +29,7 @@ export type RolePickerProps = {
 // Escape on a closed list keeps the roles and reaches the host's close rule.
 const toValueChangeHandler =
 	(onSelectedChange: (selected: RolePickerOption[]) => void) =>
-	(
-		next: RolePickerOption[],
-		details: {
-			reason: string;
-			cancel: () => void;
-			allowPropagation: () => void;
-		},
-	) => {
+	(next: RolePickerOption[], details: Combobox.Root.ChangeEventDetails) => {
 		if (details.reason === 'escape-key') {
 			details.cancel();
 			details.allowPropagation();
