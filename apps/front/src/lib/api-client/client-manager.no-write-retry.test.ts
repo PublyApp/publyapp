@@ -1,3 +1,4 @@
+import { createUntypedString } from '@microsoft/kiota-abstractions';
 import { describe, expect, test, vi } from 'vitest';
 
 // The server env must be set before lib/env.ts is first imported.
@@ -23,7 +24,7 @@ describe('client factory retry rule', () => {
 	test.each([429, 503, 504])(
 		'a POST answered %i is sent exactly once and the error reaches the caller',
 		async (status) => {
-			const fetchImpl = vi.fn(problem(status));
+			const fetchImpl = vi.fn<() => Promise<Response>>(problem(status));
 			const client = createClient({
 				fetchImpl,
 				getSessionToken: () => undefined,
@@ -31,8 +32,8 @@ describe('client factory retry rule', () => {
 
 			await expect(
 				client.auth.requestPasswordReset.post({
-					email: 'a@example.test',
-				} as Parameters<typeof client.auth.requestPasswordReset.post>[0]),
+					email: createUntypedString('a@example.test'),
+				}),
 			).rejects.toBeDefined();
 
 			expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -42,7 +43,7 @@ describe('client factory retry rule', () => {
 	test.each([429, 503, 504])(
 		'a GET answered %i is sent exactly once (TanStack Query owns read retries)',
 		async (status) => {
-			const fetchImpl = vi.fn(problem(status));
+			const fetchImpl = vi.fn<() => Promise<Response>>(problem(status));
 			const client = createClient({
 				fetchImpl,
 				getSessionToken: () => undefined,
