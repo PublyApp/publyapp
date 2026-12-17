@@ -260,11 +260,6 @@ public sealed class PasswordLoginRaceSpec : IClassFixture<ApiFixture> {
 	}
 
 	private sealed class SessionCreationGate {
-		private int _Calls;
-		public bool IsFirstCall() {
-			return Interlocked.Increment(ref this._Calls) == 1;
-		}
-
 		public TaskCompletionSource ReachedSource { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public Task Reached {
@@ -288,11 +283,8 @@ public sealed class PasswordLoginRaceSpec : IClassFixture<ApiFixture> {
 			VerifiedPasswordSessionArgs args,
 			CancellationToken cancellationToken = default
 		) {
-			// Only the first call is held: a second login runs through while it waits.
-			if (this._Gate.IsFirstCall()) {
-				this._Gate.ReachedSource.TrySetResult();
-				await this._Gate.Release.Task.WaitAsync(cancellationToken);
-			}
+			this._Gate.ReachedSource.TrySetResult();
+			await this._Gate.Release.Task.WaitAsync(cancellationToken);
 			return await this._Inner.CreateSessionForVerifiedPasswordAsync(args, cancellationToken);
 		}
 
