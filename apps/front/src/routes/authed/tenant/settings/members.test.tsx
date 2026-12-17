@@ -162,6 +162,10 @@ const memberItem = {
 	status: 'Active',
 	isFullAccess: true,
 	roles: ['Editor', 'Reviewer'],
+	roleItems: [
+		{ id: 'role-1', name: 'Editor', isDefault: false, isFullAccess: false },
+		{ id: 'role-2', name: 'Reviewer', isDefault: false, isFullAccess: false },
+	],
 };
 
 const invitationItem = {
@@ -197,7 +201,11 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
 		expect(screen.getByText('Full access')).toBeTruthy();
 		// The roles the API returns are shown, not just the access flag.
+		// (one chip per role in the column, and the line under the name that a phone shows).
 		expect(screen.getByText('Editor, Reviewer')).toBeTruthy();
+		expect(screen.getByText('Editor')).toBeTruthy();
+		expect(screen.getByText('Reviewer')).toBeTruthy();
+		expect(screen.getByTestId('member-roles-inline')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
 		// The inviter and the expiry have their own columns.
 		expect(screen.getByText('Staff Admin')).toBeTruthy();
