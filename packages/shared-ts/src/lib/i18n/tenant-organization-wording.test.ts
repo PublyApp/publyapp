@@ -4,7 +4,7 @@ import en from './json/common.en.json';
 import fr from './json/common.fr.json';
 
 /**
- * Keys the staff organization-user screens (search box, empty state, table
+ * Keys the staff organization-user screens (search box, empty states, table
  * label) read. Tenants are called "organizations" everywhere in the staff UI,
  * so none of these values may fall back to "companies" / "entreprises" /
  * "sociétés".
@@ -13,6 +13,7 @@ const STAFF_ORGANIZATION_KEYS = [
 	'organizations',
 	'search-tenants',
 	'no-matching-organizations',
+	'no-organizations-found',
 ] as const;
 
 const FORBIDDEN_TERMS = /compan|entreprise|soci[ée]t[ée]/i;
