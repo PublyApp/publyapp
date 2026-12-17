@@ -23,7 +23,6 @@ public sealed class AggregatorSetupRateLimitSpec : IClassFixture<ApiFixture> {
 	private const string _KeyUrl = "/aggregators/zernio/connection";
 	private static readonly string[] _Ids = ["z-limit-fb"];
 	private readonly ApiFixture _Fixture;
-	private HttpClient _Http = null!;
 
 	public AggregatorSetupRateLimitSpec(ApiFixture fixture) {
 		this._Fixture = fixture;
@@ -45,8 +44,8 @@ public sealed class AggregatorSetupRateLimitSpec : IClassFixture<ApiFixture> {
 			services.RemoveAll<IRateLimitCounterStore>();
 			services.AddSingleton<IRateLimitCounterStore>(new MemoryRateLimitCounterAdapter());
 		}));
-		this._Http = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
-		var auth = new TestAuthClient(this._Http);
+		using var http = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+		var auth = new TestAuthClient(http);
 		var (_, tenantId) = await auth.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 		var token = await auth.LoginAsync(TestConstants.AcmeAdminEmail, TestConstants.SeedPassword);
 		var key = $"sk_{Guid.NewGuid():N}{Guid.NewGuid():N}";
@@ -55,17 +54,17 @@ public sealed class AggregatorSetupRateLimitSpec : IClassFixture<ApiFixture> {
 		fake.Accounts.Add(new FakeAggregatorAccount("z-limit-fb", "facebook", "limit-page"));
 
 		var statuses = new List<HttpStatusCode> {
-			await this._StatusAsync(HttpMethod.Delete, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token),
-			await this._StatusAsync(HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = "sk_typo_1" }),
-			await this._StatusAsync(HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = "sk_typo_2" }),
-			await this._StatusAsync(HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = key }),
-			await this._StatusAsync(HttpMethod.Post, $"{AggregatorSetupRateLimitSpec._KeyUrl}/check", tenantId, token),
+			await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Delete, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token),
+			await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = "sk_typo_1" }),
+			await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = "sk_typo_2" }),
+			await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Put, AggregatorSetupRateLimitSpec._KeyUrl, tenantId, token, new { apiKey = key }),
+			await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Post, $"{AggregatorSetupRateLimitSpec._KeyUrl}/check", tenantId, token),
 		};
 		for (var resync = 0; resync < 3; resync++) {
-			statuses.Add(await this._StatusAsync(HttpMethod.Get, "/aggregators/zernio/accounts", tenantId, token));
+			statuses.Add(await AggregatorSetupRateLimitSpec._StatusAsync(http, HttpMethod.Get, "/aggregators/zernio/accounts", tenantId, token));
 		}
 
-		statuses.Add(await this._StatusAsync(
+		statuses.Add(await AggregatorSetupRateLimitSpec._StatusAsync(http,
 			HttpMethod.Post, "/aggregators/zernio/import", tenantId, token,
 			new { aggregatorAccountIds = AggregatorSetupRateLimitSpec._Ids }
 		));
@@ -74,15 +73,15 @@ public sealed class AggregatorSetupRateLimitSpec : IClassFixture<ApiFixture> {
 		statuses[3].Should().Be(HttpStatusCode.OK);
 	}
 
-	private async Task<HttpStatusCode> _StatusAsync(
-		HttpMethod method, string url, Guid tenantId, string token, object? payload = null
+	private static async Task<HttpStatusCode> _StatusAsync(
+		HttpClient http, HttpMethod method, string url, Guid tenantId, string token, object? payload = null
 	) {
 		using var request = new HttpRequestMessage(method, url).WithSessionToken(token).WithTenantId(tenantId);
 		if (payload is not null) {
 			request.Content = JsonContent.Create(payload);
 		}
 
-		using var response = await this._Http.SendAsync(request);
+		using var response = await http.SendAsync(request);
 		return response.StatusCode;
 	}
 }
