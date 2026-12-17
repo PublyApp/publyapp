@@ -8,8 +8,9 @@ const mocks = vi.hoisted(() => ({
 			(options: {
 				getSessionToken: () => string | undefined;
 				userAgent?: string;
-			}) => unknown
+			}) => object
 		>(),
+	failingPost: vi.fn<() => Promise<never>>(),
 	getRequestHeader:
 		vi.fn<typeof import('@tanstack/react-start/server').getRequestHeader>(),
 }));
@@ -61,12 +62,13 @@ describe('server functions that open a session forward the browser user agent', 
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.getRequestHeader.mockReturnValue(BROWSER_UA);
+		mocks.failingPost.mockRejectedValue(new Error('stop'));
 		// The API call itself is not under test: fail it right after the client is built.
 		mocks.createClient.mockReturnValue({
-			auth: { login: { post: vi.fn().mockRejectedValue(new Error('stop')) } },
+			auth: { login: { post: mocks.failingPost } },
 			invitations: {
 				byToken: () => ({
-					accept: { post: vi.fn().mockRejectedValue(new Error('stop')) },
+					accept: { post: mocks.failingPost },
 				}),
 			},
 		});
