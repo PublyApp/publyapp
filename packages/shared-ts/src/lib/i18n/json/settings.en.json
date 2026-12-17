@@ -153,6 +153,7 @@
 	"member-remove-description": "{{name}} will lose access to {{tenant}} and will no longer be listed among its members. To bring them back, you will need to invite them again.",
 	"member-action-this-organization": "this organization",
 	"member-self-action-hint": "You cannot act on your own account",
+	"invite-button": "Invite",
 	"invite-member-description": "Send an invitation by email.",
 	"invite-email-hint": "The person will receive a link to join {{name}}. Valid for 7 days.",
 	"invite-owner-role-reason": "Only a member with full access can grant it",
