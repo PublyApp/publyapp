@@ -230,6 +230,13 @@ export const useTenantInviteMutation = () => {
 	});
 };
 
+const invalidateTenantPendingInvitations = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: tenantMembersApi.invitations.getKey(),
+	});
+
 const isAcceptedMeanwhile = (error: unknown) => {
 	const failure = toApiFailure(error);
 
