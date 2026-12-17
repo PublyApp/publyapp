@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -74,6 +75,9 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
 	}),
 }));
+
+// The role picker needs the roles queries: its own tests pin it.
+vi.mock('./_member-roles-field', () => ({ MemberRolesField: () => null }));
 
 // The drawer's own behaviour is pinned in _invite-member-drawer.test.tsx.
 vi.mock('./_invite-member-drawer', () => ({
@@ -403,20 +407,28 @@ describe('TenantSettingsMembersPage', () => {
 			mocks.invitations = settled({ data: [], nextCursor: null });
 		};
 
-		test('is not refused while the permissions are still loading', () => {
+		test('is not refused while the permissions are still loading', async () => {
 			mocks.search = { roles: 'user-1' };
 			mocks.permissionsStatus = 'pending';
 			roster();
-			const view = render(<TenantSettingsMembersPage />);
+			const client = new QueryClient();
+			const page = () => (
+				<QueryClientProvider client={client}>
+					<TenantSettingsMembersPage />
+				</QueryClientProvider>
+			);
+			const view = render(page());
 
 			expect(mocks.navigate).not.toHaveBeenCalled();
 
 			grantRoleChange();
 			mocks.permissionsStatus = 'ready';
-			view.rerender(<TenantSettingsMembersPage />);
+			view.rerender(page());
 
 			expect(mocks.navigate).not.toHaveBeenCalled();
-			expect(screen.getByTestId('change-member-roles-drawer')).toBeTruthy();
+			expect(
+				await screen.findByTestId('change-member-roles-drawer'),
+			).toBeTruthy();
 		});
 
 		test('that cannot be served cleans the URL by replacing the entry, so Back is not trapped', () => {
