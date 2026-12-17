@@ -70,7 +70,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
-	/// Cannot demote the last admin from the organization
+	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 
