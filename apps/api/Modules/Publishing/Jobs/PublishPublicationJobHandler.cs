@@ -1119,6 +1119,26 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		CancellationToken cancellationToken,
 		PublicationFailureDetail progress = default
 	) {
+		// A disconnect the user chose is stored as such, with no free-text cause: the translated
+		// reason says it (the disconnect itself already paused the account's other rows).
+		if (await this._Db.SocialAccount.AnyAsync(
+			a => a.Id == publication.SocialAccountId && a.Status == SocialAccountStatus.Revoked,
+			cancellationToken
+		)) {
+			await this._Transitions.MarkPausedAsync(
+				new MarkPublicationPausedArgs(
+					publication.GetRequiredId(),
+					publication.TenantId,
+					null,
+					PublicationFailureCategory.Reconnect,
+					PublicationFailureReason.AccountDisconnected,
+					progress
+				),
+				cancellationToken
+			);
+			return;
+		}
+
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(

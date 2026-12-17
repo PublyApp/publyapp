@@ -26,6 +26,14 @@ public static class AggregatorEndpointsForTenant {
 			.WithSummary("List the organisation's platform accounts on an aggregator for import")
 			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.VIEW]);
 
+		group.MapPost(Routes.Aggregators.ForTenant.ImportAccounts, ImportAggregatorAccountsForTenant.Handle)
+			.WithName("ImportAggregatorAccountsForTenant")
+			// Lists with the aggregator again before writing: the same outbound bucket.
+			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
+			.WithSummary("Import the chosen aggregator accounts as social accounts")
+			.WithReqBodyValidation<ImportAggregatorAccountsBody>()
+			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.MANAGE]);
+
 		group.MapPut(Routes.Aggregators.ForTenant.Connection, SaveAggregatorConnectionForTenant.Handle)
 			.WithName("SaveAggregatorConnectionForTenant")
 			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
