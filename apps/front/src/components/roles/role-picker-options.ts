@@ -52,7 +52,6 @@ export const toRoleLoadErrorMessage = (
 	}
 	const failure = toApiFailure(error);
 	const message = getFailureMessage(failure, { fallback });
-	const isBareStatus = !('title' in failure) || message === failure.title;
 
-	return isBareStatus ? fallback : message;
+	return 'title' in failure && message !== failure.title ? message : fallback;
 };
