@@ -30,6 +30,21 @@ const mergeById = <TRow extends { id: string }>(
 	return [...loaded, ...page.filter((row) => !seen.has(row.id))];
 };
 
+const toStatus = (
+	page: { isError: boolean; isPending: boolean },
+	isSettling: boolean,
+	isLoadingMore: boolean,
+): 'pending' | 'more' | 'ready' | 'error' => {
+	if (page.isError) {
+		return 'error';
+	}
+	if (!page.isPending && !isSettling) {
+		return 'ready';
+	}
+
+	return isLoadingMore ? 'more' : 'pending';
+};
+
 /** Search + « load more » state: the host calls its OWN page query with `q` and
  * `cursor`, then reads `view(page)`. A new search restarts at the first page. */
 export const useRolePickerState = <TRow extends { id: string }>() => {
@@ -51,13 +66,12 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
 		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
-		let status: 'pending' | 'more' | 'ready' | 'error' = 'ready';
-		if (page.isError) {
-			status = 'error';
-		} else if (page.isPending || isSettling) {
+		const status = toStatus(
+			page,
+			isSettling,
 			// Rows already loaded for this text: the next page is what is loading.
-			status = base !== null && trimmed === settled ? 'more' : 'pending';
-		}
+			base !== null && trimmed === settled,
+		);
 
 		return {
 			rows,
