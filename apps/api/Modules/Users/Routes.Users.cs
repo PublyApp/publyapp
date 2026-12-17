@@ -198,6 +198,7 @@ public static partial class Routes {
 			public const string Suspend = "/{userId}/suspend";
 			public const string Reactivate = "/{userId}/reactivate";
 			public const string Delete = "/{userId}";
+			public const string Roles = "/{userId}/roles";
 		}
 	}
 }

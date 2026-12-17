@@ -668,6 +668,228 @@ public sealed class ComprehensiveRateLimitingSpec
 
 	[Fact]
 	public async Task
+	ItShouldNotSpendATenantBudgetWhenTheHeaderNamesATenantTheCallerDoesNotBelongTo() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var forger = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var member = await auth.LoginAsAcmeAdminAsync();
+
+		// Exactly the tenant budget: unverified, these would empty it.
+		for (var i = 0; i < 2; i++) {
+			using var forged = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+				client,
+				forger,
+				acmeId
+			);
+			forged.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		}
+
+		using var first = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+		using var second = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+		using var third = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+
+		first.StatusCode.Should().Be(HttpStatusCode.Created);
+		second.StatusCode.Should().Be(HttpStatusCode.Created);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldStillLimitACallerWhoForgesTheTenantHeader() {
+		await using var factory = this._CreateFactory(
+			emailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var forger = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var first = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+		using var second = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+		using var third = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+
+		first.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		second.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldShareOneTenantBudgetBetweenTheRealMembers() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var admin = await auth.LoginAsAcmeAdminAsync();
+		var colleague = await auth.LoginAsync(
+			TestConstants.AcmeUserEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var byAdmin = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			admin,
+			acmeId
+		);
+		// The colleague may lack the invite permission: the request is still
+		// counted against the tenant, because the caller is a real member.
+		using var byColleague = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			colleague,
+			acmeId
+		);
+		using var overBudget = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			admin,
+			acmeId
+		);
+
+		byAdmin.StatusCode.Should().Be(HttpStatusCode.Created);
+		byColleague.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			overBudget
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldChargeTheTenantBudgetWhenAMemberRepeatsTheTenantHeader() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var member = await auth.LoginAsAcmeAdminAsync();
+
+		// The auth filters read the first header value (Acme), so this request is
+		// authorized and must spend Acme's budget, not an unverified private one.
+		using var repeated = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId,
+			secondHeaderValue: "not-a-tenant"
+		);
+		using var next = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+
+		repeated.StatusCode.Should().Be(HttpStatusCode.Created);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			next
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldNotSpendATenantBudgetThroughAStaffRouteWithoutBeingStaff() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var (staff, acmeId) = await auth.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+		var forger = await auth.LoginAsAcmeAdminAsync();
+
+		// Exactly the tenant budget: unverified, these would empty it.
+		for (var i = 0; i < 2; i++) {
+			using var forged =
+				await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+					client,
+					forger,
+					acmeId,
+					1
+				);
+			forged.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		}
+
+		using var first =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+		using var second =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+		using var third =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+
+		first.StatusCode.Should().Be(HttpStatusCode.OK);
+		second.StatusCode.Should().Be(HttpStatusCode.OK);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldExhaustTheUploadPolicyThroughHttpRequests() {
 		await using var factory = this._CreateFactory(
 			uploadPermitLimit: 1
@@ -1302,6 +1524,47 @@ public sealed class ComprehensiveRateLimitingSpec
 		return await client.SendAsync(request);
 	}
 
+	private static async Task<Guid> _GetAcmeIdAsync(
+		HttpClient client,
+		TestAuthClient auth
+	) {
+		return await TenantTestHelper.GetTenantIdByNameAsync(
+			client,
+			await auth.LoginAsStaffAdminAsync(),
+			SeedConstants.Tenants.AcmeName
+		);
+	}
+
+	private static async Task<HttpResponseMessage>
+		_SendTenantInviteAsync(
+			HttpClient client,
+			string token,
+			Guid tenantId,
+			string? secondHeaderValue = null
+		) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(
+				AppRoutes.Tenant.Root,
+				AppRoutes.Users.ForTenant.Root,
+				AppRoutes.Users.ForTenant.Invite
+			)
+		) {
+			Content = JsonContent.Create(new {
+				email =
+					$"budget-{Guid.NewGuid():N}@example.com",
+			}),
+		}.WithSessionToken(token).WithTenantId(tenantId);
+		if (secondHeaderValue is not null) {
+			request.Headers.TryAddWithoutValidation(
+				TestConstants.TenantIdHeader,
+				secondHeaderValue
+			);
+		}
+
+		return await client.SendAsync(request);
+	}
+
 	private static async Task<HttpResponseMessage>
 		_SendTenantBulkInvitationsAsync(
 			HttpClient client,
@@ -1432,13 +1695,6 @@ public sealed class ComprehensiveRateLimitingSpec
 
 		public Task<bool> RevokeRegularSessionForTokenAsync(
 			string token,
-			CancellationToken cancellationToken = default
-		) {
-			throw new NotSupportedException();
-		}
-
-		public Task<int> RevokeAllSessionsForUserAsync(
-			Guid userId,
 			CancellationToken cancellationToken = default
 		) {
 			throw new NotSupportedException();

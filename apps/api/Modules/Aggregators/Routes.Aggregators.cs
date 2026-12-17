@@ -11,6 +11,7 @@ public static partial class Routes {
 			public const string Connection = "/{kind}/connection";
 			public const string TestConnection = "/{kind}/connection/check";
 			public const string Accounts = "/{kind}/accounts";
+			public const string ImportAccounts = "/{kind}/import";
 		}
 	}
 }

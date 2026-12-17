@@ -85,12 +85,10 @@ public sealed class InviteTenantUserForTenant {
 		AppConflictHttpResult
 	> _MapRefusal(IssueTenantInvitationResult result) {
 		return result switch {
-			IssueTenantInvitationResult.Forbidden => TypedProblems.Forbidden(
-				"Only a full-access member of this tenant can assign the full-access role",
-				ResponseKeys.Forbidden
-			),
+			IssueTenantInvitationResult.Forbidden
+				=> TenantMemberRefusalProblems.CannotGrantFullAccess(),
 			IssueTenantInvitationResult.InvalidRoles invalid
-				=> TenantInvitationRefusalProblems.InvalidRoles(invalid),
+				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
 			IssueTenantInvitationResult.TooManyRoles tooMany
 				=> TenantInvitationRefusalProblems.TooManyRoles(tooMany),
 			IssueTenantInvitationResult.TenantNotFound

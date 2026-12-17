@@ -300,7 +300,7 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-		await response.ShouldBeProblemAsync(ResponseKeys.UserSuspended);
+		await response.ShouldBeProblemAsync(ResponseKeys.UserAlreadySuspended);
 	}
 
 	[Fact]

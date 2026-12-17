@@ -61,6 +61,20 @@ public static class UserEndpointsForTenant {
 			.WithSummary("Remove a member from the current tenant")
 			.WithTenantPermission([AppPermissions.Tenant.Members.REMOVE]);
 
+		// Both gates, as the catalog says: members.manage "role assignment requires
+		// roles.assign_members". The route changes roles only, never member statuses.
+		group.MapPut(
+				Routes.Users.ForTenant.Roles,
+				ReplaceTenantUserRolesForTenant.Handle
+			)
+			.WithName("ReplaceTenantUserRolesForTenant")
+			.WithSummary("Replace the roles of a member of the current tenant")
+			.WithReqBodyValidation<ReplaceTenantUserRolesBody>()
+			.WithTenantPermission([
+				AppPermissions.Tenant.Members.MANAGE,
+				AppPermissions.Tenant.Roles.ASSIGN_MEMBERS,
+			]);
+
 		return routes;
 	}
 }

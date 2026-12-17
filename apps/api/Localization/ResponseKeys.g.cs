@@ -10,6 +10,16 @@ namespace PublyApp.Api.Localization;
 /// </summary>
 public static partial class ResponseKeys {
 	/// <summary>
+	/// This page is already connected directly. Disconnect it first to import it through the aggregator.
+	/// </summary>
+	public static readonly TranslationKey AggregatorAccountAlreadyConnected = new("aggregator-account-already-connected");
+
+	/// <summary>
+	/// Some chosen accounts cannot be imported: they are not in your list on the aggregator, or cannot be imported yet.
+	/// </summary>
+	public static readonly TranslationKey AggregatorAccountNotImportable = new("aggregator-account-not-importable");
+
+	/// <summary>
 	/// No key saved for this aggregator
 	/// </summary>
 	public static readonly TranslationKey AggregatorConnectionNotFound = new("aggregator-connection-not-found");
@@ -45,7 +55,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey BadRequest = new("bad-request");
 
 	/// <summary>
-	/// Only a member with full access can suspend or remove an owner
+	/// Only a member with full access can change, suspend or remove an owner
 	/// </summary>
 	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
 
@@ -958,6 +968,11 @@ public static partial class ResponseKeys {
 	/// User is already a member of this organization
 	/// </summary>
 	public static readonly TranslationKey UserAlreadyMemberOfTenant = new("user-already-member-of-tenant");
+
+	/// <summary>
+	/// The user is already suspended
+	/// </summary>
+	public static readonly TranslationKey UserAlreadySuspended = new("user-already-suspended");
 
 	/// <summary>
 	/// User does not have the necessary permissions
