@@ -87,7 +87,7 @@ const LABELS: TestLabelMap = {
 	'member-roles-required': 'At least one role is required.',
 	'common:save': 'Save',
 	'common:cancel': 'Cancel',
-	'leave-page': 'Leave page',
+	leave: 'Leave',
 	'common:unsaved-changes-dialog-title': 'Leave without saving?',
 };
 
@@ -257,7 +257,7 @@ describe('ChangeMemberRolesDrawer', () => {
 		await user.click(screen.getByRole('button', { name: 'pick' }));
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(onOpenChange).not.toHaveBeenCalled();
-		await user.click(await screen.findByRole('button', { name: 'Leave page' }));
+		await user.click(await screen.findByRole('button', { name: 'Leave' }));
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 
 		cleanup();
@@ -290,7 +290,7 @@ describe('ChangeMemberRolesDrawer', () => {
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
 		expect(onOpenChange).not.toHaveBeenCalled();
-		expect(screen.queryByRole('button', { name: 'Leave page' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
 		expect(mocks.change).not.toHaveBeenCalled();
 	});
 
