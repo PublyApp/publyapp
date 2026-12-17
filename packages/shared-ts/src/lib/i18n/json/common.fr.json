@@ -537,6 +537,8 @@
 	"social-account-discord-webhook-connected": "Webhook Discord connecté",
 	"aggregator-key-saved": "Clé enregistrée",
 	"aggregator-key-checked": "Clé vérifiée",
+	"aggregator-accounts-imported": "Comptes importés",
+	"mutation-network-failure": "Pas de connexion. Vérifiez votre réseau et réessayez.",
 	"aggregator-connection-removed-success": "Clé supprimée",
 	"social-account-connected": "Compte Bluesky connecté",
 	"social-account-reconnected": "Compte Bluesky reconnecté",

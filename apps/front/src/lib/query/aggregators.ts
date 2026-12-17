@@ -1,4 +1,7 @@
-import { createUntypedString } from '@microsoft/kiota-abstractions';
+import {
+	createUntypedArray,
+	createUntypedString,
+} from '@microsoft/kiota-abstractions';
 import {
 	type QueryClient,
 	useMutation,
@@ -6,6 +9,7 @@ import {
 	useQueryClient,
 } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { invalidateTenantPublishTargets } from '~/lib/query/tenant-publish-targets';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
@@ -13,6 +17,9 @@ import type {
 	ListAggregatorAccountsForTenantResponse,
 } from '@org/client-ts/models/index';
 import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+
+import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
+import { invalidateSocialAccounts } from './social-accounts';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
 
@@ -221,5 +228,41 @@ export const useRemoveAggregatorKeyMutation = () => {
 		onSuccess: (_data, variables) =>
 			invalidateAggregators(queryClient, variables.tenantId),
 		meta: { successMessage: 'aggregator-connection-removed-success' },
+	});
+};
+
+/** Import (or re-import: a refresh, never a duplicate) the chosen accounts. The
+ * API re-checks every id against the aggregator's live list. Success refreshes
+ * the listing, the accounts table, the Integrations banner and the composer's
+ * destinations; every refusal reaches the shared failure toast with its own
+ * cause, so no caller adds a second message. */
+export const useImportAggregatorAccountsMutation = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationKey: [...AGGREGATORS_QUERY_KEY, 'import'],
+		mutationFn: async ({
+			tenantId,
+			kind,
+			accountIds,
+		}: KeyInput & { accountIds: string[] }) => {
+			const client = getClientManager().getOrCreateClient(tenantId);
+			await client.aggregators.byKind(kind).importEscaped.post({
+				aggregatorAccountIds: createUntypedArray(
+					accountIds.map((id) => createUntypedString(id)),
+				),
+			});
+		},
+		onSuccess: (_data, variables) => {
+			invalidateAggregators(queryClient, variables.tenantId);
+			invalidateSocialAccounts(queryClient, variables.tenantId);
+			void invalidateTenantPublishTargets(queryClient, variables.tenantId);
+			void queryClient.invalidateQueries({
+				queryKey: needsReconnectAccountsQueryOptions.queryKey({
+					tenantId: variables.tenantId,
+				}),
+			});
+		},
+		meta: { successMessage: 'aggregator-accounts-imported' },
 	});
 };

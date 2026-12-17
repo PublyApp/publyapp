@@ -172,6 +172,8 @@ describe('mastodon connect drawer', () => {
 					defaultVisibility: 'public',
 					deliveryRoute: 'native',
 					aggregatorKind: null,
+					aggregatorAccountId: null,
+					lastError: null,
 				}}
 			/>,
 		);
@@ -207,6 +209,8 @@ describe('mastodon connect drawer', () => {
 					defaultVisibility: 'public',
 					deliveryRoute: 'native',
 					aggregatorKind: null,
+					aggregatorAccountId: null,
+					lastError: null,
 				}}
 			/>,
 		);

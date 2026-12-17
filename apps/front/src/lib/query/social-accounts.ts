@@ -56,6 +56,10 @@ export type SocialAccountRow = {
 	deliveryRoute: 'native' | 'aggregator';
 	/** The aggregator wire kind for an imported account, else null. */
 	aggregatorKind: string | null;
+	/** The aggregator's id for an imported account: what a re-sync sends back. */
+	aggregatorAccountId: string | null;
+	/** The sanitised cause of the last failure, shown for a broken imported account. */
+	lastError: string | null;
 };
 
 /**
@@ -138,6 +142,12 @@ export const toSocialAccountRows = (
 			deliveryRoute:
 				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',
 			aggregatorKind: toNonEmptyString(item.aggregatorKind) || null,
+			// An imported row's external id IS the aggregator's account id.
+			aggregatorAccountId:
+				item.deliveryRoute === 'aggregator'
+					? toNonEmptyString(item.externalAccountId) || null
+					: null,
+			lastError: toNonEmptyString(item.lastError) || null,
 		});
 	}
 

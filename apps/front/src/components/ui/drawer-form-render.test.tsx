@@ -384,6 +384,8 @@ const renderDrawerByCallSiteId = {
 					defaultVisibility: 'public',
 					deliveryRoute: 'native',
 					aggregatorKind: null,
+					aggregatorAccountId: null,
+					lastError: null,
 				}}
 				tenantId="tenant-1"
 				onOpenChange={noop}

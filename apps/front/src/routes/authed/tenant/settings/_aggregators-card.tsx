@@ -41,7 +41,15 @@ const AggregatorRowActions = ({
 	const { connection } = row;
 
 	if (!canManage) {
-		return null;
+		if (!connection?.isActive) {
+			return null;
+		}
+
+		return (
+			<Button variant="outline" onClick={() => onImport(row)}>
+				{t('aggregator-view-accounts')}
+			</Button>
+		);
 	}
 
 	return (
@@ -57,7 +65,7 @@ const AggregatorRowActions = ({
 			</Button>
 			{connection?.isActive ? (
 				<Button variant="outline" onClick={() => onImport(row)}>
-					{t('aggregator-view-accounts')}
+					{t('aggregator-import-title')}
 				</Button>
 			) : null}
 			{connection ? (
@@ -219,6 +227,7 @@ export const AggregatorsCard = ({
 					<AggregatorImportDrawer
 						aggregator={importing}
 						tenantId={tenantId}
+						canImport={canManage}
 						onOpenChange={(open) => {
 							if (!open) {
 								setImporting(null);

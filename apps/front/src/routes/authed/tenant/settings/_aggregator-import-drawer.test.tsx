@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
@@ -10,10 +16,21 @@ const mocks = vi.hoisted(() => ({
 	state: 'data' as 'data' | 'pending' | 'error',
 	error: null as { status: number; translationKey: string } | null,
 	refetch: vi.fn<() => void>(),
+	mutate:
+		vi.fn<
+			(
+				input: { tenantId: string; kind: string; accountIds: string[] },
+				options?: { onSuccess?: () => void },
+			) => void
+		>(),
 }));
 
 vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 	...(await importOriginal<object>()),
+	useImportAggregatorAccountsMutation: () => ({
+		mutate: mocks.mutate,
+		isPending: false,
+	}),
 	useAggregatorAccountsQuery: () => ({
 		data: mocks.state === 'data' ? { accounts: mocks.accounts } : undefined,
 		isPending: mocks.state === 'pending',
@@ -32,6 +49,9 @@ const EN_LABELS = {
 	'provider-unreachable': 'Nothing was stored.',
 	'common:try-again': 'Try again',
 	'common:an-error-occurred': 'Something went wrong',
+	'aggregator-import-title': 'Import accounts',
+	'aggregator-import-submit': 'Import ({{count}})',
+	'aggregator-import-select': 'Select {{handle}}',
 	'aggregator-import-description': 'Accounts {{name}} lists.',
 	'aggregator-import-empty': '{{name}} lists no accounts.',
 	'aggregator-import-unsupported': 'Not supported for publishing yet.',
@@ -48,7 +68,9 @@ const translate = (key: string, options?: Record<string, unknown>): string => {
 	}
 
 	return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
-		typeof options[name] === 'string' ? options[name] : `{{${name}}}`,
+		typeof options[name] === 'string' || typeof options[name] === 'number'
+			? String(options[name])
+			: `{{${name}}}`,
 	);
 };
 
@@ -70,11 +92,20 @@ const ROW: AggregatorRow = {
 	connection: null,
 };
 
-const renderDrawer = () =>
+const FACEBOOK_PAGE = {
+	aggregatorAccountId: 'a1',
+	provider: 'facebook',
+	handle: 'Acme page',
+	supported: true,
+	alreadyImported: false,
+};
+
+const renderDrawer = (canImport = true) =>
 	render(
 		<AggregatorImportDrawer
 			aggregator={ROW}
 			tenantId="t1"
+			canImport={canImport}
 			onOpenChange={vi.fn<(open: boolean) => void>()}
 		/>,
 	);
@@ -88,13 +119,14 @@ afterEach(() => {
 
 beforeEach(() => {
 	mocks.refetch.mockClear();
+	mocks.mutate.mockClear();
 });
 
 describe('aggregator import drawer', () => {
 	test('ItShouldNameOnlyThePassedAggregatorAndShowTheBillingNote', () => {
 		mocks.accounts = [];
 
-		renderDrawer();
+		renderDrawer(false);
 
 		expect(screen.getByText('Partner accounts')).toBeTruthy();
 		expect(screen.getByText('Accounts Partner lists.')).toBeTruthy();
@@ -174,21 +206,74 @@ describe('aggregator import drawer', () => {
 		expect(screen.getByTestId('aggregator-import-empty')).toBeTruthy();
 	});
 
-	test('ItShouldOfferNoImportActionInSliceTwo', () => {
+	test('ItShouldOfferNoImportActionToAReadOnlyMember', () => {
+		mocks.accounts = [FACEBOOK_PAGE];
+
+		renderDrawer(false);
+
+		expect(screen.queryByRole('button', { name: /import/i })).toBeNull();
+		expect(screen.queryByRole('checkbox')).toBeNull();
+	});
+
+	test('ItShouldTitleTheDrawerImportAccountsForWhoMayImport', () => {
+		renderDrawer();
+
+		expect(screen.getByText('Import accounts')).toBeTruthy();
+	});
+
+	test('ItShouldKeepTheImportButtonDisabledUntilAnAccountIsTicked', () => {
+		mocks.accounts = [FACEBOOK_PAGE];
+
+		renderDrawer();
+
+		const button = screen.getByRole('button', { name: 'Import (0)' });
+		expect((button as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.click(screen.getByLabelText('Select Acme page'));
+		expect(
+			(screen.getByRole('button', { name: 'Import (1)' }) as HTMLButtonElement)
+				.disabled,
+		).toBe(false);
+	});
+
+	test('ItShouldNotLetAnUnsupportedOrImportedRowBeTicked', () => {
 		mocks.accounts = [
-			{
-				aggregatorAccountId: 'a1',
-				provider: 'facebook',
-				handle: 'Acme page',
-				supported: true,
-				alreadyImported: false,
-			},
+			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a2', supported: false },
+			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a3', alreadyImported: true },
 		];
 
 		renderDrawer();
 
-		expect(screen.queryByRole('button', { name: /import/i })).toBeNull();
-		expect(screen.queryByRole('checkbox')).toBeNull();
+		for (const id of ['a2', 'a3']) {
+			const box = screen.getByTestId(`aggregator-account-select-${id}`);
+			expect(
+				box.hasAttribute('disabled') || box.getAttribute('aria-disabled'),
+			).toBeTruthy();
+		}
+		expect(
+			(screen.getByRole('button', { name: 'Import (0)' }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+	});
+
+	test('ItShouldImportOnlyTheTickedAccountsAndClearTheSelectionOnSuccess', () => {
+		mocks.accounts = [
+			FACEBOOK_PAGE,
+			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a4', handle: 'Other page' },
+		];
+
+		renderDrawer();
+		fireEvent.click(screen.getByLabelText('Select Other page'));
+		fireEvent.click(screen.getByRole('button', { name: 'Import (1)' }));
+
+		expect(mocks.mutate).toHaveBeenCalledTimes(1);
+		const [input, options] = mocks.mutate.mock.calls[0] ?? [];
+		expect(input).toEqual({
+			tenantId: 't1',
+			kind: 'partner',
+			accountIds: ['a4'],
+		});
+		act(() => options?.onSuccess?.());
+		expect(screen.getByRole('button', { name: 'Import (0)' })).toBeTruthy();
 	});
 
 	test('ItShouldShowALoadingStateWhileTheAccountsLoad', () => {

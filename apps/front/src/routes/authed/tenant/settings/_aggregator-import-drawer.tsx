@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { Checkbox } from '~/components/ui/checkbox';
 import {
 	Drawer,
 	DrawerBody,
 	DrawerContent,
 	DrawerDescription,
+	DrawerFooter,
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
@@ -16,7 +19,9 @@ import {
 	type AggregatorRow,
 	toAggregatorAccountRows,
 	useAggregatorAccountsQuery,
+	useImportAggregatorAccountsMutation,
 } from '~/lib/query/aggregators';
+import { cn } from '~/lib/utils';
 
 import {
 	getFailureMessage,
@@ -66,79 +71,144 @@ const AccountsError = ({
 	);
 };
 
-const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
+/** What a row can still do: only an `importable` one can be ticked. */
+type RowKind = 'importable' | 'unsupported' | 'imported';
+
+const rowKindOf = (row: AggregatorAccountRow): RowKind => {
+	if (row.alreadyImported) {
+		return 'imported';
+	}
+	return row.supported ? 'importable' : 'unsupported';
+};
+
+/** The ticked ids. `null` where nothing can be imported (read-only members). */
+type Selection = {
+	has: (id: string) => boolean;
+	toggle: (id: string) => void;
+};
+
+const AccountRow = ({
+	row,
+	selection,
+}: {
+	row: AggregatorAccountRow;
+	selection: Selection | null;
+}) => {
 	const { t } = useTranslation(['settings']);
+	const kind = rowKindOf(row);
+	const label = row.handle || row.id;
 
 	return (
-		<ul className="space-y-3">
-			{rows.map((row) => (
-				<li
-					key={row.id}
-					data-testid={`aggregator-account-${row.id}`}
-					aria-disabled={row.supported ? undefined : true}
-					className={
-						row.supported
-							? 'flex items-start justify-between gap-3'
-							: 'flex items-start justify-between gap-3 opacity-60'
-					}
-				>
-					<div className="min-w-0 space-y-1">
-						<p className="truncate font-medium">{row.handle || row.id}</p>
-						<p className="text-muted-foreground text-sm">
-							{providerLabel(row.provider, t)}
-						</p>
-						{row.supported ? null : (
-							<p className="text-muted-foreground text-sm">
-								{t('aggregator-import-unsupported')}
-							</p>
-						)}
-					</div>
-					{row.alreadyImported ? (
-						<Badge variant="secondary">
-							{t('aggregator-import-already-imported')}
-						</Badge>
-					) : null}
-				</li>
-			))}
-		</ul>
+		<li
+			data-testid={`aggregator-account-${row.id}`}
+			aria-disabled={kind === 'importable' ? undefined : true}
+			className={cn(
+				'flex items-start gap-3',
+				kind === 'unsupported' && 'opacity-60',
+			)}
+		>
+			{selection ? (
+				<Checkbox
+					aria-label={t('aggregator-import-select', { handle: label })}
+					data-testid={`aggregator-account-select-${row.id}`}
+					checked={selection.has(row.id)}
+					disabled={kind !== 'importable'}
+					onCheckedChange={() => selection.toggle(row.id)}
+					className="mt-1"
+				/>
+			) : null}
+			<div className="min-w-0 flex-1 space-y-1">
+				<p className="truncate font-medium">{label}</p>
+				<p className="text-muted-foreground text-sm">
+					{providerLabel(row.provider, t)}
+				</p>
+				{kind === 'unsupported' ? (
+					<p className="text-muted-foreground text-sm">
+						{t('aggregator-import-unsupported')}
+					</p>
+				) : null}
+			</div>
+			{kind === 'imported' ? (
+				<Badge variant="secondary">
+					{t('aggregator-import-already-imported')}
+				</Badge>
+			) : null}
+		</li>
 	);
 };
 
-/** The « Voir les comptes » listing: every account the aggregator
- * returns, unsupported ones disabled with their reason. Slice 2 has no import
- * action, so this drawer only reads; the import itself arrives with the first
- * publishable platform. */
+const AggregatorAccountList = ({
+	rows,
+	selection,
+}: {
+	rows: AggregatorAccountRow[];
+	selection: Selection | null;
+}) => (
+	<ul className="space-y-3">
+		{rows.map((row) => (
+			<AccountRow key={row.id} row={row} selection={selection} />
+		))}
+	</ul>
+);
+
+const NO_SELECTION: ReadonlySet<string> = new Set();
+
+/** « Importer des comptes »: every account the aggregator lists, the supported
+ * and not-yet-imported ones ticked into one import; the others show their
+ * reason. Without the right to import (`canImport` false) it is the read-only
+ * « Voir les comptes » listing. */
 export const AggregatorImportDrawer = ({
 	aggregator,
 	tenantId,
+	canImport,
 	onOpenChange,
 }: {
 	/** The aggregator to list; `null` keeps the drawer closed. */
 	aggregator: AggregatorRow | null;
 	tenantId: string;
+	canImport: boolean;
 	onOpenChange: (open: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings']);
 	const name = aggregator?.displayName ?? '';
+	const [selected, setSelected] = useState(NO_SELECTION);
+	const importMutation = useImportAggregatorAccountsMutation();
 	// preload-exempt: click-opened drawer, its aggregator kind is the user's choice
 	const query = useAggregatorAccountsQuery({
 		tenantId,
 		kind: aggregator?.kind ?? '',
 		enabled: aggregator !== null,
 	});
+	const selection: Selection | null = canImport
+		? {
+				has: (id) => selected.has(id),
+				toggle: (id) => {
+					const next = new Set(selected);
+					if (!next.delete(id)) {
+						next.add(id);
+					}
+					setSelected(next);
+				},
+			}
+		: null;
 
 	return (
 		<Drawer
 			open={aggregator !== null}
 			onOpenChange={(open) => {
 				if (!open) {
+					setSelected(NO_SELECTION);
 					onOpenChange(false);
 				}
 			}}
 		>
 			<DrawerContent data-testid="aggregator-import-drawer">
 				<DrawerHeader>
-					<DrawerTitle>{t('aggregator-accounts-title', { name })}</DrawerTitle>
+					<DrawerTitle>
+						{canImport
+							? t('aggregator-import-title')
+							: t('aggregator-accounts-title', { name })}
+					</DrawerTitle>
 					<DrawerDescription>
 						{t('aggregator-import-description', { name })}
 					</DrawerDescription>
@@ -167,10 +237,34 @@ export const AggregatorImportDrawer = ({
 						}
 					>
 						{({ data }) => (
-							<AggregatorAccountList rows={toAggregatorAccountRows(data)} />
+							<AggregatorAccountList
+								rows={toAggregatorAccountRows(data)}
+								selection={selection}
+							/>
 						)}
 					</QueryDisplay>
 				</DrawerBody>
+				{canImport && aggregator ? (
+					<DrawerFooter>
+						<Button
+							data-testid="aggregator-import-submit"
+							loading={importMutation.isPending}
+							disabled={selected.size === 0}
+							onClick={() =>
+								importMutation.mutate(
+									{
+										tenantId,
+										kind: aggregator.kind,
+										accountIds: [...selected],
+									},
+									{ onSuccess: () => setSelected(NO_SELECTION) },
+								)
+							}
+						>
+							{t('aggregator-import-submit', { count: selected.size })}
+						</Button>
+					</DrawerFooter>
+				) : null}
 			</DrawerContent>
 		</Drawer>
 	);

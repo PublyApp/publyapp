@@ -35,6 +35,10 @@ const mocks = vi.hoisted(() => ({
 	aggregatorsWire: [] as unknown[],
 	aggregatorsPending: false,
 	aggregatorsError: false,
+	importAccounts:
+		vi.fn<
+			(input: { tenantId: string; kind: string; accountIds: string[] }) => void
+		>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -75,6 +79,10 @@ vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
 
 vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 	...(await importOriginal<object>()),
+	useImportAggregatorAccountsMutation: () => ({
+		mutate: mocks.importAccounts,
+		isPending: false,
+	}),
 	useAggregatorsQuery: () => ({
 		data:
 			mocks.aggregatorsPending || mocks.aggregatorsError
@@ -219,20 +227,6 @@ vi.mock('./_reconnect-mismatch-dialog', () => ({
 				)
 			: null,
 }));
-vi.mock('./_aggregator-import-drawer', () => ({
-	AggregatorImportDrawer: ({
-		aggregator,
-	}: {
-		aggregator: { displayName: string } | null;
-	}) =>
-		aggregator
-			? createElement(
-					'div',
-					{ 'data-testid': 'aggregator-import-drawer-stub' },
-					aggregator.displayName,
-				)
-			: null,
-}));
 vi.mock('./_disconnect-dialog', () => ({
 	DisconnectDialog: ({
 		isOpen,
@@ -270,6 +264,7 @@ const EN_LABELS: TestLabelMap = {
 	'provider-facebook': 'Facebook',
 	'provider-instagram': 'Instagram',
 	reconnect: 'Reconnect',
+	'aggregator-resync': 'Re-sync',
 	'via-aggregator': 'via {{name}}',
 	disconnect: 'Disconnect',
 	'provider-bluesky': 'Bluesky',
@@ -642,10 +637,49 @@ describe('TenantSettingsIntegrationsPage', () => {
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
 		await screen.findByRole('menuitem', { name: /disconnect/i });
-		// No re-sync action exists yet: neither it nor a native reconnect is offered.
+		// A working imported account offers neither a re-sync nor a native reconnect.
 		expect(screen.queryByRole('menuitem', { name: /re-sync/i })).toBeNull();
 		expect(screen.queryByRole('menuitem', { name: /^reconnect$/i })).toBeNull();
 		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
+	});
+
+	test('ItShouldOfferReSyncAndTheCauseForABrokenAggregatedAccountButNoReconnect', async () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f9',
+				provider: 'facebook',
+				externalAccountId: 'zr-9',
+				displayHandle: 'Acme page',
+				status: 'needs_reconnect',
+				lastError: 'Zernio says the page was disconnected',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		expect(screen.getByTestId('failure-cause-f9').textContent).toBe(
+			'Zernio says the page was disconnected',
+		);
+		fireEvent.click(screen.getByTestId('social-account-actions-f9'));
+		expect(screen.queryByRole('menuitem', { name: /^reconnect$/i })).toBeNull();
+		fireEvent.click(await screen.findByRole('menuitem', { name: /re-sync/i }));
+
+		expect(mocks.importAccounts).toHaveBeenCalledWith({
+			tenantId: 't1',
+			kind: 'zernio',
+			accountIds: ['zr-9'],
+		});
 	});
 
 	test('ItShouldReconnectANativeAccountFromTheBanner', () => {

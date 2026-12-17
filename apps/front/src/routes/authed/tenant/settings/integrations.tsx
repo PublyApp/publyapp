@@ -53,8 +53,12 @@ import {
 import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
+import {
+	AggregatedFailureCause,
+	isBrokenAggregated,
+	ResyncAccountItem,
+} from './_aggregator-account-recovery';
 import { AggregatorByKind } from './_aggregator-delivery';
-import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
@@ -102,19 +106,29 @@ type IntegrationsColumnContext = {
 	onDisconnect: (account: SocialAccountRow) => void;
 };
 
-/** Aggregated rows have no re-sync action until slice 3, and never open the
- * native app-password drawers. */
+/** A native row reconnects through its own drawer; an imported one, once
+ * broken, re-syncs from its aggregator and never opens those drawers. */
 const reconnectAction = (
 	row: SocialAccountRow,
+	tenantId: string,
 	onReconnect: (account: SocialAccountRow) => void,
 	t: IntegrationsColumnContext['t'],
-) =>
-	row.deliveryRoute === 'aggregator' ? null : (
+) => {
+	if (row.deliveryRoute === 'aggregator') {
+		if (!isBrokenAggregated(row)) {
+			return null;
+		}
+
+		return <ResyncAccountItem row={row} tenantId={tenantId} />;
+	}
+
+	return (
 		<DropdownMenuItem onClick={() => onReconnect(row)}>
 			<IconRefresh />
 			{t('reconnect')}
 		</DropdownMenuItem>
 	);
+};
 
 const buildColumns = (
 	context: IntegrationsColumnContext,
@@ -176,7 +190,12 @@ const buildColumns = (
 			header: t('common:status'),
 			enableSorting: false,
 			meta: { width: '140px' },
-			cell: ({ row }) => <IntegrationsStatusPill row={row.original} />,
+			cell: ({ row }) => (
+				<span className="flex flex-col items-start gap-1">
+					<IntegrationsStatusPill row={row.original} />
+					<AggregatedFailureCause row={row.original} />
+				</span>
+			),
 		},
 		{
 			id: 'visibility',
@@ -235,7 +254,7 @@ const buildColumns = (
 				>
 					{disabledProviders.has(row.original.provider)
 						? null
-						: reconnectAction(row.original, onReconnect, t)}
+						: reconnectAction(row.original, tenantId, onReconnect, t)}
 					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
@@ -267,10 +286,6 @@ type DrawerUiState = {
 	disconnectAccount: SocialAccountRow | null;
 	/** Non-null while the default-visibility drawer targets a row (#2186). */
 	visibilityAccount: SocialAccountRow | null;
-	/** The aggregator kind whose account listing is open, else null. The row is
-	 * resolved through `AggregatorByKind`, so no name is invented before it
-	 * resolves. */
-	importAggregatorKind: string | null;
 };
 
 const IDLE_DRAWER_UI: DrawerUiState = {
@@ -281,7 +296,6 @@ const IDLE_DRAWER_UI: DrawerUiState = {
 	reconnectAccount: null,
 	disconnectAccount: null,
 	visibilityAccount: null,
-	importAggregatorKind: null,
 };
 
 /** Which fediverse network the shared drawer targets: the reconnecting row's
@@ -316,6 +330,8 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	aggregatorAccountId: null,
+	lastError: null,
 };
 
 type IntegrationsDrawersProps = {
@@ -384,17 +400,6 @@ const IntegrationsDrawers = ({
 				tenantId={tenantId}
 				onOpenChange={closeWhenClosed}
 			/>
-			{ui.importAggregatorKind === null ? null : (
-				<AggregatorByKind tenantId={tenantId} kind={ui.importAggregatorKind}>
-					{(aggregator) => (
-						<AggregatorImportDrawer
-							aggregator={aggregator}
-							tenantId={tenantId}
-							onOpenChange={closeWhenClosed}
-						/>
-					)}
-				</AggregatorByKind>
-			)}
 			<ReconnectMismatchDialog
 				mismatch={reconnectMismatch}
 				tenantId={tenantId}

@@ -129,4 +129,32 @@ describe('toSocialAccountRows', () => {
 			null,
 		]);
 	});
+
+	it('ItShouldExposeTheAggregatorAccountIdAndTheCauseOfAnImportedRow', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					provider: 'facebook',
+					externalAccountId: 'zr-1',
+					deliveryRoute: 'aggregator',
+					aggregatorKind: 'zernio',
+					lastError: 'Zernio says the page was disconnected',
+				},
+				{
+					id: 'b1',
+					provider: 'bluesky',
+					externalAccountId: 'did:plc:abc',
+					deliveryRoute: 'native',
+				},
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.aggregatorAccountId)).toEqual(['zr-1', null]);
+		expect(rows.map((row) => row.lastError)).toEqual([
+			'Zernio says the page was disconnected',
+			null,
+		]);
+	});
 });
