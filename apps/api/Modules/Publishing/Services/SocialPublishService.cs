@@ -20,19 +20,36 @@ public sealed class SocialPublishService : ISocialPublishService {
 		this._Aggregated = aggregated;
 	}
 
+	// An aggregated write is served by the aggregator; a native one needs a registered publisher.
+	public bool IsSupported(SocialProvider provider, DeliveryRoute route) {
+		return route == DeliveryRoute.Aggregator || this._Adapters.Supports(provider);
+	}
+
 	// The write's route decides first: an aggregated write never reaches a native publisher (N9).
 	public Task<ReconcileResult> ReconcileAsync(
 		ReconcileRequest request,
 		CancellationToken cancellationToken
 	) {
-		return request.DeliveryRoute == DeliveryRoute.Aggregator
-			? this._Aggregated.ReconcileAsync(request, cancellationToken)
-			: this._Adapters.Publisher(request.Provider).ReconcileAsync(request, cancellationToken);
+		if (request.DeliveryRoute == DeliveryRoute.Aggregator) {
+			return this._Aggregated.ReconcileAsync(request, cancellationToken);
+		}
+
+		return this._Adapters.Supports(request.Provider)
+			? this._Adapters.Publisher(request.Provider).ReconcileAsync(request, cancellationToken)
+			: Task.FromResult<ReconcileResult>(new ReconcileResult.NeedsReview(
+				"no native integration for this network"
+			));
 	}
 
 	public Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken) {
-		return request.DeliveryRoute == DeliveryRoute.Aggregator
-			? this._Aggregated.PublishAsync(request, cancellationToken)
-			: this._Adapters.Publisher(request.Provider).PublishAsync(request, cancellationToken);
+		if (request.DeliveryRoute == DeliveryRoute.Aggregator) {
+			return this._Aggregated.PublishAsync(request, cancellationToken);
+		}
+
+		return this._Adapters.Supports(request.Provider)
+			? this._Adapters.Publisher(request.Provider).PublishAsync(request, cancellationToken)
+			: Task.FromResult<PublishResult>(new PublishResult.NotSupported(
+				"no native integration for this network"
+			));
 	}
 }

@@ -386,7 +386,7 @@ const LoginErrorBoundary = ({
 	if (routeStatus === 401) {
 		return (
 			<AppErrorView
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('common:error-401-code')}
 				title={t('common:authentication-required')}
 				description={t('login-request-unauthorized-description')}
@@ -415,7 +415,7 @@ const LoginErrorBoundary = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('common:error-500-code')}
 			title={t('common:something-went-wrong')}
 			description={t('sign-in-could-not-be-completed')}

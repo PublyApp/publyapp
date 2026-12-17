@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { staffJobPermissionsQueryOptions } from '~/lib/query/staff-jobs';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 
 export type StaffJobPermissions = {
 	isPending: boolean;
@@ -19,10 +18,7 @@ export type StaffJobPermissions = {
  * it, and the defensive `code === 'staff'` check keeps a stray tenant payload
  * from granting anything. */
 export const useStaffJobPermissions = (): StaffJobPermissions => {
-	const query = useQuery({
-		queryKey: staffJobPermissionsQueryOptions.queryKey({}),
-		queryFn: () => staffJobPermissionsQueryOptions.fetcher({}),
-	});
+	const query = staffPermissionsApi.effective.useQuery();
 
 	// Mirror the API-side PermissionFilter semantics: a full-access staff
 	// account bypasses per-key checks entirely, so its (often empty) grants

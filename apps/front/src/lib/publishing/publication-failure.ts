@@ -12,6 +12,7 @@ const PUBLICATION_FAILURE_CATEGORIES = [
 	'retry_later',
 	'unknown',
 	'needs_review',
+	'unsupported',
 ] as const;
 
 type PublicationFailureCategory =
@@ -21,7 +22,8 @@ export type PublicationFailureAction =
 	| 'reconnect'
 	| 'edit'
 	| 'retry'
-	| 'review';
+	| 'review'
+	| 'none';
 
 export type PublicationFailurePresentation = {
 	tone: 'danger' | 'info' | 'neutral' | 'primary' | 'success' | 'warning';
@@ -63,6 +65,14 @@ const FAILURE_PRESENTATION = {
 		pillKey: 'posts:publication-category-needs-review',
 		messageKey: 'posts:publication-category-message-needs-review',
 		primaryAction: 'review',
+	},
+	// #2739: the network has no integration on this account's route. Retrying cannot
+	// help, so no action is offered; the account itself is fine.
+	unsupported: {
+		tone: 'neutral',
+		pillKey: 'posts:publication-category-unsupported',
+		messageKey: 'posts:publication-category-message-unsupported',
+		primaryAction: 'none',
 	},
 } satisfies Record<PublicationFailureCategory, PublicationFailurePresentation>;
 
@@ -108,43 +118,122 @@ const FAILURE_REASON_MESSAGE_KEYS = new Map([
 		'account_needs_reconnect',
 		'posts:publication-reason-account-needs-reconnect',
 	],
+	['operator_disabled', 'posts:publication-reason-operator-disabled'],
+	['post_unpublishable', 'posts:publication-reason-post-unpublishable'],
+	['content_refused', 'posts:publication-reason-content-refused'],
+	['media_missing', 'posts:publication-reason-media-missing'],
+	['left_aggregator', 'posts:publication-reason-left-aggregator'],
+	['cannot_confirm', 'posts:publication-reason-cannot-confirm'],
+	['provider_not_supported', 'posts:publication-reason-provider-not-supported'],
 ]);
+
+/** The numbers a failure sentence needs (the API sends them as fields, never
+ * inside a sentence): the failing thread segment and the thread length, and the
+ * missing image, all 1-based. */
+export type FailureDetail = {
+	segment: number | null;
+	segmentTotal: number | null;
+	image: number | null;
+};
+
+/** The detail of an API row (history or queue item); undefined when it has none. */
+export const failureDetailOf = (item: {
+	failureSegment?: number | null;
+	failureSegmentTotal?: number | null;
+	failureImage?: number | null;
+}): FailureDetail | undefined => {
+	const detail = {
+		segment: item.failureSegment ?? null,
+		segmentTotal: item.failureSegmentTotal ?? null,
+		image: item.failureImage ?? null,
+	};
+	if (Object.values(detail).every((value) => value === null)) {
+		return undefined;
+	}
+	return detail;
+};
 
 export type FailureCauseText = {
 	/** Translation key of the sentence to show, null when the provider text is shown alone. */
 	messageKey: string | null;
 	/** Provider-written cause, null when it gave none. */
 	cause: string | null;
+	/** Values the sentence interpolates (the missing image), when it has any. */
+	messageParams?: { image: number; segment?: number };
+	/** Where a thread stopped, when the failure came part-way through one. */
+	progress?: { published: number; total: number; segment: number };
+};
+
+const messageKeyOf = (
+	reasonKey: string,
+	detail: FailureDetail | undefined,
+): Pick<FailureCauseText, 'messageKey' | 'messageParams'> => {
+	if (
+		reasonKey !== 'posts:publication-reason-media-missing' ||
+		detail?.image == null
+	) {
+		return { messageKey: reasonKey };
+	}
+	if (detail.segment === null) {
+		return { messageKey: reasonKey, messageParams: { image: detail.image } };
+	}
+	return {
+		messageKey: 'posts:publication-reason-media-missing-in-segment',
+		messageParams: { image: detail.image, segment: detail.segment },
+	};
+};
+
+const progressOf = (
+	reason: string | null,
+	detail: FailureDetail | undefined,
+): FailureCauseText['progress'] => {
+	// A missing image names its own segment; every other thread failure says how far it got.
+	if (
+		reason === 'media_missing' ||
+		detail?.segment == null ||
+		detail.segmentTotal === null
+	) {
+		return undefined;
+	}
+	return {
+		published: detail.segment - 1,
+		total: detail.segmentTotal,
+		segment: detail.segment,
+	};
 };
 
 /** What to show for a Failed/Paused row's cause: the sentence of its reason
- * code, else (no provider text) the category's message, else the provider text.
- * One rule for history, queue and calendar. */
+ * code, else (no provider text) the category's message, else the provider text;
+ * plus where a thread stopped. One rule for history, queue and calendar. */
 export const failureCauseText = ({
 	status,
 	category,
 	reason,
 	cause,
+	detail,
 }: {
 	status: string;
 	category: string | null;
 	reason: string | null;
 	cause: string | null;
+	detail?: FailureDetail;
 }): FailureCauseText => {
 	const providerCause =
 		cause === null || isVisuallyBlank(cause) ? null : cause.trim();
+	const progress = progressOf(reason, detail);
 	const reasonKey =
 		reason === null ? undefined : FAILURE_REASON_MESSAGE_KEYS.get(reason);
-	if (reasonKey !== undefined) {
-		return { messageKey: reasonKey, cause: providerCause };
-	}
-	if (providerCause === null) {
-		return {
-			messageKey: failureCauseMessageKey(status, category),
-			cause: null,
-		};
-	}
-	return { messageKey: null, cause: providerCause };
+	const shown: FailureCauseText =
+		reasonKey === undefined
+			? {
+					messageKey:
+						providerCause === null
+							? failureCauseMessageKey(status, category)
+							: null,
+					cause: providerCause,
+				}
+			: { ...messageKeyOf(reasonKey, detail), cause: providerCause };
+	return progress === undefined ? shown : { ...shown, progress };
 };
 
 /** An account that is not Active cannot publish, so a "Retry now" primary

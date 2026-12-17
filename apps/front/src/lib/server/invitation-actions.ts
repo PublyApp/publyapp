@@ -10,8 +10,13 @@ import type { AcceptInvitationBody } from '@org/client-ts/models/index';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 import { SESSION_TOKEN_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import { selectToken } from '@org/shared-ts/lib/session/parse';
+import {
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '@org/shared-ts/lib/user-identity-limits';
 
 import { createClient } from '../api-client/client-manager';
+import { parseServerInput } from './parse-server-input';
 import { classifyPrecheckFailure } from './precheck-outcome';
 import { throwServerFailure } from './server-failure';
 import {
@@ -48,7 +53,7 @@ type InvitationInfoResult =
  */
 export const loadInvitationInfo = createServerFn({ method: 'POST' })
 	.validator((data): CheckInvitationInput =>
-		CheckInvitationInputSchema.parse(data),
+		parseServerInput(CheckInvitationInputSchema, data),
 	)
 	.handler(async ({ data }): Promise<InvitationInfoResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
@@ -93,8 +98,8 @@ const AcceptInvitationInputSchema = z.discriminatedUnion('mode', [
 	z.object({
 		token: z.string().min(1),
 		mode: z.literal('new-user'),
-		firstName: z.string().min(1).max(100),
-		lastName: z.string().min(1).max(100),
+		firstName: z.string().min(1).max(FIRST_NAME_MAX_LENGTH),
+		lastName: z.string().min(1).max(LAST_NAME_MAX_LENGTH),
 		password: z.string().min(PASSWORD_MIN_LENGTH).max(255),
 	}),
 	z.object({
@@ -120,7 +125,7 @@ type AcceptInvitationResult = {
  */
 export const acceptInvitation = createServerFn({ method: 'POST' })
 	.validator((data): AcceptInvitationInput =>
-		AcceptInvitationInputSchema.parse(data),
+		parseServerInput(AcceptInvitationInputSchema, data),
 	)
 	.handler(async ({ data }): Promise<AcceptInvitationResult> => {
 		let sessionTokenHeader: string | undefined;

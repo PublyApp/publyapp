@@ -65,10 +65,10 @@ public sealed class RoutingSocialSessionAdapter : ISocialSessionProvider {
 		}
 
 		if (!this._Providers.TryGetValue(account.Provider, out var sessionProvider)) {
+			// A wiring error, never an account problem: the publish job refuses a network with no
+			// native integration before it asks for a session (#2739).
 			return new SocialSessionResult.AccountFailure(
-				account.Provider is SocialProvider.Facebook or SocialProvider.Instagram
-					? $"no native integration for {SocialAccountWire.FormatProviderLabel(account.Provider)} yet"
-					: $"no session provider is registered for network '{(int)account.Provider}'"
+				$"no session provider is registered for network '{(int)account.Provider}'"
 			);
 		}
 

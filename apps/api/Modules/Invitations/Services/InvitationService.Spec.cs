@@ -79,7 +79,6 @@ public sealed class InvitationServiceJobEnqueueDurabilitySpec : IClassFixture<Ap
 				new CreateTenantInvitationArgs(
 					Email: email,
 					TenantId: tenantId,
-					TenantName: "Durability Test Co",
 					RoleIds: [],
 					InvitedByUserId: inviterId
 				)

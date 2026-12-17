@@ -13,7 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -331,7 +331,7 @@ public sealed class BulkRevokeStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		bool missingHasLog = await dbContext.AuditLog
 			.AnyAsync(log =>
 				log.TargetId == missingId
-				&& log.Action == AuditActions.InvitationRevoked
+				&& log.Action == InvitationAuditActions.Invitation.Revoked
 			);
 		_ = missingHasLog.Should().BeFalse();
 	}
@@ -456,7 +456,7 @@ public sealed class BulkRevokeStaffInvitationsSpec : IClassFixture<ApiFixture> {
 			await (
 				from log in dbContext.AuditLog
 				where log.TargetId == invitationId
-					&& log.Action == AuditActions.InvitationRevoked
+					&& log.Action == InvitationAuditActions.Invitation.Revoked
 				orderby log.CreatedAt descending
 				select log
 			).FirstOrDefaultAsync();
@@ -475,7 +475,7 @@ public sealed class BulkRevokeStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		int count = await dbContext.AuditLog
 			.Where(log =>
 				log.TargetId == invitationId
-				&& log.Action == AuditActions.InvitationRevoked
+				&& log.Action == InvitationAuditActions.Invitation.Revoked
 			)
 			.CountAsync();
 
@@ -493,7 +493,7 @@ public sealed class BulkRevokeStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		var auditLog = await dbContext.AuditLog
 			.Where(log =>
 				log.TargetId == invitationId
-				&& log.Action == AuditActions.InvitationRevoked
+				&& log.Action == InvitationAuditActions.Invitation.Revoked
 			)
 			.OrderByDescending(log => log.CreatedAt)
 			.FirstOrDefaultAsync();
@@ -501,7 +501,7 @@ public sealed class BulkRevokeStaffInvitationsSpec : IClassFixture<ApiFixture> {
 		_ = auditLog.Should().NotBeNull();
 		Assert.NotNull(auditLog);
 		_ = auditLog.UserId.Should().Be(expectedUserId);
-		_ = auditLog.Action.Should().Be(AuditActions.InvitationRevoked);
+		_ = auditLog.Action.Should().Be(InvitationAuditActions.Invitation.Revoked);
 		_ = auditLog.TargetId.Should().Be(invitationId);
 	}
 

@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -76,7 +76,7 @@ public sealed class SuspendStaffUser {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.StaffUserSuspended,
+				Action: UserAuditActions.Staff.User.Suspended,
 				TargetId: userIdGuid,
 				Details: new { TargetUserId = userIdGuid }
 			),

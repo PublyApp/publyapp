@@ -349,7 +349,7 @@ public sealed class CreateTenantAsStaff {
 
 		if (initialUsersItems.Any(u => string.Equals(u.Role, "owner", StringComparison.OrdinalIgnoreCase))
 			&& !await roleAssignmentGuard.ActorHasFullAccessAsync(
-				staffAccount.UserId,
+				RoleAssignmentActor.Staff(staffAccount.UserId),
 				cancellationToken
 			)) {
 			return TypedProblems.Forbidden(

@@ -22,6 +22,14 @@ public sealed class SocialAdapterRegistrySpec {
 	}
 
 	[Fact]
+	public void ItShouldSayWhichNetworksHaveAPublisher() {
+		var registry = new SocialAdapterRegistry([new StubPublisher(SocialProvider.Mastodon)]);
+
+		registry.Supports(SocialProvider.Mastodon).Should().BeTrue();
+		registry.Supports(SocialProvider.Facebook).Should().BeFalse();
+	}
+
+	[Fact]
 	public void ItShouldRejectANetworkNoAdapterPublishes() {
 		var registry = new SocialAdapterRegistry([new StubPublisher(SocialProvider.Mastodon)]);
 

@@ -114,7 +114,7 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 	}
 
 	[Fact]
-	public async Task ItShouldRefuseTheNativeRouteOfAPlatformWithNoIntegration() {
+	public async Task ItShouldReportAWiringErrorForANativeNetworkWithNoSessionProvider() {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var services = scope.ServiceProvider;
 		var db = services.GetRequiredService<AppDbContext>();
@@ -132,6 +132,6 @@ public sealed class RoutingSocialSessionAdapterSpec : IClassFixture<ApiFixture> 
 		var failure = (await router.OpenSessionAsync(account.GetRequiredId(), CancellationToken.None))
 			.Should().BeOfType<SocialSessionResult.AccountFailure>().Subject;
 
-		failure.Cause.Should().Contain("no native integration for Instagram");
+		failure.Cause.Should().Contain("no session provider is registered");
 	}
 }

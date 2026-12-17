@@ -1,0 +1,20 @@
+using PublyApp.Api.Modules.Auth.Entities;
+
+namespace PublyApp.Api.Modules.Auth.Services;
+
+public static class SessionQueries {
+	/// <summary>
+	/// The single rule for "the other sessions closed by a credential change": every
+	/// ordinary (non-impersonation) session of the user except the one that made the
+	/// change. Impersonation sessions are never matched.
+	/// </summary>
+	public static IQueryable<Session> WhereOtherRegularSessionsOfUser(
+		this IQueryable<Session> source,
+		Guid userId,
+		Guid keepSessionId
+	) {
+		return source.Where(s => s.UserId == userId
+			&& s.Id != keepSessionId
+			&& !s.IsImpersonation);
+	}
+}

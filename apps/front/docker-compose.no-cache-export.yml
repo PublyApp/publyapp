@@ -1,0 +1,23 @@
+# Merge-queue overlay for the e2e stack, applied by
+# .github/workflows/ci.yml's `e2e-build` job through ci-e2e-images.ts when the
+# run is a merge_group run.
+#
+# A queue ref (`gh-readonly-queue/...`) is unique to one entry and its GHA cache
+# scope is readable by no later run, so the `type=gha` export is pure cost: it
+# kept the build step open for about 150 s after the images were built
+# (merge-group run 48303282498). `cache_from` stays, so the queue still reads
+# the develop-scope cache. `!reset` replaces the base list instead of merging.
+
+services:
+  migrate:
+    build:
+      cache_to: !reset []
+  api:
+    build:
+      cache_to: !reset []
+  request-counter:
+    build:
+      cache_to: !reset []
+  front:
+    build:
+      cache_to: !reset []

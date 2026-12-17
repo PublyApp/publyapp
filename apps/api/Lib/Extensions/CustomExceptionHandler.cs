@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.WebUtilities;
 
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Uploads;
 
@@ -64,7 +65,7 @@ public static partial class CustomExceptionHandler {
 			StatusCodes.Status413PayloadTooLarge,
 			"Payload Too Large",
 			uploadMaxBytes is { } maxBytes
-				? $"File exceeds the maximum size of {UploadLimits.FormatLimit(maxBytes)}"
+				? $"File exceeds the maximum size of {ByteSizeFormatter.Format(maxBytes, ByteRounding.Floor)}"
 				: "Request body exceeds the maximum allowed size",
 			ResponseKeys.UploadFileTooLarge,
 			null,

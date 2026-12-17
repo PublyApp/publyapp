@@ -38,7 +38,7 @@ const EXPECTED_EXEMPTION_FILES = {
 	'components/app-shell/user-menu.tsx': 1,
 	'lib/navigation/entity-crumb.tsx': 2,
 	'routes/__root.tsx': 1,
-	'routes/authed/staff/_staff-list-team.tsx': 2,
+	'routes/authed/staff/_staff-list-team.tsx': 1,
 	'routes/authed/staff/jobs/dead-letter.tsx': 1,
 	'routes/authed/staff/roles/$roleId/_assign-members-drawer.tsx': 1,
 	'routes/authed/staff/tenant-users/_link-companies-picker.tsx': 1,
@@ -46,14 +46,15 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
 	'routes/authed/tenant/settings/_integrations-with-publishing-services.tsx': 1,
 	'routes/authed/tenant/settings/integrations.tsx': 1,
+	'routes/authed/tenant/settings/roles.tsx': 1,
 };
 
 // The route-keyed closed-drawer skips (`CLOSED_DRAWER_FILES`), one per named
 // binding: `<route> <file>#<binding>`.
 const EXPECTED_CLOSED_DRAWER = [
 	'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts#useStaffTenantUsersQuery',
-	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#useTenantPermissions',
-	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#useTenantPermissions',
+	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#usePermissions',
+	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#usePermissions',
 ];
 
 const countByFile = (sites: readonly string[]) => {

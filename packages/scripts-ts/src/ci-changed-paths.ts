@@ -10,6 +10,12 @@ import type { PushCertification } from './ci-develop-push-certification.ts';
 import { ghText } from './ci-gh-api.ts';
 import { LANE_OUTPUTS } from './ci-lane-outputs.ts';
 import type { LaneOutput, LaneOutputMap } from './ci-lane-outputs.ts';
+import {
+	ALWAYS_RUN_LANES,
+	certifyQueueFromEnvironment,
+} from './ci-queue-certification.ts';
+import type { QueueCertification } from './ci-queue-certification.ts';
+import { DEFAULT_QUEUE_PORTS } from './ci-queue-gate.ts';
 import { isDirectRun } from './is-direct-run.ts';
 
 export { LANE_OUTPUTS } from './ci-lane-outputs.ts';
@@ -30,10 +36,10 @@ const allLanes = (value: LaneOutputMap[LaneOutput]): LaneOutputMap =>
 
 export const LANE_PATTERNS = {
 	quality:
-		'^(\\.github/workflows/|\\.github/actions/|\\.github/CODEOWNERS$|\\.oxlintrc\\.json$|\\.oxfmtrc\\.json$|\\.gitignore$|knip\\.ts$|packages/scripts-ts/|packages/lint-ts/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|apps/front/|apps/api/|apps/apphost/|packages/lint-cs/|packages/scripts-cs/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|quality\\.config\\.json$|package\\.json$|\\.npmrc$|justfile$|PublyApp\\.slnx$|Directory\\.Build\\.(props|targets)$|Directory\\.Packages\\.props$|global\\.json$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|docs/guides/dependency-health\\.md$|docs/deployment/first-deploy-runbook\\.md$)',
+		'^(\\.github/workflows/|\\.github/actions/|\\.github/CODEOWNERS$|\\.oxlintrc\\.json$|\\.oxfmtrc\\.json$|\\.gitignore$|knip\\.ts$|packages/scripts-ts/|packages/lint-ts/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|apps/front/|apps/api/|apps/apphost/|packages/lint-cs/|packages/scripts-cs/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|quality\\.config\\.json$|package\\.json$|\\.npmrc$|justfile$|PublyApp\\.slnx$|Directory\\.Build\\.(props|targets)$|Directory\\.Packages\\.props$|global\\.json$|\\.config/dotnet-tools\\.json$|\\.gitattributes$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|docs/guides/dependency-health\\.md$|docs/deployment/first-deploy-runbook\\.md$)',
 	front:
 		'^(apps/front/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|packages/scripts-ts/|turbo\\.json$|\\.github/workflows/|\\.github/actions/|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$)',
-	api: '^(apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/lint-cs/|packages/scripts-cs/|packages/scripts-ts/src/((shard-api-tests|test-api-shard|api-test-selection|api-test-timings|gen-api-test-timings|weighted-shard-plan|ci-changed-paths)\\.(ts|test\\.ts)|generated/api-test-timings\\.json)$|\\.config/dotnet-tools\\.json$|Directory\\.Build\\.props$|Directory\\.Build\\.targets$|Directory\\.Packages\\.props$|global\\.json$|justfile$|PublyApp\\.slnx$|\\.gitattributes$|\\.github/workflows/)',
+	api: '^(apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/lint-cs/|packages/scripts-cs/|packages/scripts-ts/src/((shard-api-tests|test-api-shard|ci-api-build-stamp|api-test-selection|api-test-timings|gen-api-test-timings|weighted-shard-plan|ci-changed-paths)\\.(ts|test\\.ts)|generated/api-test-timings\\.json)$|\\.config/dotnet-tools\\.json$|Directory\\.Build\\.props$|Directory\\.Build\\.targets$|Directory\\.Packages\\.props$|global\\.json$|justfile$|PublyApp\\.slnx$|\\.gitattributes$|\\.github/workflows/)',
 	e2e: '^(apps/front/|apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/_tsconfig/|packages/scripts-ts/src/ci/|packages/scripts-ts/src/(ci-e2e-[^/]+|weighted-shard-plan[^/]*)\\.ts$|apps/front/Dockerfile$|apps/api/Dockerfile$|apps/front/docker-compose\\.test\\.yml$|apps/front/docker-compose\\.fork-overlay\\.yml$|apps/front/compose.*\\.ya?ml$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|traefik/|toxiproxy/|\\.github/workflows/)',
 	docs: '^(docs/|CONTRIBUTING\\.md$|CLAUDE\\.md$|AGENTS\\.md$|DESIGN\\.md$|CLA\\.md$|CLA-SIGNATURES\\.md$|README\\.md$|package\\.json$|packages/scripts-ts/src/(check-doc-links|audit-docs-prune|conventions-sync)\\.(ts|test\\.ts)$|\\.github/workflows/)',
 	react:
@@ -154,6 +160,7 @@ export const classifyLanes = ({
 	files,
 	changedFilesTotal,
 	pushCertification,
+	queueCertification,
 }: {
 	eventName: string;
 	ref: string;
@@ -165,6 +172,12 @@ export const classifyLanes = ({
 	 * ordinary fail-closed path below in charge (every lane runs).
 	 */
 	pushCertification?: PushCertification;
+	/**
+	 * #2710: the merge-queue lanes a green pull-request run already proved on
+	 * identical inputs. Only a merge_group run honours it; the gate re-derives
+	 * it independently, so a lane skipped here without proof fails the gate.
+	 */
+	queueCertification?: QueueCertification;
 }): ClassifyLanesResult => {
 	// #2604: a develop push whose exact commit the merge queue already ran
 	// green skips every heavy lane. The proof is the merge_group run, never
@@ -187,7 +200,11 @@ export const classifyLanes = ({
 			changedFilesTotal,
 			pattern: LANE_PATTERNS[lane],
 		});
-		outputs[lane] = result.relevant ? 'true' : 'false';
+		const certified =
+			eventName === 'merge_group' &&
+			!ALWAYS_RUN_LANES.includes(lane) &&
+			queueCertification?.certifiedLanes.includes(lane) === true;
+		outputs[lane] = result.relevant && !certified ? 'true' : 'false';
 		reasons.push(`${lane}=${outputs[lane]}: ${result.reason}`);
 	}
 	return { outputs, reason: reasons.join('; ') };
@@ -249,6 +266,15 @@ if (isDirectRun(import.meta.url)) {
 			: undefined;
 	if (pushCertification !== undefined) {
 		console.log(`push certification: ${JSON.stringify(pushCertification)}`);
+	}
+
+	// #2710: a merge_group run resolves the pull-request proofs; never throws.
+	const queueCertification =
+		eventName === 'merge_group' && laneMode
+			? certifyQueueFromEnvironment(process.env, DEFAULT_QUEUE_PORTS)
+			: undefined;
+	if (queueCertification !== undefined) {
+		console.log(`queue certification: ${JSON.stringify(queueCertification)}`);
 	}
 
 	let files: string[] = [];
@@ -317,6 +343,7 @@ if (isDirectRun(import.meta.url)) {
 		files,
 		changedFilesTotal,
 		pushCertification,
+		queueCertification,
 	});
 	console.log(JSON.stringify({ outputs, reason }));
 	if (githubOutput) {

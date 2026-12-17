@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -933,6 +934,147 @@ public sealed class FindTenantsAsStaffSpec
 			.Which.IsLinkedToUser.Should().BeTrue();
 	}
 
+	[Fact]
+	public async Task ItShouldHideArchivedTenantsUnlessIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-hidden-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+
+		var hidden = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker),
+			token
+		);
+		var hiddenExplicit = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "false"),
+			token
+		);
+
+		hidden.Data.Should().BeEmpty();
+		hiddenExplicit.Data.Should().BeEmpty();
+		archivedId.Should().NotBeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldListArchivedTenantsWithDeletedAtWhenIncludeDeletedIsTrue() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-shown-{Guid.NewGuid():N}";
+		var archivedId = await this._SeedArchivedTenantAsync(marker);
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "true"),
+			token
+		);
+
+		result.Data.Should().HaveCount(2);
+		result.Data.Should().ContainSingle(t => t.DeletedAt != null)
+			.Which.Id.Should().Be(archivedId);
+		result.Data.Should().ContainSingle(t => t.DeletedAt == null);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectANonBooleanIncludeDeleted() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			TenantTestHelper.GetFindUrl(includeDeleted: "maybe")
+		).WithSessionToken(token);
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
+	public async Task ItShouldListOnlyArchivedTenantsWhenStatusIsArchived() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-only-{Guid.NewGuid():N}";
+		for (var i = 0; i < 4; i++) {
+			_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live-{i}");
+		}
+		var archivedId = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "archived", limit: 2),
+			token
+		);
+
+		result.Data.Should().ContainSingle().Which.Id.Should().Be(archivedId);
+		result.NextCursor.Should().BeNull();
+		result.PanelCounts.Status.Archived.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepStatCardsAndPanelCountsLiveOnlyAndCountArchivedApart() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-counts-{Guid.NewGuid():N}";
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-live",
+			status: TenantStatus.Suspended
+		);
+		_ = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker), token
+		);
+		var withArchived = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, includeDeleted: "true"), token
+		);
+		var onlyArchived = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "archived"), token
+		);
+
+		plain.Counts.Suspended.Should().Be(1);
+		withArchived.Counts.Suspended.Should().Be(1);
+		onlyArchived.Counts.Suspended.Should().Be(1);
+		withArchived.Counts.Total.Should().Be(plain.Counts.Total);
+		plain.PanelCounts.Status.Suspended.Should().Be(1);
+		plain.PanelCounts.Status.Archived.Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldUnionLiveStatusesWithArchivedWhenBothAreAsked() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = $"archived-union-{Guid.NewGuid():N}";
+		_ = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-active");
+		var suspendedId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"{marker}-susp",
+			status: TenantStatus.Suspended
+		);
+		var archivedId = await this._SeedArchivedTenantAsync($"{marker}-gone");
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			TenantTestHelper.GetFindUrl(q: marker, status: "suspended,archived"), token
+		);
+
+		result.Data.Select(t => t.Id).Should().BeEquivalentTo([suspendedId, archivedId]);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepTheDefaultListPredicateAPlainNotDeletedFilter() {
+		await using var db = this._Fixture.OpenDb();
+
+		var sql = db.Context.Tenant
+			.Where(TenantAsStaffService.ListPredicate(TenantArchiveScope.Live, null))
+			.ToQueryString();
+
+		// No captured flag: the partial indexes on NOT is_deleted stay usable.
+		sql.Should().NotContain("@");
+		sql.Should().Contain("is_deleted");
+	}
+
+	private async Task<Guid> _SeedArchivedTenantAsync(string name) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			name,
+			status: TenantStatus.Suspended
+		);
+		await using var db = this._Fixture.OpenDb();
+		var tenant = await db.Context.Tenant.Where(t => t.Id == tenantId).FirstAsync();
+		tenant.IsDeleted = true;
+		tenant.DeletedAt = DateTime.UtcNow;
+		await db.Context.SaveChangesAsync();
+		return tenantId;
+	}
+
 	private async Task<Guid> _SeedUserLinkedToTenantAsync(Guid tenantId, bool isDeleted = false) {
 		await using var db = this._Fixture.OpenDb();
 		var user = new User {
@@ -962,6 +1104,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string? NextCursor { get; init; }
 		public int TotalCount { get; init; }
 		public TenantCountsDto Counts { get; init; } = new();
+		public PanelCountsDto PanelCounts { get; init; } = new();
 	}
 
 	private record TenantCountsDto {
@@ -981,6 +1124,15 @@ public sealed class FindTenantsAsStaffSpec
 		public int ActiveThisWeek { get; init; }
 	}
 
+	private record PanelCountsDto {
+		public StatusPanelCountsDto Status { get; init; } = new();
+	}
+
+	private record StatusPanelCountsDto {
+		public int Suspended { get; init; }
+		public int Archived { get; init; }
+	}
+
 	private record TenantLocaleCountDto {
 		public string Locale { get; init; } = string.Empty;
 		public int Count { get; init; }
@@ -993,6 +1145,7 @@ public sealed class FindTenantsAsStaffSpec
 		public string? DefaultLocale { get; init; }
 		public int UsersCount { get; init; }
 		public bool? IsLinkedToUser { get; init; }
+		public DateTime? DeletedAt { get; init; }
 		public string Status { get; init; } = string.Empty;
 	}
 }

@@ -8,7 +8,8 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.Tenants.Audit;
 
 using Xunit;
 
@@ -118,14 +119,14 @@ public sealed class FindTenantActivityForStaffSpec
 			);
 
 		var alphaMemberEntry = await this._SeedEntryAsync(
-			memberA, AuditActions.PostCreated
+			memberA, PostAuditActions.Post.Created
 		);
 		var alphaTargetEntry = await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantUpdated, tenantA
+			staffUserId, TenantAuditActions.Tenant.Updated, tenantA
 		);
-		await this._SeedEntryAsync(memberB, AuditActions.PostCreated);
+		await this._SeedEntryAsync(memberB, PostAuditActions.Post.Created);
 		await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantSuspended, tenantB
+			staffUserId, TenantAuditActions.Tenant.Suspended, tenantB
 		);
 
 		var result = await this._GetActivityAsync(
@@ -154,14 +155,14 @@ public sealed class FindTenantActivityForStaffSpec
 			);
 
 		var alphaEntry = await this._SeedEntryAsync(
-			memberA, AuditActions.PostCreated
+			memberA, PostAuditActions.Post.Created
 		);
 		// A tenant-B entry a forged `target_id=tenantB` could try to pull in.
 		// It must NEVER surface on tenant A's feed, forged scope or not.
 		var tenantBTargetedEntry = await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantUpdated, tenantB
+			staffUserId, TenantAuditActions.Tenant.Updated, tenantB
 		);
-		await this._SeedEntryAsync(memberB, AuditActions.PostCreated);
+		await this._SeedEntryAsync(memberB, PostAuditActions.Post.Created);
 
 		// A caller tries to widen the feed toward tenant B through
 		// query-string forgery; the surface binds no scope filters,
@@ -169,7 +170,7 @@ public sealed class FindTenantActivityForStaffSpec
 		var forgedUrl = FindTenantActivityForStaffSpec._GetUrl(tenantA.ToString())
 			+ $"?target_id={tenantB}"
 			+ $"&user_id={memberB}"
-			+ "&actions=" + AuditActions.PostCreated
+			+ "&actions=" + PostAuditActions.Post.Created
 			+ "&limit=50";
 		var result = await this._GetActivityAsync(forgedUrl, token);
 
@@ -195,7 +196,7 @@ public sealed class FindTenantActivityForStaffSpec
 		);
 
 		var entryId = await this._SeedEntryAsync(
-			member, AuditActions.PostCreated
+			member, PostAuditActions.Post.Created
 		);
 
 		// History outlives the rows it references: hard-remove the
@@ -233,7 +234,7 @@ public sealed class FindTenantActivityForStaffSpec
 		var member = await this._SeedTenantMemberAsync(tenantId);
 
 		var entryId = await this._SeedEntryAsync(
-			member, AuditActions.PostCreated
+			member, PostAuditActions.Post.Created
 		);
 
 		await using var db = this._Fixture.OpenDb();
@@ -323,13 +324,13 @@ public sealed class FindTenantActivityForStaffSpec
 			);
 
 		var first = await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantUpdated, tenantId
+			staffUserId, TenantAuditActions.Tenant.Updated, tenantId
 		);
 		var second = await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantSuspended, tenantId
+			staffUserId, TenantAuditActions.Tenant.Suspended, tenantId
 		);
 		var third = await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantReactivated, tenantId
+			staffUserId, TenantAuditActions.Tenant.Reactivated, tenantId
 		);
 
 		var pageOne = await this._GetActivityAsync(
@@ -379,13 +380,13 @@ public sealed class FindTenantActivityForStaffSpec
 				TestConstants.StaffAdminEmail
 			);
 		await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantUpdated, tenantId
+			staffUserId, TenantAuditActions.Tenant.Updated, tenantId
 		);
 		await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantSuspended, tenantId
+			staffUserId, TenantAuditActions.Tenant.Suspended, tenantId
 		);
 		await this._SeedEntryAsync(
-			staffUserId, AuditActions.TenantReactivated, tenantId
+			staffUserId, TenantAuditActions.Tenant.Reactivated, tenantId
 		);
 
 		// The surface is READ only by construction: only GET is mapped on

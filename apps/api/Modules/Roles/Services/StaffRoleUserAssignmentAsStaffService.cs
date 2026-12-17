@@ -300,15 +300,11 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		// - Deleted/suspended users/accounts are treated as not assignable via staff tooling
 		// - Junction links are hard-deleted when users are unassigned
 		var assignedUserIds = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsUsable)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where userIdsNullable.Contains(u.Id)
 				&& ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
-				&& ua.Status != AccountStatus.Suspended
-				&& !u.IsDeleted
-				&& u.Status != UserStatus.Suspended
 				&& uap.RoleId == args.RoleId
 			select u.Id
 		)

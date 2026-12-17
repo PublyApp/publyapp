@@ -25,6 +25,12 @@ public abstract record PublishResult {
 	public sealed record AccountFailure(string Cause) : PublishResult;
 
 	/// <summary>
+	/// No publisher serves the account's network on its route (e.g. Facebook without an
+	/// aggregator): refused at lookup. The account is fine, so it is never flagged.
+	/// </summary>
+	public sealed record NotSupported(string Cause) : PublishResult;
+
+	/// <summary>
 	/// The ORGANISATION's connection is refused or blocked (key, plan).
 	/// <paramref name="ProtectedKey"/> is the key version the refused call used, so a
 	/// rotation that landed in flight is not flagged.

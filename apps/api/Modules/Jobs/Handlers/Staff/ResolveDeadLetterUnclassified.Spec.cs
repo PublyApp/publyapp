@@ -13,7 +13,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
 
 using Xunit;
@@ -94,7 +94,7 @@ public sealed class ResolveDeadLetterUnclassifiedForStaffSpec : IClassFixture<Ap
 
 			// Audit trail records the real actor.
 			var audit = await verify.AuditLog
-				.Where(a => a.Action == AuditActions.JobDeadLetterTriageResolved)
+				.Where(a => a.Action == JobAuditActions.Job.DeadLetter.Triage.Resolved)
 				.Where(a => a.TargetId == deadLetterId)
 				.SingleOrDefaultAsync();
 			audit.Should().NotBeNull("the resolution is audit-logged against the real actor");

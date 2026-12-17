@@ -327,6 +327,37 @@ public sealed class TenantUserIdentityDangerZoneForStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldGloballySuspendAnAdminWhenAnotherUsableAdminRemainsInTheTenant() {
+		// #2737 — the last-admin check runs a nested usable-membership subquery in SQL:
+		// an active full-access peer in the same tenant must let the suspension through.
+		var staffToken =
+			await this._AuthClient.LoginAsStaffAdminAsync();
+		var (adminUserId, tenantId) = await TenantTestHelper.SeedTenantAdminWithSuspendedPeerAsync(
+			this._Fixture,
+			"Danger Zone Admin Pair Tenant",
+			"tenant-user-admin-pair",
+			"tenant-user-suspended-pair-peer"
+		);
+		_ = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			$"tenant-user-active-peer-{Guid.NewGuid():N}@example.com",
+			"Active",
+			"Peer",
+			fullAccess: true
+		);
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Post,
+			TenantUserIdentityDangerZoneForStaffSpec._GetSuspendUrl(adminUserId.ToString()),
+			staffToken
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturnConflictWhenReactivatingActiveTenantUser() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();

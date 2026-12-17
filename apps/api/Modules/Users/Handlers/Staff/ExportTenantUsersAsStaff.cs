@@ -10,8 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -145,7 +145,7 @@ public sealed class ExportTenantUsersAsStaff {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.TenantUserExported,
+					Action: UserAuditActions.Tenant.User.Exported,
 					TargetId: tenantIdGuid,
 					Details: new {
 						TenantId = tenantIdGuid,

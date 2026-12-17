@@ -9,8 +9,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Services;
 
@@ -100,7 +100,7 @@ public sealed class SuspendTenantAsStaff {
 			await auditLogService.LogAsync(
 				new CreateAuditLogArgs(
 					UserId: account.UserId,
-					Action: AuditActions.TenantSuspended,
+					Action: TenantAuditActions.Tenant.Suspended,
 					TargetId: tenantIdGuid,
 					Details: new { TenantName = tenant.Name, Reason = reason }
 				),

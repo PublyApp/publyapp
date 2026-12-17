@@ -1,71 +1,95 @@
 import {
-	IconAlertCircle,
-	IconInbox,
-	IconSearchOff,
-	type TablerIcon,
-} from '@tabler/icons-react';
-import type { ReactNode } from 'react';
-import { StateView } from '~/components/ui/state-view';
+	EmptyState,
+	ErrorState,
+	type StateIcon,
+} from '@radandevist/radan-ui/app-state';
+import { IconAlertCircle, IconInbox, IconSearchOff } from '@tabler/icons-react';
+import type { ReactNode, Ref } from 'react';
+import type { ErrorTone } from '~/components/ui/error-tone';
 
+/** Adapter over the radan-ui `EmptyState` / `ErrorState` blocks: no local look. */
 type StateSurfaceProps = {
-	icon?: TablerIcon;
-	tone?: 'info' | 'neutral' | 'warning' | 'danger' | 'primary';
+	icon?: StateIcon;
 	ariaLive?: 'polite' | 'assertive' | 'off';
-	role?: 'alert' | 'status';
 	title: string;
-	description?: string;
+	description?: ReactNode;
 	actions?: ReactNode;
-	/** `empty` (the default) is the ShopKart OS empty-collection shape; the
-	 * error surface is the same family, tinted by tone. */
-	presentation?: 'status' | 'empty';
 	testId?: string;
 };
 
+type ErrorStateSurfaceProps = StateSurfaceProps & {
+	tone?: ErrorTone;
+	role?: 'alert' | 'status';
+	/** Extra content between the description and the actions (a hint line). */
+	afterDescription?: ReactNode;
+	/** `inline` sits in a card or a list; `page` is the h1 of a whole screen
+	 * (its caller owns the vertical room and may focus the title). */
+	scale?: 'inline' | 'page';
+	titleRef?: Ref<HTMLHeadingElement>;
+};
+
 export const StateSurface = ({
-	icon: Icon = IconInbox,
-	tone = 'neutral',
+	icon = IconInbox,
 	ariaLive,
-	role,
 	title,
 	description,
 	actions,
-	presentation = 'empty',
 	testId,
 }: StateSurfaceProps) => (
-	<StateView
-		icon={<Icon aria-hidden="true" />}
-		tone={tone}
-		scale="inline"
-		ariaLive={ariaLive}
-		role={role ?? (presentation === 'empty' ? 'status' : undefined)}
-		title={title}
-		description={description}
-		actions={actions}
-		presentation={presentation}
-		testId={testId}
-	/>
+	<EmptyState role="status" aria-live={ariaLive} data-testid={testId}>
+		<EmptyState.Pictogram icon={icon} />
+		<EmptyState.Title render={<div />}>{title}</EmptyState.Title>
+		{description ? <EmptyState.Text>{description}</EmptyState.Text> : null}
+		{actions ? <EmptyState.Actions>{actions}</EmptyState.Actions> : null}
+	</EmptyState>
 );
 
+const liveRegionOf = { alert: 'assertive', status: 'polite' } as const;
+
+/** The tinted status block: errors, and `role="status"` success states. */
 export const ErrorStateSurface = ({
-	icon: Icon = IconAlertCircle,
+	icon = IconAlertCircle,
 	tone = 'danger',
-	ariaLive = 'assertive',
 	role = 'alert',
-	...props
-}: StateSurfaceProps) => (
-	<StateSurface
-		{...props}
-		ariaLive={ariaLive}
+	ariaLive = liveRegionOf[role],
+	scale = 'inline',
+	title,
+	titleRef,
+	description,
+	afterDescription,
+	actions,
+	testId,
+}: ErrorStateSurfaceProps) => (
+	<ErrorState
 		role={role}
-		icon={Icon}
-		presentation="status"
-		tone={tone}
-	/>
+		aria-live={ariaLive}
+		data-testid={testId}
+		// shrink-0 (#2315); `*:py-12` pads the test-id block itself.
+		className={
+			scale === 'page' ? 'min-h-0 p-0' : 'min-h-60 shrink-0 px-6 *:py-12'
+		}
+	>
+		<ErrorState.Pictogram icon={icon} tone={tone} />
+		{scale === 'page' ? (
+			<ErrorState.Title
+				ref={titleRef}
+				tabIndex={-1}
+				className="focus:outline-none"
+			>
+				{title}
+			</ErrorState.Title>
+		) : (
+			<ErrorState.Title render={<div />}>{title}</ErrorState.Title>
+		)}
+		{description ? (
+			<ErrorState.Description>{description}</ErrorState.Description>
+		) : null}
+		{afterDescription}
+		{actions ? <ErrorState.Actions>{actions}</ErrorState.Actions> : null}
+	</ErrorState>
 );
 
 export const NoMatchStateSurface = ({
-	icon: Icon = IconSearchOff,
+	icon = IconSearchOff,
 	...props
-}: Omit<StateSurfaceProps, 'tone'>) => (
-	<StateSurface {...props} icon={Icon} tone="neutral" />
-);
+}: StateSurfaceProps) => <StateSurface {...props} icon={icon} />;

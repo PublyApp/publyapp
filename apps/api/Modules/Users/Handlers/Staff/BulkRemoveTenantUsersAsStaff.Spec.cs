@@ -13,8 +13,8 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Tenants.Handlers.Staff;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -387,7 +387,7 @@ public sealed class BulkRemoveTenantUsersAsStaffSpec : IClassFixture<ApiFixture>
 
 		var auditLogs = await (
 			from log in db.Context.AuditLog
-			where log.Action == AuditActions.TenantUserBulkRemoved
+			where log.Action == UserAuditActions.Tenant.User.Bulk.Removed
 				&& log.CreatedAt >= startedAt
 			select log
 		).ToListAsync();

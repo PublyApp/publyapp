@@ -12,6 +12,8 @@ internal static class ApiRateLimitPartitionKeys {
 		_ValidatedSessionFingerprintItemKey = new();
 	private static readonly object
 		_SessionValidationAttemptedItemKey = new();
+	private static readonly object
+		_ValidatedSessionItemKey = new();
 
 	public static string GetSessionFingerprint(
 		HttpContext context
@@ -32,6 +34,27 @@ internal static class ApiRateLimitPartitionKeys {
 		return $"unauthenticated:{ApiRateLimitPartitionKeys.Hash(clientIp)}";
 	}
 
+	/// <summary>
+	/// One partition per validated user, whatever session carries the request.
+	/// Falls back to the session fingerprint (client address) when no session
+	/// was validated, which session authentication then refuses anyway.
+	/// </summary>
+	public static string GetValidatedUser(
+		HttpContext context
+	) {
+		var sessionData = ApiRateLimitPartitionKeys.GetValidatedSessionData(context);
+		// An impersonation session carries the target's user id: give it its own
+		// bucket so a staff member cannot spend the owner's attempts.
+		if (sessionData?.Session is { IsImpersonation: true, Id: Guid impersonationId }) {
+			return $"impersonation:{ApiRateLimitPartitionKeys.Hash(impersonationId.ToString("D"))}";
+		}
+
+		var userId = sessionData?.User.Id;
+		return userId is Guid id
+			? $"user:{ApiRateLimitPartitionKeys.Hash(id.ToString("D"))}"
+			: ApiRateLimitPartitionKeys.GetSessionFingerprint(context);
+	}
+
 	public static void SetValidatedSession(
 		HttpContext context,
 		Guid sessionId
@@ -39,6 +62,26 @@ internal static class ApiRateLimitPartitionKeys {
 		context.Items[
 			ApiRateLimitPartitionKeys._ValidatedSessionFingerprintItemKey
 		] = ApiRateLimitPartitionKeys.Hash(sessionId.ToString("D"));
+	}
+
+	public static void SetValidatedSessionData(
+		HttpContext context,
+		SessionData sessionData
+	) {
+		context.Items[
+			ApiRateLimitPartitionKeys._ValidatedSessionItemKey
+		] = sessionData;
+	}
+
+	public static SessionData? GetValidatedSessionData(
+		HttpContext context
+	) {
+		return context.Items.TryGetValue(
+			ApiRateLimitPartitionKeys._ValidatedSessionItemKey,
+			out var value
+		)
+			? value as SessionData
+			: null;
 	}
 
 	public static void MarkSessionValidationAttempted(
@@ -142,6 +185,10 @@ internal sealed class
 		ApiRateLimitPartitionKeys.SetValidatedSession(
 			context,
 			sessionId
+		);
+		ApiRateLimitPartitionKeys.SetValidatedSessionData(
+			context,
+			sessionData
 		);
 
 		await this._Next(context);

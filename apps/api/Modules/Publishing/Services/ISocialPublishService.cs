@@ -1,4 +1,5 @@
 using PublyApp.Api.Modules.Publishing.Providers;
+using PublyApp.Api.Modules.SocialAccounts.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Services;
 
@@ -11,6 +12,13 @@ namespace PublyApp.Api.Modules.Publishing.Services;
 /// </summary>
 public interface ISocialPublishService {
 	Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken);
+
+	/// <summary>
+	/// Whether the network can be served on this route at all: asked before any session is
+	/// opened, so an unsupported network is refused at lookup instead of surfacing as an
+	/// account to reconnect (#2739).
+	/// </summary>
+	bool IsSupported(SocialProvider provider, DeliveryRoute route);
 
 	/// <summary>
 	/// READ-ONLY check of an ambiguous earlier write (#2176); never writes. The default

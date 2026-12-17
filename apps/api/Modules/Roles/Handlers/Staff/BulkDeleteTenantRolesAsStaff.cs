@@ -9,8 +9,8 @@ using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
@@ -70,7 +70,7 @@ public sealed class BulkDeleteTenantRolesAsStaff {
 				SelectSucceededIds: (result, requestedIds) => BulkSucceededIds.ExceptFailed(
 					requestedIds, result.FailedItems, item => item.RoleId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkRoleActionResult>(
-					AuditActions.TenantRoleBulkDeleted,
+					RoleAuditActions.Tenant.Role.Bulk.Deleted,
 					(result, requestedIds, _) => new {
 						TenantId = tenantIdGuid,
 						RequestedCount = requestedIds.Count,

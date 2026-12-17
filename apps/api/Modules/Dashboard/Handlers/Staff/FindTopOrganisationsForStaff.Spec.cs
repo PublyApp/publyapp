@@ -6,7 +6,8 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
+using PublyApp.Api.Modules.Tenants.Audit;
 
 using Xunit;
 
@@ -127,38 +128,38 @@ public sealed class FindTopOrganisationsForStaffSpec
 		// must count once, not twice.
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostUpdated,
+			PostAuditActions.Post.Updated,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantAlpha,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberAlpha,
-			AuditActions.PostDeleted,
+			PostAuditActions.Post.Deleted,
 			tenantAlpha,
 			inWindow
 		);
 		// Beta: one member entry inside the window, one outside it.
 		await this._SeedEntryAsync(
 			memberBeta,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			inWindow
 		);
 		await this._SeedEntryAsync(
 			memberBeta,
-			AuditActions.PostCreated,
+			PostAuditActions.Post.Created,
 			null,
 			new DateTime(
 				2020, 5, 31, 12, 0, 0, DateTimeKind.Utc
@@ -210,20 +211,20 @@ public sealed class FindTopOrganisationsForStaffSpec
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantAlpha,
 			day
 		);
 		await this._SeedEntryAsync(
 			staffUserId,
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			tenantBeta,
 			day
 		);
 		for (var index = 0; index < 2; index++) {
 			await this._SeedEntryAsync(
 				staffUserId,
-				AuditActions.TenantUpdated,
+				TenantAuditActions.Tenant.Updated,
 				tenantGamma,
 				day
 			);
@@ -271,7 +272,7 @@ public sealed class FindTopOrganisationsForStaffSpec
 				);
 			await this._SeedEntryAsync(
 				staffUserId,
-				AuditActions.TenantUpdated,
+				TenantAuditActions.Tenant.Updated,
 				tenantId,
 				day
 			);

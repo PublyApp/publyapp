@@ -358,195 +358,25 @@ describe('HistoryPage state DOM', () => {
 			query: fakeQuery({ isError: true }),
 		});
 
-		expect(screen.getByTestId('history-test-error')).toMatchInlineSnapshot(`
-			<div
-			  aria-live="assertive"
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="status"
-			  data-testid="history-test-error"
-			  data-tone="danger"
-			  role="alert"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="status"
-			    data-scale="inline"
-			    data-tone="danger"
-			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-36"
-			      viewBox="0 0 144 144"
-			    >
-			      <circle
-			        class="publy-status-ring"
-			        cx="72"
-			        cy="72"
-			        r="71.5"
-			      />
-			      <circle
-			        class="publy-status-ring publy-status-ring--inner"
-			        cx="72"
-			        cy="72"
-			        r="55.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="status"
-			      data-tone="danger"
-			    >
-			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-alert-triangle"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M12 9v4"
-			        />
-			        <path
-			          d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"
-			        />
-			        <path
-			          d="M12 16h.01"
-			        />
-			      </svg>
-			    </div>
-			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-4 text-xl focus:outline-none"
-			    >
-			      query-display-error-default
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      query-display-error-cause-unknown
-			    </p>
-			  </div>
-			  <div
-			    class="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center"
-			  >
-			    <button
-			      class="group/button relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 btn-primary-chrome bg-primary text-primary-foreground hover:bg-primary/80 gap-1.5 rounded-[var(--publy-radius-control)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-11 px-4"
-			      data-slot="button"
-			      tabindex="0"
-			      type="button"
-			    >
-			      <svg
-			        class="tabler-icon tabler-icon-refresh"
-			        data-icon="inline-start"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"
-			        />
-			        <path
-			          d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"
-			        />
-			      </svg>
-			      common:retry
-			    </button>
-			  </div>
-			</div>
-		`);
+		const alert = screen.getByTestId('history-test-error');
+		expect(alert.getAttribute('role')).toBe('alert');
+		expect(alert.getAttribute('aria-live')).toBe('assertive');
+		expect(within(alert).getByText('query-display-error-default')).toBeTruthy();
+		expect(
+			within(alert).getByText('query-display-error-cause-unknown'),
+		).toBeTruthy();
+		expect(
+			within(alert).getByRole('button', { name: 'common:retry' }),
+		).toBeTruthy();
 	});
 
 	test('empty', () => {
 		renderPage({ events: [] });
 
-		expect(screen.getByTestId('history-test-empty')).toMatchInlineSnapshot(`
-			<div
-			  class="publy-state-surface mx-auto w-full max-w-sm"
-			  data-presentation="empty"
-			  data-testid="history-test-empty"
-			  data-tone="neutral"
-			  role="status"
-			>
-			  <div
-			    aria-hidden="true"
-			    class="publy-state-icon-cluster"
-			    data-presentation="empty"
-			    data-scale="inline"
-			    data-tone="neutral"
-			  >
-			    <svg
-			      aria-hidden="true"
-			      class="absolute inset-0 size-[120px]"
-			      viewBox="0 0 120 120"
-			    >
-			      <circle
-			        class="publy-empty-ring"
-			        cx="60"
-			        cy="60"
-			        r="59.5"
-			      />
-			      <circle
-			        class="publy-empty-ring publy-empty-ring--inner"
-			        cx="60"
-			        cy="60"
-			        r="45.5"
-			      />
-			    </svg>
-			    <div
-			      class="publy-state-icon"
-			      data-presentation="empty"
-			      data-tone="neutral"
-			    >
-			      <svg
-			        aria-hidden="true"
-			        class="tabler-icon tabler-icon-inbox"
-			        fill="none"
-			        height="24"
-			        stroke="currentColor"
-			        stroke-linecap="round"
-			        stroke-linejoin="round"
-			        stroke-width="2"
-			        viewBox="0 0 24 24"
-			        width="24"
-			        xmlns="http://www.w3.org/2000/svg"
-			      >
-			        <path
-			          d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"
-			        />
-			        <path
-			          d="M4 13h3l3 3h4l3 -3h3"
-			        />
-			      </svg>
-			    </div>
-			  </div>
-			  <div>
-			    <div
-			      class="font-semibold text-balance mt-3 text-lg"
-			    >
-			      empty-title
-			    </div>
-			    <p
-			      class="mt-2 max-w-[380px] text-sm leading-normal text-pretty text-muted-foreground"
-			    >
-			      empty-text
-			    </p>
-			  </div>
-			</div>
-		`);
+		const empty = screen.getByTestId('history-test-empty');
+		expect(empty.getAttribute('role')).toBe('status');
+		expect(within(empty).getByText('empty-title')).toBeTruthy();
+		expect(within(empty).getByText('empty-text')).toBeTruthy();
 	});
 
 	test('data', () => {

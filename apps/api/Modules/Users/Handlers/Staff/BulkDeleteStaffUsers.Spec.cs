@@ -12,7 +12,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -503,7 +503,7 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 
 		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
 			db.Context,
-			AuditActions.StaffUserBulkDeleted,
+			UserAuditActions.Staff.User.Bulk.Deleted,
 			startedAt,
 			actorUserId
 		);

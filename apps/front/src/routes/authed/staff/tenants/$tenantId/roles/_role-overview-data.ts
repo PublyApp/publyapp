@@ -1,4 +1,4 @@
-import type { StaffTenantPermissionGroup } from '~/lib/query/staff-tenant-roles';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 
 type RoleGlanceModule = {
 	moduleKey: string;
@@ -31,7 +31,7 @@ export type RolePermissionGlance = {
 };
 
 export const buildRolePermissionGlance = (
-	groups: StaffTenantPermissionGroup[],
+	groups: PermissionGroup[],
 	grantedKeys: string[],
 ): RolePermissionGlance => {
 	const grantedKeySet = new Set(grantedKeys);

@@ -10,6 +10,8 @@ import { InvitationsRequestBuilderNavigationMetadata, InvitationsRequestBuilderR
 // @ts-ignore
 import { ReactivateRequestBuilderRequestsMetadata, type ReactivateRequestBuilder } from './reactivate/index.js';
 // @ts-ignore
+import { RestoreRequestBuilderRequestsMetadata, type RestoreRequestBuilder } from './restore/index.js';
+// @ts-ignore
 import { RolesRequestBuilderNavigationMetadata, RolesRequestBuilderRequestsMetadata, type RolesRequestBuilder } from './roles/index.js';
 // @ts-ignore
 import { SuspendRequestBuilderRequestsMetadata, type SuspendRequestBuilder } from './suspend/index.js';
@@ -36,6 +38,10 @@ export interface WithTenantItemRequestBuilder extends BaseRequestBuilder<WithTen
      * The reactivate property
      */
     get reactivate(): ReactivateRequestBuilder;
+    /**
+     * The restore property
+     */
+    get restore(): RestoreRequestBuilder;
     /**
      * The roles property
      */
@@ -127,6 +133,9 @@ export const WithTenantItemRequestBuilderNavigationMetadata: Record<Exclude<keyo
     },
     reactivate: {
         requestsMetadata: ReactivateRequestBuilderRequestsMetadata,
+    },
+    restore: {
+        requestsMetadata: RestoreRequestBuilderRequestsMetadata,
     },
     roles: {
         requestsMetadata: RolesRequestBuilderRequestsMetadata,

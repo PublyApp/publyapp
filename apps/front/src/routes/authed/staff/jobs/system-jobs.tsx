@@ -14,14 +14,12 @@ import {
 	resolveSize,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffDeadLettersQueryOptions,
-	staffJobPermissionsQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
 	toStaffSystemJobDefinitionRows,
 	useStaffSystemJobDefinitionsQuery,
+	staffJobsApi,
 } from '~/lib/query/staff-jobs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
@@ -75,7 +73,7 @@ const staffSystemJobsQueries = ({
 
 	return {
 		systemJobs: {
-			options: staffSystemJobDefinitionsQueryOptions,
+			options: staffJobsApi.systemJobs,
 			variables: {
 				q: search.q,
 				isEnabled: serverEnabled,
@@ -83,20 +81,20 @@ const staffSystemJobsQueries = ({
 			},
 		},
 		systemJobsOverview: {
-			options: staffSystemJobDefinitionsQueryOptions,
+			options: staffJobsApi.systemJobs,
 			variables: { size: 1 },
 		},
 		queue: {
-			options: staffJobQueueQueryOptions,
+			options: staffJobsApi.queue,
 			variables: { size: 1 },
 		},
 		deadLetters: {
-			options: staffDeadLettersQueryOptions,
+			options: staffJobsApi.deadLetters,
 			variables: { size: 1 },
 		},
 		permissions: {
-			options: staffJobPermissionsQueryOptions,
-			variables: {},
+			options: staffPermissionsApi.effective,
+			variables: undefined,
 		},
 	};
 };

@@ -5,7 +5,6 @@ import {
 	determineSessionScope,
 	determineSessionToken,
 	getSessionSurface,
-	getSurfaceRedirectCodeQueryKey,
 	shouldRenderAuthenticatedChrome,
 } from './session-scope';
 
@@ -107,16 +106,8 @@ describe('authenticated chrome validation gate', () => {
 		['/staff/staff-users', 'staff'],
 		['/tenant', 'tenant'],
 		['/login', 'other'],
-	])('maps %s to the %s surface query key', (pathname, expectedSurface) => {
-		const surface = getSessionSurface(pathname);
-
-		expect(surface).toBe(expectedSurface);
-		expect(getSurfaceRedirectCodeQueryKey(surface)).toEqual([
-			'front',
-			'auth',
-			'surface-redirect-code',
-			expectedSurface,
-		]);
+	])('maps %s to the %s surface', (pathname, expectedSurface) => {
+		expect(getSessionSurface(pathname)).toBe(expectedSurface);
 	});
 
 	test('shows authenticated chrome only after the existing session query proves validity', () => {

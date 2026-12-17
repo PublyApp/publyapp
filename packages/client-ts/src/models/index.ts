@@ -440,6 +440,12 @@ export interface BulkRemoveTenantUsersResult extends AdditionalDataHolder, Parsa
      */
     succeededCount?: number | null;
 }
+export interface BulkRestoreTenantsAsStaffBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The tenantIds property
+     */
+    tenantIds?: UntypedNode | null;
+}
 export interface BulkRevokeStaffInvitationsBody extends AdditionalDataHolder, Parsable {
     /**
      * The invitationIds property
@@ -611,6 +617,16 @@ export interface BulkTenantActionResult extends AdditionalDataHolder, Parsable {
      * The succeededCount property
      */
     succeededCount?: number | null;
+}
+export interface ChangeOwnPasswordBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The currentPassword property
+     */
+    currentPassword?: UntypedNode | null;
+    /**
+     * The newPassword property
+     */
+    newPassword?: UntypedNode | null;
 }
 export interface CheckEmailVerificationTokenResult extends AdditionalDataHolder, Parsable {
     /**
@@ -949,6 +965,15 @@ export function createBulkRemoveTenantUsersResultFromDiscriminatorValue(parseNod
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkRestoreTenantsAsStaffBody}
+ */
+// @ts-ignore
+export function createBulkRestoreTenantsAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkRestoreTenantsAsStaffBody;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {BulkRevokeStaffInvitationsBody}
  */
 // @ts-ignore
@@ -1089,6 +1114,15 @@ export function createBulkTenantActionFailedItemFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createBulkTenantActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkTenantActionResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ChangeOwnPasswordBody}
+ */
+// @ts-ignore
+export function createChangeOwnPasswordBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoChangeOwnPasswordBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1665,6 +1699,15 @@ export function createGetTenantAsStaffResultFromDiscriminatorValue(parseNode: Pa
 // @ts-ignore
 export function createGetTenantRoleByIdResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoGetTenantRoleByIdResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {GetTenantRoleForTenantResponse}
+ */
+// @ts-ignore
+export function createGetTenantRoleForTenantResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoGetTenantRoleForTenantResponse;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3843,6 +3886,17 @@ export function deserializeIntoBulkRemoveTenantUsersResult(bulkRemoveTenantUsers
 }
 /**
  * The deserialization information for the current model
+ * @param BulkRestoreTenantsAsStaffBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkRestoreTenantsAsStaffBody(bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "tenantIds": n => { bulkRestoreTenantsAsStaffBody.tenantIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param BulkRevokeStaffInvitationsBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -4034,6 +4088,18 @@ export function deserializeIntoBulkTenantActionResult(bulkTenantActionResult: Pa
         "failedCount": n => { bulkTenantActionResult.failedCount = n.getNumberValue(); },
         "failedItems": n => { bulkTenantActionResult.failedItems = n.getCollectionOfObjectValues<BulkTenantActionFailedItem>(createBulkTenantActionFailedItemFromDiscriminatorValue); },
         "succeededCount": n => { bulkTenantActionResult.succeededCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param ChangeOwnPasswordBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoChangeOwnPasswordBody(changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "currentPassword": n => { changeOwnPasswordBody.currentPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "newPassword": n => { changeOwnPasswordBody.newPassword = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
     }
 }
 /**
@@ -4922,6 +4988,18 @@ export function deserializeIntoGetTenantRoleByIdResponse(getTenantRoleByIdRespon
 }
 /**
  * The deserialization information for the current model
+ * @param GetTenantRoleForTenantResponse The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoGetTenantRoleForTenantResponse(getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "permissionKeys": n => { getTenantRoleForTenantResponse.permissionKeys = n.getCollectionOfPrimitiveValues<string>("string"); },
+        "role": n => { getTenantRoleForTenantResponse.role = n.getObjectValue<TenantRoleItem>(createTenantRoleItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param GetTenantUsageAsStaffResult The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -5418,7 +5496,10 @@ export function deserializeIntoPublicationListItem(publicationListItem: Partial<
         "destinationCount": n => { publicationListItem.destinationCount = n.getNumberValue(); },
         "externalUrl": n => { publicationListItem.externalUrl = n.getStringValue(); },
         "failureCategory": n => { publicationListItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { publicationListItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { publicationListItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { publicationListItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { publicationListItem.failureSegmentTotal = n.getNumberValue(); },
         "id": n => { publicationListItem.id = n.getGuidValue(); },
         "lastError": n => { publicationListItem.lastError = n.getStringValue(); },
         "postExcerpt": n => { publicationListItem.postExcerpt = n.getStringValue(); },
@@ -5841,7 +5922,10 @@ export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
         "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
+        "failureImage": n => { scheduledPublicationItem.failureImage = n.getNumberValue(); },
         "failureReason": n => { scheduledPublicationItem.failureReason = n.getStringValue(); },
+        "failureSegment": n => { scheduledPublicationItem.failureSegment = n.getNumberValue(); },
+        "failureSegmentTotal": n => { scheduledPublicationItem.failureSegmentTotal = n.getNumberValue(); },
         "lastError": n => { scheduledPublicationItem.lastError = n.getStringValue(); },
         "postBodyPreview": n => { scheduledPublicationItem.postBodyPreview = n.getStringValue(); },
         "postId": n => { scheduledPublicationItem.postId = n.getGuidValue(); },
@@ -6460,6 +6544,7 @@ export function deserializeIntoTenantAsStaffListItem(tenantAsStaffListItem: Part
         "connectedAccountsCount": n => { tenantAsStaffListItem.connectedAccountsCount = n.getNumberValue(); },
         "createdAt": n => { tenantAsStaffListItem.createdAt = n.getDateValue(); },
         "defaultLocale": n => { tenantAsStaffListItem.defaultLocale = n.getStringValue(); },
+        "deletedAt": n => { tenantAsStaffListItem.deletedAt = n.getDateValue(); },
         "id": n => { tenantAsStaffListItem.id = n.getGuidValue(); },
         "isLinkedToUser": n => { tenantAsStaffListItem.isLinkedToUser = n.getBooleanValue(); },
         "lastActivityAt": n => { tenantAsStaffListItem.lastActivityAt = n.getDateValue(); },
@@ -6663,6 +6748,7 @@ export function deserializeIntoTenantSettingsGeneralResult(tenantSettingsGeneral
 export function deserializeIntoTenantStatusPanelCountsResponse(tenantStatusPanelCountsResponse: Partial<TenantStatusPanelCountsResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "active": n => { tenantStatusPanelCountsResponse.active = n.getNumberValue(); },
+        "archived": n => { tenantStatusPanelCountsResponse.archived = n.getNumberValue(); },
         "pending": n => { tenantStatusPanelCountsResponse.pending = n.getNumberValue(); },
         "suspended": n => { tenantStatusPanelCountsResponse.suspended = n.getNumberValue(); },
     }
@@ -7716,6 +7802,16 @@ export interface GetTenantRoleByIdResponse extends AdditionalDataHolder, Parsabl
      */
     role?: TenantRoleItem | null;
 }
+export interface GetTenantRoleForTenantResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * Stored permission keys. Empty for the full-access role, which grantseverything without storing rows: read `Role.IsFullAccess` first.
+     */
+    permissionKeys?: string[] | null;
+    /**
+     * The role property
+     */
+    role?: TenantRoleItem | null;
+}
 export interface GetTenantUsageAsStaffResult extends AdditionalDataHolder, Parsable {
     /**
      * Freshness contract: the UTC instant this snapshot was computed at. TheUI renders it next to the numbers so a stale payload never poses asfresh data (transparent-failure/honesty product rule).
@@ -8467,9 +8563,21 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * The id property
      */
@@ -8922,9 +9030,21 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     failureCategory?: string | null;
     /**
+     * Missing image (1-based) for the failure sentence (#2653), else null.
+     */
+    failureImage?: number | null;
+    /**
      * Stable code for the sentence the failure carries (#2653), else null.
      */
     failureReason?: string | null;
+    /**
+     * Failing thread segment (1-based) for the failure sentence (#2653), else null.
+     */
+    failureSegment?: number | null;
+    /**
+     * Thread length for the failure sentence (#2653), else null.
+     */
+    failureSegmentTotal?: number | null;
     /**
      * Sanitised, ≤ 2 KB, provider-written failure cause for Failed/Paused rows; null when theprovider gave none (the client then shows the category's translated message, #2653).Surfaces verbatim through the wire so the queue/calendar/history UI canshow a plain-words reason plus a truthful next action (transparentfailure cause). Null on every other status — the entity invariantclears the stored LastError on every non-failure transition. Alreadysanitised by LastErrorSanitiser before storage.
      */
@@ -9442,6 +9562,18 @@ export function serializeBulkRemoveTenantUsersResult(writer: SerializationWriter
 }
 /**
  * Serializes information the current object
+ * @param BulkRestoreTenantsAsStaffBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkRestoreTenantsAsStaffBody(writer: SerializationWriter, bulkRestoreTenantsAsStaffBody: Partial<BulkRestoreTenantsAsStaffBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkRestoreTenantsAsStaffBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("tenantIds", bulkRestoreTenantsAsStaffBody.tenantIds);
+    writer.writeAdditionalData(bulkRestoreTenantsAsStaffBody.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param BulkRevokeStaffInvitationsBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -9650,6 +9782,19 @@ export function serializeBulkTenantActionResult(writer: SerializationWriter, bul
     writer.writeCollectionOfObjectValues<BulkTenantActionFailedItem>("failedItems", bulkTenantActionResult.failedItems, serializeBulkTenantActionFailedItem);
     writer.writeNumberValue("succeededCount", bulkTenantActionResult.succeededCount);
     writer.writeAdditionalData(bulkTenantActionResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param ChangeOwnPasswordBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeChangeOwnPasswordBody(writer: SerializationWriter, changeOwnPasswordBody: Partial<ChangeOwnPasswordBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!changeOwnPasswordBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("currentPassword", changeOwnPasswordBody.currentPassword);
+    writer.writeObjectValue("newPassword", changeOwnPasswordBody.newPassword);
+    writer.writeAdditionalData(changeOwnPasswordBody.additionalData);
 }
 /**
  * Serializes information the current object
@@ -10601,6 +10746,19 @@ export function serializeGetTenantRoleByIdResponse(writer: SerializationWriter, 
 }
 /**
  * Serializes information the current object
+ * @param GetTenantRoleForTenantResponse The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeGetTenantRoleForTenantResponse(writer: SerializationWriter, getTenantRoleForTenantResponse: Partial<GetTenantRoleForTenantResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!getTenantRoleForTenantResponse || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfPrimitiveValues<string>("permissionKeys", getTenantRoleForTenantResponse.permissionKeys);
+    writer.writeObjectValue<TenantRoleItem>("role", getTenantRoleForTenantResponse.role, serializeTenantRoleItem);
+    writer.writeAdditionalData(getTenantRoleForTenantResponse.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param GetTenantUsageAsStaffResult The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -11128,7 +11286,10 @@ export function serializePublicationListItem(writer: SerializationWriter, public
     writer.writeNumberValue("destinationCount", publicationListItem.destinationCount);
     writer.writeStringValue("externalUrl", publicationListItem.externalUrl);
     writer.writeStringValue("failureCategory", publicationListItem.failureCategory);
+    writer.writeNumberValue("failureImage", publicationListItem.failureImage);
     writer.writeStringValue("failureReason", publicationListItem.failureReason);
+    writer.writeNumberValue("failureSegment", publicationListItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", publicationListItem.failureSegmentTotal);
     writer.writeGuidValue("id", publicationListItem.id);
     writer.writeStringValue("lastError", publicationListItem.lastError);
     writer.writeStringValue("postExcerpt", publicationListItem.postExcerpt);
@@ -11583,7 +11744,10 @@ export function serializeScheduledPublicationItem(writer: SerializationWriter, s
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
     writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);
+    writer.writeNumberValue("failureImage", scheduledPublicationItem.failureImage);
     writer.writeStringValue("failureReason", scheduledPublicationItem.failureReason);
+    writer.writeNumberValue("failureSegment", scheduledPublicationItem.failureSegment);
+    writer.writeNumberValue("failureSegmentTotal", scheduledPublicationItem.failureSegmentTotal);
     writer.writeStringValue("lastError", scheduledPublicationItem.lastError);
     writer.writeStringValue("postBodyPreview", scheduledPublicationItem.postBodyPreview);
     writer.writeGuidValue("postId", scheduledPublicationItem.postId);
@@ -12242,6 +12406,7 @@ export function serializeTenantAsStaffListItem(writer: SerializationWriter, tena
     writer.writeNumberValue("connectedAccountsCount", tenantAsStaffListItem.connectedAccountsCount);
     writer.writeDateValue("createdAt", tenantAsStaffListItem.createdAt);
     writer.writeStringValue("defaultLocale", tenantAsStaffListItem.defaultLocale);
+    writer.writeDateValue("deletedAt", tenantAsStaffListItem.deletedAt);
     writer.writeGuidValue("id", tenantAsStaffListItem.id);
     writer.writeBooleanValue("isLinkedToUser", tenantAsStaffListItem.isLinkedToUser);
     writer.writeDateValue("lastActivityAt", tenantAsStaffListItem.lastActivityAt);
@@ -12457,6 +12622,7 @@ export function serializeTenantSettingsGeneralResult(writer: SerializationWriter
 export function serializeTenantStatusPanelCountsResponse(writer: SerializationWriter, tenantStatusPanelCountsResponse: Partial<TenantStatusPanelCountsResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantStatusPanelCountsResponse || isSerializingDerivedType) { return; }
     writer.writeNumberValue("active", tenantStatusPanelCountsResponse.active);
+    writer.writeNumberValue("archived", tenantStatusPanelCountsResponse.archived);
     writer.writeNumberValue("pending", tenantStatusPanelCountsResponse.pending);
     writer.writeNumberValue("suspended", tenantStatusPanelCountsResponse.suspended);
     writer.writeAdditionalData(tenantStatusPanelCountsResponse.additionalData);
@@ -13798,6 +13964,10 @@ export interface TenantAsStaffListItem extends AdditionalDataHolder, Parsable {
      */
     defaultLocale?: string | null;
     /**
+     * The deletedAt property
+     */
+    deletedAt?: Date | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -14157,6 +14327,10 @@ export interface TenantStatusPanelCountsResponse extends AdditionalDataHolder, P
      * The active property
      */
     active?: number | null;
+    /**
+     * The archived property
+     */
+    archived?: number | null;
     /**
      * The pending property
      */

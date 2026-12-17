@@ -73,12 +73,8 @@ vi.mock('~/lib/query/tenant-scheduled-publications', () => ({
 	toScheduledPublicationRows: (data: unknown) => data ?? [],
 }));
 
-vi.mock('~/lib/query/tenant-permissions', () => ({
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => mocks.canPublish,
-	}),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'ready', can: () => mocks.canPublish }),
 }));
 
 vi.mock('~/lib/query/tenant-publication-renditions', async (importActual) => ({

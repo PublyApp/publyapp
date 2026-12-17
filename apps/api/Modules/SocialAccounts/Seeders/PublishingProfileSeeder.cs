@@ -6,6 +6,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Publishing.Providers.Fakes;
 using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.SocialAccounts.Seeders;
@@ -89,99 +90,148 @@ public class PublishingProfileSeeder : IEntitySeeder {
 		];
 
 		foreach (var tenant in tenants) {
-			if (!tenant.Id.HasValue) {
-				continue;
-			}
-			var tenantId = tenant.GetRequiredId();
+			await this._SeedTenantAsync(dbContext, tenant, publishKeys, cancellationToken);
+		}
+	}
 
-			// Every NON-admin member of this tenant gets the publishing role.
-			// Admins are deliberately untouched: their bypass is pinned elsewhere and
-			// granting extra keys to them would prove nothing.
-			var nonAdminAccounts = await dbContext.UserAccount
-				.Where(ua => ua.TenantId == tenantId
-					&& !ua.IsDeleted
-					&& ua.Scope == AccountScope.Tenant
-					&& !dbContext.UserAccountRole.Any(uap =>
-						uap.UserAccountId == ua.Id
-						&& !uap.Role.IsDeleted
-						&& uap.Role.IsFullAccess))
-				.ToDictionaryAsync(ua => ua.GetRequiredId(), ua => ua.UserId, cancellationToken);
-			if (nonAdminAccounts.Count == 0) {
-				continue;
-			}
+	private async Task _SeedTenantAsync(
+		AppDbContext dbContext,
+		Tenant tenant,
+		string[] publishKeys,
+		CancellationToken cancellationToken
+	) {
+		if (!tenant.Id.HasValue) {
+			return;
+		}
+		var tenantId = tenant.GetRequiredId();
 
-			// Materialised client-side key set: EF Core translates List/HashSet
-			// .Contains(...) to SQL `IN (...)` but cannot translate Dictionary
-			// .ContainsKey(...) inside a query (runtime translation failure).
-			var nonAdminAccountIds = nonAdminAccounts.Keys.ToHashSet();
+		// Every NON-admin member of this tenant gets the publishing role.
+		// Admins are deliberately untouched: their bypass is pinned elsewhere and
+		// granting extra keys to them would prove nothing.
+		var nonAdminAccounts = await dbContext.UserAccount
+			.Where(UserAccount.IsLiveTenantMembership)
+			.Where(ua => ua.TenantId == tenantId
+				&& !dbContext.UserAccountRole.Any(uap =>
+					uap.UserAccountId == ua.Id
+					&& !uap.Role.IsDeleted
+					&& uap.Role.IsFullAccess))
+			.ToDictionaryAsync(ua => ua.GetRequiredId(), ua => ua.UserId, cancellationToken);
+		if (nonAdminAccounts.Count == 0) {
+			return;
+		}
 
-			var roleName = PublishingProfileSeeder._PublishingProfileName(tenant.Code);
-			var role = await dbContext.Role
-				.Where(p => p.Name == roleName && p.Scope == RoleScope.Tenant)
-				.SingleOrDefaultAsync(cancellationToken);
+		var role = await PublishingProfileSeeder._EnsureRoleAsync(
+			dbContext,
+			tenant,
+			tenantId,
+			cancellationToken
+		);
+		var roleId = role.GetRequiredId();
 
-			if (role is null) {
-				role = Role.CreateTenantRole(
-					tenantId,
-					roleName,
-					"e2e-only publishing permissions for seeded tenant members"
-				);
-				role.ValidateRoleType();
-				dbContext.Role.Add(role);
-				await dbContext.SaveChangesAsync(cancellationToken);
-			}
+		var grantedKeys = await PublishingProfileSeeder._GrantMissingKeysAsync(
+			dbContext,
+			roleId,
+			publishKeys,
+			cancellationToken
+		);
+		// Materialised client-side key set: EF Core translates List/HashSet
+		// .Contains(...) to SQL `IN (...)` but cannot translate Dictionary
+		// .ContainsKey(...) inside a query (runtime translation failure).
+		var grantedLinks = await PublishingProfileSeeder._LinkMissingAccountsAsync(
+			dbContext,
+			roleId,
+			nonAdminAccounts.Keys.ToHashSet(),
+			cancellationToken
+		);
 
-			var roleId = role.GetRequiredId();
-			// Per-role idempotency: compare against what THIS role already holds,
-			// never against a global key list (other roles legitimately carry keys).
-			var existingRoleKeys = await dbContext.RolePermission
-				.Where(pp => pp.RoleId == roleId)
-				.Select(pp => pp.PermissionKey)
-				.ToListAsync(cancellationToken);
-			var heldKeys = existingRoleKeys.ToHashSet();
+		if (grantedKeys || grantedLinks) {
+			await this._SaveIgnoringDuplicatesAsync(dbContext, cancellationToken);
+		}
+	}
 
-			var grantedAny = false;
-			foreach (var key in publishKeys) {
-				if (heldKeys.Contains(key)) {
-					continue;
-				}
+	private static async Task<Role> _EnsureRoleAsync(
+		AppDbContext dbContext,
+		Tenant tenant,
+		Guid tenantId,
+		CancellationToken cancellationToken
+	) {
+		var roleName = PublishingProfileSeeder._PublishingProfileName(tenant.Code);
+		var role = await dbContext.Role
+			.Where(p => p.Name == roleName && p.Scope == RoleScope.Tenant)
+			.SingleOrDefaultAsync(cancellationToken);
+		if (role is not null) {
+			return role;
+		}
 
-				dbContext.RolePermission.Add(new RolePermission {
-					RoleId = roleId,
-					PermissionKey = key,
-				});
-				grantedAny = true;
-			}
+		role = Role.CreateTenantRole(
+			tenantId,
+			roleName,
+			"e2e-only publishing permissions for seeded tenant members"
+		);
+		role.ValidateRoleType();
+		dbContext.Role.Add(role);
+		await dbContext.SaveChangesAsync(cancellationToken);
+		return role;
+	}
 
-			var existingLinks = await dbContext.UserAccountRole
-				.Where(link => nonAdminAccountIds.Contains(link.UserAccountId)
-					&& link.RoleId == roleId)
-				.Select(link => link.UserAccountId)
-				.ToListAsync(cancellationToken);
-			var linkedAccountIds = existingLinks.ToHashSet();
+	// Per-role idempotency: compare against what THIS role already holds,
+	// never against a global key list (other roles legitimately carry keys).
+	private static async Task<bool> _GrantMissingKeysAsync(
+		AppDbContext dbContext,
+		Guid roleId,
+		string[] publishKeys,
+		CancellationToken cancellationToken
+	) {
+		var heldKeys = (await dbContext.RolePermission
+			.Where(pp => pp.RoleId == roleId)
+			.Select(pp => pp.PermissionKey)
+			.ToListAsync(cancellationToken)).ToHashSet();
 
-			foreach (var accountId in nonAdminAccounts.Keys) {
-				if (linkedAccountIds.Contains(accountId)) {
-					continue;
-				}
+		var grantedAny = false;
+		foreach (var key in publishKeys.Where(key => !heldKeys.Contains(key))) {
+			dbContext.RolePermission.Add(new RolePermission {
+				RoleId = roleId,
+				PermissionKey = key,
+			});
+			grantedAny = true;
+		}
+		return grantedAny;
+	}
 
-				dbContext.UserAccountRole.Add(new UserAccountRole {
-					UserAccountId = accountId,
-					RoleId = roleId,
-				});
-				grantedAny = true;
-			}
+	private static async Task<bool> _LinkMissingAccountsAsync(
+		AppDbContext dbContext,
+		Guid roleId,
+		HashSet<Guid> nonAdminAccountIds,
+		CancellationToken cancellationToken
+	) {
+		var linkedAccountIds = (await dbContext.UserAccountRole
+			.Where(link => nonAdminAccountIds.Contains(link.UserAccountId)
+				&& link.RoleId == roleId)
+			.Select(link => link.UserAccountId)
+			.ToListAsync(cancellationToken)).ToHashSet();
 
-			if (grantedAny) {
-				try {
-					await dbContext.SaveChangesAsync(cancellationToken);
-				} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
-					this._Logger.LogWarning(
-						ex,
-						"Duplicate publishing-role rows detected during seeding; skipping insert."
-					);
-				}
-			}
+		var grantedAny = false;
+		foreach (var accountId in nonAdminAccountIds.Where(id => !linkedAccountIds.Contains(id))) {
+			dbContext.UserAccountRole.Add(new UserAccountRole {
+				UserAccountId = accountId,
+				RoleId = roleId,
+			});
+			grantedAny = true;
+		}
+		return grantedAny;
+	}
+
+	private async Task _SaveIgnoringDuplicatesAsync(
+		AppDbContext dbContext,
+		CancellationToken cancellationToken
+	) {
+		try {
+			await dbContext.SaveChangesAsync(cancellationToken);
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex)) {
+			this._Logger.LogWarning(
+				ex,
+				"Duplicate publishing-role rows detected during seeding; skipping insert."
+			);
 		}
 	}
 

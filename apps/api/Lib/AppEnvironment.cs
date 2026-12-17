@@ -115,6 +115,10 @@ public class AppEnvironment {
 	// per-minute bucket instead of sharing the general authenticated one.
 	public int SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT { get; }
 	public int SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS { get; }
+	// Change-own-password asks for the current password, so it is a guessing
+	// surface for a stolen session: few attempts per window, per user.
+	public int CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT { get; }
+	public int CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS { get; }
 
 	// Distributed rate limiting (#953): which store backs the shared fixed-window
 	// counters. 'postgres' (default) makes N replicas share one budget per
@@ -198,9 +202,12 @@ public class AppEnvironment {
 
 	// ========== Constants (hardcoded, not from environment) ==========
 #pragma warning disable CA1822
+	public const int DEFAULT_PAGE_LIMIT = 100;
+
+	// Bridge for five callers above the function cap; removed by #2830.
 	public int PAGINATION_DEFAULT_LIMIT {
 		get {
-			return 100;
+			return AppEnvironment.DEFAULT_PAGE_LIMIT;
 		}
 	}
 
@@ -380,6 +387,8 @@ public class AppEnvironment {
 		int socialConnectRateLimitWindowSeconds,
 		int systemJobTriggerRateLimitPermitLimit,
 		int systemJobTriggerRateLimitWindowSeconds,
+		int credentialChangeRateLimitPermitLimit,
+		int credentialChangeRateLimitWindowSeconds,
 		string rateLimitCounterStore,
 		AppRole role,
 		int jobQueueBatchSize,
@@ -477,6 +486,10 @@ public class AppEnvironment {
 			systemJobTriggerRateLimitPermitLimit;
 		this.SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS =
 			systemJobTriggerRateLimitWindowSeconds;
+		this.CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT =
+			credentialChangeRateLimitPermitLimit;
+		this.CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS =
+			credentialChangeRateLimitWindowSeconds;
 		this.RATE_LIMIT_COUNTER_STORE = rateLimitCounterStore;
 		this.Role = role;
 		this.JOB_QUEUE_BATCH_SIZE = jobQueueBatchSize;
@@ -700,6 +713,15 @@ public class AppEnvironment {
 				systemJobTriggerRateLimitWindowSeconds: AppEnvironment._GetOptionalInt(
 					nameof(AppEnvironment.SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS),
 					60
+				),
+				// Change-own-password: 5 attempts per 15 minutes per user by default.
+				credentialChangeRateLimitPermitLimit: AppEnvironment._GetOptionalInt(
+					nameof(AppEnvironment.CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT),
+					5
+				),
+				credentialChangeRateLimitWindowSeconds: AppEnvironment._GetOptionalInt(
+					nameof(AppEnvironment.CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS),
+					900
 				),
 				// Optional (#953): defaults to postgres so scaling to a second replica
 				// still yields one fleet-wide budget per partition; 'memory' is the
@@ -1368,6 +1390,16 @@ public class AppEnvironmentValidator : AbstractValidator<AppEnvironment> {
 			.InclusiveBetween(1, 3600)
 			.WithMessage(
 				"SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS must be between 1 and 3600");
+
+		this.RuleFor(x => x.CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT)
+			.InclusiveBetween(1, 1000)
+			.WithMessage(
+				"CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT must be between 1 and 1000");
+
+		this.RuleFor(x => x.CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS)
+			.InclusiveBetween(1, 86_400)
+			.WithMessage(
+				"CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS must be between 1 and 86400");
 
 		// APP_ROLE is already parsed to a defined enum by _GetOptionalAppRole (which
 		// fails fast on any other string); this rule is defense-in-depth against an

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -40,7 +41,7 @@ public class PermissionService : IPermissionService {
 		// deleted when unassigned, so row existence is the active membership state.
 		// JUSTIFIED cross-tenant: staff roles carry no tenant, so the staff actor's own roles
 		// must stay visible on a context scoped to a tenant by a staff route.
-		return await this._Context.Set<RolePermission>()
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Staff))
 			.Join(
 				this._Context.Set<UserAccountRole>().IgnoreQueryFilters([AppDbContext.TenantFilterName]),
 				pp => pp.RoleId,
@@ -73,17 +74,17 @@ public class PermissionService : IPermissionService {
 		}
 
 		// Tenant-scoped auth uses the same row-existence contract as staff auth.
-		return await this._Context.Set<RolePermission>()
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Tenant))
 			.Join(this._Context.Set<UserAccountRole>(),
 				pp => pp.RoleId,
 				uap => uap.RoleId,
 				(pp, uap) => new { pp.PermissionKey, uap.UserAccountId })
-			.Join(this._Context.Set<UserAccount>().Where(ua => !ua.IsDeleted && ua.Status != AccountStatus.Suspended),
+			.Join(this._Context.Set<UserAccount>().Where(UserAccount.IsLiveTenantMembership).Where(ua => ua.Status != AccountStatus.Suspended),
 				joined => joined.UserAccountId,
 				ua => ua.Id,
-				(joined, ua) => new { joined.PermissionKey, ua.UserId, ua.TenantId, ua.Scope })
+				(joined, ua) => new { joined.PermissionKey, ua.UserId, ua.TenantId })
 			// Kept: TenantId here is UserAccount.TenantId (UserAccount is not tenant-filtered), joined to UserAccountRole.
-			.Where(x => x.UserId == userId && x.TenantId == tenantId && x.Scope == AccountScope.Tenant)
+			.Where(x => x.UserId == userId && x.TenantId == tenantId)
 			.Select(x => x.PermissionKey)
 			.Distinct()
 			.ToHashSetAsync();
@@ -95,7 +96,7 @@ public class PermissionService : IPermissionService {
 	public async Task<HashSet<string>> GetProjectPermissionsAsync(Guid userId, Guid tenantId, Guid projectId) {
 		// Project permissions still travel through role membership, so the two junction
 		// tables remain the only active-state filters before account scope checks.
-		return await this._Context.Set<RolePermission>()
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(PermissionScope.Project))
 			.Join(this._Context.Set<UserAccountRole>(),
 				pp => pp.RoleId,
 				uap => uap.RoleId,
@@ -123,7 +124,7 @@ public class PermissionService : IPermissionService {
 		}
 
 		// A missing RolePermission row is the only revoked state for a role permission.
-		return await this._Context.Set<RolePermission>()
+		return await this._Context.Set<RolePermission>().Where(RolePermission.GrantsIn(null))
 			.Where(pp => roleIds.Contains(pp.RoleId))
 			.Select(pp => pp.PermissionKey)
 			.Distinct()

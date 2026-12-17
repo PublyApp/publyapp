@@ -1,6 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '~/lib/format-bytes';
 
+import { asPositiveInteger, asText } from './problem-extensions';
+import {
+	isPublishContentProblem,
+	translatePublishContentProblem,
+} from './publish-content-problem-message';
+
 const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
 
 /**
@@ -8,8 +14,7 @@ const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
  * `detail`, so showing it instead loses nothing. Every other key keeps the
  * `detail` (the owner's "transparent failure causes" rule): the generic status
  * keys (`bad-request`, `not-found`, `unprocessable-entity`, ...) translate to a
- * bare status name, and keys like `publish-content-too-long` have a detail that
- * carries the limit and the destination.
+ * bare status name.
  */
 const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 	'publication-rendition-locked',
@@ -29,7 +34,6 @@ const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 ]);
 
 const RENDITION_INVALID_PROBLEM = 'publish-rendition-invalid';
-const PUBLISH_PROVIDER_DISABLED_PROBLEM = 'publish-provider-disabled';
 const SEGMENT_BLANK_PROBLEM = 'post-segment-blank';
 // The handler's own refusal and Kestrel's transport 413 on an upload endpoint.
 const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
@@ -38,20 +42,17 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
 
-const asText = (value: unknown): string | undefined =>
-	typeof value === 'string' && value.length > 0 ? value : undefined;
-
-const asPositiveInteger = (value: unknown): number | undefined =>
-	typeof value === 'number' && Number.isInteger(value) && value > 0
-		? value
-		: undefined;
-
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
  * backend `translationKey`, or `undefined` to keep the API's own `detail`.
  *
  * - English UI: `undefined`, except the too-large image refusals, which are built
- *   from `maxBytes` like the French one so a limit reads the same everywhere.
+ *   from `maxBytes` like the French one so a limit reads the same everywhere, and
+ *   the publish-time content refusals (see below).
+ * - The publish-time content refusals (`publish-content-too-long`, `publish-media-required`,
+ *   ...) are built in both languages from the problem's structured members (provider,
+ *   limit, actual, unit, image index, accepted types, segment, destination); without
+ *   them the `detail` stays.
  * - A key whose translation is as informative as the detail resolves through
  *   the always-loaded `response-message` namespace.
  * - `post-segment-blank` is built from the problem's `segmentNumber`, so the message
@@ -107,21 +108,23 @@ export const useResponseMessageTranslator = () => {
 			});
 		}
 
+		// The publish-time content refusals carry the key and structured members only: the
+		// sentence is built here, in both languages (#2653).
+		if (isPublishContentProblem(translationKey)) {
+			return translatePublishContentProblem(
+				t,
+				i18n.language,
+				translationKey,
+				extensions,
+			);
+		}
+
 		if (isEnglish) {
 			return undefined;
 		}
 
 		if (translationKey === RENDITION_INVALID_PROBLEM) {
 			return translateRenditionInvalid(extensions);
-		}
-
-		if (translationKey === PUBLISH_PROVIDER_DISABLED_PROBLEM) {
-			// Built from the structured provider name, so the message still names it.
-			const provider = asText(extensions.providerLabel);
-			if (provider === undefined) {
-				return undefined;
-			}
-			return t(translationKey, { ns: RESPONSE_MESSAGE_NAMESPACE, provider });
 		}
 
 		// Names the empty follow-up by its number in the thread (#2181).

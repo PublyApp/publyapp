@@ -27,13 +27,8 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<(qc: unknown, tenantId: string) => Promise<void>>(),
 }));
 
-vi.mock('~/lib/query/tenant-permissions', () => ({
-	POSTS_PUBLISH: 'tenant.posts.publish',
-	SOCIAL_ACCOUNTS_PUBLISH: 'tenant.socialaccounts.publish',
-	useTenantPermissions: () => ({
-		permissions: [],
-		hasPermission: () => true,
-	}),
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({ status: 'ready', can: () => true }),
 }));
 vi.mock('~/lib/query/tenant-publications', () => ({
 	publishNowMutation: { mutationFn: mocks.publishNow },

@@ -29,7 +29,7 @@ const MissingRoleView = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('staff-role-not-found')}
 			description={t('staff-role-not-found-description')}
@@ -58,7 +58,7 @@ export const RoleDetailsError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-staff-role')}
 			description={t('problem-loading-staff-role-details')}

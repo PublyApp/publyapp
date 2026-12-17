@@ -20,7 +20,7 @@ import {
 	toTenantPostRows,
 	type TenantPostRow,
 } from '~/lib/query/tenant-posts';
-import { tenantProjectsQueryOptions } from '~/lib/query/tenant-projects';
+import { tenantProjectsApi } from '~/lib/query/tenant-projects';
 import { tenantPublishTargetsQueryOptions } from '~/lib/query/tenant-publish-targets';
 import {
 	resolveWorkspaceTenantIdFromCache,
@@ -65,7 +65,7 @@ const postDraftsQueries = ({
 			tenantId,
 		},
 	},
-	projects: { options: tenantProjectsQueryOptions, variables: { tenantId } },
+	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	publishTargets: {
 		options: tenantPublishTargetsQueryOptions,
 		variables: { tenantId, projectId: null },

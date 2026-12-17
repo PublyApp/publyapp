@@ -19,6 +19,7 @@ import {
 } from '@org/shared-ts/lib/session/parse';
 import type { ParsedSessionTokens } from '@org/shared-ts/lib/session/parse';
 
+import { readBrowserCookies } from '../browser-cookie/browser-cookie';
 import { getPublicEnv, getServerEnv } from '../env';
 
 type SessionScope = 'tenant' | 'staff';
@@ -68,16 +69,8 @@ type ClientManagerOptions = {
 	sessionTokenProvider?: SessionTokenProvider;
 };
 
-const getDefaultCookieValue = (): string | undefined => {
-	if (typeof document === 'undefined') {
-		return undefined;
-	}
-
-	return document.cookie;
-};
-
 const defaultSessionTokenProvider: SessionTokenProvider = (scope) => {
-	const rawCookieValue = getDefaultCookieValue();
+	const rawCookieValue = readBrowserCookies();
 	if (!rawCookieValue) {
 		return undefined;
 	}
@@ -308,7 +301,7 @@ const getSessionTokensFromCookie = (
 };
 
 const getSessionTokensFromBrowser = (): ParsedSessionTokens =>
-	getSessionTokensFromCookie(getDefaultCookieValue);
+	getSessionTokensFromCookie(readBrowserCookies);
 
 class ClientManager implements ClientAccessor<ApiClient> {
 	private tenantClientMap = new Map<string, ApiClient>();

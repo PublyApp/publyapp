@@ -33,7 +33,8 @@ internal static class TenantTestHelper {
 		string? sortOrder = null,
 		string? q = null,
 		string? status = null,
-		Guid? linkedUserId = null
+		Guid? linkedUserId = null,
+		string? includeDeleted = null
 	) {
 		var queryParams = new List<string>();
 
@@ -54,6 +55,9 @@ internal static class TenantTestHelper {
 		}
 		if (linkedUserId.HasValue) {
 			queryParams.Add($"linked_user_id={linkedUserId.Value}");
+		}
+		if (includeDeleted is not null) {
+			queryParams.Add($"include_deleted={includeDeleted}");
 		}
 
 		var url = queryParams.Count == 0
@@ -267,6 +271,17 @@ internal static class TenantTestHelper {
 			AppRoutes.Tenants.ForStaff.ReactivateFn(
 				tenantId.ToString()
 			)
+		);
+	}
+
+	/// <summary>
+	/// Builds the restore URL for a tenant ID (string so malformed ids can be probed).
+	/// </summary>
+	public static string GetRestoreUrl(string tenantId) {
+		return PathUtils.Join(
+			AppRoutes.Staff.Root,
+			AppRoutes.Tenants.ForStaff.Root,
+			AppRoutes.Tenants.ForStaff.RestoreFn(tenantId)
 		);
 	}
 

@@ -298,29 +298,18 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await expect(noMatch).toHaveCSS('box-shadow', 'none');
 		await expect(noMatch).toHaveCSS('border-radius', '0px');
 
-		// Owner decision 04/11 supersedes the flat 2026-07-10 shape: every empty
-		// state is now the ShopKart OS pictogram — two faint rings around a −6°
-		// tilted tile carrying the icon (the surface itself stays un-boxed).
-		const cluster = noMatch.locator('.publy-state-icon-cluster');
-		await expect(cluster).toHaveCSS('width', '120px');
-		await expect(cluster).toHaveCSS('height', '120px');
-		// A no-match list is the neutral empty kind (04/11 per-kind tone); the
-		// old flat design tinted this glyph primary.
-		await expect(cluster).toHaveAttribute('data-tone', 'neutral');
-		await expect(cluster).toHaveAttribute('data-scale', 'inline');
-		await expect(cluster).toHaveAttribute('data-presentation', 'empty');
-		await expect(cluster).toHaveAttribute('aria-hidden', 'true');
-		await expect(cluster.locator('.publy-empty-ring')).toHaveCount(2);
-		await expect(cluster.locator('.publy-state-icon-wash')).toHaveCount(0);
+		// The shared radan-ui `EmptyState` pictogram: two faint rings around a
+		// −6° tilted tile carrying the icon (the surface itself stays un-boxed).
+		const pictogram = noMatch.locator('div[aria-hidden="true"]').first();
+		await expect(pictogram).toHaveCSS('width', '120px');
+		await expect(pictogram).toHaveCSS('height', '120px');
+		await expect(pictogram.locator('span')).toHaveCount(3);
 
-		const icon = cluster.locator(
-			'.publy-state-icon[data-tone="neutral"][data-presentation="empty"]',
-		);
-		await expect(icon).toHaveCSS('width', '56px');
-		await expect(icon).toHaveCSS('height', '56px');
-		await expect(icon).toHaveCSS('border-radius', '18px');
+		const tile = pictogram.locator('span').nth(2);
+		await expect(tile).toHaveCSS('width', '56px');
+		await expect(tile).toHaveCSS('height', '56px');
 
-		const glyph = icon.locator('svg');
+		const glyph = tile.locator('svg');
 		await expect(glyph).toHaveCSS('width', '28px');
 		await expect(glyph).toHaveCSS('height', '28px');
 	});
@@ -333,14 +322,10 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		const view404 = page.getByTestId('view-404');
 		await expect(view404).toBeVisible();
 
-		const cluster = view404.locator('.publy-state-icon-cluster');
-		await expect(cluster).toHaveAttribute('data-scale', 'page');
-		await expect(cluster).toHaveAttribute('data-presentation', 'status');
-		await expect(cluster).toHaveCSS('width', '144px');
-		await expect(cluster).toHaveCSS('height', '144px');
-		const glyph = view404.locator(
-			'.publy-state-icon[data-presentation="status"] svg',
-		);
+		const pictogram = view404.locator('div[aria-hidden="true"]').first();
+		await expect(pictogram).toHaveCSS('width', '144px');
+		await expect(pictogram).toHaveCSS('height', '144px');
+		const glyph = pictogram.locator('svg');
 		await expect(glyph).toHaveCSS('width', '32px');
 		await expect(glyph).toHaveCSS('height', '32px');
 

@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -63,8 +64,11 @@ public sealed class SuspendTenantUserAsStaff {
 		}
 
 		var result = await tenantUserMembershipService.SuspendTenantUserAsync(
-			tenantIdGuid,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantIdGuid,
+				userIdGuid,
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)
+			),
 			cancellationToken
 		);
 
@@ -97,37 +101,13 @@ public sealed class SuspendTenantUserAsStaff {
 			);
 		}
 
-		var userData = success.UserData;
-
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: AuditActions.TenantUserSuspended,
-				TargetId: userIdGuid,
-				Details: new {
-					TenantId = tenantIdGuid,
-					UserId = userIdGuid,
-					SuspendedByUserId = account.UserId,
-					UserEmail = userData.User.Email,
-					UserFullName = $"{userData.User.FirstName} {userData.User.LastName}".Trim()
-				}
-			),
+		await auditLogService.LogTenantUserSuspendedAsync(
+			account.UserId,
+			tenantIdGuid,
+			success.UserData,
 			cancellationToken
 		);
 
-		return TypedResults.Ok(new SuspendTenantUserResult {
-			Id = userData.User.GetRequiredId(),
-			Email = userData.User.Email,
-			FirstName = userData.User.FirstName,
-			LastName = userData.User.LastName,
-			AvatarUrl = userData.User.AvatarUrl,
-			IsFullAccess = userData.IsFullAccess,
-			Roles = userData.Roles,
-			Status = UserAccount.GetTenantStatus(
-				userData.User.Status,
-				userData.Account.Status
-			),
-			TenantId = userData.Account.TenantId,
-		});
+		return TypedResults.Ok(success.UserData.ToSuspendedWire());
 	}
 }

@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -41,8 +42,11 @@ public sealed class RemoveUserFromTenantAsStaff {
 		}
 
 		var result = await tenantUserMembershipService.RemoveUserFromTenantAsync(
-			tenantIdGuid,
-			userIdGuid,
+			new TenantMemberActionArgs(
+				tenantIdGuid,
+				userIdGuid,
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)
+			),
 			cancellationToken
 		);
 
@@ -57,17 +61,10 @@ public sealed class RemoveUserFromTenantAsStaff {
 
 			var account = authContext.GetRequiredStaffAccount();
 
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: account.UserId,
-					Action: AuditActions.TenantUserRemoved,
-					TargetId: userIdGuid,
-					Details: new {
-						TenantId = tenantIdGuid,
-						TenantUserId = userIdGuid,
-						RemovedByUserId = account.UserId
-					}
-				),
+			await auditLogService.LogTenantUserRemovedAsync(
+				account.UserId,
+				tenantIdGuid,
+				userIdGuid,
 				cancellationToken
 			);
 

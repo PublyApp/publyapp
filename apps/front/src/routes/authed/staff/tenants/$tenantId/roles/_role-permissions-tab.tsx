@@ -1,8 +1,9 @@
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar } from '~/components/field/form-layout';
+import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
-import type { StaffTenantPermissionGroup } from '~/lib/query/staff-tenant-roles';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 
 import {
 	getFailureMessage,
@@ -24,7 +25,7 @@ const CatalogBody = ({
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
-	groups: StaffTenantPermissionGroup[];
+	groups: PermissionGroup[];
 	children: ReactNode;
 }) => {
 	const { t } = useTranslation('staff-tenant-roles');
@@ -77,7 +78,7 @@ export const RolePermissionsTab = ({
 	grantedKeys: string[];
 	/** Monotonic TanStack Query revision for the granted-key server result. */
 	grantedRevision: number;
-	permissionGroups: StaffTenantPermissionGroup[];
+	permissionGroups: PermissionGroup[];
 	isCatalogPending: boolean;
 	isCatalogError: boolean;
 	catalogError: unknown;
@@ -159,17 +160,7 @@ export const RolePermissionsTab = ({
 					</h2>
 					<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
 				</div>
-				<div
-					className="flex flex-col gap-1"
-					data-testid="role-full-access-note"
-				>
-					<p className="text-sm font-medium text-foreground">
-						{t('common:full-access')}
-					</p>
-					<p className="text-sm text-muted-foreground">
-						{t('common:system-role-full-access-description')}
-					</p>
-				</div>
+				<Matrix.FullAccessNote data-testid="role-full-access-note" />
 			</div>
 		);
 	}

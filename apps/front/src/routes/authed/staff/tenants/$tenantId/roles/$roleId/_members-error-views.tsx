@@ -26,7 +26,7 @@ const MissingTenantRoleView = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('tenant-role-not-found-title')}
 			description={t('tenant-role-not-found-description')}
@@ -55,7 +55,7 @@ export const TenantRoleMembersError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-tenant-role')}
 			description={t('tenant-role-load-error-description')}
@@ -70,7 +70,7 @@ export const TenantMissingSlot = ({ onRetry }: { onRetry: () => void }) => {
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('tenant-details-error-title')}
 			description={t('tenant-response-incomplete')}
@@ -85,7 +85,7 @@ export const RoleMissingSlot = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconSearchOff aria-hidden="true" className="size-7" />}
+			icon={IconSearchOff}
 			code={t('error-404-code')}
 			title={t('tenant-role-not-found-title')}
 			description={t('tenant-role-payload-empty')}

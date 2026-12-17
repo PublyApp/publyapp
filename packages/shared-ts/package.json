@@ -5,6 +5,7 @@
 	"exports": {
 		"./lib/logger": {
 			"types": "./src/lib/logger/index.ts",
+			"react-native": "./src/lib/logger/index.browser.ts",
 			"browser": "./src/lib/logger/index.browser.ts",
 			"default": "./src/lib/logger/index.ts"
 		},

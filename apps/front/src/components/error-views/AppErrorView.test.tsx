@@ -1,3 +1,4 @@
+import { IconAlertCircle } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */
@@ -8,10 +9,19 @@ import { AppErrorView } from './AppErrorView';
 
 afterEach(cleanup);
 
+const TONE_CLASS = {
+	neutral: 'status-closed',
+	warning: 'status-pending',
+	danger: 'status-breached',
+} as const;
+
+const pictogramOf = (testId: string) =>
+	screen.getByTestId(testId).querySelector('[aria-hidden="true"]') as Element;
+
 describe('AppErrorView', () => {
 	test('defaults to embedded — a div, not a nested main landmark', () => {
 		const { container } = render(
-			<AppErrorView icon={<span />} title="Not found" testId="error" />,
+			<AppErrorView icon={IconAlertCircle} title="Not found" testId="error" />,
 		);
 
 		expect(container.querySelector('main')).toBeNull();
@@ -21,7 +31,7 @@ describe('AppErrorView', () => {
 	test('embedded={false} opts into the full-page main landmark', () => {
 		const { container } = render(
 			<AppErrorView
-				icon={<span />}
+				icon={IconAlertCircle}
 				title="Not found"
 				testId="error"
 				embedded={false}
@@ -33,7 +43,9 @@ describe('AppErrorView', () => {
 	});
 
 	test('announces page-scale error views assertively (owner decision #2291)', () => {
-		render(<AppErrorView icon={<span />} title="Not found" testId="error" />);
+		render(
+			<AppErrorView icon={IconAlertCircle} title="Not found" testId="error" />,
+		);
 
 		const alert = screen.getByRole('alert');
 		expect(alert.getAttribute('aria-live')).toBe('assertive');
@@ -41,39 +53,31 @@ describe('AppErrorView', () => {
 	});
 
 	test.each([
-		['404 — Not Found', 'neutral'],
-		['401 — Unauthorized', 'warning'],
-		['403 — Forbidden', 'warning'],
-		['500 — Server Error', 'danger'],
+		['404 — Not Found', 'neutral' as const],
+		['401 — Unauthorized', 'warning' as const],
+		['403 — Forbidden', 'warning' as const],
+		['500 — Server Error', 'danger' as const],
 	])(
 		'derives the %s tone from its status code (the code itself is not rendered)',
 		(code, tone) => {
 			render(
 				<AppErrorView
-					icon={<span />}
+					icon={IconAlertCircle}
 					title="Title"
 					code={code}
 					testId="error"
 				/>,
 			);
 
-			expect(
-				screen
-					.getByTestId('error')
-					.querySelector('.publy-state-icon')
-					?.getAttribute('data-tone'),
-			).toBe(tone);
+			expect(pictogramOf('error').innerHTML).toContain(TONE_CLASS[tone]);
 		},
 	);
 
 	test('defaults an unknown error to the danger tone', () => {
-		render(<AppErrorView icon={<span />} title="Title" testId="error" />);
+		render(
+			<AppErrorView icon={IconAlertCircle} title="Title" testId="error" />,
+		);
 
-		expect(
-			screen
-				.getByTestId('error')
-				.querySelector('.publy-state-icon')
-				?.getAttribute('data-tone'),
-		).toBe('danger');
+		expect(pictogramOf('error').innerHTML).toContain(TONE_CLASS.danger);
 	});
 });

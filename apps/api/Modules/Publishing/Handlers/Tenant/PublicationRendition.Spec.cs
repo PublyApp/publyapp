@@ -10,8 +10,8 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
@@ -879,7 +879,7 @@ public sealed class PublicationRenditionSpec : IClassFixture<ApiFixture> {
 	private async Task<int> _ResetAuditCountAsync(Guid publicationId) {
 		await using var db = this._Fixture.OpenDb();
 		return await db.Context.AuditLog.AsNoTracking().CountAsync(
-			entry => entry.Action == AuditActions.RenditionReset && entry.TargetId == publicationId
+			entry => entry.Action == PublishingAuditActions.Publication.RenditionReset && entry.TargetId == publicationId
 		);
 	}
 

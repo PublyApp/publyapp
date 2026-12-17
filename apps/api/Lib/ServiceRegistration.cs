@@ -142,6 +142,11 @@ public static class ServiceRegistration {
 
 		builder.Services.AddSingleton<IDatabaseMigrationReadiness, DatabaseMigrationReadiness>();
 		builder.Services.AddSingleton<HealthCheckLogGate>();
+
+		// The validated configuration is injected, not read through the static
+		// Instance. Factory form: OpenAPI generation registers services before
+		// AppEnvironment.Initialize() runs, and Instance throws until then.
+		builder.Services.AddSingleton<AppEnvironment>(_ => AppEnvironment.Instance);
 		builder.Services.AddHealthChecks()
 			.AddCheck<DatabaseMigrationHealthCheck>(
 				HealthCheckMessages.DatabaseMigrationRegistrationName,
@@ -322,10 +327,9 @@ public static class ServiceRegistration {
 		builder.Services.AddSocialAdapter<MastodonSocialAdapter>();
 		builder.Services.AddSocialAdapter<BlueskySocialAdapter>();
 		builder.Services.AddSocialAdapter<DiscordWebhookSocialAdapter>();
-		// Facebook and Instagram have no native integration yet: the adapter table still
-		// covers them, with a refusal instead of an unhandled network lookup. An aggregated
-		// write skips the table: SocialPublishService routes it to the aggregator publisher (#2343).
-		builder.Services.AddSocialAdapter<Modules.SocialAccounts.Adapters.UnsupportedPlatformPublisher>();
+		// Facebook and Instagram have no native integration yet: the registry does not serve them
+		// and SocialPublishService refuses them at lookup (#2739). An aggregated write skips the
+		// table: SocialPublishService routes it to the aggregator publisher (#2343).
 		// Scoped: it reads the key through the tenant-scoped IAggregatorKeyStore of the job's scope.
 		builder.Services.AddScoped<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();

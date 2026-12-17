@@ -255,6 +255,28 @@ describe('toTenantPublicationRows', () => {
 		expect(rows[1].customized).toBe(false);
 	});
 
+	test('carries the numbers a failure sentence needs', () => {
+		const [row] = toTenantPublicationRows({
+			data: [
+				{
+					id: '0198c7a2-0000-7000-8000-000000000005',
+					status: 'failed',
+					failureReason: 'media_missing',
+					failureSegment: 2,
+					failureSegmentTotal: 3,
+					failureImage: 1,
+				},
+			],
+			nextCursor: undefined,
+		});
+
+		expect(row.failureDetail).toEqual({
+			segment: 2,
+			segmentTotal: 3,
+			image: 1,
+		});
+	});
+
 	test('carries the post status and destination counts like a queue row', () => {
 		const [row] = toTenantPublicationRows({
 			data: [

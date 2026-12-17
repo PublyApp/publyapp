@@ -72,6 +72,7 @@ export const EXPECTED_UPSTREAM_JOB_KEYS = [
 	'api/6',
 	'api/7',
 	'api/8',
+	'api-build',
 	'api-contract',
 	'front-vitest/1',
 	'front-vitest/2',
@@ -161,6 +162,7 @@ export const CENTRAL_PARENT_KEYS = [
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-build',
 	'api-contract',
 	'front-vitest',
 	'e2e-build',
@@ -276,7 +278,6 @@ const baseJobLaneContracts = {
 			'quality-js.checkout',
 			'quality-js.install_pnpm',
 			'quality-js.setup_node',
-			'quality-js.setup_dotnet',
 			'quality-js.setup_just',
 			'quality-js.install_workspace',
 			'quality-js.trusted_postinstall',
@@ -330,7 +331,6 @@ const baseJobLaneContracts = {
 			'guards.checkout',
 			'guards.install_pnpm',
 			'guards.setup_node',
-			'guards.setup_dotnet',
 			'guards.setup_just',
 			'guards.install_workspace',
 			'guards.trusted_postinstall',
@@ -374,7 +374,6 @@ const baseJobLaneContracts = {
 			'docs-react.checkout',
 			'docs-react.install_pnpm',
 			'docs-react.setup_node',
-			'docs-react.setup_dotnet',
 			'docs-react.setup_just',
 			'docs-react.install_workspace',
 			'docs-react.trusted_postinstall',
@@ -420,7 +419,6 @@ const baseJobLaneContracts = {
 			'front-build.checkout',
 			'front-build.install_pnpm',
 			'front-build.setup_node',
-			'front-build.setup_dotnet',
 			'front-build.setup_just',
 			'front-build.install_workspace',
 			'front-build.trusted_postinstall',
@@ -446,7 +444,6 @@ const baseJobLaneContracts = {
 			'front-guards.checkout',
 			'front-guards.install_pnpm',
 			'front-guards.setup_node',
-			'front-guards.setup_dotnet',
 			'front-guards.setup_just',
 			'front-guards.install_workspace',
 			'front-guards.trusted_postinstall',
@@ -460,7 +457,6 @@ const baseJobLaneContracts = {
 			'front-quality.checkout',
 			'front-quality.install_pnpm',
 			'front-quality.setup_node',
-			'front-quality.setup_dotnet',
 			'front-quality.setup_just',
 			'front-quality.install_workspace',
 			'front-quality.trusted_postinstall',
@@ -510,6 +506,22 @@ const baseJobLaneContracts = {
 				'audit-production.fixtures',
 			],
 			'quality',
+		),
+	],
+	'api-build': [
+		contract(
+			'api-build',
+			'api',
+			[
+				'api-build.checkout',
+				'api-build.setup_dotnet',
+				'api-build.setup_node',
+				'api-build.dotnet_restore',
+				'api-build.api_test_build',
+				'api-build.api_test_stamp',
+				'api-build.api_test_upload',
+			],
+			'api',
 		),
 	],
 	'api-contract': [
@@ -623,6 +635,7 @@ const matrixJobLaneContracts = Object.fromEntries([
 						'api.setup_dotnet',
 						'api.setup_node',
 						'api.setup_just',
+						'api.download_build',
 						'api.materialize_env',
 						'api.suite',
 						'api.test_results',
@@ -872,11 +885,11 @@ export const expectedUpstreamJobKeys = (
 	});
 };
 
-// 14 central jobs with a fixed contract (the API contract job and the twelve
-// others) + four api shards + four front-vitest shards + six full-e2e shards
-// (the smoke lane is one of the fourteen).
+// 15 central jobs with a fixed contract (the API build job, the API contract
+// job and the thirteen others) + the api shards + four front-vitest shards +
+// six full-e2e shards (the smoke lane is one of the fifteen).
 const expectedJobLaneContractCount =
-	14 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
+	15 + API_SHARD_COUNT + FRONT_VITEST_SHARD_COUNT + 6;
 if (Object.keys(EXPECTED_JOB_LANES).length !== expectedJobLaneContractCount) {
 	throw new Error('CI job lane contract table has an unexpected job count');
 }

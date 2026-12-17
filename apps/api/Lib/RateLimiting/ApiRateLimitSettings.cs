@@ -15,7 +15,10 @@ public sealed record ApiRateLimitSettings(
 	RateLimitWindowSettings SocialConnect,
 	// A5 (#636): trigger-now produces a real job_queue enqueue, so it gets its
 	// own window instead of sharing a general bucket.
-	RateLimitWindowSettings SystemJobTrigger
+	RateLimitWindowSettings SystemJobTrigger,
+	// Changing one's own password asks for the current one: a stolen session must
+	// not be able to guess it at the general authenticated speed.
+	RateLimitWindowSettings CredentialChange
 ) {
 	public static ApiRateLimitSettings FromEnvironment(
 		AppEnvironment environment
@@ -84,6 +87,10 @@ public sealed record ApiRateLimitSettings(
 			SystemJobTrigger: new RateLimitWindowSettings(
 				environment.SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT,
 				environment.SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS
+			),
+			CredentialChange: new RateLimitWindowSettings(
+				environment.CREDENTIAL_CHANGE_RATE_LIMIT_PERMIT_LIMIT,
+				environment.CREDENTIAL_CHANGE_RATE_LIMIT_WINDOW_SECONDS
 			)
 		);
 	}
@@ -106,6 +113,7 @@ public static class ApiRateLimitPolicies {
 	// A5 (#636): trigger-now is a real enqueue into job_queue; it must not share
 	// the general authenticated bucket.
 	public const string SystemJobTrigger = "system-job-trigger";
+	public const string CredentialChange = "credential-change";
 
 	public static bool IsKnown(string? policyName) {
 		return policyName is ApiRateLimitPolicies.AnonymousOther
@@ -119,7 +127,8 @@ public static class ApiRateLimitPolicies {
 			or ApiRateLimitPolicies.TenantExport
 			or ApiRateLimitPolicies.Upload
 			or ApiRateLimitPolicies.SocialConnect
-			or ApiRateLimitPolicies.SystemJobTrigger;
+			or ApiRateLimitPolicies.SystemJobTrigger
+			or ApiRateLimitPolicies.CredentialChange;
 	}
 
 	public static bool UsesValidatedSessionPartition(
@@ -135,6 +144,7 @@ public static class ApiRateLimitPolicies {
 			or ApiRateLimitPolicies.TenantExport
 			or ApiRateLimitPolicies.Upload
 			or ApiRateLimitPolicies.SocialConnect
-			or ApiRateLimitPolicies.SystemJobTrigger;
+			or ApiRateLimitPolicies.SystemJobTrigger
+			or ApiRateLimitPolicies.CredentialChange;
 	}
 }

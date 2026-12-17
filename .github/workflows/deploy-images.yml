@@ -12,6 +12,7 @@ on:
       - 'Directory.Build.targets'
       - 'Directory.Packages.props'
       - 'global.json'
+      - 'dokploy.yml'
       - '.github/workflows/deploy-images.yml'
 
 permissions:

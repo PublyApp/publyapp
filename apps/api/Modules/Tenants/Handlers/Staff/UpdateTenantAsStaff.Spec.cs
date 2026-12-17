@@ -19,6 +19,7 @@ using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Validation;
 using PublyApp.Api.Modules.Uploads.Handlers.Staff;
@@ -463,7 +464,7 @@ public sealed class UpdateTenantAsStaffSpec
 			.Be(newMaxUsers);
 
 		var auditLog = await this._GetLatestAuditLogAsync(
-			AuditActions.TenantUpdated,
+			TenantAuditActions.Tenant.Updated,
 			seededTenant.TenantId
 		);
 		auditLog.Should().NotBeNull();
@@ -946,6 +947,30 @@ public sealed class UpdateTenantAsStaffSpec
 		var problem = await response.Content
 			.ReadFromJsonAsync<AppProblemDetails>();
 		problem.Should().NotBeNull();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldReturnBadRequestWhenNoFieldIsSubmitted() {
+		var staffToken =
+			await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId =
+			await TenantTestHelper.GetTenantIdByNameAsync(
+				this._Http,
+				staffToken,
+				SeedConstants.Tenants.AcmeName
+			);
+
+		using var response =
+			await TenantTestHelper.UpdateTenantAsync(
+				this._Http,
+				staffToken,
+				tenantId,
+				new { }
+			);
+
+		response.StatusCode.Should()
+			.Be(HttpStatusCode.BadRequest);
 	}
 
 	[Fact]

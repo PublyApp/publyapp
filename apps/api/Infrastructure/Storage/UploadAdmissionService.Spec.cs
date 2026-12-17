@@ -49,6 +49,18 @@ public sealed class UploadAdmissionServiceSpec : IAsyncLifetime {
 	}
 
 	[Fact]
+	public void ItShouldDescribeAShortfallWithAFlooredFreeAmount() {
+		// Free = 1_999_960 B: floored it reads "1.9 MB", rounded it would read "2 MB".
+		var rejected = new UploadAdmissionResult.Rejected(
+			UploadBudgetScope.CreatorUser, 8_000_040, 5_000_000, 10_000_000
+		);
+
+		rejected.DescribeShortfall().Should().Be(
+			"your personal storage budget has 1.9 MB free, which is less than this file's 5 MB"
+		);
+	}
+
+	[Fact]
 	public async Task ItShouldRejectAReservationOnceTheGlobalBudgetIsSpent() {
 		await this._FillGlobalBudgetToTheBrimAsync();
 
@@ -199,6 +211,47 @@ public sealed class UploadAdmissionServiceSpec : IAsyncLifetime {
 		accepted.Sum(a => a.Asset.SizeBytes).Should().BeLessThanOrEqualTo(UploadAdmissionServiceSpec._GlobalBudget);
 		results.OfType<UploadAdmissionResult.Rejected>()
 			.Should().HaveCountGreaterThanOrEqualTo(Attempts - (int)(UploadAdmissionServiceSpec._GlobalBudget / chunk));
+	}
+
+	[Fact]
+	public async Task ItShouldSeedExactlyOneBudgetRowPerKeyWhenFirstAdmissionsRaceOnAMissingGlobalRow() {
+		const int Attempts = 12;
+		var chunk = Math.Min(UploadAdmissionServiceSpec._GlobalBudget / 20, UploadAdmissionServiceSpec._PerStaffBudget / 4);
+		var userIds = new List<Guid>();
+		for (var index = 0; index < Attempts; index += 1) {
+			userIds.Add(await this._SeedUserAsync());
+		}
+		using (var scope = this._Fixture.Factory.Services.CreateScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			await db.Database.ExecuteSqlRawAsync("DELETE FROM upload_budgets");
+		}
+
+		var attempts = userIds.Select(userId => Task.Run(async () => {
+			await using var scope = await this._CreateService()
+				.BeginReservationAsync(userId, chunk, UploadAdmissionServiceSpec._Purpose);
+			if (scope.Admission is not UploadAdmissionResult.Accepted accepted) {
+				return scope.Admission;
+			}
+			accepted.Asset.RelativePath = $"uploads/spec-seed-race/{Guid.NewGuid():N}.bin";
+			scope.MarkCommitPending();
+			await scope.CommitAsync();
+			return scope.Admission;
+		})).ToArray();
+		var results = await Task.WhenAll(attempts);
+
+		var rows = await this._CreateService().DbContext.UploadBudget
+			.AsNoTracking().ToListAsync();
+		rows.Count(b => b.ScopeKind == UploadBudgetScope.Global).Should().Be(1);
+		rows.Where(b => b.ScopeKind == UploadBudgetScope.CreatorUser)
+			.Select(b => b.ScopeKey).Should().BeEquivalentTo(
+				userIds.Select(id => id.ToString()),
+				"exactly one creator row per racing user"
+			);
+		var accepted = results.OfType<UploadAdmissionResult.Accepted>().ToList();
+		accepted.Sum(a => a.Asset.SizeBytes)
+			.Should().BeLessThanOrEqualTo(UploadAdmissionServiceSpec._GlobalBudget);
+		rows.Single(b => b.ScopeKind == UploadBudgetScope.Global).CommittedBytes
+			.Should().Be(accepted.Sum(a => a.Asset.SizeBytes));
 	}
 
 	[Fact]

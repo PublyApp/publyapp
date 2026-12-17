@@ -17,7 +17,7 @@ export const StaffUserDetailsError = ({
 	if (failure === 'not-found') {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('common:error-404-code')}
 				title={t('staff-user-not-found-title')}
 				description={t('staff-user-not-found-description')}
@@ -32,7 +32,7 @@ export const StaffUserDetailsError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('common:error-500-code')}
 			title={t('unable-to-load-staff-user')}
 			description={t('problem-loading-staff-user-details')}

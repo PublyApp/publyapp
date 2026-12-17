@@ -5,6 +5,26 @@ namespace PublyApp.Api.Modules.Jobs.Entities;
 
 public sealed class JobQueueItemConfiguration : IEntityTypeConfiguration<JobQueueItem> {
 	public void Configure(EntityTypeBuilder<JobQueueItem> builder) {
+		builder.ToTable("job_queue");
+		builder.Property(entity => entity.Id).HasColumnName("id");
+		builder.Property(entity => entity.JobType).HasColumnName("job_type");
+		builder.Property(entity => entity.Payload).HasColumnName("payload").HasColumnType("jsonb");
+		builder.Property(entity => entity.Status).HasColumnName("status");
+		builder.Property(entity => entity.Priority).HasColumnName("priority");
+		builder.Property(entity => entity.Attempts).HasColumnName("attempts");
+		builder.Property(entity => entity.MaxAttempts).HasColumnName("max_attempts");
+		builder.Property(entity => entity.NextAttemptAt).HasColumnName("next_attempt_at");
+		builder.Property(entity => entity.LockedUntil).HasColumnName("locked_until");
+		builder.Property(entity => entity.LockedBy).HasColumnName("locked_by");
+		builder.Property(entity => entity.LockToken).HasColumnName("lock_token");
+		builder.Property(entity => entity.LastError).HasColumnName("last_error");
+		builder.Property(entity => entity.IdempotencyKey).HasColumnName("idempotency_key");
+		builder.Property(entity => entity.TenantId).HasColumnName("tenant_id");
+		builder.Property(entity => entity.ActorUserId).HasColumnName("actor_user_id");
+		builder.Property(entity => entity.CorrelationId).HasColumnName("correlation_id");
+		builder.Property(entity => entity.RequeuedFromDeadLetterId).HasColumnName("requeued_from_dead_letter_id");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+		builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at");
 		// Generic job queue (Infrastructure/Jobs). Not a BaseAttributes entity by
 		// design (§4.0): success is a hard delete and every engine transition runs
 		// through raw SQL, so the uuidv7 id is configured explicitly here rather than

@@ -9,7 +9,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Jobs.Audit;
 using PublyApp.Api.Modules.Jobs.Entities;
 
 using Xunit;
@@ -78,7 +78,7 @@ public sealed class UpdateSystemJobDefinitionCronForStaffSpec
 			var audit = await verify.AuditLog
 				.Where(a => a.TargetId == Guid.Parse(definitionId))
 				.SingleOrDefaultAsync(a =>
-					a.Action == AuditActions.JobSystemJobCronUpdated
+					a.Action == JobAuditActions.Job.SystemJob.CronUpdated
 				);
 			audit.Should().NotBeNull("the cron update is audit-logged");
 		} finally {

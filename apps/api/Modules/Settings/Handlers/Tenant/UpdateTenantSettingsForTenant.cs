@@ -142,16 +142,22 @@ public sealed class UpdateTenantSettingsForTenant {
 		var defaultLocale = body.GetDefaultLocale();
 		var timezone = body.GetTimezone();
 
+		var args = new UpdateTenantAsStaffArgs(
+			Name: name,
+			LogoUrl: logoUrl,
+			MaxUsers: null,
+			LegalName: legalName,
+			Description: description,
+			WebsiteUrl: websiteUrl,
+			BillingEmail: billingEmail,
+			SupportEmail: supportEmail,
+			DefaultLocale: defaultLocale,
+			Timezone: timezone,
+			Notes: PatchField<string?>.Absent()
+		);
+
 		// Guard against empty PATCH body
-		if (name is null
-			&& !logoUrl.IsPresent
-			&& !legalName.IsPresent
-			&& !description.IsPresent
-			&& !websiteUrl.IsPresent
-			&& !billingEmail.IsPresent
-			&& !supportEmail.IsPresent
-			&& !defaultLocale.IsPresent
-			&& !timezone.IsPresent) {
+		if (!args.HasAnyField) {
 			return TypedProblems.BadRequest(
 				"No fields to update",
 				ResponseKeys.BadRequest
@@ -160,19 +166,7 @@ public sealed class UpdateTenantSettingsForTenant {
 
 		var result = await tenantService.UpdateTenantAsync(
 			tenantId,
-			new UpdateTenantAsStaffArgs(
-				Name: name,
-				LogoUrl: logoUrl,
-				MaxUsers: null,
-				LegalName: legalName,
-				Description: description,
-				WebsiteUrl: websiteUrl,
-				BillingEmail: billingEmail,
-				SupportEmail: supportEmail,
-				DefaultLocale: defaultLocale,
-				Timezone: timezone,
-				Notes: PatchField<string?>.Absent()
-			),
+			args,
 			cancellationToken
 		);
 

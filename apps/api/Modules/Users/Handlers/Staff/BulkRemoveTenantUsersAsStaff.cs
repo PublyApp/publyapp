@@ -9,8 +9,8 @@ using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -88,7 +88,7 @@ public sealed class BulkRemoveTenantUsersAsStaff {
 				// logging hiccup must never turn an already-successful bulk remove into
 				// a 500.
 				WriteAuditAsync: BulkActionAudits.PerTarget<BulkTenantUserActionResult>(
-					AuditActions.TenantUserBulkRemoved,
+					UserAuditActions.Tenant.User.Bulk.Removed,
 					(logger, exception, _, _) => logger.LogError(
 						exception, "Failed to write audit logs for bulk remove"),
 					_ => new { TenantId = tenantIdGuid }

@@ -1,6 +1,6 @@
 import { IconAlertCircle, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -9,6 +9,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { type TranslateFn } from '../../../_tenant-form-shared';
 import {
 	TenantDetailsError,
 	TenantDetailsLoading,
@@ -33,6 +34,101 @@ import {
 	type RoleDetailsSearchParamInput,
 	type RoleDetailsSearchParams,
 } from './_role-details-search';
+
+type RoleDetailsState = ReturnType<typeof useStaffTenantRoleDetails>;
+
+const isRoleSessionLost = ({
+	detailQuery,
+	permissionKeysQuery,
+	membersQuery,
+	permissionCatalogQuery,
+}: RoleDetailsState) =>
+	[detailQuery, permissionKeysQuery, membersQuery, permissionCatalogQuery].some(
+		(query) => query.isError && shouldLogoutForFailure(query.error),
+	);
+
+/** The page's state ladder (logout, loading, error, not found): the screen to
+ * show instead of the role, or `null` when the role itself can render. */
+const resolveRoleDetailsGate = (
+	details: RoleDetailsState,
+	t: TranslateFn,
+): ReactNode => {
+	const { detailQuery, permissionKeysQuery, role, tenant, tenantQuery } =
+		details;
+
+	if (details.shouldRedirectToLogout) {
+		return <LogoutRedirect />;
+	}
+
+	if (tenantQuery.isPending) {
+		return <TenantDetailsLoading />;
+	}
+
+	if (tenantQuery.isError) {
+		if (shouldLogoutForFailure(tenantQuery.error)) {
+			return <LogoutRedirect />;
+		}
+
+		return (
+			<TenantDetailsError
+				error={tenantQuery.error}
+				onRetry={() => void tenantQuery.refetch()}
+			/>
+		);
+	}
+
+	if (!tenant) {
+		return (
+			<AppErrorView
+				icon={IconAlertCircle}
+				code={t('common:error-500-code')}
+				title={t('common:tenant-details-error-title')}
+				description={t('common:tenant-response-incomplete')}
+				testId="staff-tenant-details-error"
+			/>
+		);
+	}
+
+	if (isRoleSessionLost(details)) {
+		return <LogoutRedirect />;
+	}
+
+	if (detailQuery.isPending || permissionKeysQuery.isPending) {
+		return <RoleDetailsLoading />;
+	}
+
+	if (detailQuery.isError) {
+		return (
+			<TenantRoleDetailsError
+				error={detailQuery.error}
+				onRetry={() => void detailQuery.refetch()}
+			/>
+		);
+	}
+
+	if (permissionKeysQuery.isError) {
+		return (
+			<TenantRoleDetailsError
+				error={permissionKeysQuery.error}
+				onRetry={() => void permissionKeysQuery.refetch()}
+			/>
+		);
+	}
+
+	if (!role) {
+		return (
+			<AppErrorView
+				icon={IconSearchOff}
+				code={t('common:error-404-code')}
+				title={t('common:tenant-role-not-found-title')}
+				description={t('common:tenant-role-payload-empty')}
+				testId="staff-tenant-role-details-not-found"
+			/>
+		);
+	}
+
+	return null;
+};
 
 const StaffTenantRoleDetailsPage = () => {
 	const { tenantId, roleId } = Route.useParams();
@@ -75,16 +171,8 @@ const StaffTenantRoleDetailsPage = () => {
 		applyEditFlag,
 		navigateToRolesList,
 	});
-	const {
-		detailQuery,
-		membersQuery,
-		permissionCatalogQuery,
-		permissionKeys,
-		permissionKeysQuery,
-		role,
-		tenant,
-		tenantQuery,
-	} = details;
+	const { membersQuery, permissionCatalogQuery, permissionKeys, role, tenant } =
+		details;
 
 	// The seeded full-access system role has no editable state. A `?edit=1`
 	// deep link is canonicalized away at the router boundary — replacing the
@@ -99,82 +187,12 @@ const StaffTenantRoleDetailsPage = () => {
 		applyEditFlag(details.activeSection, false);
 	}, [applyEditFlag, details.activeSection, isSystemRole, search.edit]);
 
-	if (details.shouldRedirectToLogout) {
-		return <LogoutRedirect />;
+	const gate = resolveRoleDetailsGate(details, t);
+	if (gate) {
+		return gate;
 	}
-
-	if (tenantQuery.isPending) {
-		return <TenantDetailsLoading />;
-	}
-
-	if (tenantQuery.isError) {
-		if (shouldLogoutForFailure(tenantQuery.error)) {
-			return <LogoutRedirect />;
-		}
-
-		return (
-			<TenantDetailsError
-				error={tenantQuery.error}
-				onRetry={() => void tenantQuery.refetch()}
-			/>
-		);
-	}
-
-	if (!tenant) {
-		return (
-			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
-				code={t('common:error-500-code')}
-				title={t('common:tenant-details-error-title')}
-				description={t('common:tenant-response-incomplete')}
-				testId="staff-tenant-details-error"
-			/>
-		);
-	}
-
-	if (
-		(detailQuery.isError && shouldLogoutForFailure(detailQuery.error)) ||
-		(permissionKeysQuery.isError &&
-			shouldLogoutForFailure(permissionKeysQuery.error)) ||
-		(membersQuery.isError && shouldLogoutForFailure(membersQuery.error)) ||
-		(permissionCatalogQuery.isError &&
-			shouldLogoutForFailure(permissionCatalogQuery.error))
-	) {
-		return <LogoutRedirect />;
-	}
-
-	if (detailQuery.isPending || permissionKeysQuery.isPending) {
-		return <RoleDetailsLoading />;
-	}
-
-	if (detailQuery.isError) {
-		return (
-			<TenantRoleDetailsError
-				error={detailQuery.error}
-				onRetry={() => void detailQuery.refetch()}
-			/>
-		);
-	}
-
-	if (permissionKeysQuery.isError) {
-		return (
-			<TenantRoleDetailsError
-				error={permissionKeysQuery.error}
-				onRetry={() => void permissionKeysQuery.refetch()}
-			/>
-		);
-	}
-
-	if (!role) {
-		return (
-			<AppErrorView
-				icon={<IconSearchOff aria-hidden="true" className="size-7" />}
-				code={t('common:error-404-code')}
-				title={t('common:tenant-role-not-found-title')}
-				description={t('common:tenant-role-payload-empty')}
-				testId="staff-tenant-role-details-not-found"
-			/>
-		);
+	if (!role || !tenant) {
+		return null;
 	}
 
 	// react-doctor: memoizing this literal would require hoisting it above the

@@ -117,6 +117,35 @@ public sealed class WorkerHeartbeatServiceSpec : IClassFixture<ApiFixture> {
 		WorkerHealthCli.TryRun([]).Should().BeFalse();
 	}
 
+	// --- heartbeat file: created once, then only the timestamp moves --------------
+
+	[Fact]
+	public async Task ItShouldCreateTheHeartbeatFileWhenItIsMissing() {
+		this._DeleteHeartbeatFile();
+
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+
+		File.Exists(this._HeartbeatPath).Should().BeTrue();
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldOnlyMoveTheTimestampWhenTheHeartbeatFileAlreadyExists() {
+		this._DeleteHeartbeatFile();
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+		var bodyBefore = await File.ReadAllTextAsync(this._HeartbeatPath);
+		File.SetLastWriteTimeUtc(
+			this._HeartbeatPath,
+			DateTime.UtcNow - WorkerHeartbeat.FreshnessWindow - TimeSpan.FromSeconds(5)
+		);
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeFalse();
+
+		await WorkerHeartbeat.TouchAsync(this._HeartbeatPath, DateTime.UtcNow, CancellationToken.None);
+
+		(await File.ReadAllTextAsync(this._HeartbeatPath)).Should().Be(bodyBefore, "a beat must not rewrite the file");
+		WorkerHeartbeat.IsFresh(this._HeartbeatPath, DateTime.UtcNow).Should().BeTrue();
+	}
+
 	// --- helpers -------------------------------------------------------------------
 
 	private void _DeleteHeartbeatFile() {

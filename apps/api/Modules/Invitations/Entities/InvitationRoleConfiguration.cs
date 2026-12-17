@@ -5,6 +5,13 @@ namespace PublyApp.Api.Modules.Invitations.Entities;
 
 public sealed class InvitationRoleConfiguration : IEntityTypeConfiguration<InvitationRole> {
 	public void Configure(EntityTypeBuilder<InvitationRole> builder) {
+		builder.ToTable("invitation_roles");
+
+		builder.Property(entity => entity.InvitationId).HasColumnName("invitation_id");
+		builder.Property(entity => entity.RoleId).HasColumnName("role_id");
+		builder.Property(entity => entity.CreatedAt).HasColumnName("created_at");
+		builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at");
+
 		// Configure InvitationRole junction table
 		builder.HasKey(entity => new { entity.InvitationId, entity.RoleId });
 

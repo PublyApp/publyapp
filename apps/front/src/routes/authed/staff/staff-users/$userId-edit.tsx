@@ -113,7 +113,7 @@ const StaffUserEditPage = () => {
 	if (!user) {
 		return (
 			<AppErrorView
-				icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+				icon={IconAlertCircle}
 				code={t('common:error-404-code')}
 				title={t('staff-user-not-found-title')}
 				description={t('staff-user-payload-empty')}

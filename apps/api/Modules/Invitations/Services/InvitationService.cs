@@ -4,12 +4,12 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Jobs;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Services;
 
@@ -45,7 +45,6 @@ public record CreateStaffInvitationArgs(
 public record CreateTenantInvitationArgs(
 	string Email,
 	Guid TenantId,
-	string TenantName,
 	List<Guid> RoleIds,
 	Guid InvitedByUserId
 );
@@ -60,6 +59,45 @@ public abstract record CreateTenantInvitationResult {
 		string Reason,
 		TranslationKey TranslationKey
 	) : CreateTenantInvitationResult;
+}
+
+/// <summary>
+/// One request to invite an e-mail to a tenant. The actor (who invites, and from which
+/// scope) and the tenant are explicit, so any caller scope (staff today, tenant member
+/// later) goes through the same rules, escalation check included.
+/// </summary>
+public sealed record IssueTenantInvitationArgs(
+	string Email,
+	Guid TenantId,
+	List<Guid> RoleIds,
+	RoleAssignmentActor Actor
+);
+
+/// <summary>
+/// Closed outcome of <see cref="IInvitationService.IssueTenantInvitationAsync"/>.
+/// </summary>
+public abstract record IssueTenantInvitationResult {
+	private IssueTenantInvitationResult() { }
+
+	public sealed record Success(Invitation Invitation, string Token) : IssueTenantInvitationResult;
+
+	// The actor may not hand out one of the requested roles (full access without being full access).
+	public sealed record Forbidden : IssueTenantInvitationResult;
+
+	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : IssueTenantInvitationResult;
+
+	public sealed record TenantNotFound : IssueTenantInvitationResult;
+
+	public sealed record HasStaffAccount : IssueTenantInvitationResult;
+
+	public sealed record AlreadyMember : IssueTenantInvitationResult;
+
+	public sealed record PendingExists : IssueTenantInvitationResult;
+
+	public sealed record TooManyRoles(
+		string Reason,
+		TranslationKey TranslationKey
+	) : IssueTenantInvitationResult;
 }
 
 public record BulkCreateStaffInvitationsArgs(
@@ -87,6 +125,15 @@ public interface IInvitationService {
 
 	Task<CreateTenantInvitationResult> CreateTenantInvitationAsync(
 		CreateTenantInvitationArgs args,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// The single entry that issues a tenant invitation: escalation check for the acting
+	/// scope, role validity, tenant, identity conflicts, pending duplicate and role cap,
+	/// then creation.
+	/// </summary>
+	Task<IssueTenantInvitationResult> IssueTenantInvitationAsync(
+		IssueTenantInvitationArgs args,
 		CancellationToken cancellationToken = default);
 
 	Task<Role?> GetStaffRoleAsync(
@@ -241,18 +288,7 @@ public class InvitationService : IInvitationService {
 		var email = args.Email;
 		var roleIds = args.RoleIds;
 		var invitedByUserId = args.InvitedByUserId;
-		var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-		var expiresAt = DateTime.UtcNow.AddDays(7);
-
-		var invitation = Invitation.CreateStaffInvitationWithRoles(
-			email,
-			roleIds,
-			invitedByUserId,
-			expiresAt,
-			token
-		);
-
-		invitation.ValidateInvitationType();
+		var invitation = Invitation.IssueForStaff(email, roleIds, invitedByUserId, DateTime.UtcNow);
 
 		// Fold (design §5.4): the invitation and its email job are enqueued in ONE
 		// transaction — the invitation is saved first so its store-generated uuidv7 id is
@@ -282,7 +318,7 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		return (invitation, token);
+		return (invitation, invitation.Token);
 	}
 
 	public async Task<CreateTenantInvitationResult> CreateTenantInvitationAsync(
@@ -305,18 +341,13 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-		var expiresAt = DateTime.UtcNow.AddDays(7);
-
-		var invitation = Invitation.CreateTenantInvitationWithRoles(
+		var invitation = Invitation.IssueForTenant(
 			email,
 			tenantId,
 			roleIds,
 			invitedByUserId,
-			expiresAt,
-			token
+			DateTime.UtcNow
 		);
-		invitation.ValidateInvitationType();
 
 		// Fold (design §5.4): invitation + email job enqueued in ONE transaction; the
 		// invitation is saved first so its uuidv7 id is available for the job payload.
@@ -344,7 +375,97 @@ public class InvitationService : IInvitationService {
 			);
 		}
 
-		return new CreateTenantInvitationResult.Success(invitation, token);
+		return new CreateTenantInvitationResult.Success(invitation, invitation.Token);
+	}
+
+	public async Task<IssueTenantInvitationResult> IssueTenantInvitationAsync(
+		IssueTenantInvitationArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		var tenantId = args.TenantId;
+
+		// Privilege escalation guard (#2289): inviting someone with the full-access role
+		// delivers it on acceptance, so only a full-access actor of this scope may issue it.
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			args.Actor,
+			args.RoleIds,
+			cancellationToken
+		)) {
+			return new IssueTenantInvitationResult.Forbidden();
+		}
+
+		var missingRoleIds = await this._FindMissingTenantRoleIdsAsync(
+			tenantId,
+			args.RoleIds,
+			cancellationToken
+		);
+		if (missingRoleIds.Count > 0) {
+			return new IssueTenantInvitationResult.InvalidRoles(missingRoleIds);
+		}
+
+		// Suspended tenants still receive invitations; only deleted ones are refused.
+		var tenantExists = await this._DbContext.Tenant
+			.AnyAsync(t => t.Id == tenantId && !t.IsDeleted, cancellationToken);
+		if (!tenantExists) {
+			return new IssueTenantInvitationResult.TenantNotFound();
+		}
+
+		// Existing non-staff users can be invited to another tenant: the only blockers
+		// are staff-account exclusivity and already being a member of this tenant.
+		var target = await UserAccountQueries.ResolveTenantInvitationTargetAsync(
+			this._DbContext,
+			args.Email,
+			tenantId,
+			cancellationToken
+		);
+		if (target is ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount) {
+			return new IssueTenantInvitationResult.HasStaffAccount();
+		}
+		if (target is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant) {
+			return new IssueTenantInvitationResult.AlreadyMember();
+		}
+
+		if (await this.PendingTenantInvitationExistsAsync(args.Email, tenantId, cancellationToken)) {
+			return new IssueTenantInvitationResult.PendingExists();
+		}
+
+		var created = await this.CreateTenantInvitationAsync(
+			new CreateTenantInvitationArgs(
+				args.Email,
+				tenantId,
+				args.RoleIds,
+				args.Actor.UserId
+			),
+			cancellationToken
+		);
+
+		return created switch {
+			CreateTenantInvitationResult.Success success =>
+				new IssueTenantInvitationResult.Success(success.Invitation, success.Token),
+			CreateTenantInvitationResult.InvalidRoleAssignment invalid =>
+				new IssueTenantInvitationResult.TooManyRoles(invalid.Reason, invalid.TranslationKey),
+			_ => throw new InvalidOperationException(
+				"Tenant invitation creation returned an unsupported result"
+			),
+		};
+	}
+
+	private async Task<List<Guid>> _FindMissingTenantRoleIdsAsync(
+		Guid tenantId,
+		List<Guid> roleIds,
+		CancellationToken cancellationToken
+	) {
+		if (roleIds.Count == 0) {
+			return [];
+		}
+
+		var validRoleIds = await this.ValidateTenantRolesAsync(tenantId, roleIds, cancellationToken);
+
+		return roleIds
+			.Distinct()
+			.Where(roleId => !validRoleIds.Contains(roleId))
+			.ToList();
 	}
 
 	public async Task<Role?> GetStaffRoleAsync(
@@ -379,11 +500,9 @@ public class InvitationService : IInvitationService {
 	) {
 		var normalizedEmail = email.ToLowerInvariant();
 		var invitationQuery =
-			from inv in this._DbContext.Invitation
+			from inv in this._DbContext.Invitation.Where(Invitation.IsOpen(DateTime.UtcNow))
 			where inv.Email == normalizedEmail
 				&& inv.Scope == scope
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv;
 
 		return await invitationQuery.AnyAsync(cancellationToken);
@@ -396,12 +515,10 @@ public class InvitationService : IInvitationService {
 	) {
 		var normalizedEmail = email.ToLowerInvariant();
 		var invitationQuery =
-			from inv in this._DbContext.Invitation
+			from inv in this._DbContext.Invitation.Where(Invitation.IsOpen(DateTime.UtcNow))
 			where inv.Email == normalizedEmail
 				&& inv.Scope == InvitationScope.Tenant
 				&& inv.TenantId == tenantId
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv;
 
 		return await invitationQuery.AnyAsync(cancellationToken);
@@ -430,11 +547,9 @@ public class InvitationService : IInvitationService {
 		var normalizedEmails = emails.Select(e => e.ToLowerInvariant()).ToList();
 
 		var existingEmails = await (
-			from inv in this._DbContext.Invitation.AsNoTracking()
+			from inv in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(DateTime.UtcNow))
 			where normalizedEmails.Contains(inv.Email)
 				&& inv.Scope == scope
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > DateTime.UtcNow
 			select inv.Email
 		).ToListAsync(cancellationToken);
 
@@ -485,12 +600,10 @@ public class InvitationService : IInvitationService {
 		var now = DateTime.UtcNow;
 
 		var existingEmails = await (
-			from inv in this._DbContext.Invitation.AsNoTracking()
+			from inv in this._DbContext.Invitation.AsNoTracking().Where(Invitation.IsOpen(now))
 			where normalizedEmails.Contains(inv.Email)
 				&& inv.Scope == InvitationScope.Tenant
 				&& inv.TenantId == tenantId
-				&& inv.Status == InvitationStatus.Pending
-				&& inv.ExpiresAt > now
 			select inv.Email
 		).ToListAsync(cancellationToken);
 
@@ -506,32 +619,20 @@ public class InvitationService : IInvitationService {
 		await using var tx = await this._DbContext.Database
 			.BeginTransactionAsync(cancellationToken);
 		try {
-			var expiresAt = DateTime.UtcNow.AddDays(7);
+			var now = DateTime.UtcNow;
 			var invitationTokens = new List<(string Email, string Token)>();
 			var newInvitations = new List<Invitation>();
 
 			foreach (var item in invitations) {
-				// Generate unique token per invitation (one per email)
-				var token = CryptoUtils.RandomString(AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
-
-				// Use factory to create invitation with multiple roles
-				var invitation = Invitation.CreateStaffInvitationWithRoles(
-					item.Email,
-					item.RoleIds,
-					invitedByUserId,
-					expiresAt,
-					token
-				);
-
-				// Validate invitation type
-				invitation.ValidateInvitationType();
+				// The entity draws a unique token and sets the expiry (one invitation per email)
+				var invitation = Invitation.IssueForStaff(item.Email, item.RoleIds, invitedByUserId, now);
 
 				// Add invitation (EF Core will also track the InvitationRole junction records)
 				this._DbContext.Invitation.Add(invitation);
 				newInvitations.Add(invitation);
 
 				// Collect email and token for sending emails later
-				invitationTokens.Add((item.Email, token));
+				invitationTokens.Add((item.Email, invitation.Token));
 			}
 
 			// Save all invitations first (single INSERT) so their store-generated uuidv7

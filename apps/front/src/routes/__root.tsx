@@ -1,5 +1,5 @@
 import { IconAlertCircle, IconLock } from '@tabler/icons-react';
-import { type QueryClient, useQuery } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import {
 	createRootRouteWithContext,
 	HeadContent,
@@ -19,29 +19,27 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { AppToaster } from '~/components/ui/toaster';
-import {
-	createClient,
-	getSessionTokensFromBrowser,
-} from '~/lib/api-client/client-manager';
+import { getSessionTokensFromBrowser } from '~/lib/api-client/client-manager';
 import { AuthBrandProvider } from '~/lib/auth/auth-brand-context';
 import { isAuthPath } from '~/lib/auth/auth-paths';
+import { readBrowserCookies } from '~/lib/browser-cookie/browser-cookie';
 import { serializePublicRuntimeEnv } from '~/lib/env';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
 import { useOnline } from '~/lib/hooks/use-online';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import { seedI18nInstance } from '~/lib/i18n/seed-i18n-instance';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	hasExactAuthedRouteMatch,
 	isTenantPortalPath,
 } from '~/lib/navigation/route-shell';
-import { ServerFailure, throwServerFailure } from '~/lib/server/server-failure';
+import { authSurfaceApi } from '~/lib/query/surface-session';
 import { getServerSessionAction } from '~/lib/server/session-actions';
 import { subscribeToSessionInvalidated } from '~/lib/session/session-invalidation-channel';
 import {
 	determineSessionToken,
 	getSessionSurface,
-	getSurfaceRedirectCodeQueryKey,
 	shouldRenderAuthenticatedChrome,
 } from '~/lib/session/session-scope';
 import {
@@ -57,7 +55,7 @@ import { TabSyncListener } from '~/lib/tab-sync/tab-sync-listener';
 import { loadI18nForRequest } from '~/server/i18n-locale';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { LOCALE_COOKIE_KEY, REDIRECT_CODE } from '@org/shared-ts/lib/constants';
+import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
 import {
 	createBackendI18n,
 	loadI18nContext,
@@ -76,7 +74,6 @@ import {
 	type SupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 import { buildLoginRedirectSearch } from '@org/shared-ts/lib/login-redirect-search';
-import { withSessionValidationTimeout } from '@org/shared-ts/lib/session-validation';
 
 import { AppErrorView } from '../components/error-views/AppErrorView';
 import { LogoutRedirect } from '../components/error-views/LogoutRedirect';
@@ -144,33 +141,6 @@ const loadClientRootContext = (
 	return pending;
 };
 
-const parseRedirectCode = async (
-	token: string,
-	signal: AbortSignal,
-): Promise<string | null> => {
-	const client = createClient({ getSessionToken: () => token, signal });
-	try {
-		const result = await client.auth.redirectCode.get();
-
-		if (result?.redirectCode === REDIRECT_CODE.UNAUTHORIZED) {
-			throw new ServerFailure({
-				responseStatusCode: 403,
-				status: 403,
-				title: 'Forbidden',
-				detail: 'User has no accessible scope.',
-			});
-		}
-
-		return result?.redirectCode ?? null;
-	} catch (error: unknown) {
-		const failure = toApiFailure(error);
-		if (failure.kind === 'network' || failure.kind === 'abort') {
-			throw error;
-		}
-		return throwServerFailure(error, 'failed to resolve redirect code');
-	}
-};
-
 const resolveRootContext = async (
 	options: unknown,
 ): Promise<RootRouteContext> => {
@@ -201,10 +171,11 @@ const resolveRootContext = async (
 		}
 	}
 	const namespaces = collectI18nNamespaces(matches);
-	if (typeof document === 'undefined') {
+	const cookies = readBrowserCookies();
+	if (cookies === undefined) {
 		return loadI18nForRequest({ data: { namespaces } });
 	}
-	const cookieLocale = parseCookie(document.cookie)[LOCALE_COOKIE_KEY];
+	const cookieLocale = parseCookie(cookies)[LOCALE_COOKIE_KEY];
 	let locale = FALLBACK_LANGUAGE;
 	if (isSupportedLanguage(cookieLocale)) {
 		locale = cookieLocale;
@@ -245,7 +216,7 @@ const RootErrorBoundaryContent = ({
 			return (
 				<AppErrorView
 					embedded={false}
-					icon={<IconLock aria-hidden="true" className="size-7" />}
+					icon={IconLock}
 					code={t('error-401-code')}
 					title={t('authentication-required')}
 					description={t('sign-in-required-description')}
@@ -268,7 +239,7 @@ const RootErrorBoundaryContent = ({
 		return (
 			<AppErrorView
 				embedded={false}
-				icon={<IconLock aria-hidden="true" className="size-7" />}
+				icon={IconLock}
 				code={t('error-401-code')}
 				title={t('session-expired')}
 				description={t('session-no-longer-valid-description')}
@@ -294,7 +265,7 @@ const RootErrorBoundaryContent = ({
 			embedded={false}
 			error={error}
 			kind={resolved.kind}
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			title={t('something-went-wrong')}
 			description={t('unexpected-app-error-description')}
 			onRetry={retry}
@@ -593,50 +564,12 @@ export const RoutedShell = ({ children }: { children: React.ReactNode }) => {
 	// the 404 inside the shell), while the query itself only ever FETCHES on an
 	// exact match. A cold load of an unknown path therefore never validates a
 	// cookie (PR #997: the 404 stays genuine).
-	const surfaceRedirectCodeQueryKey =
-		getSurfaceRedirectCodeQueryKey(sessionSurface);
 	// preload-exempt: root session gate, a hover must never run session validation (PR #997)
-	const surfaceSessionState = useQuery<string | null>({
-		queryKey: surfaceRedirectCodeQueryKey,
-		queryFn: async ({ signal }): Promise<string | null> => {
-			const tokens = getSessionTokensFromBrowser();
-			const resolved = determineSessionToken(tokens, pathname);
-			const token = resolved.token;
-
-			if (!token) {
-				// A TanStack Query v5 queryFn must never resolve to `undefined`
-				// (it rejects with "Query data cannot be undefined"). This path
-				// should never be reached for authenticated routes: beforeLoad
-				// redirects away earlier when no token is available.
-				return null;
-			}
-
-			return withSessionValidationTimeout(
-				(validationSignal) => parseRedirectCode(token, validationSignal),
-				signal,
-			);
-		},
+	const surfaceSessionState = authSurfaceApi.surfaceRedirectCode.useQuery({
+		variables: sessionSurface,
+		meta: { pathname },
 		enabled:
 			isHydrated && location.hasAuthedRouteMatch && sessionSurface !== 'other',
-		retry: false,
-		// Session-stable: which surface a token belongs to only changes on
-		// login/logout, both already invalidated explicitly (see
-		// useCurrentUserQuery). Refetching on refocus can turn a transient
-		// hiccup into full-page shell churn, so keep it disabled.
-		refetchOnMount: false,
-		staleTime: Infinity,
-		// The key now includes `hasAuthedRouteMatch` (see comment above), so
-		// the successful entry goes inactive the moment the route stops being
-		// an exact authenticated match — e.g. a stale link to an unknown path
-		// under a validated /staff/* prefix. Without an explicit `gcTime` the
-		// installed TanStack Query browser default (5 minutes) collects that
-		// inactive entry, so a user who leaves such a 404 open past the GC
-		// window and goes back misses the cache and re-validates for no
-		// reason (PR #997 round 6 finding). The key space is bounded (surface
-		// × exactness), logout clears the whole cache, and login invalidates
-		// broadly, so keeping this session-stable entry forever is safe.
-		gcTime: Infinity,
-		refetchOnWindowFocus: false,
 	});
 	const surfaceSessionFailureStatus =
 		surfaceSessionState.status === 'error'
@@ -743,6 +676,15 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 	const publicRuntimeEnv = serializePublicRuntimeEnv();
 	const isLogin = router.state.location.pathname === '/login';
 	const t = i18n.getFixedT(locale, 'common');
+
+	// Hydration restores the route context without re-running `beforeLoad`, so the
+	// server-rendered catalogues never reach the browser loading instance. Seed it once, or
+	// offline the first client navigation finds no `common` and renders raw keys (#2763).
+	React.useEffect(() => {
+		void getClientLoadingInstance(locale).then((instance) => {
+			seedI18nInstance(instance, locale, resources);
+		});
+	}, [locale, resources]);
 
 	React.useEffect(() => {
 		registerMutationToastI18n(i18n);

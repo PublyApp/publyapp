@@ -5,9 +5,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
-using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Services;
 
 namespace PublyApp.Api.Modules.Posts.Handlers.Tenant;
@@ -89,7 +88,7 @@ public sealed class ReorderSegmentImagesForTenant {
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
-				Action: AuditActions.PostUpdated,
+				Action: PostAuditActions.Post.Updated,
 				TargetId: postIdGuid,
 				Details: new {
 					TenantId = tenantId,

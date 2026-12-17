@@ -63,17 +63,46 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 	}
 
 	[Fact]
-	public async Task ItShouldSurfaceTheRegistryRefusalForAnUnservedNetwork() {
-		var service = new SocialPublishService(new RecordingRegistry(), new UnusedAggregatedPublisher());
+	public async Task ItShouldAnswerNotSupportedForAnUnservedNetworkWithoutThrowing() {
+		var registry = new RecordingRegistry();
+		var service = new SocialPublishService(registry, new UnusedAggregatedPublisher());
 
-		var act = () => service.PublishAsync(
-			SocialPublishServiceSpec._PublishRequest(SocialProvider.DiscordWebhook),
+		var result = await service.PublishAsync(
+			SocialPublishServiceSpec._PublishRequest(SocialProvider.Facebook),
+			CancellationToken.None
+		);
+		var reconcile = await service.ReconcileAsync(
+			SocialPublishServiceSpec._ReconcileRequest(SocialProvider.Facebook),
 			CancellationToken.None
 		);
 
-		var refusal = (await act.Should().ThrowAsync<UnsupportedNetworkException>()).Which;
-		refusal.Network.Should().Be(SocialProvider.DiscordWebhook);
-		refusal.Role.Should().Be("publisher");
+		result.Should().BeOfType<PublishResult.NotSupported>();
+		reconcile.Should().BeOfType<ReconcileResult.NeedsReview>();
+		registry.RequestedNetworks.Should().BeEmpty("no publisher is looked up for a network none serves");
+	}
+
+	[Theory]
+	[InlineData(SocialProvider.Mastodon, DeliveryRoute.Native, true)]
+	[InlineData(SocialProvider.Facebook, DeliveryRoute.Native, false)]
+	[InlineData(SocialProvider.Instagram, DeliveryRoute.Native, false)]
+	[InlineData(SocialProvider.Facebook, DeliveryRoute.Aggregator, true)]
+	public void ItShouldSayWhetherTheNetworkCanBeServedOnTheRoute(
+		SocialProvider provider, DeliveryRoute route, bool expected
+	) {
+		var service = new SocialPublishService(new RecordingRegistry(), new UnusedAggregatedPublisher());
+
+		service.IsSupported(provider, route).Should().Be(expected);
+	}
+
+	[Fact]
+	public async Task ItShouldNotServeFacebookOrInstagramNativelyInTheRealHost() {
+		await using var scope = fixture.Factory.Services.CreateAsyncScope();
+
+		var registry = scope.ServiceProvider.GetRequiredService<ISocialAdapterRegistry>();
+
+		registry.Supports(SocialProvider.Facebook).Should().BeFalse();
+		registry.Supports(SocialProvider.Instagram).Should().BeFalse();
+		registry.Supports(SocialProvider.Mastodon).Should().BeTrue();
 	}
 
 	[Fact]
@@ -140,8 +169,12 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 
 		public List<SocialProvider> RequestedNetworks { get; } = [];
 
+		public bool Supports(SocialProvider network) {
+			return network is SocialProvider.Mastodon or SocialProvider.Pixelfed;
+		}
+
 		public ISocialPublisher Publisher(SocialProvider network) {
-			if (network is not (SocialProvider.Mastodon or SocialProvider.Pixelfed)) {
+			if (!this.Supports(network)) {
 				throw new UnsupportedNetworkException(network, "publisher");
 			}
 

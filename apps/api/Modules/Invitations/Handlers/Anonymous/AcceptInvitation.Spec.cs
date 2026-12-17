@@ -13,9 +13,10 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Validation;
 
 using Xunit;
 
@@ -329,10 +330,98 @@ public sealed class AcceptInvitationSpec
 		var signIn = await dbContext.Context.AuditLog
 			.SingleAsync(log =>
 				log.UserId == accepted.UserId
-				&& log.Action == AuditActions.LoginSucceeded
+				&& log.Action == AuthAuditActions.Auth.Login.Succeeded
 			);
 		signIn.TargetId.Should().BeNull();
 		signIn.Details.Should().BeNull();
+	}
+
+	[Theory]
+	[InlineData("Pa#ss&w%rd+ 12 #tail!")]
+	[InlineData("ChangeMe123!@3#Extra")]
+	[InlineData("a b#c&d=e%20f+g?h/i\\j")]
+	public async Task
+	ItShouldKeepTheFullPasswordWhenItContainsSpecialCharacters(string password) {
+		var seeded =
+			await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
+
+		using var acceptResponse = await this._Http.PostAsJsonAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(seeded.Token),
+			new { firstName = "Special", lastName = "Chars", password }
+		);
+		acceptResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		// The full password logs in...
+		var token = await this._AuthClient.LoginAsync(seeded.Email, password);
+		token.Should().NotBeNullOrEmpty();
+
+		// ...and a prefix cut at any special character does not.
+		var cut = password[..password.IndexOfAny(['#', '&', '%', '+', ' ', '=', '?'])];
+		using var cutLogin = await this._Http.PostAsJsonAsync(
+			Routes.Auth.Login,
+			new { email = seeded.Email, password = cut }
+		);
+		cutLogin.IsSuccessStatusCode.Should().BeFalse();
+	}
+
+	[Theory]
+	[InlineData("firstName")]
+	[InlineData("lastName")]
+	public async Task
+	ItShouldReturnUnprocessableEntityWithMaxLengthCodeWhenNameExceedsLimit(string field) {
+		var seeded =
+			await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
+		var limit = AcceptInvitationSpec._NameLimit(field);
+
+		using var response = await this._Http.PostAsJsonAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(seeded.Token),
+			AcceptInvitationSpec._NameBody(field, new string('a', limit + 1))
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		using var problem = await JsonDocument.ParseAsync(
+			await response.Content.ReadAsStreamAsync()
+		);
+		var error = problem.RootElement.GetProperty("errorCodes")
+			.GetProperty(char.ToUpperInvariant(field[0]) + field[1..])[0];
+		error.GetProperty("code").GetString().Should().Be("max_length");
+		error.GetProperty("params").GetProperty("max").GetString()
+			.Should().Be(limit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+	}
+
+	[Theory]
+	[InlineData("firstName")]
+	[InlineData("lastName")]
+	public async Task
+	ItShouldAcceptTheInvitationWhenNameIsExactlyAtTheLimit(string field) {
+		var seeded =
+			await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
+
+		using var response = await this._Http.PostAsJsonAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(seeded.Token),
+			AcceptInvitationSpec._NameBody(
+				field,
+				new string('a', AcceptInvitationSpec._NameLimit(field))
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	private static int _NameLimit(string field) {
+		return field == "firstName"
+			? UserValidationRules.FirstNameMaxLength
+			: UserValidationRules.LastNameMaxLength;
+	}
+
+	private static Dictionary<string, string> _NameBody(string field, string value) {
+		var body = new Dictionary<string, string> {
+			["firstName"] = "First",
+			["lastName"] = "Last",
+			["password"] = "StrongPass!123",
+		};
+		body[field] = value;
+		return body;
 	}
 
 	private sealed record InvitationAcceptedResponse {

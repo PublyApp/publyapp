@@ -376,6 +376,36 @@ public sealed class PublicationStatusTransitionServiceSpec : IClassFixture<ApiFi
 	}
 
 	[Fact]
+	public async Task ItShouldStoreTheFailureNumbersAndForgetThemWhenTheNextAttemptStarts() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.InProgress);
+		var service = PublicationStatusTransitionServiceSpec._NewService(db);
+
+		await service.MarkFailedAsync(
+			new MarkPublicationFailedArgs(
+				seeded.GetRequiredId(),
+				seeded.TenantId,
+				"bad record",
+				PublicationFailureCategory.FixContent,
+				PublicationFailureReason.ContentRefused,
+				new PublicationFailureDetail(3, 5, 2)
+			),
+			CancellationToken.None
+		);
+
+		await db.Entry(seeded).ReloadAsync();
+		seeded.FailureDetail().Should().Be(new PublicationFailureDetail(3, 5, 2));
+
+		await service.MarkScheduledAsync(
+			new MarkPublicationScheduledArgs(seeded.GetRequiredId(), seeded.TenantId),
+			CancellationToken.None
+		);
+		await db.Entry(seeded).ReloadAsync();
+		seeded.FailureDetail().Should().Be(default(PublicationFailureDetail));
+		seeded.FailureReason.Should().BeNull();
+	}
+
+	[Fact]
 	public async Task ItShouldResumeAPausedPublicationKeepingItsOriginalInstant() {
 		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		var seeded = await PublicationStatusTransitionServiceSpec._SeedAsync(db, PublicationStatus.Paused);

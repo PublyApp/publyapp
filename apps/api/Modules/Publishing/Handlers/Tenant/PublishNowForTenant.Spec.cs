@@ -11,8 +11,8 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -76,7 +76,7 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 
 		await using var db = this._Fixture.OpenDb();
 		var audits = await db.Context.AuditLog
-			.Where(log => log.Action == AuditActions.PublishNowStarted)
+			.Where(log => log.Action == PublishingAuditActions.Post.PublishNow.Started)
 			.Where(log => log.TargetId == Guid.Parse(postId))
 			.ToListAsync();
 		audits.Should().NotBeEmpty(
@@ -364,6 +364,14 @@ public sealed class PublishNowForTenantSpec : IClassFixture<ApiFixture> {
 		gifProblem.RootElement.GetProperty("translationKey").GetString()
 			.Should().Be("publish-image-unsupported-type");
 		gifProblem.RootElement.GetProperty("imageIndex").GetInt32().Should().Be(2);
+		// The front builds "use JPEG or PNG" from the accepted types: no English sentence needed.
+		var accepted = gifProblem.RootElement.GetProperty("acceptedImageContentTypes")
+			.EnumerateArray().Select(type => type.GetString()).ToList();
+		accepted.Should().Contain("image/png").And.NotContain("image/gif");
+		// Every sentence names the provider by its display name, never by its wire id.
+		var wire = gifProblem.RootElement.GetProperty("provider").GetString();
+		gifProblem.RootElement.GetProperty("providerLabel").GetString()
+			.Should().NotBe(wire).And.NotBeNullOrEmpty();
 
 		var manyPostId = await this._SeedAcmePostWithImagesAsync(
 			"image/png", "image/png", "image/png", "image/png", "image/png"

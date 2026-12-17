@@ -11,9 +11,9 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -579,7 +579,7 @@ public sealed class TenantUserCompanyActionsSpec
 		);
 		var auditLog = await AuditLogTestHelper.GetLatestForActionAsync(
 			db.Context,
-			AuditActions.TenantUserCompaniesBulkRemoved,
+			UserAuditActions.Tenant.User.Companies.Bulk.Removed,
 			startedAt,
 			staffUserId
 		);

@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -29,11 +30,11 @@ public sealed class BulkReactivateTenantUserCompaniesForStaff {
 		return TenantUserCompanyShared.RunAsync(
 			userId,
 			body,
-			AuditActions.TenantUserCompaniesBulkReactivated,
+			UserAuditActions.Tenant.User.Companies.Bulk.Reactivated,
 			(id, ids, token) =>
 				tenantUserCompanyMembershipService
 					.BulkReactivateTenantUserCompaniesForStaffAsync(
-						new(id, ids),
+						new(id, ids, RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)),
 						token
 					),
 			companyQueryService,

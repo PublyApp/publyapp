@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Validation;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -43,7 +43,7 @@ public sealed class BulkDeleteStaffUsers {
 				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(
 					requestedUserIds, result.FailedItems, item => item.UserId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
-					AuditActions.StaffUserBulkDeleted,
+					UserAuditActions.Staff.User.Bulk.Deleted,
 					(result, requestedUserIds, succeededUserIds) => new {
 						RequestedCount = requestedUserIds.Count,
 						SucceededCount = result.SucceededCount,

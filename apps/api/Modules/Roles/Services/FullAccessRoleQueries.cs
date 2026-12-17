@@ -50,7 +50,7 @@ public static class FullAccessRoleQueries {
 
 		accounts = tenantId is null
 			? accounts.Where(ua => ua.Scope == AccountScope.Staff)
-			: accounts.Where(ua => ua.Scope == AccountScope.Tenant && ua.TenantId == tenantId);
+			: accounts.Where(UserAccount.IsLiveTenantMembership).Where(ua => ua.TenantId == tenantId);
 
 		return await (
 			from ua in accounts
@@ -70,12 +70,10 @@ public static class FullAccessRoleQueries {
 		Guid tenantId
 	) {
 		return (
-			from ua in dbContext.UserAccount
+			from ua in dbContext.UserAccount.Where(UserAccount.IsLiveTenantMembership)
 			join uap in FullAccessRoleQueries.FullAccessAssignments(dbContext)
 				on ua.Id equals uap.UserAccountId
 			where ua.TenantId == tenantId
-				&& ua.Scope == AccountScope.Tenant
-				&& !ua.IsDeleted
 				&& ua.Status != AccountStatus.Suspended
 				&& !ua.User.IsDeleted
 				&& ua.User.Status != UserStatus.Suspended

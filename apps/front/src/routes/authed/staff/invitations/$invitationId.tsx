@@ -69,7 +69,7 @@ const InvitationDetailsEmpty = () => {
 
 	return (
 		<AppErrorView
-			icon={<IconHelpCircle aria-hidden="true" className="size-7" />}
+			icon={IconHelpCircle}
 			code={t('common:error-404-code')}
 			title={t('invitation-not-found')}
 			description={t('invitation-not-found-description')}
@@ -100,7 +100,7 @@ const InvitationDetailsError = ({
 
 	return (
 		<AppErrorView
-			icon={<IconAlertCircle aria-hidden="true" className="size-7" />}
+			icon={IconAlertCircle}
 			code={t('common:error-500-code')}
 			title={t('invitation-details-error-title')}
 			description={t('invitation-details-error-description')}

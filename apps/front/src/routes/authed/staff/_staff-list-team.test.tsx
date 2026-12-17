@@ -21,15 +21,15 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
 import type { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import {
+	STAFF_TEAM_COUNT_VARIABLES,
+	staffTeamCountQueryKey,
+} from '~/lib/query/staff-team-counters';
 import type { staffUsersQueryOptions } from '~/lib/query/staff-users';
 
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
-import {
-	STAFF_TEAM_COUNT_VARIABLES,
-	staffTeamCountQueryKey,
-	useStaffTeamOverview,
-} from './_staff-list-team';
+import { useStaffTeamOverview } from './_staff-list-team';
 
 const mocks = vi.hoisted(() => ({
 	// The real builders are exercised by their own modules; here we only need
