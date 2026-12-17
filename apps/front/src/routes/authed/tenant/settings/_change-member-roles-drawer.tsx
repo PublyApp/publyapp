@@ -45,16 +45,6 @@ const toRoleOptions = (
 const roleIdsOf = (member: StaffTenantUserRow) =>
 	member.roleItems.map((role) => role.id);
 
-/** Another admin changed the member's roles after the drawer opened (409, nothing written). */
-const isOutdatedRefusal = (error: unknown) => {
-	const failure = toApiFailure(error);
-
-	return (
-		failure.kind === 'problem' &&
-		failure.translationKey === 'member-roles-changed'
-	);
-};
-
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
 /** What the drawer shows: `userId` is the URL's `?roles=`, `member` its roster
@@ -106,7 +96,7 @@ const useDrawerSession = ({
 		if (isUnavailable) {
 			report();
 		}
-	}, [isUnavailable, userId]);
+	}, [isUnavailable]);
 
 	return {
 		session,
@@ -211,7 +201,12 @@ const ChangeRolesForm = ({
 			});
 		} catch (error) {
 			// The refusal is toasted with its cause by the MutationCache; the drawer stays open.
-			if (isOutdatedRefusal(error)) {
+			const failure = toApiFailure(error);
+			// 409: another admin changed the member's roles after the drawer opened.
+			if (
+				failure.kind === 'problem' &&
+				failure.translationKey === 'member-roles-changed'
+			) {
 				onOutdated();
 			}
 			return;
