@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
 import {
 	Drawer,
 	DrawerBody,
@@ -9,6 +10,7 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type AggregatorAccountRow,
 	type AggregatorRow,
@@ -16,7 +18,53 @@ import {
 	useAggregatorAccountsQuery,
 } from '~/lib/query/aggregators';
 
+import {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
+
 import { providerLabel } from './_provider-label';
+
+const UNREACHABLE_KEY = 'provider-unreachable';
+
+/** The real cause of a failed listing: a refused key says so, an unreachable
+ * aggregator names it (the shared « nothing was stored » text would mislead
+ * for a read), and retry stays one tap away. */
+const AccountsError = ({
+	error,
+	name,
+	onRetry,
+}: {
+	error: unknown;
+	name: string;
+	onRetry: () => void;
+}) => {
+	const { t } = useTranslation(['settings', 'common']);
+	const translate = useResponseMessageTranslator();
+	const failure = toApiFailure(error);
+	const unreachable =
+		failure.kind === 'problem' && failure.translationKey === UNREACHABLE_KEY;
+
+	return (
+		<div
+			className="space-y-2 text-sm text-destructive"
+			role="alert"
+			data-testid="aggregator-import-error"
+		>
+			<p>
+				{unreachable
+					? t('aggregator-accounts-unreachable', { name })
+					: getFailureMessage(failure, {
+							translate,
+							fallback: t('common:an-error-occurred'),
+						})}
+			</p>
+			<Button variant="outline" size="sm" type="button" onClick={onRetry}>
+				{t('common:try-again')}
+			</Button>
+		</div>
+	);
+};
 
 const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
 	const { t } = useTranslation(['settings']);
@@ -56,7 +104,7 @@ const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
 	);
 };
 
-/** The « Importer depuis {aggregator} » listing: every account the aggregator
+/** The « Voir les comptes » listing: every account the aggregator
  * returns, unsupported ones disabled with their reason. Slice 2 has no import
  * action, so this drawer only reads; the import itself arrives with the first
  * publishable platform. */
@@ -90,7 +138,7 @@ export const AggregatorImportDrawer = ({
 		>
 			<DrawerContent data-testid="aggregator-import-drawer">
 				<DrawerHeader>
-					<DrawerTitle>{t('aggregator-import', { name })}</DrawerTitle>
+					<DrawerTitle>{t('aggregator-accounts-title', { name })}</DrawerTitle>
 					<DrawerDescription>
 						{t('aggregator-import-description', { name })}
 					</DrawerDescription>
@@ -101,6 +149,13 @@ export const AggregatorImportDrawer = ({
 					</p>
 					<QueryDisplay
 						query={query}
+						ErrorSlot={({ error }) => (
+							<AccountsError
+								error={error}
+								name={name}
+								onRetry={() => void query.refetch()}
+							/>
+						)}
 						isEmpty={(data) => toAggregatorAccountRows(data).length === 0}
 						EmptySlot={
 							<p

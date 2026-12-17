@@ -1,37 +1,44 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
 const mocks = vi.hoisted(() => ({
 	accounts: [] as unknown[],
+	state: 'data' as 'data' | 'pending' | 'error',
+	error: null as { status: number; translationKey: string } | null,
+	refetch: vi.fn<() => void>(),
 }));
 
 vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useAggregatorAccountsQuery: () => ({
-		data: { accounts: mocks.accounts },
-		isPending: false,
-		isLoading: false,
-		isFetching: false,
-		isError: false,
-		error: null,
-		refetch: vi.fn<() => void>(),
+		data: mocks.state === 'data' ? { accounts: mocks.accounts } : undefined,
+		isPending: mocks.state === 'pending',
+		isLoading: mocks.state === 'pending',
+		isFetching: mocks.state === 'pending',
+		isError: mocks.state === 'error',
+		error: mocks.state === 'error' ? mocks.error : null,
+		refetch: mocks.refetch,
 	}),
 }));
 
 const EN_LABELS = {
-	'aggregator-import': 'Import from {{name}}',
+	'aggregator-accounts-title': '{{name}} accounts',
+	'aggregator-accounts-unreachable': '{{name}} could not be reached.',
+	'aggregator-key-refused': 'This key was refused.',
+	'provider-unreachable': 'Nothing was stored.',
+	'common:try-again': 'Try again',
+	'common:an-error-occurred': 'Something went wrong',
 	'aggregator-import-description': 'Accounts {{name}} lists.',
 	'aggregator-import-empty': '{{name}} lists no accounts.',
-	'aggregator-import-unsupported':
-		'Not supported for publishing yet, so it cannot be imported.',
+	'aggregator-import-unsupported': 'Not supported for publishing yet.',
 	'aggregator-import-already-imported': 'Already imported',
 	'aggregator-import-billing-note':
 		'{{name}} bills accounts beyond the free 2 on your own plan.',
-	'provider-facebook': 'Facebook',
+	'settings:provider-facebook': 'Facebook',
 } satisfies Record<string, string>;
 
 const translate = (key: string, options?: Record<string, unknown>): string => {
@@ -48,7 +55,7 @@ const translate = (key: string, options?: Record<string, unknown>): string => {
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: translate,
-		i18n: { resolvedLanguage: 'en', language: 'en' },
+		i18n: { resolvedLanguage: 'fr', language: 'fr' },
 	}),
 }));
 
@@ -75,6 +82,12 @@ const renderDrawer = () =>
 afterEach(() => {
 	cleanup();
 	mocks.accounts = [];
+	mocks.state = 'data';
+	mocks.error = null;
+});
+
+beforeEach(() => {
+	mocks.refetch.mockClear();
 });
 
 describe('aggregator import drawer', () => {
@@ -83,7 +96,7 @@ describe('aggregator import drawer', () => {
 
 		renderDrawer();
 
-		expect(screen.getByText('Import from Partner')).toBeTruthy();
+		expect(screen.getByText('Partner accounts')).toBeTruthy();
 		expect(screen.getByText('Accounts Partner lists.')).toBeTruthy();
 		expect(
 			screen.getByText(
@@ -176,5 +189,35 @@ describe('aggregator import drawer', () => {
 
 		expect(screen.queryByRole('button', { name: /import/i })).toBeNull();
 		expect(screen.queryByRole('checkbox')).toBeNull();
+	});
+
+	test('ItShouldShowALoadingStateWhileTheAccountsLoad', () => {
+		mocks.state = 'pending';
+
+		renderDrawer();
+
+		expect(screen.queryByTestId('aggregator-import-empty')).toBeNull();
+		expect(screen.queryByTestId('aggregator-import-error')).toBeNull();
+	});
+
+	test('ItShouldSayTheKeyWasRefusedWhenTheAggregatorRefusesIt', () => {
+		mocks.state = 'error';
+		mocks.error = { status: 400, translationKey: 'aggregator-key-refused' };
+
+		renderDrawer();
+
+		expect(screen.getByText('This key was refused.')).toBeTruthy();
+	});
+
+	test('ItShouldNameTheAggregatorWhenItCannotBeReachedAndRetry', () => {
+		mocks.state = 'error';
+		mocks.error = { status: 503, translationKey: 'provider-unreachable' };
+
+		renderDrawer();
+
+		expect(screen.getByText('Partner could not be reached.')).toBeTruthy();
+		expect(screen.queryByText('Nothing was stored.')).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		expect(mocks.refetch).toHaveBeenCalledTimes(1);
 	});
 });

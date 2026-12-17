@@ -22,10 +22,7 @@ import {
 	providerHasVisibility,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
-import {
-	type AggregatorRow,
-	aggregatorsQueryOptions,
-} from '~/lib/query/aggregators';
+import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
 import type { FediverseProvider } from '~/lib/query/mastodon-connect';
 import {
 	needsReconnectAccountsQueryOptions,
@@ -101,45 +98,23 @@ type IntegrationsColumnContext = {
 	query: ReturnType<typeof useTenantProjectsQuery>;
 	tenantId: string;
 	onReconnect: (account: SocialAccountRow) => void;
-	onReSync: (aggregator: AggregatorRow) => void;
 	onVisibility: (account: SocialAccountRow) => void;
 	onDisconnect: (account: SocialAccountRow) => void;
 };
 
-/** Aggregated rows re-sync through their aggregator, never through the native
- * app-password drawers. The aggregator name comes from GET /aggregators; until
- * it is known the action is not offered rather than guessing one. */
+/** Aggregated rows have no re-sync action until slice 3, and never open the
+ * native app-password drawers. */
 const reconnectAction = (
 	row: SocialAccountRow,
-	tenantId: string,
 	onReconnect: (account: SocialAccountRow) => void,
-	onReSync: (aggregator: AggregatorRow) => void,
 	t: IntegrationsColumnContext['t'],
-) => {
-	if (row.deliveryRoute === 'aggregator') {
-		if (row.aggregatorKind === null) {
-			return null;
-		}
-
-		return (
-			<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind}>
-				{(aggregator) => (
-					<DropdownMenuItem onClick={() => onReSync(aggregator)}>
-						<IconRefresh />
-						{t('aggregator-resync', { name: aggregator.displayName })}
-					</DropdownMenuItem>
-				)}
-			</AggregatorByKind>
-		);
-	}
-
-	return (
+) =>
+	row.deliveryRoute === 'aggregator' ? null : (
 		<DropdownMenuItem onClick={() => onReconnect(row)}>
 			<IconRefresh />
 			{t('reconnect')}
 		</DropdownMenuItem>
 	);
-};
 
 const buildColumns = (
 	context: IntegrationsColumnContext,
@@ -152,7 +127,6 @@ const buildColumns = (
 		query,
 		tenantId,
 		onReconnect,
-		onReSync,
 		onVisibility,
 		onDisconnect,
 	} = context;
@@ -261,7 +235,7 @@ const buildColumns = (
 				>
 					{disabledProviders.has(row.original.provider)
 						? null
-						: reconnectAction(row.original, tenantId, onReconnect, onReSync, t)}
+						: reconnectAction(row.original, onReconnect, t)}
 					{providerHasVisibility(row.original.provider) ? (
 						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
 							<IconEye />
@@ -342,7 +316,6 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
-	credentialType: 'unknown',
 };
 
 type IntegrationsDrawersProps = {
@@ -500,11 +473,6 @@ const TenantSettingsIntegrationsPage = () => {
 				tenantId: tenantId ?? '',
 				onReconnect: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
-				onReSync: (aggregator) =>
-					setDrawerUi({
-						...IDLE_DRAWER_UI,
-						importAggregatorKind: aggregator.kind,
-					}),
 				onVisibility: (account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
 				onDisconnect: (account) =>
@@ -569,9 +537,6 @@ const TenantSettingsIntegrationsPage = () => {
 				accounts={needsReconnectAccounts}
 				rows={rows}
 				hasManagePermission={canManage}
-				onImport={(kind) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, importAggregatorKind: kind })
-				}
 				onReconnect={(account) =>
 					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account })
 				}

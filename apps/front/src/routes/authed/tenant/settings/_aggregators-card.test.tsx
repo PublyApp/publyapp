@@ -113,7 +113,7 @@ describe('aggregators card', () => {
 	test('ItShouldOfferTheImportListingOnlyOnceAKeyWorks', () => {
 		mocks.data = { aggregators: [WIRE] };
 		render(<AggregatorsCard tenantId="t1" canManage />);
-		expect(screen.queryByText('aggregator-import')).toBeNull();
+		expect(screen.queryByText('aggregator-view-accounts')).toBeNull();
 		cleanup();
 
 		mocks.data = {
@@ -132,7 +132,7 @@ describe('aggregators card', () => {
 		render(<AggregatorsCard tenantId="t1" canManage />);
 
 		expect(screen.queryByTestId('import-drawer')).toBeNull();
-		fireEvent.click(screen.getByText('aggregator-import'));
+		fireEvent.click(screen.getByText('aggregator-view-accounts'));
 		expect(screen.getByTestId('import-drawer').textContent).toBe('Partner');
 	});
 

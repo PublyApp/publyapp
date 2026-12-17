@@ -164,7 +164,6 @@ describe('bluesky connect drawer', () => {
 					defaultVisibility: 'public',
 					deliveryRoute: 'native',
 					aggregatorKind: null,
-					credentialType: 'app_password',
 				}}
 			/>,
 		);

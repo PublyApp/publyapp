@@ -270,7 +270,6 @@ const EN_LABELS: TestLabelMap = {
 	'provider-facebook': 'Facebook',
 	'provider-instagram': 'Instagram',
 	reconnect: 'Reconnect',
-	'aggregator-resync': 'Re-sync from {{name}}',
 	'via-aggregator': 'via {{name}}',
 	disconnect: 'Disconnect',
 	'provider-bluesky': 'Bluesky',
@@ -343,7 +342,6 @@ const activeAccount = {
 	externalAccountId: 'did:plc:a1',
 	displayHandle: '@team.bsky.social',
 	status: 'active',
-	credentialType: 'app_password',
 	lastSuccessAt: '2026-08-25T10:00:00Z',
 	lastError: null,
 	projectIds: ['p1'],
@@ -355,7 +353,6 @@ const needsReconnectAccount = {
 	externalAccountId: 'did:plc:a2',
 	displayHandle: '@old.bsky.social',
 	status: 'needs_reconnect',
-	credentialType: 'app_password',
 	lastSuccessAt: null,
 	lastError: 'Invalid credentials',
 	projectIds: [],
@@ -644,17 +641,10 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(within(table).getAllByText('via Zernio')).toHaveLength(2);
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
-		const reSync = await screen.findByRole('menuitem', {
-			name: /re-sync from zernio/i,
-		});
+		await screen.findByRole('menuitem', { name: /disconnect/i });
+		// No re-sync action exists yet: neither it nor a native reconnect is offered.
+		expect(screen.queryByRole('menuitem', { name: /re-sync/i })).toBeNull();
 		expect(screen.queryByRole('menuitem', { name: /^reconnect$/i })).toBeNull();
-		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
-
-		// Re-sync opens the aggregator's read-only account listing.
-		fireEvent.click(reSync);
-		expect(
-			screen.getByTestId('aggregator-import-drawer-stub').textContent,
-		).toBe('Zernio');
 		expect(screen.queryByTestId('bluesky-reconnect-drawer')).toBeNull();
 	});
 
@@ -675,7 +665,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(screen.getByTestId('bluesky-reconnect-drawer')).toBeTruthy();
 	});
 
-	test('ItShouldOpenTheAggregatorListingInsteadOfANativeDrawerFromTheBanner', () => {
+	test('ItShouldLeaveAnAggregatedAccountOutOfTheReconnectBanner', () => {
 		mocks.aggregatorsWire = [
 			{
 				kind: 'zernio',
@@ -706,11 +696,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		fireEvent.click(screen.getByTestId('reconnect-banner-action'));
-
-		expect(
-			screen.getByTestId('aggregator-import-drawer-stub').textContent,
-		).toBe('Zernio');
+		expect(screen.queryByTestId('reconnect-banner-action')).toBeNull();
 		expect(screen.queryByTestId('mastodon-drawer-stub')).toBeNull();
 	});
 
@@ -732,7 +718,6 @@ describe('TenantSettingsIntegrationsPage', () => {
 				displayHandle: 'Acme page',
 				deliveryRoute: 'native',
 				aggregatorKind: 'zernio',
-				credentialType: 'oauth',
 			},
 		];
 		render(<TenantSettingsIntegrationsPage />);

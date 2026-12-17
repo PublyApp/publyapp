@@ -11,35 +11,31 @@ type IntegrationsReconnectBannerProps = {
 	/** The list rows the banner ids resolve against, for their delivery route. */
 	rows: SocialAccountRow[];
 	hasManagePermission: boolean;
-	/** An aggregated account recovers through its aggregator listing. */
-	onImport: (kind: string) => void;
 	onReconnect: (account: SocialAccountRow) => void;
 };
 
 /** The needs-reconnect banner wiring: its own query branch and route lookup,
- * kept out of the page so each component owns one responsibility. */
+ * kept out of the page so each component owns one responsibility. Aggregated
+ * accounts are left out until their re-sync action exists (slice 3): a button
+ * that does nothing is worse than none. */
+const isNative = (rows: SocialAccountRow[], accountId: string): boolean =>
+	rows.find((row) => row.id === accountId)?.deliveryRoute !== 'aggregator';
+
 export const IntegrationsReconnectBanner = ({
 	query,
 	accounts,
 	rows,
 	hasManagePermission,
-	onImport,
 	onReconnect,
 }: IntegrationsReconnectBannerProps) => (
 	<QueryDisplay query={query} variant="discreet">
 		{() => (
 			<ReconnectBanner
-				accounts={accounts}
+				accounts={accounts.filter((account) => isNative(rows, account.id))}
 				hasManagePermission={hasManagePermission}
 				onReconnect={(accountId) => {
 					const account = rows.find((row) => row.id === accountId);
 					if (!account) {
-						return;
-					}
-					if (account.deliveryRoute === 'aggregator') {
-						if (account.aggregatorKind) {
-							onImport(account.aggregatorKind);
-						}
 						return;
 					}
 					onReconnect(account);

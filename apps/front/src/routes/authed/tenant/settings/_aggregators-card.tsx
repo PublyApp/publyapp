@@ -57,7 +57,7 @@ const AggregatorRowActions = ({
 			</Button>
 			{connection?.isActive ? (
 				<Button variant="outline" onClick={() => onImport(row)}>
-					{t('aggregator-import', { name: row.displayName })}
+					{t('aggregator-view-accounts')}
 				</Button>
 			) : null}
 			{connection ? (
