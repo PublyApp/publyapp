@@ -218,12 +218,7 @@ describe('MemberRowActions', () => {
 		expect(mocks.byUserId).toHaveBeenCalledWith('user-1');
 		await vi.waitFor(() =>
 			expect(invalidate).toHaveBeenCalledWith({
-				queryKey: [
-					'tenant',
-					'tenant-members',
-					'members',
-					{ tenantId: 'tenant-1' },
-				],
+				queryKey: ['tenant', 'tenant-members', 'members'],
 			}),
 		);
 		expect(mocks.display).toHaveBeenCalledWith(
