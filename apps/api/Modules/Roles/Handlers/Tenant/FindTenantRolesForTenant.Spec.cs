@@ -83,6 +83,9 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 		var defaultId = (await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, tenantId)).GetRequiredId();
 		var customer = Role.CreateTenantRole(tenantId, "Chef de projet");
 		await db.Context.Role.AddAsync(customer);
+		// Customer roles that merely carry a seeded name, without the seeded flags: never found by the shown name.
+		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantFullAccess));
+		await db.Context.Role.AddAsync(Role.CreateTenantRole(tenantId, SystemRoleNames.TenantDefault));
 		await db.Context.SaveChangesAsync();
 		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Roles.VIEW.Key]);
 		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);

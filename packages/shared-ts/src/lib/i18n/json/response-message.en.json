@@ -87,7 +87,7 @@
 	"tenant-code-conflict-cannot-restore": "Cannot restore: another organization already uses this code",
 	"user-removed-success": "User has been removed from the organization successfully",
 	"cannot-remove-last-admin": "Cannot remove the last admin from the organization",
-	"cannot-demote-last-admin": "Cannot demote the last admin from the organization",
+	"cannot-demote-last-admin": "Cannot demote the last owner from the organization",
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
 	"cannot-act-on-yourself": "You cannot do this to your own account",
 	"cannot-act-on-owner": "Only a member with full access can change, suspend or remove an owner",
