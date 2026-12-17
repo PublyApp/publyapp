@@ -45,7 +45,7 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			);
 
-			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
+			if (!await TenantUserMembershipOperations.ActorMayActOnAsync(
 				dbContext, tenantId, userId, actor, cancellationToken
 			)) {
 				await transaction.RollbackAsync(cancellationToken);
@@ -273,7 +273,7 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			);
 
-			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
+			if (!await TenantUserMembershipOperations.ActorMayActOnAsync(
 				dbContext, tenantId, userId, actor, cancellationToken
 			)) {
 				await transaction.RollbackAsync(cancellationToken);
@@ -391,7 +391,7 @@ internal static class TenantUserMembershipOperations {
 				cancellationToken
 			);
 
-			if (!await TenantUserMembershipOperations._ActorMayActOnAsync(
+			if (!await TenantUserMembershipOperations.ActorMayActOnAsync(
 				dbContext, tenantId, userId, actor, cancellationToken
 			)) {
 				await transaction.RollbackAsync(cancellationToken);
@@ -452,7 +452,7 @@ internal static class TenantUserMembershipOperations {
 
 	// Owner protection; call it inside the tenant row lock. Account-based on purpose, so a
 	// suspended Owner stays protected: never swap in IsFullAccessUserAsync, it ignores suspended accounts.
-	private static async Task<bool> _ActorMayActOnAsync(
+	internal static async Task<bool> ActorMayActOnAsync(
 		AppDbContext dbContext,
 		Guid tenantId,
 		Guid targetUserId,

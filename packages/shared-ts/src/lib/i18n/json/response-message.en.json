@@ -12,6 +12,7 @@
 	"method-not-allowed": "Method not allowed",
 	"invalid-email-or-password": "Invalid email or password",
 	"user-suspended": "User suspended",
+	"user-already-suspended": "The user is already suspended",
 	"user-not-verified": "User not verified",
 	"user-id-required": "User ID required",
 	"failed-to-login": "Failed to login",
@@ -89,7 +90,7 @@
 	"cannot-demote-last-admin": "Cannot demote the last admin from the organization",
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
 	"cannot-act-on-yourself": "You cannot do this to your own account",
-	"cannot-act-on-owner": "Only a member with full access can suspend or remove an owner",
+	"cannot-act-on-owner": "Only a member with full access can change, suspend or remove an owner",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",
@@ -157,6 +158,8 @@
 	"aggregator-connection-removed-success": "Aggregator key removed",
 	"aggregator-key-saved": "Key saved",
 	"aggregator-key-checked": "Key checked",
+	"aggregator-account-already-connected": "This page is already connected directly. Disconnect it first to import it through the aggregator.",
+	"aggregator-account-not-importable": "Some chosen accounts cannot be imported: they are not in your list on the aggregator, or cannot be imported yet.",
 	"social-account-connected": "Bluesky account connected",
 	"social-account-reconnected": "Bluesky account reconnected",
 	"social-account-projects-updated": "Project attachments updated",
@@ -198,5 +201,7 @@
 	"password-changed": "Password changed. Your other sessions have been signed out",
 	"current-password-incorrect": "The current password is incorrect",
 	"new-password-same-as-current": "The new password must be different from the current password",
-	"password-change-impersonation-refused": "The password cannot be changed during an impersonation session"
+	"password-change-impersonation-refused": "The password cannot be changed during an impersonation session",
+	"own-sessions-impersonation-refused": "Sessions cannot be managed during an impersonation session",
+	"current-session-cannot-be-closed": "The current session cannot be closed here; sign out instead"
 }

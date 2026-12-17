@@ -17,6 +17,8 @@ import {
 	resolveSort,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffTenantsQueryOptions,
@@ -30,6 +32,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { TenantBulkActions } from './_tenants-list-bulk-actions';
 import { tenantColumns } from './_tenants-list-columns';
 import {
+	buildArchivedTenantTotals,
 	buildTenantFacetCounts,
 	buildTenantFilters,
 	buildTenantPanelFacetCounts,
@@ -41,7 +44,10 @@ import {
 	toggleAllTenantSelection,
 	toggleTenantSelection,
 } from './_tenants-list-config';
-import { TenantLifecycleActionsCell } from './_tenants-list-row-actions';
+import {
+	TENANT_RESTORE_PERMISSION,
+	TenantLifecycleActionsCell,
+} from './_tenants-list-row-actions';
 import { TenantStatCards } from './_tenants-list-stat-cards';
 import {
 	parseTenantListSearchParams,
@@ -56,6 +62,10 @@ const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
 const SERVER_SORT_IDS = new Set(['name', 'status', 'created_at', 'updated_at']);
 
+/** Only « archived » is selected: the empty state then speaks of the archive. */
+const isArchivedOnly = (statuses: readonly string[]): boolean =>
+	statuses.length === 1 && statuses[0] === 'archived';
+
 /** The page's list query, declared once: the loader warms it and the page reads
  * the same variables. The loader takes the first page (no cursor, decision 4). */
 const staffTenantsQueries = ({
@@ -69,6 +79,11 @@ const staffTenantsQueries = ({
 	const serverSort = SERVER_SORT_IDS.has(sort.id);
 
 	return {
+		// The restore gate reads it: warmed here so the row menu never appears late.
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		tenants: {
 			options: staffTenantsQueryOptions,
 			variables: {
@@ -148,6 +163,16 @@ const StaffTenantsPage = () => {
 	// The panel counters ignore the other filters but respect the search (#2275).
 	const panel = query.data?.panelCounts;
 
+	// Read once for the whole table (and warmed by the loader), not per row.
+	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
+	// With « archived » in the status filter the footer describes the archived
+	// rows, not the live figures the API counts.
+	const archivedTotals = search.status.includes('archived')
+		? {
+				only: isArchivedOnly(search.status),
+				count: panel?.status?.archived ?? 0,
+			}
+		: null;
 	const onSessionExpired = useCallback(() => setShouldLogout(true), []);
 
 	const filtersValue: ListFiltersValue = {
@@ -208,14 +233,25 @@ const StaffTenantsPage = () => {
 			counts={buildTenantFacetCounts(counts, panel)}
 			panelCounts={buildTenantPanelFacetCounts(panel)}
 			countsKnown={countsKnown}
-			emptyText={t('list-empty')}
+			emptyText={
+				isArchivedOnly(search.status)
+					? t('list-empty-archived')
+					: t('list-empty')
+			}
 			locale={locale}
 			cards={
 				query.isPending ? undefined : (
 					<TenantStatCards counts={counts ?? null} t={t} />
 				)
 			}
-			totals={buildTenantTotals(t, counts ?? null)}
+			totals={
+				archivedTotals
+					? buildArchivedTenantTotals(t, counts ?? null, archivedTotals)
+					: buildTenantTotals(t, counts ?? null)
+			}
+			// An archived organisation has no detail page (the API answers 404):
+			// its row offers no open affordance, only the restore action.
+			canOpen={(row) => row.deletedAt === null}
 			onOpen={(row) =>
 				void navigate({
 					to: '/staff/tenants/$tenantId',
@@ -232,6 +268,7 @@ const StaffTenantsPage = () => {
 			renderActions={(row) => (
 				<TenantLifecycleActionsCell
 					tenant={row}
+					mayRestore={mayRestore}
 					onSessionExpired={onSessionExpired}
 				/>
 			)}
@@ -276,6 +313,7 @@ const StaffTenantsPage = () => {
 					<TenantBulkActions
 						rows={rows}
 						selection={selection}
+						mayRestore={mayRestore}
 						onSessionExpired={onSessionExpired}
 					/>
 				</FloatingSelectionBar>

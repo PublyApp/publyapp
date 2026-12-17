@@ -6,8 +6,6 @@ import {
 import type { FilterCounts } from '~/components/list/filter-menu';
 import type { ListFilter } from '~/components/list/list-types';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
@@ -19,7 +17,11 @@ import type {
 } from '@org/client-ts/models/index';
 
 import { tenantColumns } from './_tenants-list-columns';
-import { StatusIcon, type TenantStatusFilterKey } from './_tenants-list-model';
+import {
+	StatusIcon,
+	TenantStatusBadge,
+	type TenantStatusFilterKey,
+} from './_tenants-list-model';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -32,6 +34,7 @@ const TENANT_STATUS_ORDER = [
 	'active',
 	'pending',
 	'suspended',
+	'archived',
 ] as const satisfies readonly TenantStatusFilterKey[];
 
 /** The « Langues » panel values, in the prototype's order. */
@@ -109,7 +112,9 @@ export const buildTenantFilters = (
 			label: t(`list-status-${status}`),
 			icon: <StatusIcon status={status} />,
 		})),
-		valueOf: (row) => tenantStatusKey(row.status) ?? [],
+		// An archived row keeps its last live status but is only an « archived » one.
+		valueOf: (row) =>
+			row.deletedAt === null ? (tenantStatusKey(row.status) ?? []) : 'archived',
 	},
 	{
 		key: 'occupancy',
@@ -201,6 +206,33 @@ export const buildTenantTotals =
 		return map;
 	};
 
+/** What the archived choice adds to the footer: `only` when « archived » is the
+ * sole status filter, `count` the archived organisations matching the search. */
+export type ArchivedTotals = { only: boolean; count: number };
+
+/** The footer while archived organisations are listed: the live figures
+ * (members, seats, projects…) do not describe those rows, so only the
+ * organisation count and the archived count are shown. */
+export const buildArchivedTenantTotals =
+	(
+		t: Translate,
+		counts: TenantListCountsResponse | null,
+		archived: ArchivedTotals,
+	) =>
+	(): Map<string, string> => {
+		const live = archived.only ? 0 : (counts?.total ?? 0);
+		// Every column of the live footer, dashed: one source for the column ids.
+		const map = new Map<string, string>(
+			[...buildTenantTotals(t, null)().keys()].map((id) => [id, DASH]),
+		);
+		map.set(
+			'name',
+			t('list-total-organisations', { count: live + archived.count }),
+		);
+		map.set('status', t('list-total-archived', { count: archived.count }));
+		return map;
+	};
+
 /** The mobile card's data, from the API row only. */
 export const buildTenantMobileCard =
 	(t: Translate, locale: string) => (row: StaffTenantRow) => {
@@ -217,11 +249,7 @@ export const buildTenantMobileCard =
 		}
 		return {
 			code: row.code ?? DASH,
-			badges: status ? (
-				<StatusPill tone={statusPillTone(row.status)}>
-					{t(`list-status-${status}`)}
-				</StatusPill>
-			) : null,
+			badges: <TenantStatusBadge row={row} statusKey={status} t={t} />,
 			end,
 			title: row.name,
 			sub:
@@ -313,6 +341,7 @@ export const buildTenantFacetCounts = (
 			active: panel?.status?.active ?? null,
 			pending: panel?.status?.pending ?? null,
 			suspended: panel?.status?.suspended ?? null,
+			archived: panel?.status?.archived ?? null,
 		},
 		occupancy: {
 			full: counts?.full ?? null,
@@ -334,6 +363,7 @@ export const buildTenantPanelFacetCounts = (
 		active: panel?.status?.active ?? null,
 		pending: panel?.status?.pending ?? null,
 		suspended: panel?.status?.suspended ?? null,
+		archived: panel?.status?.archived ?? null,
 	},
 	occupancy: {
 		full: panel?.seats?.full ?? null,

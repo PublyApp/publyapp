@@ -64,6 +64,7 @@ public sealed class AggregatorTenantFilterSpec : IClassFixture<ApiFixture> {
 			() => service.TestAsync(AggregatorKind.Zernio, CancellationToken.None),
 			() => service.RemoveAsync(AggregatorKind.Zernio, CancellationToken.None),
 			() => service.ListAccountsAsync(AggregatorKind.Zernio, CancellationToken.None),
+			() => service.ImportAccountsAsync(AggregatorKind.Zernio, ["x"], _ => true, CancellationToken.None),
 		};
 		foreach (var call in calls) {
 			await call.Should().ThrowAsync<InvalidOperationException>();

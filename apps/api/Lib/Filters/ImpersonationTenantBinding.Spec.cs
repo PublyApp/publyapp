@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
@@ -218,6 +219,27 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 		return json.RootElement.GetProperty("tenants").EnumerateArray()
 			.Select(t => t.GetProperty("id").GetGuid())
 			.ToList();
+	}
+
+	[Fact]
+	public async Task ItShouldNotShareAnotherTenantRateLimitBucketWithAnImpersonationSession() {
+		var (tenantA, tenantB, userId) = await this._SeedUserInTwoTenantsAsync();
+		var token = await this._StartImpersonationAsync(tenantA, userId);
+
+		(await this._RateLimitTenantKeyAsync(token, tenantB)).Should().StartWith("unverified:");
+		(await this._RateLimitTenantKeyAsync(token, tenantA)).Should().Be(tenantA.ToString("D"));
+	}
+
+	// The tenant half of the tenant rate-limit partition, as the limiter middleware would set it.
+	private async Task<string> _RateLimitTenantKeyAsync(string token, Guid claimedTenant) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var sessionData = await scope.ServiceProvider.GetRequiredService<ISessionService>().GetSessionByToken(token);
+		Assert.NotNull(sessionData);
+		var context = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = scope.ServiceProvider };
+		context.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+		context.Request.Headers[AppEnvironment.Instance.TENANT_ID_HEADER_KEY] = claimedTenant.ToString("D");
+		await TenantClaimVerifier.VerifyAsync(context, sessionData);
+		return ApiRateLimitPartitionKeys.GetTenant(context);
 	}
 
 	private async Task<string> _OrdinarySessionAsync(Guid userId) {

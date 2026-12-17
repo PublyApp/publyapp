@@ -58,14 +58,19 @@ export const FieldRow = ({
 	badge,
 	htmlFor,
 	children,
+	className,
+	labelClassName,
 }: {
 	label: string;
 	badge?: ReactNode;
 	htmlFor?: string;
 	children: ReactNode;
+	/** Row spacing of a roomier layout (e.g. the account cards). */
+	className?: string;
+	labelClassName?: string;
 }) => (
-	<div className={ROW}>
-		<div className={ROW_LABEL}>
+	<div className={cn(ROW, className)}>
+		<div className={cn(ROW_LABEL, labelClassName)}>
 			{htmlFor ? (
 				<Label htmlFor={htmlFor} className={ROW_LABEL_TEXT}>
 					{label}

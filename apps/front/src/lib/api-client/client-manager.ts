@@ -2,6 +2,8 @@ import { AnonymousAuthenticationProvider } from '@microsoft/kiota-abstractions';
 import {
 	FetchRequestAdapter,
 	KiotaClientFactory,
+	MiddlewareFactory,
+	RetryHandler,
 } from '@microsoft/kiota-http-fetchlibrary';
 import * as cookie from 'cookie';
 
@@ -56,6 +58,8 @@ type BuildCustomFetchOptions = {
 	fetchImpl?: FetchFunction;
 	apiBaseUrl: string;
 	signal?: AbortSignal;
+	/** The end user's browser User-Agent, for server-side calls that open a session. */
+	userAgent?: string;
 };
 
 type BuildClientOptions = {
@@ -63,6 +67,7 @@ type BuildClientOptions = {
 	tenantId?: string;
 	fetchImpl?: FetchFunction;
 	signal?: AbortSignal;
+	userAgent?: string;
 };
 
 type ClientManagerOptions = {
@@ -203,6 +208,26 @@ const pickRequestInit = (input: RequestLike): RequestInit => {
 	return init;
 };
 
+const applyApiHeaders = (
+	headers: Headers,
+	options: BuildCustomFetchOptions,
+): void => {
+	const sessionToken = options.getSessionToken();
+	if (sessionToken) {
+		headers.set('X-Session-Token', sessionToken);
+	}
+
+	if (options.tenantId) {
+		headers.set(TENANT_ID_HEADER_KEY, options.tenantId);
+	}
+
+	// Set last, after Kiota's own handler: the API records this header as the
+	// session's device, and it must describe the browser, not this server.
+	if (options.userAgent) {
+		headers.set('User-Agent', options.userAgent);
+	}
+};
+
 const buildCustomFetch = (options: BuildCustomFetchOptions): FetchFunction => {
 	const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 	if (typeof fetchImpl !== 'function') {
@@ -228,14 +253,7 @@ const buildCustomFetch = (options: BuildCustomFetchOptions): FetchFunction => {
 		}
 
 		if (isSameOrigin(requestUrl, baseUrl)) {
-			const sessionToken = options.getSessionToken();
-			if (sessionToken) {
-				headers.set('X-Session-Token', sessionToken);
-			}
-
-			if (options.tenantId) {
-				headers.set(TENANT_ID_HEADER_KEY, options.tenantId);
-			}
+			applyApiHeaders(headers, options);
 		}
 
 		if (requestLike) {
@@ -269,12 +287,22 @@ const buildClient = (options: BuildClientOptions): ApiClient => {
 		fetchImpl: options.fetchImpl,
 		apiBaseUrl,
 		signal: options.signal,
+		userAgent: options.userAgent,
 	});
+	// Kiota's default RetryHandler re-sends ANY method up to 3 times after a
+	// 429/503/504 (waits up to 180 s): a password, a one-time token or a
+	// creation would be sent again, and the refusal reaches the user late.
+	// Dropped for every client: writes are never re-sent (#2873). Reads made
+	// through TanStack Query follow its policy (`shouldRetryQuery`,
+	// router.tsx); server functions and `retry: false` queries are sent once.
+	const middlewares = MiddlewareFactory.getDefaultMiddlewares(
+		customFetch,
+	).filter((middleware) => !(middleware instanceof RetryHandler));
 	const adapter = new FetchRequestAdapter(
 		new AnonymousAuthenticationProvider(),
 		undefined,
 		undefined,
-		KiotaClientFactory.create(customFetch),
+		KiotaClientFactory.create(customFetch, middlewares),
 	);
 
 	adapter.baseUrl = apiBaseUrl;

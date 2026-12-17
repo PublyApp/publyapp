@@ -1,4 +1,9 @@
-import { IconPlayerPause, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+	IconArchiveOff,
+	IconPlayerPause,
+	IconRefresh,
+	IconTrash,
+} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +14,7 @@ import {
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import {
 	displayLocalMutationFailure,
@@ -19,35 +25,37 @@ import {
 	type StaffTenantRow,
 	useBulkDeleteStaffTenantsMutation,
 	useBulkReactivateStaffTenantsMutation,
+	useBulkRestoreStaffTenantsMutation,
 	useBulkSuspendStaffTenantsMutation,
 } from '~/lib/query/staff-tenants';
 
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
 import type { PendingLifecycleAction } from './_tenants-list-row-actions';
 
-const TENANT_STATUS_ACTIVE = 'Active';
-const TENANT_STATUS_SUSPENDED = 'Suspended';
-
-type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete';
+type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
 const TENANT_BULK_FAILURE_KEYS = {
 	suspend: 'tenant-bulk-suspend-failure',
 	reactivate: 'tenant-bulk-reactivate-failure',
 	delete: 'tenant-bulk-delete-failure',
+	restore: 'tenant-bulk-restore-failure',
 } satisfies Record<TenantBulkActionKey, string>;
 
 const TENANT_BULK_SUCCESS_KEYS = {
 	suspend: 'tenant-bulk-suspend-success',
 	reactivate: 'tenant-bulk-reactivate-success',
 	delete: 'tenant-bulk-delete-success',
+	restore: 'tenant-bulk-restore-success',
 } satisfies Record<TenantBulkActionKey, string>;
 
 const TENANT_BULK_PARTIAL_SUCCESS_KEYS = {
 	suspend: 'tenant-bulk-suspend-partial-success',
 	reactivate: 'tenant-bulk-reactivate-partial-success',
 	delete: 'tenant-bulk-delete-partial-success',
+	restore: 'tenant-bulk-restore-partial-success',
 } satisfies Record<TenantBulkActionKey, string>;
 
 const getBulkConfirmDialogConfig = (
@@ -68,6 +76,12 @@ const getBulkConfirmDialogConfig = (
 				description: t('bulk-reactivate-confirm', { count }),
 				confirmLabel: t('reactivate'),
 			};
+		case 'restore':
+			return {
+				title: t('bulk-restore'),
+				description: t('bulk-restore-confirm', { count }),
+				confirmLabel: t('restore'),
+			};
 		case 'delete':
 			return {
 				title: t('bulk-delete'),
@@ -79,6 +93,16 @@ const getBulkConfirmDialogConfig = (
 	}
 };
 
+/** Confirm tone rule (conventions guide): red only for a destructive action,
+ * read from the menu item itself so there is one source. */
+const confirmToneFor = (
+	items: readonly BulkActionMenuItem<TenantBulkActionKey>[],
+	action: PendingLifecycleAction,
+): 'danger' | 'primary' => {
+	const item = items.find((candidate) => candidate.key === action);
+	return confirmToneForVariant(item?.variant);
+};
+
 /**
  * The organisations list's bulk lifecycle actions. Menu items always render
  * (docs/guides/bulk-action-ux-conventions.md): an ineligible click shows the
@@ -87,9 +111,12 @@ const getBulkConfirmDialogConfig = (
 export const TenantBulkActions = ({
 	rows,
 	selection,
+	mayRestore,
 	onSessionExpired,
 }: {
 	rows: StaffTenantRow[];
+	/** The caller holds the restore permission (read once by the page). */
+	mayRestore: boolean;
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
@@ -100,6 +127,15 @@ export const TenantBulkActions = ({
 	const bulkSuspendMutation = useBulkSuspendStaffTenantsMutation();
 	const bulkReactivateMutation = useBulkReactivateStaffTenantsMutation();
 	const bulkDeleteMutation = useBulkDeleteStaffTenantsMutation();
+	const bulkRestoreMutation = useBulkRestoreStaffTenantsMutation();
+
+	// One mutation per action: the lookup replaces an if/else chain (strategy).
+	const bulkMutations = {
+		suspend: bulkSuspendMutation,
+		reactivate: bulkReactivateMutation,
+		delete: bulkDeleteMutation,
+		restore: bulkRestoreMutation,
+	} satisfies Record<TenantBulkActionKey, { mutateAsync: unknown }>;
 
 	const selectedTenants = rows.filter((row) => selection.rowSelection[row.id]);
 	const selectedCount = selection.selectedCount;
@@ -107,34 +143,20 @@ export const TenantBulkActions = ({
 	const isActionPending =
 		bulkSuspendMutation.isPending ||
 		bulkReactivateMutation.isPending ||
-		bulkDeleteMutation.isPending;
+		bulkDeleteMutation.isPending ||
+		bulkRestoreMutation.isPending;
 
-	const eligibleIdsFor = (action: PendingLifecycleAction): string[] => {
-		if (action === 'suspend') {
-			return selectedTenants.flatMap((tenant) =>
-				tenant.status === TENANT_STATUS_ACTIVE ? [tenant.id] : [],
-			);
-		}
-		if (action === 'reactivate') {
-			return selectedTenants.flatMap((tenant) =>
-				tenant.status === TENANT_STATUS_SUSPENDED ? [tenant.id] : [],
-			);
-		}
-		if (action === 'delete') {
-			const allSelectedAreSuspended =
-				selectedTenants.length > 0 &&
-				selectedTenants.every(
-					(tenant) => tenant.status === TENANT_STATUS_SUSPENDED,
-				);
-			if (allSelectedAreSuspended) {
-				return selectedTenants.map((tenant) => tenant.id);
-			}
-			return [];
-		}
-		return [];
-	};
+	const eligibleIdsFor = (action: PendingLifecycleAction): string[] =>
+		bulkEligibleIds(action, selectedTenants, mayRestore);
 
 	const ineligibleMessageFor = (action: PendingLifecycleAction): string => {
+		if (action === 'restore') {
+			return t(
+				mayRestore
+					? 'bulk-restore-disabled-no-archived-tenants'
+					: 'bulk-restore-disabled-no-permission',
+			);
+		}
 		if (action === 'suspend') {
 			return t('bulk-suspend-disabled-no-active-tenants');
 		}
@@ -157,19 +179,9 @@ export const TenantBulkActions = ({
 
 		let result;
 		try {
-			if (action === 'suspend') {
-				result = await bulkSuspendMutation.mutateAsync({
-					tenantIds: eligibleIds,
-				});
-			} else if (action === 'reactivate') {
-				result = await bulkReactivateMutation.mutateAsync({
-					tenantIds: eligibleIds,
-				});
-			} else {
-				result = await bulkDeleteMutation.mutateAsync({
-					tenantIds: eligibleIds,
-				});
-			}
+			result = await bulkMutations[action].mutateAsync({
+				tenantIds: eligibleIds,
+			});
 		} catch (error) {
 			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
@@ -249,6 +261,12 @@ export const TenantBulkActions = ({
 			variant: 'destructive',
 			disabled: isActionPending,
 		},
+		{
+			key: 'restore',
+			label: t('bulk-restore'),
+			icon: <IconArchiveOff />,
+			disabled: isActionPending,
+		},
 	];
 
 	return (
@@ -274,6 +292,7 @@ export const TenantBulkActions = ({
 				description={dialogConfig.description}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
+				tone={confirmToneFor(menuItems, pendingAction)}
 				onConfirm={() => {
 					if (pendingAction) {
 						void performBulkAction(pendingAction);

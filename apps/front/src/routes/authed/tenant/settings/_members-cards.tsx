@@ -1,5 +1,5 @@
 import { IconMail, IconUsers, type TablerIcon } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -9,6 +9,8 @@ import {
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
 import { toStaffTenantUserRows } from '~/lib/query/staff-tenant-users';
 import {
@@ -19,7 +21,16 @@ import {
 } from '~/lib/query/tenant-members';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
-import { makeInvitationColumns, makeMemberColumns } from './_members-columns';
+import {
+	canActOnMembers,
+	type MemberActor,
+} from './_member-action-availability';
+import { MemberRowActions } from './_member-row-actions';
+import {
+	makeInvitationColumns,
+	makeMemberColumns,
+	type RenderMemberActions,
+} from './_members-columns';
 
 /** The lists have no sort control; the table still wants a sort state. */
 const NO_SORT = {
@@ -42,7 +53,7 @@ const useCursorState = (tenantId: string | null) => {
 	return { size, setSize, cursor };
 };
 
-/** Read-only list card shared by the roster and the pending invitations. */
+/** List card shared by the roster and the pending invitations; read-only unless told otherwise. */
 const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	title,
 	testId,
@@ -56,6 +67,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor,
 	toRows,
 	columns,
+	isReadOnly,
 }: {
 	title: string;
 	testId: string;
@@ -69,43 +81,68 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor: UseCursorPaginationResult;
 	toRows: (page: TPage) => TRow[];
 	columns: ColumnDef<TRow>[];
-}) => (
-	<Card data-testid={testId}>
-		<CardHeader>
-			<CardTitle>{title}</CardTitle>
-			<ReadOnlyBadge />
-		</CardHeader>
-		<CardContent>
-			<DataTable
-				testId={`${testId}-table`}
-				ariaLabel={tableLabel}
-				columns={columns}
-				rows={query.data ? toRows(query.data) : []}
-				query={query}
-				hasActiveSearch={false}
-				pagination={{
-					pageIndex: cursor.pageIndex,
-					hasPreviousPage: cursor.hasPreviousPage,
-					hasNextPage: query.data?.nextCursor != null,
-					isPaginationPending: query.isFetching,
-					onNextPage: () => cursor.advance(query.data?.nextCursor ?? undefined),
-					onPreviousPage: cursor.retreat,
-				}}
-				getRowLabel={(row) => row.id}
-				emptyIcon={Icon}
-				emptyTitle={emptyTitle}
-				emptyContent={emptyDescription}
-				sort={NO_SORT}
-				onSortChange={() => {}}
-				size={size}
-				onSizeChange={setSize}
-			/>
-		</CardContent>
-	</Card>
-);
+	isReadOnly: boolean;
+}) => {
+	// A removal can empty the last page: step back rather than strand the user.
+	const isEmptyPage =
+		query.data !== undefined &&
+		!query.isFetching &&
+		toRows(query.data).length === 0;
+	const { hasPreviousPage, retreat } = cursor;
+	useEffect(() => {
+		if (isEmptyPage && hasPreviousPage) {
+			retreat();
+		}
+	}, [isEmptyPage, hasPreviousPage, retreat]);
 
-export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
+	return (
+		<Card data-testid={testId}>
+			<CardHeader>
+				<CardTitle>{title}</CardTitle>
+				{isReadOnly ? <ReadOnlyBadge /> : null}
+			</CardHeader>
+			<CardContent>
+				<DataTable
+					testId={`${testId}-table`}
+					ariaLabel={tableLabel}
+					columns={columns}
+					rows={query.data ? toRows(query.data) : []}
+					query={query}
+					hasActiveSearch={false}
+					pagination={{
+						pageIndex: cursor.pageIndex,
+						hasPreviousPage: cursor.hasPreviousPage,
+						hasNextPage: query.data?.nextCursor != null,
+						isPaginationPending: query.isFetching,
+						onNextPage: () =>
+							cursor.advance(query.data?.nextCursor ?? undefined),
+						onPreviousPage: cursor.retreat,
+					}}
+					getRowLabel={(row) => row.id}
+					emptyIcon={Icon}
+					emptyTitle={emptyTitle}
+					emptyContent={emptyDescription}
+					sort={NO_SORT}
+					onSortChange={() => {}}
+					size={size}
+					onSizeChange={setSize}
+				/>
+			</CardContent>
+		</Card>
+	);
+};
+
+export const TeamMembersCard = ({
+	tenantId,
+	tenantName,
+}: {
+	tenantId: string | null;
+	tenantName: string | null;
+}) => {
 	const { t } = useTranslation(['settings', 'common']);
+	const { can, hasFullAccess } = usePermissions();
+	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
+	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantMembersQuery({
 		tenantId,
@@ -113,6 +150,27 @@ export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
 		size,
 		...TENANT_MEMBERS_SORT,
 	});
+	// No menu until the current user is known: the own row must never get one.
+	const actor: MemberActor | null =
+		currentUser === null
+			? null
+			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+	const renderActions: RenderMemberActions | undefined =
+		actor !== null && canActOnMembers(can) && tenantId !== null
+			? (member) => (
+					<MemberRowActions
+						tenantId={tenantId}
+						tenantName={tenantName}
+						member={member}
+						actor={actor}
+					>
+						<MemberRowActions.Reactivate />
+						<MemberRowActions.Suspend />
+						<MemberRowActions.Separator />
+						<MemberRowActions.Remove />
+					</MemberRowActions>
+				)
+			: undefined;
 
 	return (
 		<MembersList
@@ -127,7 +185,8 @@ export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
 			setSize={setSize}
 			cursor={cursor}
 			toRows={(page) => toStaffTenantUserRows(page.data)}
-			columns={makeMemberColumns(t)}
+			isReadOnly={renderActions === undefined}
+			columns={makeMemberColumns(t, renderActions)}
 		/>
 	);
 };
@@ -160,6 +219,7 @@ export const PendingInvitationsCard = ({
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
 			columns={makeInvitationColumns(t, i18n.language)}
+			isReadOnly
 		/>
 	);
 };

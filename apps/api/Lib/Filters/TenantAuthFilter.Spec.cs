@@ -124,6 +124,41 @@ public sealed class TenantAuthFilterSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturn403ForMemberOfSoftDeletedTenant() {
+		var (_, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+		var acmeAdminToken = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		await this._SetIsDeletedAsync(acmeId, true);
+		try {
+			using var request = new HttpRequestMessage(
+				HttpMethod.Get,
+				TenantAuthFilterSpec._GetTestEndpoint()
+			)
+				.WithSessionToken(acmeAdminToken)
+				.WithTenantId(acmeId);
+
+			using var response = await this._Http.SendAsync(request);
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		} finally {
+			await this._SetIsDeletedAsync(acmeId, false);
+		}
+	}
+
+	private async Task _SetIsDeletedAsync(Guid tenantId, bool isDeleted) {
+		await using var db = this._Fixture.OpenDb();
+
+		await db.Context.Tenant
+			.IgnoreQueryFilters()
+			.Where(t => t.Id == tenantId)
+			.ExecuteUpdateAsync(setters => setters
+				.SetProperty(t => t.IsDeleted, isDeleted));
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturn403ForNonMember() {
 		var (_, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName
