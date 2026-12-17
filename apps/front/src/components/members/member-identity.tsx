@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 
 export type MemberPerson = {
@@ -14,9 +15,12 @@ export const MEMBER_NAME_CLASS = 'block truncate text-[13px] font-medium';
 export const MemberIdentityBody = ({
 	person,
 	nameClassName,
+	children,
 }: {
 	person: MemberPerson;
 	nameClassName: string;
+	/** An extra line under the e-mail. */
+	children?: ReactNode;
 }) => (
 	<>
 		<PersonAvatar name={person.displayName} avatarUrl={person.avatarUrl} />
@@ -30,16 +34,25 @@ export const MemberIdentityBody = ({
 			>
 				{person.email}
 			</span>
+			{children}
 		</span>
 	</>
 );
 
 /** The member identity cell without a link (read-only lists). */
-export const MemberIdentity = ({ person }: { person: MemberPerson }) => (
+export const MemberIdentity = ({
+	person,
+	children,
+}: {
+	person: MemberPerson;
+	children?: ReactNode;
+}) => (
 	<div className={MEMBER_ROW_CLASS}>
 		<MemberIdentityBody
 			person={person}
 			nameClassName={`${MEMBER_NAME_CLASS} text-foreground`}
-		/>
+		>
+			{children}
+		</MemberIdentityBody>
 	</div>
 );

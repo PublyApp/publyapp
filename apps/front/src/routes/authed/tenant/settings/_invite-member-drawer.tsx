@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSend } from '@tabler/icons-react';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -18,6 +18,7 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
@@ -54,20 +55,6 @@ export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	}
 
 	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
-};
-
-/** « Still open here », read when an async step ends (not closed by Back). */
-const useIsStillOpen = (isOpen: boolean) => {
-	const isStillOpen = useRef(isOpen);
-	useEffect(() => {
-		isStillOpen.current = isOpen;
-
-		return () => {
-			isStillOpen.current = false;
-		};
-	}, [isOpen]);
-
-	return () => isStillOpen.current;
 };
 
 /** A refusal goes on its field; a form closed meanwhile (Back, « Leave page »)

@@ -12,7 +12,10 @@ import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
+import { displayRoleName } from '~/lib/roles/display-role';
 import { formatShortDate } from '~/utils/format-time';
+
+import { MEMBERS_FOLD_BELOW } from './_members-fold';
 
 type Translate = (key: string) => string;
 
@@ -30,20 +33,41 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:members'),
 		enableSorting: false,
-		cell: ({ row }) => <MemberIdentity person={row.original} />,
+		// Below 1024 px the roles and status columns are hidden: they go under the
+		// name, so an Owner is still visible on a phone and the name keeps the width.
+		cell: ({ row }) => (
+			<MemberIdentity person={row.original}>
+				{row.original.roleItems.length > 0 ? (
+					<span
+						data-testid="member-roles-inline"
+						className="block text-xs break-words text-muted-foreground lg:hidden"
+					>
+						{row.original.roleItems
+							.map((role) => displayRoleName(role, t))
+							.join(', ')}
+					</span>
+				) : null}
+				<span className="mt-1 block lg:hidden">
+					<MemberStatusPill
+						status={row.original.status}
+						t={(key) => t(`common:${key}`)}
+					/>
+				</span>
+			</MemberIdentity>
+		),
 	},
 	{
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '200px', hideBelow: 768 },
-		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
+		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '150px', hideBelow: 768 },
+		meta: { width: '150px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<StatusPill tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
@@ -56,7 +80,7 @@ export const makeMemberColumns = (
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '130px' },
+		meta: { width: '130px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<MemberStatusPill
 				status={row.original.status}
@@ -99,7 +123,7 @@ export const makeInvitationColumns = (
 		id: 'invited_by',
 		header: t('common:invited-by'),
 		enableSorting: false,
-		meta: { width: '180px', hideBelow: 768 },
+		meta: { width: '180px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<span className="text-[13px] text-muted-foreground">
 				{row.original.invitedByName}
@@ -110,7 +134,7 @@ export const makeInvitationColumns = (
 		id: 'expires_at',
 		header: t('common:expires'),
 		enableSorting: false,
-		meta: { width: '150px', hideBelow: 768 },
+		meta: { width: '150px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) =>
 			row.original.expiresAt ? (
 				<span className="text-[13px] text-muted-foreground">
