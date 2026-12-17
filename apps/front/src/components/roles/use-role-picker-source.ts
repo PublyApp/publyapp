@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 
 /** One page of a role search, whatever query produced it. */
-export type RolePage<TRow> = {
+type RolePage<TRow> = {
 	rows: TRow[];
 	nextCursor: string | null;
 };
