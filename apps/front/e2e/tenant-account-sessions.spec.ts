@@ -44,7 +44,7 @@ const LINUX = {
 
 test.describe(
 	'tenant account security: own sessions',
-	{ tag: ['@tenant-account', '@1503'] },
+	{ tag: ['@tenant-workspace', '@1503'] },
 	() => {
 		test('lists the sessions, closes one, then every other, and says so when one is already gone', async ({
 			page,

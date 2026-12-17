@@ -1,4 +1,4 @@
-export type DeviceKind = 'desktop' | 'mobile' | 'unknown';
+type DeviceKind = 'desktop' | 'mobile' | 'unknown';
 
 /** What a session's raw User-Agent says about the device. Names are proper
  * nouns (never translated); the page words « on », the app and « unknown ». */

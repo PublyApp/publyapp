@@ -10,12 +10,18 @@ import {
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-/** Closing a session: one, or every other. Each outcome toasts and re-reads the list. */
+/** Closing a session: one, or every other. Each outcome toasts; the list is re-read before the mutation settles. */
 export const useSessionActions = (tenantId: string | null) => {
 	const { t } = useTranslation(['account', 'common']);
-	const close = tenantAccountSessionsApi.close.useMutation();
-	const closeOthers = tenantAccountSessionsApi.closeOthers.useMutation();
 	const refresh = useRefreshOwnSessions(tenantId);
+	// `onSettled` is awaited by TanStack: the mutation (and so the dialog's
+	// spinner) stays pending until the list is re-read, whatever the outcome.
+	const close = tenantAccountSessionsApi.close.useMutation({
+		onSettled: refresh,
+	});
+	const closeOthers = tenantAccountSessionsApi.closeOthers.useMutation({
+		onSettled: refresh,
+	});
 
 	const showFailure = async (error: unknown) => {
 		const failure = toApiFailure(error);
@@ -34,7 +40,6 @@ export const useSessionActions = (tenantId: string | null) => {
 		} catch (error) {
 			await showFailure(error);
 		}
-		await refresh();
 	};
 
 	return {

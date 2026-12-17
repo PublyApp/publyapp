@@ -9,7 +9,8 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import type { OwnSessionResult } from '@org/client-ts/models/index';
@@ -29,10 +30,34 @@ const mocks = vi.hoisted(() => ({
 		isLoading: false,
 		isFetching: false,
 		isError: false,
-		error: null,
+		error: null as Error | null,
 		refetch: vi.fn<() => Promise<void>>(),
 	},
 }));
+
+type MutationOptions = { onSettled?: () => Promise<void> | void };
+
+/** Like TanStack: pending until the call AND `onSettled` (the re-read) are done. */
+const useFakeMutation = (
+	run: (input: Record<string, string>) => Promise<object>,
+	{ onSettled }: MutationOptions = {},
+) => {
+	const [isPending, setIsPending] = useState(false);
+	const mutateAsync = async (input: Record<string, string>) => {
+		setIsPending(true);
+		const outcome = await run(input).then(
+			(value) => ({ value }),
+			(error: unknown) => ({ error }),
+		);
+		await onSettled?.();
+		setIsPending(false);
+		if ('error' in outcome) {
+			throw outcome.error;
+		}
+		return outcome.value;
+	};
+	return { mutateAsync, isPending };
+};
 
 vi.mock('~/lib/query/tenant-account-sessions', async (importActual) => ({
 	...(await importActual<
@@ -40,13 +65,12 @@ vi.mock('~/lib/query/tenant-account-sessions', async (importActual) => ({
 	>()),
 	tenantAccountSessionsApi: {
 		close: {
-			useMutation: () => ({ mutateAsync: mocks.closeAsync, isPending: false }),
+			useMutation: (options?: MutationOptions) =>
+				useFakeMutation(mocks.closeAsync, options),
 		},
 		closeOthers: {
-			useMutation: () => ({
-				mutateAsync: mocks.closeOthersAsync,
-				isPending: false,
-			}),
+			useMutation: (options?: MutationOptions) =>
+				useFakeMutation(mocks.closeOthersAsync, options),
 		},
 	},
 	useOwnSessionsQuery: () => mocks.query,
@@ -79,6 +103,8 @@ const LABELS: TestLabelMap = {
 	'device-mobile-app': 'PublyApp mobile app',
 	'device-unknown': 'Unknown device',
 	'an-error-occurred': 'An error occurred',
+	'own-sessions-impersonation-refused':
+		'Sessions cannot be managed while impersonating',
 	cancel: 'Cancel',
 	close: 'Close',
 };
@@ -90,7 +116,11 @@ vi.mock('react-i18next', () => ({
 				.replace('{{device}}', options?.device ?? '')
 				.replace('{{browser}}', options?.browser ?? '')
 				.replace('{{os}}', options?.os ?? ''),
-		i18n: { language: 'en' },
+		i18n: {
+			language: 'en',
+			exists: (key: string) => key in LABELS,
+			t: (key: string) => LABELS[key] ?? key,
+		},
 	}),
 }));
 
@@ -130,10 +160,16 @@ const problem = (status: number) =>
 
 const confirmDialog = () => screen.getByRole('alertdialog');
 
+beforeEach(() => {
+	mocks.refresh.mockResolvedValue(undefined);
+});
+
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 	mocks.query.data = undefined;
+	mocks.query.isError = false;
+	mocks.query.error = null;
 });
 
 describe('SessionsCard', () => {
@@ -288,6 +324,67 @@ describe('SessionsCard', () => {
 			expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		},
 	);
+
+	test('keeps the confirm button busy until the list is re-read: no second request', async () => {
+		withSessions(CURRENT, OTHER);
+		mocks.closeAsync.mockResolvedValue({});
+		let finishRefresh: () => void = () => undefined;
+		mocks.refresh.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishRefresh = resolve;
+			}),
+		);
+		render(<SessionsCard tenantId="tenant-1" />);
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Sign out Safari on iPhone' }),
+		);
+		const confirmButton = () =>
+			within(confirmDialog()).getByRole('button', { name: 'Sign out' });
+		fireEvent.click(confirmButton());
+		await waitFor(() => {
+			expect(mocks.refresh).toHaveBeenCalledTimes(1);
+		});
+
+		// The call is done, the re-read is not: still busy, a click sends nothing.
+		expect(confirmButton().getAttribute('aria-busy')).toBe('true');
+		fireEvent.click(confirmButton());
+		expect(mocks.closeAsync).toHaveBeenCalledTimes(1);
+
+		finishRefresh();
+		await waitFor(() => {
+			expect(mocks.toastSuccess).toHaveBeenCalledWith('Session signed out');
+		});
+		expect(mocks.closeAsync).toHaveBeenCalledTimes(1);
+	});
+
+	test('a failed re-read shows no stale count and no « close all »', () => {
+		withSessions(CURRENT, OTHER);
+		mocks.query.isError = true;
+		mocks.query.error = Object.assign(new Error('boom'), {
+			responseStatusCode: 500,
+		});
+		render(<SessionsCard tenantId="tenant-1" />);
+
+		expect(screen.getByText('Active sessions')).toBeTruthy();
+		expect(screen.queryByText(/·/)).toBeNull();
+		expect(
+			screen.queryByRole('button', { name: 'Sign out all other sessions' }),
+		).toBeNull();
+	});
+
+	test('a list refused under impersonation says the API cause', () => {
+		mocks.query.isError = true;
+		mocks.query.error = Object.assign(new Error('refused'), {
+			responseStatusCode: 403,
+			translationKey: 'own-sessions-impersonation-refused',
+		});
+		render(<SessionsCard tenantId="tenant-1" />);
+
+		expect(
+			screen.getByText('Sessions cannot be managed while impersonating'),
+		).toBeTruthy();
+	});
 
 	test('shows no row while the list is loading', () => {
 		mocks.query.isPending = true;

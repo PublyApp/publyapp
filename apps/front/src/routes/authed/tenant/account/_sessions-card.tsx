@@ -1,27 +1,32 @@
+import { Bone } from '@radandevist/radan-ui/bone';
 import {
 	IconDeviceDesktop,
 	IconDeviceMobile,
 	IconDevices,
 	IconLogout,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import QueryDisplay from '~/components/query-display';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { FieldRowsSkeleton } from '~/components/ui/detail-skeleton';
+import { StatusPill } from '~/components/ui/product-page';
 import { SectionCard } from '~/components/ui/section-card';
-import { formatRelativePast } from '~/lib/dates/relative-time';
+import { ErrorStateSurface } from '~/components/ui/state-surface';
 import {
 	toOwnSessions,
 	useOwnSessionsQuery,
 	type OwnSession,
 } from '~/lib/query/tenant-account-sessions';
+import { resolveQueryError } from '~/lib/server/query-error-resolver';
 import {
 	describeUserAgent,
 	type DeviceDescription,
 } from '~/lib/session/describe-user-agent';
+import { formatRelativePast } from '~/utils/format-time';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { useSessionActions } from './_use-session-actions';
 
@@ -34,6 +39,26 @@ const DEVICE_ICONS = {
 /** The mock-up's destructive outline, from the suspended-chip tokens. */
 const CLOSE_BUTTON =
 	'h-7 rounded-(--publy-radius-control) border border-(--publy-chip-suspended-border) text-(--publy-chip-suspended-text) hover:bg-(--publy-chip-suspended-bg)';
+
+const SKELETON_ROWS = ['sk-1', 'sk-2', 'sk-3'] as const;
+
+/** Rows the size of the real ones (36 px tile, 20 + 16 px of text, 14 px padding). */
+const SessionsSkeleton = () => (
+	<ul aria-hidden="true">
+		{SKELETON_ROWS.map((key) => (
+			<li
+				key={key}
+				className="flex items-center gap-3.5 border-b px-4 py-3.5 last:border-b-0"
+			>
+				<Bone className="size-9 shrink-0 rounded-[10px]" />
+				<span className="flex min-w-0 flex-1 flex-col">
+					<Bone className="h-5 w-40" />
+					<Bone className="h-4 w-28" />
+				</span>
+			</li>
+		))}
+	</ul>
+);
 
 const iconKind = (device: DeviceDescription) => {
 	if (device.kind === 'app') {
@@ -100,9 +125,7 @@ const SessionRow = ({
 				</span>
 			</span>
 			{session.isCurrent ? (
-				<Badge className="rounded-full border-(--publy-chip-active-border) bg-(--publy-chip-active-bg) text-(--publy-chip-active-text)">
-					{t('this-session')}
-				</Badge>
+				<StatusPill tone="success">{t('this-session')}</StatusPill>
 			) : (
 				<Button
 					type="button"
@@ -120,8 +143,83 @@ const SessionRow = ({
 	);
 };
 
+/** A refused read says its own cause when the API gives one (403 under
+ * impersonation); any other failure keeps the shared wording. */
+const SessionsLoadError = ({
+	error,
+	onRetry,
+}: {
+	error: Error | null;
+	onRetry: () => void;
+}) => {
+	const { t, i18n } = useTranslation('common');
+	const failure = toApiFailure(error);
+	const key =
+		failure.kind === 'problem' && failure.status === 403
+			? failure.translationKey
+			: undefined;
+	if (key && i18n.exists(key, { ns: 'response-message' })) {
+		return (
+			<ErrorStateSurface
+				title={i18n.t(key, { ns: 'response-message' })}
+				testId="tenant-account-sessions-refused"
+			/>
+		);
+	}
+	return (
+		<ErrorKindState
+			scale="inline"
+			kind={resolveQueryError(error, t).kind}
+			error={error}
+			onRetry={onRetry}
+		/>
+	);
+};
+
 /** What the confirmation dialog is about: one session, every other, or nothing. */
 type Closing = { kind: 'one'; session: OwnSession } | { kind: 'others' } | null;
+
+/** The card's frame: the header carries the count and « close all » only once the list is read. */
+const SessionsShell = ({
+	count,
+	onCloseOthers,
+	children,
+}: {
+	count?: number;
+	onCloseOthers?: () => void;
+	children: ReactNode;
+}) => {
+	const { t } = useTranslation('account');
+
+	return (
+		<SectionCard
+			label={
+				count === undefined
+					? t('active-sessions')
+					: `${t('active-sessions')} \u00b7 ${count}`
+			}
+			icon={<IconDeviceDesktop aria-hidden="true" />}
+			// Keeps the header's height when « close all » steps aside (no layout
+			// shift); wraps the action under the label on a narrow screen.
+			headerClassName="min-h-10 flex-wrap"
+			action={
+				onCloseOthers ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						className={CLOSE_BUTTON}
+						onClick={onCloseOthers}
+					>
+						{t('sign-out-other-sessions')}
+					</Button>
+				) : null
+			}
+		>
+			<div data-testid="tenant-account-sessions">{children}</div>
+		</SectionCard>
+	);
+};
 
 export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 	const { t } = useTranslation('account');
@@ -129,8 +227,12 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 	const query = useOwnSessionsQuery(tenantId);
 	const actions = useSessionActions(tenantId);
 	const [closing, setClosing] = useState<Closing>(null);
-	const sessions = toOwnSessions(query.data);
-	const others = sessions.filter((session) => !session.isCurrent);
+	// The last subject stays for the dialog's exit animation (no text swap).
+	const [subject, setSubject] = useState<Exclude<Closing, null> | null>(null);
+	const ask = (next: Exclude<Closing, null>) => {
+		setSubject(next);
+		setClosing(next);
+	};
 
 	const confirm = async () => {
 		if (closing?.kind === 'one') {
@@ -143,74 +245,67 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 
 	return (
 		<>
-			<SectionCard
-				label={
-					query.data
-						? `${t('active-sessions')} · ${sessions.length}`
-						: t('active-sessions')
+			<QueryDisplay
+				query={query}
+				// The current session always exists, but a bare card is better than none.
+				isEmpty={() => false}
+				LoadingSlot={
+					<SessionsShell>
+						<SessionsSkeleton />
+					</SessionsShell>
 				}
-				icon={<IconDeviceDesktop aria-hidden="true" />}
-				// Keeps the header's height when « close all » steps aside (no layout
-				// shift); wraps the action under the label on a narrow screen.
-				headerClassName="min-h-10 flex-wrap"
-				action={
-					others.length > 0 ? (
-						<Button
-							type="button"
-							variant="outline"
-							size="xs"
-							className={CLOSE_BUTTON}
-							onClick={() => setClosing({ kind: 'others' })}
-						>
-							{t('sign-out-other-sessions')}
-						</Button>
-					) : null
+				// A failed read replaces the card's content, count and « close all » too.
+				ErrorSlot={
+					<SessionsShell>
+						<SessionsLoadError
+							error={query.error}
+							onRetry={() => void query.refetch()}
+						/>
+					</SessionsShell>
 				}
 			>
-				<div data-testid="tenant-account-sessions">
-					<QueryDisplay
-						query={query}
-						LoadingSlot={
-							<FieldRowsSkeleton
-								count={3}
-								className="p-4"
-								rowClassName="h-9 w-full"
-							/>
-						}
-					>
-						{() => (
+				{({ data }) => {
+					const sessions = toOwnSessions(data);
+					const hasOthers = sessions.some((session) => !session.isCurrent);
+					return (
+						<SessionsShell
+							count={sessions.length}
+							onCloseOthers={
+								hasOthers ? () => ask({ kind: 'others' }) : undefined
+							}
+						>
 							<ul>
 								{sessions.map((session) => (
 									<SessionRow
 										key={session.id}
 										session={session}
 										now={new Date(query.dataUpdatedAt)}
-										onClose={(row) => setClosing({ kind: 'one', session: row })}
+										onClose={(row) => ask({ kind: 'one', session: row })}
 									/>
 								))}
 							</ul>
-						)}
-					</QueryDisplay>
-				</div>
-			</SectionCard>
+						</SessionsShell>
+					);
+				}}
+			</QueryDisplay>
 			<ConfirmDialog
 				isOpen={closing !== null}
 				title={
-					closing?.kind === 'one'
+					subject?.kind === 'one'
 						? t('sign-out-session-title')
 						: t('sign-out-other-sessions-title')
 				}
 				description={
-					closing?.kind === 'one'
+					subject?.kind === 'one'
 						? t('sign-out-session-description', {
 								device: deviceName(
-									describeUserAgent(closing.session.userAgent),
+									describeUserAgent(subject.session.userAgent),
 								),
 							})
 						: t('sign-out-other-sessions-description')
 				}
 				confirmLabel={
-					closing?.kind === 'one'
+					subject?.kind === 'one'
 						? t('sign-out-session')
 						: t('sign-out-other-sessions')
 				}
