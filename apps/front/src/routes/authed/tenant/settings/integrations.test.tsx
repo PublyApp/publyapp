@@ -777,7 +777,8 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByTestId('failure-cause-f9').textContent).toBe(
+		// Once in the status column, once folded under the name (CSS hides it).
+		expect(screen.getAllByTestId('failure-cause-f9')[0]?.textContent).toBe(
 			'Zernio says the page was disconnected',
 		);
 		fireEvent.click(screen.getByTestId('social-account-actions-f9'));
