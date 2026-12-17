@@ -46,12 +46,12 @@ same content rule to the merge commit.
 `ci-pr-snapshot-<run_id>-<run_attempt>` keeps every existing field, including
 `potential_merge_commit_oid` and `event_sha`, and gains optional fields:
 
-| Field                     | Meaning                                                       |
-| ------------------------- | ------------------------------------------------------------- |
-| `event_merge_tree`        | tree oid of the event merge commit                            |
-| `event_merge_parents`     | `[base tip, PR head]` of the event merge commit               |
-| `potential_merge_tree`    | tree oid of the live potential merge commit when the gate ran |
-| `potential_merge_parents` | `[base tip, PR head]` of the live potential merge commit      |
+| Field | Meaning |
+| --- | --- |
+| `event_merge_tree` | tree oid of the event merge commit |
+| `event_merge_parents` | `[base tip, PR head]` of the event merge commit |
+| `potential_merge_tree` | tree oid of the live potential merge commit when the gate ran |
+| `potential_merge_parents` | `[base tip, PR head]` of the live potential merge commit |
 
 A field is omitted when the gate could not read the content. Readers that check only
 `schema_version` and the older fields keep working.

@@ -1,18 +1,19 @@
 packages:
-  - 'apps/*'
-  - 'packages/*'
+  - "apps/*"
+  - "packages/*"
 
 autoInstallPeers: false
 # Peers resolve per workspace project: no merging of peer variants across projects, so apps/front never inherits apps/mobile react-native (#2445).
 dedupePeerDependents: false
 
+
 # One exact version per dependency used by two or more workspaces (#2326).
 # Workspaces reference these as "<name>": "catalog:" instead of repeating a
 # specifier. A dependency used by a single workspace stays in that manifest.
 catalog:
-  '@microsoft/kiota-abstractions': 1.0.0-preview.111
-  '@microsoft/kiota-serialization-json': 1.0.0-preview.111
-  '@types/node': 24.19.2
+  "@microsoft/kiota-abstractions": 1.0.0-preview.111
+  "@microsoft/kiota-serialization-json": 1.0.0-preview.111
+  "@types/node": 24.19.2
   i18next: 26.6.0
   react-i18next: 17.1.10
   oxlint: 1.90.0
@@ -22,6 +23,7 @@ catalog:
   vitest: 4.1.12
   zod: 4.6.7
 
+
 # Dependencies whose version differs per platform (#2447): web = apps/front,
 # mobile = apps/mobile (Expo pins react; NativeWind needs tailwindcss v3).
 # Referenced as "<name>": "catalog:web" / "catalog:mobile".
@@ -29,10 +31,10 @@ catalogs:
   web:
     react: 19.3.1
     react-dom: 19.3.1
-    '@types/react': 19.3.0
+    "@types/react": 19.3.0
     tailwindcss: 4.3.3
   mobile:
     react: 19.3.0
     react-dom: 19.3.0
-    '@types/react': 19.3.0
+    "@types/react": 19.3.0
     tailwindcss: 3.4.19

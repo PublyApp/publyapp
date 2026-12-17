@@ -6,14 +6,14 @@
 
 All reusable validation code lives in `apps/api/Lib/Validation/`. This directory contains:
 
-| File                               | Purpose                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `JsonElementRules.cs`              | Extension methods for validating `JsonElement` body DTO fields                              |
-| `PaginationPredicates.cs`          | Shared predicate methods used by pagination validators                                      |
-| `QueryPredicates.cs`               | Shared predicate + parse methods for query parameter validation (GUIDs, dates, date ranges) |
-| `OffsetPaginatedQueryValidator.cs` | Generic validator for offset-paginated query DTOs                                           |
-| `CursorPaginatedQueryValidator.cs` | Generic validator for cursor-paginated query DTOs                                           |
-| `EncryptedIdTokenQuery.cs`         | Base class + generic validator for encrypted-ID + token query pairs                         |
+| File | Purpose |
+|------|---------|
+| `JsonElementRules.cs` | Extension methods for validating `JsonElement` body DTO fields |
+| `PaginationPredicates.cs` | Shared predicate methods used by pagination validators |
+| `QueryPredicates.cs` | Shared predicate + parse methods for query parameter validation (GUIDs, dates, date ranges) |
+| `OffsetPaginatedQueryValidator.cs` | Generic validator for offset-paginated query DTOs |
+| `CursorPaginatedQueryValidator.cs` | Generic validator for cursor-paginated query DTOs |
+| `EncryptedIdTokenQuery.cs` | Base class + generic validator for encrypted-ID + token query pairs |
 
 ## Rule 1: Use `JsonElementRules` Extension Methods
 
@@ -21,22 +21,22 @@ All reusable validation code lives in `apps/api/Lib/Validation/`. This directory
 
 ### Available Extensions (Required Fields)
 
-| Method                              | Use when                                                   |
-| ----------------------------------- | ---------------------------------------------------------- |
-| `MustBeRequiredEmail()`             | Required email field                                       |
-| `MustBeRequiredPassword()`          | Required password field (min length from `AppEnvironment`) |
-| `MustBeRequiredString("FieldName")` | Required non-empty string                                  |
-| `MustBeRequiredEncryptedId()`       | Required encrypted ID (e.g., email verification)           |
+| Method | Use when |
+|--------|----------|
+| `MustBeRequiredEmail()` | Required email field |
+| `MustBeRequiredPassword()` | Required password field (min length from `AppEnvironment`) |
+| `MustBeRequiredString("FieldName")` | Required non-empty string |
+| `MustBeRequiredEncryptedId()` | Required encrypted ID (e.g., email verification) |
 
 ### Available Extensions (Nullable/Optional Fields)
 
-| Method                                      | Use when                                            |
-| ------------------------------------------- | --------------------------------------------------- |
-| `MustBeNullableString("FieldName")`         | Optional string (wrapper-null or JSON null OK)      |
+| Method | Use when |
+|--------|----------|
+| `MustBeNullableString("FieldName")` | Optional string (wrapper-null or JSON null OK) |
 | `MustBeNullableNonEmptyString("FieldName")` | Optional string that must be non-empty when present |
-| `MustBeNullableUrl("FieldName")`            | Optional http(s) URL                                |
-| `MustBeNullableEmail()`                     | Optional email for update/patch                     |
-| `MustBeNullableBoolean("FieldName")`        | Optional boolean                                    |
+| `MustBeNullableUrl("FieldName")` | Optional http(s) URL |
+| `MustBeNullableEmail()` | Optional email for update/patch |
+| `MustBeNullableBoolean("FieldName")` | Optional boolean |
 
 ### Examples
 
@@ -86,8 +86,8 @@ If you find yourself writing the same validation chain in 2+ validators, extract
 
 Validators that depend on domain entities (e.g., parsing enum values via entity methods) must **not** live in `Lib/Validation/` — that would create a Lib→Module dependency. Instead, place them in the domain module's `Validation/` folder.
 
-| File                                              | Methods                                                      | Used by                     |
-| ------------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
+| File | Methods | Used by |
+|------|---------|---------|
 | `Modules/Users/Validation/UserValidationRules.cs` | `MustBeNullableAccountLevel()`, `MustBeNullableUserStatus()` | User create/update handlers |
 
 Follow the same naming and signature conventions as `JsonElementRules` — the only difference is the file location.
@@ -133,11 +133,11 @@ public class FindUsersQueryValidator
 
 When adding custom query parameter rules to a paginated validator, reuse `PaginationPredicates` for common checks:
 
-| Method                  | Use when                                            |
-| ----------------------- | --------------------------------------------------- |
+| Method | Use when |
+|--------|----------|
 | `BeValidNullableString` | Optional string query param (null OK, empty not OK) |
-| `BeValidNullableSort`   | Optional sort direction (`"asc"` or `"desc"`)       |
-| `BeValidNullableNumber` | Optional positive integer query param               |
+| `BeValidNullableSort` | Optional sort direction (`"asc"` or `"desc"`) |
+| `BeValidNullableNumber` | Optional positive integer query param |
 
 > Use `PaginationPredicates` for pagination-owned checks only. For resource
 > filters such as `user_id`, `target_id`, and dates, prefer `QueryPredicates`
@@ -270,13 +270,13 @@ if (query.UserId is not null) {
 
 Common validation predicates for query parameters live in `Lib/Validation/QueryPredicates.cs`. Use these instead of duplicating private methods in each validator.
 
-| Method                               | Use when                                                                                     |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `BeValidNullableGuid(string?)`       | Optional GUID query param (null OK, otherwise must parse)                                    |
-| `BeValidNullableDate(string?)`       | Optional ISO 8601 date (null OK, otherwise must parse with InvariantCulture + RoundtripKind) |
-| `BeValidDateRange(string?, string?)` | Cross-field date range validation (null OK for either, otherwise start <= end)               |
-| `ParseNullableGuid(string?)`         | Parse string to `Guid?` (returns null if input is null or unparseable)                       |
-| `ParseNullableDate(string?)`         | Parse string to `DateTime?` (returns null if input is null or unparseable)                   |
+| Method | Use when |
+|--------|----------|
+| `BeValidNullableGuid(string?)` | Optional GUID query param (null OK, otherwise must parse) |
+| `BeValidNullableDate(string?)` | Optional ISO 8601 date (null OK, otherwise must parse with InvariantCulture + RoundtripKind) |
+| `BeValidDateRange(string?, string?)` | Cross-field date range validation (null OK for either, otherwise start <= end) |
+| `ParseNullableGuid(string?)` | Parse string to `Guid?` (returns null if input is null or unparseable) |
+| `ParseNullableDate(string?)` | Parse string to `DateTime?` (returns null if input is null or unparseable) |
 
 ```csharp
 // ✅ CORRECT - use shared predicates
@@ -298,16 +298,15 @@ For list pages, multi-select enum-like filters should be passed as a **comma-sep
 For the OpenAPI/Kiota reason this must stay a primitive `string?` on `[AsParameters]` DTOs, see [`openapi-kiota-safeguards.md`](openapi-kiota-safeguards.md#query-dto-multi-value-filters).
 
 Conventions:
-
 - Empty/whitespace means “no filter”.
 - Validate the raw string (and every token) in the query validator.
 - Parse into a set (`IReadOnlySet<TEnum>`) in a query DTO getter.
 - Wire contract: **lowercase tokens end-to-end** for URL/API consistency.
 - Source of truth for the allowlist: **`nameof(EnumType.Member)`**, not hardcoded string literals. `nameof()` is rename-safe and gives a single source of truth — when an enum member is renamed, the validator updates automatically. Because `nameof()` returns the PascalCase member name while the wire contract is lowercase, **lowercase once at type init for the user-facing display string only**; comparison stays case-insensitive via `OrdinalIgnoreCase` so the lowercase conversion never runs on the request path.
 
-> **Why this matters:** AI agents reviewing this code repeatedly flag `nameof()` as a deviation from "lowercase tokens end-to-end" and propose hardcoded literals as the fix. That is wrong — the wire contract (request/response strings) is lowercase, but the _source of truth_ is the enum, referenced via `nameof()`. The two are reconciled by lowercasing at display, not at the source.
+> **Why this matters:** AI agents reviewing this code repeatedly flag `nameof()` as a deviation from "lowercase tokens end-to-end" and propose hardcoded literals as the fix. That is wrong — the wire contract (request/response strings) is lowercase, but the *source of truth* is the enum, referenced via `nameof()`. The two are reconciled by lowercasing at display, not at the source.
 >
-> AGENTS.md forbids `ToLower()` / `ToLowerInvariant()` as a _comparison or dispatch_ strategy. The single `ToLowerInvariant()` call here runs once at type initialization for display only — not on the comparison path — so it is consistent with that rule.
+> AGENTS.md forbids `ToLower()` / `ToLowerInvariant()` as a *comparison or dispatch* strategy. The single `ToLowerInvariant()` call here runs once at type initialization for display only — not on the comparison path — so it is consistent with that rule.
 
 > **Multi-word enum members:** the example above lowercases the `nameof()` output, which is correct only for single-word members (`Pending`, `Active`, `Revoked`). For multi-word PascalCase members like `GloballySuspended`, lowercasing collapses to `globallysuspended` and breaks the snake_case wire contract. In that case, derive both the comparison set and the display string with a small `_ToSnakeCase` helper:
 >

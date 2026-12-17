@@ -10,7 +10,6 @@ Superseded by: docs/deployment/production-deployment-design.md and docs/deployme
 This repo supports a “build locally, then upload artifacts to Dokploy” workflow.
 
 The pipeline builds:
-
 - **Front (SSR)**: `apps/front/build/**` + `apps/front/server.js`
 - **API (.NET)**: `dotnet publish` output
 
@@ -30,7 +29,6 @@ pnpm deploy:artifacts
 ```
 
 Outputs:
-
 - `.dump/deploy-artifacts/<release>/front/`
 - `.dump/deploy-artifacts/<release>/api/`
 
@@ -54,7 +52,6 @@ make deploy-api
 ## Dokploy config + auth
 
 This repo uses `dokploy-from-source` config/auth:
-
 - `dfs.config.cjs` in the repo root
 - `~/.config/dfs/auth.json` (managed by the `dfs` CLI via `dfs auth`)
 

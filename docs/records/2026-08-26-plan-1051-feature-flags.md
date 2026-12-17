@@ -8,23 +8,23 @@
 
 Written against the tree at `develop` = `e13ee04a7`; every file:line citation below was RE-VERIFIED against `origin/develop` = `26896f251` on 2026-08-26 (round 2), all PASS.
 
-| Claim                                                                                    | Source                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current static front registry + build-time freeze                                        | `apps/front/src/lib/flags.ts` (+ `flags.test.ts`); Docker ARG/ENV pair only for the demo flag in `apps/front/Dockerfile:38-39`                                                                                                                                                                                                                                                                                             |
-| The five live flag consumers                                                             | `apps/front/src/routes/signup.tsx:68`, `routes/index.tsx:257,284`, `routes/field-validation.tsx:189`, `routes/index.test.tsx:45`                                                                                                                                                                                                                                                                                           |
-| Old-front registry retired 2026-08-22                                                    | AGENTS.md; record `docs/records/2026-08-22-review-old-front-marketing-screens.md`; tag `old-front-final`                                                                                                                                                                                                                                                                                                                   |
-| Root `beforeLoad` context is dehydrated with the router (the i18n transport)             | `apps/front/src/routes/__root.tsx` (`resolveRootContext` at line 174, consumed by `RootShell` via `Route.useRouteContext`), `createRootRouteWithContext<{ queryClient }>`, SSR-query integration `apps/front/src/router.tsx` (`setupRouterSsrQueryIntegration`)                                                                                                                                                            |
-| Authed surfaces are CSR; marketing/auth are SSR                                          | `docs/guides/front/conventions.md:277-311` ("Rendering Strategy" + "Server-Function Boundary")                                                                                                                                                                                                                                                                                                                             |
-| Per-account identity keys on `UserAccount.Id`, not `User.Id`                             | `apps/api/Modules/Users/Entities/UserAccount.cs` (`user_accounts`: `UserId`, nullable `TenantId`, `Scope`, one row per membership)                                                                                                                                                                                                                                                                                         |
-| Audit single construction path                                                           | `apps/api/Modules/AuditLogs/Entities/AuditLog.cs` (`AuditLog.CreateEntry`, `AuditActions` constants incl. `SocialAccountConnected` precedent for dotted names); `AuditActionsRegistry` auto-discovers constants by reflection (`AuditActionsRegistry.Spec.cs`)                                                                                                                                                             |
-| `IAuditLogService.LogAsync(LogManyAsync)` shape                                          | `apps/api/Modules/AuditLogs/Services/AuditLogService.cs` (`CreateAuditLogArgs(UserId, Action, TargetId, Details)`)                                                                                                                                                                                                                                                                                                         |
-| Permission slices discovered by reflection; new slice = new class wired into scope class | `apps/api/Lib/AppPermissions.cs` (`StaffScopePermissions`/`TenantScopePermissions` property lists), `apps/api/Modules/Permissions/Seeders/PermissionSeeder.cs::GetPermissionsPool()`                                                                                                                                                                                                                                       |
-| Slice permission pattern + EN/FR translations                                            | `apps/api/Modules/Settings/Permissions/SettingsPermissionsForTenant.cs`                                                                                                                                                                                                                                                                                                                                                    |
-| Existing codegen tooling home                                                            | `packages/scripts-cs/` (PublyApp.Scripts, run through pinned `just` recipes)                                                                                                                                                                                                                                                                                                                                               |
-| Rate-limit policy names                                                                  | `apps/api/Lib/RateLimiting/ApiRateLimitPolicies.cs` (`AnonymousOther`, `AuthenticatedDefault`, `HeavySearchList`, …)                                                                                                                                                                                                                                                                                                       |
-| Demo-flag e2e enable path TODAY (image build args)                                       | `apps/front/docker-compose.test.yml:218-222` (`args: VITE_FEATURE_FIELD_VALIDATION_DEMO_ENABLED: "true"` on the `front` service), consumed by `.github/workflows/front-e2e.yml:214,227,339,362`; specs that hard-require the route: `apps/front/e2e/field-validation.spec.ts:116-118`, `drawer-description-contrast.spec.ts:579`, `toast-contrast.spec.ts:2416`                                                            |
-| Server-side env-gated seeding (the replacement lever)                                    | `apps/api/Data/IEntitySeeder.cs:22-24` (`IsDemo`; "Demo seeders are excluded in Production"), enforced at `apps/api/Data/DbContext/AppDbContext.cs:240-244`; e2e API runs `ASPNETCORE_ENVIRONMENT: Testing` (`apps/front/docker-compose.test.yml:123`) where demo seeders run by design (`:4-5`); every demo-route e2e visitor is authenticated (`apps/front/playwright.config.ts:84-86`, `chromium` project storageState) |
-| #173 folded design + its gaps                                                            | Issue #1051 comments (folded from closed #173)                                                                                                                                                                                                                                                                                                                                                                             |
+| Claim | Source |
+|---|---|
+| Current static front registry + build-time freeze | `apps/front/src/lib/flags.ts` (+ `flags.test.ts`); Docker ARG/ENV pair only for the demo flag in `apps/front/Dockerfile:38-39` |
+| The five live flag consumers | `apps/front/src/routes/signup.tsx:68`, `routes/index.tsx:257,284`, `routes/field-validation.tsx:189`, `routes/index.test.tsx:45` |
+| Old-front registry retired 2026-08-22 | AGENTS.md; record `docs/records/2026-08-22-review-old-front-marketing-screens.md`; tag `old-front-final` |
+| Root `beforeLoad` context is dehydrated with the router (the i18n transport) | `apps/front/src/routes/__root.tsx` (`resolveRootContext` at line 174, consumed by `RootShell` via `Route.useRouteContext`), `createRootRouteWithContext<{ queryClient }>`, SSR-query integration `apps/front/src/router.tsx` (`setupRouterSsrQueryIntegration`) |
+| Authed surfaces are CSR; marketing/auth are SSR | `docs/guides/front/conventions.md:277-311` ("Rendering Strategy" + "Server-Function Boundary") |
+| Per-account identity keys on `UserAccount.Id`, not `User.Id` | `apps/api/Modules/Users/Entities/UserAccount.cs` (`user_accounts`: `UserId`, nullable `TenantId`, `Scope`, one row per membership) |
+| Audit single construction path | `apps/api/Modules/AuditLogs/Entities/AuditLog.cs` (`AuditLog.CreateEntry`, `AuditActions` constants incl. `SocialAccountConnected` precedent for dotted names); `AuditActionsRegistry` auto-discovers constants by reflection (`AuditActionsRegistry.Spec.cs`) |
+| `IAuditLogService.LogAsync(LogManyAsync)` shape | `apps/api/Modules/AuditLogs/Services/AuditLogService.cs` (`CreateAuditLogArgs(UserId, Action, TargetId, Details)`) |
+| Permission slices discovered by reflection; new slice = new class wired into scope class | `apps/api/Lib/AppPermissions.cs` (`StaffScopePermissions`/`TenantScopePermissions` property lists), `apps/api/Modules/Permissions/Seeders/PermissionSeeder.cs::GetPermissionsPool()` |
+| Slice permission pattern + EN/FR translations | `apps/api/Modules/Settings/Permissions/SettingsPermissionsForTenant.cs` |
+| Existing codegen tooling home | `packages/scripts-cs/` (PublyApp.Scripts, run through pinned `just` recipes) |
+| Rate-limit policy names | `apps/api/Lib/RateLimiting/ApiRateLimitPolicies.cs` (`AnonymousOther`, `AuthenticatedDefault`, `HeavySearchList`, …) |
+| Demo-flag e2e enable path TODAY (image build args) | `apps/front/docker-compose.test.yml:218-222` (`args: VITE_FEATURE_FIELD_VALIDATION_DEMO_ENABLED: "true"` on the `front` service), consumed by `.github/workflows/front-e2e.yml:214,227,339,362`; specs that hard-require the route: `apps/front/e2e/field-validation.spec.ts:116-118`, `drawer-description-contrast.spec.ts:579`, `toast-contrast.spec.ts:2416` |
+| Server-side env-gated seeding (the replacement lever) | `apps/api/Data/IEntitySeeder.cs:22-24` (`IsDemo`; "Demo seeders are excluded in Production"), enforced at `apps/api/Data/DbContext/AppDbContext.cs:240-244`; e2e API runs `ASPNETCORE_ENVIRONMENT: Testing` (`apps/front/docker-compose.test.yml:123`) where demo seeders run by design (`:4-5`); every demo-route e2e visitor is authenticated (`apps/front/playwright.config.ts:84-86`, `chromium` project storageState) |
+| #173 folded design + its gaps | Issue #1051 comments (folded from closed #173) |
 
 One brief correction: the brief's "migration of the two existing static registries" predates the old-front retirement. Only ONE registry exists in this tree today (`apps/front/src/lib/flags.ts`). The old-front flag set died with that app on 2026-08-22; its last state is recorded in `docs/records/2026-08-22-review-old-front-marketing-screens.md`. Migration below covers the surviving front registry only.
 
@@ -50,19 +50,18 @@ The registry lives in `apps/api/Modules/FeatureFlags/Registry/FeatureFlagRegistr
 Type discipline without generics sprawl: v1 supports `boolean` flags only. The registry records `"type": "boolean"` per key and the generated TS types values accordingly; extending to string/number later is additive (new type discriminant + narrowing in the accessor), not a migration.
 
 Compile-error proof points:
-
 - Front reads go through `getFlag(flags, 'auth.signupsEnabled')` where the key argument is typed as the generated `FeatureFlagKey` union — a typo fails `tsc`.
 - API writes resolve keys through the same C# registry — an unknown key in a handler/service is a compile error (no stringly-typed lookup surface is exported).
 - A spec pins the generated artifact to the registry: if someone edits either by hand, `FeatureFlagRegistrySync.Spec` (compares C# registry ↔ committed `featureFlags.g.ts` contents parsed as JSON) goes red until regeneration.
 
 Initial registry content = the four existing front flags, migrated verbatim (same keys, same defaults):
 
-| Key                                 | Default | Visibility | Description                                                                                                                                                   |
-| ----------------------------------- | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth.signups_enabled`              | `false` | Public     | Whether open signups render/enroll                                                                                                                            |
-| `dev.field_validation_demo_enabled` | `false` | Public     | Dev-only scaffolding demo route (Public because its e2e enable is a seeded GLOBAL override that must resolve identically with or without a session — D9/T12e) |
-| `marketing.customer_logos`          | `false` | Public     | Invented customer logos stay hidden until real proof exists                                                                                                   |
-| `marketing.social_proof`            | `false` | Public     | Rating + setup claim hidden until user evidence exists                                                                                                        |
+| Key | Default | Visibility | Description |
+|---|---|---|---|
+| `auth.signups_enabled` | `false` | Public | Whether open signups render/enroll |
+| `dev.field_validation_demo_enabled` | `false` | Public | Dev-only scaffolding demo route (Public because its e2e enable is a seeded GLOBAL override that must resolve identically with or without a session — D9/T12e) |
+| `marketing.customer_logos` | `false` | Public | Invented customer logos stay hidden until real proof exists |
+| `marketing.social_proof` | `false` | Public | Rating + setup claim hidden until user evidence exists |
 
 Naming note: wire keys move to snake_case to match the repo's multi-word wire-format rule (AGENTS.md "wire-format option values … snake_case"). The migration maps old camelCase JS paths to these keys explicitly (Task T12).
 
@@ -109,12 +108,10 @@ Seeding: NO seed rows. Defaults live in the registry alone; the table holds ONLY
 New domain module `apps/api/Modules/FeatureFlags/` (domain-first layout per `docs/guides/api-module-structure.md`):
 
 **Caller-facing (effective flags):**
-
 - `GET /feature-flags/effective` — anonymous-reachable; returns the full resolved map `{ [key]: boolean }` plus a `revision` hash. Context derivation: session token if present → account/tenant ids; anonymous → no scope rows apply (global+defaults only). This is what makes marketing-page gating work pre-auth (the gap #173's design missed — flagged in the issue comments).
-- Response includes `resolvedAtUtc` and per-key `source` (`default | global | tenant | account`) so the staff UI can display _why_ a flag resolved the way it did.
+- Response includes `resolvedAtUtc` and per-key `source` (`default | global | tenant | account`) so the staff UI can display *why* a flag resolved the way it did.
 
 **Staff management (all under `/staff/feature-flags`, permission-gated, rate-limited):**
-
 - `GET /staff/feature-flags` — registry listing: key, type, description, default, visibility, allowed scopes.
 - `GET /staff/feature-flags/effective?tenantId=&accountId=` — resolved map for ANY context (preview; permission-gated; params validated as GUIDs, malformed → 400 per route-parameter conventions).
 - `GET /staff/feature-flags/overrides?key=&scope=&tenantId=&accountId=` — list stored overrides (cursor-paginated, keyset on `(created_at, id)`, CSV-free scalar filters).
@@ -132,7 +129,6 @@ Rate limiting: effective (anonymous-reachable) → `ApiRateLimitPolicies.Anonymo
 ## D5. Audit — every flip recorded with actor, when, old/new
 
 Two new `AuditActions` constants in `AuditLog.cs` (auto-picked-up by `AuditActionsRegistry`):
-
 - `feature_flag.enabled = "feature_flag.enabled"`
 - `feature_flag.disabled = "feature_flag.disabled"`
 
@@ -212,16 +208,16 @@ Rollback: each consumer swap is independently revertible; the static registry de
 
 ## Decisions summary (alternatives rejected)
 
-| Decision           | Chosen                                                | Rejected                                       | Why                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registry ownership | C#, generate TS                                       | TS as source (generate C#)                     | API validates writes authoritatively anyway; .NET has no TS-import toolchain; rides the existing OpenAPI regeneration rail so drift fails CI like contract drift |
-| Scope identity     | `UserAccount.Id`                                      | `User.Id`                                      | Membership ≠ person (tenant-cookie record); same human in 2 tenants = 2 accounts; targeting is per-membership                                                    |
-| Storage            | Single overrides table, no seed rows                  | Per-scope tables; seeded defaults              | Absent row = default keeps table minimal; defaults live in the one declaration                                                                                   |
-| Transport          | Root beforeLoad context (i18n rail)                   | Client fetch post-hydration; per-route loaders | Proven dehydration path; zero flash; anonymous marketing pages need it pre-session (the #173 gap); no client second opinion                                      |
-| Cache              | 60 s TTL + write-response revision                    | Push invalidation (SignalR); Redis             | Sub-minute staleness tolerance for all four flags; no infra ask; honest bound instead of imaginary cross-process bust                                            |
-| Fail mode          | Declared defaults + degraded banner + dedup'd warning | Throw; partial maps                            | Flag outage must not take the app down (issue requirement); owner transparent-failure rule                                                                       |
-| Local override     | VITE_FEATURE_*, DEV-only, prod-build warning          | DB-backed local profiles                       | Zero-setup, matches muscle memory from the static era, cannot leak (build-time warning)                                                                          |
-| Permissions        | Staff-only VIEW/MANAGE slice                          | Tenant self-service flags                      | Flags are platform decisions; tenant-facing scoping is consumption, not administration                                                                           |
+| Decision | Chosen | Rejected | Why |
+|---|---|---|---|
+| Registry ownership | C#, generate TS | TS as source (generate C#) | API validates writes authoritatively anyway; .NET has no TS-import toolchain; rides the existing OpenAPI regeneration rail so drift fails CI like contract drift |
+| Scope identity | `UserAccount.Id` | `User.Id` | Membership ≠ person (tenant-cookie record); same human in 2 tenants = 2 accounts; targeting is per-membership |
+| Storage | Single overrides table, no seed rows | Per-scope tables; seeded defaults | Absent row = default keeps table minimal; defaults live in the one declaration |
+| Transport | Root beforeLoad context (i18n rail) | Client fetch post-hydration; per-route loaders | Proven dehydration path; zero flash; anonymous marketing pages need it pre-session (the #173 gap); no client second opinion |
+| Cache | 60 s TTL + write-response revision | Push invalidation (SignalR); Redis | Sub-minute staleness tolerance for all four flags; no infra ask; honest bound instead of imaginary cross-process bust |
+| Fail mode | Declared defaults + degraded banner + dedup'd warning | Throw; partial maps | Flag outage must not take the app down (issue requirement); owner transparent-failure rule |
+| Local override | VITE_FEATURE_*, DEV-only, prod-build warning | DB-backed local profiles | Zero-setup, matches muscle memory from the static era, cannot leak (build-time warning) |
+| Permissions | Staff-only VIEW/MANAGE slice | Tenant self-service flags | Flags are platform decisions; tenant-facing scoping is consumption, not administration |
 
 ---
 
@@ -359,22 +355,22 @@ Net effect: the four container images stay byte-identical across environments; t
 
 ## Proofs this plan promises (mapped to requirements)
 
-| Requirement (issue #1051)                                          | Proof                                                                                                                                                                                          |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime evaluation                                                 | T6 PUT changes effective value without rebuild — integration spec + e2e                                                                                                                        |
-| One source of truth                                                | T4/T7: API resolves, front never computes; sync spec pins registry↔generated artifact (T1)                                                                                                     |
-| Typed + shared                                                     | T1 generated union; T7 `@ts-expect-error` typo proof; C# registry compile-checked writes                                                                                                       |
-| SSR-safe                                                           | T8: dehydrated context, first-paint final values, no flash; no client refetch                                                                                                                  |
-| Scoping explicit                                                   | T3 spec enumerates the full order incl. fallbacks; D2 documents it                                                                                                                             |
-| Fail-safe                                                          | T8: defaults + `degraded` + single dedup'd warning; nothing throws                                                                                                                             |
-| Local override                                                     | T9: DEV-only wins, prod-build loud warning                                                                                                                                                     |
-| Observable + audited                                               | T6 audit rows (same-txn), T10 staff UI, T11 registry assertions                                                                                                                                |
+| Requirement (issue #1051) | Proof |
+|---|---|
+| Runtime evaluation | T6 PUT changes effective value without rebuild — integration spec + e2e |
+| One source of truth | T4/T7: API resolves, front never computes; sync spec pins registry↔generated artifact (T1) |
+| Typed + shared | T1 generated union; T7 `@ts-expect-error` typo proof; C# registry compile-checked writes |
+| SSR-safe | T8: dehydrated context, first-paint final values, no flash; no client refetch |
+| Scoping explicit | T3 spec enumerates the full order incl. fallbacks; D2 documents it |
+| Fail-safe | T8: defaults + `degraded` + single dedup'd warning; nothing throws |
+| Local override | T9: DEV-only wins, prod-build loud warning |
+| Observable + audited | T6 audit rows (same-txn), T10 staff UI, T11 registry assertions |
 | Demo route e2e-reachable in the Testing stack, unreachable in prod | T12d/T12e: compose build args deleted; `IsDemo`-gated seeder plants the global override under Testing only; existing CI specs assert the route visible; component test pins `View404` when off |
 
 ## Anything in the brief that turned out wrong
 
 - "Two existing static registries": `apps/old-front` was retired 2026-08-22; only `apps/front/src/lib/flags.ts` survives. Plan migrates one registry (D11).
-- Brief said settings/audit modules would show a reusable "settings writer": there is no Settings _service_ — Settings module is handlers-only; audit writing goes through `IAuditLogService`, cited correctly above.
+- Brief said settings/audit modules would show a reusable "settings writer": there is no Settings *service* — Settings module is handlers-only; audit writing goes through `IAuditLogService`, cited correctly above.
 
 ## Unverified until implementation/CI
 

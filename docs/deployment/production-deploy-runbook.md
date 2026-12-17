@@ -203,7 +203,7 @@ happened, because the right next action differs:
 
 - Postgres did not answer (connection refused, timeout, broken connection):
 
-  > cannot reach the database at `<host>:<port>`: _driver reason_ — the master-key check
+  > cannot reach the database at `<host>:<port>`: *driver reason* — the master-key check
   > could not run; the API will not start. Verify the database container/service is running
   > and reachable from this service, then restart.
 

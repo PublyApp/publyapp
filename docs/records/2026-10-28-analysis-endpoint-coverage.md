@@ -57,30 +57,30 @@ The table was also checked for duplicate `(METHOD, template)` keys: 0.
 
 ## Numbers
 
-| Metric                                               | Value   |
-| ---------------------------------------------------- | ------- |
-| Method/route keys in the runtime table               | 162     |
-| System routes (4 health + 1 fallback)                | 5       |
-| **Business endpoints** (`Modules/**/Endpoints/*.cs`) | **157** |
-| **Hit at least once**                                | **150** |
-| **Never hit**                                        | **7**   |
-| Hit with at least one 2xx/3xx response               | 147     |
-| Hit only with a 4xx response (no success)            | 3       |
-| HTTP requests recorded in the run                    | 5 550   |
-| Distinct raw request paths                           | 891     |
-| Distinct response status codes observed              | 12      |
+| Metric                                               | Value  |
+| ---------------------------------------------------- | ------ |
+| Method/route keys in the runtime table               | 162    |
+| System routes (4 health + 1 fallback)                | 5      |
+| **Business endpoints** (`Modules/**/Endpoints/*.cs`) | **157**|
+| **Hit at least once**                                | **150**|
+| **Never hit**                                        | **7**  |
+| Hit with at least one 2xx/3xx response               | 147    |
+| Hit only with a 4xx response (no success)            | 3      |
+| HTTP requests recorded in the run                    | 5 550  |
+| Distinct raw request paths                           | 891    |
+| Distinct response status codes observed              | 12     |
 
 Status codes observed across all 5 550 recorded requests:
 `200 201 204 400 401 403 404 409 413 422 429 503`.
 
 By surface (a route's surface is its path scope):
 
-| Surface                                                    | Endpoints | Hit     | Never hit |
-| ---------------------------------------------------------- | --------- | ------- | --------- |
-| Anonymous (`/auth/*`, `/invitations/*`, `/notices/active`) | 18        | 17      | 1         |
-| Staff (`/staff/*`)                                         | 103       | 100     | 3         |
-| Tenant (root, implicit `X-Tenant-Id`)                      | 36        | 33      | 3         |
-| **Total**                                                  | **157**   | **150** | **7**     |
+| Surface                                                | Endpoints | Hit | Never hit |
+| ------------------------------------------------------ | --------- | --- | --------- |
+| Anonymous (`/auth/*`, `/invitations/*`, `/notices/active`) | 18        | 17  | 1         |
+| Staff (`/staff/*`)                                     | 103       | 100 | 3         |
+| Tenant (root, implicit `X-Tenant-Id`)                  | 36        | 33  | 3         |
+| **Total**                                              | **157**   |**150**| **7**   |
 
 System routes, for completeness: 64 requests reached the 4 health checks (12 `live`, 18 `ready`,
 14 `/health`, 20 `drain`) and 16 requests were routed to the `{*path:nonfile}` fallback — the 404
@@ -98,15 +98,15 @@ column is a static observation on top of the measurement: no co-located `*.Spec.
 handler, and a grep of every `*.Spec.cs` in `apps/api` finds no reference that exercises it (only
 architecture inventories that list the type or route as data).
 
-| #   | Endpoint                                                  | Handler                             | Mapped in                                                                                                                  | Behavioural spec                                                                                            |
-| --- | --------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1   | `GET /auth/user-tenants`                                  | `GetUserTenants`                    | [`AuthEndpoints.cs`](../../apps/api/Modules/Auth/Endpoints/AuthEndpoints.cs)                                               | none — only `typeof(GetUserTenants)` in `ArchitectureDiscovery.Spec.cs:20`                                  |
-| 2   | `GET /staff/invitations/{invitationId}`                   | `GetStaffInvitation`                | [`InvitationEndpointsForStaff.cs`](../../apps/api/Modules/Invitations/Endpoints/InvitationEndpointsForStaff.cs)            | none                                                                                                        |
-| 3   | `GET /staff/invitations/{invitationId}/link`              | `GetStaffInvitationLink`            | same file                                                                                                                  | none                                                                                                        |
-| 4   | `POST /staff/invitations/{invitationId}/resend`           | `ResendStaffInvitation`             | same file                                                                                                                  | none                                                                                                        |
-| 5   | `POST /posts/publications/{publicationId}/mark-published` | `MarkPublicationPublishedForTenant` | [`PostPublishingEndpointsForTenant.cs`](../../apps/api/Modules/Publishing/Endpoints/PostPublishingEndpointsForTenant.cs)   | none — only the string `"MarkPublicationPublishedForTenant"` in `PublishingDispatchArchitecture.Spec.cs:78` |
-| 6   | `POST /social-accounts/mastodon/start`                    | `StartMastodonConnectForTenant`     | [`SocialAccountEndpointsForTenant.cs`](../../apps/api/Modules/SocialAccounts/Endpoints/SocialAccountEndpointsForTenant.cs) | none (the Mastodon OAuth service and client have specs; this route does not)                                |
-| 7   | `POST /social-accounts/mastodon/callback`                 | `CompleteMastodonConnectForTenant`  | same file                                                                                                                  | none                                                                                                        |
+| # | Endpoint                                    | Handler                              | Mapped in                                                                                                                | Behavioural spec |
+| - | ------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| 1 | `GET /auth/user-tenants`                    | `GetUserTenants`                     | [`AuthEndpoints.cs`](../../apps/api/Modules/Auth/Endpoints/AuthEndpoints.cs)                                             | none — only `typeof(GetUserTenants)` in `ArchitectureDiscovery.Spec.cs:20` |
+| 2 | `GET /staff/invitations/{invitationId}`     | `GetStaffInvitation`                 | [`InvitationEndpointsForStaff.cs`](../../apps/api/Modules/Invitations/Endpoints/InvitationEndpointsForStaff.cs)           | none             |
+| 3 | `GET /staff/invitations/{invitationId}/link`| `GetStaffInvitationLink`             | same file                                                                                                                | none             |
+| 4 | `POST /staff/invitations/{invitationId}/resend` | `ResendStaffInvitation`          | same file                                                                                                                | none             |
+| 5 | `POST /posts/publications/{publicationId}/mark-published` | `MarkPublicationPublishedForTenant` | [`PostPublishingEndpointsForTenant.cs`](../../apps/api/Modules/Publishing/Endpoints/PostPublishingEndpointsForTenant.cs) | none — only the string `"MarkPublicationPublishedForTenant"` in `PublishingDispatchArchitecture.Spec.cs:78` |
+| 6 | `POST /social-accounts/mastodon/start`      | `StartMastodonConnectForTenant`      | [`SocialAccountEndpointsForTenant.cs`](../../apps/api/Modules/SocialAccounts/Endpoints/SocialAccountEndpointsForTenant.cs) | none (the Mastodon OAuth service and client have specs; this route does not) |
+| 7 | `POST /social-accounts/mastodon/callback`   | `CompleteMastodonConnectForTenant`   | same file                                                                                                                | none             |
 
 Grouped by module: Invitations 3 (the staff read/link/resend trio), SocialAccounts 2 (Mastodon
 connect start + callback), Auth 1 (`user-tenants`), Publishing 1 (`mark-published`).
@@ -116,11 +116,11 @@ connect start + callback), Auth 1 (`user-tenants`), Publishing 1 (`mark-publishe
 These 3 endpoints were reached, so they count as “hit”, but every recorded response was a failure —
 a hit here proves the route resolves and its guards reject, not that the happy path works.
 
-| Endpoint                          | Statuses observed  | Note                                                                                        |
-| --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `GET /auth/verification-link`     | 404, 422, 429      | `GetVerificationLink`                                                                       |
-| `GET /staff/users/{userId}`       | 400, 401, 403, 404 | `GetStaffUserById` — the co-located spec only tests malformed/missing ids and auth failures |
-| `POST /auth/verify-email-request` | 404, 422, 429      | `VerifyEmailRequest`                                                                        |
+| Endpoint                            | Statuses observed  | Note                                                         |
+| ----------------------------------- | ------------------ | ------------------------------------------------------------ |
+| `GET /auth/verification-link`       | 404, 422, 429      | `GetVerificationLink`                                         |
+| `GET /staff/users/{userId}`         | 400, 401, 403, 404 | `GetStaffUserById` — the co-located spec only tests malformed/missing ids and auth failures |
+| `POST /auth/verify-email-request`   | 404, 422, 429      | `VerifyEmailRequest`                                          |
 
 ## What this measurement does NOT prove
 
@@ -131,7 +131,7 @@ a hit here proves the route resolves and its guards reject, not that the happy p
    2xx, but nothing here says a test asserted the body, the side effects or the status.
 2. **No branch, line or permission coverage.** One successful request to a route leaves its
    validation branches, `403` path, conflict paths, pagination variants and error branches
-   unexercised. This is endpoint _reachability_, not handler coverage.
+   unexercised. This is endpoint *reachability*, not handler coverage.
 3. **“Never hit” is not “untested” in general.** Some specs call a handler directly instead of
    sending a request — for example
    [`CreateTenantAsStaff.Spec.cs:1083`](../../apps/api/Modules/Tenants/Handlers/Staff/CreateTenantAsStaff.Spec.cs#L1083)

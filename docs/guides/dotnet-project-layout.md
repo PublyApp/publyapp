@@ -28,10 +28,10 @@ layout**, whether the area is an app or a package.
 carries a language suffix so the two never collide and the language is obvious
 at a glance:
 
-| Suffix | Language                | Examples                                    |
-| ------ | ----------------------- | ------------------------------------------- |
-| `-ts`  | JavaScript / TypeScript | `client-ts`, `shared-ts`, `lint-ts`         |
-| `-cs`  | C# / .NET               | `scripts-cs`, `lint-cs`, future `shared-cs` |
+| Suffix | Language | Examples |
+| --- | --- | --- |
+| `-ts` | JavaScript / TypeScript | `client-ts`, `shared-ts`, `lint-ts` |
+| `-cs` | C# / .NET | `scripts-cs`, `lint-cs`, future `shared-cs` |
 
 The general form is `<purpose>-<lang>`. A C# shared library is `shared-cs`; its
 TypeScript counterpart is `shared-ts`. The auto-generated API client is

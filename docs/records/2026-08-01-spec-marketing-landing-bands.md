@@ -34,3 +34,5 @@ All visible copy receives a `landing-` key in both common locale files. French u
 ## Verification design
 
 The route test suite adds one pricing test and separate off/on tests for each flagged band. Off tests assert `queryByTestId(...)` is `null`; on tests assert the section and its content exist. The pricing test asserts all three cards, all three `<del>` price nodes, three independent beta notes, and all CTA targets. Each new test is run once with the covered behavior deliberately broken and once after restoration; those red/green transcripts are recorded in `.dump/report.md`. The final committed state is checked with the requested front test, typecheck, build, and changed-file oxlint commands.
+
+

@@ -34,16 +34,16 @@ explanation is just as opaque. The click handler is what enforces eligibility.
 
 ```tsx
 <MenuItem
-	onClick={() => {
-		if (eligibleCount === 0) {
-			onCloseMenu();
-			toast.warning(t('only-pending-invitations-can-be-revoked'));
-			return;
-		}
-		onOpenBulkActionDialog();
-	}}
+    onClick={() => {
+        if (eligibleCount === 0) {
+            onCloseMenu();
+            toast.warning(t('only-pending-invitations-can-be-revoked'));
+            return;
+        }
+        onOpenBulkActionDialog();
+    }}
 >
-	<ListItemText primary={t('revoke-selected')} />
+    <ListItemText primary={t('revoke-selected')} />
 </MenuItem>
 ```
 
@@ -175,10 +175,10 @@ concern. The broader "no `N×SELECT` in hot paths" rule from
 
 ## 7. Constants
 
-| Side     | Constant                      | Source                                    |
-| -------- | ----------------------------- | ----------------------------------------- |
+| Side | Constant | Source |
+|------|----------|--------|
 | Frontend | `BULK_ACTION_MAX_COUNT = 100` | `packages/shared-ts/src/lib/constants.ts` |
-| Backend  | validator `maxCount: 100`     | per-handler body validator                |
+| Backend | validator `maxCount: 100` | per-handler body validator |
 
 The two MUST stay in sync. Comment on both sides referencing the other.
 

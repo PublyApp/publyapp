@@ -11,15 +11,15 @@ transitions.
 
 Nine code paths change a tenant's status, through three mechanisms:
 
-| Mechanism                           | Examples                                                                                                          |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Tracked entity + `SaveChanges`      | invitation acceptance activation (`InvitationAcceptanceService`), generic `Remove()` soft delete (`AppDbContext`) |
-| `ExecuteUpdateAsync`                | suspend / reactivate / soft delete (`TenantAsStaffService`), bulk actions                                         |
-| Raw `UPDATE` / `UPDATE … RETURNING` | bulk suspend / reactivate / delete (`TenantAsStaffService`)                                                       |
+| Mechanism | Examples |
+| --- | --- |
+| Tracked entity + `SaveChanges` | invitation acceptance activation (`InvitationAcceptanceService`), generic `Remove()` soft delete (`AppDbContext`) |
+| `ExecuteUpdateAsync` | suspend / reactivate / soft delete (`TenantAsStaffService`), bulk actions |
+| Raw `UPDATE` / `UPDATE … RETURNING` | bulk suspend / reactivate / delete (`TenantAsStaffService`) |
 
 Plus the seeders, and every future path. The bug this feature fixes is a forgotten write; an
 explicit write per path is nine edits, each forgettable, and a service-level dual write cannot be
-_inside_ the transaction of the `ExecuteUpdateAsync` / raw `UPDATE` paths without threading a
+*inside* the transaction of the `ExecuteUpdateAsync` / raw `UPDATE` paths without threading a
 `DbContext` transaction through all of them.
 
 ## Decision

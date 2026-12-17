@@ -20,7 +20,6 @@ documentation checks.
 ### Task 1: Rewrite the repository landing page
 
 **Files:**
-
 - Modify: `README.md`
 
 - [x] **Step 1: Replace the positioning and badge rows**
@@ -69,7 +68,6 @@ documentation checks.
 ### Task 2: Verify the result
 
 **Files:**
-
 - Verify: `README.md`
 
 - [x] **Step 1: Scan for known stale or contradictory language**

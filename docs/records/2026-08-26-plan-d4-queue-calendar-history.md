@@ -16,7 +16,7 @@
   - `publications` table + `ux_publications_post_account` (partial), `ix_publications_status_scheduled_at`, `ix_publications_tenant_scheduled_at_id` — `apps/api/Migrations/20260825143511_AddPublications.cs` (D1 PR #1433, on develop). Index lines verified at develop tip `26896f251`: `.Designer.cs:1320` (`b.HasIndex("Status", "ScheduledAtUtc")`) and `.Designer.cs:1323` (`b.HasIndex("TenantId", "ScheduledAtUtc", "Id")`).
   - `social_accounts` + `social_account_projects` — C2 PR #1439, on develop.
   - `ux_job_queue_type_idempotency` unique index — **already ON DEVELOP** via `apps/api/Migrations/20260716182713_HardenJobQueueEnvelope.cs` (index name at lines 195 and 244; `.Designer.cs:559`), verified 2026-08-26 against develop tip `26896f251`. The concurrency argument in Task 4 Step 3 does not depend on any new migration landing in D4's PR.
-    `just ci-migration-expand-contract` stays green trivially.
+  `just ci-migration-expand-contract` stays green trivially.
 - `LastError` ≤ 2 KB sanitised via `SocialAccounts.Lib.LastErrorSanitiser.Sanitize` (`apps/api/Modules/SocialAccounts/Lib/LastErrorSanitiser.cs`; already on develop, used by the transition service). Never log secrets or session tokens. Every failure surfaced carries a human-readable cause and, where one exists, the next action (owner product rule 2026-08-22).
 - Errors are RFC 7807 via `TypedProblems.*`; `422` validation problems carry stable `errors` keys; malformed GUID in route → 400 via `Guid.TryParse`; entity not found → 404. Success shapes: action-only success → `200 Ok<ApiResponse>` with message + translationKey; list success → 200 with items + next cursor.
 - URL/query parameter names snake_case (`cursor`, `limit`, `status`, `from`, `to`, `month`); JSON body fields are camelCase (the **only** retry body field is the empty `{}` or a per-publication override bag).
@@ -126,7 +126,6 @@ D4 explicitly assumes the merge order **D2 → D3 → D4** (D2 PR #1457 lands fi
 ## File structure
 
 **Create — API (`apps/api`)**
-
 - `Modules/Publishing/Routes.Publishing.cs` (extends D2 / D3) — add `Retry = "/publications/{publicationId}/retry"` (and `RetryFn(string publicationId)` string helper, mirroring `Routes.Posts.ForTenant.GetByIdFn`). D4 adds the constant as the LAST element of the existing `Routes.Publishing.ForTenant` class so the merge conflict stays trivial.
 - `Modules/Publishing/Services/RetryPublicationService.cs` (+ `.Spec.cs`) — `IPublicationRetryService.RetryAsync(RetryPublicationArgs(tenantId, publicationId, actorUserId), ct)`; the only writer of retry-side `Publication.Status`; depends on `AppDbContext` + `IJobEnqueuer` + `IPublicationStatusTransitionService` (infrastructure seam, not service-service). **Interface name is `IPublicationRetryService` everywhere** (verb-first, matches `IPublicationListService` / `IPublishNowService`); the class registration uses `[Service(ServiceLifetime.Scoped)]` (same pattern as D1's `PublicationStatusTransitionService`). The earlier `IPublicationPublicationRetryService` was a doubled-prefix typo and is removed.
 - `Modules/Publishing/Handlers/Tenant/RetryPublicationForTenant.cs` (+ `.Spec.cs`) — `POST /publications/{publicationId}/retry` → `Results<Ok<ApiResponse>, AppBadRequestHttpResult, AppNotFoundHttpResult, AppConflictHttpResult, AppValidationProblemHttpResult>`; maps `RetryPublicationResult.{NotFound, NotRetriable(cause, errorKey), Retried(publicationId)}`.
@@ -137,7 +136,6 @@ D4 explicitly assumes the merge order **D2 → D3 → D4** (D2 PR #1457 lands fi
   - `PublicationRetried = "publication.retried"` (the retry action; details carry the actor + the publication id + the sanitised prior `LastError` truncated to 280 chars so the audit log never carries secrets). Single const, NOT three — the "three consts" wording was a leftover from the D3 plan copy-paste.
 
 **Modify — API**
-
 - `apps/api/Modules/Publishing/Services/PublicationStatusCsv.Spec.cs` (D2 file) — no change; D4 reuses.
 - `apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs` (D1 file) — NO change. D4 calls `RescheduleToNowAsync`; the D1 method's `AllowedSources` already permits `Failed → Scheduled` and `Paused → Scheduled` (the `[PublicationStatus.Scheduled] = [Scheduled, Paused, Failed]` entry at develop tip `26896f251:92`) — confirmed by reading the map.
 - `apps/api/Lib/Architecture/PublicationArchitecture.Spec.cs` — extend with two facts (Task 4): (a) every `Map*` in `PublishingEndpointsForTenant.cs` has both `.WithTenantPermission` and `.RequireRateLimiting` (extends the D2 architecture ratchet, mirrors `EndpointPermissionMetadataGuard.Spec`); (b) the existing `RawSqlPublicationUpdate` regex (declaration at develop tip `26896f251:796`) is augmented with a SECOND `[GeneratedRegex]` named `RawSqlPublicationSetStatus` with pattern `\bSET\s+status\b.*\bpublications\b` (case-insensitive).
@@ -146,7 +144,6 @@ D4 explicitly assumes the merge order **D2 → D3 → D4** (D2 PR #1457 lands fi
 - `apps/api/openapi.json` + `packages/client-ts/src/**` — regenerated by `just build-api && just generate-client`.
 
 **Create — Front (`apps/front`)**
-
 - `src/lib/query/tenant-publications.ts` (extends the D2/D3-converged file) — add `useRetryPublicationMutation()` (Task 6). The scheduled-list side ALREADY EXISTS on the D3 lane (`useScheduledPublicationsQuery`, `toScheduledPublicationRows`, `buildFindPublicationsQueryParameters` — do NOT duplicate them under a `useTenantScheduledPublicationsQuery` alias; import D3's exports once D3 lands). Keep the existing `useTenantPublicationsQuery` for History untouched. The retry mutation on success calls D2's public `invalidateTenantPublications(qc, tenantId)` (History key); D3's module-private invalidator covers the scheduled key (same pattern as its cancel mutation). D4 does NOT introduce a new invalidation helper.
 - `src/lib/format/zone-date-time.ts` (+ `.test.ts`) — NOT created by D4: D3 ships it (exports `formatInZone(value, zone): string` returning `"YYYY-MM-DD HH:mm"` with an em-dash placeholder, plus `parseLocalWallTime`). Create only if D3's merge dropped it (stop-if-missing check before Task 7). Dayjs stays behind the shared wrapper (lint rule `publy/no-direct-dayjs-in-components`).
 - `src/routes/authed/tenant/posts/queue.tsx` (REWRITE from the develop placeholder — develop has the "coming later" stub at `apps/front/src/routes/authed/tenant/posts/queue.tsx`, NOT D2) + `queue.test.tsx` (NEW) — Task 7 Step 1. Tests pin: data table renders the `tenant-posts-queue-page` heading, the rows from D3's `useScheduledPublicationsQuery` (status=scheduled,paused), the time shown in the row's zone via D3's `formatInZone(row.scheduledAtUtc, row.timeZone)` (the fields come from D3's `ScheduledPublicationItem` — D2's `PublicationListItem` is NOT used here), the cancel link that calls D3's `useCancelPostScheduleMutation` (already exported by D3's `tenant-publications.ts`), the edit link that navigates to `/$postId/edit`, the in-progress `StatusPill` (develop's EXISTING primitive — D4 creates NO new primitive; see Task 7 Step 0), and the empty state via `StateSurface` with testid `tenant-posts-queue-empty` (kept as a real empty state, not "coming later"). Retry: NOT exposed on any queue row in D4 (the front Retry button is only on the History page's `Failed` rows per spec §4 line 42); the Queue page is for `Scheduled` and `Paused` rows. The `Paused` row in the Queue renders the cause + a "Reconnect the account" tooltip (spec §4 "next action" rule), not a Retry button.
@@ -159,7 +156,6 @@ D4 explicitly assumes the merge order **D2 → D3 → D4** (D2 PR #1457 lands fi
 - i18n: `apps/front/src/i18n/locales/{en,fr}/posts.json` — add ONLY the new keys (`queue.*`, `calendar.*`, `retry.*`, `history.paused.tooltip`, `history.failed.cause`, `history.retry.*`, `history.title`, `history.description`, `history.empty.*`, `history.column.*`, `history.action.*`); remove the `{queue,calendar,history}-coming-later-{title,description}` key pairs (per reconciliation 10; NOTE the history pair is STILL PRESENT on D2 — an earlier draft wrongly said D2 had already removed it). The D2-shipped keys (`history`, `history-account-label`, `history-description`, `history-empty-title`, `history-post-label`, `history-status-label`, `publish-status-*`, `view-on-bluesky`, `publish-retry`, `publish-retry-stub-title`) are reused verbatim and NOT duplicated (key inventory verified at D2 tip `a55da71bb`).
 
 **Modify — Front**
-
 - `apps/front/src/lib/query/tenant-publications.ts` (D2 file) — add the retry mutation + D3 scheduled-list helpers.
 - `apps/front/src/lib/format-date-time.ts` — NO change required (D3's `formatInZone` covers zone-aware rendering); touch only if a legacy call site needs it.
 - `apps/front/src/routes/authed/tenant/posts/drafts.tsx` — D2 SHIPS the composer "Publish on" block (its `_publish-on-block.tsx` exists on the lane — prove: `git ls-tree origin/lane/wt-645b --name-only apps/front/src/routes/authed/tenant/posts/_publish-on-block.tsx`); D4 does not modify the drafts page; the D2 page change is owned by D2.
@@ -233,7 +229,6 @@ public abstract record RetryPublicationResult {
       // ctor + flow as above
   }
   ```
-
 - [ ] **Step 3:** Run `cd apps/api && dotnet test Tests/PublyApp.Api.Tests.csproj -c Test --filter "FullyQualifiedName~RetryPublicationServiceSpec"` green. Commit `feat(publishing): RetryPublicationService — Failed/Paused → Scheduled at now, same idempotency key, trusted enqueue`; push.
 
 ## Task 2: `POST /publications/{publicationId}/retry` endpoint
@@ -397,20 +392,20 @@ Errors: 400 malformed publicationId (ResponseKeys.MalformedId) ·
 
 A traceability table linking each reconciliation decision to the spec line that drives it (added in the PR body per the round-1 MINOR finding):
 
-| #   | Reconciliation                                                                                                    | Spec anchor                                                                                     | Code surface                                                                                                                   |
-| --- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Retry reuses `RescheduleToNowAsync` (D1)                                                                          | spec §3.5 (line 34)                                                                             | `RetryPublicationService`                                                                                                      |
-| 2   | Route placement: per-publication on the D2 group                                                                  | spec §3.5 (line 34)                                                                             | `Routes.Publishing.ForTenant.Retry` (Task 2)                                                                                   |
-| 3   | Queue/Calendar consume D3's date-windowed read; History consumes D2's read; NO parallel read, NO D2 DTO extension | spec §4 line 40-41 (no parallel reads)                                                          | D3's `IPublicationService.FindScheduledAsync` (Queue + Calendar) + D2's `IPublicationListService.FindForTenantAsync` (History) |
-| 4   | Calendar reuses the queue's date-windowed read                                                                    | spec §4 line 41                                                                                 | `calendar.tsx` URL state (Task 7 Step 2)                                                                                       |
-| 5   | History reuses the D2 read as-is, in-progress polling                                                             | spec §4 line 42 + §4 last bullet                                                                | `history.tsx` (Task 7 Step 3)                                                                                                  |
-| 6   | Architecture-guard extension is RED-proven                                                                        | spec §6 D4 (line 68)                                                                            | Task 4 + `.dump/mutation-retry-*.md`                                                                                           |
-| 7   | No new dependencies                                                                                               | D4 brief                                                                                        | (all tasks)                                                                                                                    |
-| 8   | Retry button on `Failed` ONLY; `Paused` rows get the tooltip                                                      | spec §3.5 (line 34, no source state) + §4 line 42 (Failed only) + §3.6 line 35 (auto reconnect) | `RetryPublicationService` (API permissive) + `history.tsx` (button on Failed only)                                             |
-| 9   | Pruning the dead placeholders                                                                                     | D4 brief (fold #178)                                                                            | Task 7 + i18n cleanup                                                                                                          |
-| 10  | Time-zone round-trip pinned for DST                                                                               | spec §6 line 68 ("D3: … zone round-trips") + D3 plan Task 4 (heading)                           | `formatInZone.test.ts` (Task 7 Step 4)                                                                                         |
-| 11  | DTO carries scheduled-time for the Queue/Calendar render                                                          | spec §4 line 40-41                                                                              | D3's `ScheduledPublicationItem` (symbol-verified at lane tip `7fefce10c`) — D4 does NOT extend D2's `PublicationListItem`      |
-| 12  | Status pill treatment is uniform: D2 `Badge` on History, REUSED develop `StatusPill` on Queue + Calendar          | spec §4 line 42 + D2's wired history page (symbol-verified at tip `a55da71bb`)                  | Task 7 Step 0 (`StatusPill`) + Task 7 Step 3 (keep D2's `Badge` on `history.tsx`)                                              |
+| # | Reconciliation | Spec anchor | Code surface |
+|---|---|---|---|
+| 1 | Retry reuses `RescheduleToNowAsync` (D1) | spec §3.5 (line 34) | `RetryPublicationService` |
+| 2 | Route placement: per-publication on the D2 group | spec §3.5 (line 34) | `Routes.Publishing.ForTenant.Retry` (Task 2) |
+| 3 | Queue/Calendar consume D3's date-windowed read; History consumes D2's read; NO parallel read, NO D2 DTO extension | spec §4 line 40-41 (no parallel reads) | D3's `IPublicationService.FindScheduledAsync` (Queue + Calendar) + D2's `IPublicationListService.FindForTenantAsync` (History) |
+| 4 | Calendar reuses the queue's date-windowed read | spec §4 line 41 | `calendar.tsx` URL state (Task 7 Step 2) |
+| 5 | History reuses the D2 read as-is, in-progress polling | spec §4 line 42 + §4 last bullet | `history.tsx` (Task 7 Step 3) |
+| 6 | Architecture-guard extension is RED-proven | spec §6 D4 (line 68) | Task 4 + `.dump/mutation-retry-*.md` |
+| 7 | No new dependencies | D4 brief | (all tasks) |
+| 8 | Retry button on `Failed` ONLY; `Paused` rows get the tooltip | spec §3.5 (line 34, no source state) + §4 line 42 (Failed only) + §3.6 line 35 (auto reconnect) | `RetryPublicationService` (API permissive) + `history.tsx` (button on Failed only) |
+| 9 | Pruning the dead placeholders | D4 brief (fold #178) | Task 7 + i18n cleanup |
+| 10 | Time-zone round-trip pinned for DST | spec §6 line 68 ("D3: … zone round-trips") + D3 plan Task 4 (heading) | `formatInZone.test.ts` (Task 7 Step 4) |
+| 11 | DTO carries scheduled-time for the Queue/Calendar render | spec §4 line 40-41 | D3's `ScheduledPublicationItem` (symbol-verified at lane tip `7fefce10c`) — D4 does NOT extend D2's `PublicationListItem` |
+| 12 | Status pill treatment is uniform: D2 `Badge` on History, REUSED develop `StatusPill` on Queue + Calendar | spec §4 line 42 + D2's wired history page (symbol-verified at tip `a55da71bb`) | Task 7 Step 0 (`StatusPill`) + Task 7 Step 3 (keep D2's `Badge` on `history.tsx`) |
 
 ## Anything in this brief that turned out to be wrong or missing
 

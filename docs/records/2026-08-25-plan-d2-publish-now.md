@@ -52,7 +52,6 @@
 - Testing: `apps/api/Lib/Testing/Fixtures/` `ApiFixture` (Testcontainers Postgres), co-located `*.Spec.cs` conventions, `docs/guides/api-integration-tests.md`; e2e harness + tag vocabulary per `docs/guides/e2e-tags.md` (#1168).
 
 ---
-
 ## Reconciliation decisions (each restated in the PR body)
 
 1. **Stored `Post.Status` stays untouched in D2.** D1 shipped `PostStatusDerivation` (`origin/lane/wt-644`, `Lib/PostStatusDerivation.cs`) precisely so read paths could stop trusting the stored column; switching the B2 drafts/list queries over is a product-visible behavior change that belongs to D3 with the queue/calendar rework. D2 writes publications only; drafts pages keep working as today.
@@ -64,7 +63,6 @@
 ## File structure
 
 **Create — API (`apps/api`)**
-
 - `Modules/Publishing/Routes.Publishing.cs` — `Routes.Publishing.ForTenant`: `Root = "/publishing"`, `FindPublications = "/publications"`, `GetPublishTargets = "/publish-targets"` (mirrors `Routes.Posts.cs` style, `origin/develop`).
 - `Modules/Publishing/Endpoints/PublishingEndpointsForTenant.cs` — maps the three routes with rate-limit policies + `.WithTenantPermission(...)`.
 - `Modules/Publishing/Services/PublishNowService.cs` (+ interface in-file, D1 style) — publications creation + `IJobEnqueuer` enqueue in one transaction.
@@ -75,14 +73,12 @@
 - Specs co-located: `*.Spec.cs` beside each of the above (Testcontainers `ApiFixture` per `docs/guides/api-integration-tests.md`).
 
 **Modify — API**
-
 - Endpoint registration site: the production call site of `MapPostEndpointsForTenant(` (exactly one; locate with `grep -rn "MapPostEndpointsForTenant(" apps/api --include=*.cs | grep -v Endpoints/`) gains `MapPublishingEndpointsForTenant(routes);` on the adjacent line.
 - `Modules/AuditLogs/Entities/AuditActions` (wherever `PostCreated`/`PostDeleted` constants live — same file): add `PublishNowStarted`.
 - `packages/shared-ts/src/lib/i18n/json/response-message.en.json`: add `"publish-now-success"`; rebuild regenerates `ResponseKeys.g.cs` (header: "Generated from response-message.en.json").
 - `Lib/Architecture/PublicationArchitecture.Spec.cs` (`origin/lane/wt-644`): extend with endpoint-permission/rate-limit and no-DbContext-in-Publishing-handlers assertions.
 
 **Create — front (`apps/front`)**
-
 - `src/lib/query/tenant-permissions.ts` + `.test.ts` — `useTenantPermissions(tenantId)` over `/auth/scope-auth-data` + `hasTenantPermission(permissions, key)` helper (Task 6; NO such hook exists on develop — this plan creates it).
 - `src/lib/query/tenant-publications.ts` + `.test.ts` — history query + `publishNow` mutation + `invalidateTenantPublications` (modeled on `src/lib/query/tenant-posts.ts`, `origin/develop`).
 - `src/routes/authed/tenant/posts/_publish-on-block.tsx` + `_publish-on-block.test.tsx` — the "Publish on" checkbox block.
@@ -345,10 +341,10 @@ already contains the rkey, it answers with the existing record instead of storin
 
 - [x] Step 1:** `md5sum apps/api/Modules/Publishing/Lib/PublicationIdempotencyKey.cs` (pre-mutation, recorded in transcript). Mutate `For` to `Convert.ToHexString(Guid.NewGuid().ToByteArray()).ToLowerInvariant()[..16];` (randomness replaces derivation).
 - [x] Step 2:** Run the REAL mutation-sensitive spec:
-      `cd apps/api && dotnet test Tests/PublyApp.Api.Tests.csproj -c Test --filter "FullyQualifiedName~BlueskyPublishProviderSpec.ItShouldNotCreateADuplicateWhenTheRecordAlreadyExistsAfterATimeout"` — MUST go RED. Expected failure shape (each run now derives a DIFFERENT random rkey, so the replay stores a SECOND record instead of colliding):
+  `cd apps/api && dotnet test Tests/PublyApp.Api.Tests.csproj -c Test --filter "FullyQualifiedName~BlueskyPublishProviderSpec.ItShouldNotCreateADuplicateWhenTheRecordAlreadyExistsAfterATimeout"` — MUST go RED. Expected failure shape (each run now derives a DIFFERENT random rkey, so the replay stores a SECOND record instead of colliding):
   - `fakePds.StoredRkeys.Should().ContainSingle(...)` → `Expected fakePds.StoredRkeys to contain 1 item(s), but found 2`
   - followed by `second.Should().BeOfType<PublishResult.AlreadyExistsTreatedAsPublished>()` → `Expected second to be PublyApp.Api.Modules.Publishing.Providers.PublishResult+AlreadyExistsTreatedAsPublished, but found PublishResult.Published` (a fresh create succeeds instead of adopting).
-    Full transcript → `.dump/mutation-deterministic-key-d2.md`. Sanity check recorded in the same transcript: `...--filter "FullyQualifiedName~PublishPublicationJobHandlerSpec.ItShouldTreatAlreadyExistsAsSuccessWithTheExistingRecordAndNoDuplicate"` stays GREEN under the same mutant (documented as the reason the OLD headline claim was vacuous — the handler-side fact observes only the stored constant, lines 112-113 + 206-209 above).
+  Full transcript → `.dump/mutation-deterministic-key-d2.md`. Sanity check recorded in the same transcript: `...--filter "FullyQualifiedName~PublishPublicationJobHandlerSpec.ItShouldTreatAlreadyExistsAsSuccessWithTheExistingRecordAndNoDuplicate"` stays GREEN under the same mutant (documented as the reason the OLD headline claim was vacuous — the handler-side fact observes only the stored constant, lines 112-113 + 206-209 above).
 - [x] Step 3:** `git checkout -- apps/api/Modules/Publishing/Lib/PublicationIdempotencyKey.cs`; md5 matches; rerun both filters green. Tree unchanged; no commit; transcript updated with restore proof.
 
 ## Task 11: Gates + tagged e2e + PR
@@ -356,7 +352,6 @@ already contains the rkey, it answers with the existing record instead of storin
 [x] **E2E:** `apps/front/e2e/tenant-posts-publish-now.spec.ts`, `test.describe('tenant posts publish now', { tag: ['@tenant-workspace', '@645'] })` (@tenant-workspace exists in the vocabulary, `docs/guides/e2e-tags.md`; adding a narrower `@publishing` domain would require editing the tag-guard vocabulary — left as an owner question). Flow: login via `helpers/login.ts` → drafts page (`tenant-posts-drafts-page`) → open drawer (`tenant-posts-new-post`) → type into `tenant-posts-create-body` → check `tenant-posts-publish-target-*` → click `tenant-posts-publish-now` → expect redirect to history (`tenant-posts-history-page`) → poll until `tenant-posts-history-link` visible with an `https://bsky.app/profile/...` href (fake provider from reconciliation 4 makes the worker succeed deterministically). Assert ZERO duplicate links (idempotency visible end-to-end).
 [x] **Gates under `heavy.sh`:** full Publishing + Posts + Invitations(spec sanity) suites; `just build-api`; `just ci-front`; `just ci-migration-expand-contract`; `just knip` (execution: API Publishing|Posts|Invitations suites 186/186, build-api OK, ci-front OK, migration OK; knip already fails on develop — 87 files, exit 1 verified on main checkout; after fix, no file from this lane's diff appears in the report).
 [x] **PR body** from the checklist in `.dump/brief.md` (no `.dump/pr-body.md` exists in this worktree — reconstructed faithfully): coverage summary, proofs list (§6 D2: publish now → publication+job; worker → Published+link; content → Failed no retry; account → Paused+NeedsReconnect [D1-proven, cited]; transient → retried then Failed; mutation red→green inline), reconciliation decisions, open questions (fake-provider env switch; `@publishing` tag vocabulary; stored Post.Status retirement timing), `Part of #645`, `Closes #<plan-tracking-issue>`, `Model: Ox Alpha via Nous Portal (jcode), effort max`, `Unverified until CI:` list.
-
 - [x] Final push; `.dump/DONE.md` with tip SHA, PR URL, evidence paths; print `DONE`.
 
 ## Self-review

@@ -8,19 +8,19 @@ D3 consumes foundation symbols that were merged into `develop` by **D1 (#1433, t
 
 Consumed from `develop` (merged by #1433; every path below verified in the working tree):
 
-| Symbol                                                                                                                                                                                                                                                | Exact file (wt-644 = develop)                                                     |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `Publication` entity (+ `PublicationWire.FormatStatus`)                                                                                                                                                                                               | `apps/api/Modules/Publishing/Entities/Publication.cs`                             |
-| `PublicationConfiguration`                                                                                                                                                                                                                            | `apps/api/Modules/Publishing/Entities/PublicationConfiguration.cs`                |
-| `PublicationStatus` (`Scheduled=10, InProgress=20, Published=30, Failed=40, Paused=50`)                                                                                                                                                               | `apps/api/Modules/Publishing/Entities/PublicationStatus.cs`                       |
-| `PublicationSchedule` (sealed record; `ScheduledAtUtc`, `ScheduledTimeZone`, `MaxTimeZoneLength = 64`)                                                                                                                                                | `apps/api/Modules/Publishing/Entities/PublicationSchedule.cs`                     |
-| `IPublicationStatusTransitionService` + `PublicationStatusTransitionService` (single file; `MarkInProgressAsync/MarkPublishedAsync/MarkFailedAsync/MarkPausedAsync/RescheduleToNowAsync(publicationId, tenantId, …, ct)` each returning `Task<bool>`) | `apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs`      |
-| `PublishingJobs.PublishPublicationV1` (`JobType = "publishing.publish-publication.v1"`, `MaxAttempts = 3`, `Validate` asserts `IdempotencyKey == PublicationIdempotencyKey.For(PublicationId)`) + `PublishPublicationPayload`                         | `apps/api/Modules/Publishing/Jobs/PublishingJobs.cs`                              |
-| `PublishPublicationJobHandler` (worker handler; reloads row, `MarkInProgressAsync` → `ISocialSessionProvider.OpenSessionAsync` → classified outcomes)                                                                                                 | `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs` (+ `.Spec.cs`) |
-| `IPublishProvider` / `BlueskyPublishProvider` / `PublishRequest` / `PublishResult` (`Published`, `AlreadyExistsTreatedAsPublished`, `AccountFailure`, `ContentFailure`, `TransientFailure`)                                                           | `apps/api/Modules/Publishing/Providers/*.cs`                                      |
-| `PublicationIdempotencyKey.For(Guid)`                                                                                                                                                                                                                 | `apps/api/Modules/Publishing/Lib/PublicationIdempotencyKey.cs`                    |
-| `PostStatusDerivation.Derive(IReadOnlyCollection<Publication>) → DerivedPostStatus`                                                                                                                                                                   | `apps/api/Modules/Publishing/Lib/PostStatusDerivation.cs`                         |
-| `PublicationArchitecture.Spec` (no-rogue-writer source scan)                                                                                                                                                                                          | `apps/api/Lib/Architecture/PublicationArchitecture.Spec.cs`                       |
+| Symbol | Exact file (wt-644 = develop) |
+|---|---|
+| `Publication` entity (+ `PublicationWire.FormatStatus`) | `apps/api/Modules/Publishing/Entities/Publication.cs` |
+| `PublicationConfiguration` | `apps/api/Modules/Publishing/Entities/PublicationConfiguration.cs` |
+| `PublicationStatus` (`Scheduled=10, InProgress=20, Published=30, Failed=40, Paused=50`) | `apps/api/Modules/Publishing/Entities/PublicationStatus.cs` |
+| `PublicationSchedule` (sealed record; `ScheduledAtUtc`, `ScheduledTimeZone`, `MaxTimeZoneLength = 64`) | `apps/api/Modules/Publishing/Entities/PublicationSchedule.cs` |
+| `IPublicationStatusTransitionService` + `PublicationStatusTransitionService` (single file; `MarkInProgressAsync/MarkPublishedAsync/MarkFailedAsync/MarkPausedAsync/RescheduleToNowAsync(publicationId, tenantId, …, ct)` each returning `Task<bool>`) | `apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs` |
+| `PublishingJobs.PublishPublicationV1` (`JobType = "publishing.publish-publication.v1"`, `MaxAttempts = 3`, `Validate` asserts `IdempotencyKey == PublicationIdempotencyKey.For(PublicationId)`) + `PublishPublicationPayload` | `apps/api/Modules/Publishing/Jobs/PublishingJobs.cs` |
+| `PublishPublicationJobHandler` (worker handler; reloads row, `MarkInProgressAsync` → `ISocialSessionProvider.OpenSessionAsync` → classified outcomes) | `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs` (+ `.Spec.cs`) |
+| `IPublishProvider` / `BlueskyPublishProvider` / `PublishRequest` / `PublishResult` (`Published`, `AlreadyExistsTreatedAsPublished`, `AccountFailure`, `ContentFailure`, `TransientFailure`) | `apps/api/Modules/Publishing/Providers/*.cs` |
+| `PublicationIdempotencyKey.For(Guid)` | `apps/api/Modules/Publishing/Lib/PublicationIdempotencyKey.cs` |
+| `PostStatusDerivation.Derive(IReadOnlyCollection<Publication>) → DerivedPostStatus` | `apps/api/Modules/Publishing/Lib/PostStatusDerivation.cs` |
+| `PublicationArchitecture.Spec` (no-rogue-writer source scan) | `apps/api/Lib/Architecture/PublicationArchitecture.Spec.cs` |
 
 Everything else this plan names was verified on `develop` via `git ls-files` / `git grep` and is cited with its real path below.
 
@@ -53,7 +53,6 @@ Front gating caveat (verified): the front has **no `usePermissions` hook today**
 Branches: **[dev]** = exists on `develop` (verified `git ls-files`), modify freely; **[D1]** = exists on `lane/wt-644` only, consume only (see prerequisites); **[new]** = created by a D3 task below.
 
 **Create (api) — all [new] unless noted**
-
 - `apps/api/Modules/Publishing/Routes.Publishing.cs` — constants nested under the existing `Routes.Tenant` partial (`apps/api/Lib/Routes/Routes.cs` [dev]): `Schedule = "posts/{postId}/schedule"` reused by POST/PATCH/DELETE, `Find = "publications"`.
 - `apps/api/Modules/Publishing/Endpoints/PublicationEndpointsForTenant.cs` — `MapPublicationEndpointsForTenant(this IEndpointRouteBuilder)` mirroring `MapPostEndpointsForTenant` (`apps/api/Modules/Posts/Endpoints/PostEndpointsForTenant.cs` [dev]); every route gets `.WithTenantPermission([AppPermissions.Tenant.Posts.PUBLISH])` (extension in `apps/api/Lib/Filters/TenantPermissionFilter.cs` [dev]) + `.RequireRateLimiting(ApiRateLimitPolicies.*)` (`apps/api/Lib/RateLimiting/ApiRateLimitPolicies.cs` [dev]).
 - `apps/api/Modules/Publishing/Handlers/Tenant/SchedulePostForTenant.cs` (+ `.Spec.cs`) — body `JsonElement`: `accountIds` validated with the EXISTING `JsonElementRules.MustBeRequiredGuidArray` (requires ≥ 1; `apps/api/Lib/Validation/JsonElementRules.cs` [dev]); `scheduledAtLocal` with the EXISTING `JsonElementRules.MustBeRequiredIsoDateTime` [dev] — ISO 8601 WITH a UTC designator (`Z` or ±hh:mm offset; a bare wall clock is a validation error, round-4 correction), parsed to a UTC instant; past-drift rule enforced in the service); `timeZone` with `MustBeRequiredTimezone` **[new — see Task 1 Step 0]** bounded by `PublicationSchedule.MaxTimeZoneLength`. Returns `Results<Created<SchedulePostResponse>, AppValidationProblemHttpResult, AppNotFoundHttpResult>`.
@@ -65,7 +64,6 @@ Branches: **[dev]** = exists on `develop` (verified `git ls-files`), modify free
 - `apps/api/Modules/Publishing/Lib/PublicationZoneFormatter.cs` (+ zone round-trip cases inside the Find spec) — single formatter `"2026-08-26 09:00 (Europe/Paris)"`.
 
 **Modify (api)**
-
 - `apps/api/Lib/Validation/JsonElementRules.cs` + `JsonElementRules.Spec.cs` **[dev]** — ADD `MustBeRequiredTimezone` (required-string variant of the existing `MustBePatchFieldTimezone` logic: `TimeZoneInfo.TryFindSystemTimeZoneById`, length ≤ 64), with spec cases. (Round 1 finding fixed: `MustBeRequiredIanaZone` did not exist; the timezone validators actually live split between `JsonElementRules` patch variants and `apps/api/Modules/Tenants/Validation/TenantValidationRules.cs` `MustBeNullableTimezone`/`MustBePatchFieldTimezone` **[dev]** — D3 adds only the missing REQUIRED one.)
 - `apps/api/Modules/AuditLogs/Entities/AuditLog.cs` **[dev]** — ADD three consts to the `AuditActions` class (this is where the constants live — e.g. `PostUpdated = "post.updated"` — and `AuditActionsRegistry` picks new literals up by reflection): `PublicationScheduled = "publication.scheduled"`, `PublicationRescheduled = "publication.rescheduled"`, `PublicationScheduleCancelled = "publication.schedule.cancelled"`. Extend `AuditActionsRegistry.Spec.cs` coverage.
 - `apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs` **[D1→merged]** — ADD `Task<bool> RescheduleToFutureAsync(Guid publicationId, Guid tenantId, PublicationSchedule schedule, CancellationToken ct)` to the interface + impl (allowed: `Scheduled → Scheduled`, `Paused → Scheduled`; clears `LastError`/`ExternalRecordId`/`ExternalUrl`, sets the pair, preserves `IdempotencyKey`; same guard pattern as `RescheduleToNowAsync`). This is the ONE deliberate edit into a D1-owned file — it extends, never rewrites, and `PublicationArchitecture.Spec` must stay green.
@@ -77,7 +75,6 @@ Branches: **[dev]** = exists on `develop` (verified `git ls-files`), modify free
 - `packages/client-ts/src/**` + `apps/api/openapi.json` **[dev]** — regenerated only by `just build-api && just generate-client`.
 
 **Create (front) — targets verified on develop**
-
 - `apps/front/src/lib/query/tenant-publications.ts` (+ test) [new] — mirrors `apps/front/src/lib/query/tenant-posts.ts` [dev]: `useScheduledPublicationsQuery` / `useSchedulePostMutation` / `useEditPostScheduleMutation` / `useCancelPostScheduleMutation`, single `saveSchedule` writer, invalidations of both posts and publications queries.
 - `apps/front/src/lib/format/zone-date-time.ts` (+ test) [new] — `formatInZone(utc, zone)`, `parseLocalWallTime(local, zone)`; dayjs via shared wrapper only (`publy/no-direct-dayjs-in-components`).
 - `apps/front/src/routes/authed/tenant/posts/queue.tsx` (+ `queue.test.tsx`) **[dev, REPLACE placeholder]** — DataTable (`apps/front/src/components/table/data-table.tsx` [dev]) columns excerpt/account/when/status/actions; cancel uses `ConfirmDialog` [dev].
@@ -87,7 +84,6 @@ Branches: **[dev]** = exists on `develop` (verified `git ls-files`), modify free
 - i18n: `apps/front/src/i18n/locales/en/posts.json` + `fr/posts.json` [dev] — queue/calendar/schedule keys, both locales, asserted by the i18n-namespaces test.
 
 **Modify (front)**
-
 - `apps/front/src/lib/query/tenant-posts.ts` **[dev]** — add `invalidateTenantPublications(qc, tenantId)` sibling helper next to the existing invalidators.
 - `apps/front/src/lib/format-date-time.ts` **[dev]** — extend `formatDateTime` with optional zone.
 - `apps/front/src/routes.ts` **[dev]** — verify only; `/posts` wiring already exists. `breadcrumb-contract.test.tsx` auto-covers new crumbs.
@@ -152,7 +148,6 @@ try {
 ```
 
 `InvalidSchedule(string cause, string errorKey)` carries the cause and the stable error key (`"timeZone"` here, `"scheduledAtLocal"` for the past-drift rejection); the handler maps it to 422 `TypedProblems.ValidationProblem(cause, ResponseKeys.UnprocessableEntity, new Dictionary<string, string[]> { [errorKey] = [cause] })` — the same result-union + errors-dictionary shape as `UpdatePostForTenant` [dev]. Pass that single `schedule` instance to every `RescheduleToFutureAsync(new ReschedulePublicationToFutureArgs(publicationId, tenantId, schedule), ct)` call. Step 1's bad-zone / bad-instant RED cases assert these 422 bodies.
-
 - [ ] **Step 4:** green. Commit `feat(publishing): tenant edit endpoint — text and/or instants, refused while InProgress`.
 
 ## Task 3: Tenant cancel endpoint

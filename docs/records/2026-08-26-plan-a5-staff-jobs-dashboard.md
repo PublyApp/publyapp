@@ -631,18 +631,18 @@ For each of the ten handlers, follow the K-1 template (`ResolveDeadLetterUnclass
 
 Wire contracts (each row = one `Handle` method's response shape). The handler table distinguishes `NotFound` (404) from `NoOp` (200) per the verdict-r1 MEDIUM fix #2 — the disabled-key case surfaces as 200 with the `system-job-trigger-noop` key, not 404:
 
-| Handler                                           | Verb                                         | Success body                                                                                                        | Failure shapes                                                                  |
-| ------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `FindJobQueueItemsForStaff.Handle`                | `GET /staff/jobs/queue`                      | `200 FindJobQueueItemsResponse : CursorPaginatedResult<JobQueueListItem>`                                           | `400` bad cursor / sort_id                                                      |
-| `GetJobQueueItemForStaff.Handle`                  | `GET /staff/jobs/queue/{id}`                 | `200 JobQueueItemDetail`                                                                                            | `404`                                                                           |
-| `FindDeadLettersForStaff.Handle`                  | `GET /staff/jobs/dead-letter`                | `200 FindDeadLettersResponse : CursorPaginatedResult<DeadLetterListItem>`                                           | `400`                                                                           |
-| `GetDeadLetterForStaff.Handle`                    | `GET /staff/jobs/dead-letter/{id}`           | `200 DeadLetterDetail { ..., payload: string \| { redacted: true, reason: string }, events: JobDeadLetterEvent[] }` | `404`                                                                           |
-| `RequeueDeadLetterForStaff.Handle`                | `POST /staff/dead-letter/{id}/requeue`       | `200 DeadLetterRequeuedResponse { job_id, message, key }`                                                           | `404`, `409` already-requeued                                                   |
-| `FindSystemJobDefinitionsForStaff.Handle`         | `GET /staff/jobs/system-jobs`                | `200 FindSystemJobDefinitionsResponse : CursorPaginatedResult<SystemJobDefinitionListItem>`                         | `400`                                                                           |
-| `GetSystemJobDefinitionForStaff.Handle`           | `GET /staff/jobs/system-jobs/{id}`           | `200 SystemJobDefinitionDetail { ..., recent_occurrences: SystemJobOccurrence[] }`                                  | `404`                                                                           |
-| `UpdateSystemJobDefinitionEnabledForStaff.Handle` | `PATCH /staff/jobs/system-jobs/{id}/enabled` | `200 SystemJobDefinitionUpdatedResponse { id, is_enabled, message, key }`                                           | `404`, `409` protected-key                                                      |
-| `UpdateSystemJobDefinitionCronForStaff.Handle`    | `PATCH /staff/jobs/system-jobs/{id}/cron`    | `200 SystemJobDefinitionUpdatedResponse { id, cron_expression, schedule_epoch, message, key }`                      | `404`, `422` invalid cron                                                       |
-| `TriggerSystemJobDefinitionForStaff.Handle`       | `POST /staff/jobs/system-jobs/{id}/trigger`  | `200 SystemJobTriggeredResponse { job_id, scheduled_fire_at, schedule_epoch, message, key }`                        | `200` with key `system-job-trigger-noop` for disabled key, `404` for unknown id |
+| Handler | Verb | Success body | Failure shapes |
+|---|---|---|---|
+| `FindJobQueueItemsForStaff.Handle` | `GET /staff/jobs/queue` | `200 FindJobQueueItemsResponse : CursorPaginatedResult<JobQueueListItem>` | `400` bad cursor / sort_id |
+| `GetJobQueueItemForStaff.Handle` | `GET /staff/jobs/queue/{id}` | `200 JobQueueItemDetail` | `404` |
+| `FindDeadLettersForStaff.Handle` | `GET /staff/jobs/dead-letter` | `200 FindDeadLettersResponse : CursorPaginatedResult<DeadLetterListItem>` | `400` |
+| `GetDeadLetterForStaff.Handle` | `GET /staff/jobs/dead-letter/{id}` | `200 DeadLetterDetail { ..., payload: string \| { redacted: true, reason: string }, events: JobDeadLetterEvent[] }` | `404` |
+| `RequeueDeadLetterForStaff.Handle` | `POST /staff/dead-letter/{id}/requeue` | `200 DeadLetterRequeuedResponse { job_id, message, key }` | `404`, `409` already-requeued |
+| `FindSystemJobDefinitionsForStaff.Handle` | `GET /staff/jobs/system-jobs` | `200 FindSystemJobDefinitionsResponse : CursorPaginatedResult<SystemJobDefinitionListItem>` | `400` |
+| `GetSystemJobDefinitionForStaff.Handle` | `GET /staff/jobs/system-jobs/{id}` | `200 SystemJobDefinitionDetail { ..., recent_occurrences: SystemJobOccurrence[] }` | `404` |
+| `UpdateSystemJobDefinitionEnabledForStaff.Handle` | `PATCH /staff/jobs/system-jobs/{id}/enabled` | `200 SystemJobDefinitionUpdatedResponse { id, is_enabled, message, key }` | `404`, `409` protected-key |
+| `UpdateSystemJobDefinitionCronForStaff.Handle` | `PATCH /staff/jobs/system-jobs/{id}/cron` | `200 SystemJobDefinitionUpdatedResponse { id, cron_expression, schedule_epoch, message, key }` | `404`, `422` invalid cron |
+| `TriggerSystemJobDefinitionForStaff.Handle` | `POST /staff/jobs/system-jobs/{id}/trigger` | `200 SystemJobTriggeredResponse { job_id, scheduled_fire_at, schedule_epoch, message, key }` | `200` with key `system-job-trigger-noop` for disabled key, `404` for unknown id |
 
 ### 7d. Validators
 
@@ -660,15 +660,15 @@ Add to both `response-message.en.json` and `.fr.json`:
 
 ```json
 {
-	"job-queue-item-not-found": "Job queue item not found",
-	"dead-letter-requeue-success": "Dead-letter job requeued",
-	"dead-letter-requeue-conflict": "Dead-letter job has already been requeued",
-	"system-job-definition-not-found": "System job definition not found",
-	"system-job-definition-update-success": "System job definition updated",
-	"system-job-cron-invalid": "Cron expression is invalid",
-	"system-job-disable-protected": "This system job cannot be disabled because its retention cadence is a privacy control",
-	"system-job-trigger-success": "System job enqueued",
-	"system-job-trigger-noop": "System job is disabled and was not enqueued"
+  "job-queue-item-not-found": "Job queue item not found",
+  "dead-letter-requeue-success": "Dead-letter job requeued",
+  "dead-letter-requeue-conflict": "Dead-letter job has already been requeued",
+  "system-job-definition-not-found": "System job definition not found",
+  "system-job-definition-update-success": "System job definition updated",
+  "system-job-cron-invalid": "Cron expression is invalid",
+  "system-job-disable-protected": "This system job cannot be disabled because its retention cadence is a privacy control",
+  "system-job-trigger-success": "System job enqueued",
+  "system-job-trigger-noop": "System job is disabled and was not enqueued"
 }
 ```
 
@@ -774,17 +774,17 @@ The nested layout route is used (instead of the flat pattern from `staff/audit-l
 
 ```typescript
 export const FEATURE_I18N_NAMESPACES = [
-	'auth',
-	'account',
-	'settings',
-	'organizations',
-	'posts',
-	'staff-tenant-profiles',
-	'staff-users',
-	'staff-invitations',
-	'staff-audit-logs',
-	'staff-jobs', // A5 (#636)
-	'landing',
+    'auth',
+    'account',
+    'settings',
+    'organizations',
+    'posts',
+    'staff-tenant-profiles',
+    'staff-users',
+    'staff-invitations',
+    'staff-audit-logs',
+    'staff-jobs', // A5 (#636)
+    'landing',
 ] as const;
 ```
 
@@ -829,11 +829,10 @@ git commit -m "feat(front): A5 staff jobs query hooks (#636)"
 
   - #1458 names `client.staff.permissions.scopes.staff.get({queryParameters: {language}})` as the real front call. That endpoint EXISTS (`GET /staff/permissions/scopes/staff`, consumed by `apps/front/src/lib/query/staff-profiles.ts:521`), but its payload is the PERMISSION CATALOG: `PermissionAsStaffService.FindStaffPermissionsAsync` reflects over EVERY property of `AppPermissions.Staff` and filters only to permissions defined in the database — it lists all definable permissions for any staff session and knows nothing about who is GRANTED them. Gating UI actions on it would show every button to everyone. Do NOT use it for gating.
 
-> **Clarification (errata #1 withdrawn):** confusing the catalog of _definable_ permissions with the caller's _effective_ permissions is a real trap. `client.staff.permissions.scopes.staff.get` returns the catalog (every _possible_ permission), while `client.auth.scopeAuthData.get` returns the signed-in staff user's _effective_ permissions. Only the effective ones can drive per-caller UI.
-
-- The payload that DOES carry the caller's effective permission keys is `GET /auth/scope-auth-data?scope=staff` (`GetScopeAuthData.cs`): it returns `GetScopeAuthDataStaff` whose `Permissions: List<string>` is flattened from the staff user's profiles at lines 119-123. In the regenerated Kiota client this is `client.auth.scopeAuthData.get({ queryParameters: { scope: 'staff' } })` (`packages/client-ts/src/auth/scopeAuthData/`). NOTE: Kiota collapses the handler's `Ok<GetScopeAuthDataStaff> | Ok<GetScopeAuthDataTenant>` union into the `GetScopeAuthDataTenant` model — that model already carries `code`, `profiles`, `accountLevel`, `isAdmin`, and `permissions?: string[]`, so the staff shape round-trips through it (check `code === 'staff'` defensively). If `just generate-client` produces a differently-shaped accessor, READ the regenerated files and adapt — do not guess.
-- A small `useStaffJobPermissions()` hook is created in `apps/front/src/routes/authed/staff/jobs/_permissions.ts` that wraps the scope-auth-data query and returns `{ canView, canRequeue, canUpdateSystemJob, canTriggerSystemJob }` booleans via `(data?.permissions ?? []).includes('staff.jobs.view')` etc. The hook is a thin adapter over the real effective-permission payload, not an invention.
-- While editing this file, verify the generated accessor names with `git grep -n "scopeAuthData" packages/client-ts/src/auth/index.ts` before writing the hook.
+> **Clarification (errata #1 withdrawn):** confusing the catalog of *definable* permissions with the caller's *effective* permissions is a real trap. `client.staff.permissions.scopes.staff.get` returns the catalog (every *possible* permission), while `client.auth.scopeAuthData.get` returns the signed-in staff user's *effective* permissions. Only the effective ones can drive per-caller UI.
+  - The payload that DOES carry the caller's effective permission keys is `GET /auth/scope-auth-data?scope=staff` (`GetScopeAuthData.cs`): it returns `GetScopeAuthDataStaff` whose `Permissions: List<string>` is flattened from the staff user's profiles at lines 119-123. In the regenerated Kiota client this is `client.auth.scopeAuthData.get({ queryParameters: { scope: 'staff' } })` (`packages/client-ts/src/auth/scopeAuthData/`). NOTE: Kiota collapses the handler's `Ok<GetScopeAuthDataStaff> | Ok<GetScopeAuthDataTenant>` union into the `GetScopeAuthDataTenant` model — that model already carries `code`, `profiles`, `accountLevel`, `isAdmin`, and `permissions?: string[]`, so the staff shape round-trips through it (check `code === 'staff'` defensively). If `just generate-client` produces a differently-shaped accessor, READ the regenerated files and adapt — do not guess.
+  - A small `useStaffJobPermissions()` hook is created in `apps/front/src/routes/authed/staff/jobs/_permissions.ts` that wraps the scope-auth-data query and returns `{ canView, canRequeue, canUpdateSystemJob, canTriggerSystemJob }` booleans via `(data?.permissions ?? []).includes('staff.jobs.view')` etc. The hook is a thin adapter over the real effective-permission payload, not an invention.
+  - While editing this file, verify the generated accessor names with `git grep -n "scopeAuthData" packages/client-ts/src/auth/index.ts` before writing the hook.
 
 - [ ] **Step 4: Implement the three list pages.** Each follows `authed/staff/audit-logs.tsx:1-307` exactly: `Route.useNavigate`, `parseXxxListSearchParams`, `useTableController`, `useXxxQuery`, `toXxxRows`, `DataTable`, `LogoutRedirect` on auth failure, `state-view.tsx` for empty/no-match, `state-surface.tsx` for loading skeletons, design tokens (no raw colors), `publy-data-table-filter-button` for the filter triggers. The DLQ page adds a "Requeue" action column gated on `canRequeue`. The system-jobs page adds an inline `Switch` for the enabled toggle (gated on `canUpdateSystemJob`) and a "Trigger now" button (gated on `canTriggerSystemJob`) and an "Edit cron" link that opens `_system-job-edit-cron-drawer.tsx`.
 

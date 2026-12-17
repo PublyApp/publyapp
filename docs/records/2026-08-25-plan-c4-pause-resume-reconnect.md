@@ -11,7 +11,6 @@ end-to-end — the wire value comes from `SocialAccountWire.FormatProvider(a.Pro
 **Goal:** Implement Epic C §5 "Failures, reconnection, pause" + §3 "Workspace banner" for C4: switch `SocialAccount.Status` to `NeedsReconnect` on credential failure (completed by D1's job handler; this plan completes the sibling-pause sweep), workspace reconnect banner, pause/resume of scheduled publications, and the past-due pause policy.
 
 **Specs cited (real paths, verified):**
-
 - Epic C design lives on **`origin/lane/wt-641`** at `docs/superpowers/specs/2026-08-22-epic-c-social-accounts-design.md` (that branch predates the #1357 docs prune; it is not on develop). Cited by its real section numbers only: §1 decisions (table rows 4–5), §2 model, §3 screens/actions ("Reconnect" + "Workspace banner"), §4 security/permissions, §5 failures/reconnection/pause, §6 delivery, §7 hard repo constraints.
 - Epic D design is merged on develop: `docs/records/2026-08-22-spec-epic-d-publishing-scheduling.md`. Cited sections: §3 "Execution path" items 1–6 (schedule / due scan / run / classified failures / retry / resume-after-pause), §5 delivery order.
 - Service-boundary standing rule: [`docs/guides/api-module-structure.md`](../../guides/api-module-structure.md), "**Domain Service Split Rules**" ("Services must not depend on other domain/application services… Handlers orchestrate; services implement") — build-enforced by `apps/api/Lib/Architecture/ServiceDependencyBoundaryGuard.Spec.cs`.
@@ -32,7 +31,6 @@ end-to-end — the wire value comes from `SocialAccountWire.FormatProvider(a.Pro
   - `RescheduleToNowAsync(ReschedulePublicationToNowArgs { PublicationId, TenantId }, ct)`
 
   There is **no `MarkScheduledAsync`** anywhere on develop/wt-641/wt-644. Resuming a paused publication to `Scheduled` while preserving its instant requires extending the D1 interface — see Task 3.
-
 - **Why `RescheduleToNowAsync` cannot serve as resume:** its implementation stamps `ScheduledAtUtc = DateTime.UtcNow` and clears `LastError`/external fields. Using it for resume would fire past-due publications immediately — exactly the "published late without explicit action" outcome Epic C §5 forbids. Resume must preserve the original instant (future ones re-enter the due scan; past-due ones stay paused until the user picks a new time — see Open Questions).
 - **Transition-map reality (verified against `AllowedSources` on wt-644):**
   - `[InProgress] ← [Scheduled, InProgress, Paused]`, `[Published] ← [InProgress]`, `[Failed] ← [InProgress]`, `[Paused] ← [InProgress]`, `[Scheduled] ← [Scheduled, Paused, Failed]`.
@@ -74,12 +72,10 @@ C4 (this plan): needs-reconnect listing endpoint, banner,
 ### Wave 1 — Banner data path (D1-independent)
 
 **Create**
-
 - `apps/api/Modules/SocialAccounts/Handlers/Tenant/FindNeedsReconnectAccountsForTenant.cs`
 - `apps/api/Modules/SocialAccounts/Handlers/Tenant/FindNeedsReconnectAccountsForTenant.Spec.cs`
 
 **Modify**
-
 - `apps/api/Modules/SocialAccounts/Services/SocialAccountService.cs` — add `FindNeedsReconnectAccountsAsync` (method on the existing C2 service; no new service class).
 - `apps/api/Modules/SocialAccounts/Routes.SocialAccounts.cs` — add `FindNeedsReconnect = "/needs-reconnect-accounts"` inside the existing `Routes.SocialAccounts.ForTenant` partial (this is C2's real per-module routes partial; there is no social-accounts block in `Lib/Routes/Routes.cs`).
 - `apps/api/Modules/SocialAccounts/Endpoints/SocialAccountEndpointsForTenant.cs` — add one `group.MapGet(...)` to C2's existing group (the group's `MapGroup("/social-accounts").RequireRateLimiting(AuthenticatedDefault)` and its `Program.cs` registration already exist — do not re-register anything).
@@ -93,17 +89,14 @@ C4 (this plan): needs-reconnect listing endpoint, banner,
 ### Wave 2 — Pause/Resume coordination (requires D1)
 
 **Modify (on D1 or its merge successor)**
-
 - `apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs` — one `AllowedSources` edit (`[Paused]` gains `Scheduled`) + new `MarkScheduledAsync` on interface and implementation + new `MarkPublicationScheduledArgs` record (Task 3).
 - `apps/api/Lib/Architecture/ServiceArgsRecordConvention.Spec.cs` — add the new Args record to its assertions (Task 3).
 
 **Create**
-
 - `apps/api/Modules/Publishing/Services/PublicationQueueService.cs` (+ `.Spec.cs`) — read-only finder over `AppDbContext` (paused/scheduled publication ids per account), boundary-legal (Task 5).
 - `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler` sibling-sweep — modifies `PauseForAccountAsync` to also pause the account's other `Scheduled` publications (Task 4).
 
 **Modify**
-
 - `apps/api/Modules/SocialAccounts/Handlers/Tenant/ReconnectSocialAccountForTenant.cs` — after C2's reconnect succeeds, orchestrate resume via `PublicationQueueService` + transitions (handler-level; Task 5).
 - `apps/api/Modules/SocialAccounts/Handlers/Tenant/DisconnectSocialAccountForTenant.cs` — after disconnect succeeds, orchestrate pause-all (Task 5).
 
@@ -112,7 +105,6 @@ C4 (this plan): needs-reconnect listing endpoint, banner,
 ## Task 1: FindNeedsReconnectAccountsForTenant — banner data endpoint
 
 **Files:**
-
 - Create: `apps/api/Modules/SocialAccounts/Handlers/Tenant/FindNeedsReconnectAccountsForTenant.cs`
 - Create: `apps/api/Modules/SocialAccounts/Handlers/Tenant/FindNeedsReconnectAccountsForTenant.Spec.cs`
 - Modify: `apps/api/Modules/SocialAccounts/Services/SocialAccountService.cs` — add `FindNeedsReconnectAccountsAsync`
@@ -120,7 +112,6 @@ C4 (this plan): needs-reconnect listing endpoint, banner,
 - Modify: `apps/api/Modules/SocialAccounts/Endpoints/SocialAccountEndpointsForTenant.cs` — add the `MapGet`
 
 **Interfaces:**
-
 - Consumes: `AppDbContext`, `SocialAccountStatus.NeedsReconnect`, C2's `SocialAccountService` (concrete-class injection, exactly as `FindSocialAccountsForTenant` does).
 - Produces: `GET /social-accounts/needs-reconnect-accounts` → `200 Ok<…Response>` (camelCase JSON), tenant-isolated (a foreign tenant's accounts are simply absent — 200 with an empty list, never a leak), gated on `socialaccounts.view`, group rate-limit `AuthenticatedDefault`.
 
@@ -413,7 +404,6 @@ git commit -m "feat(api): GET /social-accounts/needs-reconnect-accounts — bann
 ## Task 2: Reconnect banner (front)
 
 **Files:**
-
 - Create: `apps/front/src/components/social-accounts/reconnect-banner.tsx`
 - Create: `apps/front/src/components/social-accounts/reconnect-banner.test.tsx`
 - Create: `apps/front/src/i18n/locales/en/social-accounts.json`, `apps/front/src/i18n/locales/fr/social-accounts.json`
@@ -422,7 +412,6 @@ git commit -m "feat(api): GET /social-accounts/needs-reconnect-accounts — bann
 - Modify: `apps/front/src/routes/authed/tenant/settings/integrations.tsx` (+ `.test.tsx`) — banner slot above the first Card
 
 Reality checks that shape this task (verified on develop):
-
 - There is **no** `components/ui/alert.tsx` and **no** `Button` `leftSection`/`rightSection` prop. Buttons take icons as ordinary children marked `data-icon="inline-start"` (styled by `button.variants.ts`'s `has-data-[icon=…]` padding rules).
 - Raw palette utilities (`bg-amber-500`…) fail the design-token guard (`check-design-system.mjs`, `no-raw-visual-color`). Warning styling comes from the theme's `--publy-alert-warning-bg/-border/-text` custom properties (defined for light and dark in `apps/front/src/styles/app.css`).
 
@@ -471,64 +460,38 @@ afterEach(() => {
 describe('ReconnectBanner', () => {
 	test('renders nothing when no account needs reconnect', () => {
 		const { container } = render(
-			<ReconnectBanner
-				accounts={[]}
-				hasManagePermission={true}
-				onReconnect={() => {}}
-			/>,
+			<ReconnectBanner accounts={[]} hasManagePermission={true} onReconnect={() => {}} />
 		);
-		expect(
-			container.querySelector('[data-testid="reconnect-banner"]'),
-		).toBeNull();
+		expect(container.querySelector('[data-testid="reconnect-banner"]')).toBeNull();
 	});
 
 	test('names the first account needing reconnect', () => {
 		render(
-			<ReconnectBanner
-				accounts={[ACCOUNT]}
-				hasManagePermission={true}
-				onReconnect={() => {}}
-			/>,
+			<ReconnectBanner accounts={[ACCOUNT]} hasManagePermission={true} onReconnect={() => {}} />
 		);
-		expect(screen.getByTestId('reconnect-banner').textContent).toContain(
-			'@test.bsky.social',
-		);
+		expect(screen.getByTestId('reconnect-banner').textContent).toContain('@test.bsky.social');
 	});
 
 	test('shows the reconnect button for manage holders', () => {
 		render(
-			<ReconnectBanner
-				accounts={[ACCOUNT]}
-				hasManagePermission={true}
-				onReconnect={() => {}}
-			/>,
+			<ReconnectBanner accounts={[ACCOUNT]} hasManagePermission={true} onReconnect={() => {}} />
 		);
 		expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
 	});
 
 	test('hides the button and shows the contact-admin message otherwise', () => {
 		render(
-			<ReconnectBanner
-				accounts={[ACCOUNT]}
-				hasManagePermission={false}
-				onReconnect={() => {}}
-			/>,
+			<ReconnectBanner accounts={[ACCOUNT]} hasManagePermission={false} onReconnect={() => {}} />
 		);
 		expect(screen.queryByRole('button')).toBeNull();
-		expect(screen.getByTestId('reconnect-banner').textContent).toContain(
-			'manage',
-		);
+		expect(screen.getByTestId('reconnect-banner').textContent).toContain('manage');
 	});
 
 	test('calls onReconnect with the account id on click', async () => {
 		const user = userEvent.setup();
 		const onReconnect = vi.fn();
 		render(
-			<ReconnectBanner
-				accounts={[ACCOUNT]}
-				hasManagePermission={true}
-				onReconnect={onReconnect}
-			/>,
+			<ReconnectBanner accounts={[ACCOUNT]} hasManagePermission={true} onReconnect={onReconnect} />
 		);
 		await user.click(screen.getByRole('button', { name: 'Reconnect' }));
 		expect(onReconnect).toHaveBeenCalledWith(ACCOUNT.id);
@@ -548,6 +511,7 @@ Expected: FAIL — module does not exist.
 // apps/front/src/components/social-accounts/reconnect-banner.tsx
 import { IconAlertTriangle, IconPlugConnectedX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+
 import { Button } from '~/components/ui/button';
 
 export interface NeedsReconnectAccount {
@@ -593,10 +557,7 @@ export function ReconnectBanner({
 						{t('reconnect-banner-title', { handle: primary.displayHandle })}
 					</p>
 					<p className="mt-1 opacity-90">
-						{primary.lastError ??
-							t('reconnect-banner-description', {
-								handle: primary.displayHandle,
-							})}
+						{primary.lastError ?? t('reconnect-banner-description', { handle: primary.displayHandle })}
 						{more > 0 ? ` ${t('reconnect-banner-more', { count: more })}` : ''}
 					</p>
 					{!hasManagePermission && (
@@ -631,7 +592,6 @@ Same command as Step 3. Expected: PASS.
 - [ ] **Step 6: Wire the slot into the integrations page**
 
 Modify `apps/front/src/routes/authed/tenant/settings/integrations.tsx`:
-
 - Fetch with TanStack Query through the generated Kiota client (regenerated in Task 1 Step 6), browser-side only — this page is CSR; never fetch authenticated domain data in a loader/server function.
 - Gate the manage affordance on the signed-in user's actual permissions exactly the way sibling tenant surfaces read them from the session/auth context (inspect the neighbouring pages when implementing; do not invent a `hasPermission()` helper if permissions arrive differently).
 - Render `<ReconnectBanner … />` above the first Card.
@@ -651,7 +611,7 @@ just react-doctor   # HARD gate: no findings in changed files
 
 - [ ] **Step 8: Commit**
 
-````bash
+```bash
 git add apps/front/src/components/social-accounts \
   apps/front/src/i18n/locales/en/social-accounts.json \
   apps/front/src/i18n/locales/fr/social-accounts.json \
@@ -729,7 +689,7 @@ public async Task ItShouldThrowWhenMarkScheduledIsCalledOnAnAlreadyScheduledRow(
 
 	await act.Should().ThrowAsync<InvalidOperationException>();
 }
-````
+```
 
 Note the deliberate asymmetry this locks in: `[Scheduled] ← [Failed]` stays as D1 shipped it (manual reschedule-after-failure remains possible via `RescheduleToNowAsync`), while resume goes exclusively through the new instant-preserving method. Update any existing spec that pins the exact `AllowedSources` contents (check the wt-644 spec when implementing).
 
@@ -813,7 +773,6 @@ git commit -m "feat(api): transition gains Scheduled-to-Paused and instant-prese
 Gate: requires D1 + Task 3 (the sweep pauses `Scheduled` rows).
 
 **Files:**
-
 - Modify: `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs` — extend `PauseForAccountAsync`
 - Modify: `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.Spec.cs` — cover the sweep
 
@@ -823,7 +782,7 @@ Gate: requires D1 + Task 3 (the sweep pauses `Scheduled` rows).
 
 Reuse the spec's existing `SeedAsync(AppDbContext, PublicationStatus)` helper. New cases:
 
-1. `ItShouldPauseAllOtherScheduledPublicationsOfTheSameAccountOnCredentialFailure` — seed account A with the failing run plus Scheduled siblings S1, S2 on A, and a Scheduled S3 on a _different_ account of the same tenant. Drive the credential-failure path. Assert: failing row → Paused; S1/S2 → Paused with the same sanitised cause; S3 still Scheduled; account row `Status == NeedsReconnect`.
+1. `ItShouldPauseAllOtherScheduledPublicationsOfTheSameAccountOnCredentialFailure` — seed account A with the failing run plus Scheduled siblings S1, S2 on A, and a Scheduled S3 on a *different* account of the same tenant. Drive the credential-failure path. Assert: failing row → Paused; S1/S2 → Paused with the same sanitised cause; S3 still Scheduled; account row `Status == NeedsReconnect`.
 2. `ItShouldKeepSweepCausesSanitised` — feed a raw cause containing `'app-password-hunter2'`; assert stored causes contain `[redacted]` and never the raw secret (Epic C §4 + repo transparent-failure rule).
 
 - [ ] **Step 2: Verify RED**
@@ -878,7 +837,6 @@ Guard interaction: do not introduce any direct `.Status =` write here; the sweep
 - [ ] **Step 4: Verify GREEN including the ratchet**
 
 Run:
-
 ```bash
 cd apps/api && dotnet test Tests/PublyApp.Api.Tests.csproj -c Test \
 	--filter "FullyQualifiedName~PublishPublicationJobHandlerSpec|FullyQualifiedName~PublicationArchitectureSpec"
@@ -900,7 +858,6 @@ git commit -m "feat(api): pause all scheduled publications of a broken social ac
 Gate: requires D1 + Task 3 (+ C2 merged, for the handlers being modified).
 
 **Files:**
-
 - Create: `apps/api/Modules/Publishing/Services/PublicationQueueService.cs` (+ `.Spec.cs`)
 - Modify: `apps/api/Modules/SocialAccounts/Handlers/Tenant/ReconnectSocialAccountForTenant.cs` — append resume step
 - Modify: `apps/api/Modules/SocialAccounts/Handlers/Tenant/DisconnectSocialAccountForTenant.cs` — append pause-all step
@@ -1026,22 +983,22 @@ git commit -m "test(e2e): reconnect banner visible to tenant admin (C4)"   # onl
 
 ## Appendix A: Verification ledger (every load-bearing symbol)
 
-| Symbol / fact                                                                                                                                                                                                                                                                                                                       | Verified at                                                                                                                                      |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `IPublicationStatusTransitionService`: five `Task<bool>` members taking Args records                                                                                                                                                                                                                                                | `git show origin/lane/wt-644:apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs`                                         |
-| `AllowedSources` map contents (incl. `Paused ← InProgress` only; `Scheduled ← [Scheduled, Paused, Failed]`)                                                                                                                                                                                                                         | same file                                                                                                                                        |
-| `RescheduleToNowAsync` stamps `DateTime.UtcNow`, clears LastError/external fields                                                                                                                                                                                                                                                   | same file                                                                                                                                        |
-| No `MarkScheduledAsync`, no `SwitchToNeedsReconnectAsync`, no `ResumeForReconnectAsync`, no `SocialAccountStatusService` anywhere                                                                                                                                                                                                   | exhaustive grep across all remote refs (only hits were this plan's own drafts)                                                                   |
-| `PublicationArchitectureSpec` = CK constraint/index assertions + line-scan for `.Status =` writes outside the transition service, offender lines must mention "publication"/"pub."                                                                                                                                                  | `origin/lane/wt-644:apps/api/Lib/Architecture/PublicationArchitecture.Spec.cs`                                                                   |
-| `ServiceDependencyBoundaryGuard.Spec.cs` forbids domain-service→domain-service injection                                                                                                                                                                                                                                            | develop, `apps/api/Lib/Architecture/`                                                                                                            |
-| `PublishPublicationJobHandler.PauseForAccountAsync` / `FlagAccountNeedsReconnectAsync` exist; account flagged directly                                                                                                                                                                                                              | `origin/lane/wt-644:apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs`                                                            |
-| `Publication` entity fields incl. `required SocialAccountId`, `ScheduledTimeZone`, `IdempotencyKey`                                                                                                                                                                                                                                 | `origin/lane/wt-644:apps/api/Modules/Publishing/Entities/Publication.cs`                                                                         |
-| `SocialAccount` entity fields incl. `required ExternalAccountId/DisplayHandle/ProtectedCredentials`, `LastError`                                                                                                                                                                                                                    | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Entities/SocialAccount.cs`                                                                   |
-| `Routes.SocialAccounts.ForTenant` partial + `MapSocialAccountEndpointsForTenant` group + Program registration                                                                                                                                                                                                                       | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Routes.SocialAccounts.cs`, `Endpoints/SocialAccountEndpointsForTenant.cs`, `Program.cs` L321 |
-| `FindSocialAccountsForTenant` handler shape (auth-context parse, concrete service injection, wire mapping `Provider = "bluesky"`)                                                                                                                                                                                                   | `origin/lane/wt-641:.../FindSocialAccountsForTenant.cs`                                                                                          |
-| `LastErrorSanitiser.Sanitize(string?) : string?`, 2 KB cap, `[redacted]` placeholders                                                                                                                                                                                                                                               | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Lib/LastErrorSanitiser.cs`                                                                   |
-| Test infra: `ApiFixture.Factory/.HttpClient`, `TestAuthClient.LoginAsync/LoginAsStaffAdminAsync`, `WithSessionToken/.WithTenantId`, `TenantTestHelper.GetTenantIdByNameAsync`, `SeedConstants.Tenants.AcmeName/GlobalName`, `TestConstants.SeedPassword/AcmeAdminEmail`, `BaseAttributes.GetRequiredId()`                           | develop, `apps/api/Lib/Testing/**`, `apps/api/Data/BaseAttributes.cs`                                                                            |
-| Front: no jest-dom; `statusPillTone` tones; `Button` wraps Base UI with `data-icon="inline-start"` icon convention; `--publy-alert-warning-*` tokens; kebab-case i18n JSON bundles registered in `locales/en.ts` + `FEATURE_I18N_NAMESPACES`; `routes/authed/tenant/settings/integrations.tsx` exists; no `components/ui/alert.tsx` | develop, `apps/front/src/**`                                                                                                                     |
+| Symbol / fact | Verified at |
+|---|---|
+| `IPublicationStatusTransitionService`: five `Task<bool>` members taking Args records | `git show origin/lane/wt-644:apps/api/Modules/Publishing/Services/PublicationStatusTransitionService.cs` |
+| `AllowedSources` map contents (incl. `Paused ← InProgress` only; `Scheduled ← [Scheduled, Paused, Failed]`) | same file |
+| `RescheduleToNowAsync` stamps `DateTime.UtcNow`, clears LastError/external fields | same file |
+| No `MarkScheduledAsync`, no `SwitchToNeedsReconnectAsync`, no `ResumeForReconnectAsync`, no `SocialAccountStatusService` anywhere | exhaustive grep across all remote refs (only hits were this plan's own drafts) |
+| `PublicationArchitectureSpec` = CK constraint/index assertions + line-scan for `.Status =` writes outside the transition service, offender lines must mention "publication"/"pub." | `origin/lane/wt-644:apps/api/Lib/Architecture/PublicationArchitecture.Spec.cs` |
+| `ServiceDependencyBoundaryGuard.Spec.cs` forbids domain-service→domain-service injection | develop, `apps/api/Lib/Architecture/` |
+| `PublishPublicationJobHandler.PauseForAccountAsync` / `FlagAccountNeedsReconnectAsync` exist; account flagged directly | `origin/lane/wt-644:apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs` |
+| `Publication` entity fields incl. `required SocialAccountId`, `ScheduledTimeZone`, `IdempotencyKey` | `origin/lane/wt-644:apps/api/Modules/Publishing/Entities/Publication.cs` |
+| `SocialAccount` entity fields incl. `required ExternalAccountId/DisplayHandle/ProtectedCredentials`, `LastError` | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Entities/SocialAccount.cs` |
+| `Routes.SocialAccounts.ForTenant` partial + `MapSocialAccountEndpointsForTenant` group + Program registration | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Routes.SocialAccounts.cs`, `Endpoints/SocialAccountEndpointsForTenant.cs`, `Program.cs` L321 |
+| `FindSocialAccountsForTenant` handler shape (auth-context parse, concrete service injection, wire mapping `Provider = "bluesky"`) | `origin/lane/wt-641:.../FindSocialAccountsForTenant.cs` |
+| `LastErrorSanitiser.Sanitize(string?) : string?`, 2 KB cap, `[redacted]` placeholders | `origin/lane/wt-641:apps/api/Modules/SocialAccounts/Lib/LastErrorSanitiser.cs` |
+| Test infra: `ApiFixture.Factory/.HttpClient`, `TestAuthClient.LoginAsync/LoginAsStaffAdminAsync`, `WithSessionToken/.WithTenantId`, `TenantTestHelper.GetTenantIdByNameAsync`, `SeedConstants.Tenants.AcmeName/GlobalName`, `TestConstants.SeedPassword/AcmeAdminEmail`, `BaseAttributes.GetRequiredId()` | develop, `apps/api/Lib/Testing/**`, `apps/api/Data/BaseAttributes.cs` |
+| Front: no jest-dom; `statusPillTone` tones; `Button` wraps Base UI with `data-icon="inline-start"` icon convention; `--publy-alert-warning-*` tokens; kebab-case i18n JSON bundles registered in `locales/en.ts` + `FEATURE_I18N_NAMESPACES`; `routes/authed/tenant/settings/integrations.tsx` exists; no `components/ui/alert.tsx` | develop, `apps/front/src/**` |
 
 ## Appendix B: Red-proof protocol (applies to Tasks 3–5)
 
@@ -1049,7 +1006,7 @@ Every behavioral change proves its test bites, mutation-style, before the fix is
 
 1. Write the new spec; run it; confirm it fails.
 2. Temporarily revert only the production edit (remove the map entry / comment out the sweep loop / skip the resume branch).
-3. Confirm the spec fails for the _right reason_ (the assertion that encodes the requirement, not setup noise).
+3. Confirm the spec fails for the *right reason* (the assertion that encodes the requirement, not setup noise).
 4. Restore the edit; confirm green; leave the tree clean — planted mutations are never committed.
 
 This satisfies the round-1 finding that demanded red-first evidence rather than asserted coverage.

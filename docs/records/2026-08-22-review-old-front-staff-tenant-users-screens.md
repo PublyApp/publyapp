@@ -9,13 +9,13 @@ Superseded by: none
 
 ## Routes
 
-| Path                                              | File                                                                            | Notes                                                                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| /staff/tenant-users                               | (no list route — global list is not in old-front; access is via other surfaces) | Tenant-users list is **not** a standalone routed page in old-front (unlike staff-users/tenants). The global surface is the detail only. |
-| /staff/tenant-users/details/:userId               | _redirects/tenant-user-details-index-redirect-page.tsx                          | Index redirect -> general (keeps /details/:userId bookmarkable)                                                                         |
-| /staff/tenant-users/details/:userId/general       | details/general/tenant-user-details-general-page.tsx                            | Identity edit form                                                                                                                      |
-| /staff/tenant-users/details/:userId/organizations | details/organizations/tenant-user-details-organizations-page.tsx                | Company memberships table + link drawer                                                                                                 |
-| fallback                                          | _errors/tenant-user-details-fallback-tab-page.tsx                               | Unknown tab                                                                                                                             |
+| Path | File | Notes |
+|---|---|---|
+| /staff/tenant-users | (no list route — global list is not in old-front; access is via other surfaces) | Tenant-users list is **not** a standalone routed page in old-front (unlike staff-users/tenants). The global surface is the detail only. |
+| /staff/tenant-users/details/:userId | _redirects/tenant-user-details-index-redirect-page.tsx | Index redirect -> general (keeps /details/:userId bookmarkable) |
+| /staff/tenant-users/details/:userId/general | details/general/tenant-user-details-general-page.tsx | Identity edit form |
+| /staff/tenant-users/details/:userId/organizations | details/organizations/tenant-user-details-organizations-page.tsx | Company memberships table + link drawer |
+| fallback | _errors/tenant-user-details-fallback-tab-page.tsx | Unknown tab |
 
 ## Layout and data
 
@@ -66,6 +66,7 @@ export const getUpdateTenantUserIdentitySchema = (z: InterZod) => {
 		avatar: getFileSchemaClientSide(z).or(z.string()).optional(),
 	});
 };
+
 ```
 
 ## API endpoints used

@@ -18,7 +18,6 @@ records the approved design and implementation plan.
 ### Task 1: Remove the direct dependency
 
 **Files:**
-
 - Modify: `Directory.Packages.props:31`
 - Modify: `apps/api/PublyApp.Api.csproj:50`
 
@@ -58,7 +57,6 @@ Expected: `git diff --check` succeeds; the Polly search has no matches and exits
 ### Task 2: Verify dependency resolution and build
 
 **Files:**
-
 - Verify: `apps/api/.artifacts/obj/PublyApp.Api/project.assets.json` (generated, ignored)
 
 - [ ] **Step 1: Restore the API dependency graph**
@@ -101,7 +99,6 @@ git commit -m "build(api): remove unused Polly dependency"
 ### Task 3: Publish for review
 
 **Files:**
-
 - Verify: complete branch diff against `origin/develop`
 
 - [ ] **Step 1: Verify the final branch**

@@ -10,10 +10,10 @@ delta + sparkline to those cards, the same way as « Événements d'audit »."
 
 ## 1. What the cards count today
 
-| Card                          | Source today                                                                                                                                                                                                                                    | Exact predicate                                                                                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| « Membres des organisations » | `GET /staff/tenants` unfiltered `counts.members` (`TenantAsStaffService.FindTenantsAsStaffAsync`)                                                                                                                                               | `user_accounts` with `Scope = Tenant`, `!IsDeleted`, `!User.IsDeleted`, in a tenant with `!IsDeleted`. A suspended membership or a globally suspended user **still counts**. |
-| « Invitations en attente »    | Today: `GET /staff/invitations?status=pending` `counts.pending` (staff-scope invitations). **Owner decision 11/11: it must count organisation invitations**, so the figure moves to the tenants read's `counts.pendingInvitations` (see below). |
+| Card | Source today | Exact predicate |
+| --- | --- | --- |
+| « Membres des organisations » | `GET /staff/tenants` unfiltered `counts.members` (`TenantAsStaffService.FindTenantsAsStaffAsync`) | `user_accounts` with `Scope = Tenant`, `!IsDeleted`, `!User.IsDeleted`, in a tenant with `!IsDeleted`. A suspended membership or a globally suspended user **still counts**. |
+| « Invitations en attente » | Today: `GET /staff/invitations?status=pending` `counts.pending` (staff-scope invitations). **Owner decision 11/11: it must count organisation invitations**, so the figure moves to the tenants read's `counts.pendingInvitations` (see below). |
 
 Tenants read definition today (`TenantAsStaffService.FindTenantsAsStaffAsync`, the source of the
 tenants list KPI « Invitations en attente — N organisation(s) concernée(s) »): `invitations` with
@@ -71,10 +71,10 @@ Conclusion: the timestamps are exact.
 
 ## 3. Decision
 
-| Series                | Approach                                            | Why                                                                                                                                                                                              |
-| --------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `members`             | (a) computed from existing timestamps, no new table | Interval data is exact (one row per membership interval, `CreatedAt` / `DeletedAt`). A history table would duplicate it and could only start recording from its migration, losing the real past. |
-| `pending_invitations` | (a) computed from existing timestamps, no new table | Created / accepted / revoked / expires are all stored and immutable. A snapshot job would add a scheduler and a table to store what is derivable.                                                |
+| Series | Approach | Why |
+| --- | --- | --- |
+| `members` | (a) computed from existing timestamps, no new table | Interval data is exact (one row per membership interval, `CreatedAt` / `DeletedAt`). A history table would duplicate it and could only start recording from its migration, losing the real past. |
+| `pending_invitations` | (a) computed from existing timestamps, no new table | Created / accepted / revoked / expires are all stored and immutable. A snapshot job would add a scheduler and a table to store what is derivable. |
 
 Rejected: (b) history table and (d) daily snapshot: strictly weaker than the real timestamps and they
 create an "unrecorded before" gap. (c) audit events: not every membership change writes one, so it
@@ -268,8 +268,8 @@ Front (vitest):
 5. API (Q3, first): make the tenants read's `PendingInvitations` / `PendingInvitationTenants` ignore
    expired invitations (`ExpiresAt > now`) in `Modules/Tenants/Services/TenantAsStaffService.cs`;
    add the expired-row assertion to `Modules/Tenants/Handlers/Staff/FindTenantsAsStaff.Spec.cs`.
-   5b. API: parity specs with the live counts (`end_date` = current UTC day); validation-message spec;
-   members restore-ceiling spec.
+5b. API: parity specs with the live counts (`end_date` = current UTC day); validation-message spec;
+    members restore-ceiling spec.
 6. Contract: regenerate `apps/api/openapi.json` and `packages/client-ts` (no diff expected); extend
    `StaffDashboardMetric` in `lib/query/staff-dashboard.ts`.
 7. Front: move the delta builder to `_dashboard-format.ts`, add `seriesLastValue`, delete the copies in

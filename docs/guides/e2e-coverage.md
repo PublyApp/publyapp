@@ -29,8 +29,8 @@ are the right tool there.
 
 ### 2. A regression would be silent
 
-This is the one that matters most. Ask: _if someone broke this next month, what would tell
-us?_
+This is the one that matters most. Ask: *if someone broke this next month, what would tell
+us?*
 
 Don't answer "an existing unit test" from the file listing — **measure it**. Neutralise the
 code this change guards, exactly as you would to prove an end-to-end test red, and run the
@@ -91,7 +91,7 @@ asserting list content after a create action, or `ssr-auth-shell.spec.ts` verify
 behaviour via raw `request.get()` calls). A scenario that only reads the DOM has not proven
 what was stored.
 
-**Include a positive witness.** At least one scenario where the action is _supposed_ to
+**Include a positive witness.** At least one scenario where the action is *supposed* to
 succeed. Without it, a spec broken for a stupid reason — a renamed selector, an expired
 session — looks identical to a guard that works.
 

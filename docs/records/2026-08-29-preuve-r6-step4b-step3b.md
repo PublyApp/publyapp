@@ -78,9 +78,7 @@ A new sanity check before Step 4b:
 ```js
 const knownDirectLine = `process.on('SIGINT', () => {});`;
 if (isHandlerDeferred(knownDirectLine)) {
-	throw new Error(
-		`MESURE IMPOSSIBLE — isHandlerDeferred misclassified a known-direct handler line as deferred...`,
-	);
+    throw new Error(`MESURE IMPOSSIBLE — isHandlerDeferred misclassified a known-direct handler line as deferred...`);
 }
 ```
 
@@ -100,13 +98,13 @@ cannot catch all three mutations because they produce contradictory effects on t
 
 ## Defensive mutations — summary table
 
-| #   | Mutation                                                                                                               | Axis                         | Detected by                                                                                                                         | Result        |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| C   | `findHandlerLine` regressed to dot-only regex (`/process\.on/…`)                                                       | Syntax (location)            | Step 3 THROW: `findHandlerLine` throws `MEASUREMENT IMPOSSIBLE` on `process['on']` → **CORRUPT PROOF**                              | ✓ CI red      |
-| D   | `isHandlerDeferred` inverted (`return line.trim().startsWith('process.on(')`)                                          | Temporality (classification) | Step 4 sanity THROW: `isHandlerDeferred(knownDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF**         | ✓ CI red      |
-| E   | `isHandlerDeferred` always false (`return false`)                                                                      | Temporality (classification) | Step 4 sanity THROW: `isHandlerDeferred(knownDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF**         | ✓ CI red      |
-| F   | `isHandlerDeferred` accepts brackets as non-deferred (`!(startsWith('process.on(') \|\| startsWith("process['on']"))`) | Syntax + temporality         | Step 4b sanity THROW: `isHandlerDeferred(knownBracketDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF** | ✓ CI red (r6) |
-| G   | `isHandlerDeferred` always true (`return true`)                                                                        | Temporality (classification) | Step 3b sanity THROW: `isHandlerDeferred(knownDirectLine)` → `true` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF**           | ✓ CI red (r6) |
+| # | Mutation | Axis | Detected by | Result |
+|---|---------|-----|-------------|----------|
+| C | `findHandlerLine` regressed to dot-only regex (`/process\.on/…`) | Syntax (location) | Step 3 THROW: `findHandlerLine` throws `MEASUREMENT IMPOSSIBLE` on `process['on']` → **CORRUPT PROOF** | ✓ CI red |
+| D | `isHandlerDeferred` inverted (`return line.trim().startsWith('process.on(')`) | Temporality (classification) | Step 4 sanity THROW: `isHandlerDeferred(knownDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF** | ✓ CI red |
+| E | `isHandlerDeferred` always false (`return false`) | Temporality (classification) | Step 4 sanity THROW: `isHandlerDeferred(knownDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF** | ✓ CI red |
+| F | `isHandlerDeferred` accepts brackets as non-deferred (`!(startsWith('process.on(') \|\| startsWith("process['on']"))`) | Syntax + temporality | Step 4b sanity THROW: `isHandlerDeferred(knownBracketDeferredLine)` → `false` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF** | ✓ CI red (r6) |
+| G | `isHandlerDeferred` always true (`return true`) | Temporality (classification) | Step 3b sanity THROW: `isHandlerDeferred(knownDirectLine)` → `true` → throws `MEASUREMENT IMPOSSIBLE` → **CORRUPT PROOF** | ✓ CI red (r6) |
 
 ### What the r4 document falsely claimed
 

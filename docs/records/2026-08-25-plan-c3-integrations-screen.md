@@ -53,7 +53,6 @@ C2 (`origin/lane/wt-641`, plan `docs/superpowers/plans/2026-08-25-c2-bluesky-con
 **[ASSUMPTION] A3 — Kiota client namespace:** after C2's Task 6 regeneration, `packages/client-ts` exposes the five operations above (names derived from the routes, e.g. `client.socialAccounts.list…`). Exact generated symbol names are confirmed right after regeneration; until then task code imports them through the single thin data-layer module (`src/lib/query/social-accounts.ts`, created in Task 3) so a rename touches one file.
 
 **[ASSUMPTION] A4 — front permission source (RESOLVED by Task 2):** verified on develop (`git show origin/develop`): `GetUserAuthDataResult` (`apps/api/Modules/Auth/Handlers/GetUserAuthData.cs`) carries only `Id`/`Email`/`AvatarUrl`/`FirstName`/`LastName` and resolves nothing tenant-scoped; `TenantPermissionFilter` (`apps/api/Lib/Filters/TenantPermissionFilter.cs`) resolves the holder's effective set per request via `permissionService.GetTenantPermissionsAsync(accountTenant.UserId, tenantId)` — **two parameters, no CancellationToken**, returning `Task<HashSet<string>>` (`apps/api/Modules/Permissions/Services/PermissionService.cs`, method at line ~97). Two facts shape Task 2:
-
 - the filter reads the account off `IRequestAuthContext.AccountTenant` (populated upstream by `TenantAuthFilter`); `/auth/user-auth-data` sits behind session auth only, so Task 2 must resolve that same account itself;
 - the service derives keys ONLY from `ProfilePermission` rows. Seeded tenant admins hold no profiles by default (the #861 scenario proven in `TenantPermissionFilter.Spec.cs`): their raw key set is EMPTY while the filter's `AccountLevel.Admin` short-circuit grants them everything. Dumping raw keys would hand admins a hidden Integrations surface whose every action 403s. Task 2 therefore materialises the EFFECTIVE set: `AccountLevel.Admin` → the `*` wildcard sentinel, otherwise the profile-derived keys.
 
@@ -75,37 +74,30 @@ Nothing client-side knows any of this today: the derived `permissions` list on `
 Paths relative to repo root. "exists" = verified present at develop `a9653b1b0`; "new" = created by an earlier task of THIS plan only.
 
 **Backend (Task 2 only)**
-
 - Modify `apps/api/Modules/Auth/Handlers/GetUserAuthData.cs` (exists): add `TenantPermissionKeys` to `GetUserAuthDataResult`; resolve the holder's tenant account with `IAccountService.GetUserTenantAccountAsync(userId, tenantId)` and populate the EFFECTIVE set per A4 from `IPermissionService.GetTenantPermissionsAsync(userId, tenantId)` — the exact 2-arg service `apps/api/Lib/Filters/TenantPermissionFilter.cs` already calls.
 - New `apps/api/Modules/Auth/Handlers/GetUserAuthData.Spec.cs`: integration specs proving (a) a seeded tenant admin's payload carries the `"*"` wildcard sentinel and (b) a profile-derived non-admin holder's payload carries exactly their assigned keys (C2 `socialaccounts.*` keys join case (b) once C2 lands).
 
 **Generated**
-
 - Regenerated `packages/client-ts` (never hand-edited): auth-data model gains `tenantPermissionKeys`; after C2 merges, its five social-account operations live here.
 
 **Front data layer**
-
 - Modify `apps/front/src/lib/query/auth.ts` (exists): `CurrentUser` gains `tenantPermissionKeys: string[]`, mapper updated.
 - New `apps/front/src/lib/permissions/use-has-tenant-permission.ts` + `.test.ts`.
 - New `apps/front/src/lib/query/social-accounts.ts`: query key, row mapper (wire status → pill variant/label), cursor-paginated `socialAccountsQueryOptions`, mutations connect/reconnect/disconnect/saveProjects built on `buildTenantMutationOptions` (`packages/shared-ts/src/lib/query/create-hooks.ts`, exists), each invalidating the list key.
 - New `apps/front/src/lib/query/social-accounts.test.ts`.
 
 **Front page & parts** (route-local `_` prefix per conventions)
-
 - Modify `apps/front/src/routes/authed/tenant/settings/integrations.tsx` (exists) and its sibling `integrations.test.tsx` (exists).
 - New `_integrations-status-pill.tsx`, `_integrations-visible-in.tsx`, `_bluesky-connect-drawer.tsx` (+ test), `_attach-projects-field.tsx`, `_disconnect-dialog.tsx` (+ test).
 
 **Front banner**
-
 - New `apps/front/src/components/app-shell/_needs-reconnect-banner.tsx` (+ test).
 - Modify `apps/front/src/components/app-shell/app-shell.tsx` (exists): mount between `<header>` and `<main className="app-shell-main">`.
 
 **e2e**
-
 - New `apps/front/e2e/social-accounts-integrations.spec.ts`.
 
 **i18n**
-
 - Modify `apps/front/src/i18n/locales/en/settings.json` + `fr/settings.json` (both exist).
 - Modify `packages/shared-ts/src/lib/i18n/json/response-message.en.json` + `.fr.json` (both exist).
 
@@ -173,7 +165,6 @@ Expected: PASS.
 **Files:** `apps/api/Modules/Auth/Handlers/GetUserAuthData.cs` (modify), new `GetUserAuthData.Spec.cs`, regenerated `packages/client-ts`, modify `apps/front/src/lib/query/auth.ts`, new `apps/front/src/lib/permissions/use-has-tenant-permission.ts` (+ test).
 
 **Interfaces:**
-
 - Produces: `GetUserAuthDataResult.TenantPermissionKeys : IReadOnlyList<string>` (C#, wire `tenantPermissionKeys`) — empty array, never null, for users with no tenant permissions.
 - Consumes: `IPermissionService.GetTenantPermissionsAsync(Guid userId, Guid tenantId)` returning `Task<HashSet<string>>` (exists with TWO parameters — there is NO CancellationToken overload anywhere on develop; called by `TenantPermissionFilter.cs` line ~64), plus `IAccountService.GetUserTenantAccountAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default)` (`apps/api/Modules/Users/Services/AccountService.cs`).
 - Semantics: the payload carries the EFFECTIVE set per A4 — `["*"]` when the resolved `UserAccount.Level` is `AccountLevel.Admin`, otherwise the raw profile-derived key set. The front treats `"*"` as "holds every tenant permission".
@@ -355,6 +346,7 @@ export type CurrentUser = {
 ```ts
 // apps/front/src/lib/permissions/use-has-tenant-permission.ts
 import { useMemo } from 'react';
+
 import { useCurrentUserQuery } from '~/lib/query/auth';
 
 const SOCIAL_VIEW_PERMISSION = 'tenant.socialaccounts.view';
@@ -371,10 +363,7 @@ export const useHasTenantPermission = (key: string): boolean => {
 
 		// "*" is the Admin sentinel materialised by Task 2's backend (A4):
 		// AccountLevel.Admin holders pass every tenant-permission gate.
-		return (
-			data.tenantPermissionKeys.includes(key) ||
-			data.tenantPermissionKeys.includes('*')
-		);
+		return data.tenantPermissionKeys.includes(key) || data.tenantPermissionKeys.includes('*');
 	}, [data, key]);
 };
 
@@ -389,7 +378,7 @@ export const useCanViewIntegrations = (): boolean =>
 plus `use-has-tenant-permission.test.ts` asserting false-before-load, false-without-key, true-with-key, and wildcard-sentinel-passes (Testing Library `renderHook`, which the repo already uses — see `src/lib/hooks/use-switch-locale.test.ts`; plain `*.test.ts` node environment, no jsdom docblock needed for a hook with no DOM).
 
 - [ ] **Step 5:** run `pnpm --filter front typecheck && pnpm --filter front exec vitest run src/lib/permissions`, then commit + push:
-      `git commit -m "feat(auth): expose tenant permission keys to the front session (C3 gating)" && git push`
+`git commit -m "feat(auth): expose tenant permission keys to the front session (C3 gating)" && git push`
 
 **Spec proof:** §4 "routes carry their permission" becomes visible client-side; §3 "button only for holders of manage" gets its mechanism.
 **Adversarial mutation:** hard-code `["*"]` server-side for everyone → the non-admin holder fact (`ItShouldExposeProfileDerivedKeysWithoutWildcardForNonAdminHolder`) goes red, proving the payload really derives from profiles. The front-side guard is re-proven in Task 7's e2e (view-only user sees no Reconnect button). Mutation shown in PR body.
@@ -401,7 +390,6 @@ plus `use-has-tenant-permission.test.ts` asserting false-before-load, false-with
 **Files:** new `apps/front/src/lib/query/social-accounts.ts` (+ `.test.ts`).
 
 **Interfaces:**
-
 - Produces (consumed by Tasks 4–6):
   - `SOCIAL_ACCOUNTS_QUERY_KEY = ['tenant-social-accounts'] as const`
   - `type SocialAccountRow = { id, displayHandle, providerLabelKey, statusWire, tone, statusLabelKey, lastSuccessAt: Date|null, projectIds: string[] }`
@@ -424,48 +412,14 @@ describe('toSocialAccountRows', () => {
 		const rows = toSocialAccountRows({
 			// Real C2 wrapper shape: CursorPaginatedResult serialises as { data, nextCursor }.
 			data: [
-				{
-					id: 'a1',
-					provider: 'bluesky',
-					externalAccountId: 'did:plc:a1',
-					displayHandle: '@team.bsky.social',
-					status: 'active',
-					credentialType: 'app_password',
-					lastSuccessAt: '2026-08-25T10:00:00Z',
-					lastError: null,
-					projectIds: [],
-				},
-				{
-					id: 'a2',
-					provider: 'bluesky',
-					externalAccountId: 'did:plc:a2',
-					displayHandle: '@old.bsky.social',
-					status: 'needs_reconnect',
-					credentialType: 'app_password',
-					lastSuccessAt: null,
-					lastError: 'Invalid credentials',
-					projectIds: ['p1'],
-				},
-				{
-					id: 'a3',
-					provider: 'bluesky',
-					externalAccountId: 'did:plc:a3',
-					displayHandle: '@gone.bsky.social',
-					status: 'revoked',
-					credentialType: 'app_password',
-					lastSuccessAt: null,
-					lastError: null,
-					projectIds: [],
-				},
+				{ id: 'a1', provider: 'bluesky', externalAccountId: 'did:plc:a1', displayHandle: '@team.bsky.social', status: 'active', credentialType: 'app_password', lastSuccessAt: '2026-08-25T10:00:00Z', lastError: null, projectIds: [] },
+				{ id: 'a2', provider: 'bluesky', externalAccountId: 'did:plc:a2', displayHandle: '@old.bsky.social', status: 'needs_reconnect', credentialType: 'app_password', lastSuccessAt: null, lastError: 'Invalid credentials', projectIds: ['p1'] },
+				{ id: 'a3', provider: 'bluesky', externalAccountId: 'did:plc:a3', displayHandle: '@gone.bsky.social', status: 'revoked', credentialType: 'app_password', lastSuccessAt: null, lastError: null, projectIds: [] },
 			],
 			nextCursor: null,
 		});
 
-		expect(rows.map((row) => row.tone)).toEqual([
-			'success',
-			'warning',
-			'neutral',
-		]);
+		expect(rows.map((row) => row.tone)).toEqual(['success', 'warning', 'neutral']);
 		expect(rows[0].statusLabelKey).toBe('status-active');
 		expect(rows[1].statusLabelKey).toBe('status-needs-reconnect');
 		expect(rows[1].lastSuccessAt).toBeNull();
@@ -484,12 +438,11 @@ Expected: FAIL — module does not exist.
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
-
-import type { ApiClient } from '@org/client-ts/apiClient';
 import {
 	buildTenantQueryOptions,
 	scopedKey,
 } from '@org/shared-ts/src/lib/query/create-hooks';
+import type { ApiClient } from '@org/client-ts/apiClient';
 
 /** Wire statuses come from C2's `SocialAccountWire.FormatStatus`
  * (branch origin/lane/wt-641): `active | needs_reconnect | revoked`.
@@ -499,10 +452,7 @@ import {
  * spec overrides for this screen (revocation is a state, not an error). */
 export type SocialAccountStatusWire = 'active' | 'needs_reconnect' | 'revoked';
 
-const TONES: Record<
-	SocialAccountStatusWire,
-	'success' | 'warning' | 'neutral'
-> = {
+const TONES: Record<SocialAccountStatusWire, 'success' | 'warning' | 'neutral'> = {
 	active: 'success',
 	needs_reconnect: 'warning',
 	revoked: 'neutral',
@@ -544,9 +494,7 @@ export type SocialAccountsResponse = {
 	nextCursor: string | null;
 };
 
-const toWireStatus = (
-	status: string | null | undefined,
-): SocialAccountStatusWire =>
+const toWireStatus = (status: string | null | undefined): SocialAccountStatusWire =>
 	status === 'needs_reconnect' || status === 'revoked' ? status : 'active';
 
 const toDate = (value: string | null | undefined): Date | null => {
@@ -625,11 +573,7 @@ export const useConnectSocialAccountMutation = () => {
 
 	return useMutation({
 		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'connect'],
-		mutationFn: async ({
-			tenantId,
-			identifier,
-			appPassword,
-		}: ConnectSocialAccountInput) => {
+		mutationFn: async ({ tenantId, identifier, appPassword }: ConnectSocialAccountInput) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
 			await client.socialAccounts.connect.post({
 				identifier: createUntypedString(identifier),
@@ -638,12 +582,8 @@ export const useConnectSocialAccountMutation = () => {
 			// appPassword (verified on CreateSocialAccountForTenant.cs); the
 			// attachment step goes through the PUT projects endpoint afterwards.
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
-		meta: {
-			successMessage: 'social-account-connected',
-			validationHandledByForm: true,
-		},
+		onSuccess: (_data, variables) => invalidateSocialAccounts(queryClient, variables.tenantId),
+		meta: { successMessage: 'social-account-connected', validationHandledByForm: true },
 	});
 };
 
@@ -652,28 +592,14 @@ export const useReconnectSocialAccountMutation = () => {
 
 	return useMutation({
 		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'reconnect'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-			appPassword,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-			appPassword: string;
-		}) => {
+		mutationFn: async ({ tenantId, socialAccountId, appPassword }: { tenantId: string; socialAccountId: string; appPassword: string }) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.socialAccounts
-				.bySocialAccountId(socialAccountId)
-				.reconnect.post({
-					appPassword: createUntypedString(appPassword),
-				}); // [A3]
+			await client.socialAccounts.bySocialAccountId(socialAccountId).reconnect.post({
+				appPassword: createUntypedString(appPassword),
+			}); // [A3]
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
-		meta: {
-			successMessage: 'social-account-reconnected',
-			validationHandledByForm: true,
-		},
+		onSuccess: (_data, variables) => invalidateSocialAccounts(queryClient, variables.tenantId),
+		meta: { successMessage: 'social-account-reconnected', validationHandledByForm: true },
 	});
 };
 
@@ -682,20 +608,11 @@ export const useDisconnectSocialAccountMutation = () => {
 
 	return useMutation({
 		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'disconnect'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-		}) => {
+		mutationFn: async ({ tenantId, socialAccountId }: { tenantId: string; socialAccountId: string }) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.socialAccounts
-				.bySocialAccountId(socialAccountId)
-				.disconnect.post(); // [A3]
+			await client.socialAccounts.bySocialAccountId(socialAccountId).disconnect.post(); // [A3]
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
+		onSuccess: (_data, variables) => invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: { successMessage: 'social-account-disconnected-success' }, // C2's SHIPPED key (ResponseKeys.SocialAccountDisconnectedSuccess)
 	});
 };
@@ -705,24 +622,13 @@ export const useSaveSocialAccountProjectsMutation = () => {
 
 	return useMutation({
 		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'save-projects'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-			projectIds,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-			projectIds: string[];
-		}) => {
+		mutationFn: async ({ tenantId, socialAccountId, projectIds }: { tenantId: string; socialAccountId: string; projectIds: string[] }) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.socialAccounts
-				.bySocialAccountId(socialAccountId)
-				.projects.put({
-					projectIds: projectIds.map((id) => createUntypedString(id)),
-				}); // [A3] PUT replace-all
+			await client.socialAccounts.bySocialAccountId(socialAccountId).projects.put({
+				projectIds: projectIds.map((id) => createUntypedString(id)),
+			}); // [A3] PUT replace-all
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
+		onSuccess: (_data, variables) => invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: { successMessage: 'social-account-projects-updated' },
 	});
 };
@@ -745,7 +651,6 @@ Expected: PASS both (typecheck passes only after Task 4's consumers exist OR wit
 **Files:** modify `apps/front/src/routes/authed/tenant/settings/integrations.tsx` (+ its existing `integrations.test.tsx`); new `_integrations-status-pill.tsx`, new `_integrations-visible-in.tsx`.
 
 **Interfaces:**
-
 - Consumes Task 3's `useSocialAccountsQuery`, `SocialAccountRow`; Task 2's `useCanViewIntegrations`, `useCanManageSocialAccounts`; `useTenantProjectsQuery`/`toTenantProjectItems` (`~/lib/query/tenant-projects`, exists).
 - Produces: `<IntegrationsStatusPill row={SocialAccountRow} />` and `<IntegrationsVisibleIn projectIds={string[]} projects={Array<{id,label}>} />` consumed only here.
 
@@ -782,13 +687,9 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 }));
 
 vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useHasTenantPermission: (key: string) =>
-		permissionKeys.includes(key) || permissionKeys.includes('*'),
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('tenant.socialaccounts.manage'),
-	useCanViewIntegrations: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.view'),
+	useHasTenantPermission: (key: string) => permissionKeys.includes(key) || permissionKeys.includes('*'),
+	useCanManageSocialAccounts: () => permissionKeys.includes('tenant.socialaccounts.manage'),
+	useCanViewIntegrations: () => permissionKeys.includes('*') || permissionKeys.includes('tenant.socialaccounts.view'),
 }));
 
 const EN_LABELS: Record<string, string> = {
@@ -816,30 +717,22 @@ afterEach(() => {
 
 describe('tenant settings integrations', () => {
 	test('ItShouldRenderConnectedAccountRowsWithStatusTonesWhenListHasAccounts', () => {
-		socialAccountsWire = [
-			/* active + needs_reconnect items, full SocialAccountListItem shape */
-		];
+		socialAccountsWire = [/* active + needs_reconnect items, full SocialAccountListItem shape */];
 		render(<TenantSettingsIntegrationsPage />);
 
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
 		expect(within(table).getByText('@team.bsky.social')).toBeTruthy();
 		// StatusPill puts data-tone on .publy-status-pill; the testid span sits inside it.
-		const activeTone = screen
-			.getByTestId('status-pill-active')
-			.closest<HTMLElement>('[data-tone]');
+		const activeTone = screen.getByTestId('status-pill-active').closest<HTMLElement>('[data-tone]');
 		expect(activeTone?.getAttribute('data-tone')).toBe('success');
-		const warnTone = screen
-			.getByTestId('status-pill-needs-reconnect')
-			.closest<HTMLElement>('[data-tone]');
+		const warnTone = screen.getByTestId('status-pill-needs-reconnect').closest<HTMLElement>('[data-tone]');
 		expect(warnTone?.getAttribute('data-tone')).toBe('warning');
 	});
 
 	test('ItShouldShowTheEmptyStateWhenNoAccountsAreConnected', () => {
 		socialAccountsWire = [];
 		render(<TenantSettingsIntegrationsPage />);
-		expect(
-			screen.getByTestId('tenant-settings-connected-integrations-empty'),
-		).toBeTruthy();
+		expect(screen.getByTestId('tenant-settings-connected-integrations-empty')).toBeTruthy();
 	});
 });
 ```
@@ -855,6 +748,7 @@ Expected: FAIL — page still renders the placeholder cards.
 // apps/front/src/routes/authed/tenant/settings/_integrations-status-pill.tsx
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '~/components/ui/product-page';
+
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 
 export const IntegrationsStatusPill = ({ row }: { row: SocialAccountRow }) => {
@@ -931,7 +825,6 @@ emptyContent={(
 **Files:** new `_bluesky-connect-drawer.tsx` (+ `.test.tsx`), new `_attach-projects-field.tsx` — all under `apps/front/src/routes/authed/tenant/settings/`.
 
 **Interfaces:**
-
 - Produces: `<BlueskyConnectDrawer mode="connect" | "reconnect" open onOpenChange tenantId account?: SocialAccountRow />`.
 - Consumes: `DrawerForm` (`~/components/ui/drawer`, exists — `methods: UseFormReturn`, `onSubmit`), `Field.Textarea`/`FieldText` (`~/components/field`, exists), Task 3's connect/reconnect mutations, `useTenantProjectsQuery` (exists), `FieldCheckboxGroup` (`~/components/field/field-checkbox-group.tsx`, exists) via the attach field.
 - The drawer is the ONLY place the app-password string exists; it lives in RHF state, never in a store, and the form resets on close.
@@ -949,27 +842,18 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-let connectImpl: (input: {
-	identifier: string;
-}) => Promise<void> = async () => {};
+let connectImpl: (input: { identifier: string }) => Promise<void> = async () => {};
 
 // Override ONLY the mutation hooks the drawer consumes; keep every other export real.
 vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	useConnectSocialAccountMutation: () => ({
-		mutateAsync: connectImpl,
-		isPending: false,
-	}),
-	useReconnectSocialAccountMutation: () => ({
-		mutateAsync: async () => {},
-		isPending: false,
-	}),
+	useConnectSocialAccountMutation: () => ({ mutateAsync: connectImpl, isPending: false }),
+	useReconnectSocialAccountMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
 }));
 
 vi.mock('~/lib/query/tenant-projects', () => ({
 	useTenantProjectsQuery: () => ({ data: [{ id: 'p1', label: 'Acme' }] }),
-	toTenantProjectItems: (data: unknown) =>
-		data as Array<{ id: string; label: string }>,
+	toTenantProjectItems: (data: unknown) => data as Array<{ id: string; label: string }>,
 }));
 
 const EN_LABELS: Record<string, string> = {
@@ -995,29 +879,14 @@ describe('bluesky connect drawer', () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
 		connectImpl = vi.fn().mockResolvedValue(undefined);
-		render(
-			<BlueskyConnectDrawer
-				mode="connect"
-				open
-				onOpenChange={onOpenChange}
-				tenantId="t1"
-			/>,
-		);
+		render(<BlueskyConnectDrawer mode="connect" open onOpenChange={onOpenChange} tenantId="t1" />);
 
-		await user.type(
-			screen.getByTestId('bluesky-identifier'),
-			'team.bsky.social',
-		);
-		await user.type(
-			screen.getByTestId('bluesky-app-password'),
-			'correct-horse-battery-staple',
-		);
+		await user.type(screen.getByTestId('bluesky-identifier'), 'team.bsky.social');
+		await user.type(screen.getByTestId('bluesky-app-password'), 'correct-horse-battery-staple');
 		await user.click(screen.getByRole('button', { name: /connect/i }));
 
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-		expect(connectImpl).toHaveBeenCalledWith(
-			expect.objectContaining({ identifier: 'team.bsky.social' }),
-		);
+		expect(connectImpl).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'team.bsky.social' }));
 	});
 
 	test('ItShouldShowTheProviderRefusalAsIsWhenCredentialsAreRefused', async () => {
@@ -1029,25 +898,11 @@ describe('bluesky connect drawer', () => {
 		connectImpl = vi.fn().mockRejectedValue({
 			status: 422,
 			translationKey: 'credentials-refused',
-			errors: {
-				appPassword: [
-					'Bluesky refused these credentials. Check the identifier and app password, then retry.',
-				],
-			},
+			errors: { appPassword: ['Bluesky refused these credentials. Check the identifier and app password, then retry.'] },
 		});
-		render(
-			<BlueskyConnectDrawer
-				mode="connect"
-				open
-				onOpenChange={vi.fn()}
-				tenantId="t1"
-			/>,
-		);
+		render(<BlueskyConnectDrawer mode="connect" open onOpenChange={vi.fn()} tenantId="t1" />);
 
-		await user.type(
-			screen.getByTestId('bluesky-identifier'),
-			'team.bsky.social',
-		);
+		await user.type(screen.getByTestId('bluesky-identifier'), 'team.bsky.social');
 		await user.type(screen.getByTestId('bluesky-app-password'), 'wrong');
 		await user.click(screen.getByRole('button', { name: /connect/i }));
 
@@ -1081,28 +936,24 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 import {
 	useConnectSocialAccountMutation,
 	useReconnectSocialAccountMutation,
 } from '~/lib/query/social-accounts';
 
+import { AttachProjectsField } from './_attach-projects-field';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-import { AttachProjectsField } from './_attach-projects-field';
 
 const APP_PASSWORD_HELP_URL = 'https://bsky.app/settings/app-passwords';
 
 const getSchema = (t: (k: string) => string, mode: DrawerMode) =>
 	z.object({
-		identifier:
-			mode === 'reconnect'
-				? z.string()
-				: z
-						.string()
-						.trim()
-						.min(3, { message: t('drawer-identifier-help') }),
+		identifier: mode === 'reconnect'
+			? z.string()
+			: z.string().trim().min(3, { message: t('drawer-identifier-help') }),
 		appPassword: z.string().min(1, { message: t('drawer-app-password-help') }),
 		projectIds: z.array(z.string()),
 	});
@@ -1162,10 +1013,7 @@ export const BlueskyConnectDrawer = ({
 			// Field errors first: C2 keys the refused-credentials 422 on
 			// `appPassword` — map it onto the field so the message sits next to
 			// the input it invalidates.
-			const appPasswordError =
-				failure.kind === 'validation'
-					? failure.fieldErrors['appPassword']?.[0]
-					: undefined;
+			const appPasswordError = failure.kind === 'validation' ? failure.fieldErrors['appPassword']?.[0] : undefined;
 			if (appPasswordError !== undefined) {
 				methods.setError('appPassword', { message: appPasswordError });
 				return;
@@ -1175,29 +1023,17 @@ export const BlueskyConnectDrawer = ({
 			// the server's sanitised detail/title wins (transparent-cause rule);
 			// only unknown shapes get the generic fallback.
 			methods.setError('root', {
-				message: getFailureMessage(failure, {
-					fallback: t('common:an-error-occurred'),
-				}),
+				message: getFailureMessage(failure, { fallback: t('common:an-error-occurred') }),
 			});
 		}
 	});
 
 	return (
-		<Drawer
-			open={open}
-			onOpenChange={(next) => {
-				if (!next) methods.reset();
-				onOpenChange(next);
-			}}
-		>
+		<Drawer open={open} onOpenChange={(next) => { if (!next) methods.reset(); onOpenChange(next); }}>
 			<DrawerContent data-testid={`bluesky-${mode}-drawer`}>
 				<DrawerHeader>
 					<DrawerTitle>
-						{t(
-							mode === 'connect'
-								? 'drawer-connect-title'
-								: 'drawer-reconnect-title',
-						)}
+						{t(mode === 'connect' ? 'drawer-connect-title' : 'drawer-reconnect-title')}
 					</DrawerTitle>
 				</DrawerHeader>
 				<DrawerForm methods={methods} onSubmit={onSubmit}>
@@ -1219,9 +1055,7 @@ export const BlueskyConnectDrawer = ({
 							{t('drawer-app-password-help-link')}
 						</a>
 						{methods.formState.errors.root?.message ? (
-							<p role="alert" className="text-destructive text-sm">
-								{methods.formState.errors.root.message}
-							</p>
+							<p role="alert" className="text-destructive text-sm">{methods.formState.errors.root.message}</p>
 						) : null}
 						{mode === 'connect' ? (
 							<AttachProjectsField name="projectIds" tenantId={tenantId} />
@@ -1229,11 +1063,7 @@ export const BlueskyConnectDrawer = ({
 					</DrawerBody>
 					<DrawerFooter>
 						<Button type="submit">
-							{t(
-								mode === 'connect'
-									? 'drawer-submit-connect'
-									: 'drawer-submit-reconnect',
-							)}
+							{t(mode === 'connect' ? 'drawer-submit-connect' : 'drawer-submit-reconnect')}
 						</Button>
 					</DrawerFooter>
 				</DrawerForm>
@@ -1244,9 +1074,9 @@ export const BlueskyConnectDrawer = ({
 ```
 
 ```tsx
-import { Controller, useFormContext } from 'react-hook-form';
 // apps/front/src/routes/authed/tenant/settings/_attach-projects-field.tsx
 import { useTranslation } from 'react-i18next';
+import { Controller, useFormContext } from 'react-hook-form';
 import { FieldCheckboxGroup } from '~/components/field/field-checkbox-group';
 import {
 	toTenantProjectItems,
@@ -1272,9 +1102,7 @@ export const AttachProjectsField = ({
 	return (
 		<div data-testid="attach-projects-field">
 			<p>{t('attach-projects-title')}</p>
-			<p className="text-muted-foreground text-xs">
-				{t('attach-projects-none-hint')}
-			</p>
+			<p className="text-muted-foreground text-xs">{t('attach-projects-none-hint')}</p>
 			<Controller
 				control={control}
 				name={name}
@@ -1308,7 +1136,6 @@ export const AttachProjectsField = ({
 **Files:** new `_disconnect-dialog.tsx` (+ `.test.tsx`) under `apps/front/src/routes/authed/tenant/settings/`.
 
 **Interfaces:**
-
 - Produces: `<DisconnectDialog account={SocialAccountRow} isOpen onOpenChange tenantId />`.
 - Consumes: `ConfirmDialog` (`~/components/ui/confirm-dialog`, exists — props verified: `title`, `description`, `confirmLabel`, `tone='danger'`, `isPending`, `children`), Task 3's `useDisconnectSocialAccountMutation`.
 
@@ -1323,16 +1150,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-let disconnectImpl: (input: {
-	socialAccountId: string;
-}) => Promise<void> = async () => {};
+let disconnectImpl: (input: { socialAccountId: string }) => Promise<void> = async () => {};
 
 vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	useDisconnectSocialAccountMutation: () => ({
-		mutateAsync: disconnectImpl,
-		isPending: false,
-	}),
+	useDisconnectSocialAccountMutation: () => ({ mutateAsync: disconnectImpl, isPending: false }),
 }));
 
 const EN_LABELS: Record<string, string> = {
@@ -1384,9 +1206,7 @@ describe('disconnect dialog', () => {
 		);
 
 		await user.click(screen.getByRole('button', { name: /disconnect/i }));
-		expect(disconnectImpl).toHaveBeenCalledWith(
-			expect.objectContaining({ socialAccountId: 'a1' }),
-		);
+		expect(disconnectImpl).toHaveBeenCalledWith(expect.objectContaining({ socialAccountId: 'a1' }));
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 	});
 });
@@ -1400,6 +1220,7 @@ Run: expected FAIL — module missing.
 // apps/front/src/routes/authed/tenant/settings/_disconnect-dialog.tsx
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 import { useDisconnectSocialAccountMutation } from '~/lib/query/social-accounts';
 
@@ -1423,9 +1244,7 @@ export const DisconnectDialog = ({
 		<ConfirmDialog
 			isOpen={isOpen}
 			title={t('disconnect-title')}
-			description={t('disconnect-consequences', {
-				handle: account.displayHandle,
-			})}
+			description={t('disconnect-consequences', { handle: account.displayHandle })}
 			confirmLabel={t('disconnect')}
 			tone="danger"
 			isPending={disconnectMutation.isPending}
@@ -1455,7 +1274,6 @@ export const DisconnectDialog = ({
 **Files:** new `apps/front/src/components/app-shell/_needs-reconnect-banner.tsx` (+ `.test.tsx`); modify `apps/front/src/components/app-shell/app-shell.tsx`.
 
 **Interfaces:**
-
 - Produces: `<NeedsReconnectBanner tenantId={string} />` rendering `null` when no account is `needs_reconnect`.
 - Consumes: Task 3's `useSocialAccountsQuery`; Task 2's `useCanManageSocialAccounts`.
 - Mount point: inside `AuthedWorkspaceShell` in `apps/front/src/components/app-shell/app-shell.tsx`, immediately above `<main className="app-shell-main">{children}</main>` (verified on wt-641), rendered only when `getShellScope(pathname) === 'tenant'`. `getShellScope(pathname): ShellScope | undefined` lives in `apps/front/src/lib/navigation/route-metadata.tsx` (**.tsx**, not .ts) and is ALREADY imported by `app-shell.tsx`; `pathname` is a plain prop of `AuthedWorkspaceShell`. The tenant id comes from the existing hook `useResolvedWorkspaceTenantId()` (`apps/front/src/lib/query/tenants-for-picker.ts:69`, returns `string | null`).
@@ -1471,9 +1289,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@tanstack/react-router', () => ({
-	Link: (props: { to: string; children?: React.ReactNode }) => (
-		<a href={props.to}>{props.children}</a>
-	),
+	Link: (props: { to: string; children?: React.ReactNode }) => <a href={props.to}>{props.children}</a>,
 }));
 
 let socialAccountsWire: Array<Record<string, unknown>> = [];
@@ -1490,9 +1306,7 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 }));
 
 vi.mock('~/lib/permissions/use-has-tenant-permission', () => ({
-	useCanManageSocialAccounts: () =>
-		permissionKeys.includes('*') ||
-		permissionKeys.includes('tenant.socialaccounts.manage'),
+	useCanManageSocialAccounts: () => permissionKeys.includes('*') || permissionKeys.includes('tenant.socialaccounts.manage'),
 }));
 
 const EN_LABELS: Record<string, string> = {
@@ -1502,9 +1316,7 @@ const EN_LABELS: Record<string, string> = {
 };
 
 vi.mock('react-i18next', () => ({
-	useTranslation: () => ({
-		t: (key: string, opts?: Record<string, unknown>) => EN_LABELS[key] ?? key,
-	}),
+	useTranslation: () => ({ t: (key: string, opts?: Record<string, unknown>) => EN_LABELS[key] ?? key }),
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -1516,27 +1328,19 @@ afterEach(() => {
 
 describe('needs-reconnect banner', () => {
 	test('ItShouldNameTheAccountAndLinkToIntegrationsWhenOneNeedsReconnect', () => {
-		socialAccountsWire = [
-			/* one needs_reconnect item, full SocialAccountListItem shape */
-		];
+		socialAccountsWire = [/* one needs_reconnect item, full SocialAccountListItem shape */];
 		render(<NeedsReconnectBanner tenantId="t1" />);
 
 		const banner = screen.getByTestId('needs-reconnect-banner');
 		expect(banner.textContent).toContain('@old.bsky.social');
-		const link = screen.getByRole('link', {
-			name: /reconnect|connected accounts/i,
-		});
-		expect(link.getAttribute('href')).toContain(
-			'/tenant/settings/integrations',
-		);
+		const link = screen.getByRole('link', { name: /reconnect|connected accounts/i });
+		expect(link.getAttribute('href')).toContain('/tenant/settings/integrations');
 	});
 
 	test('ItShouldRenderNullWhenEveryAccountIsActive', () => {
 		socialAccountsWire = [/* one active item */];
 		const { container } = render(<NeedsReconnectBanner tenantId="t1" />);
-		expect(
-			container.querySelector('[data-testid="needs-reconnect-banner"]'),
-		).toBeNull();
+		expect(container.querySelector('[data-testid="needs-reconnect-banner"]')).toBeNull();
 	});
 
 	test('ItShouldHideTheReconnectButtonFromHoldersWithoutManage', () => {
@@ -1559,7 +1363,10 @@ Run: expected FAIL — module missing.
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { useCanManageSocialAccounts } from '~/lib/permissions/use-has-tenant-permission';
+
+import {
+	useCanManageSocialAccounts,
+} from '~/lib/permissions/use-has-tenant-permission';
 import {
 	useSocialAccountsQuery,
 	toSocialAccountRows,
@@ -1591,19 +1398,14 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 			<p>
 				{stalled.length === 1
 					? t('banner-needs-reconnect-single', { handle: handles })
-					: t('banner-needs-reconnect-plural', {
-							count: stalled.length,
-							handles,
-						})}
+					: t('banner-needs-reconnect-plural', { count: stalled.length, handles })}
 			</p>
 			{canManage ? (
 				<Button render={<Link to="/tenant/settings/integrations" />}>
 					{t('reconnect')}
 				</Button>
 			) : (
-				<Link to="/tenant/settings/integrations">
-					{t('integrations-list-title')}
-				</Link>
+				<Link to="/tenant/settings/integrations">{t('integrations-list-title')}</Link>
 			)}
 		</div>
 	);
@@ -1622,11 +1424,9 @@ const workspaceTenantId = useResolvedWorkspaceTenantId();
 const isTenantSurface = getShellScope(pathname) === 'tenant';
 
 // JSX, immediately above <main className="app-shell-main">{children}</main>:
-{
-	isTenantSurface && workspaceTenantId !== null ? (
-		<NeedsReconnectBanner tenantId={workspaceTenantId} />
-	) : null;
-}
+{isTenantSurface && workspaceTenantId !== null ? (
+	<NeedsReconnectBanner tenantId={workspaceTenantId} />
+) : null}
 ```
 
 (`getShellScope` returns `'staff' | 'tenant' | undefined` from the URL prefix — `/tenant/**` only; `useResolvedWorkspaceTenantId()` resolves the picked workspace tenant and may be `null` before selection, so gate on both rather than inventing a `surface` variable or reading a context the shell does not have.)
@@ -1658,81 +1458,58 @@ const INTEGRATIONS_URL = '/tenant/settings/integrations';
 const CONNECT_PATH = '/social-accounts/connect';
 const LIST_PATH = '/social-accounts';
 
-test.describe(
-	'social accounts integrations',
-	{
-		tag: ['@tenant-workspace', '@642'],
-	},
-	() => {
-		test('connect (faked bluesky) then account appears in the list', async ({
-			page,
-		}) => {
-			await loginAsTenantUser(page);
+test.describe('social accounts integrations', {
+	tag: ['@tenant-workspace', '@642'],
+}, () => {
+	test('connect (faked bluesky) then account appears in the list', async ({ page }) => {
+		await loginAsTenantUser(page);
 
-			let connectCalled = false;
-			// Wire members per resolved A1 (SocialAccountListItem on wt-641).
-			const connected = {
-				id: '0197b8f0-3333-7ccc-8ccc-cccccccccccc',
-				provider: 'bluesky',
-				externalAccountId: 'did:plc:e2e000000000000000000000',
-				displayHandle: '@e2e.bsky.social',
-				status: 'active',
-				credentialType: 'app_password',
-				lastSuccessAt: new Date().toISOString(),
-				lastError: null,
-				projectIds: [],
-			};
+		let connectCalled = false;
+		// Wire members per resolved A1 (SocialAccountListItem on wt-641).
+		const connected = {
+			id: '0197b8f0-3333-7ccc-8ccc-cccccccccccc',
+			provider: 'bluesky',
+			externalAccountId: 'did:plc:e2e000000000000000000000',
+			displayHandle: '@e2e.bsky.social',
+			status: 'active',
+			credentialType: 'app_password',
+			lastSuccessAt: new Date().toISOString(),
+			lastError: null,
+			projectIds: [],
+		};
 
-			const isApiPath = (url: URL, path: string): boolean =>
-				url.origin === API_BASE_URL && url.pathname === path;
+		const isApiPath = (url: URL, path: string): boolean =>
+			url.origin === API_BASE_URL && url.pathname === path;
 
-			await page.route(
-				(url) => isApiPath(url, LIST_PATH),
-				(route) =>
-					route.fulfill({
-						status: 200,
-						contentType: 'application/json',
-						// Real C2 list wrapper: CursorPaginatedResult → { data, nextCursor }.
-						body: JSON.stringify({
-							data: connectCalled ? [connected] : [],
-							nextCursor: null,
-						}),
-					}),
-			);
-			await page.route(
-				(url) => isApiPath(url, CONNECT_PATH),
-				async (route) => {
-					connectCalled = true;
-					// C2 returns the created item FLAT as the 201 body (no { item } wrapper).
-					await route.fulfill({
-						status: 201,
-						contentType: 'application/json',
-						body: JSON.stringify(connected),
-					});
-				},
-			);
+		await page.route((url) => isApiPath(url, LIST_PATH), (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				// Real C2 list wrapper: CursorPaginatedResult → { data, nextCursor }.
+				body: JSON.stringify({ data: connectCalled ? [connected] : [], nextCursor: null }),
+			}),
+		);
+		await page.route(
+			(url) => isApiPath(url, CONNECT_PATH),
+			async (route) => {
+				connectCalled = true;
+				// C2 returns the created item FLAT as the 201 body (no { item } wrapper).
+				await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(connected) });
+			},
+		);
 
-			await page.goto(INTEGRATIONS_URL);
-			await expect(
-				page.getByTestId('tenant-settings-connected-integrations-empty'),
-			).toBeVisible();
+		await page.goto(INTEGRATIONS_URL);
+		await expect(page.getByTestId('tenant-settings-connected-integrations-empty')).toBeVisible();
 
-			await page.getByRole('button', { name: /connect bluesky/i }).click();
-			await page
-				.getByTestId('bluesky-identifier')
-				.locator('input')
-				.fill('@e2e.bsky.social');
-			await page
-				.getByTestId('bluesky-app-password')
-				.locator('input')
-				.fill('correct-horse-battery-staple');
-			await page.getByRole('button', { name: /^connect$/i }).click();
+		await page.getByRole('button', { name: /connect bluesky/i }).click();
+		await page.getByTestId('bluesky-identifier').locator('input').fill('@e2e.bsky.social');
+		await page.getByTestId('bluesky-app-password').locator('input').fill('correct-horse-battery-staple');
+		await page.getByRole('button', { name: /^connect$/i }).click();
 
-			await expect(page.getByText('@e2e.bsky.social')).toBeVisible();
-			await expect(page.getByTestId('status-pill-active')).toBeVisible();
-		});
-	},
-);
+		await expect(page.getByText('@e2e.bsky.social')).toBeVisible();
+		await expect(page.getByTestId('status-pill-active')).toBeVisible();
+	});
+});
 ```
 
 Run: `pnpm --filter front exec playwright test social-accounts-integrations --project=chromium`
@@ -1777,7 +1554,7 @@ round-3 note below adds the verification evidence that the proof file
 2. **RED testids declared in GREEN snippet.** The plan body at
    line 800 shows `<DataTable testId="tenant-settings-social-accounts-table" ... />`
    and at line 808 shows `testId="tenant-settings-connected-integrations-empty"`.
-   The plan body explains the _why_ at the lines above the snippets
+   The plan body explains the *why* at the lines above the snippets
    (DataTable forwards `testId` to its own shell; state-surface forwards
    it verbatim). The implemented code at
    `apps/front/src/routes/authed/tenant/settings/integrations.tsx:283, 287`

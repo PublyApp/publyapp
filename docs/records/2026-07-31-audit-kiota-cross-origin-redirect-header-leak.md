@@ -49,12 +49,8 @@ The fix in `1.0.0-preview.102` iterates the key set and compares lower-cased, an
 `node_modules/.pnpm/@microsoft+kiota-http-fetchlibrary@1.0.0-preview.102/…/dist/es/src/middlewares/options/redirectHandlerOptions.js`
 
 ```js
-if (
-	lower === 'authorization' ||
-	lower === 'cookie' ||
-	lower === 'proxy-authorization'
-) {
-	delete headers[key];
+if (lower === "authorization" || lower === "cookie" || lower === "proxy-authorization") {
+    delete headers[key];
 }
 ```
 
@@ -85,7 +81,7 @@ A case-insensitive search for an `Authorization` header across `apps/front/src`,
 `apps/front/scripts`, `packages/shared-ts`, `packages/client-ts/src`, `apps/old-front/src` and
 `apps/old-front/app` returns three kinds of hit, none of which is an outgoing request header:
 
-- `packages/shared-ts/lib/redaction.ts` — `'authorization'` in the _redaction deny-list_ for logging.
+- `packages/shared-ts/lib/redaction.ts` — `'authorization'` in the *redaction deny-list* for logging.
 - `packages/shared-ts/lib/redaction.test.ts` — a fixture for that redactor.
 - `apps/old-front/src/lib/react-query/query-client.tsx` — a header-normalizing branch in the retired
   app's error/logging path, again reading rather than setting.
@@ -100,7 +96,7 @@ from setting one.
 
 **Not reachable, browser-side or server-side.**
 
-_Browser._ `buildCustomFetch` in `apps/front`'s client manager builds a fresh `Headers` object from
+*Browser.* `buildCustomFetch` in `apps/front`'s client manager builds a fresh `Headers` object from
 the incoming init and sets exactly two things — `X-Session-Token` and `X-Tenant-Id` — and only under
 the same-origin condition described below. It never sets `Cookie`. It could not usefully do so
 anyway: `Cookie` is a forbidden header name in the browser Fetch API. Automatic cookie attachment is
@@ -109,11 +105,11 @@ governed by `credentials`, which neither client manager ever sets (so it is the 
 never appear in the JavaScript-visible headers object that the middleware forwards in the first
 place.
 
-_SSR / `createServerFn`._ The frontend-server surfaces that call the API —
+*SSR / `createServerFn`.* The frontend-server surfaces that call the API —
 [`auth-actions.ts`](../../apps/front/src/lib/server/auth-actions.ts),
 [`session-actions.ts`](../../apps/front/src/lib/server/session-actions.ts),
 [`invitation-actions.ts`](../../apps/front/src/lib/server/invitation-actions.ts) — all go through the
-same `createClient` / `buildCustomFetch` path. They read the _incoming_ request's cookie header
+same `createClient` / `buildCustomFetch` path. They read the *incoming* request's cookie header
 (`apps/front/src/server.ts` reads `request.headers.get('cookie')` for locale resolution; the session
 helpers parse the session cookie), but nothing writes a `Cookie` header onto an outgoing Kiota
 request. Node's `fetch` (undici) has no cookie jar, so nothing attaches one implicitly either.
@@ -143,13 +139,13 @@ attaches the session and tenant headers only when it matches the configured API 
 
 ```ts
 if (isSameOrigin(requestUrl, baseUrl)) {
-	const sessionToken = options.getSessionToken();
-	if (sessionToken) {
-		headers.set('X-Session-Token', sessionToken);
-	}
-	if (options.tenantId) {
-		headers.set(TENANT_ID_HEADER_KEY, options.tenantId);
-	}
+    const sessionToken = options.getSessionToken();
+    if (sessionToken) {
+        headers.set('X-Session-Token', sessionToken);
+    }
+    if (options.tenantId) {
+        headers.set(TENANT_ID_HEADER_KEY, options.tenantId);
+    }
 }
 ```
 

@@ -23,7 +23,6 @@
 ### Task 1: Lock the new lease contract with RED tests
 
 **Files:**
-
 - Modify: `apps/front/scripts/e2e-compose-env.test.ts`
 - Test: `apps/front/scripts/e2e-compose-env.test.ts`
 
@@ -33,13 +32,13 @@ Import the future public seam and remove private lock-root/file helpers:
 
 ```typescript
 import {
-	bandPortsFor,
-	deriveProjectName,
-	findOccupiedBandPorts,
-	normalizeComposeName,
-	reserveE2EComposeEnv,
-	type E2EComposeEnv,
-	type E2EComposeReservation,
+  bandPortsFor,
+  deriveProjectName,
+  findOccupiedBandPorts,
+  normalizeComposeName,
+  reserveE2EComposeEnv,
+  type E2EComposeEnv,
+  type E2EComposeReservation,
 } from './e2e-compose-env.ts';
 ```
 
@@ -51,8 +50,8 @@ Keep a test helper that closes a real `Server` by awaiting its close callback.
 const first = await reserveE2EComposeEnv();
 const second = await reserveE2EComposeEnv();
 assert.notEqual(
-	first.env.E2E_PORT_TRAEFIK_WEB,
-	second.env.E2E_PORT_TRAEFIK_WEB,
+  first.env.E2E_PORT_TRAEFIK_WEB,
+  second.env.E2E_PORT_TRAEFIK_WEB,
 );
 await first.release();
 await second.release();
@@ -86,7 +85,6 @@ git commit -m "test(e2e): define port lease contract"
 ### Task 2: Replace disk locks with a single deep lease API
 
 **Files:**
-
 - Modify: `apps/front/scripts/e2e-compose-env.ts`
 - Modify: `apps/front/scripts/e2e-compose-env.test.ts`
 
@@ -103,8 +101,8 @@ const LEASE_HOST = '127.0.0.1';
 const LEASE_BASE_PORT = 14000;
 
 export type E2eComposeReservation = {
-	env: E2eComposeEnv;
-	release: () => Promise<void>;
+  env: E2eComposeEnv;
+  release: () => Promise<void>;
 };
 ```
 
@@ -114,15 +112,15 @@ Keep `E2eComposeEnv` closed and remove `E2E_LOCK_PATH` and `E2E_LOCK_TOKEN`. Add
 
 ```typescript
 const bindLease = async (port: number): Promise<Server | null> =>
-	await new Promise((resolveBind, rejectBind) => {
-		const server = createServer();
-		server.once('error', (error: NodeJS.ErrnoException) => {
-			if (error.code === 'EADDRINUSE') resolveBind(null);
-			else rejectBind(error);
-		});
-		server.once('listening', () => resolveBind(server));
-		server.listen({ host: LEASE_HOST, port, exclusive: true });
-	});
+  await new Promise((resolveBind, rejectBind) => {
+    const server = createServer();
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') resolveBind(null);
+      else rejectBind(error);
+    });
+    server.once('listening', () => resolveBind(server));
+    server.listen({ host: LEASE_HOST, port, exclusive: true });
+  });
 ```
 
 Make the actual implementation single-settlement: remove the opposite listener after either event and close any unexpectedly listening server on the losing/error path.
@@ -131,11 +129,11 @@ Make the actual implementation single-settlement: remove the opposite listener a
 
 ```typescript
 const createRelease = (server: Server): (() => Promise<void>) => {
-	let releasePromise: Promise<void> | undefined;
-	return () => {
-		releasePromise ??= closeLeaseServer(server);
-		return releasePromise;
-	};
+  let releasePromise: Promise<void> | undefined;
+  return () => {
+    releasePromise ??= closeLeaseServer(server);
+    return releasePromise;
+  };
 };
 ```
 
@@ -145,10 +143,10 @@ const createRelease = (server: Server): (() => Promise<void>) => {
 
 ```typescript
 export const reserveE2EComposeEnv = async (
-	abortSignal?: AbortSignal,
-	dependencies: ReservationDependencies = {},
+  abortSignal?: AbortSignal,
+  dependencies: ReservationDependencies = {},
 ): Promise<E2EComposeReservation> => {
-	// check abort; scan bands; bind; recheck abort; inspect; derive; return
+  // check abort; scan bands; bind; recheck abort; inspect; derive; return
 };
 ```
 
@@ -176,7 +174,6 @@ git commit -m "refactor(e2e): use OS-owned port leases"
 ### Task 3: Make the runner own acquisition through cleanup
 
 **Files:**
-
 - Modify: `apps/front/scripts/run-e2e-front.ts`
 - Modify: `apps/front/scripts/e2e-compose-env.test.ts`
 - Modify if required: `apps/front/scripts/run-e2e-front.launch.test.ts`
@@ -187,9 +184,9 @@ Change dependency injection to this seam:
 
 ```typescript
 type RunE2EFrontDependencies = {
-	reserveEnv?: (signal: AbortSignal) => Promise<E2EComposeReservation>;
-	runCommand?: RunCommand;
-	writeError?: (message: string) => void;
+  reserveEnv?: (signal: AbortSignal) => Promise<E2EComposeReservation>;
+  runCommand?: RunCommand;
+  writeError?: (message: string) => void;
 };
 ```
 
@@ -214,11 +211,11 @@ const abortController = new AbortController();
 // install SIGINT/SIGTERM listeners here
 let reservation: E2EComposeReservation | undefined;
 try {
-	reservation = await reserveEnv(abortController.signal);
-	const commandEnv = { ...process.env, ...reservation.env };
-	// execute lifecycle using commandEnv
+  reservation = await reserveEnv(abortController.signal);
+  const commandEnv = { ...process.env, ...reservation.env };
+  // execute lifecycle using commandEnv
 } catch (error) {
-	lifecycleError = error;
+  lifecycleError = error;
 }
 ```
 
@@ -246,7 +243,6 @@ git commit -m "fix(e2e): own lease through teardown"
 ### Task 4: Convert real signal proofs from files to sockets
 
 **Files:**
-
 - Modify: `apps/front/scripts/run-e2e-front.signal.test.ts`
 - Modify: `apps/front/scripts/run-e2e-front.signal-harness.ts`
 
@@ -284,7 +280,6 @@ git commit -m "test(e2e): prove signal-safe lease cleanup"
 ### Task 5: Prune obsolete surfaces and correct prose
 
 **Files:**
-
 - Modify: `apps/front/scripts/e2e-compose-env.ts`
 - Modify: `apps/front/scripts/e2e-compose-env.test.ts`
 - Modify: `justfile`
@@ -324,7 +319,6 @@ git commit -m "refactor(e2e): prune disk lock machinery"
 ### Task 6: Verify, push once, and obtain adverse approval
 
 **Files:**
-
 - Verify all modified files.
 - Update the PR body via GitHub API.
 - Create exact-head Spec and Standards review records under `.dump/reviews/`.

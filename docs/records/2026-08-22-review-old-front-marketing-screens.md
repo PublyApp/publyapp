@@ -9,21 +9,21 @@ Superseded by: none
 
 ## Routes
 
-| Path             | File                                 | Flag                     | Notes                                                            |
-| ---------------- | ------------------------------------ | ------------------------ | ---------------------------------------------------------------- |
-| /                | home/home-page.tsx                   | —                        | hero, logos, features, onboarding, pricing teaser, FAQ, CTA      |
-| /pricing         | pricing/pricing-page.tsx             | —                        | billing toggle (monthly/annually), tiers, comparison matrix, FAQ |
-| /terms           | terms/terms-page.tsx                 | —                        | legal doc with TOC                                               |
-| /privacy         | privacy/privacy-page.tsx             | —                        | legal doc                                                        |
-| /cookies         | cookies/cookies-page.tsx             | —                        | cookie inventory table                                           |
-| /about           | about/about-page.tsx                 | marketing.about=true     | company values + team grid (12 members, Unsplash placeholders)   |
-| /contact         | contact/contact-page.tsx             | marketing.contact=true   | form + direct contacts + SLA + FAQs                              |
-| /security        | security/security-page.tsx           | marketing.security=true  | trust badges + pillars + DPO                                     |
-| /blog            | blog/blog-index-page.tsx             | marketing.blog=true      | tag filter, featured slot                                        |
-| /blog/:slug      | blog/blog-article-route.tsx          | marketing.blog=true      | coverType (above-title/split/editorial/cinematic), related posts |
-| /changelog       | changelog-redirect-route.tsx         | marketing.changelog=true | redirect to /changelog/:year                                     |
-| /changelog/:year | changelog/changelog-page.tsx         | marketing.changelog=true | year chips, entry list                                           |
-| /*               | _errors/marketing-not-found-page.tsx | —                        | catch-all 404                                                    |
+| Path | File | Flag | Notes |
+|---|---|---|---|
+| / | home/home-page.tsx | — | hero, logos, features, onboarding, pricing teaser, FAQ, CTA |
+| /pricing | pricing/pricing-page.tsx | — | billing toggle (monthly/annually), tiers, comparison matrix, FAQ |
+| /terms | terms/terms-page.tsx | — | legal doc with TOC |
+| /privacy | privacy/privacy-page.tsx | — | legal doc |
+| /cookies | cookies/cookies-page.tsx | — | cookie inventory table |
+| /about | about/about-page.tsx | marketing.about=true | company values + team grid (12 members, Unsplash placeholders) |
+| /contact | contact/contact-page.tsx | marketing.contact=true | form + direct contacts + SLA + FAQs |
+| /security | security/security-page.tsx | marketing.security=true | trust badges + pillars + DPO |
+| /blog | blog/blog-index-page.tsx | marketing.blog=true | tag filter, featured slot |
+| /blog/:slug | blog/blog-article-route.tsx | marketing.blog=true | coverType (above-title/split/editorial/cinematic), related posts |
+| /changelog | changelog-redirect-route.tsx | marketing.changelog=true | redirect to /changelog/:year |
+| /changelog/:year | changelog/changelog-page.tsx | marketing.changelog=true | year chips, entry list |
+| /* | _errors/marketing-not-found-page.tsx | — | catch-all 404 |
 
 ## Components
 
@@ -54,21 +54,13 @@ Superseded by: none
 ```ts
 // apps/old-front/src/routes/marketing/contact/_parts/contact-form.tsx — verbatim
 const ContactFormSchema = z.object({
-	name: z.string().min(1, 'Required').max(120),
-	email: z.string().email('Invalid email address'),
-	topic: z.enum([
-		'general',
-		'sales',
-		'support',
-		'press',
-	] as const satisfies readonly ContactTopic['value'][]),
-	message: z
-		.string()
-		.min(20, 'Tell us a bit more (at least 20 characters)')
-		.max(2000),
+  name: z.string().min(1, 'Required').max(120),
+  email: z.string().email('Invalid email address'),
+  topic: z.enum(['general','sales','support','press'] as const satisfies readonly ContactTopic['value'][]),
+  message: z.string().min(20, 'Tell us a bit more (at least 20 characters)').max(2000),
 });
 type ContactFormValues = z.infer<typeof ContactFormSchema>;
-// onSubmit: window.location.href = buildMailtoUrl(values)  -> mailto:CONTACT_EMAIL?subject=[topic] name&body=...
+ // onSubmit: window.location.href = buildMailtoUrl(values)  -> mailto:CONTACT_EMAIL?subject=[topic] name&body=...
 ```
 
 ## Feature flags
@@ -146,6 +138,7 @@ export const FEATURES = deepFreeze({
 		},
 	},
 });
+
 ```
 
 ## States

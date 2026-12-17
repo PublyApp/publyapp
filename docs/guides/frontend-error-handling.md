@@ -18,7 +18,6 @@ implementation unless a section is explicitly labelled front. The legacy
 frontend is unchanged by the front policy below.
 
 **Related Documentation:**
-
 - Front conventions: `docs/guides/front/conventions.md`
 - Repository error/logout contract: `AGENTS.md`
 
@@ -38,15 +37,15 @@ The feedback matrix is:
 
 <!-- markdownlint-disable MD013 -->
 
-| Operation or result                    | Front behavior                                                        |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| User-command mutation success          | Show one success toast                                                |
-| General mutation failure               | Show one error toast                                                  |
-| Handled 422 field validation           | Keep field errors inline; do not duplicate them in a toast            |
-| Query failure                          | Keep persistent query/error-view feedback; do not use mutation toasts |
-| Aborted mutation                       | Stay silent                                                           |
-| 401 mutation failure                   | Stay silent while the auth backstop expires the session               |
-| Compound, bulk, export, or upload flow | Name exactly one feedback owner                                       |
+| Operation or result | Front behavior |
+| --- | --- |
+| User-command mutation success | Show one success toast |
+| General mutation failure | Show one error toast |
+| Handled 422 field validation | Keep field errors inline; do not duplicate them in a toast |
+| Query failure | Keep persistent query/error-view feedback; do not use mutation toasts |
+| Aborted mutation | Stay silent |
+| 401 mutation failure | Stay silent while the auth backstop expires the session |
+| Compound, bulk, export, or upload flow | Name exactly one feedback owner |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -63,16 +62,16 @@ Front mutation factories use the current `MutationFeedbackMeta` type from
 
 ```typescript
 const mutation = buildScopedMutationOptions(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'create'],
-		mutationFn: (client, variables) => client.staff.users.post(variables),
-		meta: {
-			successMessage: 'staff-user-created-success',
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
+  'staff',
+  {
+    mutationKeyFn: () => ['staff-users', 'create'],
+    mutationFn: (client, variables) => client.staff.users.post(variables),
+    meta: {
+      successMessage: 'staff-user-created-success',
+      validationHandledByForm: true,
+    },
+  },
+  { clientAccessor: getClientManager() },
 );
 ```
 
@@ -119,10 +118,10 @@ For forms that need field-level validation errors, use `withFormValidation`:
 import { withFormValidation } from '@/front/lib/api-failure';
 
 const { mutate } = useCreateStaffUser(
-	withFormValidation(form.setError, {
-		meta: { showSuccessToast: true },
-		onSuccess: () => navigate('/staff'),
-	}),
+  withFormValidation(form.setError, {
+    meta: { showSuccessToast: true },
+    onSuccess: () => navigate('/staff'),
+  })
 );
 ```
 
@@ -132,14 +131,14 @@ Or handle validation manually:
 import { toApiFailure, mapValidationErrors } from '@/front/lib/api-failure';
 
 const { mutate } = useCreateStaffUser({
-	meta: { validationHandledByForm: true },
-	onError: (error) => {
-		const failure = toApiFailure(error);
-		if (failure.kind === 'validation') {
-			mapValidationErrors(failure, form.setError);
-		}
-		// Other errors (problem/network/unknown) handled by global handler
-	},
+  meta: { validationHandledByForm: true },
+  onError: (error) => {
+    const failure = toApiFailure(error);
+    if (failure.kind === 'validation') {
+      mapValidationErrors(failure, form.setError);
+    }
+    // Other errors (problem/network/unknown) handled by global handler
+  },
 });
 ```
 
@@ -147,11 +146,11 @@ const { mutate } = useCreateStaffUser({
 
 ```typescript
 const { mutate } = useMyMutation({
-	meta: { skipGlobalErrorHandler: true },
-	onError: (error) => {
-		const failure = toApiFailure(error);
-		// Custom handling (alert, modal, navigation, etc.)
-	},
+  meta: { skipGlobalErrorHandler: true },
+  onError: (error) => {
+    const failure = toApiFailure(error);
+    // Custom handling (alert, modal, navigation, etc.)
+  },
 });
 ```
 
@@ -161,21 +160,18 @@ When a mutation opts out of the global error handler, the local handler must sti
 follow the shared `ApiFailure` message path.
 
 **Rule:**
-
 - Always normalize unknown errors with `toApiFailure(error)`
 - Always derive user-facing text with `getFailureMessage(failure, { fallback })`
 - Never translate backend `translationKey` values manually at the call site
 - Never add per-component helpers like `getTranslatedProblemMessage`
 
 `getFailureMessage(...)` is the single abstraction for:
-
 - `response-message` namespace lookup when the backend returns `translationKey`
 - fallback to `detail` / `title`
 - generic network / unknown fallback text
 - silent abort failures
 
 Use local `onError` only when the component owns custom UX such as:
-
 - a specialized bulk-action toast
 - an inline alert or dialog
 - navigation or modal flow
@@ -188,19 +184,19 @@ It should not re-implement backend error translation.
 import { getFailureMessage, toApiFailure } from '@/front/lib/api-failure';
 
 const { mutate } = useMyMutation({
-	meta: { skipGlobalErrorHandler: true },
-	onError: (error) => {
-		const failure = toApiFailure(error);
-		const message = getFailureMessage(failure, {
-			fallback: t('my-fallback-error'),
-		});
+  meta: { skipGlobalErrorHandler: true },
+  onError: (error) => {
+    const failure = toApiFailure(error);
+    const message = getFailureMessage(failure, {
+      fallback: t('my-fallback-error'),
+    });
 
-		if (!message) {
-			return;
-		}
+    if (!message) {
+      return;
+    }
 
-		toast.error(message);
-	},
+    toast.error(message);
+  },
 });
 ```
 
@@ -208,10 +204,10 @@ const { mutate } = useMyMutation({
 
 ```typescript
 if (
-	failure.translationKey &&
-	i18n.exists(failure.translationKey, { ns: 'response-message' })
+  failure.translationKey &&
+  i18n.exists(failure.translationKey, { ns: 'response-message' })
 ) {
-	return i18n.t(failure.translationKey as never, { ns: 'response-message' });
+  return i18n.t(failure.translationKey as never, { ns: 'response-message' });
 }
 ```
 
@@ -221,56 +217,56 @@ if (
 
 All errors are converted to one of these types:
 
-| Kind         | HTTP Status             | When                                 | Default Behavior                         |
-| ------------ | ----------------------- | ------------------------------------ | ---------------------------------------- |
-| `validation` | 422                     | Field-level validation errors        | Toast (unless `validationHandledByForm`) |
-| `problem`    | 400, 401, 403, 404, 500 | General API errors                   | Toast (401 also triggers logout)         |
-| `network`    | N/A                     | Fetch failed, offline, DNS           | Toast "Network error"                    |
-| `abort`      | N/A                     | Request cancelled by user/navigation | Silent (never toast)                     |
-| `unknown`    | N/A                     | Unexpected error                     | Toast "Something went wrong"             |
+| Kind | HTTP Status | When | Default Behavior |
+|------|-------------|------|------------------|
+| `validation` | 422 | Field-level validation errors | Toast (unless `validationHandledByForm`) |
+| `problem` | 400, 401, 403, 404, 500 | General API errors | Toast (401 also triggers logout) |
+| `network` | N/A | Fetch failed, offline, DNS | Toast "Network error" |
+| `abort` | N/A | Request cancelled by user/navigation | Silent (never toast) |
+| `unknown` | N/A | Unexpected error | Toast "Something went wrong" |
 
 ### Type Structure
 
 ```typescript
 // Validation error (422 with field errors)
 type ValidationFailure = {
-	kind: 'validation';
-	status: number;
-	translationKey: string | undefined;
-	detail: string | undefined;
-	title: string | undefined;
-	fieldErrors: Record<string, string[]>;
-	raw: unknown;
+  kind: 'validation';
+  status: number;
+  translationKey: string | undefined;
+  detail: string | undefined;
+  title: string | undefined;
+  fieldErrors: Record<string, string[]>;
+  raw: unknown;
 };
 
 // General API error (400, 401, 403, 404, 500)
 type ProblemFailure = {
-	kind: 'problem';
-	status: number;
-	translationKey: string | undefined;
-	detail: string | undefined;
-	title: string | undefined;
-	raw: unknown;
+  kind: 'problem';
+  status: number;
+  translationKey: string | undefined;
+  detail: string | undefined;
+  title: string | undefined;
+  raw: unknown;
 };
 
 // Network failure (offline, DNS, CORS)
 type NetworkFailure = {
-	kind: 'network';
-	message: string;
-	raw: unknown;
+  kind: 'network';
+  message: string;
+  raw: unknown;
 };
 
 // Request cancelled
 type AbortFailure = {
-	kind: 'abort';
-	raw: unknown;
+  kind: 'abort';
+  raw: unknown;
 };
 
 // Unexpected error
 type UnknownFailure = {
-	kind: 'unknown';
-	message: string;
-	raw: unknown;
+  kind: 'unknown';
+  message: string;
+  raw: unknown;
 };
 ```
 
@@ -280,13 +276,12 @@ type UnknownFailure = {
 
 ### 401 vs 403 - Critical Distinction
 
-| Status               | Meaning                       | Behavior                                    |
-| -------------------- | ----------------------------- | ------------------------------------------- |
-| **401 Unauthorized** | Session invalid/expired       | Global hook triggers `logout()` immediately |
-| **403 Forbidden**    | Authenticated but not allowed | Error boundary shows `View403` (no logout)  |
+| Status | Meaning | Behavior |
+|--------|---------|----------|
+| **401 Unauthorized** | Session invalid/expired | Global hook triggers `logout()` immediately |
+| **403 Forbidden** | Authenticated but not allowed | Error boundary shows `View403` (no logout) |
 
 **Why this matters:**
-
 - 401 = "You're not logged in" → must logout and redirect
 - 403 = "You're logged in but forbidden" → show error UI, don't boot the user
 
@@ -329,25 +324,25 @@ Configure mutation behavior via the `meta` property:
 
 ```typescript
 const { mutate } = useMyMutation({
-	meta: {
-		showSuccessToast: true, // Opt-in: toast success
-		successMessage: 'custom-key', // Override success message
-		validationHandledByForm: true, // Suppress validation toast
-		skipGlobalErrorHandler: true, // Handle all errors locally
-		skipAuthErrorHandler: true, // Don't logout on 401 (rare)
-	},
+  meta: {
+    showSuccessToast: true,           // Opt-in: toast success
+    successMessage: 'custom-key',     // Override success message
+    validationHandledByForm: true,    // Suppress validation toast
+    skipGlobalErrorHandler: true,     // Handle all errors locally
+    skipAuthErrorHandler: true,       // Don't logout on 401 (rare)
+  },
 });
 ```
 
 ### Option Reference
 
-| Option                    | Type      | Default | Description                                                     |
-| ------------------------- | --------- | ------- | --------------------------------------------------------------- |
-| `showSuccessToast`        | `boolean` | `false` | Extract `translationKey`/`message` from API response and toast  |
-| `successMessage`          | `string`  | -       | Override success toast with explicit message or translation key |
-| `validationHandledByForm` | `boolean` | `false` | Skip toast for 422 errors (form handles via `setError`)         |
-| `skipGlobalErrorHandler`  | `boolean` | `false` | Full opt-out - handle all errors in local `onError`             |
-| `skipAuthErrorHandler`    | `boolean` | `false` | Don't trigger logout on 401 (for multi-step auth flows)         |
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `showSuccessToast` | `boolean` | `false` | Extract `translationKey`/`message` from API response and toast |
+| `successMessage` | `string` | - | Override success toast with explicit message or translation key |
+| `validationHandledByForm` | `boolean` | `false` | Skip toast for 422 errors (form handles via `setError`) |
+| `skipGlobalErrorHandler` | `boolean` | `false` | Full opt-out - handle all errors in local `onError` |
+| `skipAuthErrorHandler` | `boolean` | `false` | Don't trigger logout on 401 (for multi-step auth flows) |
 
 ### Success Toast Priority
 
@@ -369,24 +364,24 @@ import { toApiFailure } from '@/front/lib/api-failure';
 const failure = toApiFailure(error);
 
 switch (failure.kind) {
-	case 'validation':
-		// Handle field-level errors
-		break;
-	case 'problem':
-		// Handle general API error
-		if (failure.status === 404) {
-			navigate('/not-found');
-		}
-		break;
-	case 'network':
-		// Handle network failure
-		break;
-	case 'abort':
-		// Request cancelled - typically ignore
-		break;
-	case 'unknown':
-		// Unexpected error
-		break;
+  case 'validation':
+    // Handle field-level errors
+    break;
+  case 'problem':
+    // Handle general API error
+    if (failure.status === 404) {
+      navigate('/not-found');
+    }
+    break;
+  case 'network':
+    // Handle network failure
+    break;
+  case 'abort':
+    // Request cancelled - typically ignore
+    break;
+  case 'unknown':
+    // Unexpected error
+    break;
 }
 ```
 
@@ -395,7 +390,6 @@ switch (failure.kind) {
 Resolves the user-facing message for any `ApiFailure`.
 
 This helper is responsible for:
-
 - translating backend `translationKey` values from the `response-message` namespace
 - falling back to `detail`, `title`, or a caller-provided fallback
 - returning `''` for abort failures so callers can stay flat and silent
@@ -405,11 +399,11 @@ import { getFailureMessage, toApiFailure } from '@/front/lib/api-failure';
 
 const failure = toApiFailure(error);
 const message = getFailureMessage(failure, {
-	fallback: t('tenant-bulk-delete-failure'),
+  fallback: t('tenant-bulk-delete-failure'),
 });
 
 if (message) {
-	toast.error(message);
+  toast.error(message);
 }
 ```
 
@@ -421,15 +415,15 @@ Maps server validation errors to React Hook Form fields.
 import { mapValidationErrors } from '@/front/lib/api-failure';
 
 const result = mapValidationErrors(failure, form.setError, {
-	// Map server field names to form field names
-	fieldMapping: {
-		Email: 'email',
-		FirstName: 'firstName',
-	},
-	// Auto-convert PascalCase to camelCase (default: true)
-	autoConvertCase: true,
-	// How to handle non-field errors (default: 'collect')
-	nonFieldErrorStrategy: 'root' | 'ignore' | 'collect',
+  // Map server field names to form field names
+  fieldMapping: {
+    'Email': 'email',
+    'FirstName': 'firstName',
+  },
+  // Auto-convert PascalCase to camelCase (default: true)
+  autoConvertCase: true,
+  // How to handle non-field errors (default: 'collect')
+  nonFieldErrorStrategy: 'root' | 'ignore' | 'collect',
 });
 
 // result.mappedCount - number of fields set
@@ -444,15 +438,15 @@ Helper that wraps mutation options for form validation.
 import { withFormValidation } from '@/front/lib/api-failure';
 
 const { mutate } = useCreateUser(
-	withFormValidation(form.setError, {
-		fieldMapping: { Email: 'email' },
-		meta: { showSuccessToast: true },
-		onSuccess: () => navigate('/users'),
-		onError: (error) => {
-			// Runs AFTER field errors are mapped
-			// You can do additional handling here
-		},
-	}),
+  withFormValidation(form.setError, {
+    fieldMapping: { 'Email': 'email' },
+    meta: { showSuccessToast: true },
+    onSuccess: () => navigate('/users'),
+    onError: (error) => {
+      // Runs AFTER field errors are mapped
+      // You can do additional handling here
+    },
+  })
 );
 ```
 
@@ -460,19 +454,19 @@ const { mutate } = useCreateUser(
 
 ```typescript
 import {
-	isValidationFailure,
-	isProblemFailure,
-	isNetworkFailure,
-	isAbortFailure,
-	isUnknownFailure,
+  isValidationFailure,
+  isProblemFailure,
+  isNetworkFailure,
+  isAbortFailure,
+  isUnknownFailure,
 } from '@/front/lib/api-failure';
 
 if (isValidationFailure(failure)) {
-	// failure.fieldErrors is available
+  // failure.fieldErrors is available
 }
 
 if (isProblemFailure(failure)) {
-	// failure.status, failure.detail available
+  // failure.status, failure.detail available
 }
 ```
 
@@ -518,17 +512,17 @@ const { mutate, isPending } = useDeleteUser({
 import { withFormValidation } from '@/front/lib/api-failure';
 
 const form = useForm<FormData>({
-	resolver: zodResolver(schema),
+  resolver: zodResolver(schema),
 });
 
 const { mutate, isPending } = useCreateUser(
-	withFormValidation(form.setError, {
-		meta: { showSuccessToast: true },
-		onSuccess: () => {
-			form.reset();
-			navigate('/users');
-		},
-	}),
+  withFormValidation(form.setError, {
+    meta: { showSuccessToast: true },
+    onSuccess: () => {
+      form.reset();
+      navigate('/users');
+    },
+  })
 );
 
 const onSubmit = form.handleSubmit((data) => mutate(data));
@@ -540,16 +534,16 @@ const onSubmit = form.handleSubmit((data) => mutate(data));
 const [errorModal, setErrorModal] = useState<string | null>(null);
 
 const { mutate } = useDangerousAction({
-	meta: { skipGlobalErrorHandler: true },
-	onError: (error) => {
-		const failure = toApiFailure(error);
-		if (failure.kind === 'problem' && failure.status === 409) {
-			setErrorModal('This action conflicts with existing data');
-		} else {
-			// Re-throw to let global handler toast it
-			throw error;
-		}
-	},
+  meta: { skipGlobalErrorHandler: true },
+  onError: (error) => {
+    const failure = toApiFailure(error);
+    if (failure.kind === 'problem' && failure.status === 409) {
+      setErrorModal('This action conflicts with existing data');
+    } else {
+      // Re-throw to let global handler toast it
+      throw error;
+    }
+  },
 });
 ```
 
@@ -558,8 +552,8 @@ const { mutate } = useDangerousAction({
 ```typescript
 // Queries don't toast - they throw to error boundary
 const { data } = useGetUserDetails({
-	variables: { userId },
-	// Error will propagate to nearest ErrorBoundary
+  variables: { userId },
+  // Error will propagate to nearest ErrorBoundary
 });
 ```
 
@@ -603,7 +597,6 @@ const ErrorView: FC<{ error: unknown }> = ({ error }) => {
 ```
 
 **Key rules:**
-
 - **404** (entity not found) and **400 with `malformed-id` translationKey** (invalid GUID) both show `NotFoundView`
 - **Other 400 errors** (missing headers, other bad requests) fall through to the generic `ErrorContent`
 - Use `withLayout={false}` for inline rendering inside a dashboard layout
@@ -623,7 +616,7 @@ The old `isJsClientError` utility is **deleted**. Here's how to migrate:
 // Deleted legacy utility; remove old isJsClientError usage at the call site.
 
 if (isJsClientError(error)) {
-	toast.error(error.key ? t(error.key) : error.messageEscaped);
+  toast.error(error.key ? t(error.key) : error.messageEscaped);
 }
 
 // AFTER
@@ -631,9 +624,7 @@ import { toApiFailure } from '@/front/lib/api-failure';
 
 const failure = toApiFailure(error);
 if (failure.kind === 'problem') {
-	toast.error(
-		failure.translationKey ? t(failure.translationKey) : failure.detail,
-	);
+  toast.error(failure.translationKey ? t(failure.translationKey) : failure.detail);
 }
 
 // OR: Let global handler do it (recommended)
@@ -642,11 +633,11 @@ if (failure.kind === 'problem') {
 
 ### Property Mapping
 
-| Old `isJsClientError`      | New `ApiFailure`         |
-| -------------------------- | ------------------------ |
-| `error.key`                | `failure.translationKey` |
-| `error.messageEscaped`     | `failure.detail`         |
-| `error.responseStatusCode` | `failure.status`         |
+| Old `isJsClientError` | New `ApiFailure` |
+|----------------------|------------------|
+| `error.key` | `failure.translationKey` |
+| `error.messageEscaped` | `failure.detail` |
+| `error.responseStatusCode` | `failure.status` |
 
 ---
 

@@ -177,19 +177,19 @@ the same language; (6) audit of hardcoded strings left outside i18n.
   work adds no program in another language.
 - The real, still-thin documentation of product i18n is `docs/guides/architecture-details.md:106-136` (four bullet points:
   where the JSON lives, the generated C# keys, the three "namespaces" — note it still names `zod`, which is zod's own locale
-  pack today, not a namespace) and `DESIGN.md:48-57` (copy rules, namespace mirroring). There is no guide on _language
-  selection_, which is exactly what this spec defines; once D1–D8 are decided, the standing rule belongs in `DESIGN.md` +
+  pack today, not a namespace) and `DESIGN.md:48-57` (copy rules, namespace mirroring). There is no guide on *language
+  selection*, which is exactly what this spec defines; once D1–D8 are decided, the standing rule belongs in `DESIGN.md` +
   `docs/guides/architecture-details.md`, not in this record.
 
 ### Hardcoded strings audit — what is guarded, what is not
 
-| Surface                                    | Guard today                                                                                                                                                                                                               | Gap                                                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `apps/front/src` UI literals               | `no hardcoded English UI literal escapes t()` scans the whole tree (`apps/front/src/lib/i18n/key-coverage.test.ts:1757-1773`), with canaries for JSX text, attributes, template literals and concatenation (`:1187-1560`) | none known; tests are excluded by design                                                                                   |
-| Key resolution                             | every `t('…')`/`i18nKey` literal must resolve in both bundles (`key-coverage.test.ts:1171+`); `response-message` EN/FR parity (`response-message-parity.test.ts:10-33`)                                                   | other namespaces have no per-namespace parity test — the coverage test catches missing FR keys only for keys actually used |
-| `<Trans>`                                  | every production call site has a spec in `trans-render.guard.test.tsx`                                                                                                                                                    | none                                                                                                                       |
-| `packages/shared-ts` source                | not scanned by the front guard (it starts at `apps/front/src`)                                                                                                                                                            | shared-ts has no user-visible literals today; worth stating                                                                |
-| `apps/api` (validation, problems, e-mails) | **nothing**                                                                                                                                                                                                               | 234 + 538 + 8 strings, all English                                                                                         |
+| Surface | Guard today | Gap |
+|---|---|---|
+| `apps/front/src` UI literals | `no hardcoded English UI literal escapes t()` scans the whole tree (`apps/front/src/lib/i18n/key-coverage.test.ts:1757-1773`), with canaries for JSX text, attributes, template literals and concatenation (`:1187-1560`) | none known; tests are excluded by design |
+| Key resolution | every `t('…')`/`i18nKey` literal must resolve in both bundles (`key-coverage.test.ts:1171+`); `response-message` EN/FR parity (`response-message-parity.test.ts:10-33`) | other namespaces have no per-namespace parity test — the coverage test catches missing FR keys only for keys actually used |
+| `<Trans>` | every production call site has a spec in `trans-render.guard.test.tsx` | none |
+| `packages/shared-ts` source | not scanned by the front guard (it starts at `apps/front/src`) | shared-ts has no user-visible literals today; worth stating |
+| `apps/api` (validation, problems, e-mails) | **nothing** | 234 + 538 + 8 strings, all English |
 
 Conclusion for the audit item: the front is already guarded and no new bespoke guard is justified (the repo's bespoke-guard
 admission rule forbids one without proof of need); the audit is the API inventory above, closed slice by slice, with the
@@ -316,12 +316,12 @@ with no cookie the browser keeps negotiating `Accept-Language`). A first visit h
 
 **E-mail (API), highest priority first:**
 
-| Mail                                                                                           | 1                                         | 2                                               | 3                                               | 4                                                  |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------- | ----------------------------------------------- | -------------------------------------------------- |
-| auth job (`email.verify.v1`, `email.password-reset.v1`), rendered at execution with no request | `users.language`, reloaded by the handler | — (user-scoped: no single tenant)               | the language captured in the payload at enqueue | `'en'`                                             |
-| notification sent from a request (staff joined, verified/reset done)                           | `users.language`                          | `tenant.default_locale` when tenant-scoped      | request `Accept-Language`                       | `'en'`                                             |
-| invitation (tenant or staff), written to `Invitation.Language` at creation                     | inviter's `users.language`                | `tenant.default_locale` for a tenant invitation | request `Accept-Language`                       | `'en'`                                             |
-| unknown recipient (password reset on an unregistered address)                                  | —                                         | —                                               | —                                               | `'en'` (the response must not reveal registration) |
+| Mail | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| auth job (`email.verify.v1`, `email.password-reset.v1`), rendered at execution with no request | `users.language`, reloaded by the handler | — (user-scoped: no single tenant) | the language captured in the payload at enqueue | `'en'` |
+| notification sent from a request (staff joined, verified/reset done) | `users.language` | `tenant.default_locale` when tenant-scoped | request `Accept-Language` | `'en'` |
+| invitation (tenant or staff), written to `Invitation.Language` at creation | inviter's `users.language` | `tenant.default_locale` for a tenant invitation | request `Accept-Language` | `'en'` |
+| unknown recipient (password reset on an unregistered address) | — | — | — | `'en'` (the response must not reveal registration) |
 
 The two auth jobs are the case that needs a payload field: their payloads carry only `UserId`
 (`apps/api/Modules/Auth/Jobs/AuthEmailJobs.cs:10-24`) and render at execution time

@@ -175,15 +175,15 @@ The checklist file died in the docs prune; records are write-once and `docs/misc
 layout. Resurrecting it would violate the four-directory rule. The acceptance criterion is met on
 its second branch — "explicitly linked to this deferred decision" — plus concrete requirements:
 
-| #   | Requirement (post-implementation)                                                                                                           | Proven by                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| R1  | Restoring a soft-deleted tenant clears `IsDeleted`/`DeletedAt`, keeps `Status = Suspended`, and writes `tenant.restored` audit              | `RestoreTenantAsStaff.Spec` (Phase A)                 |
-| R2  | Restore refuses unknown (404) and not-deleted (400, `tenant-not-deleted-cannot-restore`)                                                    | same spec                                             |
-| R3  | Bulk restore processes ≤ 100 ids, reports per-item failures, audits each success                                                            | `BulkRestoreTenantsAsStaff.Spec` (Phase A)            |
-| R4  | Staff list hides deleted tenants unless `include_deleted=true`; detail exposes `deleted_at` for archived rows                               | `FindTenantsAsStaff.Spec` (Phase B)                   |
-| R5  | A soft-deleted tenant's members cannot act in tenant scope; workers skip its rows                                                           | boundary specs (Phase D)                              |
-| R6  | Sweep hard-deletes only tenants beyond the window, with all owned rows, leaving `audit_logs` intact, and writes `tenant.hard_deleted` first | `TenantRetentionHandler.Spec` + drift spec (Phase C)  |
-| R7  | Window and schedule come from env/seeder, override-able, disable-protected                                                                  | AppEnvironment validation spec + seeder row (Phase C) |
+| # | Requirement (post-implementation) | Proven by |
+| --- | --- | --- |
+| R1 | Restoring a soft-deleted tenant clears `IsDeleted`/`DeletedAt`, keeps `Status = Suspended`, and writes `tenant.restored` audit | `RestoreTenantAsStaff.Spec` (Phase A) |
+| R2 | Restore refuses unknown (404) and not-deleted (400, `tenant-not-deleted-cannot-restore`) | same spec |
+| R3 | Bulk restore processes ≤ 100 ids, reports per-item failures, audits each success | `BulkRestoreTenantsAsStaff.Spec` (Phase A) |
+| R4 | Staff list hides deleted tenants unless `include_deleted=true`; detail exposes `deleted_at` for archived rows | `FindTenantsAsStaff.Spec` (Phase B) |
+| R5 | A soft-deleted tenant's members cannot act in tenant scope; workers skip its rows | boundary specs (Phase D) |
+| R6 | Sweep hard-deletes only tenants beyond the window, with all owned rows, leaving `audit_logs` intact, and writes `tenant.hard_deleted` first | `TenantRetentionHandler.Spec` + drift spec (Phase C) |
+| R7 | Window and schedule come from env/seeder, override-able, disable-protected | AppEnvironment validation spec + seeder row (Phase C) |
 
 ## Global constraints (every phase, every PR)
 
@@ -271,19 +271,13 @@ RED anchors:
 
 ```typescript
 // find-tenants search params / hook test
-it('serializes include_deleted only when true', () => {
-	/* … */
-});
+it("serializes include_deleted only when true", () => { /* … */ });
 ```
 
 ```tsx
 // component test
-it('shows the restore action for a holder of tenants.restore', () => {
-	/* … */
-});
-it('hides the restore action without the permission', () => {
-	/* … */
-});
+it("shows the restore action for a holder of tenants.restore", () => { /* … */ });
+it("hides the restore action without the permission", () => { /* … */ });
 ```
 
 UI conventions: state components (`state-view`/`state-surface`) for the archived empty state;
@@ -355,12 +349,12 @@ horizon comparison (the within-window test must go red).
 ## Acceptance criteria mapping (#365)
 
 - [x] "Section 9.4 has a concrete testable requirement or is explicitly linked to this deferred
-      decision" — D8 (requirements table R1–R7 + the retired-checklist provenance above).
+  decision" — D8 (requirements table R1–R7 + the retired-checklist provenance above).
 - [x] "The tenant lifecycle/data-retention policy is documented" — D1–D7.
 - [x] "Any required backend changes are planned with integration-test coverage" — Phases A/C/D
-      with named spec cases.
+  with named spec cases.
 - [x] "Any required frontend behavior is planned, including labels, disabled states, and
-      restore/archive actions" — Phase B.
+  restore/archive actions" — Phase B.
 
 ## Open questions for the owner (non-blocking)
 

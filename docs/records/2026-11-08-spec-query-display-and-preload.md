@@ -21,7 +21,6 @@ API speed itself (server, database) is out of scope: that is infrastructure.
 ## 2. Goals, non-goals, anti-goals
 
 Goals:
-
 - Every query render in `apps/front/src` goes through `QueryDisplay`, with **no exception** (owner
   decision 2026-11-08), including small widgets.
 - Every route whose page renders query data has a client `loader` that warms that data, with **no
@@ -29,14 +28,12 @@ Goals:
 - Both rules are enforced in CI, and the repo is green in the same PRs.
 
 Non-goals:
-
 - Making the API faster.
 - SSR data fetching. Authed surfaces stay `ssr: false`, and the loader runs in the browser
   (`AGENTS.md` key rule).
 - Changing what any page shows.
 
 Anti-goals (a failure even if it technically works):
-
 - **A loader that blocks navigation.** If the click waits for data before the page changes, the owner's
   picture breaks: the click must show the page (or its skeleton) at once.
 - A rule that needs judgement to apply ("is this a page or a widget?"). Agents get that wrong.
@@ -87,7 +84,7 @@ Anti-goals (a failure even if it technically works):
    - **`discreet`**: renders nothing while loading and nothing on error. For the needs-reconnect banner
      or a count badge.
    - **`inline`**: a small inline « Chargement… » and a small inline error with « Réessayer », rendered
-     _inside_ the element. For select options, filter and sort menus, and the user menu.
+     *inside* the element. For select options, filter and sort menus, and the user menu.
    - The default stays the page mode: skeleton, full error state, empty state.
    - Names and API shape are the builder's call (for example a `variant` prop or two thin wrappers). They
      must be real `QueryDisplay` code paths, not copies of it.

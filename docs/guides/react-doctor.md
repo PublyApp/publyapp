@@ -83,7 +83,7 @@ To understand a specific finding: `cd apps/front && pnpm dlx react-doctor@0.9.12
 Some findings are false positives or a poor fit for this codebase. Suppression is allowed but is
 **reviewable** -- a silent suppression to dodge the gate is itself a HARD violation. Narrowest tool first:
 
-- **One occurrence is a genuine FP** -> inline-disable on that line, with a comment saying _why_, and call
+- **One occurrence is a genuine FP** -> inline-disable on that line, with a comment saying *why*, and call
   it out in the PR description.
 - **A rule consistently mis-fires here** -> recreate `apps/front/doctor.config.json`
   with that one rule disabled (`npx react-doctor@0.9.12 rules disable <rule>`) in a

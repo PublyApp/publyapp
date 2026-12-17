@@ -11,6 +11,6 @@ Add your row at the end of the table, in this format:
 
 Do not edit or remove anyone else's row.
 
-| GitHub handle | Name / Company       | Date accepted |
-| ------------- | -------------------- | ------------- |
-| @radandevist  | Andrianarisoa Daniel | 2026-08-30    |
+| GitHub handle | Name / Company | Date accepted |
+| --- | --- | --- |
+| @radandevist | Andrianarisoa Daniel | 2026-08-30 |

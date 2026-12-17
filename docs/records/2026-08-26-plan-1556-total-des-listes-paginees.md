@@ -29,21 +29,20 @@ not consumed by the front (`SystemNotices`, `SocialAccounts`) remain out of scop
 calls them — `git grep` confirmed it). The **10 endpoints to cover** (the 11 from the census
 minus the assignment drawer, settled in the "Cases to settle" section):
 
-| #   | Endpoint (route)                             | Handler (file:symbol)                                                                                            | Service (file:symbol)                                                                                   | Request DTO                                   | Response DTO                                                                                     | Predicate sharing point (filter, pre-cursor)                                                                   |
-| --- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| 1   | `GET /staff/audit-logs`                      | `apps/api/Modules/AuditLogs/Handlers/Staff/FindAuditLogs.cs:FindAuditLogs`                                       | `apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs:AuditLogQueryService.FindAsync`            | `FindAuditLogsQuery` (`CursorPaginatedQuery`) | `FindAuditLogsResponse : CursorPaginatedResult<AuditLogListItem>`                                | `ApplyFilters(query, …)` on `BaseQuery()` → `query`; `COUNT` on this `query`, before `handler.ApplyFilter`     |
-| 2   | `GET /staff/tenants`                         | `apps/api/Modules/Tenants/Handlers/Staff/FindTenantsAsStaff.cs:FindTenantsAsStaff`                               | `apps/api/Modules/Tenants/Services/TenantAsStaffService.cs:FindTenantsAsStaffAsync`                     | `FindTenantsAsStaffQuery` (search, status)    | `FindTenantsAsStaffResponse : CursorPaginatedResult<TenantAsStaffListItem>`                      | `baseQuery` after `Where(t => search)` / `Where(t => statuses.Contains)`; `COUNT` before `handler.ApplyFilter` |
-| 3   | `GET /staff/profiles`                        | `apps/api/Modules/Profiles/Handlers/Staff/FindStaffProfiles.cs:FindStaffProfiles`                                | `apps/api/Modules/Profiles/Services/StaffProfileQueryAsStaffService.cs:FindStaffProfilesAsync`          | `FindStaffProfilesQuery`                      | `FindStaffProfilesResult : CursorPaginatedResult<StaffProfileItem>`                              | `query` after `query.Where(p => …)`; `COUNT` before `handler.ApplyFilter`                                      |
-| 4   | `GET /staff/users`                           | `apps/api/Modules/Users/Handlers/Staff/FindStaffUsers.cs:FindStaffUsers`                                         | `apps/api/Modules/Users/Services/StaffUserQueryService.cs:FindStaffUsersAsync`                          | `FindStaffUsersQuery`                         | `FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem>`                                  | `query` after filters; `COUNT` before `handler.ApplyFilter`                                                    |
-| 5   | `GET /staff/invitations`                     | `apps/api/Modules/Invitations/Handlers/Staff/FindStaffInvitations.cs:FindStaffInvitations`                       | `apps/api/Modules/Invitations/Services/InvitationQueryService.cs:FindStaffInvitationsAsync`             | `FindStaffInvitationsQuery`                   | `FindStaffInvitationsResult : CursorPaginatedResult<InvitationListItem>`                         | `query` after `Where(inv => Scope==Staff && …)`; `COUNT` before `handler.ApplyFilter`                          |
-| 6   | `GET /staff/tenants/{tenantId}/users`        | `apps/api/Modules/Users/Handlers/Staff/FindTenantUsersAsStaff.cs:FindTenantUsersAsStaff`                         | `apps/api/Modules/Users/Services/TenantUserQueryService.cs:FindTenantUsersAsync`                        | `FindTenantUsersAsStaffQuery`                 | `FindTenantUsersAsStaffResponse : CursorPaginatedResult<TenantUserItem>`                         | `query` after filters; `COUNT` before `handler.ApplyFilter`                                                    |
-| 7   | `GET /staff/tenants/{tenantId}/invitations`  | `apps/api/Modules/Invitations/Handlers/Staff/FindInvitationsForTenantAsStaff.cs:FindInvitationsForTenantAsStaff` | `apps/api/Modules/Invitations/Services/InvitationQueryService.cs:FindTenantInvitationsAsync`            | `FindInvitationsForTenantAsStaffQuery`        | `FindInvitationsForTenantAsStaffResult : CursorPaginatedResult<StaffTenantInvitationListItem>`   | `query` after tenant filters; `COUNT` before `handler.ApplyFilter` (tenant variant)                            |
-| 8   | `GET /staff/tenants/{tenantId}/profiles`     | `apps/api/Modules/Profiles/Handlers/Staff/FindTenantProfilesAsStaff.cs:FindTenantProfilesAsStaff`                | `apps/api/Modules/Profiles/Services/TenantProfileQueryAsStaffService.cs:FindTenantProfilesAsync`        | `FindTenantProfilesAsStaffQuery`              | `FindTenantProfilesAsStaffResult : CursorPaginatedResult<TenantProfileItem>`                     | `query` after `Where(p => …)`; `COUNT` before `handler.ApplyFilter`                                            |
-| 9   | `GET /staff/tenant-users/{userId}/companies` | `apps/api/Modules/Users/Handlers/Staff/FindTenantUserCompaniesForStaff.cs:FindTenantUserCompaniesForStaff`       | `apps/api/Modules/Users/Services/TenantUserCompanyQueryService.cs:FindTenantUserCompaniesForStaffAsync` | `FindTenantUserCompaniesForStaffQuery`        | `FindTenantUserCompaniesForStaffResult : CursorPaginatedResult<TenantUserCompanyForStaffResult>` | `query` after filters; `COUNT` before `handler.ApplyFilter`                                                    |
-| 10  | `GET /posts`                                 | `apps/api/Modules/Posts/Handlers/Tenant/FindPostsForTenant.cs:FindPostsForTenant`                                | `apps/api/Modules/Posts/Services/PostService.cs:FindForTenantAsync`                                     | `FindPostsForTenantQuery`                     | `FindPostsForTenantResponse : CursorPaginatedResult<PostListItem>`                               | `query` after `Where(p => ILike(…))`; `COUNT` before `handler.ApplyFilter`                                     |
+| # | Endpoint (route) | Handler (file:symbol) | Service (file:symbol) | Request DTO | Response DTO | Predicate sharing point (filter, pre-cursor) |
+|---|---|---|---|---|---|---|
+| 1 | `GET /staff/audit-logs` | `apps/api/Modules/AuditLogs/Handlers/Staff/FindAuditLogs.cs:FindAuditLogs` | `apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs:AuditLogQueryService.FindAsync` | `FindAuditLogsQuery` (`CursorPaginatedQuery`) | `FindAuditLogsResponse : CursorPaginatedResult<AuditLogListItem>` | `ApplyFilters(query, …)` on `BaseQuery()` → `query`; `COUNT` on this `query`, before `handler.ApplyFilter` |
+| 2 | `GET /staff/tenants` | `apps/api/Modules/Tenants/Handlers/Staff/FindTenantsAsStaff.cs:FindTenantsAsStaff` | `apps/api/Modules/Tenants/Services/TenantAsStaffService.cs:FindTenantsAsStaffAsync` | `FindTenantsAsStaffQuery` (search, status) | `FindTenantsAsStaffResponse : CursorPaginatedResult<TenantAsStaffListItem>` | `baseQuery` after `Where(t => search)` / `Where(t => statuses.Contains)`; `COUNT` before `handler.ApplyFilter` |
+| 3 | `GET /staff/profiles` | `apps/api/Modules/Profiles/Handlers/Staff/FindStaffProfiles.cs:FindStaffProfiles` | `apps/api/Modules/Profiles/Services/StaffProfileQueryAsStaffService.cs:FindStaffProfilesAsync` | `FindStaffProfilesQuery` | `FindStaffProfilesResult : CursorPaginatedResult<StaffProfileItem>` | `query` after `query.Where(p => …)`; `COUNT` before `handler.ApplyFilter` |
+| 4 | `GET /staff/users` | `apps/api/Modules/Users/Handlers/Staff/FindStaffUsers.cs:FindStaffUsers` | `apps/api/Modules/Users/Services/StaffUserQueryService.cs:FindStaffUsersAsync` | `FindStaffUsersQuery` | `FindStaffUsersResponse : CursorPaginatedResult<StaffUserItem>` | `query` after filters; `COUNT` before `handler.ApplyFilter` |
+| 5 | `GET /staff/invitations` | `apps/api/Modules/Invitations/Handlers/Staff/FindStaffInvitations.cs:FindStaffInvitations` | `apps/api/Modules/Invitations/Services/InvitationQueryService.cs:FindStaffInvitationsAsync` | `FindStaffInvitationsQuery` | `FindStaffInvitationsResult : CursorPaginatedResult<InvitationListItem>` | `query` after `Where(inv => Scope==Staff && …)`; `COUNT` before `handler.ApplyFilter` |
+| 6 | `GET /staff/tenants/{tenantId}/users` | `apps/api/Modules/Users/Handlers/Staff/FindTenantUsersAsStaff.cs:FindTenantUsersAsStaff` | `apps/api/Modules/Users/Services/TenantUserQueryService.cs:FindTenantUsersAsync` | `FindTenantUsersAsStaffQuery` | `FindTenantUsersAsStaffResponse : CursorPaginatedResult<TenantUserItem>` | `query` after filters; `COUNT` before `handler.ApplyFilter` |
+| 7 | `GET /staff/tenants/{tenantId}/invitations` | `apps/api/Modules/Invitations/Handlers/Staff/FindInvitationsForTenantAsStaff.cs:FindInvitationsForTenantAsStaff` | `apps/api/Modules/Invitations/Services/InvitationQueryService.cs:FindTenantInvitationsAsync` | `FindInvitationsForTenantAsStaffQuery` | `FindInvitationsForTenantAsStaffResult : CursorPaginatedResult<StaffTenantInvitationListItem>` | `query` after tenant filters; `COUNT` before `handler.ApplyFilter` (tenant variant) |
+| 8 | `GET /staff/tenants/{tenantId}/profiles` | `apps/api/Modules/Profiles/Handlers/Staff/FindTenantProfilesAsStaff.cs:FindTenantProfilesAsStaff` | `apps/api/Modules/Profiles/Services/TenantProfileQueryAsStaffService.cs:FindTenantProfilesAsync` | `FindTenantProfilesAsStaffQuery` | `FindTenantProfilesAsStaffResult : CursorPaginatedResult<TenantProfileItem>` | `query` after `Where(p => …)`; `COUNT` before `handler.ApplyFilter` |
+| 9 | `GET /staff/tenant-users/{userId}/companies` | `apps/api/Modules/Users/Handlers/Staff/FindTenantUserCompaniesForStaff.cs:FindTenantUserCompaniesForStaff` | `apps/api/Modules/Users/Services/TenantUserCompanyQueryService.cs:FindTenantUserCompaniesForStaffAsync` | `FindTenantUserCompaniesForStaffQuery` | `FindTenantUserCompaniesForStaffResult : CursorPaginatedResult<TenantUserCompanyForStaffResult>` | `query` after filters; `COUNT` before `handler.ApplyFilter` |
+| 10 | `GET /posts` | `apps/api/Modules/Posts/Handlers/Tenant/FindPostsForTenant.cs:FindPostsForTenant` | `apps/api/Modules/Posts/Services/PostService.cs:FindForTenantAsync` | `FindPostsForTenantQuery` | `FindPostsForTenantResponse : CursorPaginatedResult<PostListItem>` | `query` after `Where(p => ILike(…))`; `COUNT` before `handler.ApplyFilter` |
 
 > Explicitly settled cases (dedicated section, not glossed over):
->
 > - **Member assignment drawer** (`_assign-members-table.tsx`, cursor):
 >   argued exclusion (reuses endpoint #6 as a subset; see section).
 > - **Connected integrations** (`settings/integrations.tsx`): no real paginator
@@ -59,21 +58,20 @@ no commit is made while any line there reads `FAIL`.
 Independent re-verification at delivery time (`lane/wt-1556` tree aligned on `origin/develop`
 `91d5539fe`) — **12 PASS / 0 FAIL** (10 endpoints + audit `ApplyFilters` + `ApplyFilter@206`) — via `git grep -n`:
 
-| #   | Symbol / anchor                                                                                                | Proof `git grep -n` (on `origin/develop`)                                                                                                                                                                                                                                                                                                                                                         |
-| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `FindAuditLogs` (+ `ApplyFilters` l.406, `handler.ApplyFilter` l.206)                                          | `git grep -n "public sealed class FindAuditLogs" origin/develop -- apps/api/Modules/AuditLogs/Handlers/Staff/FindAuditLogs.cs`; `git grep -n "private static IQueryable<AuditLog> ApplyFilters" origin/develop -- apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs`; `git grep -n "handler.ApplyFilter" origin/develop -- apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs` |
-| 2   | `FindTenantsAsStaffAsync` + search/status filters (l.409/416), `ApplyFilter` (l.425)                           | `git grep -n -e "ILike(t.Name" -e "statuses.Contains(t.Status)" -e "handler.ApplyFilter(baseQuery" origin/develop -- apps/api/Modules/Tenants/Services/TenantAsStaffService.cs`                                                                                                                                                                                                                   |
-| 3   | `FindStaffProfilesAsync` + `ILike(p.Name)` (l.328), `ApplyFilter` (l.351)                                      | `git grep -n -e "ILike(p.Name" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Profiles/Services/StaffProfileQueryAsStaffService.cs`                                                                                                                                                                                                                                    |
-| 4   | `FindStaffUsersAsync` + filters (l.441), `ApplyFilter` (l.464)                                                 | `git grep -n -e "from ua in query" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Users/Services/StaffUserQueryService.cs`                                                                                                                                                                                                                                             |
-| 5   | `FindStaffInvitationsAsync` + `Scope == InvitationScope.Staff` (l.338), filters (l.342), `ApplyFilter` (l.357) | `git grep -n -e "Scope == InvitationScope.Staff" -e "query = query.Where(inv" -e "handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Invitations/Services/InvitationQueryService.cs`                                                                                                                                                                                                   |
-| 6   | `FindTenantUsersAsync` + filters (l.417–446), `ApplyFilter` (l.458)                                            | `git grep -n -e "EF.Functions.ILike(ua.User.FirstName" -e "query = query.Where(ua => levels.Contains" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Users/Services/TenantUserQueryService.cs`                                                                                                                                                                              |
-| 7   | `FindTenantInvitationsAsync` + `Scope == InvitationScope.Tenant && TenantId` (l.459)                           | `git grep -n -e "Scope == InvitationScope.Tenant" origin/develop -- apps/api/Modules/Invitations/Services/InvitationQueryService.cs`                                                                                                                                                                                                                                                              |
-| 8   | `FindTenantProfilesAsync` + `ILike(p.Name)` (l.318), `IsDefault` (l.324), `ApplyFilter` (l.333)                | `git grep -n -e "ILike(p.Name" -e "query = query.Where(p => p.IsDefault" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Profiles/Services/TenantProfileQueryAsStaffService.cs`                                                                                                                                                                                         |
-| 9   | `FindTenantUserCompaniesForStaffAsync` + `ILike(row.Tenant.Name)` (l.392), `ApplyFilter` (l.422)               | `git grep -n -e "ILike(row.Tenant.Name" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Users/Services/TenantUserCompanyQueryService.cs`                                                                                                                                                                                                                                     |
-| 10  | `FindForTenantAsync` + `TenantId == tenantId` (l.253), `ILike` (l.260), `ApplyFilter` (l.273)                  | `git grep -n -e "p.TenantId == tenantId" -e "EF.Functions.ILike(" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Posts/Services/PostService.cs`                                                                                                                                                                                                                             |
+| # | Symbol / anchor | Proof `git grep -n` (on `origin/develop`) |
+|---|---|---|
+| 1 | `FindAuditLogs` (+ `ApplyFilters` l.406, `handler.ApplyFilter` l.206) | `git grep -n "public sealed class FindAuditLogs" origin/develop -- apps/api/Modules/AuditLogs/Handlers/Staff/FindAuditLogs.cs`; `git grep -n "private static IQueryable<AuditLog> ApplyFilters" origin/develop -- apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs`; `git grep -n "handler.ApplyFilter" origin/develop -- apps/api/Modules/AuditLogs/Services/AuditLogQueryService.cs` |
+| 2 | `FindTenantsAsStaffAsync` + search/status filters (l.409/416), `ApplyFilter` (l.425) | `git grep -n -e "ILike(t.Name" -e "statuses.Contains(t.Status)" -e "handler.ApplyFilter(baseQuery" origin/develop -- apps/api/Modules/Tenants/Services/TenantAsStaffService.cs` |
+| 3 | `FindStaffProfilesAsync` + `ILike(p.Name)` (l.328), `ApplyFilter` (l.351) | `git grep -n -e "ILike(p.Name" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Profiles/Services/StaffProfileQueryAsStaffService.cs` |
+| 4 | `FindStaffUsersAsync` + filters (l.441), `ApplyFilter` (l.464) | `git grep -n -e "from ua in query" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Users/Services/StaffUserQueryService.cs` |
+| 5 | `FindStaffInvitationsAsync` + `Scope == InvitationScope.Staff` (l.338), filters (l.342), `ApplyFilter` (l.357) | `git grep -n -e "Scope == InvitationScope.Staff" -e "query = query.Where(inv" -e "handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Invitations/Services/InvitationQueryService.cs` |
+| 6 | `FindTenantUsersAsync` + filters (l.417–446), `ApplyFilter` (l.458) | `git grep -n -e "EF.Functions.ILike(ua.User.FirstName" -e "query = query.Where(ua => levels.Contains" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Users/Services/TenantUserQueryService.cs` |
+| 7 | `FindTenantInvitationsAsync` + `Scope == InvitationScope.Tenant && TenantId` (l.459) | `git grep -n -e "Scope == InvitationScope.Tenant" origin/develop -- apps/api/Modules/Invitations/Services/InvitationQueryService.cs` |
+| 8 | `FindTenantProfilesAsync` + `ILike(p.Name)` (l.318), `IsDefault` (l.324), `ApplyFilter` (l.333) | `git grep -n -e "ILike(p.Name" -e "query = query.Where(p => p.IsDefault" -e "query = handler.ApplyFilter(query" origin/develop -- apps/api/Modules/Profiles/Services/TenantProfileQueryAsStaffService.cs` |
+| 9 | `FindTenantUserCompaniesForStaffAsync` + `ILike(row.Tenant.Name)` (l.392), `ApplyFilter` (l.422) | `git grep -n -e "ILike(row.Tenant.Name" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Users/Services/TenantUserCompanyQueryService.cs` |
+| 10 | `FindForTenantAsync` + `TenantId == tenantId` (l.253), `ILike` (l.260), `ApplyFilter` (l.273) | `git grep -n -e "p.TenantId == tenantId" -e "EF.Functions.ILike(" -e "query = handler.ApplyFilter(" origin/develop -- apps/api/Modules/Posts/Services/PostService.cs` |
 
 Cross-cutting anchors verified:
-
 - `CursorPaginatedResult<T>` (`apps/api/Lib/CursorPaginatedResult.cs:7`) and `CursorPaginatedQuery`
   (`apps/api/Lib/CursorPaginatedQuery.cs:5`) exist and are the base the DTOs inherit from.
 - Front: `apps/front/src/components/table/data-table.tsx` exposes `DataTableCursorFooter` with
@@ -100,8 +98,8 @@ Cross-cutting anchors verified:
   - **#10** was `GET /tenant/posts/drafts` → actually `GET /posts` (the tenant group has **no**
     `/tenant` prefix, `Routes.Tenant.Root = "/"`; `Posts.ForTenant.Root = "/posts"`,
     `Find = "/"`, and no `drafts` segment exists in the Posts module).
-    The handler/service symbols for both were correct; only the route labels were wrong. The
-    handlers remain valid (verified by `git grep` on `origin/develop`).
+  The handler/service symbols for both were correct; only the route labels were wrong. The
+  handlers remain valid (verified by `git grep` on `origin/develop`).
 
 ## 2. Anti-drift: the heart of the work
 
@@ -118,13 +116,13 @@ where the cursor applies. Concretely:
    `Take(limit+1)` → projection → `ToListAsync`.
 
 Thus the total and rows are derived from the **same `filteredQuery` expression tree**. Any future
-evolution of a filter propagates to both. Drift becomes impossible _by construction_, not by
+evolution of a filter propagates to both. Drift becomes impossible *by construction*, not by
 surveillance.
 
 ### The anti-drift test (queries the real artifact, not a form)
 
-The dominant defect in this repo is a guard that reads a _form_ (regex on code, model
-descriptor) instead of the _real executed content_. The test below queries the **real service**
+The dominant defect in this repo is a guard that reads a *form* (regex on code, model
+descriptor) instead of the *real executed content*. The test below queries the **real service**
 (`IAuditLogQueryService.FindAsync` executed against the Testcontainers test database), so it goes
 red if the two queries take a different filter path.
 
@@ -137,7 +135,7 @@ red if the two queries take a different filter path.
 - `result.Data.Data.Count` = `min(limit, K)` (rows respect the filter).
 - `result.Data.TotalCount` = `K` (total respects the **same** filter).
 - **Drift assertion**: `result.Data.TotalCount` == number of entities in the database that
-  satisfy `filteredQuery` _as executed_. We do not compare to a guessed constant: we replay the
+  satisfy `filteredQuery` *as executed*. We do not compare to a guessed constant: we replay the
   same `IQueryable` via the service at `limit = int.MaxValue` and count — the two must be equal.
   If the total used a different filter path (e.g. forgetting the `actions` filter), `TotalCount`
   would diverge from this recount and the test would go red.
@@ -148,12 +146,12 @@ source regex.
 
 ### Adversarial mutation (the right one)
 
-To prove the test _catches_ the bug and is not a colander, we apply the following mutation
+To prove the test *catches* the bug and is not a colander, we apply the following mutation
 **on a temporary local copy** during review (never committed):
 
 - **Bad mutation**: "remove the sharing" (rewrite the total with an independent query). It breaks
-  the structure but proves nothing about the _filter_.
-- **Good mutation**: "add an _extra_ filter on the rows query only" (e.g.
+  the structure but proves nothing about the *filter*.
+- **Good mutation**: "add an *extra* filter on the rows query only" (e.g.
   `query = query.Where(a => a.Action == "LOGIN")` after the sharing point, just before the
   `Take`). The total stays computed on `filteredQuery` (without that filter), so `TotalCount !=
   count of filtered rows` → the drift test goes red. This is exactly the silent bug the owner
@@ -166,9 +164,8 @@ a witness endpoint during review to confirm the net works.
 
 > The measurement is executed via `heavy.sh` on a Testcontainers database seeded with 5000 audit
 > rows, comparing `FindAsync` (rows only) and a `COUNT(*)` on the filtered query (`AsNoTracking`
->
-> - `!IsDeleted`, without `Take`, without `ApplyFilter`, without join projection — the exact
->   total path). Output pasted in `.dump/measure-audit-count.md` and recalled here:
+> + `!IsDeleted`, without `Take`, without `ApplyFilter`, without join projection — the exact
+> total path). Output pasted in `.dump/measure-audit-count.md` and recalled here:
 
 ```
 Passed PublyApp.Api.Modules.AuditLogs.Handlers.Staff.BenchmarkCountCostSpec.MeasureAuditLogCountCost [27 s]
@@ -177,12 +174,11 @@ BENCH rows=5000 lines_only_avg_ms=18.8 exact_count_avg_ms=4.6 count_overhead_ms=
 
 **Measurement and conclusion**: the exact `COUNT(*)` on 5000 audit rows costs **~4.6 ms**,
 roughly **24%** of the cost of a rows-only page (18.8 ms, which carries the user join projection
-
-- the keyset sort + the `Take`). The exact count is **cheap** here — it is not "as expensive as
-  the page itself" (the page pays for the join and the keyset; the count is an aggregate-only scan,
-  indexed via `(UserId, CreatedAt)`, `(Action, CreatedAt)`, `(TargetId)`). The fallback clause
-  below remains documented as a safety net, but is **not enabled**: the exact count is applied
-  across the 10 endpoints.
++ the keyset sort + the `Take`). The exact count is **cheap** here — it is not "as expensive as
+the page itself" (the page pays for the join and the keyset; the count is an aggregate-only scan,
+indexed via `(UserId, CreatedAt)`, `(Action, CreatedAt)`, `(TargetId)`). The fallback clause
+below remains documented as a safety net, but is **not enabled**: the exact count is applied
+across the 10 endpoints.
 
 **Conditional fallback (NOT enabled, kept as a net)** — only if a real deployment shows an audit
 volume far higher where the `COUNT` would drift:
@@ -190,8 +186,8 @@ volume far higher where the `COUNT` would drift:
 - Keep `includeTotalCount` but calculate the total via an **approximate count announced as
   approximate** (e.g. `reltuples` from `pg_class` bounded by the `created_at` filter, or an
   incremental materialized counter), and label it `totalCountIsEstimate: true` in the response;
-  the front displays "~N" instead of "N". An _announced-as-approximate_ total is acceptable
-  (#1556 §3); an _unannounced_ exact-but-slow total is not.
+  the front displays "~N" instead of "N". An *announced-as-approximate* total is acceptable
+  (#1556 §3); an *unannounced* exact-but-slow total is not.
 - For the other 9 endpoints (tenants, profiles, users, invitations, organizations, posts),
   the exact `COUNT` remains negligible (well-indexed tables, far lower volumes); we keep the
   exact count everywhere.

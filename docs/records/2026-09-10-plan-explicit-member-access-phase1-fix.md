@@ -25,7 +25,6 @@ its 11 code-fix tests last existed at
 ### Task 1: Establish RED coverage for semantic regressions
 
 **Files:**
-
 - Modify: `packages/lint-cs/ExplicitMemberAccessAnalyzer.Spec.cs`
 
 - [ ] Add failing analyzer/code-fix cases for initializer value assignment and property-pattern constant values, valid overloaded instance/static method groups, generic/`nameof`/delegate method groups, and ambiguous invocation no-fix boundaries. Change the existing initializer test to expect diagnostics for value expressions while keeping direct designators clean.
@@ -35,7 +34,6 @@ its 11 code-fix tests last existed at
 ### Task 2: Implement shared semantic eligibility and replacement equivalence
 
 **Files:**
-
 - Modify: `packages/lint-cs/ExplicitMemberAccess.cs`
 - Modify: `packages/lint-cs/ExplicitMemberAccessCodeFixProvider.cs`
 
@@ -47,7 +45,6 @@ its 11 code-fix tests last existed at
 ### Task 3: Add missing boundary and Fix All proof
 
 **Files:**
-
 - Modify: `packages/lint-cs/ExplicitMemberAccessAnalyzer.Spec.cs`
 
 - [ ] Add interface/inherited-member, alias/ambiguity fallback, conditional-access, and generated-boundary coverage where absent.
@@ -57,7 +54,6 @@ its 11 code-fix tests last existed at
 ### Task 4: Correct AppHost analyzer-only metadata
 
 **Files:**
-
 - Modify: `apps/apphost/PublyApp.AppHost.csproj`
 
 - [ ] Set `IsAspireProjectResource="false"` on the analyzer-only project reference without changing analyzer input or adding an API-test analyzer reference.
@@ -66,7 +62,6 @@ its 11 code-fix tests last existed at
 ### Task 5: Ratify Phase 1 governance and catalog documentation
 
 **Files:**
-
 - Modify: `docs/records/2026-09-09-spec-explicit-csharp-member-access.md`
 - Modify: `docs/guides/lint-rules.md`
 
@@ -77,7 +72,6 @@ its 11 code-fix tests last existed at
 ### Task 6: Verify, mutate, report, and commit
 
 **Files:**
-
 - Create: `/home/radan/.hermes/orchestration/runs/publyapp-2026-09-06-captain/issue-2111-phase1-luna-fix-report.md`
 
 - [ ] Run the requested focused tests, focused Release/Debug/Test builds, `dotnet format --verify-no-changes`, `npx oxlint` for changed JS/TS files if any, and `git diff --check`; do not run heavy product/API/E2E suites.

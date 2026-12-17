@@ -10,72 +10,72 @@
 
 version: 2
 updates:
-  - package-ecosystem: 'npm'
-    directory: '/'
+  - package-ecosystem: "npm"
+    directory: "/"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         patterns:
-          - '*'
+          - "*"
         update-types:
-          - 'minor'
-          - 'patch'
+          - "minor"
+          - "patch"
     labels:
-      - 'technical-debt'
+      - "technical-debt"
     commit-message:
-      prefix: 'chore'
-      include: 'scope'
+      prefix: "chore"
+      include: "scope"
     ignore:
       # @types/node must follow the runtime, never lead it. The repo runs Node 24
       # (engines ">=v24.x", .nvmrc "24.x", every workflow pins node-version 24).
       # Types for a newer Node describe built-ins that do not exist at runtime, so
       # tsc goes green on code that throws — a false negative by construction.
       # Raise this bound in the same change that raises the runtime. See #1580.
-      - dependency-name: '@types/node'
-        versions: ['>=25']
+      - dependency-name: "@types/node"
+        versions: [">=25"]
 
-  - package-ecosystem: 'nuget'
-    directory: '/apps/api'
+  - package-ecosystem: "nuget"
+    directory: "/apps/api"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
     labels:
-      - 'technical-debt'
+      - "technical-debt"
     commit-message:
-      prefix: 'chore'
-      include: 'scope'
+      prefix: "chore"
+      include: "scope"
 
-  - package-ecosystem: 'nuget'
-    directory: '/packages/scripts-cs'
+  - package-ecosystem: "nuget"
+    directory: "/packages/scripts-cs"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
     labels:
-      - 'technical-debt'
+      - "technical-debt"
     commit-message:
-      prefix: 'chore'
-      include: 'scope'
+      prefix: "chore"
+      include: "scope"
 
-  - package-ecosystem: 'nuget'
-    directory: '/packages/lint-cs'
+  - package-ecosystem: "nuget"
+    directory: "/packages/lint-cs"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
     labels:
-      - 'technical-debt'
+      - "technical-debt"
     commit-message:
-      prefix: 'chore'
-      include: 'scope'
+      prefix: "chore"
+      include: "scope"
 
-  - package-ecosystem: 'github-actions'
-    directory: '/'
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
     labels:
-      - 'technical-debt'
+      - "technical-debt"
     commit-message:
-      prefix: 'chore'
-      include: 'scope'
+      prefix: "chore"
+      include: "scope"
