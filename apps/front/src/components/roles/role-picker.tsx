@@ -26,7 +26,7 @@ export type RolePickerProps = {
 	hint?: string;
 };
 
-// Escape on a closed list must keep the roles and reach the host's close rule.
+// Escape on a closed list keeps the roles and reaches the host's close rule.
 const toValueChangeHandler =
 	(onSelectedChange: (selected: RolePickerOption[]) => void) =>
 	(
@@ -45,8 +45,7 @@ const toValueChangeHandler =
 		onSelectedChange(next);
 	};
 
-// Enter never submits the form, nor picks from a list still stale while the
-// typed text is being searched.
+// Enter never submits, nor picks from a list stale while the text is searched.
 const toInputKeyDown =
 	(status: RolePickerProps['status']) =>
 	(event: BaseUIEvent<KeyboardEvent<HTMLElement>>) => {

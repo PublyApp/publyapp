@@ -59,7 +59,6 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
 		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
-		// Rows already loaded for this text: the next page is what is loading.
 		const isLoadingMore = base !== null && trimmed === settled;
 		const status = toStatus(
 			page.isError,

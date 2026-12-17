@@ -104,7 +104,6 @@ export const RoleList = ({
 					type="button"
 					className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
 					onMouseDown={keepInputFocus}
-					// Stays mounted while the next page loads: keyboard focus is kept.
 					aria-disabled={onLoadMore === undefined}
 					onClick={onLoadMore}
 				>
