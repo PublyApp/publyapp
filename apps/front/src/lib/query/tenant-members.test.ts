@@ -1,9 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { untypedToJson } from '~/lib/testing/untyped-node-json';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
+	post: vi.fn<(body: unknown) => Promise<object | undefined>>(),
 	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
@@ -14,6 +16,8 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
+	INVITE_EMAIL_FAILURE_KEYS,
+	INVITE_ROLE_FAILURE_KEYS,
 	TENANT_MEMBERS_PAGE_SIZE,
 	type TenantMembersQueryVariables,
 	tenantMembersApi,
@@ -28,12 +32,13 @@ const fetchInvitations = (variables: TenantMembersQueryVariables) =>
 	);
 
 const client = {
-	users: { get: mocks.get },
+	users: { get: mocks.get, invite: { post: mocks.post } },
 	invitations: { get: mocks.get },
 };
 
 beforeEach(() => {
 	mocks.get.mockReset();
+	mocks.post.mockReset();
 	mocks.getOrCreateClient.mockReset();
 	mocks.getOrCreateClient.mockReturnValue(client);
 });
@@ -161,5 +166,54 @@ describe('tenantMembersApi.invitations', () => {
 		await expect(fetchInvitations({ tenantId: 'tenant-42' })).rejects.toThrow(
 			'tenant pending invitations result was empty',
 		);
+	});
+});
+
+describe('tenantMembersApi.invite', () => {
+	const invite = (roleIds: string[]) =>
+		new MutationObserver(
+			new QueryClient(),
+			tenantMembersApi.invite.getOptions(),
+		).mutate({
+			tenantId: 'tenant-42',
+			email: 'pierre@acme.example',
+			roleIds,
+		});
+
+	test('posts the e-mail and the role ids through the tenant client', async () => {
+		mocks.post.mockResolvedValue({ invitationId: 'i1' });
+
+		await invite(['role-1', 'role-2']);
+
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
+		expect(untypedToJson(mocks.post.mock.calls[0]?.[0])).toEqual({
+			email: 'pierre@acme.example',
+			roleIds: ['role-1', 'role-2'],
+		});
+	});
+
+	test('toasts the success, leaves the e-mail refusals to the form', () => {
+		const meta = tenantMembersApi.invite.getOptions().meta;
+
+		expect(meta).toMatchObject({
+			successMessage: 'invitation-sent-success',
+			validationHandledByForm: true,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
+		});
+		expect(INVITE_EMAIL_FAILURE_KEYS).toEqual([
+			'user-already-member-of-tenant',
+			'pending-invitation-exists',
+			'user-has-staff-account',
+		]);
+		// The role refusals are told on the roles field in plain words, never as
+		// the bare « Not found » / « Forbidden » of their response keys.
+		expect(INVITE_ROLE_FAILURE_KEYS).toEqual([
+			'not-found',
+			'forbidden',
+			'too-many-roles-for-invitee',
+		]);
 	});
 });

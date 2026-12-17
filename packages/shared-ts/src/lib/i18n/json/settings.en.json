@@ -152,5 +152,14 @@
 	"member-remove-title": "Remove {{name}} from the organization?",
 	"member-remove-description": "{{name}} will lose access to {{tenant}} and will no longer be listed among its members. To bring them back, you will need to invite them again.",
 	"member-action-this-organization": "this organization",
-	"member-self-action-hint": "You cannot act on your own account"
+	"member-self-action-hint": "You cannot act on your own account",
+	"invite-button": "Invite",
+	"invite-member-description": "Send an invitation by email.",
+	"invite-email-hint": "The person will receive a link to join {{name}}. Valid for 7 days.",
+	"invite-owner-role-reason": "Only a member with full access can grant it",
+	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role.",
+	"invite-email-label": "Email address",
+	"invite-staff-account-refusal": "This e-mail address can't be invited to an organization.",
+	"invite-role-gone": "One of the roles you picked no longer exists. Remove it and try again.",
+	"invite-role-forbidden": "You can't send this invitation (or grant one of these roles). Your access may have changed."
 }

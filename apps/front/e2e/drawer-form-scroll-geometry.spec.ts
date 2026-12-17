@@ -809,6 +809,17 @@ const openVisibilityDrawer = async (page: Page): Promise<void> => {
 	).toBeVisible({ timeout: 10_000 });
 };
 
+/** The Members page offers the invite drawer to a tenant admin. */
+const openInviteMemberDrawer = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/settings/members');
+	await page.getByTestId('tenant-invite-member').click();
+	await expect(page.getByTestId('invite-member-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
 const openDrawerByCallSiteId = {
 	'role-create': openRoleCreateDrawer,
 	'role-edit': openRoleEditDrawer,
@@ -821,6 +832,7 @@ const openDrawerByCallSiteId = {
 	'mastodon-connect': openMastodonConnectDrawer,
 	'discord-connect': openDiscordConnectDrawer,
 	'aggregator-key': openAggregatorKeyDrawer,
+	'tenant-member-invite': openInviteMemberDrawer,
 	'social-account-visibility': openVisibilityDrawer,
 } satisfies Record<DrawerFormCallSiteId, (page: Page) => Promise<void>>;
 

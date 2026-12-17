@@ -30,6 +30,9 @@ const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 	'post-image-required',
 	'upload-file-unsupported-type',
 	'aggregator-key-refused',
+	// The invite drawer's refusals about the address itself (#1477).
+	'user-already-member-of-tenant',
+	'pending-invitation-exists',
 	'provider-unreachable',
 ]);
 

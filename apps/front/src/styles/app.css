@@ -2103,7 +2103,7 @@ html.dark {
 
 	.publy-field-helper {
 		@apply text-xs;
-		color: var(--publy-foreground-subtle);
+		color: var(--publy-foreground-muted);
 	}
 
 	.publy-field-error {

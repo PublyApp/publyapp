@@ -37,6 +37,21 @@ vi.mock('@tanstack/react-query', () => ({
 	}),
 }));
 
+// The invite drawer blocks navigation while dirty and sends through a tenant
+// mutation; the guard only measures its drawer geometry.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
+vi.mock('~/lib/query/tenant-members', () => ({
+	INVITE_EMAIL_FAILURE_KEYS: [],
+	useTenantInviteMutation: () => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
+		isPending: false,
+	}),
+}));
+
 vi.mock('~/lib/query/tenant-projects', () => ({
 	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
 	toTenantProjectItems: () => [],
@@ -237,6 +252,7 @@ import { CreatePostDrawer } from '../../routes/authed/tenant/posts/_create-post-
 import { AggregatorKeyDrawer } from '../../routes/authed/tenant/settings/_aggregator-key-drawer';
 import { BlueskyConnectDrawer } from '../../routes/authed/tenant/settings/_bluesky-connect-drawer';
 import { DiscordConnectDrawer } from '../../routes/authed/tenant/settings/_discord-connect-drawer';
+import { InviteMemberDrawer } from '../../routes/authed/tenant/settings/_invite-member-drawer';
 import { MastodonConnectDrawer } from '../../routes/authed/tenant/settings/_mastodon-connect-drawer';
 import { VisibilityDrawer } from '../../routes/authed/tenant/settings/_visibility-drawer';
 
@@ -367,6 +383,16 @@ const renderDrawerByCallSiteId = {
 					connection: null,
 				}}
 				tenantId="tenant-1"
+				onOpenChange={noop}
+			/>,
+		);
+	},
+	'tenant-member-invite': () => {
+		render(
+			<InviteMemberDrawer
+				tenantId="tenant-1"
+				tenantName="Acme"
+				isOpen
 				onOpenChange={noop}
 			/>,
 		);

@@ -10,6 +10,7 @@ export const TENANT_PERMISSION = {
 	rolesView: 'tenant.roles.view',
 	membersSuspend: 'tenant.members.suspend',
 	membersRemove: 'tenant.members.remove',
+	invitationsCreate: 'tenant.invitations.create',
 } as const;
 
 export type PermissionKey =

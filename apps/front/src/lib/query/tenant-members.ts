@@ -2,11 +2,15 @@ import { skipToken, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { buildFindStaffTenantInvitationsQueryParameters } from '~/lib/query/staff-tenant-invitations';
-import { buildFindStaffTenantUsersQueryParameters } from '~/lib/query/staff-tenant-users';
+import {
+	buildCreateStaffTenantUserInvitationBody,
+	buildFindStaffTenantUsersQueryParameters,
+} from '~/lib/query/staff-tenant-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
 	FindInvitationsForTenantAsStaffResult,
+	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
 	ReactivateTenantUserResult,
 	SuspendTenantUserResult,
@@ -29,6 +33,26 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
+
+export type TenantInviteVariables = {
+	tenantId: string;
+	email: string;
+	roleIds: string[];
+};
+
+/** Refusals about the address: the invite drawer shows them on the e-mail field. */
+export const INVITE_EMAIL_FAILURE_KEYS = [
+	'user-already-member-of-tenant',
+	'pending-invitation-exists',
+	'user-has-staff-account',
+] as const;
+
+/** Refusals about the roles: told in plain words on the roles field. */
+export const INVITE_ROLE_FAILURE_KEYS = [
+	'not-found',
+	'forbidden',
+	'too-many-roles-for-invitee',
+] as const;
 
 export type TenantMembersQueryVariables = {
 	tenantId: string;
@@ -77,6 +101,24 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				),
 			}),
 	}),
+	/** The drawer's form shows the 422 and the address/role refusals; others toast. */
+	invite: tenant.mutation<
+		InvitationCreatedForTenant | undefined,
+		TenantInviteVariables
+	>({
+		run: (client, { email, roleIds }) =>
+			client.users.invite.post(
+				buildCreateStaffTenantUserInvitationBody({ email, roleIds }),
+			),
+		meta: {
+			successMessage: 'invitation-sent-success',
+			validationHandledByForm: true,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
+		},
+	}),
 	/** Success toasts come from `meta.successMessage`, failures from the
 	 * MutationCache (the API cause, translated from its response key). */
 	suspend: tenant.mutation<
@@ -112,6 +154,18 @@ export const invalidateTenantMembers = async (
 		}),
 		queryClient.invalidateQueries({ queryKey: tenantRolesApi.roles.getKey() }),
 	]);
+};
+
+export const useTenantInviteMutation = () => {
+	const queryClient = useQueryClient();
+
+	return tenantMembersApi.invite.useMutation({
+		// A sent invitation is pending: the invitations list is stale.
+		onSuccess: () =>
+			queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			}),
+	});
 };
 
 /** The three row actions; each refreshes the roster once settled, so a refusal

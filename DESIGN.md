@@ -477,8 +477,8 @@ These are factual observations from the tree; this document reports them rather 
    describes the stack that became `apps/front`; its component list predates the current `components/ui/*`
    set and is historical, not normative. — source: `docs/records/2026-07-09-spec-front-2-gray-ui-stack-migration.md`, `AGENTS.md`
 3. **`--publy-foreground-subtle` is a documented intentional contrast failure** (2.5:1), permitted only
-   for non-text roles, yet three classes (`publy-type-helper`, `publy-field-helper`, `publy-type-eyebrow`)
-   are pinned to it by the drawer-description guard as intentional exceptions. The token is therefore
+   for non-text roles, yet one class (`publy-type-eyebrow`)
+   is pinned to it by the drawer-description guard as intentional exceptions. The token is therefore
    both "fails the floor" and "legitimate in specific places" — the guard records the colour, not 4.5:1
    conformance. — source: `conventions.md` (Subtle text token), `drawer-description-contrast.test.ts`
 4. **Radius token naming is partially duplicated.** `--publy-radius-button`/`--publy-radius-card` both

@@ -152,5 +152,14 @@
 	"member-remove-title": "Retirer {{name}} de l'organisation ?",
 	"member-remove-description": "{{name}} perdra l'accès à {{tenant}} et ne sera plus listé parmi ses membres. Pour qu'il revienne, il faudra l'inviter de nouveau.",
 	"member-action-this-organization": "cette organisation",
-	"member-self-action-hint": "Vous ne pouvez pas agir sur votre propre compte"
+	"member-self-action-hint": "Vous ne pouvez pas agir sur votre propre compte",
+	"invite-button": "Inviter",
+	"invite-member-description": "Envoyez une invitation par e-mail.",
+	"invite-email-hint": "La personne recevra un lien pour rejoindre {{name}}. Valable 7 jours.",
+	"invite-owner-role-reason": "Seul un membre avec l'accès complet peut le donner",
+	"invite-roles-no-access": "Vous n'avez pas accès aux rôles de cette organisation : vous ne pouvez donc pas en choisir ici. L'invitation sera envoyée sans rôle.",
+	"invite-email-label": "Adresse e-mail",
+	"invite-staff-account-refusal": "Cette adresse e-mail ne peut pas être invitée dans une organisation.",
+	"invite-role-gone": "Un des rôles choisis n’existe plus. Retirez-le et réessayez.",
+	"invite-role-forbidden": "Vous ne pouvez pas envoyer cette invitation (ni accorder l’un de ces rôles). Vos droits ont peut-être changé."
 }
